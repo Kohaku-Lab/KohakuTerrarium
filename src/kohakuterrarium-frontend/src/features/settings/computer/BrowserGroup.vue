@@ -1,7 +1,7 @@
 <template>
   <div v-if="error" class="kt-v2-b rounded-lg border border-coral/30 bg-coral/10 px-3 py-2 kt-text-body text-coral-shadow dark:text-coral-light" role="alert">{{ error }}</div>
-  <SettingsGroup v-if="value" data-place="computer-browser" :title="t('browser.title')" :description="t('browser.hint')">
-    <SettingsRow :title="t('browser.open')" :hint="t('browser.open.hint')" :status="value.open && !ready && !going ? t('browser.open.missing') : ''" tone="warn" inline>
+  <SettingsGroup v-if="value" data-place="computer-browser" :title="ofOne ? '' : t('browser.title')" :description="ofOne ? '' : t('browser.hint')">
+    <SettingsRow v-if="!ofOne" :title="t('browser.open')" :hint="t('browser.open.hint')" :status="value.open && !ready && !going ? t('browser.open.missing') : ''" tone="warn" inline>
       <el-switch :model-value="value.open" :disabled="busy" :aria-label="t('browser.open')" :data-control="value.open ? null : 'browser.switch'" data-option="browser" @change="run(() => browserAPI.save(node, $event))" />
     </SettingsRow>
     <SettingsRow :title="t('browser.program')" :status="programText" :tone="programTone" data-test="browser-program">
@@ -40,7 +40,8 @@ import { sentences } from "@/platform/i18n/sentences"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** The browser of the creatures of one node: its switch, the program, and the logins that are kept. */
-const props = defineProps({ node: { type: String, required: true } })
+// `ofOne`: shown for one creature that has it by itself, so without the switch for all.
+const props = defineProps({ node: { type: String, required: true }, ofOne: { type: Boolean, default: false } })
 
 const NAMES = { chromium: "Chromium", chrome: "Google Chrome", msedge: "Microsoft Edge" }
 
@@ -106,7 +107,7 @@ const loginsText = computed(() => {
 
 /** Getting a browser means that creatures shall use it; another one beside it does not. */
 async function fetchIt(chromium) {
-  if (!ready.value && !value.value.open) await run(() => browserAPI.save(props.node, true))
+  if (!props.ofOne && !ready.value && !value.value.open) await run(() => browserAPI.save(props.node, true))
   if (!error.value) await run(() => browserAPI.setUp(props.node, chromium))
 }
 

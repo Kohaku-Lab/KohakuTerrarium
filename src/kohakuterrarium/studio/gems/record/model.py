@@ -3,6 +3,7 @@
 from dataclasses import asdict, dataclass, field, fields
 from typing import Any
 
+from kohakuterrarium.studio.gems.record.former import purpose_of
 from kohakuterrarium.studio.gems.record.settings import GemSettings
 
 
@@ -24,6 +25,8 @@ class GemState:
     # Whether its session is yet to take ``Gem.model``, chosen when that could not be;
     # None in a file from before a choice reached the session.
     model_waits: bool | None = None
+    # The ``FORM`` of the prompt its conversation goes on with.
+    prompt_form: int = 1
     last_wake: float | None = None
     last_end: float | None = None
     # Times up to here belong to a wake that has happened.
@@ -106,7 +109,7 @@ class Gem:
             creature=str(saved.get("creature") or ""),
             model=str(saved.get("model") or ""),
             look=str(saved.get("look") or ""),
-            purpose=str(saved.get("purpose") or ""),
+            purpose=purpose_of(saved),
             looks_after=[str(place) for place in saved.get("looks_after") or []],
             settings=GemSettings.from_dict(saved.get("settings")),
             state=GemState(**{k: v for k, v in state.items() if k in known}),

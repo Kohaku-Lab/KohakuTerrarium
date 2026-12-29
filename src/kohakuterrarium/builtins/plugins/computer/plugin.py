@@ -66,6 +66,9 @@ class ComputerPlugin(BasePlugin):
     listed = "screens"
     group_order = 1
     settings_at = "computer/computer-places"
+    # The place that the one who keeps this creature chose for it alone, as KT does for
+    # a Gems; empty: those of the settings.
+    given = ""
 
     @classmethod
     def option_schema(cls) -> dict[str, dict[str, Any]]:
@@ -111,7 +114,8 @@ class ComputerPlugin(BasePlugin):
         return self._chosen()
 
     def _chosen(self) -> tuple[str, ...]:
-        chosen = self.options.get("places") or load_settings().places
+        own = self.options.get("places") or [self.given] * bool(self.given)
+        chosen = own or load_settings().places
         known = self.known() if chosen else {}
         return tuple(place for place in chosen if place in known)
 

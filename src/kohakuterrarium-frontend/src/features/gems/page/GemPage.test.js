@@ -392,23 +392,6 @@ it("shows the length its conversation is kept at, also one that was set elsewher
   expect(gems.change.mock.calls.at(-1)[1].settings.compact_at).toBe(0)
 })
 
-it("names the branch for its own ideas after the Gem, where a project is in git", async () => {
-  const settings = async () => {
-    await open()
-    await part("gem-view-settings").trigger("click")
-    await flushPromises()
-  }
-  await settings()
-  await part("gem-name").setValue("Red Ruby")
-  expect(part("gem-ideas-branch").text()).toContain("gem/red-ruby")
-  await part("gem-name").setValue("")
-  expect(part("gem-ideas-branch").text()).not.toContain("gem/")
-  wrapper.unmount()
-  gems.options.mockResolvedValue({ ...(await gems.options()), git: false })
-  await settings()
-  expect(part("gem-ideas-branch").text()).toBe("Beside the project; your files stay as they are")
-})
-
 it("saves quiet hours and notices with the settings", async () => {
   await open()
   await part("gem-view-settings").trigger("click")

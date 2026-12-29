@@ -4,7 +4,6 @@ import asyncio
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import partial
-from pathlib import Path
 from typing import Any, Callable
 
 from kohakuterrarium.core.incoming.startup_output import output_turn
@@ -13,6 +12,7 @@ from kohakuterrarium.looks.made import MadeLooks, looks_folder
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.stickers import shelf, without_marks
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.gems.host.screens import has_browser, has_computer
 from kohakuterrarium.studio.gems.places.asked import answered
 from kohakuterrarium.studio.gems.places.rooms import OwnRooms
 from kohakuterrarium.studio.gems.record.folder import GemFolder
@@ -46,7 +46,6 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 DID_KEPT = 200
-UNKNOWN_PROJECTS = "- not known: KT could not look; kt_look(at='projects') lists them"
 UNKNOWN_SESSIONS = "Not known, nor what is new in the sessions: KT could not look."
 
 
@@ -54,14 +53,12 @@ UNKNOWN_SESSIONS = "Not known, nor what is new in the sessions: KT could not loo
 class Around:
     """What a Gems is told of KT as it wakes, in words.
 
-    ``runs`` and ``sessions``: what runs, and the sessions with something new;
-    ``projects`` has the lines about the projects. ``whole`` is false when KT could not
-    look; ``silent`` has the machines that did not answer, and since when.
+    ``runs`` and ``sessions``: what runs, and the sessions with something new. ``whole``
+    is false when KT could not look; ``silent`` has the machines that did not answer, and since when.
     """
 
     runs: str = ""
     sessions: str = ""
-    projects: list[str] = field(default_factory=list)
     silent: dict[str, float] = field(default_factory=dict)
     whole: bool = True
 
@@ -119,11 +116,10 @@ class Desk:
         return agent is not None and agent is self.agent
 
     def prompt(self) -> str:
-        everywhere = as_engine(self._service).limits is None
         return prompt(
             self._gem,
-            self._changes(),
-            everywhere=everywhere,
+            browser=has_browser(self.agent),
+            computer=has_computer(self.agent),
             stickers=self._gem.settings.stickers and bool(shelf()),
             others=self._others(),
             acts=self.acts(),
@@ -157,13 +153,6 @@ class Desk:
 
     def ways(self) -> str:
         return self.places.page()
-
-    def _changes(self) -> str:
-        """Where it works on ideas of its own: its folder, or a part of the account's."""
-        own, reach = str(self._folder.changes), self._manage.reach
-        if reach.folder and reach.protects(own):
-            return str(Path(reach.folder) / ".gems" / self._gem.id)
-        return own
 
     def _is_chat(self, address: str) -> bool:
         return self.places.door.find(address) is not None
@@ -213,16 +202,15 @@ class Desk:
         Of a machine that could not be asked at the looks before, all that is new since.
         """
         caller = Caller("gem", self._gem.id, self._gem.name, home=self._home())
-        first, silent = self._gem.looks_after, self._gem.state.silent
+        silent = self._gem.state.silent
         found = Around()
         with clock_of(zone_of(self._gem.settings.timezone)):
             try:
-                changed = await self._manage.changed(first, since, silent)
-                found.projects = changed.lines()
-                found.silent = {at: silent.get(at, since) for at in changed.silent}
+                away = await self._manage.silent()
+                found.silent = {at: silent.get(at, since) for at in away}
             except Exception as exc:  # noqa: BLE001 - it can still look by itself
-                logger.warning("The projects were not looked at", error=str(exc))
-                found.projects, found.whole = [UNKNOWN_PROJECTS], False
+                logger.warning("The machines were not looked at", error=str(exc))
+                found.silent, found.whole = dict(silent), False
             back = {at: when for at, when in silent.items() if at not in found.silent}
             try:
                 told = await self._manage.glance(caller, since, back)

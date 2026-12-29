@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, it } from "vitest"
 
-import { branchOf, draftOf, emptyDraft, freeName } from "@/features/gems/model/draft"
+import { draftOf, emptyDraft, freeName } from "@/features/gems/model/draft"
 
 it("proposes a gem no other Gem is called after", () => {
   expect(freeName()).toBe("Opal")
@@ -12,11 +12,6 @@ it("proposes a gem no other Gem is called after", () => {
   expect(all.at(-1)).toBe("Opal 2")
 })
 
-it("names the branch as the prompt of the Gem does", () => {
-  expect(branchOf(" Red  Ruby ")).toBe("gem/red-ruby")
-  expect(branchOf("  ")).toBe("")
-})
-
 it("sends only what the setup edits, as copies", () => {
   const gem = {
     id: "ruby",
@@ -25,7 +20,7 @@ it("sends only what the setup edits, as copies", () => {
     model: "",
     purpose: "p",
     looks_after: ["/a"],
-    settings: { ...emptyDraft((k) => k).settings, slots: ["09:00"], app_notices: false, other: 1 },
+    settings: { ...emptyDraft().settings, slots: ["09:00"], app_notices: false, other: 1 },
   }
   const draft = draftOf(gem)
   expect(draft.settings.app_notices).toBe(false)

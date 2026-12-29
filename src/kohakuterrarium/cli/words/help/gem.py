@@ -99,19 +99,19 @@ WORDS: dict[str, tuple[str, ...]] = {
         "이름. 생략하면 보석 이름을 씁니다",
         "Sein Name; ohne Angabe der eines Edelsteins",
     ),
-    "What it is for, who it is and how it speaks": (
-        "它要做什麼、是誰、怎麼講話",
-        "它的任务、个性和说话方式",
-        "役目、性格、話し方",
-        "맡길 일, 성격, 말투",
-        "Aufgabe, Charakter und Sprechweise",
+    "What you would like it to help with, and how it speaks": (
+        "你想要它幫你什麼，還有怎麼講話",
+        "你想让它帮你什么，还有怎么说话",
+        "手伝ってほしいことと、話し方",
+        "도와주었으면 하는 일과 말투",
+        "Wobei es dir helfen soll und wie es spricht",
     ),
-    "Pay special attention to this folder; it sees all others too": (
-        "特別留意這個資料夾；其他的它也看得到",
-        "特别留意这个文件夹；其他的它也看得到",
-        "このフォルダーに特に気を配る。ほかも見えます",
-        "이 폴더에 특히 신경 쓰기. 다른 폴더도 봅니다",
-        "Besonders auf diesen Ordner achten; alle anderen sieht es auch",
+    "A folder you care about most; it sees all others too": (
+        "你最在意的資料夾；其他的它也看得到",
+        "你最在意的文件夹；其他的它也看得到",
+        "特に大事なフォルダー。ほかも見えます",
+        "가장 중요한 폴더. 다른 폴더도 봅니다",
+        "Ein Ordner, der dir am wichtigsten ist; alle anderen sieht es auch",
     ),
     "Its model (default: your default model)": (
         "它的模型（預設：你的預設模型）",

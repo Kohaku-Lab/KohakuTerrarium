@@ -92,7 +92,7 @@ LOCAL_COMMANDS = [
     },
     {
         "name": "gems",
-        "desc": "creatures that wake by themselves and look after your KT: talk, diary, chat apps",
+        "desc": "your assistants, which also look in by themselves: talk, diary, chat apps",
     },
     {
         "name": "pearls",

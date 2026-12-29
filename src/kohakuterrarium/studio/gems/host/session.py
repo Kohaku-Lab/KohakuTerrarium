@@ -23,8 +23,10 @@ from kohakuterrarium.session.vault.lenient import is_damage
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.choice import GemModel
 from kohakuterrarium.studio.gems.host.desk import Desk
+from kohakuterrarium.studio.gems.host.screens import give
 from kohakuterrarium.studio.gems.record.model import Gem, keeper_of
 from kohakuterrarium.studio.gems.record.refusals import NO_GEM
+from kohakuterrarium.studio.gems.talk.prompt import FORM
 from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.catalog import OWN_KIND, find_startable
@@ -154,8 +156,11 @@ class GemSession:
             return creature
 
     def dress(self) -> None:
-        """Give the loaded creature the look of the Gem."""
-        if (creature := self.creature) is not None and self._gem.look:
+        """Give the loaded creature the look, the browser and the computer of the Gem."""
+        if (creature := self.creature) is None:
+            return
+        give(creature.agent, self._gem.settings)
+        if self._gem.look:
             show_look(self._engine, creature, self._gem.look)
 
     async def _name(self, creature: Any) -> None:
@@ -267,6 +272,7 @@ class GemSession:
                 self._desk.rooms.close()
                 self.creature.agent.reads_later.is_resting = None
                 self.creature.agent.reads_later.look()
+                give(self.creature.agent, None)
                 await agent_toggle_plugin(
                     self.creature.agent, GemsPlugin.name, False, by_hand=False
                 )
@@ -445,13 +451,17 @@ class GemSession:
         # Every wake reads the whole conversation again.
         agent.keep_conversation_to(self._gem.settings.compact_at or None)
         agent.idle_compaction.wakes["gems"] = self._wakes_at
+        give(agent, self._gem.settings)
         environment = self._engine._environments[self.id]
         environment.register(DESK_KEY, self._desk)
         for name, wanted in ((GemsPlugin.name, True), (GATE, False)):
             plugins = agent.plugins
             if plugins.get_plugin(name) and plugins.is_enabled(name) != wanted:
                 await agent_toggle_plugin(agent, name, wanted, by_hand=False)
-        if self._desk.prompt() not in agent.get_system_prompt():
+        if self._gem.state.prompt_form != FORM:
+            agent.renew_system_prompt()
+            self._gem.state.prompt_form = FORM
+        elif self._desk.prompt() not in agent.get_system_prompt():
             agent.refresh_system_prompt()
 
     def _is_resting(self) -> bool:

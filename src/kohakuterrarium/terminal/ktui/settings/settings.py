@@ -100,7 +100,7 @@ AROUND = (
     ("usage", "Usage", "all sessions, and what is left of subscriptions"),
     ("space", "Disk space used", "by saved sessions; files that may go"),
     ("machines", "Machines", "other computers whose creatures work with those here"),
-    ("gems", "Gems", "creatures that wake by themselves and look after your KT"),
+    ("gems", "Gems", "your assistants, which also look in by themselves"),
     (
         "invite",
         "Claude Code, Codex, agy …",

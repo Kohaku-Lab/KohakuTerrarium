@@ -20,7 +20,10 @@ from kohakuterrarium.studio.persistence.session_index.joined import (
     as_one_index,
 )
 
-OWN_KIND = Path(__file__).resolve().parent.parent / "gems" / "creature"
+_GEMS = Path(__file__).resolve().parent.parent / "gems"
+# What a Gems is made of, and what works in a session that a manager starts, where nobody
+# names another creature.
+OWN_KIND, WORKER_KIND = _GEMS / "creature", _GEMS / "worker"
 TEAM_FILES = ("terrarium.yaml", "terrarium.yml")
 
 
@@ -123,6 +126,7 @@ def find_folder(
 
 __all__ = [
     "OWN_KIND",
+    "WORKER_KIND",
     "Startable",
     "find_folder",
     "find_startable",

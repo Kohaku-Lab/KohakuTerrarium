@@ -14,7 +14,7 @@ KINDS = {
 def add_gem_subparser(subparsers: Any) -> None:
     """Wire ``kt gems <subcommand>`` onto the top-level parser."""
     parser = subparsers.add_parser(
-        "gems", help="Creatures that look after your whole KT and wake by themselves"
+        "gems", help="Gems: your assistants, which also look in by themselves"
     )
     parser.add_argument(
         "--json", action="store_true", help="Print the answer as JSON for programs"
@@ -27,13 +27,15 @@ def add_gem_subparser(subparsers: Any) -> None:
         "name", nargs="?", help="Its name; without one it gets the name of a gem"
     )
     new.add_argument(
-        "--for", dest="purpose", help="What it is for, who it is and how it speaks"
+        "--for",
+        dest="purpose",
+        help="What you would like it to help with, and how it speaks",
     )
     new.add_argument(
         "--folder",
         action="append",
         dest="folders",
-        help="Pay special attention to this folder; it sees all others too",
+        help="A folder you care about most; it sees all others too",
     )
     new.add_argument("--model", help="Its model (default: your default model)")
     new.add_argument("--creature", help="Creature it is made from")

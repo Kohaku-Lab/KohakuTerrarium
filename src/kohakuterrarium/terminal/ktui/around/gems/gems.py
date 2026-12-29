@@ -31,8 +31,8 @@ WAKES = 30
 # what stands in the place of an entry of the menu once it was done
 OPPOSITE = {"rest": "end", "end": "rest"}
 ABOUT = (
-    "a creature that wakes by itself, looks after your KT and tells you what is worth "
-    "knowing"
+    "your assistant: there when you write, remembers what matters, and looks in by "
+    "itself"
 )
 
 
@@ -182,7 +182,7 @@ class Gems:
 
 def _no_entries(gem: dict[str, Any]) -> str:
     if gem["state"] == "working":
-        return "It is awake for the first time and looks around."
+        return "It is awake for the first time and will say hello."
     return "Nothing yet."
 
 
@@ -221,6 +221,6 @@ def _menu(gem: dict[str, Any], bots: str) -> list[dict[str, Any]]:
 _DIARY = "what it did and told you"
 _LIST = "give it something to do"
 _REST = "until tomorrow morning"
-_SETTINGS = "name, model, rhythm, times, what it looks after"
+_SETTINGS = "name, what it helps with, model, rhythm, times, browser"
 
 __all__ = ["ABOUT", "Gems"]

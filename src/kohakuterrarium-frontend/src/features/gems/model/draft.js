@@ -16,24 +16,19 @@ export function freeName(taken = []) {
   }
 }
 
-/** The branch the changes it thought of itself go to, as its prompt says it; "" without a name. */
-export function branchOf(name) {
-  const words = name.toLowerCase().split(/\s+/).filter(Boolean)
-  return words.length ? `gem/${words.join("-")}` : ""
-}
-
-export const emptyDraft = (t, taken) => ({
+export const emptyDraft = (taken) => ({
   name: freeName(taken),
   creature: "",
   model: "",
   look: "",
-  purpose: t("gems.setup.purposeStart"),
+  purpose: "",
   looks_after: [],
   settings: {
     rhythm: "day",
     slots: [],
     wakes_on: [],
-    own_ideas: "branch",
+    browser: true,
+    computer: "",
     steady_minutes: 60,
     app_notices: true,
     stickers: true,
@@ -47,7 +42,8 @@ const SETTINGS = [
   "rhythm",
   "slots",
   "wakes_on",
-  "own_ideas",
+  "browser",
+  "computer",
   "steady_minutes",
   "app_notices",
   "stickers",

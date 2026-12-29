@@ -1,14 +1,17 @@
 """The operations of a manager behind one call."""
 
-from collections.abc import Collection, Mapping
+import asyncio
+from collections.abc import Mapping
 from typing import Any
 
 from kohakuterrarium.builtins.plugins.gems.specs import TOOL_SPECS
 from kohakuterrarium.errors import InvalidRequestError, KTError
+from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.adjust import adjust
+from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.change.change import change
-from kohakuterrarium.studio.manage.changed.projects import Changed, projects_changed
+from kohakuterrarium.studio.manage.catalog import projects
 from kohakuterrarium.studio.manage.look import glance, look
 from kohakuterrarium.studio.manage.point.point import point
 from kohakuterrarium.studio.manage.record.entries import named_session
@@ -67,14 +70,11 @@ class Manage:
         """
         return await glance(self._service, self.reach, caller, since, earlier)
 
-    async def changed(
-        self, first: Collection[str], since: float, earlier: Mapping[str, float]
-    ) -> Changed:
-        """What was committed and written in the projects after ``since``.
-
-        ``earlier`` has the machines of which it is not known since a time before.
-        """
-        return await projects_changed(self._service, self.reach, first, since, earlier)
+    async def silent(self) -> set[str]:
+        """The machines with projects of the account that cannot be asked now."""
+        rows = await asyncio.to_thread(projects, self.reach)
+        away = {row["node"] for row in rows if row["node"]}
+        return away - set(await link.machines(as_engine(self._service)))
 
     async def _run(
         self,

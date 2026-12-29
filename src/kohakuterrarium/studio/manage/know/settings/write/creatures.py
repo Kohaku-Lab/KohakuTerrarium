@@ -37,16 +37,17 @@ _CREATURE_TAKES = {
 _GEM_TAKES = {
     "gem": "its name",
     "name": "a new name",
-    "purpose": "what it is for, in the words of the user",
+    "purpose": "what the user wants it for, in their words",
     "model": "the model it uses, as provider/name; empty: the default model",
-    "looks_after": "the full paths of the folders it looks after, all of them",
+    "looks_after": "the full paths of the folders the user cares most about, all of them",
     "creature": "the creature it is made of",
     "look": "the id of its picture, one of KT or one the user made; asking for one that "
     "does not exist lists them all",
     "settings": "an object of its settings: rhythm (day, patrol, steady), slots (times "
     "such as 09:00), wakes_on (what wakes it on the phone of the user, such as {what: "
-    "charging, between: ['18:00', '06:00']} or {what: tag, which: desk}), quiet_from, quiet_to and more; settings/gems/NAME of kt_look "
-    "shows all",
+    "charging, between: ['18:00', '06:00']} or {what: tag, which: desk}), quiet_from, quiet_to, browser (true, "
+    "false), computer (a place of kt_look at='settings/computer-places') and more; "
+    "settings/gems/NAME of kt_look shows all",
 }
 
 

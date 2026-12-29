@@ -1,6 +1,6 @@
 ---
 title: Gems
-summary: Creatures that look after your whole KohakuTerrarium. They wake by themselves, start and check sessions, keep a list, and tell you what came out.
+summary: Your personal assistant in KohakuTerrarium. It remembers what matters to you, tells you about your day, watches things, and is there whenever you write.
 tags:
   - guides
   - gems
@@ -8,33 +8,32 @@ tags:
 
 # Gems
 
-A Gems is a creature that looks after your whole KohakuTerrarium. It wakes by itself every day, looks at your
-projects and sessions, starts sessions for bigger work, checks their results, and tells you what is worth
-knowing: in the page, on your phone, in Discord, Telegram or QQ. When there is nothing to do it does nothing; two
-or three messages in a week are normal.
+A Gems is your personal assistant. It is there whenever you write, remembers what you promised and whom you wait
+for, tells you about your day in the morning, and thinks ahead by itself: what is due, what came in, what you will
+need next. You reach it in the page, on your phone, in Discord, Telegram or QQ. On a quiet day it says nothing; beside
+the morning, two or three messages in a week are normal.
 
-Give it what you would give somebody who keeps an eye on things: "tell me when a test in one of my projects
-breaks, and try to repair it on a branch", "every evening, what is unfinished", "look after the release", "write the
-weekly report from what was committed". You can also [ask it how KT works](#ask-it-about-kt), and it shows you
-the button.
+Talk to it as you would to somebody at your side: "remind me to call mum on Sunday", "what is on this week?", "tell me
+when the ticket gets cheaper", "write a kind answer to this letter", "sort these bills". It has a browser of its own for
+the websites where you signed it in, gives larger pieces to other creatures, and brings you the result. When it has an
+idea of its own, it asks first: "Shall I do this every Friday?" You can also [ask it how KT works](#ask-it-about-kt),
+and it shows you the button.
 
 ```bash
-kt gems new Ruby --for "keep my projects tidy"
+kt gems new Ruby --for "tell me each morning about my day"
 kt gems list
 kt gems open Ruby
 ```
 
 A Gems sees every session and every project of your KT, new ones too, and can read
-files anywhere on this machine. You need not name a folder. To have it look somewhere
-first, ask it to pay special attention: `--folder ~/code/project`, or
-**Pay special attention to** on its page. At its own times it is told what was committed
-and written in each of your projects since it looked last; those folders come first. When accounts
+files anywhere on this machine. You need not name a folder. Those you care about most it can know best:
+`--folder ~/letters`, or **Folders you care about most** on its page. When accounts
 are on, a Gems sees the sessions of its account and the files that account may open.
 
 Gems live in the KT server (`kt serve`, `kt web` or the app). They stop when it
 stops. When it starts again they go on, and what was due in between becomes one
 wake that says how late it is. When that is more than two hours late and within the two hours
-before its first time of the day, it plans the day at once and does not wake again for it.
+before its first time of the day, it tells you about the day at once and does not wake again for it.
 
 After a restart of the computer a Gems sleeps until KT runs again. To start KT whenever
 you log in: Settings → **Startup** → **Start at login**, or `kt serve at-login on`. The
@@ -62,14 +61,19 @@ Android lets the app run. One that wakes every day belongs on a computer; the ap
 ## Setting one up
 
 Three short steps, each filled in already, and **Start now** in every one: its name and its
-picture; what it does, its rhythm with what that uses in a month, and its model; and how it tells you.
-Everything else is in its settings and has a value that works. Where KT knows no project
-yet, give it a folder to begin with.
+picture; what you would like it to help with, its rhythm with what that uses in a month, its browser and
+computer; and how it tells you. Everything else is in its settings and has a value that works.
 
-What it is for is also the place for its character: who it is and how it speaks.
+**What would you like it to help with?** has examples to press, and can stay empty: it asks you when you
+meet. How it should talk to you belongs there too.
 
-It wakes at once. **Watch it** opens the conversation in which it works. Its first diary entry
-says what it found and what comes next. What you write into its list, it begins within a
+**A browser of its own** is on. It uses Google Chrome or Microsoft Edge when one is there; the setup gets what is
+missing, and signs in to websites, in the same way as [Settings → Computer and browser](browser.md#open-it), where a
+switch gives the browser to every creature. **A computer of its own** is off until you choose where it works, for
+example with Windows programs in the background; [Computer use](computer-use.md) says what each place is.
+
+It wakes at once. **Watch it** opens the conversation in which it works. It says hello, tells you who it is, and asks how
+you like to be called. What you write into its list, it begins within a
 minute or two. An entry of the diary opens to what that wake took: minutes, money where the
 price is known, and tokens, with those that came from the cache apart. Its sub-agents are
 counted; sessions it started count for themselves. The seven days on its page may be more than
@@ -97,7 +101,7 @@ decides the usual times:
 
 | Rhythm | Usual times |
 |---|---|
-| **A day of its own** `day` (default) | 09:00 and 21:00: it plans its day and closes it. |
+| **A day of its own** `day` (default) | 09:00 and 21:00: it tells you about your day, and looks back at it. |
 | **Rounds** `patrol` | 09:00, 13:00, 17:00 and 21:00. |
 | **One thing after another** `steady` | 09:00 and 21:00, and about once an hour while its list has open entries. |
 
@@ -129,9 +133,9 @@ these pauses hold for it too.
 lets it sleep until the next morning. When you say it in the morning, before its first wake,
 it sleeps through that day too.
 
-An entry of the diary tells what is new since the one before; the one of Sunday evening looks
-back at the week. What still waits for your decision stands above the diary, and a click opens
-the card. Wakes that found nothing are one line of their day, which opens to each of them. A wake that
+An entry of the diary tells what is new for you since the one before; the one of Sunday evening looks
+back at your week. What still waits for your decision stands above the diary, and a click opens
+the card. Wakes that did nothing and had nothing to tell are one line of their day, which opens to each of them. A wake that
 ran commands belongs there only when no commit, branch or file of the projects is newer than
 the wake.
 
@@ -171,10 +175,8 @@ While the service of its model does not answer, a Gems tries again without end, 
 minutes after the first tries, unless you switched waiting off for that
 [provider](models-and-keys.md#when-the-model-does-not-answer).
 
-Changes it thought of itself go to a branch `gem/<name>`. It works on them in its own
-folder, `gems/<id>/changes`, so nothing new appears next to your projects; with an
-account that is kept to its folder, in `.gems/<id>` there. This is an instruction
-in its prompt, not a lock. When you have taken a change over, it removes the branch.
+What it knows of you stands in its memory: how you like to be called, people, dates, tastes, in words you would use
+yourself. Its list is yours as well: to-dos, reminders, what you wait for. Either of you adds to it and settles it.
 
 ## Ask it about KT
 
@@ -435,7 +437,7 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 ## Settings
 
 `kt gems set Ruby rhythm=patrol quiet_from=23:00`. Besides `name`, `purpose`,
-`looks_after` (folders to pay special attention to), `creature`, `model` and `look`:
+`looks_after` (folders you care about most), `creature`, `model` and `look`:
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -444,7 +446,8 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 | `wakes_on` | none | What wakes it on your phone, such as `when charging between 18:00-06:00; when tag desk`. |
 | `timezone` | of the browser that made it | IANA name; empty: this computer's. |
 | `steady_minutes` | 60 | Pause between two wakes of `steady`. |
-| `own_ideas` | `branch` | `in_place`: its own changes may go into the project directly. |
+| `browser` | `on` | It has a browser, as soon as this computer has one. `off`: none, whatever other creatures have. |
+| `computer` | none | The place where it works at a screen, such as `windows.background`. None: that of every creature, if you opened one. |
 | `worker` | a general one | Creature of the sessions it starts without naming one. |
 | `app_notices` | `on` | `off`: results ring in no app, only in the chat apps. |
 | `stickers` | `on` | It may end an answer with a [sticker](stickers.md) when KT has some. `off`: never. |

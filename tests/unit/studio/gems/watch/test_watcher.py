@@ -31,7 +31,7 @@ async def test_once_is_one_end_and_always_goes_on(life, ruby):
 
 def _news(life):
     text = life.minds.read[-1]
-    return text[text.index("What happened") : text.index("Your list")]
+    return text[text.index("What happened") : text.index("The list you share")]
 
 
 async def test_what_was_followed_in_an_older_format_is_still_heard(life, ruby):

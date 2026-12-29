@@ -255,7 +255,7 @@ from kohakuterrarium.api.routes.voice import settings as voice_settings
 from kohakuterrarium.api.studio import build_studio_router
 from kohakuterrarium.api.caller.typed_rights import rights_now
 from kohakuterrarium.api.caller.work_folders import account_folders
-from kohakuterrarium.studio.manage.catalog import OWN_KIND
+from kohakuterrarium.studio.manage.catalog import OWN_KIND, WORKER_KIND
 from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.api.ws import daemon_logs as ws_daemon_logs
 from kohakuterrarium.api.ws import files as ws_files
@@ -449,6 +449,7 @@ def create_app(
         *(creatures_dirs or []),
         *(terrariums_dirs or []),
         OWN_KIND,
+        WORKER_KIND,
     ]
     if creatures_dirs or terrariums_dirs:
         catalog_creatures_scan.set_creatures_dirs(creatures_dirs or [])

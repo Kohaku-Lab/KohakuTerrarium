@@ -20,11 +20,18 @@
           <WhoPart v-model:draft="draft" />
         </template>
         <template v-else-if="step === 1">
-          <CarePart v-model:draft="draft" :projects="choices.projects" :known="known.projects" />
-          <p class="m-0 -mt-2" :class="HINT">{{ t("gems.setup.ideasKept") }}</p>
+          <WishPart v-model:draft="draft" />
           <LoadingLine v-if="!known.options" />
           <RhythmPart v-else v-model:draft="draft" :slots="choices.slots" />
-          <ModelPart v-if="choices.standard" v-model:draft="draft" :models="choices.models" :standard="choices.standard" />
+          <ScreensPart v-model:draft="draft" />
+          <details class="group">
+            <summary class="kt-tap-around list-none cursor-pointer flex items-center gap-1.5" :class="LABEL" data-test="gem-more"><span class="i-carbon-chevron-right shrink-0 text-warm-500 group-open:rotate-90" />{{ t("gems.setup.more") }}</summary>
+            <div class="pt-4 flex flex-col gap-5">
+              <ModelPart v-if="choices.standard" v-model:draft="draft" :models="choices.models" :standard="choices.standard" />
+              <FoldersPart v-model:draft="draft" :projects="choices.projects" :known="known.projects" />
+              <p v-if="known.options" class="m-0" :class="HINT" data-test="gem-reach">{{ t(reachText(choices.everywhere)) }}</p>
+            </div>
+          </details>
         </template>
         <TellPart v-else v-model:draft="draft" v-model:chat="wantsChat" v-model:with-computer="withComputer" asks-for-chat />
         <button v-if="step === 0" type="button" class="kt-tap-around self-start text-left kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="gem-invite-agent" @click="openConnect('manage')">{{ t("programs.title") }}</button>
@@ -55,14 +62,16 @@ import { gemsAPI } from "@/state/gems/api"
 import LoadingLine from "@/design/LoadingLine.vue"
 import GemFace from "@/features/gems/face/GemFace.vue"
 import { canSend, emptyDraft } from "@/features/gems/model/draft"
-import CarePart from "@/features/gems/setup/CarePart.vue"
 import ModelPart from "@/features/gems/setup/ModelPart.vue"
 import RhythmPart from "@/features/gems/setup/RhythmPart.vue"
+import ScreensPart from "@/features/gems/setup/ScreensPart.vue"
 import WhoPart from "@/features/gems/setup/WhoPart.vue"
+import WishPart from "@/features/gems/setup/WishPart.vue"
+import FoldersPart from "@/features/gems/setup/more/FoldersPart.vue"
 import { useChoices } from "@/features/gems/setup/useChoices"
 import { reachText } from "@/features/gems/setup/reach"
 import OnPhone from "@/features/gems/stay/OnPhone.vue"
-import { HINT } from "@/design/settings/formText"
+import { HINT, LABEL } from "@/design/settings/formText"
 import { NEW_GEM, useGemsStore } from "@/state/gems/gems"
 import TellPart from "@/features/gems/tell/TellPart.vue"
 import { useServerStartStore } from "@/features/settings/startup/serverStart"
@@ -92,10 +101,7 @@ if (gems.begun?.host !== host)
   gems.begun = {
     host,
     step: 0,
-    draft: emptyDraft(
-      t,
-      gems.gems.map((gem) => gem.name),
-    ),
+    draft: emptyDraft(gems.gems.map((gem) => gem.name)),
     wantsChat: false,
     withComputer: false,
   }
@@ -113,10 +119,7 @@ watch(
 const starting = ref(false)
 const error = ref("")
 const canStart = computed(() => !starting.value && canSend(draft.value))
-const about = computed(() => {
-  if (step.value !== 1) return t(`gems.setup.step${step.value + 1}About`)
-  return known.options ? t(reachText(choices.everywhere)) : ""
-})
+const about = computed(() => t(`gems.setup.step${step.value + 1}About`))
 
 /** Have the server or the desktop app start at login; without that the Gem lives all the same. */
 async function startWithComputer() {

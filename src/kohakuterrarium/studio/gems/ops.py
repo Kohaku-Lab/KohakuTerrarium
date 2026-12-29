@@ -59,8 +59,7 @@ async def happened(host: GemHost, *, happening: dict[str, Any]) -> list[dict[str
 
 @hosts.op("options")
 async def options(host: GemHost) -> dict[str, Any]:
-    git = await asyncio.to_thread(host.looks_after_git)
-    return view.options(everywhere=host.engine.limits is None, git=git)
+    return view.options(everywhere=host.engine.limits is None)
 
 
 @hosts.op("month")

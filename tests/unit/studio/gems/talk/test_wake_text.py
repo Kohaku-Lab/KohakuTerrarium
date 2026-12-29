@@ -6,7 +6,13 @@ import pytest
 
 from kohakuterrarium.studio.gems.record.model import Gem, GemState
 from kohakuterrarium.studio.gems.record.settings import GemSettings
-from kohakuterrarium.studio.gems.rhythm.plan import EVENING, FIRST, LOOK, MORNING
+from kohakuterrarium.studio.gems.rhythm.plan import (
+    EVENING,
+    FIRST,
+    LOOK,
+    MORNING,
+    WEEK,
+)
 from kohakuterrarium.studio.gems.talk.wake_text import wake_text
 from kohakuterrarium.studio.manage.record.entries import ITEMS_SHOWN
 from kohakuterrarium.studio.manage.record.work import WorkItem
@@ -30,28 +36,39 @@ def test_a_quiet_wake_has_only_what_applies():
     )
     for absent in ("This was due", "did not finish", "What happened", "results"):
         assert absent not in text
-    assert "What runs now" not in text and "Your list:\n- empty" in text
+    assert "What runs now" not in text and "The list you share:\n- empty" in text
+
+
+DUE = "g1 is due: x"
 
 
 @pytest.mark.parametrize(
-    ("reasons", "news", "own"),
+    ("reasons", "news", "parts"),
     [
-        ([MORNING], [], True),
-        ([LOOK], [], True),
-        ([MORNING, "g1 is due: x"], [], False),
-        ([MORNING], NEWS, False),
-        ([EVENING], [], False),
+        ([FIRST], [], "hello"),
+        ([MORNING, FIRST], NEWS, "hello"),
+        ([MORNING], [], "brief"),
+        ([MORNING, DUE], [], "task brief"),
+        ([MORNING, LOOK], NEWS, "task brief"),
+        ([LOOK], [], "ahead quiet"),
+        ([LOOK], NEWS, "task quiet"),
+        ([DUE], [], "task quiet"),
+        ([EVENING], [], "evening quiet"),
+        ([WEEK], [], "week"),
     ],
 )
-def test_only_a_wake_for_nothing_in_particular_is_time_of_its_own(reasons, news, own):
-    assert ("this time is your own" in _text(reasons=reasons, news=news)) is own
-
-
-@pytest.mark.parametrize("reasons", [[FIRST], [MORNING, FIRST], [MORNING]])
-def test_a_first_wake_speaks_to_the_user_also_when_it_is_tried_again(reasons):
-    text, first = _text(reasons=reasons), FIRST in reasons
-    assert ("looking at your page" in text) is first
-    assert ("Your diary reaches nobody" in text) is not first
+def test_a_wake_is_asked_for_what_its_time_is_for(reasons, news, parts):
+    marks = {
+        "hello": "looking at your page",
+        "brief": "morning\nbrief",
+        "ahead": "think ahead",
+        "evening": "The day of your user ends",
+        "week": "A week is over.",
+        "task": "Take care of what woke you",
+        "quiet": "a single dash",
+    }
+    text = _text(reasons=reasons, news=news)
+    assert {part for part, mark in marks.items() if mark in text} == set(parts.split())
 
 
 def test_of_what_nobody_opened_the_newest_are_told():

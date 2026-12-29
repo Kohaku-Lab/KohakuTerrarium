@@ -42,7 +42,6 @@ from kohakuterrarium.studio.sessions.owner import record_owner
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.studio.sessions.rejoined import follow_sessions
 from kohakuterrarium.studio.sessions.undone_start import undone_on_failure
-from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.group.changes import lost
 from kohakuterrarium.terrarium.multi_node.record import is_being_resumed, record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
@@ -146,21 +145,6 @@ class ManagedAfar:
         parts = await self._read(wanted, exchanges, limit)
         names = {one.session_id: one.name for one in lifecycle.list_sessions(service)}
         return [self._team(team, places, parts, names) for team in teams]
-
-    async def changed(
-        self, *, folders: Mapping[str, list[str]], since: float
-    ) -> dict[str, list[dict[str, Any]]]:
-        """What changed in folders of the workers; one that does not tell is left out."""
-        connected = self._service.connected_nodes()
-        answers = await ask_each(
-            (node, self._there(node, "manage.changed", folders=there, since=since))
-            for node, there in folders.items()
-            if node in connected
-        )
-        silent = {n: str(a) for n, a in answers if isinstance(a, BaseException)}
-        if silent:
-            logger.warning("folders not read", machines=silent)
-        return {node: rows for node, rows in answers if node not in silent}
 
     async def coming(self, *, path: str) -> bool:
         """Whether a session comes back by itself, now or at a later try."""
@@ -577,7 +561,6 @@ class ManagedAfar:
 _ANSWERS: dict[str, Callable[..., Awaitable[Any]]] = {
     "answer": ManagedAfar.reply,
     "change": ManagedAfar.change,
-    "changed": ManagedAfar.changed,
     "channel": ManagedAfar.channel,
     "coming": ManagedAfar.coming,
     "end_saved": ManagedAfar.end_saved,

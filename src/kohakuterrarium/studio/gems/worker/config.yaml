@@ -1,0 +1,43 @@
+name: worker
+version: "1.0"
+
+system_prompt_file: system.md
+
+# It works in every project, not in one folder.
+pwd_guard: "off"
+
+# It has time: a service that does not answer is asked again without end.
+controller:
+  outage: { tries: 0 }
+
+input: { type: none }
+output: { type: stdout }
+
+tools:
+  - { name: bash, type: builtin }
+  - { name: python, type: builtin }
+  - { name: read, type: builtin }
+  - { name: write, type: builtin }
+  - { name: edit, type: builtin }
+  - { name: multi_edit, type: builtin }
+  - { name: glob, type: builtin }
+  - { name: grep, type: builtin }
+  - { name: tree, type: builtin }
+  - { name: ask, type: builtin }
+  - { name: info, type: builtin }
+  - { name: skill, type: builtin }
+  - { name: search_history, type: builtin }
+  - { name: canvas, type: builtin }
+  - { name: web_fetch, type: builtin }
+  - { name: web_search, type: builtin }
+  - { name: stop_task, type: builtin }
+
+subagents:
+  - { name: explore, type: builtin }
+  - { name: critic, type: builtin }
+
+skills:
+  - "*"
+
+plugins:
+  - { name: compact.auto }

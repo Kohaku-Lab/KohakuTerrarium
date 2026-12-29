@@ -506,12 +506,12 @@ WORDS = {
         "이곳의 크리처와 함께 일하는 다른 컴퓨터",
         "andere Computer, deren Kreaturen mit denen hier arbeiten",
     ),
-    "creatures that wake by themselves and look after your KT": (
-        "會自己醒來、照顧你的 KT 的生物",
-        "会自己醒来、照顾你的 KT 的生物",
-        "自分で目を覚まし、KT の面倒を見るクリーチャー",
-        "스스로 깨어나 KT를 돌보는 크리처",
-        "Kreaturen, die von selbst aufwachen und sich um dein KT kümmern",
+    "your assistants, which also look in by themselves": (
+        "你的助理，也會自己醒來看看",
+        "你的助理，也会自己醒来看看",
+        "あなたのアシスタント。自分でも様子を見に来ます",
+        "당신의 비서. 스스로 살피러 오기도 합니다",
+        "deine Assistenten, die auch von selbst vorbeischauen",
     ),
     "Claude Code, Codex, agy …": (
         "Claude Code、Codex、agy…",
@@ -534,12 +534,12 @@ WORDS = {
         "계정, 휴대폰과 원격, 화면, 업데이트, 보안 점검",
         "Konten, Handy und Fernzugriff, Bildschirme, Updates, Sicherheitsprüfung",
     ),
-    "creatures that wake by themselves and look after your KT: talk, diary, chat apps": (
-        "會自己醒來、照顧你的 KT 的生物：聊天、日記、聊天軟體",
-        "会自己醒来、照顾你的 KT 的生物：聊天、日记、聊天软件",
-        "自分で目を覚まし KT の面倒を見るクリーチャー：会話、日記、チャットアプリ",
-        "스스로 깨어나 KT를 돌보는 크리처: 대화, 일기, 채팅 앱",
-        "Kreaturen, die von selbst aufwachen und sich um dein KT kümmern: Gespräch, Tagebuch, Chat-Apps",
+    "your assistants, which also look in by themselves: talk, diary, chat apps": (
+        "你的助理，也會自己醒來看看：聊天、日記、聊天軟體",
+        "你的助理，也会自己醒来看看：聊天、日记、聊天软件",
+        "あなたのアシスタント：会話、日記、チャットアプリ",
+        "당신의 비서: 대화, 일기, 채팅 앱",
+        "deine Assistenten: Gespräch, Tagebuch, Chat-Apps",
     ),
     "pages, documents, code and pictures your creatures made": (
         "珍珠：生物做出來的網頁、文件、程式碼和圖片",
