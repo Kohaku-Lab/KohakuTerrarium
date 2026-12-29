@@ -5,8 +5,7 @@
         <AttachTab :tab="tab" />
       </AuthGate>
     </div>
-    <DesktopBackendBanner tells-only />
-    <ServerSilentBar tells-only />
+    <ServerBars tells-only />
     <ToastCenter />
   </div>
 </template>
@@ -17,8 +16,7 @@ import { computed, onMounted, onScopeDispose } from "vue"
 import AuthGate from "@/features/accounts/auth/AuthGate.vue"
 import ToastCenter from "@/features/attention/ToastCenter.vue"
 import { useFollowSettings } from "@/features/settings/store/followSettings"
-import DesktopBackendBanner from "@/features/shell/desktop/DesktopBackendBanner.vue"
-import ServerSilentBar from "@/features/shell/macro/ServerSilentBar.vue"
+import ServerBars from "@/features/shell/macro/ServerBars.vue"
 import AttachTab from "@/features/shell/tabs/kinds/session/AttachTab.vue"
 import { acquireScope, releaseScope } from "@/platform/scope/useScope"
 import { useWindowChrome } from "@/platform/desktop/useWindowChrome"

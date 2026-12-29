@@ -104,6 +104,7 @@ describe("PopoutApp", () => {
       serverSilent.value = pageShutOut.value = true
       await flushPromises()
       expect(line().exists()).toBe(true)
+      expect(line().find('[data-test="server-silent-start"]').exists()).toBe(true)
       expect(line().find("button").exists()).toBe(false)
       for (const state of ["restarting", "failed"]) {
         await shell(state)

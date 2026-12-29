@@ -235,6 +235,7 @@ def test_secondary_windows_may_only_call_commands_that_act_on_themselves():
         "set_summon_shortcut",
         "set_close_to_tray",
         "take_pending_opens",
+        "restart_backend",
     }
     assert powerful <= _allowed("main.json") | _allowed("overlay.json")
     assert _allowed("overlay.json") & powerful == {"close_overlay_window"}

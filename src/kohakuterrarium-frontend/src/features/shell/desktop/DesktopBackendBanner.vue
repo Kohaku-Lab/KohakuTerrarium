@@ -19,7 +19,6 @@ import { useI18n } from "@/platform/i18n/i18n"
 const BACKEND_EVENT = "kt:desktop-backend-state"
 const SHOWN = new Set(["restarting", "failed"])
 
-/** `tellsOnly`: in a window that may not start the backend, which the main window does. */
 defineProps({ tellsOnly: { type: Boolean, default: false } })
 const { t } = useI18n()
 const message = ref("")

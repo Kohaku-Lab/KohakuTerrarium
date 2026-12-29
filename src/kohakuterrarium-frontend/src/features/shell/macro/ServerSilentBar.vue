@@ -32,8 +32,7 @@ import { addressClosed } from "@/platform/ws/addressClosed"
 import { pageShutOut, serverSilent } from "@/platform/ws/serverSilent"
 import { unsentCount } from "@/state/waiting/unsent"
 
-/** `tellsOnly`: in a window that may not start the backend, which the main window does. */
-defineProps({ tellsOnly: { type: Boolean, default: false } })
+const props = defineProps({ tellsOnly: { type: Boolean, default: false } })
 /** Over every page while KT does not answer: what is shown is how it was before, and what the user said since waits. */
 const { t } = useI18n()
 const bar = ref(null)
@@ -73,6 +72,7 @@ const says = computed(() => {
 const wayOn = computed(() => {
   if (!pageShutOut.value) return startCommand.value && t("remote.silentStart", { command: startCommand.value })
   if (!inApp.value) return t("remote.startedAgainRun", { command: "kt web" })
+  if (props.tellsOnly) return t("remote.startedAgainMain")
   return failed.value ? t("remote.startedAgainByHand") : ""
 })
 // Each of these says more in its own place.

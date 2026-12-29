@@ -13,9 +13,8 @@
     <OverlayLayer />
     <DesktopOpenHost />
     <DesktopFirstRun v-if="desktop" />
-    <DesktopBackendBanner />
     <AddressClosedBar />
-    <ServerSilentBar />
+    <ServerBars />
     <LostComputer v-if="lostComputer" />
     <UpdateBar />
     <EditorBar v-if="framed" />
@@ -40,9 +39,8 @@ import { onBeforeUnmount, ref, watch } from "vue"
 import { choosePhone, lostComputer, useAppPlace } from "@/features/accounts/hosts/places/useAppPlace"
 import AuthGate from "@/features/accounts/auth/AuthGate.vue"
 import AddressClosedBar from "@/features/shell/macro/AddressClosedBar.vue"
-import ServerSilentBar from "@/features/shell/macro/ServerSilentBar.vue"
+import ServerBars from "@/features/shell/macro/ServerBars.vue"
 import CommandPalette from "@/features/shell/palette/CommandPalette.vue"
-import DesktopBackendBanner from "@/features/shell/desktop/DesktopBackendBanner.vue"
 import DiskFullBar from "@/features/shell/macro/DiskFullBar.vue"
 import NodeStoppedBar from "@/features/shell/macro/NodeStoppedBar.vue"
 import ShortcutHelp from "@/features/shell/commands/ShortcutHelp.vue"

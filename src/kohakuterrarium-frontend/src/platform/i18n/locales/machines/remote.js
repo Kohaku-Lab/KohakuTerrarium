@@ -7,6 +7,7 @@ export default {
     "remote.startedAgain": "KT was started again and does not know this page any more.",
     "remote.startedAgainRun": "Run {command} on this computer, then this page goes on.",
     "remote.startedAgainByHand": "That did not work. Close this window and open KT again.",
+    "remote.startedAgainMain": "Reload in the main window.",
     "remote.addressClosed":
       "This address was closed. To go on, open “Phone and remote” at the computer again. If it shows another address then, scan the new code.",
     "remote.refused.unknownPage":
@@ -21,6 +22,7 @@ export default {
     "remote.startedAgain": "KT 重新啟動過，已經不認得這一頁。",
     "remote.startedAgainRun": "在這台電腦上執行 {command}，這一頁就能繼續用了。",
     "remote.startedAgainByHand": "沒有成功。請關掉這個視窗，再打開 KT。",
+    "remote.startedAgainMain": "請到主視窗按「重新載入」。",
     "remote.addressClosed":
       "這個網址已關閉。要繼續使用，請在電腦上重新開啟「手機與遠端」；如果網址變了，請掃描新的 QR code。",
     "remote.refused.unknownPage":
@@ -35,6 +37,7 @@ export default {
     "remote.startedAgain": "KT 重新启动过，已经不认识这一页。",
     "remote.startedAgainRun": "在这台电脑上运行 {command}，这一页就能继续用了。",
     "remote.startedAgainByHand": "没有成功。请关掉这个窗口，再打开 KT。",
+    "remote.startedAgainMain": "请到主窗口点“重新加载”。",
     "remote.addressClosed":
       "这个网址已关闭。要继续使用，请在电脑上重新打开“手机与远程”；如果网址变了，请扫描新的二维码。",
     "remote.refused.unknownPage":
@@ -52,6 +55,7 @@ export default {
       "このコンピューターで {command} を実行すると、このページの続きを使えます。",
     "remote.startedAgainByHand":
       "うまくいきませんでした。このウィンドウを閉じて、KT を開き直してください。",
+    "remote.startedAgainMain": "メインウィンドウで「再読み込み」を押してください。",
     "remote.addressClosed":
       "このアドレスは閉じられました。続けるには、コンピューターで「スマホとリモート」をもう一度開いてください。アドレスが変わった場合は、新しい QR コードを読み取ってください。",
     "remote.refused.unknownPage":
@@ -68,6 +72,7 @@ export default {
     "remote.startedAgainRun":
       "이 컴퓨터에서 {command} 명령을 실행하면 이 페이지를 이어서 쓸 수 있습니다.",
     "remote.startedAgainByHand": "열지 못했습니다. 이 창을 닫고 KT를 다시 여세요.",
+    "remote.startedAgainMain": "메인 창에서 ‘새로고침’을 누르세요.",
     "remote.addressClosed":
       "이 주소는 닫혔습니다. 계속하려면 컴퓨터에서 ‘휴대폰과 원격’을 다시 여세요. 주소가 바뀌면 새 QR 코드를 스캔하세요.",
     "remote.refused.unknownPage":
@@ -85,6 +90,7 @@ export default {
       "Führe an diesem Computer {command} aus, dann geht es auf dieser Seite weiter.",
     "remote.startedAgainByHand":
       "Das hat nicht geklappt. Schließe dieses Fenster und öffne KT neu.",
+    "remote.startedAgainMain": "Klicke im Hauptfenster auf „Neu laden“.",
     "remote.addressClosed":
       "Diese Adresse wurde geschlossen. Öffne am Computer „Handy & Fernzugriff“ wieder, um weiterzumachen. Zeigt es dann eine andere Adresse, scanne den neuen Code.",
     "remote.refused.unknownPage":
