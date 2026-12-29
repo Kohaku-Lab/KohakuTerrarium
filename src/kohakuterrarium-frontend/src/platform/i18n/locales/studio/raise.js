@@ -106,7 +106,7 @@ export default {
     "raise.habit.gems": "Has the tools of a Gems, which only a Gems can use.",
     "raise.habit.ui.apps": "Puts pages, documents and pictures on the canvas beside the chat.",
     "raise.habit.ui.declarative": "Draws tables, charts and buttons in its answers.",
-    "raise.habit.ui.view": "Proposes another view of the page, and you decide.",
+    "raise.habit.ui.view": "Opens on your page what you ask to see.",
   },
   "zh-TW": {
     "raise.start.intoProject": "{name} 是已安裝的套件。在這裡養的生物會放進你自己的專案。",
@@ -211,7 +211,7 @@ export default {
     "raise.habit.gems": "有 Gems 的工具，只有 Gems 用得到。",
     "raise.habit.ui.apps": "把頁面、文件和圖片放到對話旁的畫布。",
     "raise.habit.ui.declarative": "會在回答裡畫表格、圖表和按鈕。",
-    "raise.habit.ui.view": "會提議換個畫面，由你決定。",
+    "raise.habit.ui.view": "你說想看什麼，它就在你的畫面上打開。",
   },
   "zh-CN": {
     "raise.start.intoProject": "{name} 是已安装的包。在这里养的生物会放进你自己的项目。",
@@ -316,7 +316,7 @@ export default {
     "raise.habit.gems": "有 Gems 的工具，只有 Gems 用得到。",
     "raise.habit.ui.apps": "把页面、文档和图片放到对话旁的画布。",
     "raise.habit.ui.declarative": "会在回答里画表格、图表和按钮。",
-    "raise.habit.ui.view": "会提议换个画面，由你决定。",
+    "raise.habit.ui.view": "你说想看什么，它就在你的页面上打开。",
   },
   ja: {
     "raise.start.intoProject":
@@ -422,7 +422,7 @@ export default {
     "raise.habit.gems": "Gems のツールを持っています。使えるのは Gems だけです。",
     "raise.habit.ui.apps": "ページ、文書、画像をチャットの横のキャンバスに置きます。",
     "raise.habit.ui.declarative": "答えの中に表、グラフ、ボタンを描きます。",
-    "raise.habit.ui.view": "ページの別の表示方法を提案します。決めるのはあなたです。",
+    "raise.habit.ui.view": "見たいと言ったものを、あなたのページに開きます。",
   },
   de: {
     "raise.start.intoProject":
@@ -531,7 +531,7 @@ export default {
     "raise.habit.gems": "Hat die Werkzeuge eines Gems, die nur ein Gems benutzen kann.",
     "raise.habit.ui.apps": "Legt Seiten, Dokumente und Bilder auf den Canvas neben dem Chat.",
     "raise.habit.ui.declarative": "Zeichnet Tabellen, Diagramme und Knöpfe in ihre Antworten.",
-    "raise.habit.ui.view": "Schlägt eine andere Ansicht vor, und du entscheidest.",
+    "raise.habit.ui.view": "Öffnet auf deiner Seite, was du sehen willst.",
   },
   ko: {
     "raise.start.intoProject":
@@ -637,6 +637,6 @@ export default {
     "raise.habit.gems": "Gems의 도구를 가지고 있습니다. Gems만 쓸 수 있습니다.",
     "raise.habit.ui.apps": "페이지, 문서, 그림을 대화 옆 캔버스에 놓습니다.",
     "raise.habit.ui.declarative": "답 안에 표, 차트, 버튼을 그립니다.",
-    "raise.habit.ui.view": "화면을 바꾸자고 제안합니다. 결정은 사용자가 합니다.",
+    "raise.habit.ui.view": "보고 싶다고 한 것을 사용자의 페이지에 엽니다.",
   },
 }

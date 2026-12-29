@@ -1,5 +1,6 @@
 """What a creature hears of the file the user has open beside the chat."""
 
+import asyncio
 import json
 
 import pytest
@@ -11,6 +12,7 @@ from kohakuterrarium.core.incoming.pointing import POINTING_MIME
 from kohakuterrarium.core.incoming.viewing import viewing_text
 from kohakuterrarium.llm.message import FilePart, TextPart
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.output import OutputRecorder
 
@@ -104,6 +106,35 @@ async def test_it_is_said_once_and_again_only_when_it_changed(tmp_path):
         assert content.count("def total(self)") == 1
     slips = [e for e in store.get_events("a") if e.get("type") == "slip"]
     assert len(slips) == 10
+    store.close()
+
+
+async def test_what_the_window_can_change_is_said_once_to_who_has_the_tool(tmp_path):
+    store = SessionStore(tmp_path / "s.kohakutr")
+    agent = _build(store)
+    can = {"tab": ["chat", "graph"], "BAD NAME": ["x"], "panel": ["none", "Do it!"]}
+    here = {"window": {"page": "p", "message": 1, "can": can}}
+    more = {"window": {"page": "q", "message": 2, "can": {"tab": ["chat"]}}}
+    async with agent:
+        # Without a page that draws it there is no such tool, and nothing is said.
+        assert await _read(agent, here) == ""
+        web = StreamOutput("web", asyncio.Queue(), agent=agent)
+        agent.output_router.add_secondary(web)
+        web.set_client_renderers({"kt.view": 2})
+        said = await _read(agent, {**CART, **here})
+        assert "src/cart.py open.]" in said
+        assert "tab: chat, graph; panel: none.]" in said and "BAD" not in said
+        assert await _read(agent, {**CART, **here}) == ""
+        # Another window that can do the same is no news; what can be done is.
+        other = {"window": {**here["window"], "page": "q", "message": 9}}
+        assert await _read(agent, {**CART, **other}) == ""
+        assert "tab: chat.]" in await _read(agent, {**CART, **more})
+        agent.repeat_notes()
+        said = await _read(agent, {**CART, **more})
+        assert "tab: chat.]" in said and "src/cart.py open.]" in said
+        assert await _read(agent, {"window": "nonsense"}) == (
+            "[The user has no file open beside the chat any more.]"
+        )
     store.close()
 
 

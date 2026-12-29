@@ -18,6 +18,8 @@
       </template>
     </TouchHeader>
     <MachineNotice v-if="machine" v-show="!room.keyboard.value" strip :machine="machine" :session-name="sessionName" />
+    <!-- Over what was opened on top of the chat, it lies at the foot of the screen. -->
+    <Teleport v-if="view" to="body" :disabled="!ctx.layers.value.length"><ViewChangeLine v-show="!room.keyboard.value" :view="view" :floating="ctx.layers.value.length > 0" /></Teleport>
     <SplitNotice v-show="!room.keyboard.value" />
     <StandingNotes v-show="!room.keyboard.value" />
     <ConfigNotes v-show="!room.keyboard.value" />
@@ -38,6 +40,7 @@
 import { computed, ref } from "vue"
 
 import { channelOf } from "@/features/chat/room/rows"
+import ViewChangeLine from "@/features/chat/widgets/view/ViewChangeLine.vue"
 import MachineNotice from "@/features/cluster/away/MachineNotice.vue"
 import CreatureMark from "@/design/marks/CreatureMark.vue"
 import ChatTab from "@/features/session/chat/columns/ChatTab.vue"
@@ -71,7 +74,12 @@ import { useI18n } from "@/platform/i18n/i18n"
  * waits. In a channel the header names it and opens its members. The name and the jar open all that is inside the session; everything
  * opened from there lies over the chat, which stays as it is.
  */
-defineProps({ machine: { type: Object, default: null }, sessionName: { type: String, default: "" } })
+defineProps({
+  machine: { type: Object, default: null },
+  sessionName: { type: String, default: "" },
+  // The page as a view a creature may change (`model/sessionView.js`).
+  view: { type: Object, default: null },
+})
 defineEmits(["stop"])
 
 const ctx = useSessionV2()

@@ -12,7 +12,12 @@ the default rather than failing the resume.
 import json
 from typing import Any
 
-from kohakuterrarium.builtins.plugin_catalog import NEW_SINCE_2, ONCE_OPT_IN
+from kohakuterrarium.builtins.plugin_catalog import (
+    NEW_SINCE_2,
+    ON_SINCE_3,
+    ONCE_OPT_IN,
+    default_on,
+)
 from kohakuterrarium.core.agent.notes.limits import check_lost_limits
 from kohakuterrarium.core.config.settings import (
     KEY_CHOICE_STATE_KEY,
@@ -34,6 +39,8 @@ PLUGIN_OPTIONS_STATE_SUFFIX = "plugin_options"
 PLUGINS_KNOWN_STATE_KEY = "plugins_known"
 # Those of the enabled ones that nobody chose: they are on by default.
 PLUGINS_BY_DEFAULT_STATE_KEY = "plugins_by_default"
+# Those that a new creature had on by default then, chosen or turned off here or not.
+PLUGINS_DEFAULT_ON_STATE_KEY = "plugins_default_on"
 TOOL_SELECTION_STATE_KEY = "disabled_tools"
 MCP_SWITCHES_STATE_KEY = "mcp_switches"
 PROMPT_EDITS_STATE_KEY = "prompt_edits"
@@ -110,6 +117,8 @@ def persist_plugin_selection(agent: Any, enabled_names: list[str]) -> None:
             store.state[_state_key(agent, PLUGINS_KNOWN_STATE_KEY)] = json.dumps(known)
             by_default = json.dumps(sorted(manager.default_on_names()))
             store.state[_state_key(agent, PLUGINS_BY_DEFAULT_STATE_KEY)] = by_default
+            usual = json.dumps(sorted(default_on()))
+            store.state[_state_key(agent, PLUGINS_DEFAULT_ON_STATE_KEY)] = usual
             if (left := getattr(agent, "left_out", None)) is not None:
                 enabled_names, off = left.guards.chosen(agent, enabled_names)
                 _vouch(store, off, limited=limits_of(agent) is not None)
@@ -364,6 +373,8 @@ def _align(agent: Any, store: Any, pm: Any, enabled: list[str], guards: Any) -> 
     came_later = current - set(known) if known_ok else set(NEW_SINCE_2)
     if not told:
         came_later |= ONCE_OPT_IN
+    usual, usual_ok = _load_name_list(agent, store, PLUGINS_DEFAULT_ON_STATE_KEY)
+    came_later |= default_on() - set(usual) if usual_ok else ON_SINCE_3
     for name in sorted(current - persisted - came_later):
         plugin = pm.get_plugin(name)
         if plugin is None or (guards is not None and guards.stays_on(plugin)):

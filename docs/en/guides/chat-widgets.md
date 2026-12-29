@@ -374,7 +374,8 @@ its text, and the lines or the area in percent. What comes from the pearl is mar
 - **One question.** `await context.widgets.ask(renderer, spec, names={...},
   timeout_s=..., **open_options)` opens a widget, returns its first message
   with a name in `names` (or `None` on timeout or close), and closes the
-  widget on every exit, cancellation included. An answer sent the moment the
+  widget on every exit, cancellation included. Give `of_person=False` when the renderer
+  answers by itself, so that nobody is told that something waits for them. An answer sent the moment the
   widget arrives is kept. Prefer it to `open` + `wait` + `close`.
 - **Visibility.** A tool that needs a renderer declares
   `requires_renderers = frozenset({"pkg.board"})`; it is hidden from the

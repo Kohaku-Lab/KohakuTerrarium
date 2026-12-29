@@ -18,6 +18,7 @@ SETTINGS = (
     "plugin_selection",
     "plugins_known",
     "plugins_by_default",
+    "plugins_default_on",
     "disabled_tools",
     "mcp_switches",
     "prompt_edits",

@@ -1571,6 +1571,7 @@ class TestStudioIntegration:
                 "repeat_guard",
                 "ui.apps",
                 "ui.declarative",
+                "ui.view",
             }
             assert {p["name"] for p in plugins if p["enabled"]} == on_by_default
             assert all(

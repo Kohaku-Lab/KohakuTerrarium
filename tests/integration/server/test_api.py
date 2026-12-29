@@ -88,7 +88,7 @@ from kohakuterrarium.studio.sessions.search import search as _memory_search
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.creature.host import apply_creature_name
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
-from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.testing.mcp_http import bearer_mcp_server
 from kohakuterrarium.utils.logging import current_log_path, get_logger
@@ -108,6 +108,7 @@ pytestmark = pytest.mark.timeout(60)
 # unused entry per call; a plain creature turn = one LLM call.
 _REPLY_ONE = "Hello from the scripted creature."
 _REPLY_TWO = "Second scripted creature reply."
+_REPLY_TWO_ENTRY = ScriptEntry(_REPLY_TWO)
 
 _CREATURE_CONFIG = """\
 name: alice
@@ -1464,6 +1465,58 @@ class TestApiIntegration:
             assert client.get(address).content == b"shot"
             assert "c2hvdA" not in str(events)
 
+            # The first asks to see the graph. Both windows hear of it, the frame names
+            # the page that wrote, and the creature reads what that page answers.
+            show = [("adjust_view", {"change": "tab", "to": "graph"})]
+            ask = "show me the graph here"
+            scripted_llm.script += [
+                ScriptEntry(match=ask, calls=show),
+                _REPLY_TWO_ENTRY,
+            ]
+            for ws_end in (sender, watcher):
+                ws_end.send_json({"type": "client_hello", "renderers": {"kt.view": 2}})
+            can = {"tab": ["chat", "graph"], "panel": ["none", "usage"]}
+            window = {"page": "p_first", "message": 1, "can": can}
+            sender.send_json(
+                {"type": "input", "content": ask, "viewing": {"window": window}}
+            )
+
+            def view_frame(ws_end, kind="widget"):
+                while True:
+                    frame = ws_end.receive_json()
+                    renderer = (frame.get("payload") or {}).get("renderer")
+                    if frame.get("type") == kind and (
+                        kind != "widget" or renderer == "kt.view"
+                    ):
+                        return frame
+
+            asked, heard = view_frame(sender), view_frame(watcher)
+            assert asked["event_id"] == heard["event_id"]
+            wanted = {"op": "set", "change": "tab", "to": "graph"}
+            assert asked["payload"]["spec"] == {
+                "page": "p_first",
+                "message": 1,
+                **wanted,
+            }
+            shows = {"tab": "graph", "panel": "none"}
+            answer = {"outcome": "changed", "shows": shows, "can": can}
+            sender.send_json(
+                {
+                    "type": "widget_msg",
+                    "event_id": asked["event_id"],
+                    "name": "view",
+                    "data": answer,
+                }
+            )
+            assert view_frame(watcher, "widget_close")["event_id"] == asked["event_id"]
+            while sender.receive_json().get("type") != "idle":
+                pass
+            sent = live.agent.llm.last_messages
+            (told,) = [str(m) for m in sent if "adjust_view can change" in str(m)]
+            assert ask in told and "tab: chat, graph; panel: none, usage" in told
+            assert "Done: tab is graph." in str(sent[-1])
+            assert "tab graph, panel none" in str(sent[-1])
+
         original_events = client.get(f"{base}/history").json()["events"]
         with client.websocket_connect(ws_url) as ws:
             ws.receive_json()
@@ -1511,6 +1564,9 @@ class TestApiIntegration:
             for message in reversed(scripted_llm.call_log[-1])
             if message["role"] == "user"
         )
+        # No window is open any more, and with it goes what only a window can show.
+        gone, *prepared = prepared
+        assert "`adjust_view`" in gone["text"]
         place = prepared[0]["text"].removeprefix(
             "Attached picture: original.png\nPath: "
         )

@@ -1,6 +1,6 @@
 <template>
   <div class="h-full min-h-0 flex flex-col gap-3 overflow-hidden">
-    <ViewProposalBar v-if="traceView" :view="traceView" />
+    <ViewChangeLine v-if="traceView" :view="traceView" />
 
     <!-- Filters (V3) + Live attach toggle (V4) -->
     <TraceFilters v-model="filterModel" :agents="agents" :label-of="detail.labelOf" :live-status="liveStatus" :follows="detail.live" />
@@ -59,7 +59,7 @@ import { useVirtualizer } from "@tanstack/vue-virtual"
 import { computed, nextTick, onUnmounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
-import ViewProposalBar from "@/features/chat/widgets/view/ViewProposalBar.vue"
+import ViewChangeLine from "@/features/chat/widgets/view/ViewChangeLine.vue"
 import { injectViewOwner } from "@/features/chat/widgets/view/views"
 import TraceEventDetail from "@/features/history/viewer/trace/TraceEventDetail.vue"
 import SubagentConversationPanel from "@/features/chat/subagent/SubagentConversationPanel.vue"
@@ -110,7 +110,7 @@ const filterModel = computed({
     filters.value = { ...value, agent: explicitAgent.value || defaultAgent.value }
   },
 })
-const traceView = useTraceView({ owner: injectViewOwner(), filters, filterModel, detail, t })
+const traceView = useTraceView({ owner: injectViewOwner(), filters, filterModel })
 const retryGeneration = ref(0)
 const dispatchedKey = ref("")
 let bindingKey = ""

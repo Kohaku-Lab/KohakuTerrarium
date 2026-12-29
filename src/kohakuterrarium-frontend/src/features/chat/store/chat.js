@@ -3442,7 +3442,8 @@ const _chatStoreOptions = {
     /**
      * Send `text` (a string or content parts) to `tab`, the active conversation by default.
      * In a channel, `replyTo` is the id of the message it answers. `viewing` says to a
-     * creature which file is open beside the chat, empty for none, `listening` that the user
+     * creature which file is open beside the chat, none of it for none, and what of this
+     * window it may show in another way (`window`), `listening` that the user
      * hears the answer. `beside`: it is not the draft of the conversation.
      */
     async send(

@@ -7,20 +7,13 @@
 
 import { computed, onBeforeUnmount, onMounted, watch } from "vue"
 
-import { MORE_ITEMS, sessionTabs } from "@/features/session/model/sessionModel"
+import { SESSION_TOOLS, sessionTabs } from "@/features/session/model/sessionModel"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { dockPanelList } from "@/ext/kinds/panels/dockPanels"
 import { useAccessStore } from "@/platform/hosts/access"
 import { usePaletteStore } from "@/state/palette/palette"
 
 export const SESSION_COMMAND = "session:"
-
-const TOOLS = [
-  ...MORE_ITEMS,
-  { id: "drives", icon: "i-carbon-task", target: "widget" },
-  { id: "jobs", icon: "i-carbon-play-outline", target: "widget" },
-  { id: "canvas", icon: "i-carbon-paint-brush", target: "side" },
-]
 
 let shells = 0
 
@@ -66,7 +59,7 @@ export function useSessionCommands(ctx, { phone, touch = phone, keys = () => !ph
       },
     }
     if (phone.value) return [...tabs, invite]
-    const tools = TOOLS.filter((tool) => access.isOpen(tool.id)).map((tool) => ({
+    const tools = SESSION_TOOLS.filter((tool) => access.isOpen(tool.id)).map((tool) => ({
       id: `tool:${tool.id}`,
       label: t("command.tool", { name: t(`${tool.target}.${tool.id}.title`) }),
       icon: tool.icon,

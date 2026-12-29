@@ -23,7 +23,7 @@ tags:
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`, `on_load` | 工具调用前先问用户。 |
 | [`ui.apps`](#uiapps) | 50 | `contribute_tools`, `presentation_contribution` | 加上 `canvas`：聊天旁边的网页、文档、代码和图片。 |
 | [`ui.declarative`](#uideclarative) | 50 | `presentation_contribution`, `pre_llm_call` | 行内 UI：回答里的 `<ui>` 组件（渲染器 `kt.ui`）。 |
-| [`ui.view`](#uiview) | 50 | `contribute_tools` | 加上 `adjust_view`：Agent 提议改视图，由用户点应用（渲染器 `kt.view`）。默认关闭。 |
+| [`ui.view`](#uiview) | 50 | `contribute_tools` | 加上 `adjust_view`：生物直接在用户正在用的窗口里打开他想看的东西，可以撤销（渲染器 `kt.view`）。 |
 | [`browser`](#browser) | 0 | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content`, `on_disable` | 一个可以交互的 Chromium，用六个 `browser_*` 工具操作。 |
 | [`computer`](#computer) | 50 | `contribute_tools`, `runtime_services`, `pre_llm_call`, `get_prompt_content`, `get_tool_visibility` | 给生物一个自己的桌面，用 `computer_look` 和 `computer_do` 操作。 |
 | `goal` | 50 | `contribute_user_commands` | `/goal`：让生物连着做很多轮的一件事。见 [目标和自己往下干的活](../guides/goal.md)。 |
@@ -35,7 +35,7 @@ tags:
 
 给插件写了它没有的选项，什么都不会改变，启动时会提醒你，并指出你大概想写的那个名字。
 
-`browser`、`computer`、`persistent`、`repeat_guard`、`ui.apps` 和 `ui.declarative` **默认打开**，`Terrarium` 里每只生物的 `goal` 也是；其他插件默认不开。`browser` 和 `computer` 在你到设置里开启浏览器或某个地方之前，什么都不加。`persistent` 只在用户用 `/persistent on` 开着这个模式时，才加提示词和工具。`repeat_guard` 不加提示词，也不加工具。两个 `ui.*` 插件要等连着的客户端能画出它们的渲染器才生效，所以没有界面的生物不会从它们拿到任何提示词或工具。要关掉哪个，在 `plugins:` 里写一项：
+`browser`、`computer`、`persistent`、`repeat_guard`、`ui.apps`、`ui.declarative` 和 `ui.view` **默认打开**，`Terrarium` 里每只生物的 `goal` 也是；其他插件默认不开。`browser` 和 `computer` 在你到设置里开启浏览器或某个地方之前，什么都不加。`persistent` 只在用户用 `/persistent on` 开着这个模式时，才加提示词和工具。`repeat_guard` 不加提示词，也不加工具。三个 `ui.*` 插件要等连着的客户端能画出它们的渲染器才生效，所以没有界面的生物不会从它们拿到任何提示词或工具。要关掉哪个，在 `plugins:` 里写一项：
 
 ```yaml
 plugins:
@@ -394,40 +394,38 @@ plugins:
 
 ## `ui.view`
 
-提供 `adjust_view` 工具：Agent 针对发来消息的那个网页窗口，提议改一个视图，比如让轨迹标签页“这里只显示错误”。用户在那个窗口里点应用之前，什么都不变；工具返回的是实际结果。只有连着的客户端能渲染 `kt.view` 时，模型才看得到这个工具和它的说明。实现在 `src/kohakuterrarium/builtins/plugins/view/plugin.py` 和 `src/kohakuterrarium/builtins/tools/view/adjust.py`。
+提供 `adjust_view` 工具：对生物说“这里只看错误”或“把关系图放到旁边”，它就改你发消息的那个窗口。改动立刻生效，那个窗口用一行字写明改了什么，带**撤销**。用法见[让生物打开给你看](../guides/conversation.md#让生物打开给你看)。实现在 `src/kohakuterrarium/builtins/plugins/view/plugin.py` 和 `src/kohakuterrarium/builtins/tools/view/adjust.py`。
 
-这个插件**默认关闭**。在 `plugins:` 里加一项，或在聊天里输入 `/plugin enable ui.view`。
+这个插件**默认打开**，没有选项。有连着的客户端能画 `kt.view` 时，模型才看得到这个工具。
 
-### Options
+### 能改什么
 
-| 选项 | 类型 | 默认 | 作用 |
-|---|---|---|---|
-| `timeout_s` | float | 120 | 一个提议等用户多少秒，限定在 5-600 秒。填了不是数字的值，插件加载失败。 |
+| 名称 | 值 |
+|---|---|
+| `tab` | `chat`、`graph`、`status`、`workspace`、`events`、`logs`、`prompt`、`trace`、`settings` |
+| `beside_chat` | `none`、`canvas`、`graph`、`screen` |
+| `panel` | `none`、`usage`、`agents`、`channels`、`memory`、`plugins`、`search`、`drives`、`jobs` |
+| `record` | `closed`、`overview`、`trace`、`cost`：放在聊天旁边的完整记录 |
+| `trace_errors_only` | `on`、`off`：完整记录里“轨迹”的过滤，打开时才有 |
+
+每条消息都带上那个窗口现在有哪些：手机没有 `beside_chat`、`record` 和 `workspace`；`record` 要窗口放得下两个页面。生物在消息旁边读到这份清单一次，内容变了才再读一次。
 
 ### 行为
 
-- 工具先列出窗口里显示着哪些视图（等回应 5 秒），再针对列出时看到的版本（revision），提议一项绝对值的改动。
-- 只有在当前这一轮里发过消息的窗口会显示提议，位置就在要改的视图旁边，带应用和取消两个按钮。连着同一只生物的其他窗口什么都不显示。
-- 模型拿到的结果是这几种之一：`applied`（附上视图现在的状态）、`unchanged`、`cancelled`、`stale`（列出之后视图又变了）、`unavailable`、`invalid`，没人及时回应则是 `expired`。
-- 文本输出（Rich CLI、TUI）对一个提议打印一行，列出视图时什么都不打印。
-
-### 已知限制
-
-- 第一版只支持一个视图：轨迹标签页的“只看错误”过滤。只有分栏布局下，或用户切到检查器之后，轨迹视图才和聊天并排显示；没有打开轨迹视图时，列出来是空的。
-- 两个窗口的输入并进同一轮时，提议归两个窗口共有，谁先回应算谁的。
-- 重新生成和编辑开启的轮次没有新消息，工具在这种轮次里返回 `unavailable`。
-- 用户撤销了改动，生物不会知道；它的下一个提议会得到 `stale` 和当前状态。
-- 连着同一只生物的窗口之间互相信任。发起请求的是哪个窗口，靠客户端自己认，服务器不强制，所以别的已连接客户端也能回应列出请求或提议。
-- 只要有任何一个连着的客户端能画 `kt.view`，工具就会提供。从画不了它的客户端（终端）发的消息，列出时等满 5 秒后得到 "no window answered"。
-- 列出、提议和回应跟其他小组件一样记进对话记录。不保存的是事后再应用某个提议的办法：回放出来的提议是隐藏的，也没法回应。
+- 只改发消息的那个窗口，开着同一个对话的其他窗口保持原样。
+- 不会启动、保存或删除任何东西，页面也不会把它记成用户的选择。
+- 同一次回答里的几项改动共用一行字和一个撤销。用户自己换了画面、关掉那行字，或发出下一条消息时，它就消失。
+- 发消息之后窗口已经换成别的画面时，第一次调用不改，只告诉生物现在显示什么；同样的调用再来一次就照做。
+- 同一轮里有几个窗口的消息时，会问生物指的是哪一个。
+- 窗口已关闭、用户在 ktui 或聊天应用里写、或这一轮不是由新消息开始（比如**重新生成**）时，画面不变，结果写明原因。
+- 用户点了撤销，生物不会收到通知。
 
 ### 示例
 
 ```yaml
 plugins:
   - name: ui.view
-    options:
-      timeout_s: 60
+    enabled: false
 ```
 
 ## `computer`

@@ -44,7 +44,7 @@ They use the same hooks your own plugins do. Every option is in the
 | `compact.auto` | plugin | `post_llm_call`, `on_load` | Trigger context compaction after high-token LLM calls. |
 | `ui.apps` | plugin | `contribute_tools`, `presentation_contribution` | On by default. Adds `canvas`: pages, documents, code and images beside the chat. See [Chat widgets](chat-widgets.md). |
 | `ui.declarative` | plugin | `presentation_contribution`, `pre_llm_call` | On by default. Inline UI: the agent writes tables, charts, diagrams and controls in its replies. See [Chat widgets](chat-widgets.md#inline-ui). |
-| `ui.view` | plugin | `contribute_tools` | The agent proposes a change to a view of the web page; you apply it. See the [reference](../reference/builtin-plugins.md#uiview). |
+| `ui.view` | plugin | `contribute_tools` | On by default. The creature shows you a tab, the graph beside the chat or only errors when you ask, with Undo. See the [reference](../reference/builtin-plugins.md#uiview). |
 | `computer` | plugin | `contribute_tools`, `contribute_user_commands`, `get_tool_visibility`, `runtime_services`, `get_prompt_content`, `pre_llm_call` | On by default; shows nothing until a place is turned on in the settings. A desktop to work on. See [Computer use](computer-use.md). |
 | `browser` | plugin | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content` | A browser for the creature. See [Browser](browser.md). |
 | `goal` | plugin | `contribute_user_commands` | `/goal`: a task that goes on for many turns. KT adds it by itself. See [Goals](goal.md). |

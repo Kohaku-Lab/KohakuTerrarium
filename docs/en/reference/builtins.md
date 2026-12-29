@@ -283,8 +283,8 @@ returns that version. See [Chat widgets](../guides/chat-widgets.md#the-canvas-ca
   `pearl`, `version`, `edits`; for a page `data`, `surface`, `wait_for`,
   `timeout_s`.
 
-**`adjust_view`**: List the views in the user's window, or propose a change to one that the user applies with a click.
-Of the plugin [`ui.view`](builtin-plugins.md#uiview), which is off by default.
+**`adjust_view`**: Show the user something in the window they write in: a tab, the graph beside the chat, only errors.
+Args: `change`, `to`, `window`. Of the plugin [`ui.view`](builtin-plugins.md#uiview).
 
 - Args: `view`, `action`, `args`, `revision`; without `view` it lists them.
 

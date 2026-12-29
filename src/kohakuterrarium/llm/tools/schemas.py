@@ -607,21 +607,15 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
     "adjust_view": {
         "type": "object",
         "properties": {
-            "view": {
+            "change": {
                 "type": "string",
-                "description": "View id from a listing; omit to list the views",
+                "description": "A name the page can change, such as tab; "
+                "omit to read what it shows",
             },
-            "action": {
-                "type": "string",
-                "description": "With view: one of that view's actions",
-            },
-            "args": {
-                "type": "object",
-                "description": "The action's arguments, as absolute values",
-            },
-            "revision": {
+            "to": {"type": "string", "description": "One of its values"},
+            "window": {
                 "type": "integer",
-                "description": "With view: the revision from the listing",
+                "description": "Only when a result asks which window",
             },
         },
     },
