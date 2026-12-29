@@ -7,7 +7,7 @@ Or it is ``{"kind": "happening"}`` with a rule of :mod:`kohakuterrarium.utils.ti
 """
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from datetime import date, datetime, timedelta, timezone, tzinfo
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -153,6 +153,12 @@ def parse_wake(text: str, now: float, zone: tzinfo | None) -> dict[str, Any]:
     raise ValueError(f"{text!r} is not a time. Use one of {WAKE_FORMS}")
 
 
+def said_hours(times: Sequence[str]) -> str:
+    """Times of day as a part of a sentence: ``09:00, 13:00 and 21:00``."""
+    *before, last = times
+    return f"{', '.join(before)} and {last}" if before else last
+
+
 def say_rule(rule: dict[str, Any], zone: tzinfo | None) -> str:
     """A rule in the words :func:`parse_wake` takes."""
     if rule["kind"] == HAPPENING:
@@ -177,6 +183,7 @@ __all__ = [
     "next_clock_time",
     "on_day",
     "parse_wake",
+    "said_hours",
     "say_rule",
     "say_time",
     "zone_of",

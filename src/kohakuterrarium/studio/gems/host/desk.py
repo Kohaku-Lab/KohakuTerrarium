@@ -21,9 +21,10 @@ from kohakuterrarium.studio.gems.places.asked import answered
 from kohakuterrarium.studio.gems.places.rooms import OwnRooms
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.record.model import Gem
-from kohakuterrarium.studio.gems.rhythm.plan import GIVEN
+from kohakuterrarium.studio.gems.rhythm.plan import GIVEN, slot_times
 from kohakuterrarium.studio.gems.rhythm.times import (
     parse_wake,
+    said_hours,
     say_rule,
     say_time,
     zone_of,
@@ -404,8 +405,9 @@ class Desk:
             return Outcome("No time of your own is set. You wake at the usual ones.")
         if rule["kind"] != "once":
             raise InvalidRequestError(
-                "Your own next time is one time. For a repeated one add an entry: "
-                "what='...', wake='daily 08:30'"
+                "Your own next time is one time. Every day you wake at "
+                f"{said_hours(slot_times(self._gem.settings))} already. Something else "
+                "that comes again gets an entry: what='...', wake='weekly mon 10:00'"
             )
         state.chosen_at = rule["at"]
         state.chosen_for = str(given.get("note") or "")

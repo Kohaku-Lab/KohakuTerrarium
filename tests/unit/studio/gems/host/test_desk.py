@@ -61,7 +61,7 @@ async def test_mistakes_are_said(life, ruby):
         ({"what": "x", "session": "Ruby"}, "No running session"),
         ({"item": "g9", "note": "x"}, "g9"),
         ({"note": "x"}, "Name an 'item'"),
-        ({"wake": "daily 09:00"}, "one time"),
+        ({"wake": "daily 09:00"}, "09:00 and 21:00"),
         ({"what": "x", "figure": "dance"}, "'figure' is one of"),
     ):
         done = await _work(ruby, **args)
