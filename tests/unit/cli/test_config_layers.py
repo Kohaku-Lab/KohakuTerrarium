@@ -4,6 +4,7 @@ import argparse
 
 import pytest
 
+from kohakuterrarium.cli.serve import config_layers
 from kohakuterrarium.cli.serve.config_layers import (
     apply_cli_to_overrides,
     load_layered_config,
@@ -54,6 +55,19 @@ def test_each_layer_wins_over_the_one_before(tmp_path, monkeypatch):
     file.write_text(":\n: -", encoding="utf-8")
     with pytest.raises(ValueError, match="invalid YAML"):
         load_layered_config("host")
+
+
+@pytest.mark.parametrize("wrong", ["nan", "inf", "0", "-3", "often"])
+def test_a_heartbeat_that_means_nothing_is_as_if_not_set(
+    tmp_path, monkeypatch, caplog, wrong
+):
+    monkeypatch.setenv("KT_CONFIG_FILE", str(tmp_path / "client.yaml"))
+    monkeypatch.setenv("KT_HEARTBEAT_INTERVAL", wrong)
+    monkeypatch.setattr(config_layers.logger, "handlers", [caplog.handler])
+    for in_file, used in (("7", 7), (wrong, 5.0)):
+        (tmp_path / "client.yaml").write_text(f"heartbeat_interval: {in_file}")
+        assert load_layered_config("client")["heartbeat_interval"] == used
+    assert len(caplog.records) == 3
 
 
 def test_a_whole_number_of_seconds_is_a_heartbeat_too(monkeypatch):
