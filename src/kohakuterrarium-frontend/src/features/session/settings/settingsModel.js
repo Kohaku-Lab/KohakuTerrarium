@@ -1,7 +1,6 @@
 /**
  * Pure helpers of the v2 Settings tab: its sections, which creature a
- * per-creature section targets, model option ids, token formatting and
- * the cost estimate for known model prices.
+ * per-creature section targets and token formatting.
  */
 
 /** Settings sections, in nav order, by group (`labelKey` is a Settings-tab string). */
@@ -55,11 +54,6 @@ export function defaultTarget(instance, activeTab, rootName = null) {
   const name = activeTab === "root" && rootName ? rootName : activeTab
   if (name && !name.startsWith("ch:") && names.includes(name)) return name
   return names[0] || null
-}
-
-/** `provider/name` id of a model catalog entry. */
-export function modelId(model) {
-  return `${model?.provider || model?.login_provider || ""}/${model?.name || ""}`
 }
 
 export { formatTokens } from "@/platform/cost/usage"

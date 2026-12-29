@@ -82,6 +82,11 @@ describe("phone conversations", () => {
     expect(modelOfCreature(INSTANCE, { modelByTab: { worker: { model: "m" } } }, "worker")).toBe(
       "m",
     )
+    // Told without a name: another model is newer than the record, the same one keeps its options.
+    const named = { name: "worker", model: "acme-a", llm_name: "acme/a@reasoning=high" }
+    const told = (model) =>
+      modelOfCreature({ creatures: [named] }, { modelByTab: { worker: { model } } }, "worker")
+    expect(["acme-b", "acme-a", "a"].map(told)).toEqual(["acme-b", named.llm_name, named.llm_name])
     expect(modelOfCreature(INSTANCE, CHAT, "")).toBe("")
     expect(modelOfCreature(INSTANCE, CHAT, "ghost")).toBe("")
   })

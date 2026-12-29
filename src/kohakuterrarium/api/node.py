@@ -39,7 +39,11 @@ from kohakuterrarium.studio.sessions.deleting import refuse_deleted
 from kohakuterrarium.studio.sessions.live.auto_resume import auto_resume_enabled
 from kohakuterrarium.studio.sessions.parts import PartKeeper
 from kohakuterrarium.studio.sessions.registry import get_session_meta
-from kohakuterrarium.studio.sessions.rejoined import learn_sessions, stop_returned
+from kohakuterrarium.studio.sessions.rejoined import (
+    keep_deleting,
+    learn_sessions,
+    stop_returned,
+)
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.budding.copies import PLACE, sweep_soon
 from kohakuterrarium.terrarium.multi_node.record import record_of
@@ -75,7 +79,9 @@ async def take_in(service: MultiNodeTerrariumService, node_id: str) -> None:
 async def while_there(service: MultiNodeTerrariumService, node_id: str) -> None:
     """What is done for a worker for as long as it is connected."""
     await asyncio.gather(
-        keep_trying(service, node_id), service.host_settings.follow(node_id)
+        keep_trying(service, node_id),
+        keep_deleting(service, node_id),
+        service.host_settings.follow(node_id),
     )
 
 

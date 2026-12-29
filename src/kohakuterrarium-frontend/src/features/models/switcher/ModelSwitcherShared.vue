@@ -11,20 +11,7 @@
          CSS ``zoom`` on ``<html>`` inflates relative to the visual
          viewport, which pushed the popover off-screen at zoom > 1.
          Drawer positions relative to the viewport itself. -->
-    <button type="button" class="model-pill" :class="{ 'is-disabled': !canPickModel }" :disabled="!canPickModel" :title="currentModel" :aria-label="heardAs" aria-haspopup="dialog" :aria-expanded="popoverVisible" @click="popoverVisible = !popoverVisible">
-      <span v-if="loading && !models.length" class="text-warm-400 kt-text-caption">{{ t("switcher.loadingModels") }}</span>
-      <template v-else>
-        <span class="flex items-center gap-x-2 min-w-0" :class="ctx.setting && 'flex-wrap'">
-          <ModelName v-if="currentLabel" class="kt-text-caption" :name="currentLabel" data-test="model-pill-name" />
-          <span v-else class="kt-text-body truncate">{{ emptyLabel }}</span>
-          <template v-if="currentOptions.length">
-            <span class="model-pill-options kt-text-micro text-warm-500" :class="!ctx.setting && 'min-w-0 shrink-[9999] truncate'">{{ optionLine(currentOptions) }}</span>
-            <span class="model-pill-options-short hidden kt-text-micro text-warm-500 whitespace-nowrap" aria-hidden="true">{{ optionLine(currentOptions, true) }}</span>
-          </template>
-        </span>
-        <el-icon class="shrink-0 ml-auto text-warm-400"><ArrowDown /></el-icon>
-      </template>
-    </button>
+    <ModelPill v-if="!bare" :selector="currentModel" :models="models" :empty="emptyLabel" :open="popoverVisible" :disabled="!canPickModel" :loading="loading && !models.length" :wraps="!!ctx.setting" @click="popoverVisible = !popoverVisible" />
     <el-drawer v-model="popoverVisible" :title="t('switcher.dialog')" :direction="drawerDirection" :with-header="false" :size="drawerSize" :modal="true" :close-on-click-modal="true" :destroy-on-close="false" append-to-body class="model-switcher-drawer" @open-auto-focus="startList">
       <div v-if="picturing" class="p-3 h-full overflow-y-auto" data-test="pictures-pane">
         <PicturesRow open :told="pictures" class="mb-2" @toggle="picturing = false" />
@@ -115,7 +102,7 @@
             <span v-if="contextInvalid" class="text-coral" role="alert">{{ t("switcher.contextInvalid") }}</span>
             <span v-else-if="contextExceeds" class="text-amber" role="status" data-test="model-context-warning">{{ t("switcher.contextOver", { size: formatContext(contextWindow) }) }}</span>
             <span v-else-if="contextWindow" class="text-warm-400">{{ t("switcher.contextWindow", { size: formatContext(contextWindow) }) }}</span>
-            <span v-if="!contextInvalid && !contextPinned" class="text-warm-400"> {{ t(ctx.setting ? "switcher.contextHintNew" : "switcher.contextHint") }}</span>
+            <span v-if="!contextInvalid && !contextPinned" class="text-warm-400"> {{ t(ctx.forNewOnes ? "switcher.contextHintNew" : "switcher.contextHint") }}</span>
           </div>
         </div>
 
@@ -147,11 +134,9 @@
 
 <script setup>
 import { computed, nextTick, ref, reactive, toValue, useId, watch, onMounted, onUnmounted } from "vue"
-import { ElButton, ElCheckbox, ElDrawer, ElIcon, ElInput, ElMessage, ElOption, ElSelect } from "element-plus"
-import { ArrowDown } from "@element-plus/icons-vue"
+import { ElButton, ElCheckbox, ElDrawer, ElInput, ElMessage, ElOption, ElSelect } from "element-plus"
 
 import { useContextDraft } from "@/features/models/inventory/useContextDraft"
-import { modelName } from "@/features/models/inventory/modelName"
 import { byFamily, fold } from "@/features/models/inventory/modelOrder"
 import { alsoOf } from "@/features/models/inventory/companies"
 import { providerName } from "@/features/models/inventory/providerName"
@@ -167,9 +152,9 @@ import OlderPackage from "@/features/models/inventory/OlderPackage.vue"
 import KeyRow from "@/features/models/keys/KeyRow.vue"
 import CreaturePictures from "@/features/models/pictures/CreaturePictures.vue"
 import PicturesRow from "@/features/models/pictures/PicturesRow.vue"
-import ModelName from "@/features/models/named/ModelName.vue"
-import { modelLine, optionLine, optionTitle, optionWords, sameChoice } from "@/features/models/named/optionWords"
-import { parseSelector } from "@/features/models/named/selector"
+import ModelPill from "@/features/models/named/ModelPill.vue"
+import { modelLine, optionTitle, sameChoice } from "@/features/models/named/optionWords"
+import { exactEntry, parseSelector } from "@/features/models/named/selector"
 import { useSwitcherCatalog } from "./useSwitcherCatalog"
 
 import { getActivePinia } from "pinia"
@@ -178,7 +163,10 @@ import { connectModel } from "@/state/setup/state"
 
 // The model picker. Which instance it is for, how a switch is sent and which
 // models there are comes from its context, so the status bar, the settings and
-// the graph draw the same picker.
+// the graph draw the same picker. `bare` leaves out its button: the host shows one of its own
+// and opens the panel with `open`.
+defineProps({ bare: { type: Boolean, default: false } })
+const popoverVisible = defineModel("open", { type: Boolean, default: false })
 const ctx = useModelSwitcherContext()
 const t = useSharedT()
 
@@ -203,7 +191,6 @@ const canPickModel = computed(() => !!activeInstanceId.value && !!selectedTarget
 
 const uid = `model-switcher-${useId()}`
 const applying = ref(false)
-const popoverVisible = ref(false)
 // The model that draws, for a creature with the tool for it, and whether it is being chosen.
 const pictures = computed(() => ctx.pictures?.told.value || null)
 const picturing = ref(false)
@@ -253,16 +240,7 @@ async function selectSavedAlias(name) {
 }
 
 const currentParsed = computed(() => parseSelector(currentModel.value))
-const currentLabel = computed(() => {
-  const { provider, name } = currentParsed.value
-  return provider && name ? modelName(`${provider}/${name}`, models.value) : name
-})
 const emptyLabel = computed(() => toValue(ctx.noModel) || t("switcher.noModel"))
-const currentOptions = computed(() => optionWords(currentParsed.value.selections, currentEntry.value, t))
-const heardAs = computed(() => {
-  const label = currentLabel.value || emptyLabel.value
-  return [`${t("graph.field.model")}: ${label}`, optionLine(currentOptions.value)].filter(Boolean).join(", ")
-})
 
 /** Whether a search for `query` finds a model of `provider`, by its own name or one of the company. */
 const answers = (model, provider, query) => [model.name, model.model, provider, model.provider_title, alsoOf(provider)].join(" ").toLowerCase().includes(query)
@@ -384,10 +362,7 @@ function joinSelector(provider, name, selections) {
   return `${base}@${entries.map(([g, o]) => `${g}=${o}`).join(",")}`
 }
 
-const currentEntry = computed(() => {
-  const { provider, name } = currentParsed.value
-  return models.value.find((m) => m.name === name && (!provider || (m.provider || m.login_provider) === provider)) || null
-})
+const currentEntry = computed(() => exactEntry(models.value, currentModel.value))
 const currentContextOverride = computed(() => takeContext(currentParsed.value.selections, currentEntry.value?.variation_groups).context)
 // The current model in the form ``draftSelector`` builds, so an untouched draft reads as unchanged.
 const currentNormalized = computed(() => {
@@ -743,37 +718,6 @@ onUnmounted(() => {
   .target-select {
     width: 8.5rem;
   }
-}
-
-.model-pill {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.25rem 0.6rem;
-  min-height: 32px;
-  border-radius: 0.5rem;
-  border: 1px solid color-mix(in srgb, var(--kt-color-warm-500, #8a8480) 25%, transparent);
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  transition:
-    border-color 0.1s ease,
-    background 0.1s ease;
-  min-width: 7rem;
-  max-width: 24rem;
-}
-@media (min-width: 768px) {
-  .model-pill {
-    min-width: 12rem;
-  }
-}
-.model-pill:hover:not(.is-disabled) {
-  border-color: color-mix(in srgb, var(--kt-color-warm-500, #8a8480) 50%, transparent);
-  background: color-mix(in srgb, var(--kt-color-warm-500, #8a8480) 6%, transparent);
-}
-.model-pill.is-disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .model-switcher-body {

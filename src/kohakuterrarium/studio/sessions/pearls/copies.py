@@ -20,9 +20,10 @@ from kohakuterrarium.session.pearls.deletion import (
 )
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.lifecycle.open import once_closed
+from kohakuterrarium.session.store.lifecycle.open import close_owned, once_closed
 from kohakuterrarium.studio.sessions.deleting import is_connected, mirror_of
 from kohakuterrarium.studio.sessions.summary.edit import reindex
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -76,7 +77,8 @@ async def delete_there(
         )
         if not found["had_it"]:
             await _settle_here(mirror, copy, recorded=found["copies"] > 0)
-    except Exception as exc:  # noqa: BLE001 - it is tried again at the next join
+    except Exception as exc:  # noqa: BLE001 - rejoined.keep_deleting tries it again
+        record_of(service).not_deleted[copy.node].set()
         logger.warning(
             "a machine did not delete a pearl from its copy of a session",
             node_id=copy.node,
@@ -128,7 +130,7 @@ async def writer_of(
     try:
         yield store
     finally:
-        await asyncio.to_thread(store.close, update_status=False)
+        await close_owned(store)
 
 
 async def delete_in_mirror(

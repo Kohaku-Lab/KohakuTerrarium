@@ -662,7 +662,6 @@ export default {
   "status.runningJobs": "Running Jobs",
   "status.channels": "Channels",
   "status.compactAt": "Compact at {value}",
-  "status.selectModel": "Select model",
 
   "status.value.running": "running",
   "status.value.idle": "idle",

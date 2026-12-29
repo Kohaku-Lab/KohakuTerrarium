@@ -7,6 +7,7 @@ against the worker that ran it before.
 
 import asyncio
 import time
+from collections import defaultdict
 from collections.abc import (
     AsyncIterator,
     Callable,
@@ -105,6 +106,10 @@ class HostRecord:
     # How many lists were asked for, and worker -> the newest one it answered.
     lists: int = 0
     answered: dict[str, int] = field(default_factory=dict)
+    # Connected worker -> set when it did not delete what was deleted here.
+    not_deleted: defaultdict[str, asyncio.Event] = field(
+        default_factory=lambda: defaultdict(asyncio.Event)
+    )
     # Who answers late, and what it said last.
     late: LateMachines = field(default_factory=LateMachines)
     # Connected workers that said what they run since they joined.

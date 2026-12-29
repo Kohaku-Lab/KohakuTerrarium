@@ -44,6 +44,7 @@
           {{ t("switcher.noPresetMatch") }}
         </div>
       </div>
+      <ModelPick v-if="hasExplicitModel" :value="currentLlm || currentModel" :save="keep" context data-test="creature-model-options" />
       <slot name="more" />
     </div>
   </ListPopover>
@@ -54,7 +55,8 @@ import { computed, onMounted, ref } from "vue"
 
 import ListPopover from "@/design/menu/ListPopover.vue"
 import { catalogAPI } from "@/features/studio/store/api"
-import { modelSelector as selectorOf, usableFirst } from "@/features/studio/common/modelChoice"
+import ModelPick from "@/features/models/choice/ModelPick.vue"
+import { modelSelector as selectorOf, saysEffort, usableFirst } from "@/features/studio/common/modelChoice"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()
@@ -112,9 +114,8 @@ const filtered = computed(() => {
 })
 
 function isCurrent(m) {
-  if (currentLlm.value) return [m.name, selectorOf(m)].includes(currentLlm.value.split("@")[0])
-  if (currentModel.value) return m.model === currentModel.value
-  return false
+  const base = (currentLlm.value || currentModel.value).split("@")[0]
+  return !!base && [currentLlm.value ? m.name : m.model, selectorOf(m)].includes(base)
 }
 
 /** Clear controller.llm/model/provider + legacy top-level fields —
@@ -129,16 +130,26 @@ function onInherit() {
   open.value = false
 }
 
-/** Pick a model, stored as the `controller.llm` reference. */
+/** Pick a model of the list; the one it has keeps its options. */
 function onPick(m) {
   if (!m.available) return
-  emit("patch", "controller.llm", selectorOf(m))
+  if (!isCurrent(m)) keep(selectorOf(m))
+  open.value = false
+}
+
+/** Store the model `selector`, with its options, as the `controller.llm` reference. */
+function keep(selector) {
+  emit("patch", "controller.llm", selector)
+  if (saysEffort(selector)) {
+    emit("patch", "controller.reasoning_effort", undefined)
+    emit("patch", "reasoning_effort", undefined)
+  }
   emit("patch", "controller.model", undefined)
   emit("patch", "controller.provider", undefined)
   emit("patch", "llm_profile", undefined)
   emit("patch", "model", undefined)
   emit("patch", "provider", undefined)
-  open.value = false
+  return selector
 }
 </script>
 

@@ -1,6 +1,5 @@
 """Durable workspace move metadata and history."""
 
-import asyncio
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -9,7 +8,7 @@ from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.lifecycle.open import open_owned_store
+from kohakuterrarium.session.store.lifecycle.open import close_owned, open_owned_store
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -101,4 +100,4 @@ async def settle_stopped_path(path: Path, apply: Callable) -> None:
     try:
         await store.run(_settle, store, apply)
     finally:
-        await asyncio.to_thread(store.close, update_status=False)
+        await close_owned(store)

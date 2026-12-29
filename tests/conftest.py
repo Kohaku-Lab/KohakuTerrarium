@@ -112,7 +112,7 @@ from kohakuterrarium.utils.logging import disable_stderr_logging
 from kohakuterrarium.utils.process.fd_limit import raise_fd_limit  # noqa: E402
 from kohakuterrarium.utils.process.job import join_own_job  # noqa: E402
 from tests.helpers.sessions import resume_shadow
-from tests.helpers.system import standstill, whole_teardown, windows_runs
+from tests.helpers.system import log_fields, standstill, whole_teardown, windows_runs
 from tests.helpers.network.closed_ports import ask_once  # noqa: E402
 from tests.helpers.browser.site import enforce_browser  # noqa: E402
 from tests.helpers.system.fake_winreg import FakeWinreg  # noqa: E402
@@ -204,6 +204,7 @@ _REAL_CONFIG_SNAPSHOT: dict[str, real_config_guard.Stamp] | None = None
 def pytest_sessionstart(session):
     """Capture the real-config baseline once in the pytest controller."""
     global _REAL_CONFIG_SNAPSHOT
+    log_fields.install(session.config)
     if hasattr(session.config, "workerinput"):
         return
     _REAL_CONFIG_SNAPSHOT = real_config_guard.snapshot()

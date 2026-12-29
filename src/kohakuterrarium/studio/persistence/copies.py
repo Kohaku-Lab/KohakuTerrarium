@@ -7,7 +7,7 @@ from typing import Any
 
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.lifecycle.open import open_owned_store
+from kohakuterrarium.session.store.lifecycle.open import close_owned, open_owned_store
 from kohakuterrarium.studio.persistence.fork import find_fork_point
 from kohakuterrarium.studio.persistence.live import Elsewhere
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
@@ -56,7 +56,7 @@ async def _holds(path: Path, event_id: int) -> bool:
     try:
         return await store.run(find_fork_point, store, event_id) is not None
     finally:
-        await asyncio.to_thread(store.close, update_status=False)
+        await close_owned(store)
 
 
 __all__ = ["copied_turn_end", "until_copied"]
