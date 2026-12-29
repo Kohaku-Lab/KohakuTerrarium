@@ -1,6 +1,6 @@
 <template>
   <div ref="rootEl" class="kt-tap kt-v2 kt-v2-canvas kt-pane h-full flex flex-col overflow-hidden" data-test="gem-page">
-    <TouchHeader v-if="isCompact" v-show="!keyboard.isOpen.value || !sideways" :root="alone && view === 'chat'" @back="view === 'chat' ? back() : (view = 'chat')">
+    <TouchHeader v-if="isCompact" v-show="!keyboard.isOpen.value || !sideways" :root="alone && view === 'chat'" :pill-except="isHere" @back="view === 'chat' ? back() : (view = 'chat')">
       <template #title><GemHead v-if="gem" class="flex-1 px-1.5" :gem="gem" :says="stateText" /></template>
       <template v-if="gem && gem.state !== 'elsewhere'" #actions><GemActions v-model:view="view" v-model:only="only" touch :list="true" v-bind="about" v-on="does" /></template>
     </TouchHeader>
@@ -20,28 +20,31 @@
       <div class="flex-1 min-w-0 relative" data-test="gem-view">
         <AttachTab v-if="session" v-show="view === 'chat' && !only" :key="session" :tab="{ ...tab, target: session, config_name: gem.name }" :creature="gem.creature_id" class="absolute inset-0" />
         <div v-if="pages" :key="shows" ref="pageEl" class="absolute inset-0 overflow-y-auto overscroll-contain" :class="shows === 'diary' ? 'px-4 py-4' : 'px-6 tight:px-4 py-5'" data-region>
-          <GemDiary v-if="shows === 'diary'" class="max-w-[var(--kt-v2-read-width)] mx-auto" :entries="entries" :more="more" :working="gem.state === 'working'" :loaded="loaded" :unopened="fresh" @open="openSession" @file="fetchFile" @older="older" />
+          <div v-if="shows === 'diary'" class="max-w-[var(--kt-v2-read-width)] mx-auto lg:px-4">
+            <GemDiary :entries="entries" :more="more" :working="gem.state === 'working'" :loaded="loaded" :unopened="fresh" @open="openSession" @file="fetchFile" @older="older" />
+            <GemAsks class="mt-5" :session="session" @shown="only = false" />
+          </div>
           <GemWork v-else-if="shows === 'list'" :items="work" :soon="soon" v-on="onWork" />
           <GemSettings v-else-if="gem.settings" :gem="gem" :begin-chat="beginChat" @chat-begun="beginChat = false" @save="(draft) => act(gemsAPI.change(id, draft))" @remove="remove" />
         </div>
       </div>
-      <aside v-if="!oneColumn && gem && gem.state !== 'elsewhere' && view === 'chat'" class="kt-v2-panel kt-v2-edge w-72 shrink-0 border-l overflow-y-auto px-4 py-5" data-region><GemWork :items="work" :soon="soon" v-on="onWork" /></aside>
+      <aside v-if="!oneColumn && gem && gem.state !== 'elsewhere' && view === 'chat' && !stream.beside.value" class="kt-v2-panel kt-v2-edge w-72 shrink-0 border-l overflow-y-auto px-4 py-5" data-region><GemWork :items="work" :soon="soon" v-on="onWork" /></aside>
     </div>
   </div>
 </template>
 
 <script setup>
 import { ElMessageBox } from "element-plus"
-import { computed, h, nextTick, onBeforeUnmount, ref, watch } from "vue"
+import { computed, h, nextTick, ref, watch } from "vue"
 
 import { formatTokens } from "@/platform/cost/usage"
 import { useNarrow } from "@/design/split/useNarrow"
 import { useDensity } from "@/platform/device/useDensity"
 import { useSoftKeyboard } from "@/platform/device/useSoftKeyboard"
-import { acquireScope, releaseScope } from "@/platform/scope/useScope"
 import { gemsAPI } from "@/state/gems/api"
 import { useNodeProcessStore } from "@/state/machines/nodeProcess"
 import { provideTranscriptForm } from "@/features/chat/column/transcriptForm"
+import GemAsks from "@/features/gems/diary/GemAsks.vue"
 import GemDiary from "@/features/gems/diary/GemDiary.vue"
 import { nameOf } from "@/features/gems/model/diary"
 import GemActions from "@/features/gems/page/GemActions.vue"
@@ -123,13 +126,11 @@ const session = ref("")
 watch(
   () => (gem.value?.creature_id && gem.value.session_id) || "",
   (now) => {
-    if (now) acquireScope(now)
-    if (session.value) releaseScope(session.value)
+    tabs.showSessionIn(props.tab.id, now)
     session.value = now
   },
   { immediate: true },
 )
-onBeforeUnmount(() => session.value && releaseScope(session.value))
 // A session that is not loaded is loaded for whoever opens the page.
 let asked = false
 watch(
@@ -141,6 +142,8 @@ watch(
   },
   { immediate: true },
 )
+/** What it asks stands in the conversation. */
+const isHere = (item) => item.sessionId === session.value
 const shows = computed(() => (view.value !== "chat" ? view.value : only.value || !session.value ? "diary" : ""))
 const pages = computed(() => gem.value && gem.value.state !== "elsewhere" && shows.value)
 

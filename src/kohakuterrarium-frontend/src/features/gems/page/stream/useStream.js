@@ -173,5 +173,6 @@ export function useStream({ entries, fresh, End, on, t, locale }) {
 
   /** When the oldest message that is loaded was written, in seconds since 1970; 0 without one. */
   const since = computed(() => rows.value.find((row) => row.at)?.at || 0)
-  return { make, since }
+  const beside = computed(() => !!view.value?.beside())
+  return { make, since, beside }
 }

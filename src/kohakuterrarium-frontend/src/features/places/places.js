@@ -77,8 +77,11 @@ const PLACES = {
   graph: (tabs) => tabs.openTab({ kind: "graph", id: "graph" }),
   lab: (tabs) => tabs.openTab({ kind: "dashboard", id: "dashboard" }),
   // Without an `id` the one that was open last; there may be none to go to.
-  session: (tabs, id) => {
-    if (id) return tabs.openTab({ kind: "attach", id: `attach:${id}`, target: id })
+  session: async (tabs, id) => {
+    // That of a Gems opens on its page, which a page that has just begun does not know yet.
+    const gems = useGemsStore()
+    if (id && !gems.loaded && !gems.missing) await gems.load({ join: true })
+    if (id) return tabs.openSurface(id, "chat")
     if (tabs.activeTab?.kind === "attach") return
     const open = tabs.tabs.filter((tab) => tab.kind === "attach")
     if (open.length) tabs.activateTab(open.at(-1).id)

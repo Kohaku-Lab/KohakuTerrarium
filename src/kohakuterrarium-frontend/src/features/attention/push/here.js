@@ -23,21 +23,21 @@ let touchedAt = Date.now()
 /** The ids of the sessions the page shows; null until it follows them. */
 let sessions = null
 
-/** By what the server knows what a tab shows; "" for a tab that shows no conversation. */
+/** By what the server knows what a tab shows; nothing for a tab that shows no conversation. */
 function shownBy(tab) {
   switch (tab?.kind) {
     case "attach": {
       // One that does not run here only says so.
       const runs = useInstancesStore().list.some((one) => matchesInstance(one, tab.target))
-      return runs ? tab.target : ""
+      return runs ? [tab.target] : []
     }
     case "session-viewer":
-      return tab.name
+      return [tab.name]
     case "gem":
     case "symbiont":
-      return tab.id
+      return [tab.id, tab.target].filter(Boolean)
     default:
-      return ""
+      return []
   }
 }
 
@@ -59,7 +59,7 @@ function follow() {
   sessions = computed(() => {
     if (inStudio.value) return []
     const shown = [tabs.activeId, ...Object.values(tabs.tabGroups).map((group) => group.activeId)]
-    return [...new Set(shown.map((id) => shownBy(tabs.byId[id])).filter(Boolean))]
+    return [...new Set(shown.flatMap((id) => shownBy(tabs.byId[id])))]
   })
   watch([inSight, () => sessions.value.join("\n")], () => {
     // Coming to a page is a touch too.

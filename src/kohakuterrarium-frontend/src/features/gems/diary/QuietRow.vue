@@ -10,7 +10,7 @@
       <WakeCost :entry="row.quiet[0]" />
     </template>
     <ol v-else-if="open" class="m-0 mt-1.5 p-0 list-none flex flex-col gap-1.5">
-      <li v-for="one in row.quiet" :key="one.seq" class="grid grid-cols-[auto_1fr] gap-x-3 kt-text-caption leading-[1.1875rem] text-warm-600 dark:text-warm-400">
+      <li v-for="one in [...row.quiet].reverse()" :key="one.seq" class="grid grid-cols-[auto_1fr] gap-x-3 kt-text-caption leading-[1.1875rem] text-warm-600 dark:text-warm-400">
         <time class="font-mono kt-text-caption tabular-nums whitespace-nowrap">{{ row.days ? whenNext(one.started, t, locale.locale) : clockTime(one.started) }}</time>
         <span class="min-w-0 break-words whitespace-pre-line">{{ plainText(words(one)) }}</span>
       </li>

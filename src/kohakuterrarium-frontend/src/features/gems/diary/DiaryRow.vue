@@ -1,9 +1,9 @@
 <template>
   <div class="min-w-0" data-test="diary-wake">
-    <button type="button" class="kt-tap-around max-w-full flex items-start gap-1.5 text-left kt-text-caption text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :aria-expanded="open" data-test="diary-more" @click="$emit('toggle')">
+    <button type="button" class="kt-tap-around max-w-full flex items-start gap-1.5 text-left kt-text-caption text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :disabled="!entry" :aria-expanded="open" data-test="diary-more" @click="$emit('toggle')">
       <time class="shrink-0 tabular-nums">{{ clockTime(at) }}</time
       ><span class="min-w-0 break-words">{{ reason }}</span
-      ><span :class="open ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" class="mt-[0.2em] shrink-0" />
+      ><span v-if="entry" :class="open ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" class="mt-[0.2em] shrink-0" />
     </button>
     <div v-if="entry" class="mt-1 kt-text-emphasis leading-[1.55] text-warm-800 dark:text-warm-100 break-words">
       <template v-if="entry.outcome === 'done'">

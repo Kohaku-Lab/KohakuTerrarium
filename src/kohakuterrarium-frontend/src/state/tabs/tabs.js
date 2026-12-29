@@ -117,11 +117,15 @@ export const useTabsStore = defineStore("tabs", {
       [state.activeId, ...Object.values(state.tabGroups).map((group) => group.activeId)]
         .map((id) => state.byId[id])
         .filter(Boolean),
-    /** Whether the chat of session `target` is on the screen. */
+    /** Whether the chat of session `target`, or `conversation` of it, is on the screen. */
     showsSession() {
-      return (target) =>
+      return (target, conversation = "") =>
         Boolean(target) &&
-        this.shownTabs.some((tab) => tab.kind === "attach" && tab.target === target)
+        this.shownTabs.some(
+          (tab) =>
+            tab.target === target &&
+            (tab.kind === "attach" || homeOfSession(target, conversation)?.id === tab.id),
+        )
     },
     focusedGroup: (state) => state.tabGroups[state.focusedGroupId] ?? null,
     groupCount: (state) => Object.keys(state.tabGroups).length,
@@ -245,6 +249,16 @@ export const useTabsStore = defineStore("tabs", {
       const tab = this.byId[id]
       if (!tab || Object.keys(about).every((key) => tab[key] === about[key])) return
       Object.assign(tab, about)
+      this._dirty()
+    },
+
+    /** Say which session the page in tab `id` shows, such as that of a Gems; "" for none. */
+    showSessionIn(id, target) {
+      const tab = this.byId[id]
+      if (!tab || (tab.target || "") === target) return
+      if (target) acquireScope(target)
+      if (tab.target) releaseScope(tab.target)
+      tab.target = target
       this._dirty()
     },
 

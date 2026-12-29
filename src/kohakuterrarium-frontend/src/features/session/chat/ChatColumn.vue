@@ -344,13 +344,21 @@ provide(AFTER_LIMIT, useMoreAllowed({ messages: viewport.messages, processing: v
 // The phone has a page for one change, with the others of its turn beside it.
 const showChange = (list, at) => ctx.openSide("diff", { ...list[at], list, at })
 
-/** Scroll to a message at the top of the view, and follow the end when all from there on fits. */
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+/** Open the conversation at a message, or at its end when all from there on fits. */
 async function showFrom(id) {
   await viewport.scrollToMessage(id, { block: "start", behavior: "instant" })
+  // Rows take their real height once they are in view.
+  await nextFrame()
+  await nextFrame()
   const el = viewport.viewportEl.value
-  if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 2) viewport.followAfterSend()
+  const row = el?.querySelector(`[data-message-id="${CSS.escape(String(id))}"]`)
+  if (!row) return
+  const below = el.scrollHeight - el.scrollTop - (row.getBoundingClientRect().top - el.getBoundingClientRect().top)
+  if (below <= el.clientHeight) viewport.followAfterSend()
+  else row.scrollIntoView({ block: "start" })
 }
-const form = useTranscriptForm({ messages: viewport.messages, working: () => viewport.processing.value, whole: () => !conversation.canLoadEarlier.value, show: showFrom })
+const form = useTranscriptForm({ messages: viewport.messages, working: () => viewport.processing.value, whole: () => !conversation.canLoadEarlier.value, show: showFrom, beside: () => !!ctx.side.value })
 const turnEndedBy = endedTurns(viewport.messages, () => viewport.processing.value)
 
 function draw(drawn, message, { lastMessage }) {

@@ -22,6 +22,8 @@ import { contextRealm, desktopContextConnected, desktopWork } from "./desktopCon
 import { useWorkSpeech } from "./workSpeech"
 
 export const WORK_CONTEXT_KEY = Symbol("kt-work-context")
+/** The tabs that show the conversation of their `target`. */
+const TALKS = new Set(["attach", "gem"])
 const trackers = new WeakMap()
 
 /** Retain the last selected live tab within one runtime identity. */
@@ -36,7 +38,7 @@ export function startWorkContextTracking() {
       () => ({
         host: JSON.stringify([contextRealm(), getRuntimeScope()]),
         id: tabs.activeId,
-        live: tabs.activeTab?.kind === "attach" && !!tabs.activeTab.target,
+        live: TALKS.has(tabs.activeTab?.kind) && !!tabs.activeTab.target,
         retained: last.value && tabs.byId[last.value],
       }),
       ({ host, id, live, retained }) => {
@@ -89,7 +91,7 @@ export function useWorkContext(options = {}, label = "") {
   const binding = computed(() => {
     if (!toValue(enabled)) return null
     if (explicit) return explicit.value?.chat || null
-    if (tab.value?.kind !== "attach" || !tab.value.target) return null
+    if (!TALKS.has(tab.value?.kind) || !tab.value.target) return null
     const chat = chatStoreOf(tab.value.target)
     return chat?._instanceHostId === hosts.activeHostId &&
       chat._instanceRuntimeScope === getRuntimeScope()

@@ -122,10 +122,12 @@ function create() {
     ),
   )
   const items = computed(() => all.value.filter((item) => !isPatient(item)))
-  const onScreen = (id) => (inStudio.value ? isShownBeside(id) : tabs.showsSession(id))
+  const onScreen = (id, tab) => (inStudio.value ? isShownBeside(id) : tabs.showsSession(id, tab))
   /** Whether `item` holds up a session that is on the screen, where it is asked. */
   const isHere = (item) =>
-    inSight.value && !isPatient(item) && (onScreen(item.scope) || onScreen(item.sessionId))
+    inSight.value &&
+    !isPatient(item) &&
+    (onScreen(item.scope, item.tab) || onScreen(item.sessionId, item.tab))
   const elsewhere = computed(() => all.value.filter((item) => !isHere(item)))
   const count = computed(() => openCount(elsewhere.value))
   const held = computed(() => elsewhere.value.some((item) => !isPatient(item)))
@@ -253,7 +255,7 @@ function create() {
     if (!target) return
     const question = questionId(item)
     if (question) wantedQuestions[target] = { id: question, show: shown }
-    if (!asleep) void tabs.openSurface(target, "chat")
+    if (!asleep) void tabs.openSurface(target, "chat", item.tab ? { initialTab: item.tab } : {})
     const chat = (await loadChatStores())(target)
     // A session opened just now names its conversations once it is loaded.
     const loaded = watch(

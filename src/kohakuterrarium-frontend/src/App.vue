@@ -125,7 +125,7 @@ function goToFirstPlace() {
 
 useDesktopPublisher(
   () => useWorkContext({ local: true, retainLast: true, includeSpeech: true }),
-  () => useTabsStore().activeTab?.kind === "attach",
+  () => ["attach", "gem"].includes(useTabsStore().activeTab?.kind),
 )
 const openOverlaySettings = (event) => {
   const section = event.detail?.section

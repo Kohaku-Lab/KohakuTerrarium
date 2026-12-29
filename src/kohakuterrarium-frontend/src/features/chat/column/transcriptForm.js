@@ -3,7 +3,7 @@
  *
  * `make(view)` is called once by the column. `view` has `messages` (a ref), `working()`,
  * `whole()`, whether its beginning is loaded, and `show(id)`, which opens the
- * conversation at a message. It gives `draw(parts, message)`, the row for the drawn `parts` of a message, and
+ * conversation at a message, and `beside()`, whether something is open beside it. It gives `draw(parts, message)`, the row for the drawn `parts` of a message, and
  * `End`, a component that follows the newest one. Without a form a conversation looks as
  * everywhere else.
  */
