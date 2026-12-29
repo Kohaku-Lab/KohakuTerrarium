@@ -1,7 +1,7 @@
 <template>
   <div ref="rootEl" class="kt-tap kt-v2 kt-v2-canvas kt-pane h-full flex flex-col overflow-hidden" data-test="gem-page">
     <h1 v-if="gem" class="sr-only">{{ gem.name }}</h1>
-    <TouchHeader v-if="isCompact" v-show="!keyboard.isOpen.value || !sideways" :root="alone && view === 'chat'" :pill-except="isHere" @back="view === 'chat' ? back() : (view = 'chat')">
+    <TouchHeader v-if="isCompact" v-show="!keyboard.isOpen.value || !sideways" :root="alone && view === 'chat'" :pill="!here" @back="view === 'chat' ? back() : (view = 'chat')">
       <template #title><GemHead v-if="gem" class="flex-1 px-1.5" v-bind="head" @run="run" /></template>
       <template v-if="here" #actions><GemActions touch v-bind="open" @panel="togglePanel" @settings="toggleSettings" /></template>
     </TouchHeader>
@@ -23,14 +23,14 @@
         <div v-if="pages" :key="shows" ref="pageEl" class="absolute inset-0 overflow-y-auto overscroll-contain" :class="shows === 'diary' ? 'px-4 py-4' : 'px-6 tight:px-4 py-5'" data-region @scroll.passive="onScroll">
           <div v-if="shows === 'diary'" ref="diaryEl" class="max-w-[var(--kt-v2-read-width)] mx-auto lg:px-4">
             <GemDiary :entries="entries" :more="more" :working="gem.state === 'working'" :loaded="loaded" :unopened="fresh" @open="openSession" @file="fetchFile" @older="older" />
-            <GemAsks class="mt-5" :session="session" @shown="only = false" />
+            <GemAsks v-if="!panelBeside" class="mt-5" :session="session" @shown="only = false" />
             <button v-if="session" type="button" class="block mx-auto mt-6 h-9 px-3 rounded-lg kt-text-body text-iolite dark:text-iolite-light hover:bg-iolite/10" data-test="gem-back-to-chat" @click="only = false">{{ t("gems.page.back") }}</button>
           </div>
-          <GemWork v-else-if="shows === 'list'" :items="work" :soon="soon" v-on="onWork" />
+          <GemPanel v-else-if="shows === 'list'" v-bind="panel" @team="openTeam" @open="openSession" />
           <GemSettings v-else-if="gem.settings" :gem="gem" :begin-chat="beginChat" @chat-begun="beginChat = false" @save="(draft) => act(gemsAPI.change(id, draft))" @remove="remove" />
         </div>
       </div>
-      <aside v-if="!oneColumn && here && beside && view === 'chat' && !stream.beside.value" class="kt-v2-panel kt-v2-edge w-72 shrink-0 border-l overflow-y-auto px-4 py-5" data-region><GemWork :items="work" :soon="soon" v-on="onWork" /></aside>
+      <aside v-if="panelBeside" class="kt-v2-panel kt-v2-edge w-80 shrink-0 border-l overflow-y-auto px-4 py-5" data-region><GemPanel v-bind="panel" @team="openTeam" @open="openSession" /></aside>
     </div>
   </div>
 </template>
@@ -69,7 +69,10 @@ import OnPhone from "@/features/gems/stay/OnPhone.vue"
 import { onThisPhone } from "@/platform/device/phoneApp"
 import { useGemsStore } from "@/state/gems/gems"
 import { useGem } from "@/features/gems/store/useGem"
-import GemWork from "@/features/gems/page/GemWork.vue"
+import GemPanel from "@/features/gems/page/panel/GemPanel.vue"
+import { useTeams } from "@/features/gems/team/useTeams"
+import { openCount } from "@/features/waiting/model"
+import { useWaiting } from "@/features/waiting/useWaiting"
 import { useConversationsStore } from "@/state/sessions/conversations"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useTabsStore } from "@/state/tabs/tabs"
@@ -84,8 +87,8 @@ import { serverSilent } from "@/platform/ws/serverSilent"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * One Gems: the conversation with it, in which its wakes stand as its diary tells them, and its
- * list beside it. "Diary" shows the diary alone, as does a Gems whose session is not
+ * One Gems: the conversation with it, in which its wakes stand as its diary tells them, and
+ * beside it the panel of what it and the user share. "Diary" shows the diary alone, as does a Gems whose session is not
  * there. Its settings take the place of the conversation.
  */
 const props = defineProps({ id: { type: String, required: true }, tab: { type: Object, required: true } })
@@ -140,6 +143,16 @@ watch(
     session.value = now
   },
   { immediate: true },
+)
+// Whoever is led to something in the conversation sees the conversation.
+watch(
+  () => tabs.wantedChats[session.value],
+  (wanted) => {
+    if (!wanted?.home) return
+    view.value = "chat"
+    only.value = false
+  },
+  { flush: "sync" },
 )
 // A session that is not loaded is loaded for whoever opens the page.
 let asked = false
@@ -196,7 +209,15 @@ watch(
   { immediate: true },
 )
 
-const stream = useStream({ entries, fresh, End: () => (gem.value ? h(GivenWork, { name: gem.value.name }) : null), on: { open: openSession, file: fetchFile }, t, locale: () => locale.locale })
+const teams = useTeams(() => gem.value)
+const openTeam = (team) => (team.own ? does.whole() : conversations.openSurface(team.row, "chat"))
+const waiting = useWaiting()
+// What it asks itself is answered in the conversation, where that is on the screen.
+const asks = computed(() => waiting.all.value.filter((item) => !isHere(item)))
+const panelBeside = computed(() => !oneColumn.value && here.value && beside.value && view.value === "chat" && !stream.beside.value)
+const panel = computed(() => ({ asks: asks.value, teams: teams.value, work: work.value, soon: soon.value, onWork }))
+
+const stream = useStream({ entries, fresh, End: () => h(GivenWork, { teams: teams.value, onOpen: openTeam }), on: { open: openSession, file: fetchFile }, t, locale: () => locale.locale })
 provideTranscriptForm(stream.make)
 provideTalk({
   writeTo: () => (gem.value ? t("gems.page.writeTo", { name: gem.value.name }) : ""),
@@ -255,7 +276,7 @@ const onWork = {
 const wake = () => act(gemsAPI.wake(props.id))
 const here = computed(() => !!gem.value && gem.value.state !== "elsewhere")
 const head = computed(() => ({ gem: gem.value, says: stateText.value, does: here.value, diary: only.value && view.value === "chat", stopped: node.isStopped, session: session.value, used: usedText.value }))
-const open = computed(() => ({ panel: oneColumn.value ? view.value === "list" : beside.value && view.value === "chat", settings: view.value === "settings" }))
+const open = computed(() => ({ panel: oneColumn.value ? view.value === "list" : beside.value && view.value === "chat", settings: view.value === "settings", waits: openCount(asks.value) }))
 const does = {
   wake,
   diary: () => {

@@ -3,11 +3,13 @@ import ElementPlus, { ElMessageBox } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest"
 
-const { gems, files } = vi.hoisted(() => ({
+const { gems, files, book } = vi.hoisted(() => ({
   gems: {},
+  book: {},
   files: { readBlob: vi.fn(async () => "x") },
 }))
 vi.mock("@/state/gems/api", () => ({ gemsAPI: gems }))
+vi.mock("@/state/gems/book", () => ({ bookAPI: book }))
 vi.mock("@/platform/api/api", async (original) => {
   const real = await original()
   return { ...real, filesAPI: { ...real.filesAPI, ...files } }
@@ -67,6 +69,7 @@ beforeEach(() => {
   localStorage.clear()
   setActivePinia(createPinia())
   Object.assign(gems, fakeGemsAPI())
+  book.read = vi.fn(async () => Promise.reject({ response: { status: 404 } }))
 })
 afterEach(() => {
   wrapper.unmount()
@@ -175,11 +178,66 @@ it("leads from what waits for the user, below the diary, to its card", async () 
   ]
   await open()
   await choose("gem-diary-only")
+  // Beside the diary the panel has it.
+  expect(part("gem-panel-asks").text()).toContain("Merge it?")
+  expect(part("gem-asks").exists()).toBe(false)
+  await part("gem-view-list").trigger("click")
   expect(part("gem-asks").text()).toContain("Merge it?")
   expect(part("gem-asks").text()).not.toContain("Not hers")
-  const opened = vi.spyOn(useTabsStore(), "openSurface").mockResolvedValue()
   await part("gem-ask-q_aaaaaa-1").trigger("click")
-  expect(opened).toHaveBeenCalledWith("graph_1", "chat", expect.anything())
+  expect(part("gem-diary").exists()).toBe(false)
+  await part("gem-view-list").trigger("click")
+  await choose("gem-diary-only")
+  expect(part("gem-diary").exists()).toBe(true)
+  await part("waiting-row-q_aaaaaa-1").trigger("click")
+  await flushPromises()
+  expect(part("gem-diary").exists()).toBe(false)
+})
+
+it("keeps what the user changes in the book, and overwrites nobody unseen", async () => {
+  const line = {
+    id: "l1",
+    text: "Likes tea.",
+    at: Date.now() / 1000,
+    by: { name: "Ruby" },
+    from: null,
+  }
+  let lines = [line]
+  book.read = vi.fn(async () => ({ pages: [{ id: "portrait", title: "About you", lines }] }))
+  book.change = vi.fn(async (id, { text, was }) => {
+    if (was !== lines[0].text) throw { response: { status: 409, data: { detail: lines[0] } } }
+    return (lines = [{ ...lines[0], text, by: null }])[0]
+  })
+  book.remove = vi.fn(async () => void (lines = []))
+  book.restore = vi.fn(async () => void (lines = [line]))
+  await open()
+  const shown = () => part("gem-book").text()
+  expect(shown()).toContain("Likes tea.")
+
+  await part("book-edit").trigger("click")
+  await wrapper.find("[data-test=gem-book] textarea").setValue("Likes coffee.")
+  lines = [{ ...line, text: "Likes green tea." }]
+  await part("book-save").trigger("click")
+  await flushPromises()
+  expect(part("book-newer").text()).toContain("Likes green tea.")
+  expect(lines[0].text).toBe("Likes green tea.")
+  await part("book-save").trigger("click")
+  await flushPromises()
+  expect(lines[0].text).toBe("Likes coffee.")
+  expect(shown()).toContain("Likes coffee.")
+
+  await part("book-remove").trigger("click")
+  await flushPromises()
+  expect(shown()).not.toContain("coffee")
+  await part("book-undo").trigger("click")
+  await flushPromises()
+  expect(shown()).toContain("Likes tea.")
+})
+
+it("shows no book where the server has none", async () => {
+  await open()
+  expect(part("gem-work").exists()).toBe(true)
+  expect(part("gem-book").exists()).toBe(false)
 })
 
 it("says what a wake cost: money first, and what came from the cache apart", async () => {
