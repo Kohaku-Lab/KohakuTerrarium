@@ -1,4 +1,4 @@
-"""Authentication CLI dispatcher — codex OAuth vs API key per provider."""
+"""Choose a provider's sign-in method for the terminal."""
 
 from kohakuterrarium.cli.identity.codex import login_cli as _codex_login
 from kohakuterrarium.cli.identity.keys import login_with_api_key
@@ -27,6 +27,14 @@ def login_cli(provider: str, device_auth: bool = False) -> int:
     # API-key authentication consistently across bootstrap and UI availability.
     if backend.backend_type == "codex" and not backend.base_url:
         return _codex_login("code" if device_auth else "")
+    if backend.backend_type == "grok-subscription":
+        way = (
+            "Sign in with `grok login`. Check that `grok models` shows grok.com "
+            "and run `kt setup --source grok-cli`. For an xAI login in OpenCode, "
+            "run `kt setup --source opencode`."
+        )
+        print(say(way))
+        return 1
     if program := PROGRAMS.get(provider):
         way = "{name} has a sign-in of its own. Run: {command}"
         print(say(way, name=program.name, command=program.sign_in))
