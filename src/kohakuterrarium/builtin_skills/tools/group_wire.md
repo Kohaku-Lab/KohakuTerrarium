@@ -1,6 +1,6 @@
 ---
 name: group_wire
-description: 'Add or remove an output wire: a creature''s turn-end text goes to another. Use it to build pipelines. Not for channels - use group_channel.'
+description: 'Add or remove an output wire: a creature''s turn-end text goes to another by itself. Use it for steps in a fixed order. Not for talk - use group_channel.'
 category: builtin
 tags: [group]
 ---
@@ -26,17 +26,17 @@ another automatically.
 ## Behavior
 
 - From you or your team, to your team, your creator or a privileged one. A
-  wire that ends at your team can be removed. A privileged creature wires any.
-- To receive the first reply, spawn without a task, add a wire `from` the
-  child `to` yourself, then dispatch with `group_send`. A wire delivers
-  future turn-end text, not a live stdout stream.
-- To remove that wire, supply `action="remove"`, `from=child` and the
-  returned `edge_id`. Omitting `from` searches your own outgoing wires.
-- Wiring suits an unconditional hand-off. A conditional one belongs on a
-  channel, because a wire cannot branch.
-- Arrivals are tagged `[output-wire from <source>]`.
+  privileged creature wires any.
+- For steps in a row, spawn each without a task, wire each to the next, then send the
+  first piece to the first; wire the last to yourself to read what comes out. The text of
+  every later turn goes on; what depends on a choice goes on a channel. Pieces that
+  arrive while one works are read together and go on as one text.
 
 ## Reference
+
+`action="remove"` takes `from` and the `edge_id` that `add` returned or `group_status`
+shows. Without `from` it searches your own outgoing wires. A wire that ends at your team
+can be removed, too.
 
 A member on another machine is wired the same way. While that machine is away
 nothing changes; the answer says since when.

@@ -76,24 +76,37 @@ provider-side prompt caching sees a stable prefix:
 | --- | --- | --- |
 | 1 | Creature base prompt | always |
 | 2 | `## Presenting your answer` | a plugin returns a `presentation_contribution()` |
-| 3 | `## Available Functions` | `tool_format != "native"` |
-| 4 | `## Function Documentation` | any tool resolves to `full` |
-| 5 | `## Tool guidance` | some tool returns a `prompt_contribution()` |
-| 6 | Plugin contributions | a registered plugin returns content |
-| 7 | `## Skills` | the skill registry is non-empty |
-| 8 | `## Working with the group` | the creature shares its graph with others, or has channels or wires |
-| 9 | `## Your place in the group` | as 8: its name, channels and output wires |
-| 10 | `## Your team` | the creature shares its graph with others |
-| 11 | `## Untrusted content` | `include_hints_in_prompt` |
-| 12 | `## Calling functions` | `tool_format != "native"` |
-| 13 | `## Output format` | `include_hints_in_prompt` and `tool_format != "native"` |
-| 14 | `## Execution model` | `include_hints_in_prompt` and a visible tool or sub-agent; see below |
-| 15 | The working folder, one line | `include_hints_in_prompt`, a visible tool that works in it, and a base prompt that does not name it |
+| 3 | `## Execution model` | `include_hints_in_prompt` and a visible tool or sub-agent; see below |
+| 4 | `## Untrusted content` | `include_hints_in_prompt` |
+| 5 | `## Available Functions` | `tool_format != "native"` |
+| 6 | `## Function Documentation` | any tool resolves to `full` |
+| 7 | `## Tool guidance` | some tool returns a `prompt_contribution()` |
+| 8 | Plugin contributions | a registered plugin returns content |
+| 9 | `## Skills` | the skill registry is non-empty |
+| 10 | `## Calling functions` | `tool_format != "native"` |
+| 11 | `## Output format` | `include_hints_in_prompt` and `tool_format != "native"` |
+| 12 | The working folder and the system, one line | `include_hints_in_prompt` and a visible tool that works in a folder; the folder is left out when the base prompt names it, the system when the tools work at another place |
+| 13 | The other place | the tools of the creature work on another computer |
+| 14 | `## The graph` | the creature can call `group_add_node`, or as 15 |
+| 15 | `## Working with the group` | the creature shares its graph with others, or has channels or wires |
+| 16 | `## Your place in the group` | as 15: its name, channels and output wires |
+| 17 | `## Your team` | the creature shares its graph with others |
 
-Sections 8 to 10 are rendered by `terrarium/runtime_prompt.py` into a
+The order goes from the general to the special: who the creature is, how it answers,
+what holds for every call, what it can do, and last what belongs to this session. That part
+differs from session to session, so the text before it stays the same for the cache of a
+provider.
+
+Each thing is said once, where it is needed: what holds for every call in the sections,
+what one call needs at the tool, the rare case below `## Reference`.
+
+Sections 14 to 17 are rendered by `terrarium/runtime_prompt.py` into a
 sentinel-bounded block and composed again on every topology change, so they cannot
-go stale. A solo creature costs zero bytes for them; the moment it is wired, the
-block appears. They do not repeat what the descriptions of the group tools say, and
+go stale. `## The graph` says what a group is, a graph of equals and not a tree, and when
+to use a message, a channel or an output wire. A creature alone has it when it can spawn
+others, since it decides about a team before it has one; a creature that can spawn none
+costs zero bytes while it is alone. The moment a creature is wired, the other three
+appear beside it. They do not repeat what the descriptions of the group tools say, and
 what changes with each channel or wire stands in a section of its own, so that such a
 change is told without the rest.
 
@@ -153,13 +166,15 @@ merge under creature-level `framework_hint_overrides`; an empty string omits a
 block entirely.
 
 An override replaces a block's text but not its gate: the block still appears
-only when its subject exists. `## Execution model` is built from parts, each
+only when its subject exists. One of `framework.group_model` stands for `## The graph` and
+`## Working with the group` together. `## Execution model` is built from parts, each
 kept only while its subject is visible (after plugin visibility, missing
 renderers and turned-off tools):
 
 | Part | Kept when |
 | --- | --- |
-| Tool results arrive in the next invocation; the call-discipline line | always (while the section exists) |
+| Tool results arrive in the next invocation | always (while the section exists) |
+| Write a call and nothing beside it | `tool_format != "native"` |
 | Sub-agents run in the background by default | a visible sub-agent |
 | Tools that accept `run_in_background` | a visible tool declaring `supports_background` |
 | Background work reports once; say what was started, do not poll or duplicate it | either of the two above |

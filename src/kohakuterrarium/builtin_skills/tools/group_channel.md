@@ -1,6 +1,6 @@
 ---
 name: group_channel
-description: 'Create, change, delete, join, leave or read channels. Use it to set up broadcast routes or read earlier messages. Not for output wires - use group_wire.'
+description: 'Create, change, delete, join, leave or read channels. Use it to open a room where several talk, or to read what was said. Not for output wires - use group_wire.'
 category: builtin
 tags: [group]
 ---
@@ -26,17 +26,16 @@ Manages channels, who listens or sends on them, and reads what was said.
 
 ## Behavior
 
-- You and your team may join any open channel. Others join by themselves:
-  tell them the name.
-- You change or delete a channel your team made or that only your team uses,
-  and may take others off one your team made. They are told.
-- A creature's own inbox channel is closed.
-- `create` puts you on it too. `wire` needs an existing channel. For one
-  member use `group_send`.
+- `create` puts you on it too. Once it exists, `channels` of `group_add_node` or `wire`
+  add the others.
+- Creatures outside your team join by themselves: tell them the name. You may take
+  them off a channel your team made; they are told.
 - A new listener gets what is unanswered too; `read` shows all.
 - Cutting the group in two is refused, unless you are privileged.
 
 ## Reference
+
+A creature's own inbox channel is closed.
 
 `read` works on the channels you are on. Without an id it gives the last messages;
 with the id of an answered message it shows the original. Ids may be short.

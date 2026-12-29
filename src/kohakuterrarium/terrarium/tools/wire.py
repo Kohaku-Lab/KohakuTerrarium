@@ -26,8 +26,9 @@ class GroupWireTool(GroupTool):
     @property
     def description(self) -> str:
         return (
-            "Add or remove an output wire: a creature's turn-end text goes to another. "
-            "Use it to build pipelines. Not for channels - use group_channel."
+            "Add or remove an output wire: a creature's turn-end text goes to another "
+            "by itself. Use it for steps in a fixed order. Not for talk - use "
+            "group_channel."
         )
 
     def get_parameters_schema(self) -> dict:

@@ -1,19 +1,19 @@
 ---
 name: group_add_node
-description: 'Spawn a creature that works beside you, with an optional first task. Use it to share out work too large for one, or work that goes on.'
+description: 'Spawn a creature that stays and works beside you. Use it for work that goes on or splits up, or views that should meet. Not for one answer - use a sub-agent.'
 category: builtin
 tags: [group]
 ---
 
 # group_add_node
 
-Adds a creature to your graph as your child: it and what it spawns are your team.
+Adds a creature to your graph; it and what it spawns are your team.
 
 ## Arguments
 
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
-| config_path | string | this or `bud_of` | Creature folder or `@pkg/creatures/<name>` |
+| config_path | string | this or `bud_of` | Such as `@kt-biome/creatures/general`; `group_status` lists them |
 | bud_of | string | this or `config_path` | Begin as a copy of this one of your team, or of you |
 | name | string | no | Runtime name; defaults to the config's |
 | task | string | no | First message, once it is on its channels |
@@ -25,18 +25,21 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 
 ## Behavior
 
-- It works while you go on or end your turn. It is told to `group_send` you its
-  result, which starts your next turn; its plain text does not reach you.
-- You are told when it fails, ends silently or is cut by a restart.
+- It works while you go on or end your turn. How `task` ended you hear once,
+  whoever gets the result; also when it fails or is cut by a restart. Say in `task` who
+  gets the result, if not you.
 - It takes your plugin policies, such as approval, and is never privileged.
-- Refused when a team or the group is full: remove a finished member, or ask your
-  creator or the user for more.
+- Without `task` it waits; your first message says its part, on a channel for all at
+  once: `@ann speaks for the users, @bo ...`.
 - With `bud_of` it knows the whole conversation, so `task` says only what is new.
 
 ## Reference
 
 `llm` is written `provider/model@option=value,other=value`, the options as you like. One
 that cannot be used starts nothing, and the answer names the closest ones.
+
+When a team or the group is full, nothing is started: remove a member that nobody needs,
+or ask your creator or the user for more.
 
 The result says how many live below you (`team_size`) and how many may live below
 the new one (`spawn_limit`). A limit counts every living creature below one: children

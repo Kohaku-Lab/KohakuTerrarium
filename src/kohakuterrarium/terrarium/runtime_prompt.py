@@ -10,6 +10,8 @@ so repeated refreshes replace the previous block instead of stacking.
 The block has a section for each thing that changes by itself, so that a change
 repeats no other:
 
+- ``## The graph``: what a graph is and how its creatures reach each other; also for a
+  creature alone that can spawn others
 - ``## Working with the group``: what holds in every group, and the tags of arrivals
 - ``## Your place in the group``: the name every other creature reads for the caller
   (``— privileged`` suffix when applicable), its id where that differs, the channels
@@ -23,10 +25,12 @@ import asyncio
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.core.tools.gate import is_tool_visible
 from kohakuterrarium.prompt.framework_hints import (
     HINT_GROUP_GROWTH,
     HINT_GROUP_MODEL,
     get_framework_hint,
+    graph_block,
     is_default_hint,
     team_block,
 )
@@ -35,6 +39,7 @@ from kohakuterrarium.terrarium.events import EventKind
 from kohakuterrarium.terrarium.graph.ownership import children_of, kin_elsewhere
 from kohakuterrarium.terrarium.spawn.budget import child_limit, spawn_limit
 from kohakuterrarium.terrarium.tools.context import GroupContext
+from kohakuterrarium.terrarium.tools.group import SPAWN_TOOL_NAME
 from kohakuterrarium.terrarium.tools.permission import sendable_channels
 from kohakuterrarium.utils.logging import get_logger
 
@@ -51,8 +56,7 @@ _OWNER = "runtime-graph"
 _ARRIVALS = (
     "Arrivals are tagged `[direct from <sender>]`, `[output-wire from <sender>]` or "
     "`[Channel '<name>' from <sender>, id <id>]`; to answer a channel message, pass "
-    "its id as `reply_to`. In a channel message, `@name` has that one read it at once; "
-    "the others read it a little later."
+    "its id as `reply_to`."
 )
 
 _REFRESH_DEBOUNCE_SEC = 0.1
@@ -255,8 +259,13 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
 
     team = _build_team_block(engine, creature, graph)
     grouped = len(graph.creature_ids) > 1 or kin_elsewhere(engine, creature.creature_id)
+    model = get_framework_hint(HINT_GROUP_MODEL, _hint_overrides(creature)) or ""
+    picture = ""
+    can_spawn = _can_spawn(creature)
+    if is_default_hint(HINT_GROUP_MODEL, model):
+        picture = graph_block(may_spawn=can_spawn)
     if not (listens or sends or output_in or output_out or grouped):
-        return ""
+        return picture if can_spawn else ""
 
     privileged_suffix = " — privileged" if creature.is_privileged else ""
 
@@ -265,8 +274,8 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
         if creature.name == creature.creature_id
         else f" Your id is `{creature.creature_id}`."
     )
-    model = get_framework_hint(HINT_GROUP_MODEL, _hint_overrides(creature)) or ""
     lines = [
+        *([picture, ""] if picture else []),
         "\n".join([model.strip(), _ARRIVALS]).strip(),
         "",
         "## Your place in the group",
@@ -303,6 +312,16 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
     if team:
         lines.extend(["", team])
     return "\n".join(lines).rstrip()
+
+
+def _can_spawn(creature: "Creature") -> bool:
+    """Whether the model of ``creature`` is offered the tool that spawns another."""
+    agent = creature.agent
+    get_tool = getattr(getattr(agent, "registry", None), "get_tool", None)
+    if not callable(get_tool) or get_tool(SPAWN_TOOL_NAME) is None:
+        return False
+    catalog = getattr(agent, "_visible_catalog", None)
+    return is_tool_visible(SPAWN_TOOL_NAME, catalog() if callable(catalog) else None)
 
 
 def _hint_overrides(creature: "Creature") -> dict[str, str] | None:
