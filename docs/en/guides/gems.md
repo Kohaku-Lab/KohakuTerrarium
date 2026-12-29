@@ -68,10 +68,10 @@ computer; and how it tells you. Everything else is in its settings and has a val
 **What would you like it to help with?** has examples to press, and can stay empty: it asks you when you
 meet. How it should talk to you belongs there too.
 
-**Remember earlier things** is on: beside the book about you, a small second model writes down what happened and brings
-it up when it matters again, in every project. It is the plugin Agentic Memory of the package kt-biome, which KT installs for
-it, and only then. Each Gems has a memory of its own. It uses tokens beside those shown for a month; switch it off here
-or later in its settings.
+**Remember earlier things** is off until you choose it, here or later in its settings. Beside the book about you, a model
+then looks once more at what happened, keeps it for later and brings it up when it matters again, in every project. This
+uses tokens of its own at every wake, which are not in the numbers shown for a month. It is the plugin Agentic Memory of the
+package kt-biome, which KT installs when you choose it. Each Gems has a memory of its own.
 
 **A browser of its own** is on. It uses Google Chrome or Microsoft Edge when one is there; the setup gets what is
 missing, and signs in to websites, in the same way as [Settings → Computer and browser](browser.md#open-it), where a
@@ -495,7 +495,7 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 | `computer` | none | The place where it works at a screen, such as `windows.background`. None: that of every creature, if you opened one. |
 | `worker` | a general one | Creature of the sessions it starts without naming one. |
 | `app_notices` | `on` | `off`: results ring in no app, only in the chat apps. |
-| `remembers` | `on` for a new one | A small second model writes down what happened and brings it up when it matters again, in every project: the plugin `agentic_memory` of kt-biome, which KT installs for it. A Gems you set up before KT had this has it off. It uses tokens of its own. `off`: never; what is written stays. |
+| `remembers` | `off` | `on`: a model looks once more at what happened, keeps it for later and brings it up when it matters again, in every project: the plugin `agentic_memory` of kt-biome, which KT installs for it. It uses tokens of its own at every wake. Switched off again, what is written stays. |
 | `stickers` | `on` | It may end an answer with a [sticker](stickers.md) when KT has some. `off`: never. |
 | `quiet_from`, `quiet_to` | `22:00`, `08:00` | Results do not ring in this time. The same time twice: no quiet hours. |
 | `unanswered_minutes` | 30 | When an open question closes; 0 leaves it open. |

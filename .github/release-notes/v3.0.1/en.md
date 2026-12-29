@@ -21,7 +21,7 @@ Only if one of these is yours:
 - Press it and talk. Its diary runs through the same conversation, and beside it stand the decisions that wait for you anywhere in KT (#862), the teams at work for you and the list you share. A team opens over the page, and all of this works on a phone too.
 - **What it knows of you** is one book for all your Gems, sorted by subject, where a birthday or a deadline comes up in time. You read it, correct it and take lines out.
 - It has a browser of its own, which you watch live in the conversation and can take over at any moment. Choose a place for it to work and it has a computer of its own as well.
-- A new Gems starts with **Remember earlier things** on, which is Agentic Memory of kt-biome, and you can switch it on for one you already have. It uses tokens of its own.
+- A Gems can **remember earlier things**, with Agentic Memory of kt-biome. It is off until you switch it on, at the setup or in the settings; KT installs kt-biome for it, and it uses tokens of its own at every wake.
 - It knows its way through an expense or insurance claim, a tax return or a refund: it reads the rules, fills in copies of the forms and tells you what only you can do.
 - Write `@` and its name in any chat room, or in a channel of its own conversation, and it comes and answers there (#872).
 

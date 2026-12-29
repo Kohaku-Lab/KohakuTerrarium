@@ -239,6 +239,13 @@ WORDS = {
         "예전 일 기억하기",
         "Sich an Früheres erinnern",
     ),
+    "uses tokens of its own at every wake": (
+        "每次醒來會另外用 token",
+        "每次醒来会另外用 token",
+        "起きるたびに別にトークンを使います",
+        "깨어날 때마다 토큰을 따로 씁니다",
+        "braucht bei jedem Aufwachen eigene Tokens",
+    ),
     "with the package kt-biome, which KT installs for it": (
         "要用 kt-biome 套件，KT 會幫它裝",
         "要用 kt-biome 包，KT 会帮它装",
