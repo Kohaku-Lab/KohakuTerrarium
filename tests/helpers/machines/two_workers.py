@@ -45,13 +45,18 @@ async def two_workers(beat: float = 5.0):
             service.add_remote(node.client_id)
 
         async def leave():
-            links.append(w1.link)
+            links.append((w1.link, host._clients.get("w1")))
             wire.cut_at_worker()
             service.drop_remote("w1")
 
         async def come_back():
             wire.repair()
-            await wait_until(lambda: w1.link not in (0, links[-1]), timeout=10)
+            link, known = links[-1]
+            await wait_until(lambda: w1.link not in (0, link), timeout=10)
+            # The host has it a moment after the worker knows that it is connected.
+            await wait_until(
+                lambda: host._clients.get("w1") not in (None, known), timeout=10
+            )
             service.add_remote("w1")
 
         async def restart_host():

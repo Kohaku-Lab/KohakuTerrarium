@@ -16,13 +16,18 @@ from kohakuterrarium.builtins.tools.ask.tool import AskTool
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.laboratory.delivery import held
-from kohakuterrarium.machines.answers import TerrariumSessionAdapter
+from kohakuterrarium.machines.answers import (
+    TerrariumOutputWireAdapter,
+    TerrariumSessionAdapter,
+)
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session import run_state
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.multi_node.channels.subscribing import SubscribesOthers
+from kohakuterrarium.terrarium.multi_node.group.host import GroupHost
 from kohakuterrarium.terrarium.multi_node.names import graph_homes
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.terrarium.tools.context import waiting_messages
@@ -277,9 +282,32 @@ async def test_what_is_said_while_it_comes_back_arrives_once_in_order(
 @pytest.mark.parametrize("end", ["comes back", "does not start", "leaves again"])
 async def test_a_word_to_nobody_comes_back_to_its_sender(tmp_path, monkeypatch, end):
     """Fault: a message to a wrong name, sent while a member was just being brought
-    back, waited without end when that one did not come back."""
+    back, waited without end when that one did not come back. One to a member that its
+    machine went on starting after it had left was given up."""
     monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
     halfway, go_on = asyncio.Event(), asyncio.Event()
+    starts, tried, relayed = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    start_agent, bring = Creature._start_agent, GroupHost.deliver
+    inject = TerrariumOutputWireAdapter._op_inject
+
+    async def start_later(creature, *args):
+        if halfway.is_set():
+            await starts.wait()
+        await start_agent(creature, *args)
+
+    async def inject_and_tell(*args):
+        answer = await inject(*args)
+        relayed.set()
+        return answer
+
+    async def bring_and_tell(*args):
+        answer = await bring(*args)
+        tried.set()
+        return answer
+
+    monkeypatch.setattr(Creature, "_start_agent", start_later)
+    monkeypatch.setattr(GroupHost, "deliver", bring_and_tell)
+    monkeypatch.setattr(TerrariumOutputWireAdapter, "_op_inject", inject_and_tell)
     answer_of = TerrariumSessionAdapter._dispatch
 
     async def slowly(self, message):
@@ -311,17 +339,43 @@ async def test_a_word_to_nobody_comes_back_to_its_sender(tmp_path, monkeypatch, 
         if end == "leaves again":
             await one.leave()
         go_on.set()
+        if end != "leaves again":
+            starts.set()
         await wait_until(lambda: "to 'fra' was not delivered" in read_by(lead))
         assert "to 'far' was not delivered" not in read_by(lead)
         if end == "leaves again":
             await one.come_back()
+            await asyncio.wait_for(tried.wait(), 10)
+            [far] = one.engine.list_creatures()
+            [on_its_way] = waiting_messages(one.node.engine, lead.creature_id)
+            assert on_its_way.startswith("far") and not far.is_running
+            wires = install_output_wiring_resolver(one.node.engine)
+            await wires.emit(
+                source=lead.creature_id,
+                content="an output for far",
+                source_event_type="user_input",
+                turn_index=1,
+                entries=[OutputWiringEntry(to="far")],
+            )
+            typed = waiting.TypedInput(content="typed to far", event_id="typed")
+            place = lead.graph_id, far.creature_id
+            rights = CommandAuthority()
+            await waiting.send_input(*place, typed, one.service, rights)
+            relayed.clear()
+            await asyncio.wait_for(relayed.wait(), 10)
+            starts.set()
         if end == "does not start":
             [waits] = waiting_messages(one.node.engine, lead.creature_id)
             assert waits.startswith("far")
         else:
             await _until_whole(one)
             [far] = one.engine.list_creatures()
-            await wait_until(lambda: "a word to far" in read_by(far), timeout=20)
+            words = ["a word to far"]
+            if end == "leaves again":
+                words += ["an output for far", "typed to far"]
+            await wait_until(lambda: all(w in read_by(far) for w in words), timeout=20)
+            assert [read_by(far).count(one) for one in words] == [1] * len(words)
+            assert "to 'far' was not delivered" not in read_by(lead)
 
 
 async def test_a_first_word_waits_for_who_is_about_to_come_back(tmp_path, monkeypatch):

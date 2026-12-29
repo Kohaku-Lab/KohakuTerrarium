@@ -13,6 +13,7 @@ import pytest
 from kohakuterrarium.core.config.types import AgentConfig, SpawnConfig
 from kohakuterrarium.laboratory import bundle
 from kohakuterrarium.laboratory._internal.app.rights import HOST
+from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.presets.usable import UsableModel, usable_models
 from kohakuterrarium.machines.answers.terrarium import files
@@ -28,13 +29,16 @@ from kohakuterrarium.terrarium.graph.manifest import capture_manifest
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.terrarium.multi_node.away.absent import expect_back
 from kohakuterrarium.terrarium.multi_node.channels.replication import forget_graphs
+from kohakuterrarium.terrarium.multi_node.group import looking
 from kohakuterrarium.terrarium.multi_node.group import node as group_node
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_context
+from kohakuterrarium.terrarium.multi_node.group.node import CHANGE
 from kohakuterrarium.terrarium.multi_node.record import awaited_graphs
 from kohakuterrarium.terrarium.multi_node.routing import may_return
 from kohakuterrarium.terrarium.runtime_prompt import build_runtime_graph_section
 from kohakuterrarium.terrarium.service.dto import creature_to_info
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
+from kohakuterrarium.terrarium.service.remote import RemoteTerrariumService
 from kohakuterrarium.terrarium.spawn import elsewhere
 from kohakuterrarium.terrarium.spawn.budget import Place, spawn_limit
 from kohakuterrarium.terrarium.spawn.cut_off import tell_creator
@@ -773,6 +777,46 @@ async def test_a_child_out_of_reach_goes_to_the_creator_above_later(scout, ended
         await service.come_back()
         await settled(service)
         assert alone.parent_creature_id is None and not service._cluster_links
+
+
+@pytest.mark.parametrize("fails", ["its first list", "the first telling"])
+async def test_a_machine_that_is_back_is_told_again_by_itself(
+    scout, monkeypatch, fails
+):
+    """Fault: what a machine did not hear the first time, a new creator or new limits,
+    it heard with the next list, and nobody asked for one while no page was open."""
+    monkeypatch.setattr(looking, "RETRY_SECONDS", 0.05)
+    async with lead_on_host() as (service, engines, lead):
+        middle = await child_of(engines, lead, "w2", scout, name="middle")
+        last = await child_of(engines, middle, "w1", scout, name="last")
+        await service.leave()
+        await service.set_spawn_budget(lead.creature_id, first=4, ratio=0.5)
+        await use(lead, GroupRemoveNodeTool(), creature_id="middle")
+        node_call, failed = service.node_call, []
+
+        async def call_fails_once(name, *args, **how):
+            if fails == "the first telling" and name == CHANGE and not failed:
+                failed.append(name)
+                raise RequestTimeoutError("too slow", node="w1")
+            return await node_call(name, *args, **how)
+
+        monkeypatch.setattr(service, "node_call", call_fails_once)
+        ask = RemoteTerrariumService.list_creatures
+
+        async def list_fails_once(remote):
+            is_first = remote._target_node == "w1" and not failed
+            if fails == "its first list" and is_first:
+                failed.append("list")
+                raise RequestTimeoutError("too slow", node="w1")
+            return await ask(remote)
+
+        monkeypatch.setattr(RemoteTerrariumService, "list_creatures", list_fails_once)
+        await service.come_back()
+        await wait_until(
+            lambda: last.parent_creature_id == lead.creature_id, timeout=10
+        )
+        await wait_until(lambda: spawn_limit(last) == 2, timeout=10)
+        assert failed
 
 
 @pytest.mark.parametrize("by", ["user", "lead"])
