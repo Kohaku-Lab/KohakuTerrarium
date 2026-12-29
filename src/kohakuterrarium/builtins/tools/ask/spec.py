@@ -239,6 +239,9 @@ def _calls(raw: Any, shelf: Shelf) -> list[dict[str, str]]:
     registry = getattr(shelf.agent, "registry", None)
 
     def current_call(name: str, args: dict[str, Any]) -> tuple[str, dict] | None:
+        if registry is not None and registry.get_tool(name) is None:
+            # Claude Code calls it mcp__kt__NAME.
+            name = name.rpartition("__")[2]
         if registry is None or registry.get_tool(name) is None:
             return None
         # As the call itself will arrive, which is compared with this one.
