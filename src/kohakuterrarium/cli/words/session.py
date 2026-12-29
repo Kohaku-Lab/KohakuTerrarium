@@ -48,8 +48,8 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Nobody is at the terminal to choose a session. Run the command again with the name "
     "of one of these.": (
-        "這裡不是終端機，沒辦法讓你選對話。請再執行一次指令，寫上其中一個的名稱。",
-        "这里不是终端，没办法让你选对话。请再运行一次命令，写上其中一个的名称。",
+        "現在不是在終端機裡操作，沒辦法問你要哪一段對話。請寫上其中一個的名稱，再執行一次指令。",
+        "现在不是在终端里操作，没法问你要哪个对话。请写上其中一个的名称，再运行一次命令。",
         "端末の前に誰もいないため、セッションを選べません。上のどれかの名前を付けて、もう一度コマンドを実行してください。",
         "터미널에 아무도 없어 세션을 고를 수 없습니다. 위에 있는 이름 하나를 넣어 명령을 다시 실행하세요.",
         "Niemand ist am Terminal, um eine Sitzung zu wählen. Gib den Befehl noch einmal mit dem Namen einer dieser Sitzungen ein.",

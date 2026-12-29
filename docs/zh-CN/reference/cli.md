@@ -138,8 +138,8 @@ kt resume [session] [flags]
 行为：
 
 - `.kohakutr` 和旧的 `.kt` 扩展名都接受，并自动去掉。
-- 匹配到好几个时（比如两个标题相同），会列出来让你选。列表和问题都写到 stderr，所以 stdout 上只有 `--json` 的结果。不在终端里运行时不会问，也不会读标准输入：命令把匹配到的列在 stderr，以 `2` 退出。其他要指定对话的命令也一样。
-- 别人送你的珍珠里没有对话，所以不会列在里面。
+- 匹配到好几个时（比如两个标题相同），会列出来让你选。列表和提问都写到 stderr，所以 stdout 上只有 `--json` 的结果。不在终端里运行时不会问，也不会读标准输入：命令只把匹配到的列到 stderr，然后以 `2` 退出。其他要指定对话的命令也一样。
+- 别人送你的珍珠没有对话，所以不会出现在这个列表里。
 - worker 上的对话也在列表里，并标着它在哪台机器（`在 bay 上`）。它由这台电脑上运行着的 KT（`kt serve` 或应用）在那个 worker 上继续，ktui 里的显示方式和 `kt attach` 一样：离开 ktui 后它接着运行。`cli` 和 `plain` 以行内布局打开 ktui，`tui` 打开全屏；任务和标准输入的各行也在那边执行。`--pwd` 指的是 worker 上的文件夹。worker 离线或没有 KT 在运行时，打印一句话说明，退出码为 `1`。
 - 如果这台电脑上的某个 KT 正开着这个对话，`--task` 或标准输入的各行就交给那个 KT 执行，输出和退出码与 `kt run` 相同。对话保持打开；Ctrl+C 停掉这次的工作。
 
@@ -672,7 +672,7 @@ kt login [<provider>] [--device-auth] [--home-dir PATH]
 ```
 
 - 没设 `base_url` 的 `codex` 后端：在这台电脑的浏览器里用 ChatGPT 登录，完成后回调到 `127.0.0.1` 的 1455 或 1457 端口。通过 SSH、没有桌面环境，或两个端口都被占用时，打印一个网址和一个验证码，你可以在任何设备上输入；`--device-auth` 则直接走验证码方式。Token 存在 `~/.kohakuterrarium/codex-auth.json`。设了 `base_url`（自定义的 OpenAI Responses 端点）时，改为让你输入 API 密钥。
-- `kt login grok-subscription` 显示登录指引，以 `1` 退出。用 `grok login` 登录，确认 `grok models` 显示 grok.com 后，运行 `kt setup --source grok-cli` 授权 KT 使用这次登录。这个后端无法使用 cursor.com 的登录。如果已在 OpenCode 登录 xAI，运行 `kt setup --source opencode`。
+- `kt login grok-subscription` 显示登录指引，以 `1` 退出。用 `grok login` 登录，确认 `grok models` 显示 grok.com 后，运行 `kt setup --source grok-cli`，让 KT 使用这次登录。这个后端无法使用 cursor.com 的登录。如果 xAI 是在 OpenCode 里登录的，改为运行 `kt setup --source opencode`。
 - 用 API 密钥的后端：提示你输入（打码），保存到 `~/.kohakuterrarium/api_keys.yaml`。
 - 靠自己的包来登录的供应商，命令会指出是哪个包；KT 不保存它的密钥。
 - 不给供应商时列出所有供应商名称，以 `2` 退出。
