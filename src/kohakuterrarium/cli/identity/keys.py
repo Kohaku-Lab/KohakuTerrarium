@@ -9,12 +9,14 @@ from kohakuterrarium.cli.words.layout import table
 from kohakuterrarium.studio.identity.api_keys import (
     add_key,
     change_keys,
+    check_takes_key,
     get_existing_key,
     key_provider_names,
     list_keys_for_cli,
     remove_key,
     set_key,
 )
+from kohakuterrarium.studio.identity.own_sign_in import NoKeyTakenError
 from kohakuterrarium.studio.identity.settings import config_paths
 
 # By the kind of ``llm.keys.states.KeyState``.
@@ -99,6 +101,11 @@ def _no_such_key(provider: str, keys: list[dict[str, Any]]) -> int:
 
 def set_cli(provider: str, value: str | None, name: str | None = None) -> int:
     """Store an API key for a configured provider: the first one, or that of ``name``."""
+    try:
+        check_takes_key(provider)
+    except NoKeyTakenError as e:
+        print(reason(e))
+        return 1
     key = value or _prompt_for_key(
         say("Key for {name} (it is not shown): ", name=provider)
     )
