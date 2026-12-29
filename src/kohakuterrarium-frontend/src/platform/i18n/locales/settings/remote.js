@@ -30,10 +30,13 @@ export default {
     "remote.public.unnamed": "a tunnel",
     "remote.public.refusedHint":
       "KT has no login, so anybody who knows the address could run commands on this computer. If your own tunnel or proxy already checks who gets in, let them through.",
+    "remote.public.letIn": "Let in: {name}",
+    "remote.public.letInHint":
+      "Whoever opens KT at this address can use it and run commands on this computer, so your own proxy has to check who that is.",
+    "remote.public.websites":
+      "Websites open in a browser that know the address are then let in too.",
     "remote.public.allow": "I protect it myself",
     "remote.public.allowed": "Requests through your own tunnel or proxy are let through",
-    "remote.public.allowedHint":
-      "KT has no login. Only your own tunnel or proxy decides who gets in.",
     "remote.public.refuse": "Refuse again",
     "remote.way.home": "Home network",
     "remote.way.home.hint":
@@ -182,9 +185,12 @@ export default {
     "remote.public.unnamed": "一條 tunnel",
     "remote.public.refusedHint":
       "KT 沒有設定登入，知道網址的人都能在這台電腦上執行指令。如果你自己的 tunnel 或 proxy 已經會檢查誰能進來，就可以放行。",
+    "remote.public.letIn": "已放行：{name}",
+    "remote.public.letInHint":
+      "從這個網址打開 KT 的人都能使用它，也能在這台電腦上執行指令，所以要由你自己的 proxy 檢查來的是誰。",
+    "remote.public.websites": "放行後，瀏覽器裡開著的網站只要知道這個網址，也進得來。",
     "remote.public.allow": "我已自行保護",
     "remote.public.allowed": "經由你自己的 tunnel 或 proxy 的請求會放行",
-    "remote.public.allowedHint": "KT 沒有設定登入，誰能進來只由你自己的 tunnel 或 proxy 決定。",
     "remote.public.refuse": "改回拒絕",
     "remote.way.home": "家中網路",
     "remote.way.home.hint": "給同一個網路上的裝置使用。連線沒有加密，請只在信任的網路上使用。",
@@ -324,9 +330,12 @@ export default {
     "remote.public.unnamed": "隧道",
     "remote.public.refusedHint":
       "KT 没有设置登录，知道网址的人都能在这台电脑上执行命令。如果你自己的隧道或反向代理已经会检查谁能进来，就可以放行。",
+    "remote.public.letIn": "已放行：{name}",
+    "remote.public.letInHint":
+      "从这个网址打开 KT 的人都能使用它，也能在这台电脑上执行命令，所以要由你自己的反向代理检查来的是谁。",
+    "remote.public.websites": "放行后，浏览器里开着的网站只要知道这个网址，也进得来。",
     "remote.public.allow": "我已自行保护",
     "remote.public.allowed": "经由你自己的隧道或反向代理的请求会放行",
-    "remote.public.allowedHint": "KT 没有设置登录，谁能进来只由你自己的隧道或反向代理决定。",
     "remote.public.refuse": "改回拒绝",
     "remote.way.home": "家庭网络",
     "remote.way.home.hint": "给同一个网络上的设备使用。连接没有加密，请只在信任的网络上使用。",
@@ -469,10 +478,13 @@ export default {
     "remote.public.unnamed": "トンネル",
     "remote.public.refusedHint":
       "KT にログインがないため、アドレスを知っている人は誰でもこのコンピューターでコマンドを実行できます。自分のトンネルやプロキシがすでに確認している場合は、通してもかまいません。",
+    "remote.public.letIn": "通しています：{name}",
+    "remote.public.letInHint":
+      "このアドレスで KT を開いた人は誰でも使え、このコンピューターでコマンドも実行できます。誰が来たかは自分のプロキシで確かめてください。",
+    "remote.public.websites":
+      "通すと、ブラウザーで開いているサイトも、アドレスを知っていれば入れます。",
     "remote.public.allow": "自分で保護している",
     "remote.public.allowed": "自分のトンネルやプロキシ経由のリクエストを通しています",
-    "remote.public.allowedHint":
-      "KT にログインはありません。誰が入れるかは、自分のトンネルやプロキシだけが決めます。",
     "remote.public.refuse": "また拒否する",
     "remote.way.home": "自宅のネットワーク",
     "remote.way.home.hint":
@@ -628,10 +640,12 @@ export default {
     "remote.public.unnamed": "터널",
     "remote.public.refusedHint":
       "KT에 로그인이 없어 주소를 아는 사람은 누구나 이 컴퓨터에서 명령을 실행할 수 있습니다. 내 터널이나 프록시가 이미 확인하고 있다면 통과시켜도 됩니다.",
+    "remote.public.letIn": "허용됨: {name}",
+    "remote.public.letInHint":
+      "이 주소로 KT를 여는 사람은 누구나 KT를 쓰고 이 컴퓨터에서 명령을 실행할 수 있으므로, 누구인지는 내 프록시가 확인해야 합니다.",
+    "remote.public.websites": "그러면 브라우저에 열린 웹사이트도 주소를 알면 들어올 수 있습니다.",
     "remote.public.allow": "내가 직접 보호함",
     "remote.public.allowed": "직접 만든 터널이나 프록시를 거친 요청을 통과시킵니다",
-    "remote.public.allowedHint":
-      "KT에 로그인이 없습니다. 누가 들어올지는 내 터널이나 프록시만 정합니다.",
     "remote.public.refuse": "다시 거부",
     "remote.way.home": "집 네트워크",
     "remote.way.home.hint":
@@ -782,10 +796,13 @@ export default {
     "remote.public.unnamed": "einen Tunnel",
     "remote.public.refusedHint":
       "KT hat keine Anmeldung, also könnte jeder, der die Adresse kennt, auf diesem Computer Befehle ausführen. Wenn dein eigener Tunnel oder Proxy schon prüft, wer hineinkommt, lass die Anfragen durch.",
+    "remote.public.letIn": "Zugelassen: {name}",
+    "remote.public.letInHint":
+      "Wer KT unter dieser Adresse öffnet, kann es benutzen und auf diesem Computer Befehle ausführen. Dein eigener Proxy muss also prüfen, wer das ist.",
+    "remote.public.websites":
+      "Dann kommen auch Websites herein, die in einem Browser offen sind und die Adresse kennen.",
     "remote.public.allow": "Ich schütze es selbst",
     "remote.public.allowed": "Anfragen über deinen eigenen Tunnel oder Proxy werden durchgelassen",
-    "remote.public.allowedHint":
-      "KT hat keine Anmeldung. Nur dein eigener Tunnel oder Proxy entscheidet, wer hineinkommt.",
     "remote.public.refuse": "Wieder ablehnen",
     "remote.way.home": "Heimnetz",
     "remote.way.home.hint":

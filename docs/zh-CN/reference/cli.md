@@ -922,7 +922,7 @@ kt serve logs [--follow] [--lines 80] [--home-dir PATH]
 在手机上使用运行中的服务器；见[在外面使用](../guides/use-from-outside.md)。不带动作时，它开一个对外地址、打印二维码，并问你是否允许设备接入。
 
 ```
-kt serve tunnel [--way <way>] [--machines] [--home-dir PATH] [status | close | remove <id> | forget <way> | page [<address>] | allow-public | refuse-public]
+kt serve tunnel [--way <way>] [--machines] [--home-dir PATH] [status | close | remove <id> | forget <way> | page [<address>] | allow-public [<address>] | refuse-public [<address>]]
 ```
 
 | 参数 | 说明 |
@@ -932,7 +932,7 @@ kt serve tunnel [--way <way>] [--machines] [--home-dir PATH] [status | close | r
 | `remove <id>` | 移除一台已配对的设备或电脑，并断开它。 |
 | `forget <way>` | 忘掉 `cloudflare-fixed` 或 `ngrok` 的设置和它的设备。已经在对方公司账号里创建的东西仍留在那里。 |
 | `page [<address>]` | 打印一个验证码，让另一个 KT 的页面能使用这个 KT，并问你是否同意。带上那个页面的地址时，还会给出一个链接，打开即带好验证码。只用于没有设登录的 KT。 |
-| `allow-public`、`refuse-public` | 让经过隧道或用公网域名过来的请求访问没有设登录的 KT，因为你自己的隧道或反向代理会检查谁能进来；`refuse-public` 撤销这一项。 |
+| `allow-public [<address>]`、`refuse-public [<address>]` | 让经过隧道或用公网域名过来的请求访问没有设登录的 KT，因为你自己的隧道或反向代理会检查谁能进来；`refuse-public` 撤销这一项。桌面版要加上你的反向代理的网址：`allow-public my-pc.tail1234.ts.net`；`refuse-public` 不写网址就全部收回。 |
 | `--way` | 设备怎样连到这台电脑。`home`：家庭网络。`cloudflare-quick`：经 Cloudflare 的互联网临时地址（实验功能）；没有 `cloudflared` 时会下载。`cloudflare-fixed`：你自己在 Cloudflare 上的域名下的名称。`ngrok`：你 ngrok 账号的地址。后两种第一次使用时会问你设置。 |
 | `--machines` | 打开或关掉给别的网络的电脑用的入口（让生物在那些电脑上运行），而不是给设备用的：打印一台电脑要用的 `kt join` 命令，并问你是否允许。 |
 | `--home-dir` | 服务器的配置文件夹，用于它启动时带了 `--home-dir` 的情况。 |

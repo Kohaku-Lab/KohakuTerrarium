@@ -48,6 +48,7 @@ REASONS = {
     "key_invalid": "this does not look like an ngrok key",
     "key_refused": "ngrok did not accept the key; run `{command}`",
     "login_failed": "the login at Cloudflare was not finished",
+    "name_needed": "the desktop app needs the address of your proxy",
     "name_invalid": "this is not a name like kt.example.com",
     "name_taken": "your domain already uses this name; choose another one",
     "network_changed": "this computer has another network address now",
@@ -113,21 +114,35 @@ class _Server:
         raise _Refused(_reason(error) or fallback)
 
 
+def _named(args: argparse.Namespace) -> str:
+    """The address that ``allow-public`` or ``refuse-public`` is about, if one was given."""
+    by_name = args.tunnel_action in ("allow-public", "refuse-public")
+    return args.name if by_name else ""
+
+
 def _find_server(
-    url: str | None, machines: bool
+    url: str | None, machines: bool, app_first: bool = False
 ) -> tuple[_Server, dict[str, Any]] | None:
-    """The first server that accepts this config folder's key, and its status."""
+    """The first server that accepts this config folder's key, and its status; with
+    ``app_first`` that of the desktop app before another one."""
     urls = [url] if url else []
     urls += [f"http://127.0.0.1:{port}" for port in announced_ports()]
     refusal: _Refused | None = None
+    found = None
     for candidate in dict.fromkeys(urls):
         server = _Server(candidate, machines)
         try:
-            return server, server.ask("GET")
+            status = server.ask("GET")
         except httpx.HTTPError:
             continue
         except _Refused as exc:
             refusal = refusal or exc
+            continue
+        if not app_first or status["public"].get("app"):
+            return server, status
+        found = found or (server, status)
+    if found is not None:
+        return found
     if refusal is not None:
         raise refusal
     return None
@@ -137,7 +152,7 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
     """Run one ``kt serve tunnel`` action against the running server at ``url``."""
     try:
         opens = args.tunnel_action in ("open", "close")
-        found = _find_server(url, args.machines and opens)
+        found = _find_server(url, args.machines and opens, bool(_named(args)))
         if found is None:
             stopped = "KT is not running. Start it: {command}"
             print(say(stopped, command=with_home("kt serve start")))
@@ -157,6 +172,14 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
                 print(say("Forgotten here. The address stays in your account there."))
             case "page":
                 return _allow_page(server, args.page)
+            case "allow-public" | "refuse-public" if status["public"].get("app"):
+                allow = args.tunnel_action == "allow-public"
+                return _answer_at(server, status["public"], args.name, allow)
+            case "allow-public" | "refuse-public" if args.name:
+                every = "This is no desktop app: it lets in every address or none. Run: {command}"
+                command = f"kt serve tunnel {args.tunnel_action}"
+                print(say(every, command=with_home(command)))
+                return 1
             case "allow-public":
                 server.ask("POST", "/public", {"allow": True})
                 open_now = (
@@ -192,6 +215,27 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
     except KeyboardInterrupt:
         still = "\nStill open. Close it with: {command}"
         print(say(still, command=with_home("kt serve tunnel close")))
+    return 0
+
+
+def _answer_at(server: _Server, public: dict[str, Any], name: str, allow: bool) -> int:
+    """Have the desktop app answer under ``name`` or not; without one it says how."""
+    if not name and allow:
+        refused = public["refused"]
+        name = refused["name"] if refused else "my-pc.tail1234.ts.net"
+        which = (
+            "The desktop app needs the address of your proxy, for example: {command}"
+        )
+        print(say(which, command=with_home(f"kt serve tunnel allow-public {name}")))
+        return 1
+    now = server.ask("POST", "/public", {"allow": allow, "name": name})["public"]
+    if not now["names"]:
+        print(say("The desktop app answers its own window only."))
+    for one in now["names"]:
+        print(say("The desktop app answers at {name} without a login.", name=one))
+        yours = "Your own tunnel or proxy decides who gets in. Undo: {command}"
+        undo = with_home(f"kt serve tunnel refuse-public {one}")
+        print(say(yours, command=undo))
     return 0
 
 
@@ -450,19 +494,24 @@ def _print_status(status: dict[str, Any]) -> None:
         print("  " + say("No device is paired."))
     _print_machines(status["machines"])
     public = status["public"]
-    if public["allowed"] and not public["login"]:
+    for name in () if public["login"] else public.get("names", ()):
+        print(say("The desktop app answers at {name} without a login.", name=name))
+    if public["allowed"] and not public["login"] and not public.get("app"):
         reach = (
             "Requests from the internet reach this KT without a login (allow-public)."
         )
         print(say(reach))
     elif public["refused"]:
-        name = public["refused"]["name"] or say("a tunnel")
+        asked = public["refused"]["name"]
+        name = asked or say("a tunnel")
+        command = "kt serve tunnel allow-public"
+        command += f" {asked}" if public.get("app") else ""
         refused = (
             "A request from the internet through {name} was refused: KT has no login."
         )
         checked = "If something else checks who gets in: {command}"
         print(say(refused, name=name))
-        print(say(checked, command=with_home("kt serve tunnel allow-public")))
+        print(say(checked, command=with_home(command)))
     page = status["pages"]["refused"]
     if page:
         refused = "Refused: {count} requests from the website {page}."

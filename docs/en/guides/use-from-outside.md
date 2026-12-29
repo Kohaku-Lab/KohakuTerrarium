@@ -412,10 +412,11 @@ reach your KT, or anybody with the address can use your computer. See
 
 If your tunnel or proxy already checks who gets in, open **Settings → Phone and remote** at the
 computer after such a request was refused, and press **I protect it myself**. On a server
-without a screen, run `kt serve tunnel allow-public`. **Refuse again** undoes it.
+without a screen, run `kt serve tunnel allow-public`. **Refuse again** undoes it. The desktop app
+lets in that one address only, and lists it there with **Remove**.
 
 With Tailscale, on the computer of KT:
 
 1. Run `tailscale serve --bg 8001`. It prints an address such as `https://my-pc.tail1234.ts.net`; `8001` is the port in the address that KT shows.
 2. Open that address on the other device. A KT from `kt serve` is there at once.
-3. The desktop app refuses the first time and says so: press **I protect it myself** there, as above. From then on, every device of your Tailscale network that may reach this computer can use KT.
+3. The desktop app refuses the first time and says so: press **I protect it myself** there, as above. From then on, it answers at this address, and every device of your Tailscale network that may reach this computer can use KT.

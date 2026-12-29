@@ -99,7 +99,7 @@ refuse_public_without_login = true  # 見「來自網際網路的請求」
 - 主機 token
 - 使用者帳號，且 ``multi_user = "required"``
 
-家中網路、VPN 位址，以及 ``my-pc``、``my-pc.local`` 這類名稱不受影響。桌面版更嚴：沒設登入時，它只回應自己的視窗，用別的名稱或經過 proxy 來的請求都同樣拒絕，Tailscale 的名稱也算。agent 用的 [`kt-link`](symbionts.md) 在哪裡都不會被拒絕，因為它帶著代碼或金鑰。要用手機連 KT，請用[在外面使用](use-from-outside.md)，不要自己架 tunnel。
+家中網路、VPN 位址，以及 ``my-pc``、``my-pc.local`` 這類名稱不受影響。桌面版更嚴：沒設登入時，它只回應自己的視窗，以及你一個一個放行的網址；其他名稱都拒絕，Tailscale 的名稱也算。agent 用的 [`kt-link`](symbionts.md) 在哪裡都不會被拒絕，因為它帶著代碼或金鑰。要用手機連 KT，請用[在外面使用](use-from-outside.md)，不要自己架 tunnel。
 
 如果有別的機制檢查訪客（例如 Cloudflare Access、反向代理的登入或 IP 允許清單），請在電腦上的「設定」→ **手機與遠端**按**我已自行保護**，或跑 `kt serve tunnel allow-public`。兩個都會寫這項設定：
 
@@ -107,6 +107,15 @@ refuse_public_without_login = true  # 見「來自網際網路的請求」
 [auth]
 refuse_public_without_login = false
 ```
+
+放行後，瀏覽器裡開著的網站只要知道這個網址，也進得來。桌面版不看這項設定：在桌面版按這個按鈕，只放行剛才被拒絕的那一個網址，按旁邊的**移除**就收回。指令也要寫上網址：`kt serve tunnel allow-public my-pc.tail1234.ts.net`。放行的網址存在 `app_names`：
+
+```toml
+[auth]
+app_names = ["my-pc.tail1234.ts.net"]
+```
+
+你的 proxy 要保留 `Host`，或用 `X-Forwarded-Host` 帶上原本的名稱，而且要用和桌面版不同的連接埠。
 
 ### 其他網站的網頁
 

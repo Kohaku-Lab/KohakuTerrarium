@@ -101,7 +101,7 @@ refuse_public_without_login = true  # see "Requests from the internet"
 - 主机 Token
 - 用户账号，且 ``multi_user = "required"``
 
-家庭网络、VPN 地址，还有 ``my-pc``、``my-pc.local`` 这类名字不受影响。桌面版更严：没设登录时，它只回应自己的窗口，凡是用别的名字或经过代理来的请求都同样拒绝，Tailscale 的名字也算。Agent 用的 [`kt-link`](symbionts.md) 在哪里都不会被拒绝，因为它带着邀请码或密钥。想用手机连 KT，用[在外面使用](use-from-outside.md)，别自己搭隧道。
+家庭网络、VPN 地址，还有 ``my-pc``、``my-pc.local`` 这类名字不受影响。桌面版更严：没设登录时，它只回应自己的窗口，以及你一个一个放行的网址；其他名字都拒绝，Tailscale 的名字也算。Agent 用的 [`kt-link`](symbionts.md) 在哪里都不会被拒绝，因为它带着邀请码或密钥。想用手机连 KT，用[在外面使用](use-from-outside.md)，别自己搭隧道。
 
 如果另有东西在检查访问者，比如 Cloudflare Access、你的反向代理上的登录，或 IP 允许列表，就在那台电脑上打开**设置 → 手机与远程**，点**我已自行保护**，或者运行 `kt serve tunnel allow-public`。两种做法写的都是这项设置：
 
@@ -109,6 +109,15 @@ refuse_public_without_login = true  # see "Requests from the internet"
 [auth]
 refuse_public_without_login = false
 ```
+
+放行后，浏览器里开着的网站只要知道这个网址，也进得来。桌面版不看这项设置：在桌面版点这个按钮，只放行刚才被拒绝的那一个网址，点旁边的**移除**就收回。命令也要写上网址：`kt serve tunnel allow-public my-pc.tail1234.ts.net`。放行的网址存在 `app_names`：
+
+```toml
+[auth]
+app_names = ["my-pc.tail1234.ts.net"]
+```
+
+你的反向代理要保留 `Host`，或用 `X-Forwarded-Host` 带上原来的名字，而且要用和桌面版不同的端口。
 
 ### 其他网站的网页
 

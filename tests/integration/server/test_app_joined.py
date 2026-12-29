@@ -162,6 +162,20 @@ async def _hears(url, headers):
         return refused.response.status_code
 
 
+async def _open_until(url, headers, act):
+    """What ``act`` gives, which has to end a WebSocket that is open at ``url``."""
+    async with websockets.connect(
+        f"{url.replace('http', 'ws')}/ws/changes",
+        additional_headers=headers,
+        proxy=None,
+    ) as socket:
+        done = await asyncio.to_thread(act)
+        with pytest.raises(websockets.ConnectionClosed):
+            while True:
+                await asyncio.wait_for(socket.recv(), 20)
+        return done
+
+
 async def _shown_in_ktui():
     """The running sessions a terminal finds that open there, each with the port of its KT."""
     opened = {}
@@ -352,14 +366,36 @@ class TestAppJoinedIntegration:
                 public = window.get("/api/remote-access").json()["public"]
                 assert public["refused"]["name"] == name
 
-                def allow(yes):
-                    pressed = {"json": {"allow": yes}}
-                    return window.post("/api/remote-access/public", **pressed)
+                def allow(yes, name=name):
+                    pressed = {"json": {"allow": yes, "name": name}}
+                    answer = window.post("/api/remote-access/public", **pressed)
+                    assert answer.status_code == 200, answer.text
+                    return answer.json()["public"]
 
-                assert allow(True).status_code == 200
+                def website_gets_nothing():
+                    """A site that gives a name of its own the address 127.0.0.1."""
+                    site = f"evil.example:{app.port}"
+                    asks = {"Host": site, "X-Forwarded-Host": name}
+                    asks["Origin"] = f"http://{site}"
+                    answer = httpx.get(f"{at_home}{api}", headers=asks, trust_env=False)
+                    assert answer.status_code == 403 and "port" in answer.text
+                    assert asyncio.run(_hears(at_home, asks)) == 403
+
+                website_gets_nothing()
+                public = window.get("/api/remote-access").json()["public"]
+                assert public["refused"]["address"] == f"https://{name}"
+                assert allow(True)["names"] == [name]
+                website_gets_nothing()
                 assert "<html" in outside.get("/", headers=page).text
                 assert outside.get(api, headers=socket).status_code == 200
                 assert asyncio.run(_hears(own.url, socket)) is True
+                assert name in window.get("/api/audit").text
+                # Another name of the same proxy is offered by itself.
+                with OwnAddress(app.port, "kt.example.com") as other_name:
+                    answer = httpx.get(f"{other_name.url}{api}", trust_env=False)
+                    assert answer.status_code == 403
+                public = window.get("/api/remote-access").json()["public"]
+                assert public["refused"]["name"] == "kt.example.com"
 
                 # At the computer itself nobody comes in without the window's cookie, and
                 # it does not count for the page of another program there.
@@ -374,7 +410,9 @@ class TestAppJoinedIntegration:
                     own_page = {"Cookie": cookie, "Origin": at_home}
                     assert stranger.get(api, headers=own_page).status_code == 200
 
-                assert allow(False).status_code == 200
+                # Taken away, it loses what it has open too.
+                taken = asyncio.run(_open_until(own.url, socket, lambda: allow(False)))
+                assert taken["names"] == []
                 assert outside.get(api).status_code == 403
                 assert "#plans" in kt_link(agent, "who")
         finally:

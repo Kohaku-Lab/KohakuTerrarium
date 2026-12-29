@@ -154,7 +154,7 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
       act(() => remoteAccessAPI.newPageCode(page, useHostsStore().loginHost.url)),
     postpone: (id) => (postponed.value = id),
     answer: (id, allow) => act(() => remoteAccessAPI.answer(id, allow)),
-    setPublic: (allow) => act(() => remoteAccessAPI.setPublic(allow)),
+    setPublic: (allow, name) => act(() => remoteAccessAPI.setPublic(allow, name)),
     removeDevice: (id) => act(() => remoteAccessAPI.removeDevice(id)),
     openForMachines: (way) => act(() => remoteMachinesAPI.open(way)),
     closeForMachines: () => act(() => remoteMachinesAPI.close()),

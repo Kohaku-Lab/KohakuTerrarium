@@ -10,6 +10,7 @@ from starlette.types import ASGIApp
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.gates.let_in_names import name_in
 from kohakuterrarium.api.auth.gates.public_requests import PublicRequests
 from kohakuterrarium.api.remote_access.agents.agents import Agents
 from kohakuterrarium.api.remote_access.audience import Audience, Devices
@@ -67,6 +68,8 @@ class RemoteAccess:
         self._given_ways = ways
         self.public = public or PublicRequests(AppState({"auth_config": AuthConfig()}))
         self.public.on_change = self._note_change
+        # What is open under each name that the desktop app was let to answer under.
+        self.let_in = Connections(self._note_change)
         self.pages = ForeignPages(self.devices, self.public, self._note_change)
         self.agents = Agents(folder, self._note_change, keeper)
         state = AppState() if state is None else state
@@ -279,6 +282,23 @@ class RemoteAccess:
         if self._phones.state != "open":
             raise WayError("not_open")
         (desk or self.desk).new_code()
+
+    async def set_public(self, allow: bool, name: str = "") -> None:
+        """Let requests through the user's own proxy in, or refuse them again.
+
+        The desktop app needs the ``name`` they come under; without one it takes all away.
+        """
+        if not self.public.is_app:
+            await run_in_io_executor(self.public.allow, allow)
+            return
+        known = name_in(name)
+        if not known and (allow or name):
+            raise WayError("name_invalid" if name else "name_needed")
+        before = self.public.names
+        change = self.public.let_in if allow else self.public.take_away
+        await run_in_io_executor(change, known)
+        for gone in set(before).difference(self.public.names):
+            await self.let_in.end(gone)
 
     async def remove_device(self, device_id: str) -> bool:
         """Forget a device and end what it has open."""

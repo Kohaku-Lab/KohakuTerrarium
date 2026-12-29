@@ -230,6 +230,8 @@ def test_one_click_lets_public_requests_in_and_stays_after_a_restart(app):
         "login": False,
         "allowed": False,
         "refused": None,
+        "app": False,
+        "names": [],
     }
     assert client.get(BASE, headers=tunnel).status_code == 403
     assert client.get(BASE).json()["public"]["refused"]["name"] == "kt.example.com"
@@ -237,7 +239,7 @@ def test_one_click_lets_public_requests_in_and_stays_after_a_restart(app):
     pressed = client.post(f"{BASE}/public", json={"allow": True}, headers=tunnel)
     assert pressed.status_code == 403
     allowed = client.post(f"{BASE}/public", json={"allow": True}).json()["public"]
-    assert allowed == {"login": False, "allowed": True, "refused": None}
+    assert allowed["allowed"] and allowed["refused"] is None
     assert client.get(BASE, headers=tunnel).status_code == 200
     later = _client(create_app())
     assert later.get(BASE, headers=tunnel).status_code == 200

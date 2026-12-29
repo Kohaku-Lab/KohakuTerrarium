@@ -15,7 +15,6 @@ from fastapi import (
 )
 from pydantic import BaseModel, Field
 
-from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth.dependencies import (
     User,
     get_optional_user,
@@ -73,7 +72,10 @@ class PageCodeRequest(BaseModel):
 
 
 class PublicRequest(BaseModel):
+    """``name`` is the address meant, which the desktop app needs."""
+
     allow: bool
+    name: str = ""
 
 
 _MANAGE = [Depends(require_operator)]
@@ -208,7 +210,9 @@ async def set_public(
 ) -> dict[str, Any]:
     """Let requests from the internet in without a login of KT, or refuse them again."""
     try:
-        await run_in_io_executor(remote.public.allow, body.allow)
+        await remote.set_public(body.allow, body.name)
+    except WayError as exc:
+        raise refused(exc) from exc
     except ValueError as exc:
         error = {"error": "config_toml_unsupported_shape", "message": str(exc)}
         raise HTTPException(400, error) from exc

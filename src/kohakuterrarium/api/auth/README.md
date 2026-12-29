@@ -56,14 +56,18 @@ request has passed a stronger check than L2 and the launch cookie, and still mee
 one device from another, to give each its own look back (`studio/identity/ui_prefs/`); it opens
 nothing.
 
-`gates/launch_token.py` keeps the server of the desktop app to its window. Whatever comes under
-another name than this computer's or through a proxy is treated there as `public_requests.py` treats
-the internet: refused until the user says that something else guards the server, or met by L2 or L4
-if one is set. The three paths of `kt-link` (`gates/link_paths.py`) pass every gate: an invitation
-or a key is checked where it is used. `gates/program_pass.py` lets other programs of the user in,
-such as the VS Code extension: a request signed with the key file, for this port and once, gets a
-pass that ends with the server. It stands in for the launch cookie alone; L2 to L4 are checked after
-it. The extension's side is `extensions/vscode/src/host/connect/app.cjs`.
+`gates/launch_token.py` keeps the server of the desktop app to its window. What comes under another
+name than this computer's or through a proxy goes to `gates/let_in_names.py`: without L2 or L4 it
+gets in only under a name the user let in (`app_names`), whatever `refuse_public_without_login`
+says. The name is that of `Host`; `X-Forwarded-Host` counts only beside a `Host` of this computer,
+where no page of a browser can set it unasked. A `Host` with the port of the app itself is refused
+and never offered: a website that gives its name the address 127.0.0.1 asks so, and no proxy does.
+What is open under a name ends when it is taken away.
+
+The three paths of `kt-link` (`gates/link_paths.py`) pass every gate: an invitation or a key is
+checked where it is used. `gates/program_pass.py` lets other programs of the user in, such as the
+VS Code extension: a request signed with the key file, for this port and once, gets a pass that
+ends with the server. It stands in for the launch cookie alone; L2 to L4 are checked after it. The extension's side is `extensions/vscode/src/host/connect/app.cjs`.
 
 `gates/page_folder.py` lets the page of a file, which runs in a closed frame without a login, load what lies
 beside it. Whoever opens the page asks for a key to its folder (`POST /api/files/page-folder`); the key stands in

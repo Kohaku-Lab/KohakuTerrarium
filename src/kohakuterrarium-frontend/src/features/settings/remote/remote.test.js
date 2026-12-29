@@ -400,14 +400,37 @@ describe("at the computer", () => {
     server.status = rules({ allowed: true })
     await button(section, "allow-public").trigger("click")
     await flushPromises()
-    expect(server.asked.at(-1)).toEqual(["setPublic", true])
+    expect(server.asked.at(-1)).toEqual(["setPublic", true, undefined])
     expect(ElMessageBox.confirm).not.toHaveBeenCalled()
     await button(section, "refuse-public").trigger("click")
-    expect(server.asked.at(-1)).toEqual(["setPublic", false])
+    expect(server.asked.at(-1)).toEqual(["setPublic", false, undefined])
     server.status = rules({ allowed: true, login: true })
     await poller.callback()
     await flushPromises()
     expect(section.find("[data-public]").exists()).toBe(false)
+  })
+
+  it("lets the desktop app answer at one address, and takes it away in the same place", async () => {
+    const rules = (more) => ({
+      ...CLOSED,
+      public: { login: false, allowed: false, refused: null, app: true, names: [], ...more },
+    })
+    const refused = { name: "pc.ts.net", address: "https://pc.ts.net", at: Date.now() / 1000 }
+    server.status = rules({ refused })
+    await show(DeviceRequest)
+    const section = await show(RemoteSection)
+    const offer = section.get('[data-public="refused"]').text()
+    expect(offer).toContain("https://pc.ts.net")
+    expect(offer).toContain("run commands on this computer")
+    const second = { ...refused, name: "kt.example.com", address: "https://kt.example.com" }
+    server.status = rules({ allowed: true, names: ["pc.ts.net"], refused: second })
+    await button(section, "allow-public").trigger("click")
+    await flushPromises()
+    expect(server.asked.at(-1)).toEqual(["setPublic", true, "pc.ts.net"])
+    expect(section.get('[data-public="refused"]').text()).toContain("kt.example.com")
+    expect(section.get('[data-public="pc.ts.net"]').text()).toContain("pc.ts.net")
+    await button(section, "take-away-name").trigger("click")
+    expect(server.asked.at(-1)).toEqual(["setPublic", false, "pc.ts.net"])
   })
 
   it("shows a failed action and reads the switch again", async () => {
@@ -595,6 +618,6 @@ describe("a page of another website", () => {
     expect(line.text()).toContain("3")
     await button(section, "allow-pages").trigger("click")
     await flushPromises()
-    expect(server.asked.at(-1)).toEqual(["setPublic", true])
+    expect(server.asked.at(-1)).toEqual(["setPublic", true, undefined])
   })
 })

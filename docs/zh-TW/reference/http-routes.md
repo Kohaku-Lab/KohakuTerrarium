@@ -689,7 +689,7 @@ tags:
 | `POST /api/remote-access/mine/requests/{request_id}` | Allow or refuse the phone that brought the caller's code. | `{allow*}` |
 | `POST /api/remote-access/open` | Start opening one way; the status tells how it goes. | `{way*}` |
 | `POST /api/remote-access/pages/code` | Show a code that lets one page of another website in. | `{page, here}` |
-| `POST /api/remote-access/public` | Let requests from the internet in without a login of KT, or refuse them again. | `{allow*}` |
+| `POST /api/remote-access/public` | Let requests from the internet in without a login of KT, or refuse them again. | `{allow*, name}` |
 | `POST /api/remote-access/requests/{request_id}` | Allow or refuse the device, page or machine that waits; a machine works for the account of who allows it, unless its code was made for another one. | `{allow*}` |
 | `GET /api/remote-access/self` | How the asking page reaches this server: at the computer, paired, or neither. |  |
 | `POST /api/remote-access/self/leave` | Forget the paired device or page that asks. |  |
