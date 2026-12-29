@@ -88,18 +88,18 @@ export default {
       "在電腦的 KT 裡打開「設定 > 手機與遠端」，在「家中網路」按「開啟」，再掃描出現的 QR code。手機要連到同一個 Wi-Fi。",
     "appPlace.how": "要怎麼連？",
     "appPlace.scan.detail":
-      "適合家中網路裡的 KT，或已經打開對外連線的 KT。QR code 在電腦上，電腦會問一次要不要允許這支手機。",
-    "appPlace.direct": "輸入網址",
+      "適合家中網路裡，或已經打開對外連線的 KT。掃電腦上的 QR code，電腦會問一次要不要允許這支手機。",
+    "appPlace.direct": "用網址直接連線",
     "appPlace.direct.detail":
-      "適合瀏覽器已經打得開的 KT：自己的伺服器、Tailscale，或有自己網域的。",
+      "瀏覽器裡已經打得開的 KT 用這個，例如自己架的伺服器、走 Tailscale 或自己的網域。",
     "appPlace.direct.hint":
-      "和瀏覽器裡用的是同一個網址。伺服器需要 token 或登入時，接著會在它的頁面上問。",
+      "填瀏覽器裡用的那個網址就好。伺服器要 token 或登入的話，下一步會在它的頁面上問你。",
     "appPlace.direct.nothing":
       "那裡沒有回應。KT 在那裡開著嗎？用這支手機的瀏覽器打得開這個網址嗎？",
     "appPlace.pairs": "這個網址只讓配對過的手機進去。請輸入電腦上 QR code 旁邊的代碼。",
     "appPlace.typeCode": "改為輸入代碼",
     "appPlace.scan.start": "掃描 QR code",
-    "appPlace.type": "改為輸入網址",
+    "appPlace.type": "改用網址直接連線",
     "appPlace.beside": "QR code 旁邊的代碼",
     "appPlace.address": "網址",
     "appPlace.allow":
@@ -145,18 +145,18 @@ export default {
       "在电脑的 KT 里打开“设置 > 手机与远程”，在“家庭网络”点“打开”，再扫描出现的二维码。手机要连到同一个 Wi-Fi。",
     "appPlace.how": "要怎么连？",
     "appPlace.scan.detail":
-      "适合家庭网络里的 KT，或已经打开对外连接的 KT。二维码在电脑上，电脑会问一次要不要允许这部手机。",
-    "appPlace.direct": "输入网址",
+      "适合家庭网络里，或已经打开对外连接的 KT。扫电脑上的二维码，电脑会问一次要不要允许这部手机。",
+    "appPlace.direct": "用网址直接连接",
     "appPlace.direct.detail":
-      "适合浏览器已经打得开的 KT：自己的服务器、Tailscale，或有自己域名的。",
+      "浏览器里已经打得开的 KT 用这个，比如自己的服务器、走 Tailscale 或自己的域名。",
     "appPlace.direct.hint":
-      "和浏览器里用的是同一个网址。服务器需要 token 或登录时，接着会在它的页面上问。",
+      "填浏览器里用的那个网址就行。服务器要 token 或登录的话，下一步会在它的页面上问你。",
     "appPlace.direct.nothing":
       "那里没有响应。KT 在那里开着吗？用这部手机的浏览器打得开这个网址吗？",
     "appPlace.pairs": "这个网址只让配对过的手机进去。请输入电脑上二维码旁边的配对码。",
     "appPlace.typeCode": "改为输入配对码",
     "appPlace.scan.start": "扫描二维码",
-    "appPlace.type": "改为输入网址",
+    "appPlace.type": "改用网址直接连接",
     "appPlace.beside": "二维码旁边的配对码",
     "appPlace.address": "网址",
     "appPlace.allow":

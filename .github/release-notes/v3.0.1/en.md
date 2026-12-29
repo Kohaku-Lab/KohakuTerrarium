@@ -73,6 +73,9 @@ Only if one of these is yours:
 ### Phone, agents and other computers
 
 - On Android, a code you scan or type leads to its computer, and a phone that was removed is told so, with the way to pair again.
+- The Android app reaches a computer in two ways: scan its QR code, or connect directly by the address your browser opens it with.
+- The pairing page leads back to the phone, and a pairing that nobody answers is forgotten.
+- A page that holds the host token can allow a new device.
 - `kt-link` reaches KT at every address, the desktop app included, and the invitation names the address for an agent on another computer.
 - An agent you connected with `kt mcp-serve` also gets in through your own address.
 - A computer that joins again gets its old name back, **Leave** ends the pairing on both sides, and a name under which no computer ever came is free again.
