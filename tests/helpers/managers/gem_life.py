@@ -244,7 +244,9 @@ class Life:
                 gem.is_busy() and not self._asks(gem, states)
                 for gem in self.host.living()
             )
-            calm = self.clock.waiters >= len(self.host.living())
+            # One that was asked to wake waits no more, also before it has begun.
+            loops = {f"gem_{gem.gem.id}" for gem in self.host.living()}
+            calm = loops <= self.clock.waiting
             if not calm or busy or not all(future.done() for future in written):
                 quiet_since = time.perf_counter()
             elif time.perf_counter() >= quiet_since + QUIET_S:
