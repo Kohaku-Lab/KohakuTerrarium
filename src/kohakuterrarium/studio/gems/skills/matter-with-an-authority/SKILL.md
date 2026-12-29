@@ -30,6 +30,7 @@ The user hands you the matter; what comes back to them is finished except for wh
 ## 4. One table, item by item
 | item | paper | asked | allowed | clause | what is missing, who can get it |
 - An item with a flaw stays in the table with the clause that stops it and the way to mend it.
+  It stands in no sum and in no form until it is mended.
 - Never fill in, date or correct a paper of somebody else, and never propose it.
 - Look for what one paper says about another: a meal in a price, a date, a name.
 - Add up twice, by the forms and by the table.
