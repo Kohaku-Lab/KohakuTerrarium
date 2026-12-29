@@ -186,7 +186,9 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
     """One press and they write. Its wake and its question stand in the same stream, the other
     creatures of its session do not, and the diary leaves out the talk."""
     hello = "Hello, I am Ruby."
+    trains = "\n\n".join(f"{hour}:20, one seat at the window" for hour in range(40))
     train = {"title": "Which train?", "options": [{"name": "7:20"}, {"name": "8:50"}]}
+    train["text"] = trains
     roses = {"page": "Mum", "text": "Likes roses"}
     for name in ("ruby", "mina"):
         (tmp_path / name).mkdir()
@@ -234,8 +236,12 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
         page.goto(server.url)
         page.locator("[data-test^=gem-row-]:visible").first.click()
         page.wait_for_function("document.activeElement?.tagName === 'TEXTAREA'")
-        # Its hello stays above what it did and asked.
+        # It opens at the hello, which stays above a card that is longer than the page.
         part("diary-hello").get_by_text(hello, exact=True).wait_for()
+        page.wait_for_function(
+            "document.querySelector('[data-test=diary-hello]')"
+            ".getBoundingClientRect().top > 0"
+        )
         page.keyboard.type("How is the shop?")
         page.keyboard.press("Enter")
         said = page.get_by_text("Two orders came in.", exact=True)
