@@ -153,7 +153,15 @@ def line_view(
         "from": source,
         "due": line.due,
         "earlier": bool(line.before),
+        "before": _said_before(line),
     }
+
+
+def _said_before(line: Line) -> dict[str, str] | None:
+    """What the last change of a line took away."""
+    if not line.before:
+        return None
+    return {key: line.before[-1][key] for key in ("text", "due")}
 
 
 __all__ = [

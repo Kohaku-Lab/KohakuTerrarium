@@ -19,8 +19,11 @@
           >{{ about
           }}<template v-if="from">
             · <button type="button" class="kt-tap-around text-left text-iolite dark:text-iolite-light hover:underline" data-test="book-from" @click="$emit('open', line.from.session)">{{ from }}</button></template
+          ><template v-if="line.before">
+            · <button type="button" class="kt-tap-around underline decoration-dotted underline-offset-2 hover:text-warm-800 dark:hover:text-warm-100" :aria-expanded="showsBefore" data-test="book-before" @click="showsBefore = !showsBefore">{{ t("gems.book.before") }}</button></template
           ></span
         >
+        <span v-if="line.before && showsBefore" class="block mt-0.5 pl-2 border-l-2 kt-v2-line kt-text-caption text-warm-600 dark:text-warm-400 break-words" data-test="book-before-text">{{ before }}</span>
       </span>
       <span class="shrink-0 flex md:opacity-0 [@media(pointer:coarse)]:!opacity-100 [@media(pointer:coarse)]:gap-3 group-hover:opacity-100 group-focus-within:opacity-100">
         <button type="button" :class="ICON" :title="t('gems.book.change')" :aria-label="`${t('gems.book.change')}: ${line.text}`" data-test="book-edit" @click="edit"><span class="i-carbon-edit" /></button>
@@ -37,7 +40,7 @@ import { dayName, daysAway, dueName } from "@/state/gems/times"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** One line of the book about the user: what it says, the day it speaks of, when it was written, who wrote it and the conversation it comes from. */
+/** One line of the book about the user: what it says, the day it speaks of, when it was written, who wrote it, the conversation it comes from and what it said before. */
 const props = defineProps({
   line: { type: Object, required: true },
   // The saved name of the session this page shows.
@@ -65,6 +68,12 @@ const from = computed(() => {
   if (from.session === props.home) return daysAway(new Date(at * 1000), new Date()) === 0 ? "" : t("gems.book.talk")
   if (!from.title) return t("gems.book.from")
   return from.title === by?.name ? t("gems.book.talkWith", { name: from.title }) : t("gems.book.fromNamed", { title: from.title })
+})
+
+const showsBefore = ref(false)
+const before = computed(() => {
+  const { text, due } = props.line.before
+  return [text, due && dueName(due, t, locale.locale)].filter(Boolean).join(" · ")
 })
 
 const field = ref(null)
