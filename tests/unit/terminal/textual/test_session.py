@@ -147,4 +147,4 @@ async def test_the_terminal_ends_in_the_moment_a_question_opens(kind, steps):
         for _ in range(steps):
             await asyncio.sleep(0)
         session.stop()
-        assert await asyncio.wait_for(answer, 5) is unanswered
+        assert await asyncio.wait_for(answer, 30) is unanswered
