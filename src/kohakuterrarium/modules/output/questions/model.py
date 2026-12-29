@@ -63,6 +63,18 @@ def is_question_id(name: str) -> bool:
     )
 
 
+def named_question(args: dict[str, Any]) -> tuple[str, str | None]:
+    """The question a call of ``ask`` names, and what ends it, None if it goes on.
+
+    An id given as ``close`` names the question itself and ends it without words.
+    """
+    asked = str(args.get("id") or "").strip()
+    close = str(args.get("close") or "").strip()
+    if is_question_id(close) and asked in ("", close):
+        return close, ""
+    return asked, close or None
+
+
 def is_proposal(spec: dict[str, Any]) -> bool:
     """Whether something is handed in for a yes, which only the user gives."""
     handed_in = spec.get("yes") or spec.get("then") or spec.get("show")
@@ -332,6 +344,7 @@ __all__ = [
     "left_open",
     "may_answer_hint",
     "named",
+    "named_question",
     "new_question_id",
     "ran_lines",
     "read_answer",

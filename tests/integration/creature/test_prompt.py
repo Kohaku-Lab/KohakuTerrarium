@@ -285,7 +285,7 @@ class TestPromptIntegration:
                 in system_prompt
             )
             assert (
-                "- `bash`: Run a shell command. Use it for builds, tests, git, installs, process control. Not for reading or editing files (cat, sed) - use read."
+                "- `bash`: Run a shell command. Use it for builds, tests, git, installs and process control. Not for reading or editing files - use read."
                 in system_prompt
             )
 

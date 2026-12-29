@@ -553,7 +553,8 @@ async def test_an_answer_in_the_chat_closes_the_question(tmp_path):
     await talk.say("and then")
     ids = [(await talk.asked(one)).id.split("-")[0] for one in ("Cut it?", "Fold it?")]
     await talk.rests()
-    closing = [_ask(id=one, close="yes, cut and fold") for one in ids]
+    # The id alone, given as what closes it, says enough.
+    closing = [_ask(id=ids[0], close="yes, cut and fold"), _ask(close=ids[1])]
     talk.llm.script[8:] = ScriptedLLM([*closing, "Both."]).script
     await talk.say("yes, both")
     await talk.hears("Both.")

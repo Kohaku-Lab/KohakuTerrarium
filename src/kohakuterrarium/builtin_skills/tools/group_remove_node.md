@@ -21,6 +21,8 @@ Removes a creature and its edges from the graph.
 - A member that has finished waits at no cost, with all it knows. A removed one is gone.
 - The creatures it spawned and the channels it made go to the creature that
   spawned it; the result names them under `handed_over`.
+- You remove your own team. A privileged creature removes any member that is
+  not privileged.
 - Refused when it would cut the group in two, unless you are privileged. Each
   side then gets its own session.
 

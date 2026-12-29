@@ -540,11 +540,11 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "until": {"type": "string", "description": "Latest time to answer"},
             "id": {
                 "type": "string",
-                "description": "Only to renew a question you asked: its id",
+                "description": "To renew or close a question: its id",
             },
             "close": {
                 "type": "string",
-                "description": ("Ends id: their answer, or why"),
+                "description": ("Ends that one: their answer, or why"),
             },
         },
     },

@@ -343,9 +343,9 @@ class ShellTool(BaseTool):
     @property
     def description(self) -> str:
         return (
-            "Run a shell command. Use it for builds, tests, git, installs, process "
-            "control. Not for reading or editing files (cat, sed) - use read, glob, "
-            "grep, multi_edit."
+            "Run a shell command. Use it for builds, tests, git, installs and process "
+            "control. Not for reading or editing files - use read, glob, grep, "
+            "multi_edit."
         )
 
     @property
@@ -353,10 +353,13 @@ class ShellTool(BaseTool):
         return ExecutionMode.DIRECT
 
     def prompt_contribution(self) -> str | None:
-        """Say in which order several commands run."""
+        """Redirect the shell habits that have a structured tool."""
         return (
-            "Calls of one answer run in their order; what runs in the background "
-            "holds back no other call."
+            "Use `read` not cat/head/tail, `glob` not find/ls, `grep` not "
+            "grep/rg, `write` and `multi_edit` not sed/awk/heredocs. "
+            "Start a server with `run_in_background=true` and go on beside it. Calls "
+            "of one answer run in their order; what runs in the background holds "
+            "back no other call."
         )
 
     def get_parameters_schema(self) -> dict:

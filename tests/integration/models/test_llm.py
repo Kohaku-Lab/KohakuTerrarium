@@ -1297,7 +1297,10 @@ class TestLlmIntegration:
                 # its full semantics live once in the execution-model block.
                 "run_in_background": {
                     "type": "boolean",
-                    "description": "Default true.",
+                    "description": (
+                        "Default true. Set false to wait for the result "
+                        "before continuing."
+                    ),
                 },
             },
             "required": ["task"],

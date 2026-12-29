@@ -152,6 +152,7 @@ class TestPromptBudget:
             # Framework semantics stated once, not per schema.
             payload = prompt + json.dumps([s.parameters for s in schemas])
             assert payload.count("context-isolated") == 1
+            assert "continue the previous task" in prompt
             # Sub-agents and background-capable tools are both present, so
             # the execution model carries every part.
             assert "start the same way" in prompt
@@ -172,6 +173,8 @@ class TestPromptBudget:
             assert "allow_concurrent" not in prompt
             if "## Tool guidance" in prompt:
                 section = prompt.split("## Tool guidance", 1)[1].split("\n## ", 1)[0]
+                # The line about the folder follows without a heading.
+                section = section.split("\nWorking folder: ", 1)[0]
                 assert len(section) <= MAX_TOOL_GUIDANCE_CHARS
 
             # Descriptions are the always-loaded tier and stay capped.
