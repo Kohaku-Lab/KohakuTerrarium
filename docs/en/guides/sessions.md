@@ -333,8 +333,9 @@ key in the KT folder (`own_sessions.json`), so a file cannot say of itself that 
 yours. The seals are good in a backup, and on a new computer when the whole KT folder
 [moved there](back-up-and-move.md). On a server with accounts a seal is for one account: a
 [copy that somebody gives you](give-a-copy.md) is a session from elsewhere for you.
-What an earlier KT left in the session folder counts as yours too. If you take
-only session files to a new computer, each asks once, also when you put them there before
+What an earlier KT left in the session folder counts as yours too, and so does what it saved
+in another folder, or after you went back to it for a while: KT finds that in its log files.
+If you take only session files to a new computer, each asks once, also when you put them there before
 KT ran for the first time. A session of a
 [worker](laboratory.md) is yours too: the copy that the host keeps has a seal for all that the
 worker knows, so it goes on elsewhere without a question, also while that worker is away.

@@ -35,6 +35,7 @@ from kohakuterrarium.session.search.beside import history_beside
 from kohakuterrarium.session.search.models.embedding import session_embedding
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
+from kohakuterrarium.studio.persistence.files.bring_in import import_session_file
 from kohakuterrarium.terrarium.config import load_terrarium_config
 from kohakuterrarium.terrarium.creature.modules import agent_toggle_plugin
 from kohakuterrarium.terrarium.creature.naming import rename_creature
@@ -252,6 +253,29 @@ async def test_what_was_there_before_the_first_start(tmp_path, monkeypatch, comp
     # What an earlier KT saved, before sessions had seals, is one's own.
     _used_before(tmp_path / "used")
     assert not asks("used")
+
+    # So is what it saves when the user goes back to it for a while: its log says so.
+    here = computer("used")
+    store = SessionStore(file)
+    del store.meta["own_parts"]
+    store.close()
+    back = Path(shutil.copy(file, here / "sessions" / "back.kohakutr"))
+    assert would_go_without(back)
+    log = here / "logs" / "2026-12-29_151609_pid4711_fea6dc3b.log"
+    log.write_text(
+        "[15:16:12] [...um.session.autosession] [INFO] Session store minted "
+        f"[graph_id=graph_1, path={back}, fresh=True]\n",
+        encoding="utf-8",
+    )
+    assert not would_go_without(back)
+    # Also once KT has removed its old log files.
+    log.unlink()
+    assert not would_go_without(back)
+    # What somebody sends later under the same name is from elsewhere.
+    (tmp_path / "sent").mkdir()
+    sent = back.rename(tmp_path / "sent" / back.name)
+    assert import_session_file(sent, here / "sessions") == back.stem
+    assert would_go_without(back)
 
 
 async def test_the_index_beside_a_session_names_no_model_for_others(computer, tmp_path):

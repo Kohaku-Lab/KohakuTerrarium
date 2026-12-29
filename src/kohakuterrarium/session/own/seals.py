@@ -4,6 +4,9 @@ Both are in the file ``own_sessions.json`` of the KT home. It is made at the fir
 start of a KT that seals: the session files that are there then are its own if an
 earlier KT was used with this home. In a new one they were brought there.
 
+A KT that does not seal may be used again later, or have saved sessions in other folders.
+Its log files in the KT home name each session it made, which no session file can do.
+
 A seal also says whose it is. The sessions of an account lie in its own folder,
 ``users/<number>`` of the KT home; every other session is of the owner of the KT, whose
 number is empty. A seal of an earlier KT names nobody and counts for whoever the session
@@ -34,7 +37,7 @@ from kohakuterrarium.utils.config_dir import (
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.atomic import read_json
 from kohakuterrarium.utils.file.private import write_private_text
-from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.logging import get_logger, log_dir
 from kohakuterrarium.utils.process.identity import created_at
 
 archive_family = deferred(
@@ -51,10 +54,18 @@ _LAUNCHER_LOG = "launcher.log"
 # Under what a seal of a creature with limits is made: it holds under limits only.
 _LIMITED = "limited"
 _NUMBER = re.compile(r"\d+")
+# The line about a new session file in the log of every KT.
+_MADE = re.compile(
+    rb"\[[\d:]+\] \[[^\]]*session\.autosession\] \[INFO\] Session store minted "
+    rb"\[.*?path=(.+), fresh=True\]\s*"
+)
+_MADE_WORDS = b"Session store minted"
 
 _lock = threading.Lock()
 # By KT home: how its file was when it was read, and what it says.
 _read: dict[str, tuple[Any, dict[str, Any]]] = {}
+# By log file: how it was when it was read, and the sessions it names.
+_logged: dict[str, tuple[list[int], frozenset[str]]] = {}
 
 
 def look_first() -> None:
@@ -106,11 +117,30 @@ def is_sealed(
 
 
 def is_older(path: str | Path) -> bool:
-    """Whether the session of a file was here before the key was."""
+    """Whether the session of a file was here before the key was, or a KT made it here
+    that does not seal."""
     with _lock:
-        marks = _known()["older"].get(_name(path)) or ()
+        known = _known()
+        if _place(path) in known["made"]:
+            return True
+        marks = known["older"].get(_name(path)) or ()
     now = [mark for _version, file in archive_family(path) if (mark := _mark(file))]
     return any(_is_same(known, one) for known in marks for one in now)
+
+
+def was_made_here(path: str | Path) -> bool:
+    """Whether a log of this KT home names the session of a file as made here (blocking).
+
+    It is for a session without seals: every other one says by them whose it is.
+    """
+    place = _place(path)
+    with _lock:
+        known = _known()
+        if place in known["brought"] or place not in _made_by_logs():
+            return False
+        known["made"].append(place)
+        _write(known)
+    return True
 
 
 def goes_on_as(source: str | Path, target: str | Path) -> None:
@@ -129,7 +159,11 @@ def goes_on_as(source: str | Path, target: str | Path) -> None:
 def forget(path: str | Path) -> None:
     """A session that comes to ``path`` has nothing to do with an older one there."""
     with _lock:
-        known = _known()
+        known, place = _known(), _place(path)
+        if place in known["made"] or place in _made_by_logs():
+            known["made"] = [one for one in known["made"] if one != place]
+            known["brought"] = [*{*known["brought"], place}]
+            _write(known)
         marks = known["older"].pop(_name(path), None)
         if marks is None:
             return
@@ -159,6 +193,37 @@ def _name(path: str | Path) -> str:
     return os.path.normcase(lasting_path(Path(path).name))
 
 
+def _place(path: str | Path) -> str:
+    """Where a session lies, without a look at the disk: it may be one that is away."""
+    return os.path.normcase(os.path.abspath(lasting_path(path)))
+
+
+def _made_by_logs() -> set[str]:
+    """The places of the sessions that the log files name; each is read once as it is."""
+    found: set[str] = set()
+    try:
+        files = [Path(entry.path) for entry in os.scandir(log_dir())]
+    except OSError:
+        return found
+    for file in files:
+        if (now := _mark(file)) is None:
+            continue
+        held = _logged.get(str(file))
+        if held is None or held[0] != now:
+            held = _logged[str(file)] = now, frozenset(_made_in(file))
+        found |= held[1]
+    return found
+
+
+def _made_in(log: Path) -> Iterable[str]:
+    with suppress(OSError), log.open("rb") as lines:
+        for line in lines:
+            if _MADE_WORDS in line and (made := _MADE.fullmatch(line)):
+                path = made[1].decode("utf-8", "replace")
+                if os.path.isabs(path):
+                    yield _place(path)
+
+
 def _mark(file: Path) -> list[int] | None:
     """The number of a file on its disk, its size and when it was written."""
     try:
@@ -184,18 +249,31 @@ def _known() -> dict[str, Any]:
         now = _mark(file)
     try:
         said = read_json(file)
-        said = {"key": bytes.fromhex(said["key"]).hex(), "older": dict(said["older"])}
+        said = {
+            "key": bytes.fromhex(said["key"]).hex(),
+            "older": dict(said["older"]),
+            "made": list(said.get("made") or ()),
+            "brought": list(said.get("brought") or ()),
+        }
     except (OSError, ValueError, KeyError, TypeError) as exc:
         logger.warning("Own sessions cannot be told apart", error=str(exc))
         # Without its file the key holds while this process runs.
-        said = held[1] if held else {"key": secrets.token_hex(32), "older": {}}
+        said = held[1] if held else _said()
     _read[str(file)] = now, said
     return said
 
 
+def _said(
+    older: dict[str, list[list[int]]] | None = None, made: Iterable[str] = ()
+) -> dict[str, Any]:
+    """A new key, with the sessions that are older than it."""
+    key = secrets.token_hex(32)
+    return {"key": key, "older": older or {}, "made": sorted(made), "brought": []}
+
+
 def _make(file: Path) -> None:
     """Make the file whole at once; one that another process makes first stays."""
-    said = {"key": secrets.token_hex(32), "older": _there_now()}
+    said = _said(_there_now(), _made_by_logs())
     try:
         config_dir()
         handle, made = tempfile.mkstemp(prefix=f"{FILE}.", dir=file.parent)
@@ -290,5 +368,6 @@ __all__ = [
     "is_sealed",
     "look_first",
     "seal",
+    "was_made_here",
     "whose",
 ]
