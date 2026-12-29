@@ -3,10 +3,6 @@
   "published": "2026-12-29",
   "notes": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/tag/v3.0.0",
   "image": "ghcr.io/kohaku-lab/kohakuterrarium:3.0.0",
-  "later": [
-    "terminal",
-    "app"
-  ],
   "files": [
     {
       "system": "windows",
@@ -23,6 +19,14 @@
       "size": 177487288,
       "sha256": "e75c303df885f001f29cf2aa1e670ce2024e2a9c518d807d602189047b7e6172",
       "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.0/KohakuTerrarium_3.0.0_x64_en-US.msi"
+    },
+    {
+      "system": "macos",
+      "kind": "dmg",
+      "name": "KohakuTerrarium_3.0.0_aarch64.dmg",
+      "size": 195829416,
+      "sha256": "b91ea496e9c03b96a30e3f29f3235d72239286e718bb8d9ce91fe88d77a29935",
+      "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.0/KohakuTerrarium_3.0.0_aarch64.dmg"
     },
     {
       "system": "linux",
@@ -74,12 +78,12 @@
     }
   ],
   "android": {
-    "version": "2.2.5",
+    "version": "3.0.0",
     "system": "android",
     "kind": "apk",
-    "name": "kohakuterrarium-2.2.5-android.apk",
-    "size": 99477895,
-    "sha256": "d9f1fe430236255a0bced42d1c080659476bc8866499a95f80d8ecde01e0dd59",
-    "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v2.2.5/kohakuterrarium-2.2.5-android.apk"
+    "name": "kohakuterrarium-3.0.0-android.apk",
+    "size": 143070803,
+    "sha256": "8a1f68f523e3f1da9019c385b1f22fb7c9d9c90bcd99ccc710d50a32fe26eb4c",
+    "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.0/kohakuterrarium-3.0.0-android.apk"
   }
 }
