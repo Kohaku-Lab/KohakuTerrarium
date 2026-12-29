@@ -281,6 +281,7 @@ class GemSession:
             if self.creature is not None:
                 self._desk.rooms.close()
                 self.creature.agent.prompt_sources.pop(ABOUT_USER, None)
+                self.creature.agent.notes_elsewhere.pop(GemsPlugin.name, None)
                 self.creature.agent.set_system_prompt_section(ABOUT_USER, "")
                 self.creature.agent.reads_later.is_resting = None
                 self.creature.agent.reads_later.look()
@@ -469,6 +470,7 @@ class GemSession:
         environment.register(DESK_KEY, self._desk)
         await self._desk.book.look()
         agent.prompt_sources[ABOUT_USER] = self._desk.book.in_view
+        agent.notes_elsewhere[GemsPlugin.name] = self._desk.kept
         for name, wanted in ((GemsPlugin.name, True), (GATE, False)):
             plugins = agent.plugins
             if plugins.get_plugin(name) and plugins.is_enabled(name) != wanted:

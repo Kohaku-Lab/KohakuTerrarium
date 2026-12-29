@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import ConflictError, KTError, NotFoundError
+from kohakuterrarium.modules.plugin.creature import ELSEWHERE, MemoryNote
 from kohakuterrarium.studio.gems.book import told
 from kohakuterrarium.studio.gems.book.model import PORTRAIT
 from kohakuterrarium.studio.gems.book.store import UserBook
@@ -45,6 +46,14 @@ class BookHand:
     def in_view(self) -> str:
         """The part of the system prompt that the book gives."""
         return told.always_in_view(self._book.pages)
+
+    def kept(self) -> MemoryNote:
+        """The whole book as a note, for plugins that read what the Gem has noted."""
+        pages = self._book.pages
+        at = max((line.at for page in pages for line in page.lines), default=0.0)
+        return MemoryNote(
+            "the book about its user", told.whole(pages), ELSEWHERE, at, True
+        )
 
     async def at_wake(self, own_time: bool) -> list[str]:
         """What is new in the book, and at a time of its own the days that come soon."""

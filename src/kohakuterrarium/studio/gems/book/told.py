@@ -43,7 +43,7 @@ def always_in_view(pages: Iterable[Page]) -> str:
         if room < 0:
             said.append("- (kt_book page='portrait' has more)")
             break
-        said.append(f"- {line.text}")
+        said.append(f"- {line.text} ({line.id})")
     parts = ["\n".join(reversed(said))] if said else []
     if others:
         # Those written last are the ones a long list keeps; the order holds still.
@@ -53,6 +53,19 @@ def always_in_view(pages: Iterable[Page]) -> str:
         names += f"; and {more} more" if more else ""
         parts.append(f"Pages of the book about them, which `kt_book` opens: {names}.")
     return "\n\n".join([HEAD, *parts])
+
+
+def whole(pages: Iterable[Page]) -> str:
+    """Every line of every page, each with its page and its day."""
+    return "\n".join(
+        f"- {page.title}: {_said(line)}" if page.title else f"- {_said(line)}"
+        for page in pages
+        for line in page.shown
+    )
+
+
+def _said(line: Line) -> str:
+    return f"{line.text} (due {line.due})" if line.due else line.text
 
 
 def page_text(page: Page, zone: tzinfo | None) -> str:
@@ -178,5 +191,6 @@ __all__ = [
     "news",
     "page_text",
     "view",
+    "whole",
     "writer",
 ]

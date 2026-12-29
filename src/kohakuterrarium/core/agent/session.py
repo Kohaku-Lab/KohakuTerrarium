@@ -332,13 +332,17 @@ class AgentSessionMixin:
         return await whole_cost(self)
 
     async def memory_notes(self) -> list[MemoryNote]:
-        """The notes of the session, the team and the kept ones, as they are now."""
+        """The notes of the session, the team and the kept ones, as they are now, and what
+        is kept elsewhere in front of this agent."""
         if (kept := getattr(self, "kept_notes", None)) is not None:
             await kept.refresh()
         notes, whole = start_notes(self)
-        return [
+        found = [
             MemoryNote(n.name, n.text or "", n.where, n.at, n in whole) for n in notes
         ]
+        for more in getattr(self, "notes_elsewhere", {}).values():
+            found += more()
+        return found
 
     async def sessions_known(self, session_ids: list[str]) -> dict[str, SessionInfo]:
         """What became of these sessions; without an engine nothing is known of them."""

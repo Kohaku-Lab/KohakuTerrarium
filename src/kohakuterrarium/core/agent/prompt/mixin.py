@@ -38,6 +38,7 @@ from kohakuterrarium.llm.base import ToolSchema
 from kohakuterrarium.llm.cache_lifetime import UNSTATED
 from kohakuterrarium.llm.message import Message
 from kohakuterrarium.llm.room import ROOMY, Room, room_of
+from kohakuterrarium.modules.plugin.creature import MemoryNote
 from kohakuterrarium.llm.served import Served
 from kohakuterrarium.prompt.aggregator import plugin_sections
 from kohakuterrarium.prompt.sections import (
@@ -84,6 +85,9 @@ class AgentPromptMixin:
         self._managed_prompt_sections: dict[str, str] = {}
         # Asked before each request for the section of its owner; None leaves it as it is.
         self.prompt_sources: dict[str, Callable[[], str | None]] = {}
+        # By owner, what is kept in front of it beside its memory: for plugins that read
+        # its notes.
+        self.notes_elsewhere: dict[str, Callable[[], list[MemoryNote]]] = {}
         # What holds now, whether or not the model has read it.
         self._prompt_sections: list[Section] = []
         # The tool list of the sent prompt, by the id of that prompt.

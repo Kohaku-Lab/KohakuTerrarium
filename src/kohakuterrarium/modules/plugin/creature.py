@@ -7,6 +7,8 @@ from pathlib import Path
 SAVED = "saved"
 DELETED = "deleted"
 UNKNOWN = "unknown"
+# Where a note is that is none of the creature's memory.
+ELSEWHERE = "elsewhere"
 
 
 @dataclass(frozen=True)
@@ -31,8 +33,9 @@ class CreatureInfo:
 class MemoryNote:
     """One note of a creature's memory.
 
-    ``where`` is ``session``, ``team`` or ``kept``, ``changed`` the time of the last
-    change. ``whole`` tells that the creature gets the full text at the start of a
+    ``where`` is ``session``, ``team`` or ``kept``, or ``elsewhere`` for what whoever runs
+    the creature keeps in front of it, such as a list, which ``name`` then says in words.
+    ``changed`` is the time of the last change. ``whole`` tells that the creature gets the full text at the start of a
     session and after a compaction, and not only the name or the beginning.
     """
 
@@ -80,6 +83,7 @@ class DriveInfo:
 
 __all__ = [
     "DELETED",
+    "ELSEWHERE",
     "SAVED",
     "UNKNOWN",
     "CreatureInfo",
