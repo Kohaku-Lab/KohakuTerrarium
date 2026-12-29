@@ -683,8 +683,8 @@
   padding: 0.25rem 0.5rem;
   border-radius: 0.375rem;
   background: var(--color-card, rgba(160, 160, 160, 0.08));
-  overflow-x: auto;
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   max-width: 100%;
 }
 .ktui-timer {
