@@ -11,7 +11,6 @@ Only if one of these is yours:
 - To pair a computer again, update KohakuTerrarium on both sides first; with 3.0.0 on one side it comes in under a new name, such as `laptop-2`. Computers that are paired already just go on.
 - **You linked a QQ group to a Gems:** remove the group in the settings of the Gems and link it again with a new code, so that it knows which one there is you. Discord and Telegram need nothing.
 - **You drag files out of KT on Linux:** this needs the new desktop app.
-- **You reach the desktop app through a proxy of your own with "I protect it myself":** it now lets in the addresses you name, one press each.
 
 ## What is new
 
@@ -40,17 +39,17 @@ Only if one of these is yours:
 
 ### Gems
 
-- A Gems that someone speaks to in a group, with `@` or a reply, answers there. What you ask there counts as yours, and the settings show who wrote without getting an answer.
-- A Gems answers in the channels of its own conversation, and to the creatures beside it (#872).
+- A Gems that someone speaks to in a group, with `@` or a reply, answers there. What you ask there it does as if you had asked in KT, and the settings show who wrote without getting an answer.
+- `@` a Gems in a channel of its own conversation, and it answers in that channel (#872).
 
 ### Phone, agents and other computers
 
 - On Android, a code you scan or type leads to its computer, and a phone that was removed is told so, with the way to pair again.
 - `kt-link` reaches KT at every address, the desktop app included, and the invitation names the address for an agent on another computer.
-- `kt mcp-serve` answers an agent that has the secret under any address.
+- An agent you connected with `kt mcp-serve` also gets in through your own address.
 - A computer that joins again gets its old name back, **Leave** ends the pairing on both sides, and a name under which no computer ever came is free again.
 - On Windows, deleting a conversation removes its copy on another computer also when that computer is busy.
-- When KT refuses a request, the message says what to do, and a command to copy in the terminal stays on one line.
+- When KT refuses a request, the message says what to do.
 
 ## Thank you
 
