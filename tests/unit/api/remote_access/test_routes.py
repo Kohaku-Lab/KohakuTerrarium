@@ -102,6 +102,18 @@ def test_a_stranger_allows_no_new_device(app, caller, headers):
     }
 
 
+def test_whoever_has_the_host_token_lets_a_device_in(app):
+    """A server without a screen is used from another computer, with its token."""
+    app.state.auth_config = AuthConfig(host_token="secret")
+    away = _client(app, "192.168.1.9")
+    token = {"Authorization": "Bearer secret"}
+    assert away.get(f"{BASE}/self", headers=token).json()["can_answer"] is True
+    answer = away.post(f"{BASE}/requests/x", json={"allow": True}, headers=token)
+    assert answer.json()["detail"]["error"] == "request_over"
+    wrong = {"Authorization": "Bearer other"}
+    assert away.get(f"{BASE}/self", headers=wrong).status_code == 401
+
+
 def test_with_accounts_only_an_admin_may(app):
     app.state.auth_config = AuthConfig(multi_user="required")
     client = _client(app)

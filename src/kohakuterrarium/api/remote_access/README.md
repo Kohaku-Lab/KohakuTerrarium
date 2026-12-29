@@ -103,7 +103,7 @@ machine --> address --> entrance (own port) --> machines' door --> pairing, or i
   "Paired machines"). A removed one loses its line at once, on every server of the folder
   within three seconds.
 - Who may let a device, page or agent in (`rules.py`, `may_answer`): somebody at the computer, a
-  paired device or page, or an administrator who signed in, each only if they may use the switch.
+  paired device or page, whoever has the host token, or an administrator who signed in, each only if they may use the switch.
   Everybody else with an account lets in phones of their own (`own_phones.py`,
   `/api/remote-access/mine`): the code and the question are theirs, so the phone is, and it
   is removed with the account. A device is no proof of an account; it logs in besides.
