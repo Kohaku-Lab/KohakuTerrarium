@@ -238,7 +238,7 @@ export default {
   "software.action.install": "安裝 {version}",
   "software.action.rollback": "回復到 {version}",
   "software.action.stay": "留在 {version}",
-  "software.returns": "現在選的是「啟動時自動安裝」，這個桌面版下次啟動時會再把 {version} 裝回來。",
+  "software.returns": "現在選的是「啟動時自動安裝」，桌面版下次啟動時會再把 {version} 裝回來。",
   "software.rollback.older":
     "{version} 會照它當時留下的樣子打開你的對話。之後說過和做過的，回到 {current} 時就會再出現。",
   "software.rollback.unlimited": ({ version, count }) =>
