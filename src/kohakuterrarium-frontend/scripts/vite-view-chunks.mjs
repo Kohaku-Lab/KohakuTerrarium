@@ -26,7 +26,7 @@
  */
 
 const SESSION_SHELL = "/src/features/session/SessionShellV2.vue"
-const SESSION_ROOTS = ["/src/features/shell/tabs/kinds/session/AttachTab.vue", SESSION_SHELL]
+const SESSION_ROOTS = ["/src/features/session/tab/AttachTab.vue", SESSION_SHELL]
 
 const TOUCH_SESSION = ["/src/features/session/touch/TouchSession.vue"]
 

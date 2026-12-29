@@ -1,10 +1,13 @@
 <template>
-  <li class="kt-v2-line border-b last:border-b-0 py-2.5 grid grid-cols-[3.25rem_1fr] gap-x-3" :data-test="quiet ? 'diary-quiet' : 'diary-wake'">
-    <time v-if="!many" class="pt-px font-mono kt-text-body leading-[1.3125rem] tabular-nums text-warm-600 dark:text-warm-400">{{ clockTime(entry.started) }}</time>
-    <QuietRow v-if="quiet" :row="quiet" :class="many ? 'col-span-2' : ''" />
-    <div v-else class="min-w-0 kt-text-body leading-[1.3125rem] text-warm-800 dark:text-warm-100 break-words">
+  <div class="min-w-0" data-test="diary-wake">
+    <button type="button" class="kt-tap-around max-w-full flex items-start gap-1.5 text-left kt-text-caption text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :disabled="!entry" :aria-expanded="open" data-test="diary-more" @click="$emit('toggle')">
+      <time class="shrink-0 tabular-nums">{{ clockTime(at) }}</time
+      ><span class="min-w-0 break-words">{{ reason }}</span
+      ><span v-if="entry" :class="open ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" class="mt-[0.2em] shrink-0" />
+    </button>
+    <div v-if="entry" class="mt-1 kt-text-emphasis leading-[1.55] text-warm-800 dark:text-warm-100 break-words">
       <template v-if="entry.outcome === 'done'">
-        <div v-for="one in [...done.told, ...done.asked]" :key="one.result" class="font-medium" :data-test="`diary-${one.do}`">
+        <div v-for="one in told" :key="one.result" :data-test="`diary-${one.do}`">
           <span v-if="unopened.has(one.result)" class="float-left mr-1.5 px-1.5 rounded-full kt-text-caption font-medium text-sage-ink bg-sage/15">{{ t("gems.diary.new") }}</span>
           <MarkdownRenderer :content="one.text" breaks :can-pin="false" />
         </div>
@@ -15,7 +18,7 @@
             </button>
           </li>
         </ul>
-        <MarkdownRenderer v-if="entry.said && (!done.told.length || open)" :class="done.told.length ? 'mt-1 text-warm-600 dark:text-warm-400' : ''" :content="entry.said" breaks :can-pin="false" />
+        <MarkdownRenderer v-if="entry.said && !steps && (!done.told.length || open)" :class="told.length ? 'mt-1 text-warm-600 dark:text-warm-400' : ''" :content="entry.said" breaks :can-pin="false" />
       </template>
       <p v-else-if="entry.outcome === 'interrupted'" class="m-0 text-warm-600 dark:text-warm-400">{{ t("gems.diary.stopped") }}</p>
       <p v-else class="m-0">
@@ -37,20 +40,15 @@
       <ul v-if="(open || bare) && others.length" class="m-0 mt-1.5 first:mt-0 pl-4 kt-text-caption text-warm-600 dark:text-warm-400">
         <li v-for="one in others" :key="one">{{ one }}</li>
       </ul>
-      <button type="button" class="kt-tap-around mt-1 flex items-center gap-1 text-left kt-text-caption text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :aria-expanded="open" data-test="diary-more" @click="open = !open">
-        <span class="min-w-0">{{ why }}</span
-        ><span :class="open ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" class="shrink-0" />
-      </button>
-      <WakeCost v-if="open" :entry="entry" />
+      <WakeCost v-if="open" class="mt-1" :entry="entry" />
     </div>
-  </li>
+  </div>
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed } from "vue"
 
 import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
-import QuietRow from "@/features/gems/diary/QuietRow.vue"
 import WakeCost from "@/features/gems/diary/WakeCost.vue"
 import { deeds, nameOf } from "@/features/gems/model/diary"
 import { troubleText, whyText } from "@/state/gems/why"
@@ -59,27 +57,33 @@ import { clockTime } from "@/platform/time/clockTime"
 import { changedText } from "@/state/settings/changedText"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** One entry of the diary: what a wake or a conversation told or did, its sessions and its reason; or several wakes that found nothing. */
+/** One wake of a Gems: when and why, and once it is over what it told or did, its sessions and, open, all of it and its cost. */
 const props = defineProps({
-  entry: { type: Object, required: true },
-  // `{quiet, days}` of the diary: the wakes that found nothing.
-  quiet: { type: Object, default: null },
-  unopened: { type: Set, required: true },
+  // Its entry of the diary; null while it runs.
+  entry: { type: Object, default: null },
+  at: { type: Number, required: true },
+  why: { type: Array, required: true },
+  open: { type: Boolean, default: false },
+  // Its steps, with its last words, stand below it.
+  steps: { type: Boolean, default: false },
+  // Its questions stand below it as cards.
+  asks: { type: Boolean, default: false },
+  unopened: { type: Set, default: () => new Set() },
 })
 // `file` brings the path of a file that was sent along.
-defineEmits(["open", "file"])
+defineEmits(["toggle", "open", "file"])
 
 const CHIP = "kt-tap-around kt-v2-card kt-v2-b max-w-full h-7 px-2.5 !rounded-full border flex items-center gap-1.5 kt-text-caption text-iolite hover:border-iolite/50"
+const NOTHING = { told: [], asked: [], sessions: [], set: [], others: [] }
 
 const { t } = useI18n()
-const open = ref(false)
-const done = computed(() => deeds(props.entry))
+const done = computed(() => (props.entry ? deeds(props.entry) : NOTHING))
+const told = computed(() => [...done.value.told, ...(props.asks ? [] : done.value.asked)])
 const files = computed(() => [...new Set(done.value.told.flatMap((one) => one.files || []))])
-const why = computed(() => props.entry.why.map((one) => whyText(one, t)).join(t("gems.diary.and")))
+const reason = computed(() => props.why.map((one) => whyText(one, t)).join(t("gems.diary.and")))
 const others = computed(() => [...new Set(done.value.others.map(deedText))])
 /** Whether its small deeds are all there is to show. */
 const bare = computed(() => props.entry.outcome === "done" && !props.entry.said && !["told", "asked", "sessions", "set"].some((kind) => done.value[kind].length))
-const many = computed(() => props.quiet?.quiet.length > 1)
 
 const KNOWN = ["noted", "dropped", "finished", "wrote", "answered", "point"]
 function deedText(one) {

@@ -205,7 +205,7 @@ def _menu(gem: dict[str, Any], bots: str) -> list[dict[str, Any]]:
     rows = [
         ("talk", "Talk", say("in its own session")),
         ("diary", "Diary", say("{n} new", n=news) if news else say(_DIARY)),
-        ("list", "Its list", say("{n} open", n=open_ones) if open_ones else say(_LIST)),
+        ("list", "List", say("{n} open", n=open_ones) if open_ones else say(_LIST)),
         ("wake", "Wake now", ""),
         ("end", "End the rest", "") if resting else ("rest", "Rest today", say(_REST)),
         ("chat", "Chat apps", bots or "Discord, Telegram, QQ"),

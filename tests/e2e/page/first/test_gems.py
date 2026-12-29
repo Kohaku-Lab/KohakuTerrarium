@@ -1,4 +1,5 @@
-"""E2E journey: a new user gets from the first start to a Gem in their chat app.
+"""E2E journeys: a new user gets from the first start to a Gem in their chat app; a person
+lives with one.
 
 A phone, a KT without a key or a package, a person who comes by a link to a page of KT and
 reads it in their language. They look for "gem" in the search and get to the setup of a
@@ -166,3 +167,104 @@ def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
                 "[data-look=own-kt-look-example] img[src]"
             ).wait_for()
             assert not errors
+
+
+def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
+    """One press and they write. Its wake and its question stand in the same stream, the other
+    creatures of its session do not, and the diary leaves out the talk."""
+    train = {"title": "Which train?", "options": [{"name": "7:20"}, {"name": "8:50"}]}
+    for name in ("ruby", "mina"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "config.yaml").write_text(
+            f"name: {name}\nsystem_prompt: You help.\n"
+            "tools:\n  - {name: ask, type: builtin}\n",
+            encoding="utf-8",
+        )
+    kt = Kt(
+        tmp_path / "home",
+        [
+            {"match": "How is the shop", "response": "Two orders came in."},
+            {"match": "Pack the orders", "response": "Both are packed."},
+            {"match": "first wake-up", "response": "", "calls": [["ask", train]]},
+            {"response": "I looked at the trains."},
+        ],
+    )
+    with kt.serve() as server:
+        made = {"name": "Ruby", "creature": str(tmp_path / "ruby")}
+        ruby = f"/api/gems/{server.post('/api/gems', made)['id']}"
+
+        def settled():
+            return (
+                server.get(f"{ruby}/diary")["entries"]
+                and server.get(ruby)["state"] != "working"
+            )
+
+        wait_until_sync(settled, what="the first wake to end", timeout=60)
+        session = server.get(ruby)["session_id"]
+        server.post(
+            f"/api/sessions/active/{session}/creatures",
+            {"config_path": str(tmp_path / "mina"), "name": "Mina"},
+        )
+
+        page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
+        page.set_default_timeout(SHOWN)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+
+        def part(name):
+            return page.locator(f"[data-test={name}]:visible")
+
+        page.goto(server.url)
+        page.locator("[data-test^=gem-row-]:visible").first.click()
+        page.wait_for_function("document.activeElement?.tagName === 'TEXTAREA'")
+        page.keyboard.type("How is the shop?")
+        page.keyboard.press("Enter")
+        said = page.get_by_text("Two orders came in.", exact=True)
+        said.wait_for()
+
+        part("diary-wake").get_by_text("I looked at the trains.").wait_for()
+        option, answered = part("question-option-1"), part("question-end")
+
+        def answers():
+            # A question that has just come takes no press for a moment.
+            option.is_visible() and option.click()
+            return answered.is_visible()
+
+        wait_until_sync(answers, interval=0.3, what="the question to be answered")
+        assert "7:20" in answered.inner_text()
+        wait_until_sync(lambda: not server.get(ruby)["questions"], what="the answer")
+
+        # The creature beside it is spoken to in the page, and not in the talk with Ruby.
+        part("gem-panel-teams").get_by_text("Mina").click()
+        team = part("gem-team")
+        team.locator("[data-test=graph-node-chat] textarea").last.fill("Pack the orders")
+        page.keyboard.press("Enter")
+        team.get_by_text("Both are packed.", exact=True).wait_for()
+        page.keyboard.press("Escape")
+        team.wait_for(state="hidden")
+        said.wait_for()
+        assert page.get_by_text("Both are packed.", exact=True).count() == 0
+
+        part("gem-menu").click()
+        part("gem-diary-only").click()
+        part("gem-diary").get_by_text("I looked at the trains.").wait_for()
+        assert not said.is_visible()
+        part("gem-back-to-chat").click()
+        said.wait_for()
+
+        # A link to its session leads to the same page, which offers the whole session.
+        page.goto(f"{server.url}/?open=session/{session}")
+        part("gem-menu").click()
+        part("gem-whole").click()
+        part("gem-page").wait_for(state="hidden")
+        page.get_by_text("Mina").first.wait_for()
+
+        # The search leads there too, with the cursor in the field once its dialog is gone.
+        page.keyboard.press("Control+k")
+        page.keyboard.type("Ruby")
+        page.locator("[data-find='gem:ruby']").click()
+        part("gem-page").wait_for()
+        page.wait_for_function(
+            "document.activeElement?.closest('[data-test=gem-page] textarea')"
+        )
+        assert not errors

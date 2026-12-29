@@ -1,6 +1,6 @@
 <template>
   <div>
-    <section v-for="{ sessionId, chat } in waiting.unsent.value" :key="sessionId" class="px-4 pb-3 flex flex-col gap-1.5" data-test="waiting-unsent">
+    <section v-for="{ sessionId, chat } in items ? [] : waiting.unsent.value" :key="sessionId" class="px-4 pb-3 flex flex-col gap-1.5" data-test="waiting-unsent">
       <p class="m-0 kt-text-body text-warm-600 dark:text-warm-400 truncate">{{ waiting.sessionName(sessionId) }}</p>
       <AnswersOut :chat="chat" />
     </section>
@@ -23,8 +23,8 @@
         </StoppedDrive>
         <CutOffRow v-else-if="item.cutOff" :item="item" @open="waiting.show(item)" />
         <div v-else class="kt-row flex items-stretch">
-          <WaitingRow class="flex-1 min-w-0" :item="item" :now="since[questionId(item)]" :beside="!!questionId(item)" @click="waiting.show(item)" />
-          <button v-if="questionId(item)" type="button" class="kt-v2-line shrink-0 min-w-11 pl-3 pr-4 border-x-0 border-t-0 border-b bg-transparent kt-text-body text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800" :title="t('question.no')" :data-test="`waiting-decline-${item.key}`" @click="guard(() => waiting.decline(item))">{{ t("question.notNeeded") }}</button>
+          <WaitingRow class="flex-1 min-w-0" :item="item" :now="since[questionId(item)]" :beside="!!questionId(item)" :narrow="narrow" @click="open?.(item) || waiting.show(item)" />
+          <button v-if="questionId(item)" type="button" class="kt-v2-line shrink-0 min-w-11 pr-4 border-x-0 border-t-0 border-b bg-transparent kt-text-body text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800" :class="narrow ? 'pl-0' : 'pl-3'" :title="t('question.no')" :data-test="`waiting-decline-${item.key}`" @click="guard(() => waiting.decline(item))">{{ t("question.notNeeded") }}</button>
         </div>
       </template>
     </section>
@@ -57,19 +57,23 @@ import { lazyView } from "@/platform/pageVersion/lazyView"
  * What this window follows is answered here (`answer(item, id, values)`; `read(item)` for a
  * whole call), the rest leads to its session or is declined from here. What a restart cut
  * off goes on from here, all creatures of its session at once. A proposal says
- * when its work is in already or gone. Answers that are not sent yet stand first.
+ * when its work is in already or gone. Answers that are not sent yet stand first; not with
+ * `items`, which are the only ones to show then. `narrow` is for a column beside something. `open(item)`
+ * may show an item in another place than its session, and says whether it did.
  */
+const props = defineProps({ items: { type: Array, default: null }, narrow: { type: Boolean, default: false }, open: { type: Function, default: null } })
 defineEmits(["answer", "read"])
 
 const StoppedDrive = lazyView(() => import("@/features/drives/StoppedDrive.vue"))
 
 const { t } = useI18n()
 const waiting = useWaiting()
-const since = useSinceAsked(waiting.all)
+const shown = computed(() => props.items || waiting.all.value)
+const since = useSinceAsked(shown)
 const { guard } = useSettledTap()
 // A row leads there by itself; it needs the line only when that says more.
 const groups = computed(() =>
-  bySession(waiting.all.value).map(({ id, items }) => {
+  bySession(shown.value).map(({ id, items }) => {
     const said = waiting.sessionName(id)
     const name = items.every((item) => shownWho(item) === said) ? "" : said
     // An agent outside KT has no session to open.

@@ -8,7 +8,7 @@
  *             "catalog", "settings", "code-editor"
  */
 
-import { GemTab } from "@/features/gems/lazy"
+import { GemTab } from "@/features/gems/page/lazy"
 import { drawConversationsWith } from "@/features/graph/canvas/opened/nodeConversation"
 import { openStudioWith } from "@/state/tabs/studioDoor"
 import {
@@ -29,7 +29,7 @@ const AttachTab = lazyView(
   async () => {
     // The tab always draws the session shell: ask for both at once.
     const [tab] = await Promise.all([
-      import("@/features/shell/tabs/kinds/session/AttachTab.vue"),
+      import("@/features/session/tab/AttachTab.vue"),
       loadSessionShell(),
     ])
     return tab

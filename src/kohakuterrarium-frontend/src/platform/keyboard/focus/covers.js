@@ -29,6 +29,22 @@ function letGo(el) {
   if (held.delete(el)) el.removeAttribute("inert")
 }
 
+/** What gets the focus once nothing covers it any more. */
+let wanted = null
+
+/** Put the focus into `el`, also when a dialog that is just closing still covers it. */
+export function focusWhenFree(el) {
+  wanted = el?.closest("[inert]") ? el : null
+  if (!wanted) el?.focus()
+}
+
+function focusWanted() {
+  if (!wanted || wanted.closest("[inert]")) return
+  const el = wanted
+  wanted = null
+  if (el.isConnected) el.focus()
+}
+
 /** The largest elements of the page that hold none of `kept`. */
 function behind(kept) {
   const found = []
@@ -60,6 +76,7 @@ export function openCover(el, { beside = "", field = null, onHidden = () => {} }
   function show() {
     out?.forEach(letGo)
     out = null
+    focusWanted()
   }
   function sync() {
     const shown = isShown(el)

@@ -173,6 +173,8 @@ function _triggerMessage(data, id, timestamp) {
     triggerUiName: data.ui_name || "",
     triggerKind: data.event_type || "",
     why,
+    // When the wake of a Gems began that this turn is, as its diary has it.
+    wake: data.wake ?? null,
     channel,
     sender,
     messageId: data.message_id || "",

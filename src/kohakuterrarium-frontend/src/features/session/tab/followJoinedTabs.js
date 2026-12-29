@@ -65,7 +65,7 @@ export function followJoinedTabs() {
     const { chat, inspector } = tabs.surfaceTabsForTarget(target)
     const tab = chat || inspector
     if (!tab || scope !== getRuntimeScope() || matchesInstance(loaded, target)) return
-    const { followJoined } = await import("@/features/shell/tabs/kinds/session/followJoined")
+    const { followJoined } = await import("@/features/session/tab/followJoined")
     if (tabs.isOpen(tab.id)) followJoined(tab, seen.get(target), loaded)
   }
 

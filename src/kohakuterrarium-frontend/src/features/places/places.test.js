@@ -18,7 +18,10 @@ import { installPlaceLinks, openPlace, placeOf, takePlace } from "./places.js"
 
 const BASE = "http://127.0.0.1:8001/?tabs=a"
 
-beforeEach(() => setActivePinia(createPinia()))
+beforeEach(() => {
+  setActivePinia(createPinia())
+  vi.spyOn(gemsAPI, "list").mockResolvedValue([])
+})
 afterEach(() => {
   document.body.innerHTML = ""
   window.history.replaceState(null, "", "/")
@@ -67,10 +70,10 @@ describe("an address of KT, kept from today or from an older version", () => {
     ["/settings", { id: "settings" }],
     ["/new", { id: "dashboard" }],
     ["/mobile", { id: "dashboard" }],
-  ])("%s opens what it named, once", (address, tab) => {
+  ])("%s opens what it named, once", async (address, tab) => {
     window.history.replaceState(null, "", address)
     openPlace(takePlace())
-    expect(useTabsStore().activeTab).toMatchObject(tab)
+    await vi.waitFor(() => expect(useTabsStore().activeTab).toMatchObject(tab))
     expect(window.location.pathname + window.location.search).toBe("/")
     expect(takePlace()).toBeNull()
   })
@@ -130,6 +133,12 @@ describe("openPlace", () => {
     openPlace(["pearls"])
     openPlace(["session"])
     expect(tabs.activeId).toBe("two")
+  })
+
+  it("opens the page of a Gem for its session", async () => {
+    vi.spyOn(gemsAPI, "list").mockResolvedValue([{ id: "g1", name: "Ruby", session_id: "s1" }])
+    openPlace(["session", "s1"])
+    await vi.waitFor(() => expect(useTabsStore().activeId).toBe("gem:g1"))
   })
 
   it("opens the first Gem, or the setup of one, also before the page knows them", async () => {

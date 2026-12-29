@@ -31,7 +31,7 @@ import { draftKeyFor, moveDrafts } from "@/features/chat/composer/drafts"
 import { useConversationsStore } from "@/state/sessions/conversations"
 import { useInstancesStore } from "@/state/sessions/instances"
 import { alsoHandOver } from "@/state/sessions/lastRun"
-import { followJoined } from "@/features/shell/tabs/kinds/session/followJoined"
+import { followJoined } from "@/features/session/tab/followJoined"
 import { registerTabKind } from "@/state/tabs/tabKindRegistry"
 import { useTabsStore } from "@/state/tabs/tabs"
 

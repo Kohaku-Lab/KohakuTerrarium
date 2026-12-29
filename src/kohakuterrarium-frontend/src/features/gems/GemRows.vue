@@ -1,6 +1,6 @@
 <template>
   <div v-if="(gems.loaded || node.nextTry) && !gems.missing" data-test="gem-rows">
-    <button v-for="row in shown" :key="row.key" type="button" class="w-full flex items-center text-left transition-colors" :class="[touch ? TOUCH : RAIL, !touch && row.tab && tabs.activeId === row.tab.id ? '!text-warm-800 dark:!text-warm-200 bg-warm-300/50 dark:bg-warm-700/50 font-medium' : '']" :aria-current="row.tab && tabs.activeId === row.tab.id ? 'page' : undefined" :disabled="!row.tab" :data-test="`gem-row-${row.key}`" @click="tabs.openTab(row.tab)">
+    <button v-for="row in shown" :key="row.key" type="button" class="w-full flex items-center text-left transition-colors" :class="[touch ? TOUCH : RAIL, !touch && row.tab && tabs.activeId === row.tab.id ? '!text-warm-800 dark:!text-warm-200 bg-warm-300/50 dark:bg-warm-700/50 font-medium' : '']" :aria-current="row.tab && tabs.activeId === row.tab.id ? 'page' : undefined" :disabled="!row.tab" :data-test="`gem-row-${row.key}`" @click="row.gem ? gems.open(row.gem) : tabs.openTab(row.tab)">
       <GemFace v-if="touch" :look="row.look" :state="row.state" :size="34" :class="pictured(row) ? 'round-left' : ''" />
       <!-- As wide as the icons of the rows below, whatever the size of the text. -->
       <span v-else class="w-[1.2em] h-5 shrink-0 flex items-center">
@@ -55,7 +55,7 @@ const rows = computed(() => {
   // The process of the creatures knows which Gems there are.
   if (!gems.loaded) return [{ key: "stopped", name: "Gems", state: "waiting", ...stopped.value }]
   if (!gems.gems.length) return [{ key: "new", name: "Gems", state: "waiting", says: t("gems.row.setUp"), tone: PLAIN, tab: { kind: "gem", id: "gem" } }]
-  return gems.gems.map((gem) => ({ key: gem.id, name: gem.name, look: gem.look, state: gem.state, matters: gem.state === "working" || !!gem.questions?.length || !!gem.failures, news: !!gem.unopened_results, ...saying(gem), tab: { kind: "gem", id: `gem:${gem.id}`, name: gem.name } }))
+  return gems.gems.map((gem) => ({ key: gem.id, gem, name: gem.name, look: gem.look, state: gem.state, matters: gem.state === "working" || !!gem.questions?.length || !!gem.failures, news: !!gem.unopened_results, ...saying(gem), tab: { kind: "gem", id: `gem:${gem.id}`, name: gem.name } }))
 })
 
 const unfolded = ref(false)

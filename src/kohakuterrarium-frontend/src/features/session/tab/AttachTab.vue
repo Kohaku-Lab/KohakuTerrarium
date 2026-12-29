@@ -1,13 +1,13 @@
 <template>
   <div v-if="instance" class="h-full flex flex-col overflow-hidden">
-    <SetupBar v-if="setupKind" :kind="setupKind" :instance="instance" />
+    <SetupBar v-if="setupKind && !creature" :kind="setupKind" :instance="instance" />
     <div class="flex-1 min-h-0">
-      <SessionShellV2 :instance="instance" :instance-id="target" :machine="machine" :session-name="sessionName" :refresh="loadInstance" :focused="isKeyboardTarget" @stop="confirmStop = true" />
+      <SessionShellV2 :instance="instance" :instance-id="target" :machine="machine" :session-name="sessionName" :refresh="loadInstance" :focused="isKeyboardTarget" :creature="creature" @stop="confirmStop = true" />
     </div>
     <ConfirmStopDialog v-if="confirmStop" :instance="instance" @close="confirmStop = false" @stopped="onStopped" />
   </div>
   <div v-else class="h-full flex flex-col">
-    <TouchHeader v-if="isCompact" :root="alone" :title="title" @back="back" />
+    <TouchHeader v-if="isCompact && !creature" :root="alone" :title="title" @back="back" />
     <MachineNotice v-if="machine && !machine.silent" class="flex-1 min-h-0" :machine="machine" :session-id="target" :session-name="sessionName" :title="title" />
     <div v-else class="flex-1 flex flex-col items-center justify-center text-secondary kt-text-body gap-2">
       <span :class="waits ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-warning-alt'" class="text-2xl text-warm-400" />
@@ -28,8 +28,8 @@ import { forgetSaved } from "@/features/history/list/deletion/forgetSaved"
 import { followed, isDemo } from "@/state/setup/state"
 import TouchHeader from "@/features/phone/TouchHeader.vue"
 import { loadSessionShell } from "@/features/session/loadShell"
-import ConfirmStopDialog from "@/features/shell/tabs/kinds/session/ConfirmStopDialog.vue"
-import { followJoined } from "@/features/shell/tabs/kinds/session/followJoined"
+import ConfirmStopDialog from "@/features/session/tab/ConfirmStopDialog.vue"
+import { followJoined } from "@/features/session/tab/followJoined"
 import { useArtifactDetector } from "@/features/session/model/canvas/useArtifactDetector"
 import { useDensity } from "@/platform/device/useDensity"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
@@ -55,7 +55,11 @@ const MachineNotice = lazyView(() => import("@/features/cluster/away/MachineNoti
 const SessionShellV2 = lazyView(loadSessionShell, { prefetch: false })
 const SetupBar = lazyView(() => import("@/features/setup/lessons/SetupBar.vue"), { prefetch: false })
 
-const props = defineProps({ tab: { type: Object, required: true } })
+/**
+ * The tab of a session: loads it, follows it to another id or machine, and says so when it is
+ * not there. A page about the one `creature` of it draws its own header and finds the session.
+ */
+const props = defineProps({ tab: { type: Object, required: true }, creature: { type: String, default: "" } })
 
 const target = computed(() => props.tab.target)
 const instances = useInstancesStore()
@@ -158,13 +162,13 @@ async function loadInstance() {
       // What was shown stays readable while the session's machine is away.
       if (!machine.value) loadedInstance.value = null
       else if (!machine.value.silent && !loadedInstance.value) await showAsKnownLast(id)
-      if (!machine.value && unsaved.value === null) await lookForSaved()
+      if (!machine.value && unsaved.value === null && !props.creature) await lookForSaved()
       return
     }
     unsaved.value = null
     foundWith(asked)
     if (loaded.id !== id && !_matchesInstance(loaded, id)) {
-      followJoined(props.tab, loadedInstance.value, loaded)
+      if (!props.creature) followJoined(props.tab, loadedInstance.value, loaded)
       return
     }
     loadedInstance.value = loaded
@@ -234,7 +238,7 @@ async function lookForSaved() {
   const wasHere = thereWith === getRuntimeScope() && !removed.value
   if (nothing && wasHere && (await forgetSaved([name]))) ElMessage.info(t("sessions.deletedNamed", { name: called }))
 }
-useServerChanged(["saved_sessions"], () => gone.value && !machine.value && !loading.value && lookForSaved())
+useServerChanged(["saved_sessions"], () => gone.value && !machine.value && !loading.value && !props.creature && lookForSaved())
 
 function retry() {
   unsaved.value = null

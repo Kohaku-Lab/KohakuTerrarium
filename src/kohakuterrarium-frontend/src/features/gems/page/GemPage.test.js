@@ -3,11 +3,13 @@ import ElementPlus, { ElMessageBox } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest"
 
-const { gems, files } = vi.hoisted(() => ({
+const { gems, files, book } = vi.hoisted(() => ({
   gems: {},
+  book: {},
   files: { readBlob: vi.fn(async () => "x") },
 }))
 vi.mock("@/state/gems/api", () => ({ gemsAPI: gems }))
+vi.mock("@/state/gems/book", () => ({ bookAPI: book }))
 vi.mock("@/platform/api/api", async (original) => {
   const real = await original()
   return { ...real, filesAPI: { ...real.filesAPI, ...files } }
@@ -45,16 +47,29 @@ let wrapper
 async function open() {
   wrapper = mount(GemTab, {
     props: { tab: { kind: "gem", id: "gem:ruby" } },
-    global: { plugins: [ElementPlus] },
+    // The conversation itself is told by the journeys.
+    global: { plugins: [ElementPlus], stubs: { AttachTab: true } },
   })
   await flushPromises()
 }
 const part = (name) => wrapper.find(`[data-test="${name}"]`)
+const inMenu = (name) => document.querySelector(`.el-dropdown-menu [data-test=${name}]`)
+/** Open the menu of its picture; the row `name` of it. */
+async function menu(name) {
+  if (!inMenu(name)) await part("gem-menu").trigger("click")
+  await vi.waitFor(() => expect(inMenu(name)).toBeTruthy())
+  return inMenu(name)
+}
+async function choose(name) {
+  ;(await menu(name)).click()
+  await flushPromises()
+}
 
 beforeEach(() => {
   localStorage.clear()
   setActivePinia(createPinia())
   Object.assign(gems, fakeGemsAPI())
+  book.read = vi.fn(async () => Promise.reject({ response: { status: 404 } }))
 })
 afterEach(() => {
   wrapper.unmount()
@@ -70,16 +85,16 @@ it("says that it lives in another KT, and shows it once it came here", async () 
     throw Object.assign(new Error("409"), { response: { status: 409, data: { detail: "No." } } })
   })
   await open()
-  expect(part("gem-view").text()).toBe(
+  expect(part("gem-notes").text()).toBe(
     "This Gems lives in another KT that runs on this computer. Look there.",
   )
-  expect(part("gem-wake").exists()).toBe(false)
+  expect(part("gem-menu").attributes("disabled")).toBeDefined()
   gems.list = vi.fn(async () => [gemRow({ id: "ruby" })])
   gems.get = here
   await useGemsStore().load()
   await flushPromises()
   await flushPromises()
-  expect(part("gem-wake").exists()).toBe(true)
+  expect(part("gem-menu").attributes("disabled")).toBeUndefined()
 })
 
 it("says what it used in the last days", async () => {
@@ -92,7 +107,7 @@ it("says what it used in the last days", async () => {
     unpriced_tokens: 0,
   }))
   await open()
-  expect(part("gem-used").text()).toMatch(/7.*1\.2M.*\$1\.50/)
+  expect((await menu("gem-used")).textContent).toMatch(/7.*1\.2M.*\$1\.50/)
 })
 
 it("shows the diary: results first seen now, quiet wakes as one line, sessions to open", async () => {
@@ -115,13 +130,15 @@ it("shows the diary: results first seen now, quiet wakes as one line, sessions t
     ],
     more: false,
   })
-  gems.results.mockResolvedValue([{ id: "r1", text: "The tests pass again.", opened: null }])
+  gems.results.mockResolvedValue([
+    { id: "r1", at: 60, text: "The tests pass again.", opened: null },
+  ])
   await open()
   expect(part("diary-wake").text()).toContain("New")
   expect(part("diary-told").text()).toContain("run git merge gem/ruby.")
   expect(gems.opened).toHaveBeenCalledWith("ruby", "r1")
   expect(wrapper.findAll('[data-test="diary-quiet"]')).toHaveLength(1)
-  expect(part("diary-quiet").text()).toContain("Looked around 2 times")
+  expect(part("diary-quiet").text()).toContain("Woke 2 times")
   await part("diary-quiet-more").trigger("click")
   expect(part("diary-quiet").text()).toContain("All tests are green.")
   await part("diary-more").trigger("click")
@@ -140,8 +157,8 @@ it("shows the diary: results first seen now, quiet wakes as one line, sessions t
   expect(openTab).toHaveBeenCalledWith(expect.objectContaining({ id: "session:s1" }))
 })
 
-it("shows what waits for the user above the diary, and opens it", async () => {
-  const row = { ...gemRow(), session_id: "graph_1" }
+it("leads from what waits for the user, below the diary, to its card", async () => {
+  const row = { ...gemRow(), session_id: "graph_1", creature_id: "c1" }
   gems.get.mockResolvedValue(row)
   const asked = { creature: "Ruby", id: "q_aaaaaa-1", text: "Merge it?", asked_at: 5, wait: false }
   const session = {
@@ -160,47 +177,90 @@ it("shows what waits for the user above the diary, and opens it", async () => {
     },
   ]
   await open()
+  await choose("gem-diary-only")
+  // Beside the diary the panel has it.
+  expect(part("gem-panel-asks").text()).toContain("Merge it?")
+  expect(part("gem-asks").exists()).toBe(false)
+  await part("gem-view-list").trigger("click")
   expect(part("gem-asks").text()).toContain("Merge it?")
   expect(part("gem-asks").text()).not.toContain("Not hers")
-  const opened = vi.spyOn(useTabsStore(), "openSurface").mockResolvedValue()
   await part("gem-ask-q_aaaaaa-1").trigger("click")
-  expect(opened).toHaveBeenCalledWith("graph_1", "chat")
+  expect(part("gem-diary").exists()).toBe(false)
+  await part("gem-view-list").trigger("click")
+  await choose("gem-diary-only")
+  expect(part("gem-diary").exists()).toBe(true)
+  await part("waiting-row-q_aaaaaa-1").trigger("click")
+  await flushPromises()
+  expect(part("gem-diary").exists()).toBe(false)
 })
 
-it("shows what it did in a conversation without a click, and no cost of a wake", async () => {
-  const talk = (seq, did) =>
-    wake(seq, seq * 60, {
-      nothing: false,
-      did,
-      why: [{ kind: "talk", text: "" }],
-      tokens: { in: 0, out: 0 },
-    })
-  gems.diary.mockResolvedValue({
-    entries: [
-      talk(2, [
-        { do: "noted", text: "Read the logs", state: "open" },
-        { do: "noted", text: "Read the logs", state: "waiting" },
-      ]),
-      talk(3, [
-        {
-          do: "set",
-          setting: "look",
-          text: "theme: dark → light",
-          page: "settings/appearance/look",
-        },
-      ]),
-    ],
-    more: false,
+it("keeps what the user changes in the book, and overwrites nobody unseen", async () => {
+  const line = {
+    id: "l1",
+    text: "Likes tea.",
+    at: Date.now() / 1000,
+    by: { name: "Ruby" },
+    from: null,
+  }
+  let lines = [line]
+  book.read = vi.fn(async () => ({ pages: [{ id: "portrait", title: "About you", lines }] }))
+  book.change = vi.fn(async (id, { text, was }) => {
+    if (was !== lines[0].text) throw { response: { status: 409, data: { detail: lines[0] } } }
+    return (lines = [{ ...lines[0], text, by: null }])[0]
   })
+  book.remove = vi.fn(async () => void (lines = []))
+  book.restore = vi.fn(async () => void (lines = [line]))
+  gems.get.mockResolvedValue({ ...gemRow(), session_id: "graph_1", creature_id: "c1" })
+  const session = { runtime_id: "graph_1", saved_name: "gem_1", is_live: true, creatures: [] }
+  useConversationsStore().rows = [session]
+  const own = { session: "gem_1", title: "Ruby" }
+  line.from = own
   await open()
-  const [noted, set] = wrapper.findAll('[data-test="diary-wake"]')
-  expect(noted.findAll("li").map((one) => one.text())).toEqual(["Noted: Read the logs"])
-  expect(set.find('[data-test="diary-set"]').attributes("href")).toBe(
-    "/?open=settings/appearance/look",
-  )
-  await noted.find('[data-test="diary-more"]').trigger("click")
-  expect(noted.find('[data-test="diary-more"]').text()).toBe("In a conversation")
-  expect(noted.find('[data-test="diary-cost"]').exists()).toBe(false)
+  const shown = () => part("gem-book").text()
+  expect(shown()).toContain("Likes tea.")
+  // The talk of today is the one that stands here.
+  expect(part("book-from").exists()).toBe(false)
+  for (const [more, says] of [
+    [{ at: line.at - 48 * HOUR, from: own }, "from your talk"],
+    [
+      { by: { name: "Lapis" }, from: { session: "gem_2", title: "Lapis" } },
+      "from your talk with Lapis",
+    ],
+    [{ from: { session: "s1", title: "Order page" } }, "from “Order page”"],
+  ]) {
+    lines = [{ ...line, ...more }]
+    wrapper.unmount()
+    await open()
+    expect(part("book-from").text()).toBe(says)
+  }
+  lines = [line]
+  wrapper.unmount()
+  await open()
+
+  await part("book-edit").trigger("click")
+  await wrapper.find("[data-test=gem-book] textarea").setValue("Likes coffee.")
+  lines = [{ ...line, text: "Likes green tea." }]
+  await part("book-save").trigger("click")
+  await flushPromises()
+  expect(part("book-newer").text()).toContain("Likes green tea.")
+  expect(lines[0].text).toBe("Likes green tea.")
+  await part("book-save").trigger("click")
+  await flushPromises()
+  expect(lines[0].text).toBe("Likes coffee.")
+  expect(shown()).toContain("Likes coffee.")
+
+  await part("book-remove").trigger("click")
+  await flushPromises()
+  expect(shown()).not.toContain("coffee")
+  await part("book-undo").trigger("click")
+  await flushPromises()
+  expect(shown()).toContain("Likes tea.")
+})
+
+it("shows no book where the server has none", async () => {
+  await open()
+  expect(part("gem-work").exists()).toBe(true)
+  expect(part("gem-book").exists()).toBe(false)
 })
 
 it("says what a wake cost: money first, and what came from the cache apart", async () => {
@@ -223,7 +283,7 @@ it("says what a wake cost: money first, and what came from the cache apart", asy
   await open()
   for (const more of wrapper.findAll('[data-test="diary-more"], [data-test="diary-quiet-more"]'))
     await more.trigger("click")
-  const [api, subscription, unknown, pictures, quiet] = wrapper
+  const [quiet, pictures, unknown, subscription, api] = wrapper
     .findAll('[data-test="diary-cost"]')
     .map((one) => one.text())
   const read = "287.7K in (256.2K of it cached), 16.8K out"
@@ -234,13 +294,15 @@ it("says what a wake cost: money first, and what came from the cache apart", asy
   expect(quiet).toBe(api)
 })
 
-it("leads to where it works while its first wake goes on", async () => {
-  gems.get.mockResolvedValue(gemRow({ state: "working" }))
+it("has a session loaded that is not, and shows the diary until then", async () => {
+  let loaded
+  gems.open.mockReturnValue(new Promise((resolve) => (loaded = resolve)))
   await open()
-  const openSurface = vi.spyOn(useTabsStore(), "openSurface").mockResolvedValue()
-  await part("gem-watch").trigger("click")
+  expect(gems.open).toHaveBeenCalledWith("ruby")
+  expect(part("gem-diary").exists()).toBe(true)
+  loaded({ session_id: "g1", creature_id: "c1" })
   await flushPromises()
-  expect(openSurface).toHaveBeenCalledWith("g1", "chat", expect.anything())
+  expect(gems.open).toHaveBeenCalledTimes(1)
 })
 
 it("wakes, rests and says so", async () => {
@@ -248,16 +310,14 @@ it("wakes, rests and says so", async () => {
   expect(part("gem-state").text()).toMatch(/^Wakes .* Time to look around$/)
   expect(part("gem-work").text()).toContain("within a minute")
   gems.get.mockResolvedValue(gemRow({ state: "working" }))
-  await part("gem-wake").trigger("click")
-  await flushPromises()
+  await choose("gem-wake")
   expect(gems.wake).toHaveBeenCalledWith("ruby")
   expect(part("gem-state").text()).toBe("Working")
   gems.get.mockResolvedValue(gemRow({ state: "resting" }))
-  await part("gem-rest").trigger("click")
-  await flushPromises()
+  await choose("gem-rest")
   expect(part("gem-state").text()).toMatch(/^Rests until/)
   expect(part("gem-work").text()).not.toContain("within a minute")
-  await part("gem-end-rest").trigger("click")
+  await choose("gem-end-rest")
   expect(gems.rest).toHaveBeenLastCalledWith("ruby", { end: true })
 })
 
@@ -304,8 +364,7 @@ it("says in the words of the page what stopped a wake, and that KT does not answ
   expect(part("diary-wake").text()).toContain("連不上它的模型 · Connection refused")
   const silent = Object.assign(new Error("Network Error"), { code: "ERR_NETWORK" })
   gems.wake.mockRejectedValue(silent)
-  await part("gem-wake").trigger("click")
-  await flushPromises()
+  await choose("gem-wake")
   expect(wrapper.find('[role="alert"]').text()).toContain("KT 沒有回應")
   useLocaleStore().setLocale("en")
 })
@@ -316,13 +375,12 @@ it("says that it sleeps while the process of the creatures is stopped", async ()
   for (const one of ["get", "diary", "work", "results"]) gems[one].mockRejectedValue(why)
   const at = new Date(2026, 0, 5, 14, 20).getTime() / 1000
   useNodeProcessStore().status = { separate: true, state: "stopped", next_try: at }
-  await part("gem-wake").trigger("click")
-  await flushPromises()
+  await choose("gem-wake")
   expect(part("gem-state").text()).toContain("tries again at 14:20")
   expect(part("gem-state").text()).not.toContain("Next")
   expect(wrapper.find('[role="alert"]').exists()).toBe(false)
-  for (const one of ["gem-wake", "gem-rest", "gem-talk"])
-    expect(part(one).attributes("disabled"), one).toBeDefined()
+  for (const one of ["gem-wake", "gem-rest"])
+    expect((await menu(one)).getAttribute("aria-disabled"), one).toBe("true")
 })
 
 it("tells of an entry that comes back only when, and of one for once that it waits", async () => {
@@ -364,16 +422,6 @@ it("closes when the Gem is removed, here or somewhere else, and asks no more", a
   await useGemsStore().load()
   await flushPromises()
   expect(closeTab).toHaveBeenCalledWith("gem:ruby")
-})
-
-it("opens each of its views at the top", async () => {
-  await open()
-  await part("gem-view-settings").trigger("click")
-  await flushPromises()
-  wrapper.get("[data-test=gem-view]").element.scrollTop = 300
-  await part("gem-view-diary").trigger("click")
-  await flushPromises()
-  expect(wrapper.get("[data-test=gem-view]").element.scrollTop).toBe(0)
 })
 
 it("shows the length its conversation is kept at, also one that was set elsewhere", async () => {

@@ -97,6 +97,8 @@ gems/
   every project, on each machine (`Manage.changed`, `studio/manage/changed/`). What KT could
   not find out is told as not known, never left out, and told once it is known: the time stays
   where it was, and for a machine that did not answer in `GemState.silent`.
+- A wake is a turn of the session of the Gems: `wake` in the notice of that turn is `started` of
+  its entry in the diary, by which the page joins the two (`features/gems/model/stream.js`).
 - `figure` of `kt_work` is the act its picture shows until the next wake: `GemState.figure`,
   one of those of its look (`MadeLooks.acts`), which stand in its prompt. `view.py` also
   tells whether its quiet hours are on.

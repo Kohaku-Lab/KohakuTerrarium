@@ -13,7 +13,7 @@
         <RoomPill v-if="room.pill.value || newBelow" :has-new="newBelow" @latest="conversation.jumpToLatest" />
         <JumpToLatest v-else :show="!viewport.isNearBottom.value && !viewport.seesEnd.value" @jump="conversation.jumpToLatest" />
       </template>
-      <template v-if="!room.channel.value" #end><StoppedDrives :tab-key="tabKey" @decided="viewport.followAfterSend()" /></template>
+      <template v-if="!room.channel.value" #end><component :is="form.End" v-if="form" /><StoppedDrives :tab-key="tabKey" @decided="viewport.followAfterSend()" /></template>
     </ChatTranscript>
     <RoomActions v-if="room.menu.value" :key="messageId(room.menu.value.row)" />
     <div class="shrink-0" :class="$slots.above ? 'kt-v2-chrome relative' : ''">
@@ -87,8 +87,10 @@ import TurnNotices from "@/features/session/chat/turn/TurnNotices.vue"
 import { endedTurns } from "@/features/chat/column/endedTurns"
 import { useConversation } from "@/features/chat/column/useConversation"
 import { useMoreAllowed } from "@/features/chat/column/useMoreAllowed"
+import { useTranscriptForm } from "@/features/chat/column/transcriptForm"
 import { AFTER_LIMIT } from "@/features/chat/message/refused/messageError"
 import { useSpeaker } from "@/features/chat/message/speaker"
+import { useTalk } from "@/features/chat/message/talk"
 import { AFTER_REFUSAL } from "@/features/chat/message/refused/refusal"
 import ChatTranscript from "@/features/chat/column/ChatTranscript.vue"
 import ConversationError from "@/features/chat/column/ConversationError.vue"
@@ -96,6 +98,7 @@ import JumpToLatest from "@/features/chat/column/JumpToLatest.vue"
 import { addReference } from "@/features/files/reference/fileReference"
 import { isSavingNote } from "@/features/chat/message/refused/fileNote"
 import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
+import { focusWhenFree } from "@/platform/keyboard/focus/covers"
 import { popupOpen } from "@/platform/keyboard/focus/popups"
 import { openModel } from "@/features/session/chat/slash/commandPages"
 import { useOutage } from "@/features/session/chat/turn/useOutage"
@@ -208,7 +211,8 @@ const conversation = useConversation({ chat, tabKey, instanceId, positions: colu
 const { viewport, empty } = conversation
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
 const speaker = useSpeaker()
-const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: composerFiles(chat, () => tabKey.value), filesOf: (tab) => composerFiles(chat, () => tab), movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), writeTo: () => speaker?.value.writeTo || (onPhone.value && creature.value && ctx.instance.value.creatures.length > 1 ? it("guests.placeholder", { name: creature.value.name }) : ""), toldAs: () => speaker?.value.toldAs ?? "session.say", onSent: () => viewport.followAfterSend() })
+const talk = useTalk()
+const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: composerFiles(chat, () => tabKey.value), filesOf: (tab) => composerFiles(chat, () => tab), movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), writeTo: () => talk?.writeTo() || speaker?.value.writeTo || (onPhone.value && creature.value && ctx.instance.value.creatures.length > 1 ? it("guests.placeholder", { name: creature.value.name }) : ""), toldAs: () => speaker?.value.toldAs ?? "session.say", onSent: () => viewport.followAfterSend() })
 room.useViewport(viewport)
 if (!props.second && !props.tab) useFirstMessage({ chat, tabKey, composer })
 watch([viewport.processing, tabKey], ([works, tab], [worked, before]) => worked && !works && tab === before && did(speaker?.value.answeredAs || ""))
@@ -259,6 +263,7 @@ const processingLabel = computed(() => {
   if (silence.line.value) return silence.line.value
   const writing = toolArgsProgressLabel(toolArgs.value, it)
   if (writing) return writing
+  if (streaming.value && talk) return talk.doing(viewport.messages.value)
   if (streaming.value && n) return it("chat.processingStreamingBg", { n })
   if (streaming.value && quiet.value) return it("chat.processingStreamingFor", { n: quiet.value })
   if (streaming.value) return it("chat.processingStreaming")
@@ -343,15 +348,35 @@ provide(AFTER_LIMIT, useMoreAllowed({ messages: viewport.messages, processing: v
 // The phone has a page for one change, with the others of its turn beside it.
 const showChange = (list, at) => ctx.openSide("diff", { ...list[at], list, at })
 
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+/** Open the conversation at a message, or at its end when all from there on fits. */
+async function showFrom(id) {
+  await viewport.scrollToMessage(id, { block: "start", behavior: "instant" })
+  // Rows take their real height once they are in view.
+  await nextFrame()
+  await nextFrame()
+  const el = viewport.viewportEl.value
+  const row = el?.querySelector(`[data-message-id="${CSS.escape(String(id))}"]`)
+  if (!row) return
+  const below = el.scrollHeight - el.scrollTop - (row.getBoundingClientRect().top - el.getBoundingClientRect().top)
+  if (below <= el.clientHeight) viewport.followAfterSend()
+  else row.scrollIntoView({ block: "start" })
+}
+const focusComposer = () => focusWhenFree(composer.composerEl.value?.textarea)
+const form = useTranscriptForm({ messages: viewport.messages, working: () => viewport.processing.value, whole: () => !conversation.canLoadEarlier.value, show: showFrom, beside: () => !!ctx.side.value, focus: focusComposer })
 const turnEndedBy = endedTurns(viewport.messages, () => viewport.processing.value)
 
 function draw(drawn, message, { lastMessage }) {
   // One line stands for all that are answered there.
   if (answeredBelow(message)) return message === waitingBelow.value.at(-1) ? h(WaitsBelow, { count: waitingBelow.value.length }) : h("span", { hidden: true })
   const row = withSenderFiles(message, drawn)
+  if (form) return form.draw([row, ...changesBelow(lastMessage)], message)
+  const below = changesBelow(lastMessage)
+  return below.length ? [row, ...below] : row
+}
+function changesBelow(lastMessage) {
   const turn = turnEndedBy(lastMessage)
-  if (!turn) return row
-  return [row, h(TurnChanges, { class: "kt-below-answer", messages: turn, index: turn.length - 1, creature: writer(), folded: props.narrow, show: slots.above ? showChange : null })]
+  return turn ? [h(TurnChanges, { class: "kt-below-answer", messages: turn, index: turn.length - 1, creature: writer(), folded: props.narrow, show: slots.above ? showChange : null })] : []
 }
 
 const {
@@ -400,7 +425,7 @@ function onGlobalKeydown(e) {
 }
 
 // The shown column's actions serve the pages and sheets that lie over it.
-const columnActions = { composer, compact: () => composer.compact(), clear: () => composer.clear(), focus: () => composer.composerEl.value?.focus(), toEnd: () => conversation.jumpToLatest(), sendBeside: composer.sendBeside }
+const columnActions = { composer, compact: () => composer.compact(), clear: () => composer.clear(), focus: focusComposer, toEnd: () => conversation.jumpToLatest(), sendBeside: composer.sendBeside }
 const listen = () => {
   window.addEventListener("keydown", onGlobalKeydown)
   column.actions.value = columnActions
