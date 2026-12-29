@@ -171,7 +171,13 @@ def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
 
 def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
     """One press and they write. Its wake and its question stand in the same stream, the other
-    creatures of its session do not, and "Only what it did" leaves out the talk."""
+    creatures of its session do not, and "Only what it did" leaves out the talk. What it
+    noted about them is a page of its own, which they correct."""
+    likes = {
+        "action": "write",
+        "name": "seat",
+        "content": "Likes to sit at the window.",
+    }
     train = {"title": "Which train?", "options": [{"name": "7:20"}, {"name": "8:50"}]}
     for name in ("ruby", "mina"):
         (tmp_path / name).mkdir()
@@ -184,7 +190,11 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
         tmp_path / "home",
         [
             {"match": "How is the shop", "response": "Two orders came in."},
-            {"match": "you are new here", "response": "", "calls": [["ask", train]]},
+            {
+                "match": "you are new here",
+                "response": "",
+                "calls": [["memory", likes], ["ask", train]],
+            },
             {"response": "I looked at the trains."},
         ],
     )
@@ -238,6 +248,17 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
         part("gem-diary").get_by_text("I looked at the trains.").wait_for()
         assert not said.is_visible()
         part("gem-only").click()
+        said.wait_for()
+
+        part("gem-view-memory").click()
+        part("gem-memory").get_by_text("Likes to sit at the window.").wait_for()
+        assert not said.is_visible()
+        part("memory-add").click()
+        page.keyboard.type("name")
+        part("memory-new").locator("textarea").fill("Call me Robin.")
+        page.keyboard.press("Control+Enter")
+        part("gem-memory").get_by_text("Call me Robin.").wait_for()
+        part("gem-view-memory").click()
         said.wait_for()
 
         # A link to its session leads to the same page, which offers the whole session.

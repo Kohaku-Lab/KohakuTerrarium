@@ -24,6 +24,10 @@
             <GemDiary :entries="entries" :more="more" :working="gem.state === 'working'" :loaded="loaded" :unopened="fresh" @open="openSession" @file="fetchFile" @older="older" />
             <GemAsks class="mt-5" :session="session" @shown="only = false" />
           </div>
+          <section v-else-if="shows === 'memory'" class="h-full max-w-[var(--kt-v2-read-width)] mx-auto flex flex-col gap-2" data-test="gem-memory">
+            <h2 class="m-0 px-3 kt-text-title font-semibold text-warm-800 dark:text-warm-100">{{ t("gems.page.memory") }}</h2>
+            <CreatureMemory class="flex-1" :session="session" :creature="gem.creature_id" />
+          </section>
           <GemWork v-else-if="shows === 'list'" :items="work" :soon="soon" v-on="onWork" />
           <GemSettings v-else-if="gem.settings" :gem="gem" :begin-chat="beginChat" @chat-begun="beginChat = false" @save="(draft) => act(gemsAPI.change(id, draft))" @remove="remove" />
         </div>
@@ -65,6 +69,7 @@ import { onThisPhone } from "@/platform/device/phoneApp"
 import { useGemsStore } from "@/state/gems/gems"
 import { useGem } from "@/features/gems/store/useGem"
 import GemWork from "@/features/gems/page/GemWork.vue"
+import CreatureMemory from "@/features/memory/CreatureMemory.vue"
 import { useConversationsStore } from "@/state/sessions/conversations"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useTabsStore } from "@/state/tabs/tabs"
@@ -105,7 +110,7 @@ const { gem, entries: newestFirst, more, work, results, used, unopened, loaded, 
 const known = new Map()
 const entries = computed(() => [...newestFirst.value].reverse().map((entry) => known.get(entry.seq) || (known.set(entry.seq, entry), entry)))
 
-/** "chat", "list" or "settings". */
+/** "chat", "list", "memory" or "settings". */
 const view = ref("chat")
 /** Only what it did, without the conversations. */
 const only = ref(false)

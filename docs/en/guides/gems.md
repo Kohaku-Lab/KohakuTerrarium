@@ -188,7 +188,7 @@ minutes after the first tries, unless you switched waiting off for that
 [provider](models-and-keys.md#when-the-model-does-not-answer).
 
 What it knows of you stands in its memory: how you like to be called, people, dates, tastes, in words you would use
-yourself. Its list is yours as well: to-dos, reminders, what you wait for. Either of you adds to it and settles it.
+yourself. **What it knows of you** at the top right shows these notes, and you can correct, add and delete them there. Its list is yours as well: to-dos, reminders, what you wait for. Either of you adds to it and settles it.
 
 ## Ask it about KT
 
