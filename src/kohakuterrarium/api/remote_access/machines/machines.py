@@ -43,6 +43,11 @@ class _Asking:
 
     key: str
     before: tuple[str, ...]
+    computers: tuple[str, ...]
+
+
+def _words(given: Any) -> tuple[str, ...]:
+    return tuple(str(one)[:64] for one in given) if isinstance(given, list) else ()
 
 
 class Machines(Audience):
@@ -137,9 +142,8 @@ class Machines(Audience):
             str(body.get("code", "")), name if is_node_name(name) else "machine"
         )
         if request is not None:
-            known = body.get("before")
-            before = [str(one) for one in known] if isinstance(known, list) else []
-            self._asking = _Asking(key, tuple(before))
+            ids = (_words(body.get(part)) for part in ("before", "computers"))
+            self._asking = _Asking(key, *ids)
         return request
 
     def answer(self, request_id: str, allow: bool, by: int | None) -> bool:
@@ -162,7 +166,12 @@ class Machines(Audience):
         if request.answer != "allowed":
             return {"state": request.answer}
         machine = await self.paired.pair(
-            request.device, asking.key, self._account, address, asking.before
+            request.device,
+            asking.key,
+            self._account,
+            address,
+            asking.before,
+            asking.computers,
         )
         logger.info("Machine paired", client_name=machine.name)
         said = {
@@ -203,11 +212,19 @@ class Machines(Audience):
         finally:
             self.visitors -= 1
 
-    async def remove(self, machine_id: str) -> bool:
-        """Take one machine away for good."""
+    async def remove(self, machine_id: str) -> dict[str, Any] | None:
+        """Take one machine away for good; None for one that was not here.
+
+        ``knows_code`` names it and its account when it can still come in with the pass
+        code that is good now.
+        """
         known = await self.paired.remove(machine_id)
         self._changed()
-        return known
+        if known is None:
+            return None
+        knows = await self.paired.knows_code(known)
+        told = {"name": known.name, "account": known.account}
+        return {"knows_code": told if knows else None}
 
     def status(self) -> dict[str, Any]:
         """What the page shows of this side."""

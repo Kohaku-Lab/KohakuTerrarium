@@ -12,5 +12,6 @@ export const joinedAPI = {
   giveUp: async () => (await api.delete(`${PATH}/asking`)).data,
   move: async (id, address) => (await api.put(`${one(id)}/address`, { address })).data,
   again: async (id) => (await api.post(`${one(id)}/again`)).data,
+  atLogin: async (id, on) => (await api.put(`${one(id)}/at-login`, { on })).data,
   leave: async (id) => (await api.delete(one(id))).data,
 }

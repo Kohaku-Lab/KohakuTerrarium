@@ -3,7 +3,8 @@
 The person opens a way for machines, and on the other computer pastes the command the host
 shows into the page there. Both show one number; one press lets the computer in. The way
 is closed and opened again: its address is a new one, which the page there takes over. Then
-the computer is removed: the page there says so, and it leaves for good.
+the computer is removed: the page there says so, and it leaves for good. It also knew the
+pass code of the home network, so the host offers a new one at that moment.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -12,7 +13,7 @@ import os
 
 import pytest
 
-from tests.e2e._kt import Kt
+from tests.e2e._kt import Kt, free_port
 from tests.e2e.page.outside.test_machines_page import SHOWN, _looks
 from tests.helpers.waiting import wait_until_sync
 
@@ -46,8 +47,26 @@ def test_a_person_pairs_a_computer_of_another_network(tmp_path, browser):
     def on(page, what: str):
         return page.locator(f"{what}:visible").first
 
+    def joins_at_home(server) -> str:
+        """The computer was a machine of the home network once, with this pass code."""
+        joining = "/api/lab/joining"
+        server.http.put(
+            joining, json={"on": True, "place": "here", "port": free_port()}
+        )
+        at, token = (
+            server.get(joining)["address"],
+            server.get(f"{joining}/token")["token"],
+        )
+        with desk.start("client", "--host", at, "--token", token, "--name", "old"):
+            wait_until_sync(
+                lambda: server.get("/api/lab/status")["clients"], what="it", timeout=60
+            )
+        server.http.put(joining, json={"on": False})
+        return token
+
     with kt.serve() as server, desk.serve() as there:
         try:
+            token = joins_at_home(server)
             page = show(server, "machines-afar", 1280)
             opens = on(page, "[data-control='afar.open:cloudflare_quick']")
             opens.wait_for(timeout=SHOWN)
@@ -92,6 +111,13 @@ def test_a_person_pairs_a_computer_of_another_network(tmp_path, browser):
             on(other, "[data-action=move]").wait_for(state="detached", timeout=SHOWN)
 
             paired.locator("[data-action=remove]").click()
+            new_code = on(page, "[data-test=knows-code] [data-action=new-code]")
+            new_code.wait_for(timeout=SHOWN)
+            _looks(page, "host-6-knows-the-code-1280")
+            new_code.click()
+            new_code.wait_for(state="detached", timeout=SHOWN)
+            server.http.put("/api/lab/joining", json={"on": True})
+            assert server.get("/api/lab/joining/token")["token"] != token
             paired.wait_for(state="detached", timeout=SHOWN)
             wait_until_sync(
                 lambda: there.get("/api/lab/joined")["hosts"][0]["state"] == "removed",

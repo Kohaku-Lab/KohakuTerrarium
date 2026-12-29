@@ -104,6 +104,8 @@ class WorkerTokens:
             if owner != first_admin():
                 write_private_text(_path(user_id), token + "\n")
                 return token
+        # Without one the kept token was not read yet: the new one takes its place.
+        self._state.lab_token_made |= not self._state.lab_token
         self._state.lab_token = token
         # A token given by the operator applies again at the next start.
         if self._state.lab_token_made:

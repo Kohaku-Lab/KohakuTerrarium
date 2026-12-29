@@ -1,5 +1,5 @@
 <template>
-  <SettingsGroup data-place="machines-paired" :title="t('afar.paired.title')" :description="t('afar.paired.hint')">
+  <SettingsGroup v-if="rows.length || knows" data-place="machines-paired" :title="t('afar.paired.title')" :description="t('afar.paired.hint')">
     <div v-for="machine in rows" :key="machine.id" :data-machine="machine.id">
       <SettingsRow :title="machine.name" :hint="machine.hint" inline>
         <KButton size="sm" :disabled="remote.busy" :aria-label="t('remote.device.removeNamed', { name: machine.name })" :data-control="`afar.remove:${machine.name}`" data-action="remove" @click="remove(machine)">{{ t("common.remove") }}</KButton>
@@ -9,11 +9,15 @@
         <CommandLine :command="machine.command" />
       </div>
     </div>
+    <div v-if="knows" class="px-4 py-3 flex flex-col items-start gap-2" role="alert" data-test="knows-code">
+      <p class="m-0 kt-text-body text-amber-shadow dark:text-amber-light">{{ t("afar.paired.knows", { name: knows.name }) }}</p>
+      <KButton size="sm" variant="primary" :disabled="joining.busy" data-control="afar.new-code" data-action="new-code" @click="renew">{{ t("joining.code.renew") }}</KButton>
+    </div>
   </SettingsGroup>
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, ref } from "vue"
 import { ElMessage } from "element-plus"
 
 import KButton from "@/design/ActionButton.vue"
@@ -21,6 +25,7 @@ import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import CommandLine from "@/features/accounts/hosts/fields/CommandLine.vue"
 import { useAdminStore } from "@/features/accounts/store/admin"
+import { useJoiningStore } from "@/features/settings/lab/joining/joining"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useI18n } from "@/platform/i18n/i18n"
 import { relativeTime } from "@/platform/time/relativeTime"
@@ -31,7 +36,10 @@ import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
 const { t } = useI18n()
 const remote = useRemoteAccessStore()
 const admin = useAdminStore()
+const joining = useJoiningStore()
 const locale = useLocaleStore()
+/** The machine just removed that can still come in with the pass code. */
+const knows = ref(null)
 const side = computed(() => remote.status.machines)
 
 function hintOf(machine) {
@@ -49,9 +57,17 @@ const rows = computed(() =>
   })),
 )
 
+async function renew() {
+  if (!(await joining.renewFor(knows.value.account ?? undefined))) return ElMessage.error(t("joining.failed", { message: joining.refused.message }))
+  knows.value = null
+  ElMessage.success(t("joining.code.renewed"))
+}
+
 async function remove(machine) {
-  if (!(await remote.removeMachine(machine.id))) return
-  ElMessage.success(t("afar.paired.removed", { name: machine.name }))
+  const removed = await remote.removeMachine(machine.id)
+  if (!removed) return
+  knows.value = removed.knows_code
+  if (!knows.value) ElMessage.success(t("afar.paired.removed", { name: machine.name }))
   void useClusterStore().hydrate()
 }
 </script>

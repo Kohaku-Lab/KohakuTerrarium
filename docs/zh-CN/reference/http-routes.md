@@ -724,11 +724,12 @@ tags:
 | `DELETE /api/lab/joined/asking` | Wait for the answer of a host no more. |  |
 | `DELETE /api/lab/joined/{pairing}` | End the work for a host and forget its pairing here. |  |
 | `PUT /api/lab/joined/{pairing}/address` | Look for a host at its new address, once it proved there that it is the same. | `{address*}` |
-| `POST /api/lab/joined/{pairing}/again` | Come back after the user of the host disconnected this computer. |  |
+| `POST /api/lab/joined/{pairing}/again` | Come back after the user of the host disconnected this computer, or after the worker ended here. |  |
+| `PUT /api/lab/joined/{pairing}/at-login` | Whether this computer joins again whenever its user logs in. | `{on*}` |
 | `GET /api/lab/joining` | Whether other machines may join, where, what is in the way, and who is here. |  |
 | `PUT /api/lab/joining` | Open, close or move the address for other machines; it holds at once. | `{on, place, port, address}` |
 | `GET /api/lab/joining/token` | The token machines of the caller, or of `account`, join with. | `?account` |
-| `POST /api/lab/pairing-tokens/rotate` | Install a fresh token for new joins, for the caller or for `account`. | `?account` |
+| `POST /api/lab/pairing-tokens/rotate` | Install a fresh token for new joins, for the caller or for `account`, also while no address is open. | `?account` |
 | `GET /api/lab/status` | Return lab mode, bind address, and the workers of the caller or `account`. | `?account` |
 | `GET /api/node` | Whether the process that runs the creatures is ready, busy or stopped, and whether another KT was installed since this one started. |  |
 | `GET /api/node/losses` | What a restart of the creatures ends for good; their sessions come back. |  |

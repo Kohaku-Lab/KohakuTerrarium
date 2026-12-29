@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 import unicodedata
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -111,13 +111,21 @@ class LoginStart:
     def on(self, settings: Mapping[str, Any], environment: Mapping[str, str]) -> None:
         """Keep the settings in the folder and add the entry of this folder."""
         self.keep_settings(settings)
-        self.add(start_order(["lab-client", "--home-dir", str(self.home)], environment))
+        self.add(self._order(environment))
+
+    def make_ready(self, environment: Mapping[str, str]) -> None:
+        """Have :meth:`start` run the worker now; no entry is added."""
+        self._make_keeper(self._order(environment))
+
+    def _order(self, environment: Mapping[str, str]) -> dict[str, Any]:
+        return start_order(["lab-client", "--home-dir", str(self.home)], environment)
 
     def add(self, order: Mapping[str, Any]) -> None:
-        """Add the entry of this folder; ``order`` says what the keeper starts.
+        """Add the entry of this folder; ``order`` says what the keeper starts."""
+        self._make_keeper(order)
+        self.entries.write(self.name, self._command())
 
-        Where the system starts nothing at a login, the keeper is only made ready.
-        """
+    def _make_keeper(self, order: Mapping[str, Any]) -> None:
         self.files.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(keeper.__file__, self._script)
         # What a server needs can be a secret.
@@ -125,8 +133,6 @@ class LoginStart:
         write_private_text(fresh, json.dumps(order, ensure_ascii=False, indent=2))
         fresh.replace(self.order_file)
         self._name_program()
-        if self.entries is not None:
-            self.entries.write(self.name, self._command())
 
     def off(self) -> None:
         """Remove the entry of this folder; a running worker runs on."""
@@ -156,8 +162,8 @@ class LoginStart:
 
     def programs(self) -> list[str]:
         """The program of the entry and the one that the keeper starts."""
-        entry = self.entries.read(self.name) or []
-        return [*entry[:1], *self.order().get("command", [])[:1]]
+        entry = self.entries.read(self.name) if self.entries is not None else None
+        return [*(entry or [])[:1], *self.order().get("command", [])[:1]]
 
     def follow(self) -> bool:
         """Have the entry start the KT that runs now, when the one it named is gone or
@@ -194,7 +200,8 @@ class LoginStart:
 
     def start(self) -> None:
         """Start the worker now, as a login does; it outlives this process."""
-        if self.entries is not None and self.entries.start(self.name):
+        entry = self.entries is not None and self.entries.read(self.name) is not None
+        if entry and self.entries.start(self.name):
             return
         subprocess.Popen(
             self._command(),
@@ -281,9 +288,14 @@ def installed_from(
     folders: list[Path], kind: type[LoginStart] = LoginStart
 ) -> list[LoginStart]:
     """Those of ``kind`` that run a program inside one of ``folders``."""
+    return started_from(folders, installed(kind))
+
+
+def started_from(folders: list[Path], starts: Iterable[LoginStart]) -> list[LoginStart]:
+    """Those of ``starts`` that run a program inside one of ``folders``."""
     inside = [_real(one) for one in folders]
     found = []
-    for start in installed(kind):
+    for start in starts:
         # the program may be a link to an interpreter elsewhere
         named = [Path(program) for program in start.programs()]
         programs = [_real(one.parent) / os.path.normcase(one.name) for one in named]
@@ -368,4 +380,5 @@ __all__ = [
     "installed_from",
     "plain_program",
     "start_order",
+    "started_from",
 ]

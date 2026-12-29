@@ -23,6 +23,10 @@ from kohakuterrarium.utils.network.remote_control_key import sign_request
 
 _BASE = "/api/remote-access"
 CLOSE = "kt serve tunnel close"
+KNOWS_CODE = (
+    "This computer also joined with the pass code of your home network once, and can "
+    "still come in with it there. Make a new pass code: Settings > Machines > More."
+)
 _POLL_SECONDS = 1.0
 # columns of a longer explanation
 LINE = 78
@@ -170,8 +174,10 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
             case "remove":
                 paired = [one["id"] for one in status["machines"]["machines"]]
                 kind = "machines" if args.device in paired else "devices"
-                server.ask("DELETE", f"/{kind}/{args.device}")
+                now = server.ask("DELETE", f"/{kind}/{args.device}")
                 print(say("Removed. That device has to pair again."))
+                if now.get("knows_code"):
+                    _print_wrapped(KNOWS_CODE)
             case _:
                 way = _way_id(args.way)
                 if server.machines and way == "home":

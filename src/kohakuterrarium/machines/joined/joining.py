@@ -16,6 +16,7 @@ from kohakuterrarium.machines.joined.errors import JoinError
 from kohakuterrarium.machines.joined.places import (
     Place,
     keep,
+    known_as,
     pairings,
     place_of,
     places,
@@ -50,9 +51,9 @@ class JoiningOthers:
     async def ask(self, address: str, code: str, name: str = "") -> None:
         """Bring a code to a host; :meth:`overview` has the number then."""
         await self.give_up()
-        known = await asyncio.to_thread(pairings)
+        before, ids = await asyncio.to_thread(lambda: (pairings(), known_as()))
         name = name.strip() or platform.node().strip() or "machine"
-        self._asked = await ask(address, code, name, known)
+        self._asked = await ask(address, code, name, before, ids)
         self._waiting = asyncio.create_task(self._wait(self._asked))
 
     async def _wait(self, asked: Asked) -> None:
@@ -85,9 +86,15 @@ class JoiningOthers:
         await move(place, typed)
 
     async def join_again(self, pairing: str) -> None:
-        """Come back after the user of the host disconnected this computer."""
+        """Come back after the user of the host disconnected this computer, or after the
+        worker ended here."""
         place = await self._place(pairing)
         await asyncio.to_thread(place.join_again)
+
+    async def switch_login(self, pairing: str, on: bool) -> None:
+        """Whether the worker joins again whenever the user logs in to this computer."""
+        place = await self._place(pairing)
+        await asyncio.to_thread(place.switch_login, on)
 
     async def leave(self, pairing: str) -> None:
         """Be no machine of that host any more."""

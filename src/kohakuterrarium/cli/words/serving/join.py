@@ -80,20 +80,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "\n{host}에 같은 숫자가 보여야 합니다. 그곳에서 허용하세요:",
         "\n{host} muss dieselbe Zahl zeigen. Erlaube es dort:",
     ),
-    "This computer works for that KT now, and again whenever you log in.": (
-        "這台電腦現在開始替那個 KT 工作，之後每次登入電腦也會自動開始。",
-        "这台电脑现在开始为那个 KT 工作，之后每次登录电脑也会自动开始。",
-        "このコンピューターはその KT のために働き始めました。ログインするたびに自動で始まります。",
-        "이 컴퓨터는 이제 그 KT를 위해 일하며, 로그인할 때마다 다시 시작합니다.",
-        "Dieser Computer arbeitet jetzt für das andere KT, und wieder bei jeder Anmeldung.",
-    ),
-    "name there": (
-        "在那邊的名稱",
-        "在那边的名称",
-        "そこでの名前",
-        "그곳에서의 이름",
-        "Name dort",
-    ),
     "The same KT ({host}) is at {address} now. This computer looks there.": (
         "同一個 KT（{host}）現在在 {address}。這台電腦會連到那裡。",
         "同一个 KT（{host}）现在在 {address}。这台电脑会连到那里。",
@@ -137,20 +123,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Zum Mitmachen: {command}",
     ),
     # How it stands
-    "the connection is lost, it tries again": (
-        "斷線了，正在重新連線",
-        "断线了，正在重新连接",
-        "接続が切れました。つなぎ直しています",
-        "연결이 끊겨 다시 시도하는 중",
-        "Verbindung verloren, neuer Versuch läuft",
-    ),
-    "not connected, it tries again": (
-        "沒有連上，正在重試",
-        "没有连上，正在重试",
-        "つながっていません。再試行しています",
-        "연결되지 않아 다시 시도하는 중",
-        "nicht verbunden, neuer Versuch läuft",
-    ),
     "disconnected at {host} by its user": (
         "被 {host} 的使用者中斷了連線",
         "被 {host} 的用户断开了连接",
@@ -172,13 +144,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{host} のユーザーがこのコンピューターを削除しました。もう一度参加するには新しいコードが必要です：{command}",
         "{host}의 사용자가 이 컴퓨터를 제거했습니다. 다시 참여하려면 새 코드가 필요합니다: {command}",
         "Der Nutzer von {host} hat diesen Computer entfernt. Zum erneuten Mitmachen braucht er einen neuen Code: {command}",
-    ),
-    "If the host has a new address now, run here: {command}": (
-        "如果主機換了新位址，請在這裡執行：{command}",
-        "如果主机换了新地址，请在这里运行：{command}",
-        "ホストのアドレスが新しくなった場合は、ここで実行してください：{command}",
-        "호스트의 주소가 새로 바뀌었다면 여기서 실행하세요: {command}",
-        "Hat der Host jetzt eine neue Adresse, führe hier aus: {command}",
     ),
     # The other end
     "Closed. Computers in other networks are away until it opens.": (
@@ -245,5 +210,40 @@ WORDS: dict[str, tuple[str, ...]] = {
         "所属するアカウントが今はありません",
         "소속된 계정이 지금 없습니다",
         "Das Konto, zu dem sie gehört, gibt es gerade nicht",
+    ),
+    "not reachable since {time}, it tries again": (
+        "從 {time} 起連不上，正在重試",
+        "从 {time} 起连不上，正在重试",
+        "{time} からつながりません。再試行しています",
+        "{time}부터 연결되지 않아 다시 시도하는 중",
+        "seit {time} nicht erreichbar, neuer Versuch läuft",
+    ),
+    "If it has a new address now, that stands on {host} under Settings > Machines. Then run here: {command}": (
+        "如果它換了新位址，可以在 {host} 的 設定 > 電腦 看到。然後在這裡執行：{command}",
+        "如果它换了新地址，可以在 {host} 的 设置 > 机器 看到。然后在这里运行：{command}",
+        "新しいアドレスになった場合は、{host} の 設定 > マシン に表示されています。それから、ここで実行してください：{command}",
+        "새 주소로 바뀌었다면 {host}의 설정 > 머신에서 볼 수 있습니다. 그런 다음 여기서 실행하세요: {command}",
+        "Hat es jetzt eine neue Adresse, steht sie auf {host} unter Einstellungen > Maschinen. Dann hier ausführen: {command}",
+    ),
+    "To start it: {command}": (
+        "要啟動它：{command}",
+        "要启动它：{command}",
+        "起動するには：{command}",
+        "시작하려면: {command}",
+        "Zum Starten: {command}",
+    ),
+    "This system starts nothing at a login. It stays in this terminal.": (
+        "這個系統不會在登入時啟動程式，所以它留在這個終端機裡執行。",
+        "这个系统不会在登录时启动程序，所以它留在这个终端里运行。",
+        "このシステムはログイン時に何も起動しません。このターミナルで動き続けます。",
+        "이 시스템은 로그인할 때 아무것도 시작하지 않습니다. 이 터미널에서 계속 실행됩니다.",
+        "Dieses System startet bei der Anmeldung nichts. Es bleibt in diesem Terminal.",
+    ),
+    "This computer also joined with the pass code of your home network once, and can still come in with it there. Make a new pass code: Settings > Machines > More.": (
+        "這台電腦也曾用你家網路的通行碼加入過，在那裡還能用它進來。請換一組新的通行碼：設定 > 電腦 > 更多。",
+        "这台电脑也曾用你家网络的通行码加入过，在那里还能用它进来。请换一组新的通行码：设置 > 机器 > 更多。",
+        "このコンピューターは以前、自宅のネットワークのパスコードでも参加しており、そこではまだ入れます。新しいパスコードを作ってください：設定 > マシン > その他。",
+        "이 컴퓨터는 집 네트워크의 통행 코드로도 참여한 적이 있어 그곳에서는 아직 들어올 수 있습니다. 새 통행 코드를 만드세요: 설정 > 머신 > 더 보기.",
+        "Dieser Computer ist auch einmal mit dem Zugangscode deines Heimnetzes beigetreten und kommt dort damit noch herein. Mach einen neuen Zugangscode: Einstellungen > Maschinen > Mehr.",
     ),
 }

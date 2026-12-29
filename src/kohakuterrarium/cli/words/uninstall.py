@@ -57,6 +57,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "아무것도 제거하지 않았습니다. 서버가 끝난 뒤 다시 실행하세요.",
         "Es wurde nichts entfernt. Führe den Befehl erneut aus, sobald der Server beendet ist.",
     ),
+    "worker {name}, which runs in the background": (
+        "在背景執行的 worker {name}",
+        "在后台运行的 worker {name}",
+        "バックグラウンドで動いている worker {name}",
+        "백그라운드에서 실행 중인 worker {name}",
+        "der worker {name}, der im Hintergrund läuft",
+    ),
     "the KT server, which runs in the background": (
         "在背景執行的 KT 伺服器",
         "在后台运行的 KT 服务器",

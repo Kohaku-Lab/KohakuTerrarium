@@ -35,7 +35,7 @@ export default {
     "joined.title": "Join another KohakuTerrarium",
     "joined.join": "Let this computer work for another KohakuTerrarium",
     "joined.join.hint":
-      "Its creatures then run here, with the files and programs of this computer, and whoever uses it can open a terminal here. It goes on in the background and starts whenever you log in.",
+      "Its creatures then run here, with the files and programs of this computer, and whoever uses it can open a terminal here. It works in the background; whether it also starts when you log in is a switch here afterwards.",
     "joined.join.start": "Join…",
     "joined.join.do": "Ask to join",
     "joined.compare": "{host} must show the same number. Allow it there:",
@@ -43,8 +43,8 @@ export default {
     "joined.as": "As {name}, at {address}",
     "joined.state.connected": "Connected",
     "joined.state.starting": "Connecting…",
-    "joined.state.lost": "The connection is lost. It tries again by itself.",
-    "joined.state.not_yet": "Not reachable at the moment. It tries again by itself.",
+    "joined.state.lost": "Not reachable since {time}. It tries again by itself.",
+    "joined.state.not_yet": "Not reachable since {time}. It tries again by itself.",
     "joined.state.parted": "Disconnected there by its user.",
     "joined.state.removed": "Removed there by its user. To join again, ask for a new code.",
     "joined.state.off": "Not running.",
@@ -67,6 +67,11 @@ export default {
     "joined.reason.not_reached": "Nothing answers at this address: {detail}",
     "joined.reason.not_started": "It was allowed, but did not start here: {detail}",
     "joined.reason.refused": "It was refused there.",
+    "joined.lost.where":
+      "If it has a new address now, that stands on {host} under Settings > Machines.",
+    "joined.login": "Join again whenever you log in to this computer",
+    "afar.paired.knows":
+      "{name} also joined with the pass code of your home network once, and can still come in with it there. A new pass code ends that; machines that are connected stay.",
   },
   "zh-TW": {
     "afar.title": "從別的網路",
@@ -99,7 +104,7 @@ export default {
     "joined.title": "加入別的 KohakuTerrarium",
     "joined.join": "讓這台電腦替別的 KohakuTerrarium 工作",
     "joined.join.hint":
-      "那邊的生物會在這裡執行，用這台電腦的檔案和程式；使用那個 KT 的人也能在這裡開終端機。它會在背景執行，每次登入電腦都會自動開始。",
+      "那邊的生物會在這裡執行，用這台電腦的檔案和程式；使用那個 KT 的人也能在這裡開終端機。它在背景執行；登入電腦時要不要自動開始，之後可以在這裡切換。",
     "joined.join.start": "加入…",
     "joined.join.do": "要求加入",
     "joined.compare": "{host} 上必須顯示相同的數字，請在那裡允許：",
@@ -107,8 +112,8 @@ export default {
     "joined.as": "名稱 {name}，位址 {address}",
     "joined.state.connected": "已連上",
     "joined.state.starting": "連線中…",
-    "joined.state.lost": "斷線了，會自動重新連線。",
-    "joined.state.not_yet": "目前連不上，會自動重試。",
+    "joined.state.lost": "從 {time} 起連不上，會自動重試。",
+    "joined.state.not_yet": "從 {time} 起連不上，會自動重試。",
     "joined.state.parted": "那邊的使用者中斷了連線。",
     "joined.state.removed": "那邊的使用者移除了這台電腦。要再加入，請向對方要新的配對碼。",
     "joined.state.off": "沒有在執行。",
@@ -129,6 +134,10 @@ export default {
     "joined.reason.not_reached": "這個位址沒有回應：{detail}",
     "joined.reason.not_started": "已獲允許，但在這裡啟動失敗：{detail}",
     "joined.reason.refused": "那邊拒絕了。",
+    "joined.lost.where": "如果它換了新位址，可以在 {host} 的 設定 > 電腦 看到。",
+    "joined.login": "每次登入這台電腦時，自己連回來",
+    "afar.paired.knows":
+      "{name} 也曾用你家網路的通行碼加入過，在那裡還能用它進來。換一組新的通行碼就不行了；已經連線的電腦不受影響。",
   },
   "zh-CN": {
     "afar.title": "从别的网络",
@@ -161,7 +170,7 @@ export default {
     "joined.title": "加入别的 KohakuTerrarium",
     "joined.join": "让这台电脑为别的 KohakuTerrarium 工作",
     "joined.join.hint":
-      "那边的生物会在这里运行，用这台电脑的文件和程序；使用那个 KT 的人也能在这里打开终端。它会在后台运行，每次登录电脑都会自动开始。",
+      "那边的生物会在这里运行，用这台电脑的文件和程序；使用那个 KT 的人也能在这里打开终端。它在后台运行；登录电脑时要不要自动开始，之后可以在这里切换。",
     "joined.join.start": "加入…",
     "joined.join.do": "请求加入",
     "joined.compare": "{host} 上必须显示相同的数字，请在那里允许：",
@@ -169,8 +178,8 @@ export default {
     "joined.as": "名称 {name}，地址 {address}",
     "joined.state.connected": "已连上",
     "joined.state.starting": "正在连接…",
-    "joined.state.lost": "断线了，会自动重新连接。",
-    "joined.state.not_yet": "目前连不上，会自动重试。",
+    "joined.state.lost": "从 {time} 起连不上，会自动重试。",
+    "joined.state.not_yet": "从 {time} 起连不上，会自动重试。",
     "joined.state.parted": "那边的用户断开了连接。",
     "joined.state.removed": "那边的用户移除了这台电脑。要再加入，请向对方要新的配对码。",
     "joined.state.off": "没有在运行。",
@@ -191,6 +200,10 @@ export default {
     "joined.reason.not_reached": "这个地址没有响应：{detail}",
     "joined.reason.not_started": "已获允许，但在这里启动失败：{detail}",
     "joined.reason.refused": "那边拒绝了。",
+    "joined.lost.where": "如果它换了新地址，可以在 {host} 的 设置 > 机器 看到。",
+    "joined.login": "每次登录这台电脑时，自己连回来",
+    "afar.paired.knows":
+      "{name} 也曾用你家网络的通行码加入过，在那里还能用它进来。换一组新的通行码就不行了；已经连接的机器不受影响。",
   },
   ja: {
     "afar.title": "別のネットワークから",
@@ -226,7 +239,7 @@ export default {
     "joined.title": "別の KohakuTerrarium に参加",
     "joined.join": "このコンピューターを別の KohakuTerrarium のために働かせる",
     "joined.join.hint":
-      "その生物がここで、このコンピューターのファイルとプログラムを使って動きます。その KT を使う人は、ここでターミナルも開けます。バックグラウンドで動き、ログインするたびに始まります。",
+      "その生物がここで、このコンピューターのファイルとプログラムを使って動きます。その KT を使う人は、ここでターミナルも開けます。バックグラウンドで動きます。ログイン時にも起動するかどうかは、あとからここで切り替えられます。",
     "joined.join.start": "参加…",
     "joined.join.do": "参加を申し込む",
     "joined.compare": "{host} に同じ番号が表示されている必要があります。そこで許可してください：",
@@ -234,8 +247,8 @@ export default {
     "joined.as": "名前 {name}、アドレス {address}",
     "joined.state.connected": "接続中",
     "joined.state.starting": "接続しています…",
-    "joined.state.lost": "接続が切れました。自動でつなぎ直します。",
-    "joined.state.not_yet": "今はつながりません。自動で再試行します。",
+    "joined.state.lost": "{time} からつながりません。自動で再試行します。",
+    "joined.state.not_yet": "{time} からつながりません。自動で再試行します。",
     "joined.state.parted": "相手のユーザーが切断しました。",
     "joined.state.removed":
       "相手のユーザーが削除しました。もう一度参加するには、新しいコードをもらってください。",
@@ -261,6 +274,11 @@ export default {
     "joined.reason.not_reached": "このアドレスから応答がありません：{detail}",
     "joined.reason.not_started": "許可されましたが、ここで起動できませんでした：{detail}",
     "joined.reason.refused": "相手側で拒否されました。",
+    "joined.lost.where":
+      "新しいアドレスになった場合は、{host} の 設定 > マシン に表示されています。",
+    "joined.login": "このコンピューターにログインするたびに自動で接続する",
+    "afar.paired.knows":
+      "{name} は以前、自宅のネットワークのパスコードでも参加しており、そこではまだ入れます。新しいパスコードを作ると入れなくなります。接続中のマシンには影響しません。",
   },
   ko: {
     "afar.title": "다른 네트워크에서",
@@ -295,7 +313,7 @@ export default {
     "joined.title": "다른 KohakuTerrarium에 참여",
     "joined.join": "이 컴퓨터가 다른 KohakuTerrarium을 위해 일하게 하기",
     "joined.join.hint":
-      "그곳의 생물이 이 컴퓨터의 파일과 프로그램으로 여기서 실행되고, 그 KT를 쓰는 사람은 여기서 터미널도 열 수 있습니다. 백그라운드에서 실행되며 로그인할 때마다 시작합니다.",
+      "그곳의 생물이 이 컴퓨터의 파일과 프로그램으로 여기서 실행되고, 그 KT를 쓰는 사람은 여기서 터미널도 열 수 있습니다. 백그라운드에서 실행되며, 로그인할 때도 시작할지는 나중에 여기서 바꿀 수 있습니다.",
     "joined.join.start": "참여…",
     "joined.join.do": "참여 요청",
     "joined.compare": "{host}에 같은 숫자가 표시되어야 합니다. 그곳에서 허용하세요:",
@@ -303,8 +321,8 @@ export default {
     "joined.as": "이름 {name}, 주소 {address}",
     "joined.state.connected": "연결됨",
     "joined.state.starting": "연결하는 중…",
-    "joined.state.lost": "연결이 끊겼습니다. 자동으로 다시 연결합니다.",
-    "joined.state.not_yet": "지금은 연결할 수 없습니다. 자동으로 다시 시도합니다.",
+    "joined.state.lost": "{time}부터 연결되지 않습니다. 자동으로 다시 시도합니다.",
+    "joined.state.not_yet": "{time}부터 연결되지 않습니다. 자동으로 다시 시도합니다.",
     "joined.state.parted": "그곳의 사용자가 연결을 끊었습니다.",
     "joined.state.removed": "그곳의 사용자가 제거했습니다. 다시 참여하려면 새 코드를 받으세요.",
     "joined.state.off": "실행 중이 아닙니다.",
@@ -328,6 +346,10 @@ export default {
     "joined.reason.not_reached": "이 주소에서 응답이 없습니다: {detail}",
     "joined.reason.not_started": "허용되었지만 여기서 시작하지 못했습니다: {detail}",
     "joined.reason.refused": "그곳에서 거부했습니다.",
+    "joined.lost.where": "새 주소로 바뀌었다면 {host}의 설정 > 머신에서 볼 수 있습니다.",
+    "joined.login": "이 컴퓨터에 로그인할 때마다 자동으로 다시 참여",
+    "afar.paired.knows":
+      "{name}은(는) 집 네트워크의 통행 코드로도 참여한 적이 있어 그곳에서는 아직 들어올 수 있습니다. 새 통행 코드를 만들면 막을 수 있으며, 연결된 컴퓨터는 그대로입니다.",
   },
   de: {
     "afar.title": "Aus einem anderen Netz",
@@ -365,7 +387,7 @@ export default {
     "joined.title": "Bei einem anderen KohakuTerrarium mitmachen",
     "joined.join": "Diesen Computer für ein anderes KohakuTerrarium arbeiten lassen",
     "joined.join.hint":
-      "Dessen Kreaturen laufen dann hier, mit den Dateien und Programmen dieses Computers, und wer es benutzt, kann hier ein Terminal öffnen. Es läuft im Hintergrund weiter und startet bei jeder Anmeldung.",
+      "Dessen Kreaturen laufen dann hier, mit den Dateien und Programmen dieses Computers, und wer es benutzt, kann hier ein Terminal öffnen. Es arbeitet im Hintergrund; ob es auch bei der Anmeldung startet, ist danach hier ein Schalter.",
     "joined.join.start": "Mitmachen…",
     "joined.join.do": "Anfragen",
     "joined.compare": "{host} muss dieselbe Zahl zeigen. Erlaube es dort:",
@@ -373,8 +395,8 @@ export default {
     "joined.as": "Als {name}, unter {address}",
     "joined.state.connected": "Verbunden",
     "joined.state.starting": "Verbindet sich…",
-    "joined.state.lost": "Die Verbindung ist weg. Es versucht es von selbst wieder.",
-    "joined.state.not_yet": "Gerade nicht erreichbar. Es versucht es von selbst wieder.",
+    "joined.state.lost": "Seit {time} nicht erreichbar. Es versucht es von selbst wieder.",
+    "joined.state.not_yet": "Seit {time} nicht erreichbar. Es versucht es von selbst wieder.",
     "joined.state.parted": "Dort vom Nutzer getrennt.",
     "joined.state.removed":
       "Dort vom Nutzer entfernt. Zum erneuten Mitmachen brauchst du einen neuen Code.",
@@ -399,5 +421,10 @@ export default {
     "joined.reason.not_reached": "Unter dieser Adresse antwortet nichts: {detail}",
     "joined.reason.not_started": "Erlaubt, aber hier nicht gestartet: {detail}",
     "joined.reason.refused": "Dort wurde abgelehnt.",
+    "joined.lost.where":
+      "Hat es jetzt eine neue Adresse, steht sie auf {host} unter Einstellungen > Maschinen.",
+    "joined.login": "Bei jeder Anmeldung an diesem Computer wieder mitmachen",
+    "afar.paired.knows":
+      "{name} ist auch einmal mit dem Zugangscode deines Heimnetzes beigetreten und kommt dort damit noch herein. Ein neuer Zugangscode beendet das; verbundene Maschinen bleiben.",
   },
 }

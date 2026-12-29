@@ -4,7 +4,11 @@
     <div class="px-4 py-3 flex flex-col gap-3" data-test="pair-machine">
       <template v-if="code">
         <p class="m-0 kt-text-body text-warm-700 dark:text-warm-200">{{ t("afar.pair.command") }}</p>
-        <CommandLine :command="code.command" />
+        <CommandLine :command="atLogin ? `${code.command} --at-login` : code.command" />
+        <div>
+          <el-checkbox v-model="atLogin" size="small" data-control="afar.login">{{ t("cluster.login.choose") }}</el-checkbox>
+          <p v-if="atLogin" class="m-0 kt-text-caption text-warm-500">{{ t("cluster.login.chosen") }}</p>
+        </div>
         <p class="m-0 kt-text-body text-warm-700 dark:text-warm-200">{{ t("afar.pair.page") }}</p>
         <dl class="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 items-baseline">
           <dt class="kt-text-caption text-warm-500">{{ t("afar.address") }}</dt>
@@ -47,6 +51,7 @@ const { t } = useI18n()
 const remote = useRemoteAccessStore()
 /** The account the next machine is for; undefined for that of who allows it. */
 const account = ref()
+const atLogin = ref(false)
 
 const side = computed(() => remote.status.machines)
 const code = computed(() => side.value.code)

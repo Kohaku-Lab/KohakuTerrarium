@@ -9,6 +9,7 @@ from kohakutui.ui import Picker, Prompt
 from kohakuterrarium.terminal.ktui.around.afar import (
     add_from_afar,
     lines_of,
+    offer_new_code,
     side_of,
     ways_of,
 )
@@ -223,8 +224,10 @@ async def _change(
     if picked is None:
         return
     method, path, name, words = ways[int(picked)]
-    await getattr(shell.kt, method)(path)
+    answer = await getattr(shell.kt, method)(path)
     shell.app.notify(say(words[2], machine=name), "success")
+    if isinstance(answer, dict) and answer.get("knows_code"):
+        await offer_new_code(shell, answer["knows_code"])
 
 
 def _why(joining: dict[str, Any], reason: str) -> str:

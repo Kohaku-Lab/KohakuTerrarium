@@ -1,6 +1,7 @@
 """What the user decided about workers by name, kept for as long as it holds."""
 
 import time
+from collections.abc import Collection
 from typing import Any
 
 from kohakuterrarium.laboratory.delivery.shelf import ShelfLine
@@ -48,6 +49,17 @@ class NamedMachines:
         note = self._notes.get(name)
         meant = str((note or {}).get("machine") or "")
         return note is not None and (not meant or not machine or meant == machine)
+
+    def means(self, name: str, machine: str) -> bool:
+        """Whether there is a note for this machine under any name, or for ``name``
+        where the machine of either is not known."""
+        known = {str(note.get("machine") or "") for note in self._notes.values()}
+        return (bool(machine) and machine in known) or self.holds(name, machine)
+
+    def keep_only(self, names: Collection[str]) -> None:
+        """Drop every note but those for ``names``."""
+        for name in self._notes.keys() - set(names):
+            self.remove(name)
 
     def _keep(self, name: str, note: dict[str, Any]) -> None:
         self.remove(name)

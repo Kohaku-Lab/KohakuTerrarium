@@ -60,6 +60,7 @@ export function useJoined() {
     giveUp: () => act(joinedAPI.giveUp),
     move: (id, address) => act(() => joinedAPI.move(id, address)),
     again: (id) => act(() => joinedAPI.again(id)),
+    atLogin: (id, on) => act(() => joinedAPI.atLogin(id, on)),
     leave: (id) => act(() => joinedAPI.leave(id)),
   }
 }

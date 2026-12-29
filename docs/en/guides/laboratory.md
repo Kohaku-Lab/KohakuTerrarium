@@ -122,9 +122,11 @@ You pair it as you pair a phone: a code that works once, a number to compare, on
    KohakuTerrarium**. It shows a number.
 4. The same number is asked about here. Press **Same number, allow**.
 
-It works for this KT from then on, in the background, and starts
-[whenever its user logs in](#start-a-worker-when-you-log-in). `kt join --foreground` keeps it in the terminal, for
-a container or a service of your own.
+It works for this KT from then on. As with `kt client`, it does so in the terminal the command runs in, and
+`kt client` alone starts it again. With **Join again whenever you log in to that computer** ticked, the
+command ends in `--at-login`: the computer works in the background and
+[starts at every login](#start-a-worker-when-you-log-in). When the page of the other computer joins, it works in the
+background at once, and a switch in its row has it start at login.
 
 **What joining allows.** The creatures of this KT run on the other computer, with its files and programs, and
 whoever uses this KT can open a terminal there. This computer sends it the conversations of those creatures and
@@ -140,14 +142,16 @@ long as the address stays. With your own domain or ngrok nothing has to be done:
 itself when KT starts. The temporary address is a new one each time it opens, and somebody has to open it after a
 restart of KT. The computers then need the new address, without pairing anew: run
 `kt join <new address>` there, or press **New address…** in the row on its page Settings → **Machines**.
-**Paired computers** here shows that command beside each one that looks at an old address. The other computer first makes sure that
+The row on that page and `kt join` say since when this KT is not reached, and where the new address stands.
+**Paired computers** here shows the command beside each one that looks at an old address. The other computer first makes sure that
 the same KT answers and shows its key to no other one. Its creatures go on meanwhile.
 
 **Take one away.** **Remove** in **Paired computers**, for a lost laptop for example, ends the connection at once,
 and that computer cannot come back, whether it was on or off at that moment. The others notice nothing. The
 conversations of its creatures stay on its disk, and a worker that runs has the logins it was lent in its memory: for a
-lost computer, change the keys of the providers too. If it also joined once with the pass code of your
-home network, set a new pass code under **More**.
+lost computer, change the keys of the providers too. If it also joined
+once with the pass code that is good now, it can still come in with that in your home network: KT says so at that
+moment and has a button for a new pass code.
 
 **Leave.** On the other computer: **Leave** on its page, or `kt join --leave`. Its folder with the sessions stays.
 

@@ -160,6 +160,8 @@ class HostEngine:
         # machines until they join again.
         self.parted = NamedMachines()
         self.unlisted = NamedMachines()
+        # Those that joined with the pass code that is good now.
+        self.knows_code = NamedMachines()
         self._membership = Membership(
             heartbeat_timeout_seconds=config.heartbeat_timeout_seconds
         )
@@ -647,6 +649,8 @@ class HostEngine:
     ) -> None:
         """Let a client join whose token, or whose ``pairing``, was checked, or refuse
         its name."""
+        if not pairing and not self.knows_code.holds(hello.client_name, hello.machine):
+            self.knows_code.add(hello.client_name, hello.machine)
         if not await self._may_join(conn, hello):
             return
         await self._let_in(conn, hello, pairing)

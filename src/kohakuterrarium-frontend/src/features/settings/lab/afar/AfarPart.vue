@@ -4,7 +4,7 @@
       <WayRow v-for="way in ways" :key="way.id" :way="way" for-machines />
     </SettingsGroup>
     <PairMachine v-if="side.state === 'open'" />
-    <PairedMachines v-if="side.machines.length" />
+    <PairedMachines />
   </div>
 </template>
 

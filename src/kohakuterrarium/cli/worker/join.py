@@ -5,18 +5,26 @@ import asyncio
 import os
 import platform
 import sys
-from typing import Any
+from pathlib import Path
 
 from kohakuterrarium.cli.words import reason, say
-from kohakuterrarium.cli.words.layout import facts, wrapped
+from kohakuterrarium.cli.words.layout import wrapped
 from kohakuterrarium.cli.worker.lab_client import lab_client_cli
+from kohakuterrarium.cli.worker.login_service import install_worker
+from kohakuterrarium.cli.worker.standing import LINE, stands, to_do
 from kohakuterrarium.machines.joined.asking import answer_to, ask
 from kohakuterrarium.machines.joined.errors import JoinError
 from kohakuterrarium.machines.joined.joining import move
-from kohakuterrarium.machines.joined.places import Place, keep, pairings, places
+from kohakuterrarium.machines.joined.places import (
+    Place,
+    keep,
+    known_as,
+    pairings,
+    places,
+)
+from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.console import is_terminal
 
-LINE = 78
 REASONS = {
     "address_wrong": "this is not an address like brave-river.trycloudflare.com",
     "another_host": "another KohakuTerrarium answers there; with a code of that one this "
@@ -28,13 +36,6 @@ REASONS = {
     "not_joined": "this computer has joined no other KT",
     "not_reached": "nothing answers at this address: {detail}",
     "refused": "the user of the other KT refused",
-}
-_STATES = {
-    "connected": "connected",
-    "lost": "the connection is lost, it tries again",
-    "not_yet": "not connected, it tries again",
-    "parted": "disconnected at {host} by its user",
-    "removed": "removed at {host} by its user",
 }
 
 
@@ -69,31 +70,27 @@ def _join(args: argparse.Namespace) -> int:
     if place.goes_on:
         _say_where(place)
         return 0
-    if args.foreground or place.start.entries is None:
-        place.start.stop()
-        return lab_client_cli(_worker_of(place))
-    place.run()
-    runs = "This computer works for that KT now, and again whenever you log in."
-    print(say(runs))
-    rows = (
-        ("name there", place.name),
-        ("log", place.start.log),
-        ("to undo", f"kt join --leave --name {place.name}"),
-    )
-    print("\n".join(facts((say(label), value) for label, value in rows)))
-    if command := place.start.entries.to_outlive_logout():
-        ends = (
-            "It ends when you log out. To let it run on, and start with the computer: "
-            "{command}"
-        )
-        print(say(ends, command=command))
-    return 0
+    if args.at_login and place.start.entries is None:
+        print(say("This system starts nothing at a login. It stays in this terminal."))
+    elif args.at_login:
+        return install_worker(place.start, {}, place.name)
+    place.start.stop()
+    return lab_client_cli(_worker_of(place))
+
+
+def _go_on(place: Place) -> int:
+    """Run a worker that does not run: where it starts at login in the background, else
+    in this terminal."""
+    if place.start.state()["on"]:
+        place.run()
+        return 0
+    return lab_client_cli(_worker_of(place))
 
 
 async def _pair(args: argparse.Namespace) -> Place:
     """Bring the code there and wait for the answer."""
     name = args.name.strip() or platform.node().strip() or "machine"
-    asked = await ask(args.address, args.code, name, pairings())
+    asked = await ask(args.address, args.code, name, pairings(), known_as())
     allows = (
         "Creatures of {host} will run on this computer, with its files and programs, "
         "and its user can open a terminal here."
@@ -123,16 +120,14 @@ def _move(args: argparse.Namespace) -> int:
     refused = JoinError("not_joined")
     for place in _named(args.name):
         try:
-            asyncio.run(move(place, args.address, start=not args.foreground))
+            asyncio.run(move(place, args.address, start=False))
         except JoinError as exc:
             refused = exc
             if exc.reason != "another_host":
                 break
             continue
         _say_where(place)
-        if args.foreground and not place.file.state()["runs"]:
-            return lab_client_cli(_worker_of(place))
-        return 0
+        return 0 if place.file.state()["runs"] else _go_on(place)
     raise refused
 
 
@@ -160,19 +155,19 @@ def _leave(name: str) -> int:
 
 
 def _status() -> int:
-    rows = [row for place in places() if (row := place.row())]
-    for row in rows:
-        print(f"{row['name']}: {row['host']} ({row['address']}), {_stands(row)}")
-    if not rows:
+    found = [(place, row) for place in places() if (row := place.row())]
+    for place, row in found:
+        print(f"{row['name']}: {row['host']} ({row['address']}), {stands(row)}")
+        if not row["runs"]:
+            own = place.home == Path(os.path.realpath(config_path()))
+            folder = "" if own else f' --home-dir "{place.home}"'
+            print(f"  {say('To start it: {command}', command=f'kt client{folder}')}")
+        for line in to_do(row):
+            print(line)
+    if not found:
         print(say("This computer has joined no other KT."))
         print(say("To join one: {command}", command="kt join <address> <code>"))
     return 0
-
-
-def _stands(row: dict[str, Any]) -> str:
-    if not row["runs"]:
-        return say("not running")
-    return say(_STATES.get(row["state"], "starting"), host=row["host"])
 
 
 def _named(name: str) -> list[Place]:

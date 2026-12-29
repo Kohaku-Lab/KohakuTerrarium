@@ -148,4 +148,25 @@ WORDS = {
         "{machine}이(가) 참여합니다",
         "{machine} kommt jetzt dazu",
     ),
+    "{name} also joined with the pass code of your home network once, and can still come in with it there. A new pass code ends that; machines that are connected stay.": (
+        "{name} 也曾用你家網路的通行碼加入過，在那裡還能用它進來。換一組新的通行碼就不行了；已經連線的電腦不受影響。",
+        "{name} 也曾用你家网络的通行码加入过，在那里还能用它进来。换一组新的通行码就不行了；已经连接的机器不受影响。",
+        "{name} は以前、自宅のネットワークのパスコードでも参加しており、そこではまだ入れます。新しいパスコードを作ると入れなくなります。接続中のマシンには影響しません。",
+        "{name}은(는) 집 네트워크의 통행 코드로도 참여한 적이 있어 그곳에서는 아직 들어올 수 있습니다. 새 통행 코드를 만들면 막을 수 있으며, 연결된 컴퓨터는 그대로입니다.",
+        "{name} ist auch einmal mit dem Zugangscode deines Heimnetzes beigetreten und kommt dort damit noch herein. Ein neuer Zugangscode beendet das; verbundene Maschinen bleiben.",
+    ),
+    "make a new pass code": (
+        "換一組新的通行碼",
+        "换一组新的通行码",
+        "新しいパスコードを作る",
+        "새 통행 코드 만들기",
+        "neuen Zugangscode machen",
+    ),
+    "New pass code made": (
+        "已換成新的通行碼",
+        "已换成新的通行码",
+        "新しいパスコードを作りました",
+        "새 통행 코드를 만들었습니다",
+        "Neuer Zugangscode gemacht",
+    ),
 }
