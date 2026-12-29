@@ -393,4 +393,30 @@ def test_the_pages_of_the_phone(tmp_path, browser):
             usual.tap()
             page.wait_for_function(f"{ZOOM} === 1", timeout=SHOWN)
             context.close()
+
+        # In a Gems, Back leads from its list and its settings to the talk, like the arrow.
+        server.post("/api/gems", {"name": "Ruby", "creature": str(creature)})
+        context = browser.new_context(
+            viewport={"width": 360, "height": 740}, has_touch=True, is_mobile=True
+        )
+        page = context.new_page()
+        page.goto(server.url)
+
+        def gem(name):
+            return page.locator(f"[data-test={name}]:visible").first
+
+        gem("gem-row-ruby").tap(timeout=SHOWN)
+        words = page.locator("[data-test=gem-page] textarea:visible").first
+        for way, place in (("list", "gem-work"), ("settings", "gem-settings")):
+            words.wait_for(timeout=SHOWN)
+            gem(f"gem-view-{way}").tap()
+            gem(place).wait_for(timeout=SHOWN)
+            # No finger is as quick as this, before the browser knows of the new place.
+            page.wait_for_function("history.state?.ktDepth === 2", timeout=SHOWN)
+            page.go_back()
+            gem(place).wait_for(state="hidden", timeout=SHOWN)
+        words.wait_for(timeout=SHOWN)
+        page.go_back()
+        gem("gem-page").wait_for(state="hidden", timeout=SHOWN)
+        context.close()
     market.close()

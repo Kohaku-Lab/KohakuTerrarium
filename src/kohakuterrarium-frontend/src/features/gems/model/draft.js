@@ -77,4 +77,20 @@ export const draftOf = (gem) => ({
 
 export const sameDraft = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
+const pick = (now, before) =>
+  Object.fromEntries(Object.entries(now).filter(([key, value]) => !sameDraft(value, before[key])))
+
+/** The fields of the draft `now` that are others in `before`, as a copy; null without any. */
+export function changesOf(now, before) {
+  const { settings, ...fields } = pick(now, before)
+  const changes = { ...fields, ...(settings && { settings: pick(settings, before.settings) }) }
+  return Object.keys(changes).length ? JSON.parse(JSON.stringify(changes)) : null
+}
+
+/** `draft` with the fields that `changesOf` gave. */
+export function withChanges(draft, changes) {
+  const { settings, ...fields } = JSON.parse(JSON.stringify(changes || {}))
+  return { ...draft, ...fields, settings: { ...draft.settings, ...settings } }
+}
+
 export const canSend = (draft) => !!draft.name.trim() && draft.settings.steady_minutes >= 1

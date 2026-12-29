@@ -32,7 +32,7 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
-import { canSend, draftOf, sameDraft } from "@/features/gems/model/draft"
+import { canSend, changesOf, draftOf, sameDraft, withChanges } from "@/features/gems/model/draft"
 import LoadingLine from "@/design/LoadingLine.vue"
 import MemoryPart from "@/features/gems/setup/MemoryPart.vue"
 import ModelPart from "@/features/gems/setup/ModelPart.vue"
@@ -51,9 +51,10 @@ import ChatApps from "@/features/gems/tell/chat/ChatApps.vue"
 import { useChoices } from "@/features/gems/setup/useChoices"
 import { reachText } from "@/features/gems/setup/reach"
 import { HINT } from "@/design/settings/formText"
+import { useUnsaved } from "@/features/gems/store/useUnsaved"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** Everything that can be set for a Gem that lives, on one page; what is changed holds from its next wake on. */
+/** Everything that can be set for a Gem that lives, on one page; what is changed holds from its next wake on, and waits here until it is saved or discarded. */
 const props = defineProps({
   gem: { type: Object, required: true },
   // Begin at connecting a chat app.
@@ -63,14 +64,16 @@ defineEmits(["save", "remove", "chat-begun"])
 
 const { t } = useI18n()
 const { choices, known } = useChoices()
-const draft = ref(draftOf(props.gem))
+const unsaved = useUnsaved(props.gem.id, () => props.gem)
+const draft = ref(unsaved.draft())
 const changed = computed(() => !sameDraft(draft.value, draftOf(props.gem)))
 
-// Saved, or changed somewhere else while nothing was edited here.
+watch(draft, (now) => unsaved.keep(now), { deep: true })
+// Saved, or changed somewhere else: what was not touched here follows.
 watch(
   () => JSON.stringify(draftOf(props.gem)),
-  (now, before) => {
-    if (JSON.stringify(draft.value) === before) draft.value = JSON.parse(now)
-  },
+  (now, before) => (draft.value = withChanges(JSON.parse(now), changesOf(draft.value, JSON.parse(before)))),
 )
+// A save that went through takes its changes away, also where the server wrote them another way.
+watch(unsaved.isUnsaved, (waits) => !waits && (draft.value = draftOf(props.gem)))
 </script>
