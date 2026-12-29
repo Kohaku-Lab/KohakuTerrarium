@@ -33,8 +33,9 @@ Briefcase-generated tree between ``briefcase create android`` and
   paired at; the page brings a ticket for each other one, for which that
   address gives the app a login.  ``Reach`` looks which of them answers, the
   home network first.  By ``Proof.java`` an address proves that it is
-  the computer before the app uses its login there.
-  ``Addresses`` and ``Proof`` use nothing of Android, and
+  the computer before the app uses its login there; ``KeptProof.java``
+  keeps that for some seconds for the page on the screen.
+  ``Addresses``, ``Proof`` and ``KeptProof`` use nothing of Android, and
   ``tests/integration/outside/test_android_proof.py`` and
   ``tests/unit/packaging/test_android_addresses.py`` run them on a
   computer with a JDK.

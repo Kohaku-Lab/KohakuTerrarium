@@ -36,6 +36,35 @@ public class Asked {
 }
 """
 PROVEN = "PROVEN true false"
+# Prints how often the address was asked after each step.
+KEPT = """package org.kohaku.terrarium;
+
+public class Kept {
+    static long now = 0;
+    static int asked = 0;
+    static boolean good = true;
+    static KeptProof proof = new KeptProof(() -> now);
+
+    static void step(String address) {
+        boolean holds = proof.holds(address, () -> { asked++; return good; });
+        System.out.print(asked + (holds ? "+ " : "- "));
+    }
+
+    public static void main(String[] all) {
+        for (int part = 0; part < 100; part++) proof.holds("http://a", () -> { asked++; return good; });
+        step("http://a");
+        now += KeptProof.KEEP_MS; step("http://a");
+        good = false; step("http://a");
+        proof.networkChanged(); step("http://a");
+        step("http://a");
+        good = true; now += KeptProof.AGAIN_MS; step("http://a");
+        step("http://b");
+        proof.networkChanged();
+        boolean late = proof.holds("http://b", () -> { asked++; proof.networkChanged(); return true; });
+        System.out.print(late);
+    }
+}
+"""
 
 
 @pytest.fixture(scope="module")
@@ -46,10 +75,22 @@ def built(tmp_path_factory):
         pytest.skip("needs a JDK")
     folder = tmp_path_factory.mktemp("java")
     (folder / "Asked.java").write_text(ASKED, encoding="utf-8")
-    files = [JAVA / "Addresses.java", JAVA / "Proof.java", folder / "Asked.java"]
+    (folder / "Kept.java").write_text(KEPT, encoding="utf-8")
+    files = [JAVA / f"{name}.java" for name in ("Addresses", "Proof", "KeptProof")]
+    files += [folder / "Asked.java", folder / "Kept.java"]
     command = ["javac", "-encoding", "UTF-8", "-d", folder, *files]
     subprocess.run(command, check=True, timeout=120)
     return folder
+
+
+def test_a_page_asks_once_for_its_parts_and_again_in_another_network(built):
+    """A hundred parts, one question; again after some seconds and after every change of
+    the network; a proof from before such a change is worth nothing."""
+    command = ["java", "-cp", built, "org.kohaku.terrarium.Kept"]
+    asked = subprocess.run(
+        command, capture_output=True, text=True, check=True, timeout=120
+    )
+    assert asked.stdout == "1+ 2+ 2+ 3- 3- 4+ 5+ false"
 
 
 class Other(socketserver.ThreadingTCPServer):

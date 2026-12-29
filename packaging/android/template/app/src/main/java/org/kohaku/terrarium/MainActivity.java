@@ -69,11 +69,15 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
 import android.webkit.CookieManager;
@@ -91,6 +95,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -99,6 +104,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 public class MainActivity extends Activity {
@@ -133,6 +139,25 @@ public class MainActivity extends Activity {
     private String lostNote = "";
     // Added to the address of the phone's page when it loads next.
     private String phoneShow = "";
+    // That of the address the page of a computer comes from.
+    private final KeptProof pageProof = new KeptProof(SystemClock::elapsedRealtime);
+    private final ConnectivityManager.NetworkCallback networks =
+        new ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onAvailable(Network network) {
+                pageProof.networkChanged();
+            }
+
+            @Override
+            public void onLost(Network network) {
+                pageProof.networkChanged();
+            }
+
+            @Override
+            public void onLinkPropertiesChanged(Network network, LinkProperties now) {
+                pageProof.networkChanged();
+            }
+        };
     private final Runnable computerLate = () -> loseComputer("no page in time");
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private HandlerThread probeThread;
@@ -176,6 +201,7 @@ public class MainActivity extends Activity {
             }
         });
 
+        getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(networks);
         setupUi();
 
         probeThread = new HandlerThread("kt-host-probe");
@@ -251,6 +277,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         if (atHand != null) atHand.end();
         destroyed = true;
+        getSystemService(ConnectivityManager.class).unregisterNetworkCallback(networks);
         saves.close();
         mainHandler.removeCallbacksAndMessages(null);
         if (probeHandler != null) {
@@ -326,7 +353,16 @@ public class MainActivity extends Activity {
                 WebView view, WebResourceRequest request
             ) {
                 Uri asked = request.getUrl();
-                return places.isOwn(asked.toString()) ? Given.answer(MainActivity.this, asked) : null;
+                if (!places.isOwn(asked.toString())) return null;
+                WebResourceResponse given = Given.answer(MainActivity.this, asked);
+                if (given != null || isProven(asked)) return given;
+                if (request.isForMainFrame()) {
+                    mainHandler.post(() -> loseComputer("its address does not prove itself"));
+                }
+                // The page takes this for a computer that does not answer.
+                return new WebResourceResponse("text/plain", "utf-8", 503, "Not Proven",
+                    Collections.singletonMap("Cache-Control", "no-store"),
+                    new ByteArrayInputStream(new byte[0]));
             }
 
             @Override
@@ -398,6 +434,15 @@ public class MainActivity extends Activity {
 
     private String words(String name, Object... values) {
         return Words.of(this, name, values);
+    }
+
+    /** Whether the page may load ``asked``, which is of its own address; not on the main thread. */
+    private boolean isProven(Uri asked) {
+        String address = Places.originOf(asked.toString());
+        if (places.isPhone(address) || !Proof.isNeeded(address)) return true;
+        String computer = places.computer();
+        return pageProof.holds(address, () ->
+            Kt.isTheOne(getApplicationContext(), computer, address));
     }
 
     private void startHostService() {
