@@ -128,7 +128,8 @@ export default {
     "joined.move.hint": "KT 會先確認那裡回應的是同一個 KohakuTerrarium。",
     "joined.leave": "退出",
     "joined.left": "這台電腦不再替 {host} 工作",
-    "joined.left.untold": "通知不到 {host}：請到那裡的「設定 > 電腦」，在這台電腦旁邊按「移除」。",
+    "joined.left.untold":
+      "沒能通知 {host}：請到那邊的「設定 > 電腦」，在這台電腦那一列按「移除」。",
     "joined.reason.address_wrong": "位址要像 brave-river.trycloudflare.com 這樣。",
     "joined.reason.another_host": "那裡回應的是另一個 KohakuTerrarium，位址沒有改。",
     "joined.reason.code_not_valid":
@@ -196,7 +197,7 @@ export default {
     "joined.move.hint": "KT 会先确认那里应答的是同一个 KohakuTerrarium。",
     "joined.leave": "退出",
     "joined.left": "这台电脑不再为 {host} 工作了",
-    "joined.left.untold": "没能通知 {host}：请在那边打开 设置 > 机器，按这台电脑旁边的“移除”。",
+    "joined.left.untold": "没能通知 {host}：请到那边打开“设置 > 机器”，在这台电脑那一行点“移除”。",
     "joined.reason.address_wrong": "这不像是 brave-river.trycloudflare.com 那样的地址。",
     "joined.reason.another_host": "那里是另一个 KohakuTerrarium，地址没有改。",
     "joined.reason.code_not_valid":

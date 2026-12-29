@@ -102,8 +102,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Dieser Computer arbeitet nicht mehr für {host}.",
     ),
     "{host} could not be told: press Remove beside this computer there, under Settings > Machines.": (
-        "通知不到 {host}：請到那裡的「設定 > 電腦」，在這台電腦旁邊按「移除」。",
-        "没能通知 {host}：请在那边打开 设置 > 机器，按这台电脑旁边的“移除”。",
+        "沒能通知 {host}：請到那邊的「設定 > 電腦」，在這台電腦那一列按「移除」。",
+        "没能通知 {host}：请到那边打开“设置 > 机器”，在这台电脑那一行点“移除”。",
         "{host} に伝えられませんでした。{host} の 設定 > マシン で、このコンピューターの横の「削除」を押してください。",
         "{host}에 알리지 못했습니다. 그곳의 설정 > 머신에서 이 컴퓨터 옆의 ‘제거’를 누르세요.",
         "{host} konnte nicht benachrichtigt werden: Drücke dort unter Einstellungen > Maschinen neben diesem Computer auf „Entfernen“.",
