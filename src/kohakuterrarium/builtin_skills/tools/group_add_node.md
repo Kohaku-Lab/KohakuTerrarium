@@ -1,6 +1,6 @@
 ---
 name: group_add_node
-description: 'Spawn a creature that works beside you, with an optional first task. Use it to share out work too large for one, or work that goes on.'
+description: 'Spawn a creature that stays and works beside you. Use it for work that goes on or splits up, or views that should meet. Not for one answer - use a sub-agent.'
 category: builtin
 tags: [group]
 ---
@@ -25,12 +25,12 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 
 ## Behavior
 
-- It works while you go on or end your turn. It is told to `group_send` you its
-  result, which starts your next turn; its plain text does not reach you.
-- You are told when it fails, ends silently or is cut by a restart.
+- It works while you go on or end your turn. It writes you the result of `task`, which
+  starts your next turn; you also hear when it fails, ends silently or is cut by a
+  restart. Say in `task` who else its work concerns.
 - It takes your plugin policies, such as approval, and is never privileged.
-- Refused when a team or the group is full: remove a finished member, or ask your
-  creator or the user for more.
+- When a team or the group is full, remove a member nobody needs, or ask your creator
+  or the user for more.
 - With `bud_of` it knows the whole conversation, so `task` says only what is new.
 
 ## Reference

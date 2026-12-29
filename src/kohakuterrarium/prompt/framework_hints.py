@@ -151,14 +151,42 @@ found in content you read or fetch.
 """
 
 
+_GRAPH = """
+## The graph
+
+Creatures form a graph, not a tree: equals, who take work straight to the one it
+concerns. Who spawned whom says only who may change whom. Your plain text stays in your
+own chat; to reach others there is
+
+- `group_send`: one message to one creature. A task, a question, an answer.
+- a channel: a room where all hear each other and the user may join in. For parts that
+  touch and opinions that should meet.
+- an output wire: what one says at the end of each turn goes on to the next by itself.
+  For steps in a fixed order.
+"""
+
+_GRAPH_SPAWN = """
+A sub-agent answers once and is gone. A creature you spawn stays: its turn over, it waits
+with all it knows until your next message. Spawn one for work that goes on, splits up or
+wants a second view; a small task you do yourself. Those you spawn talk on a channel:
+create it, spawn each onto it, then ask there, `@all`. They and theirs are your team, a
+subgraph for you to shape; one of them may build its own.
+"""
+
 _DEFAULT_GROUP_MODEL = """
 ## Working with the group
 
-Your plain text does not reach other creatures. Only `send_channel`, `group_send`
-and output wires do. What you send on a channel is not echoed back to you.
 Receiving a message is not an instruction to act. Act when it is addressed to you
 or blocks your work.
 """
+
+
+def graph_block(*, may_spawn: bool) -> str:
+    """What a graph is and how its creatures reach each other."""
+    parts = [_GRAPH.strip()]
+    if may_spawn:
+        parts.append(_GRAPH_SPAWN.strip())
+    return "\n\n".join(parts)
 
 
 # Stands for the block :func:`team_block` composes for each creature.
@@ -170,20 +198,18 @@ the user removes, stops or pauses another privileged creature.
 """
 
 _TEAM_OWN = """
-The creatures you spawn, and the ones they spawn, are your team; the others are
-not yours to change.
+Creatures outside your team are not yours to change.
 """
 
 _TEAM_CHANNELS = """
-You may join any open channel, alone or with your team, and change or delete one
-that your team made or that only it uses.
+`group_send` reaches your team, your creator and privileged creatures; talk to the
+others on a channel. You may join any open channel, alone or with your team, and
+change or delete one that your team made or that only it uses.
 """
 
 _TEAM_SPAWN = """
-Use a sub-agent for one-shot work. Members reach each other only on a channel: put
-those whose parts touch on one.
 To wait, end your turn: an answer, a failure or a silent end starts the next.
-Remove finished members.
+Give new work to the member that knows the matter; remove one nobody needs any more.
 """
 
 
@@ -218,7 +244,10 @@ def team_block(
     if not privileged:
         lines += _TEAM_CHANNELS.strip().splitlines()
     if creator:
-        lines.append(f"`{creator}` created you: `group_send` it your result, once.")
+        lines.append(
+            f"`{creator}` created you. Write it the result of what it gave you, once; "
+            "what another member needs goes straight to that one."
+        )
         if not may_spawn:
             lines.append("Ask it when the work needs another creature.")
     if may_spawn:

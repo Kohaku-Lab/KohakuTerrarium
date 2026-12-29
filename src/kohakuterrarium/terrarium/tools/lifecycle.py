@@ -31,8 +31,8 @@ class GroupRemoveNodeTool(MemberTool):
     @property
     def description(self) -> str:
         return (
-            "Remove a member of your team. Use it when its work is finished. Not for "
-            "stopping one for now - use group_control_node."
+            "Remove a member of your team for good. Use it when nobody needs it any "
+            "more. Not for stopping one for now - use group_control_node."
         )
 
     def get_parameters_schema(self) -> dict:

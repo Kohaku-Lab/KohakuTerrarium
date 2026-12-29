@@ -634,12 +634,9 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
         "properties": {
             "to": {
                 "type": "string",
-                "description": "Target creature in your group.",
+                "description": "Its name or id.",
             },
-            "message": {
-                "type": "string",
-                "description": "Message content delivered to the target's controller.",
-            },
+            "message": {"type": "string"},
         },
         "required": ["to", "message"],
     },
@@ -650,17 +647,14 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "type": "string",
                 "description": "A channel you may send on, as listed in your prompt.",
             },
-            "message": {
-                "type": "string",
-                "description": "Message content broadcast to all listeners.",
-            },
+            "message": {"type": "string"},
             "metadata": {
                 "type": "object",
-                "description": "Optional metadata bag.",
+                "description": "Extra data sent along.",
             },
             "reply_to": {
                 "type": "string",
-                "description": "Optional message id this is replying to.",
+                "description": "Id of the message this answers.",
             },
             "decision": {
                 "type": "boolean",

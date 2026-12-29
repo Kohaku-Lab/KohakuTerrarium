@@ -274,7 +274,7 @@ def test_the_working_folder_is_told_where_a_tool_works_in_it():
     assert line not in build(visibility=hidden)
 
 
-SPAWN, OWN = "Use a sub-agent for one-shot work", "are your team"
+SPAWN, OWN = "Give new work to the member", "outside your team"
 UP_TO, EACH_CHILD = "Up to 8 creatures", "may have up to 4"
 CHILDLESS, ASK = "children cannot spawn", "`maker` created you"
 ALL, NOT_YOURS = "every creature and channel of the group", "not yours to change"
