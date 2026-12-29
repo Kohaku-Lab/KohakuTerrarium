@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.cli.parser.numbers import finite_seconds
 from kohakuterrarium.studio.gems.record.settings import RHYTHMS
 
 KINDS = {
@@ -71,7 +72,10 @@ def add_chat_commands(sub: Any) -> None:
     chat.add_argument("--kind", choices=KINDS, help="mine: only for you; or a group")
     chat.add_argument("--everybody", choices=("on", "off"), help="Hear all in a group")
     chat.add_argument(
-        "--collect", type=float, metavar="SECONDS", help="Wait this long for more words"
+        "--collect",
+        type=finite_seconds,
+        metavar="SECONDS",
+        help="Wait this long for more words",
     )
     chat.add_argument(
         "--typing", choices=("on", "off"), help="Show that it writes an answer"

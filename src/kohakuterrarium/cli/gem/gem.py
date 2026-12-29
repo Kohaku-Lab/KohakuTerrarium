@@ -5,6 +5,7 @@ runs. It stays up as long as a Gem lives in it.
 """
 
 import argparse
+import math
 import os
 import sys
 import time
@@ -135,17 +136,23 @@ def _rules(text: str) -> list[dict[str, Any]]:
         raise Refused(str(exc)) from exc
 
 
+def _number(text: str) -> int | float:
+    number = float(text)
+    if not math.isfinite(number):
+        raise ValueError(text)
+    return int(number) if number.is_integer() else number
+
+
 def _value(text: str, default: Any) -> Any:
     """``text`` as a value of the kind the setting has."""
     try:
         if isinstance(default, list):
             parts = [part.strip() for part in text.split(",") if part.strip()]
-            return [p if ":" in p else float(p) for p in parts]
+            return [p if ":" in p else float(_number(p)) for p in parts]
         if isinstance(default, bool):
             return _switch(text)
         if isinstance(default, (int, float)):
-            number = float(text)
-            return int(number) if number.is_integer() else number
+            return _number(text)
     except ValueError as exc:
         raise Refused(say("'{value}' is not a number", value=text)) from exc
     return text

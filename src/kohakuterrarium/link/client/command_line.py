@@ -1,6 +1,7 @@
 """The words ``kt-link`` understands."""
 
 import argparse
+import math
 import os
 import sys
 import time
@@ -44,6 +45,13 @@ def _time(text: str) -> float:
     raise argparse.ArgumentTypeError(
         f"{text!r} is no time; write 14:30 or '2026-01-31 14:30:00'"
     )
+
+
+def _seconds(text: str) -> float:
+    number = float(text)
+    if math.isnan(number):
+        raise argparse.ArgumentTypeError(f"{text!r} is no number of seconds")
+    return number
 
 
 def _name(word: str) -> str:
@@ -95,7 +103,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument(
         "--for",
         dest="seconds",
-        type=float,
+        type=_seconds,
         help="seconds to wait for the answer: 100, for the user 0",
     )
     card = sub.add_argument_group("for the user, who gets a card with buttons")
@@ -122,7 +130,7 @@ def _parser() -> argparse.ArgumentParser:
         help="message of the '#channel' that this answers",
     )
     sub = add("wait", wait_cmd, "End when somebody writes to you, and print it.")
-    sub.add_argument("--for", dest="seconds", type=float, help="seconds at most")
+    sub.add_argument("--for", dest="seconds", type=_seconds, help="seconds at most")
     sub.add_argument(
         "--only",
         action="append",

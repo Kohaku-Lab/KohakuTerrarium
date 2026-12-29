@@ -3,6 +3,7 @@
 from typing import Any
 
 from kohakuterrarium.cli.parser.base import add_home_dir
+from kohakuterrarium.cli.parser.numbers import seconds
 
 DEFAULT_WAY = "home"
 WAYS = ("home", "cloudflare-quick", "cloudflare-fixed", "ngrok")
@@ -42,7 +43,7 @@ def add_serve_subparser(subparsers) -> None:
     stop_parser = serve_sub.add_parser("stop", help="Stop it; its sessions are saved")
     stop_parser.add_argument(
         "--timeout",
-        type=float,
+        type=seconds,
         default=30.0,
         help="Seconds it may take to save its sessions before it is ended (default 30)",
     )
@@ -58,7 +59,7 @@ def add_serve_subparser(subparsers) -> None:
     )
     restart_parser.add_argument(
         "--timeout",
-        type=float,
+        type=seconds,
         default=30.0,
         help="Seconds it may take to save its sessions before it is ended (default 30)",
     )
