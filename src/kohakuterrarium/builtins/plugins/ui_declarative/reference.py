@@ -10,44 +10,42 @@ from kohakuterrarium.builtins.kt_ui.markup.lex import RAW_CHILD, TEXT_CHILD
 TONES = COMPONENTS["badge"].props["tone"].choices
 _INTRO = """### Inline components
 
-This chat draws UI components that you write directly in your reply. Use one where the user reads the answer faster from it than from a sentence:
-- options, items or versions to compare → `table` (`sortable`, `filter`, column formats for money, percentages and dates); with trade-offs → `compare`
-- how numbers differ or change → `chart`; one figure asked for → `stat`, with `trend` when its course matters; a level against a limit → `chart kind="gauge"`
-- structure, flow, architecture, sequences → `diagram` (Mermaid source), in place of ASCII art or a Mermaid code block
-- facts by name → `kv`; what must not be missed before acting → `callout`
-- a procedure or where a task stands → `steps`; a history or schedule → `timeline`; how far → `progress`; file trees → `tree`
-- what proves the answer instead of being it → `accordion`; several views of one thing → `tabs`
-- what-if values → `slider` or `number` with `let` values
+You write UI components directly in your reply, and the user sees them drawn. Where you would write a Markdown table, bullets that compare, a list of states or a row of numbers, write the component: it is read at a glance, sorted, filtered and clicked.
+- options or versions to choose from → `compare` where they have trade-offs, `table` where they share properties; a `button send="…"` for each one, and for a next step the user can pick: a click sends that text as their next message
+- numbers from a measurement: before and after, by size, over time → `chart`{chart}; exact values or words by row → `table`; the one figure asked for → `stat`, with `trend` when its course matters; a level against a limit → `chart kind="gauge"`
+- how parts work together, a flow, a sequence → `diagram` (Mermaid source), in place of ASCII art or a Mermaid code block
+- where a task stands, a procedure → `steps`; a history or schedule → `timeline`; how far → `progress`
+- what you changed or checked, by file or by part → `table`, a row each; file trees → `tree`; facts by name → `kv`
+- what must not be missed before acting → `callout`; what proves the answer instead of being it → `accordion`; several views of one thing → `tabs`
+- what-if values → `slider` or `number` with `let`
 - formulas → `math` (LaTeX); a cited passage → `quote`; a source → `link`; a command to paste → `copy`; image sets → `gallery`
-- practice → `quiz`; a time box → `timer`; a score the user gives → `rating`
-- a next step the user can pick → `button send="…"`; a click sends that text as the user's next message
-Before you send, check: the first thing they see answers the question. Each component answers a question they have, and each fact stands once, in the component or in the prose. Only what was asked for; a one-line answer stays a line. Headings name the thing, and a tone says a state.
-Mix components with Markdown prose; one reply can hold several `<ui>` blocks."""
-_HTML_LINE = "- a custom visual the components cannot express, such as an SVG drawing or a one-off control → `html` (a sandboxed frame with no network: inline every script, style and image)"
-_CHECK_LINE = "Before you send, check: "
+- practice → `quiz`; a time box → `timer`; a score the user gives → `rating`{html}
+Prose around it gives the answer first, then what a component cannot show: reasons, doubts, what comes next. Most replies need one component. Show only what was asked for, each fact once, in one component or in the prose. Headings name the thing, and a tone says a state."""
+# What only a page does.
+_CHART_PART = " (the user can switch it to a table of its values)"
+_HTML_LINE = "\n- a custom visual the components cannot express, such as an SVG drawing or a one-off control → `html` (a sandboxed frame with no network: inline every script, style and image)"
 
 _SYNTAX = """#### Writing a block
-- A block starts with `<ui>` at the start of a line. End every block with `</ui>` on a line of its own before you go on with Markdown. Root attributes: `title="…"`, `layout="page"` for a wide view.
-- `<state a={1} b="x"/>` declares values that inputs change; `<let total={a * 2}/>` declares computed values. Both go directly inside `<ui>`.
-- Attributes: `name="text"` (may contain `{expr}`), `name={expr}` (a number, `[list]`, `{key: value}` object, or an expression over state), or a bare `name` for true.
-- Text between tags is content: `<text>Markdown with {expr}</text>`, `<stat label="Each">{fmt(each, 2)}</stat>`, `<button send="…">Label</button>`. `code`, `diagram`, `math`, `copy` and `html` take raw text; close `<html>` too.
-- Lists are attributes: `items={[…]}`, `fields={[…]}`, `rows={[…]}`, `options={[…]}`.
-- `src` is a file path in your working directory: a picture for `image` and `gallery`; CSV, TSV or JSON for `table` and `chart`, in place of `rows` or `series`."""
+- `<ui>` at the start of a line opens a block; `</ui>` on a line of its own ends it before Markdown goes on, and another may follow. Root attributes: `title="…"`, `layout="page"` for a wide view.
+- Attributes: `name="text"` (may contain `{expr}`), a bare `name` for true, `name={…}` for a number, an expression, an object or a list. Inside it names and expressions stand bare: `series={[{name: "cost", data: [1, 2].map(n => n * rate)}]}`.
+- Text between tags is content: `<text>Markdown with {expr}</text>`. `code`, `diagram`, `math`, `copy` and `html` take raw text; close `<html>` too.
+- `<state a={1} b="x"/>` declares values that inputs change, `<let total={a * 2}/>` computed ones; both go directly inside `<ui>`.
+- `src` is a file path in your working directory; for `table` and `chart` CSV, TSV or JSON in place of `rows` or `series`."""
 
 _EXPRESSIONS = """#### Expressions
-Numbers, strings, lists, objects; names from state, `let` and `each` (`index` too); `.key` and `[i]`; `+ - * / % **`, comparisons, `and or not`, `a ? b : c`. Functions: round floor ceil abs min max sum avg len pow sqrt clamp fmt pct range join keys values str num. `range(5).map(i => i * rate)` makes a list; `fmt(x, 2)` groups thousands; `pct(0.25)` is `25%`."""
+Numbers, strings, lists, objects; names from state, `let` and `each` (`index` too); `.key` and `[i]`; `+ - * / % **`, comparisons, `and or not`, `a ? b : c`. Functions: round floor ceil abs min max sum avg len pow sqrt clamp fmt pct range join keys values str num. `range(5)` makes a list; `fmt(x, 2)` groups thousands; `pct(0.25)` is `25%`."""
 
 _EXAMPLE = """#### Example
-<ui title="Plan cost">
-<state seats={8} plan="team"/>
-<let price={plan == "team" ? 29 : 49}/>
-<stat label="Monthly">${fmt(seats * price)}</stat>
+The cache halves the time of a search in a large index. How large it should be depends on your memory:
+<ui title="Search time, ms">
+<chart kind="bar" labels={["1k docs", "10k", "100k"]} series={[{name: "before", data: [12, 88, 910]}, {name: "after", data: [9, 41, 402]}]}/>
+<state entries={200}/>
+<let mb={entries * 0.16}/>
 <grid columns={2}>
-  <slider label="Seats" bind="seats" min={1} max={50}/>
-  <radio label="Plan" bind="plan" options={["team", "business"]}/>
+  <slider label="Entries" bind="entries" min={50} max={1000} step={50}/>
+  <stat label="Memory">{fmt(mb)} MB</stat>
 </grid>
-<table columns={["plan", {key: "seat", label: "Per seat", format: "currency"}]} rows={[["Team", 29], ["Business", 49]]}/>
-<button send="Go with the {plan} plan for {seats} seats">Choose this</button>
+<button send="Keep the cache at {entries} entries">Use this size</button>
 </ui>"""
 
 _ITEM_HINTS = {
@@ -216,9 +214,8 @@ def inline_ui_section(on_demand: bool = True, html: bool = True) -> str:
             "a conversation, call `info` with `ui:<name>` for its props and an "
             "example."
         )
-    intro = (
-        _INTRO.replace(_CHECK_LINE, f"{_HTML_LINE}\n{_CHECK_LINE}") if html else _INTRO
-    )
+    intro = _INTRO.replace("{chart}", _CHART_PART if html else "")
+    intro = intro.replace("{html}", _HTML_LINE if html else "")
     syntax = (
         _SYNTAX
         if html
