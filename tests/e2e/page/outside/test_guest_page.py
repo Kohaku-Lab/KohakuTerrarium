@@ -118,7 +118,7 @@ def test_an_agent_from_outside_is_invited_stopped_and_sent_away(tmp_path, browse
         assert link("who").returncode == 1
 
         page.goto(f"{server.url}/instances/graph_of_long_ago")
-        page.get_by_text("nothing of it is saved").wait_for(timeout=SHOWN)
+        page.get_by_text("This session is not running any more.").wait_for(timeout=SHOWN)
         page.goto(f"{server.url}/sessions/deleted-long-ago")
         part("saved-gone").wait_for(timeout=SHOWN)
         page.close()
