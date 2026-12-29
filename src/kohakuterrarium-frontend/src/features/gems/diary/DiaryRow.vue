@@ -6,11 +6,11 @@
       ><span v-if="entry" :class="open ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" class="mt-[0.2em] shrink-0" />
     </button>
     <div v-if="entry" class="mt-1 kt-text-emphasis leading-[1.55] text-warm-800 dark:text-warm-100 break-words">
-      <MarkdownRenderer v-if="hello" class="mb-2" :content="hello" breaks :can-pin="false" data-test="diary-hello" />
+      <AssistantText v-if="hello" class="mb-2" v-bind="says" :ui-store="uiStore" :ui-address="uiAddress" :content="hello" data-test="diary-hello" @say="$emit('say', $event)" />
       <template v-if="entry.outcome === 'done'">
         <div v-for="one in told" :key="one.result" :data-test="`diary-${one.do}`">
           <span v-if="unopened.has(one.result)" class="float-left mr-1.5 px-1.5 rounded-full kt-text-caption font-medium text-sage-ink bg-sage/15">{{ t("gems.diary.new") }}</span>
-          <MarkdownRenderer :content="one.text" breaks :can-pin="false" />
+          <AssistantText v-bind="says" :content="one.text" @say="$emit('say', $event)" />
         </div>
         <ul v-if="files.length" class="m-0 mt-1.5 p-0 list-none flex flex-wrap gap-1.5">
           <li v-for="path in files" :key="path" class="max-w-full">
@@ -19,7 +19,7 @@
             </button>
           </li>
         </ul>
-        <MarkdownRenderer v-if="entry.said && !steps && (isNews || open)" :class="[told.length && 'mt-2', !isNews && 'text-warm-600 dark:text-warm-400']" :content="entry.said" breaks :can-pin="false" data-test="diary-said" />
+        <AssistantText v-if="entry.said && !steps && (isNews || open)" v-bind="says" :ui-store="uiStore" :ui-address="uiAddress" :class="[told.length && 'mt-2', !isNews && 'text-warm-600 dark:text-warm-400']" :content="last || entry.said" data-test="diary-said" @say="$emit('say', $event)" />
       </template>
       <p v-else-if="entry.outcome === 'interrupted'" class="m-0 text-warm-600 dark:text-warm-400">{{ t("gems.diary.stopped") }}</p>
       <p v-else class="m-0">
@@ -49,7 +49,7 @@
 <script setup>
 import { computed } from "vue"
 
-import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
+import AssistantText from "@/features/chat/message/row/AssistantText.vue"
 import WakeCost from "@/features/gems/diary/WakeCost.vue"
 import { deeds, nameOf } from "@/features/gems/model/diary"
 import { troubleText, whyText } from "@/state/gems/why"
@@ -69,17 +69,25 @@ const props = defineProps({
   steps: { type: Boolean, default: false },
   // What it said before it did anything.
   hello: { type: String, default: "" },
+  // All of its last words, of which the diary keeps the beginning.
+  last: { type: String, default: "" },
+  // Where the choices in its hello and its last words are kept, as `AssistantText` takes them.
+  uiStore: { type: Object, default: null },
+  uiAddress: { type: Object, default: null },
+  // Why a button in its words can say nothing here.
+  sayBlocked: { type: String, default: "" },
   // Its questions stand below it as cards.
   asks: { type: Boolean, default: false },
   unopened: { type: Set, default: () => new Set() },
 })
-// `file` brings the path of a file that was sent along.
-defineEmits(["toggle", "open", "file"])
+// `file` brings the path of a file that was sent along, `say` what a button in its words says to it.
+defineEmits(["toggle", "open", "file", "say"])
 
 const CHIP = "kt-tap-around kt-v2-card kt-v2-b max-w-full h-7 px-2.5 !rounded-full border flex items-center gap-1.5 kt-text-caption text-iolite hover:border-iolite/50"
 const NOTHING = { told: [], asked: [], sessions: [], set: [], others: [] }
 
 const { t } = useI18n()
+const says = computed(() => ({ answers: true, breaks: true, canPin: false, sayBlocked: props.sayBlocked }))
 const done = computed(() => (props.entry ? deeds(props.entry) : NOTHING))
 const told = computed(() => [...done.value.told, ...(props.asks ? [] : done.value.asked)])
 /** Whether its last words say more than what it told before them. */

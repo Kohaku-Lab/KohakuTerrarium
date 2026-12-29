@@ -93,6 +93,8 @@ const SHOWN = new Set(["ask", "stop_task"])
 
 export const isStep = (call) => !SHOWN.has(toolName(call.name))
 
+const wordsOf = (part) => String(part.content ?? part.text ?? "").trim()
+
 /** What a turn said before its first call; "" when it called nothing. */
 export function firstWords(messages) {
   const parts = messages.flatMap((message) => (message.role === "assistant" && message.parts) || [])
@@ -100,9 +102,17 @@ export function firstWords(messages) {
   return parts
     .slice(0, Math.max(0, first))
     .filter((part) => part?.type === "text")
-    .map((part) => String(part.content ?? part.text ?? "").trim())
+    .map(wordsOf)
     .filter(Boolean)
     .join("\n\n")
+}
+
+/** All of the last text of `messages`, of which `said` is the beginning; "" when it is another one. */
+export function lastWords(messages, said) {
+  const parts = messages.flatMap((message) => (message.role === "assistant" && message.parts) || [])
+  const texts = parts.filter((part) => part?.type === "text").map((part) => wordsOf(part))
+  const last = texts.findLast(Boolean) || ""
+  return last.startsWith(said) ? last : ""
 }
 
 function said(group, kind, what, t) {

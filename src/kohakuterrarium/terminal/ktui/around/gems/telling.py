@@ -3,6 +3,7 @@
 from datetime import date, datetime, timedelta
 from typing import Any
 
+from kohakuterrarium.builtins.kt_ui.inline_text import inline_ui_text
 from kohakuterrarium.studio.gems.words import trouble, why
 from kohakuterrarium.studio.usage.report import money
 from kohakuterrarium.terminal.ktui.around.gems.changed import changed_text
@@ -137,13 +138,17 @@ def _wake(entry: dict[str, Any], unopened: set[str]) -> list[str]:
     for did in entry["did"]:
         if did["do"] == "told":
             new = f"**{say('New')}** " if did.get("result") in unopened else ""
-            told.append(f"{new}{did.get('text') or ''}")
+            told.append(f"{new}{inline_ui_text(did.get('text') or '')}")
             told += [f"- `{path}`" for path in did.get("files") or ()]
     if entry.get("outcome") == "interrupted":
         lines += ["", say("You stopped it.")]
     elif failed := entry.get("trouble"):
         lines += ["", f"! {literal(trouble(failed))}"]
-    last = [] if entry.get("repeats") or not entry.get("said") else [entry["said"]]
+    last = (
+        []
+        if entry.get("repeats") or not entry.get("said")
+        else [inline_ui_text(entry["said"])]
+    )
     for text in (*told, *last):
         lines += ["", text]
     small = [f"◆ {name}" for name in sessions_of([entry]).values()]

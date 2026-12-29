@@ -5,7 +5,7 @@
     <ol class="m-0 p-0 list-none flex flex-col gap-5">
       <template v-for="(item, i) in items" :key="keyOf(item)">
         <li v-if="dayHeading(item, items[i - 1], t, locale.locale)"><StreamMark :day="dayHeading(item, items[i - 1], t, locale.locale)" /></li>
-        <li><QuietRow v-if="item.quiet" :row="item" /><DiaryRow v-else :entry="item.entry" :at="item.at" :why="item.entry.why" :open="open.has(item.entry.seq)" :unopened="unopened" @toggle="toggle(item.entry.seq)" @open="$emit('open', $event)" @file="$emit('file', $event)" /></li>
+        <li><QuietRow v-if="item.quiet" :row="item" /><DiaryRow v-else :entry="item.entry" :at="item.at" :why="item.entry.why" :open="open.has(item.entry.seq)" :unopened="unopened" @toggle="toggle(item.entry.seq)" :say-blocked="sayBlocked" @open="$emit('open', $event)" @file="$emit('file', $event)" @say="$emit('say', $event)" /></li>
       </template>
     </ol>
   </div>
@@ -30,8 +30,9 @@ const props = defineProps({
   loaded: { type: Boolean, default: true },
   // Results the user had not seen when the page was opened.
   unopened: { type: Set, required: true },
+  sayBlocked: { type: String, default: "" },
 })
-defineEmits(["open", "file", "older"])
+defineEmits(["open", "file", "older", "say"])
 
 const { t } = useI18n()
 const locale = useLocaleStore()

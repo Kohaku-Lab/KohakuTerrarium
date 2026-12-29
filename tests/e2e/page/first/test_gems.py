@@ -189,6 +189,10 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
     trains = "\n\n".join(f"{hour}:20, one seat at the window" for hour in range(40))
     train = {"title": "Which train?", "options": [{"name": "7:20"}, {"name": "8:50"}]}
     train["text"] = trains
+    table = (
+        '<ui><table columns={["Train", "Price"]} rows={[["7:20", "738"]]}/>'
+        '<button send="I take the first">The first</button></ui>'
+    )
     roses = {"page": "Mum", "text": "Likes roses"}
     for name in ("ruby", "mina"):
         (tmp_path / name).mkdir()
@@ -208,7 +212,8 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
                 "response": "Lilies it is.",
             },
             {"match": "first wake-up", "response": hello, "calls": [["ask", train]]},
-            {"response": "I looked at the trains."},
+            {"match": "I take the first", "response": "The first it is."},
+            {"response": f"I looked at the trains.\n\n{table}"},
         ],
     )
     with kt.serve() as server:
@@ -251,6 +256,11 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
         said.wait_for()
 
         part("diary-wake").get_by_text("I looked at the trains.").wait_for()
+        # What it draws at a wake is drawn, and a press of its button is said to it.
+        drawn = part("diary-said")
+        drawn.locator("table").get_by_text("738").wait_for()
+        drawn.get_by_role("button", name="The first").click()
+        page.get_by_text("The first it is.", exact=True).wait_for()
         option, answered = part("question-option-1"), part("question-end")
 
         def answers():
@@ -320,4 +330,11 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
         page.wait_for_function(
             "document.activeElement?.closest('[data-test=gem-page] textarea')"
         )
+
+        # The menu at its picture leads to a second one.
+        part("gem-menu").click()
+        part("gem-another").click()
+        part("gem-start-now").click()
+        part("gem-setup").wait_for(state="hidden")
+        wait_until_sync(lambda: len(server.get("/api/gems")) == 2, what="a second one")
         assert not errors

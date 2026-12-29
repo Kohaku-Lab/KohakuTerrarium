@@ -3,7 +3,7 @@ import { readdirSync } from "node:fs"
 
 import { describe, expect, it } from "vitest"
 
-import { doingText, firstWords, stepsText } from "@/features/gems/model/steps"
+import { doingText, firstWords, lastWords, stepsText } from "@/features/gems/model/steps"
 import { translate } from "@/platform/i18n/i18n"
 
 const t = (key, params) => translate("en", key, params)
@@ -29,6 +29,9 @@ it("knows what a turn said before its first call, and nothing of one without cal
   expect(firstWords([{ role: "trigger" }, hello, answer(text("Later."))])).toBe("Hello.")
   expect(firstWords([answer(text("Hello.")), answer(call("read"))])).toBe("Hello.")
   expect(firstWords([answer(text("Hello."))])).toBe("")
+  // Of its last words the diary has the beginning.
+  expect(lastWords([hello, answer(text("Later on."), text(" "))], "Later")).toBe("Later on.")
+  expect(lastWords([hello], "Later")).toBe("")
 })
 
 describe("the steps of a turn in words", () => {

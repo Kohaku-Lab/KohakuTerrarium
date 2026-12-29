@@ -21,6 +21,9 @@ from kohakuterrarium.studio.gems.talk.prompt import RHYTHM
 from kohakuterrarium.studio.gems.talk.last_words import says_more
 from kohakuterrarium.studio.gems.talk.reasons import trouble, why
 from kohakuterrarium.studio.manage.record.work import WorkItem
+from kohakuterrarium.utils.deferred import deferred
+
+inline_ui_text = deferred("kohakuterrarium.builtins.kt_ui.inline_text:inline_ui_text")
 
 
 def diary_entry(noted: dict[str, Any]) -> dict[str, Any]:
@@ -142,7 +145,11 @@ def _ringing(living: LivingGem) -> list[dict[str, Any]]:
         return []
     due = living.folder.results.ringing(living.now())
     return [
-        {key: result[key] for key in ("id", "at", "ring_at", "text")} for result in due
+        {
+            **{key: result[key] for key in ("id", "at", "ring_at")},
+            "text": inline_ui_text(result["text"]),
+        }
+        for result in due
     ]
 
 

@@ -89,6 +89,7 @@ import { useConversation } from "@/features/chat/column/useConversation"
 import { useMoreAllowed } from "@/features/chat/column/useMoreAllowed"
 import { useTranscriptForm } from "@/features/chat/column/transcriptForm"
 import { AFTER_LIMIT } from "@/features/chat/message/refused/messageError"
+import { sayToChat } from "@/features/chat/widgets/ktui/live/sayMessage"
 import { useSpeaker } from "@/features/chat/message/talk/speaker"
 import { useTalk } from "@/features/chat/message/talk/talk"
 import { AFTER_REFUSAL } from "@/features/chat/message/refused/refusal"
@@ -262,7 +263,7 @@ const processingLabel = computed(() => {
   if (silentMachine.value) return it("machine.silent", { machine: silentMachine.value })
   if (silence.line.value) return silence.line.value
   const writing = toolArgsProgressLabel(toolArgs.value, it)
-  if (writing) return writing
+  if (writing && !talk) return writing
   if (streaming.value && talk) return talk.doing(viewport.messages.value)
   if (streaming.value && n) return it("chat.processingStreamingBg", { n })
   if (streaming.value && quiet.value) return it("chat.processingStreamingFor", { n: quiet.value })
@@ -362,10 +363,13 @@ async function showFrom(id) {
   if (below <= el.clientHeight) viewport.followAfterSend()
   else row.scrollIntoView({ block: "start" })
 }
+const say = (text) => sayToChat(chat, text, it)
+/** Where the choices in the words of `message` are kept, as `AssistantText` takes them. */
+const uiOf = (message) => message && { uiStore: chat, uiAddress: { tab: tabKey.value, turn: message.turnIndex, branch: message.branchId } }
 /** Whether the reader follows the newest words, with nothing in hand there. */
 const follows = () => viewport.isNearBottom.value && !viewport.viewportEl.value?.contains(document.activeElement)
 const focusComposer = () => focusWhenFree(composer.composerEl.value?.textarea)
-const form = useTranscriptForm({ messages: viewport.messages, working: () => viewport.processing.value, whole: () => !conversation.canLoadEarlier.value, show: showFrom, follows, beside: () => !!ctx.side.value, focus: focusComposer })
+const form = useTranscriptForm({ messages: viewport.messages, working: () => viewport.processing.value, whole: () => !conversation.canLoadEarlier.value, show: showFrom, follows, say, uiOf, beside: () => !!ctx.side.value, focus: focusComposer })
 const turnEndedBy = endedTurns(viewport.messages, () => viewport.processing.value)
 
 function draw(drawn, message, { lastMessage }) {

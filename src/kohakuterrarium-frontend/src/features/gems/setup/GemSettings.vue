@@ -1,5 +1,5 @@
 <template>
-  <div class="max-w-xl flex flex-col gap-7 pb-6" data-test="gem-settings">
+  <div class="max-w-xl flex flex-col gap-7" data-test="gem-settings">
     <WhoPart v-model:draft="draft" />
     <WishPart v-model:draft="draft" />
     <MemoryPart v-model:draft="draft" :memory="choices.memory" />
@@ -17,14 +17,15 @@
     </template>
     <TellPart v-model:draft="draft"><ChatApps :id="gem.id" :begin="beginChat && known.options" @begun="$emit('chat-begun')" /></TellPart>
     <QuietPart v-model:draft="draft" />
-    <div class="flex items-center gap-2">
-      <button type="button" class="h-9 px-4 rounded-lg kt-text-body font-medium bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!changed || !canSend(draft)" data-test="gem-save" @click="$emit('save', draft)">{{ t("common.save") }}</button>
-      <span class="kt-text-caption text-warm-600 dark:text-warm-400">{{ t("gems.settings.saveHint") }}</span>
-    </div>
     <div class="kt-v2-line border-t pt-5 flex items-center gap-3">
       <p class="m-0 flex-1 kt-text-caption text-warm-600 dark:text-warm-400">{{ t("gems.settings.removeHint") }}</p>
       <button type="button" class="h-9 px-3 rounded-lg kt-text-body text-coral-shadow dark:text-coral-light hover:bg-coral/10" data-test="gem-remove" @click="$emit('remove')">{{ t("gems.settings.remove", { name: gem.name }) }}</button>
     </div>
+    <footer v-if="changed" class="kt-v2-canvas kt-v2-line sticky -bottom-5 -mb-5 z-1 py-3 flex flex-wrap items-center gap-2 border-t" data-test="gem-changed">
+      <button type="button" class="h-9 px-4 rounded-lg kt-text-body font-medium bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!canSend(draft)" data-test="gem-save" @click="$emit('save', draft)">{{ t("common.save") }}</button>
+      <button type="button" class="h-9 px-3 rounded-lg kt-text-body text-warm-700 dark:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" data-test="gem-discard" @click="draft = draftOf(gem)">{{ t("studio.frame.discard") }}</button>
+      <span class="kt-text-caption text-warm-600 dark:text-warm-400">{{ t("gems.settings.saveHint") }}</span>
+    </footer>
   </div>
 </template>
 

@@ -22,7 +22,7 @@
         <AttachTab v-if="session" v-show="view === 'chat' && !only" :key="session" :tab="{ ...tab, target: session, config_name: gem.name }" :creature="gem.creature_id" class="absolute inset-0" />
         <div v-if="pages" :key="shows" ref="pageEl" class="absolute inset-0 overflow-y-auto overscroll-contain" :class="shows === 'diary' ? 'px-4 py-4' : 'px-6 tight:px-4 py-5'" data-region @scroll.passive="onScroll">
           <div v-if="shows === 'diary'" ref="diaryEl" class="max-w-[var(--kt-v2-read-width)] mx-auto lg:px-4">
-            <GemDiary :entries="entries" :more="more" :working="gem.state === 'working'" :loaded="loaded" :unopened="fresh" @open="openSession" @file="fetchFile" @older="older" />
+            <GemDiary :entries="entries" :more="more" :working="gem.state === 'working'" :loaded="loaded" :unopened="fresh" :say-blocked="session ? '' : t('chat.inlineUi.sendMainChatOnly')" @open="openSession" @file="fetchFile" @older="older" @say="sayHere" />
             <GemAsks v-if="!panelBeside" class="mt-5" :session="session" @shown="only = false" />
             <button v-if="session" type="button" class="block mx-auto mt-6 h-9 px-3 rounded-lg kt-text-body text-iolite dark:text-iolite-light hover:bg-iolite/10" data-test="gem-back-to-chat" @click="only = false">{{ t("gems.page.back") }}</button>
           </div>
@@ -301,6 +301,7 @@ const does = {
   },
   rest: () => act(gemsAPI.rest(props.id)),
   endRest: () => act(gemsAPI.rest(props.id, { end: true })),
+  another: () => tabs.openTab({ kind: "gem", id: "gem" }),
   whole: () => tabs.openSurface(session.value, "chat", { whole: true, config_name: gem.value.name }),
 }
 
@@ -311,6 +312,12 @@ function togglePanel() {
   beside.value = view.value !== "chat" || !beside.value
   view.value = "chat"
   setHybridPref(PANEL_KEY, beside.value ? "1" : "0")
+}
+
+/** A button in its diary was pressed: what it says stands in the conversation. */
+function sayHere(text) {
+  only.value = false
+  stream.say(text)
 }
 
 /** Open a session it worked in: the live one, else what was saved of it. */
