@@ -28,6 +28,14 @@ Briefcase-generated tree between ``briefcase create android`` and
   KohakuTerrarium the app shows: the one on the phone, or the page
   of a computer at the computer's own address.  Kept over restarts.
 
+- ``Addresses.java``, ``Reach.java``, beside it — a computer can have
+  several addresses at once.  It keeps the name of the one the app was
+  paired at; the page brings a ticket for each other one, for which that
+  address gives the app a login.  ``Reach`` looks which of them answers, the
+  home network first.  ``Addresses`` uses nothing of Android, and
+  ``tests/unit/packaging/test_android_addresses.py`` runs it on a
+  computer with a JDK.
+
 - ``Look.java``, beside it — the bars of the system and the app
   itself have the ground of the page, which the page tells
   (``platform/device/phoneApp.js``).

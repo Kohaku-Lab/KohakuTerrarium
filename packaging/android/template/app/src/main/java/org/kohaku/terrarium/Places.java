@@ -21,18 +21,24 @@ final class Places {
     private static final String FILE = "places";
     private static final int NAME_MAX = 100;
 
+    private final Context context;
     private final SharedPreferences kept;
     private String phone = "";
-    // The computer used last, also while the phone is on the page.
+    // The computer used last, also while the phone is on the page, by the address it was
+    // paired at.
     private String computer;
+    // The one of its addresses that is used now.
+    private String at;
     private String name;
     private boolean atComputer;
     // The page left the computer because it did not answer.
     private boolean lost = false;
 
     Places(Context context) {
+        this.context = context.getApplicationContext();
         kept = context.getSharedPreferences(FILE, Context.MODE_PRIVATE);
         computer = kept.getString("computer", "");
+        at = Reach.of(context, computer).now();
         name = kept.getString("name", "");
         atComputer = kept.getBoolean("at_computer", false) && !computer.isEmpty();
     }
@@ -69,7 +75,7 @@ final class Places {
 
     /** Whether the page itself comes from ``address``: the phone, or the computer in use. */
     synchronized boolean isOwn(String address) {
-        return isPhone(address) || (atComputer && computer.equals(originOf(address)));
+        return isPhone(address) || (atComputer && at.equals(originOf(address)));
     }
 
     synchronized void setPhone(String origin) {
@@ -83,19 +89,30 @@ final class Places {
         if (called != null) name = shortened(called);
         else if (!origin.equals(computer)) name = "";
         computer = origin;
+        at = Reach.of(context, computer).now();
         atComputer = true;
         lost = false;
         keep();
         return true;
     }
 
+    /** Use another address of the computer; false when it does not lead there. */
+    synchronized boolean use(String address) {
+        if (!atComputer || !Reach.of(context, computer).leadsTo(address)) return false;
+        at = address;
+        Reach.change(context, computer, (all) -> all.use(address));
+        return true;
+    }
+
     /** The computer answers under another address of the same host, such as with https. */
     synchronized void movedTo(String address) {
+        if (!at.equals(computer)) return;
         String origin = originOf(address);
         String host = Uri.parse(computer).getHost();
         if (!atComputer || origin.isEmpty() || host == null) return;
         if (!host.equalsIgnoreCase(Uri.parse(origin).getHost())) return;
         computer = origin;
+        at = origin;
         keep();
     }
 
@@ -121,6 +138,7 @@ final class Places {
     synchronized void forget(String address) {
         if (atComputer || !computer.equals(originOf(address))) return;
         computer = "";
+        at = "";
         name = "";
         lost = false;
         keep();
