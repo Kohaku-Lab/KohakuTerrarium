@@ -114,7 +114,8 @@ gems/
   the folder of the account; they are looked up when its session is made ready.
 - The book about the user (`gems/book.json`) is none of the `memory` notes of a session. Every
   change reads the file anew under a lock, so that two writers, also of two processes, lose nothing.
-  A line keeps what it said before and is never deleted, only taken out. The portrait and the names
+  A line keeps the last five texts it had. One that is taken out can be put back for seven days;
+  then it leaves the file with all it said, at a start, a wake or the next change. The portrait and the names
   of the pages are a section of the system prompt with a source of its own
   (`Agent.prompt_sources`), so that a change is told as one slip with that heading alone. A wake
   tells what others wrote since the last one (`GemState.book_seen`), and at its own times the days

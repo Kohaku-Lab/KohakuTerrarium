@@ -39,6 +39,12 @@ def test_what_the_user_set_is_in_it_and_nothing_empty():
     assert RHYTHM["patrol"] in full and set(RHYTHM) == set(RHYTHMS)
 
 
+def test_it_knows_the_hours_its_user_set():
+    gem = Gem(id="ruby", name="Ruby")
+    gem.settings.slots = ["19:30", "07:15", "12:00"]
+    assert "07:15, 12:00 and 19:30" in prompt(gem, "/x")
+
+
 @pytest.mark.parametrize("browser", [True, False])
 @pytest.mark.parametrize("computer", [True, False])
 def test_it_speaks_only_of_the_screens_it_has(browser, computer):

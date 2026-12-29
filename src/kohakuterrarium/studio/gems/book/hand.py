@@ -5,7 +5,7 @@ from collections.abc import Callable, Collection
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.errors import KTError, NotFoundError
+from kohakuterrarium.errors import ConflictError, KTError, NotFoundError
 from kohakuterrarium.studio.gems.book import told
 from kohakuterrarium.studio.gems.book.model import PORTRAIT
 from kohakuterrarium.studio.gems.book.store import UserBook
@@ -36,10 +36,10 @@ class BookHand:
         self._handed: tuple[float, list[str]] | None = None
 
     async def look(self) -> None:
-        """Read what others wrote since."""
+        """Read what others wrote since, without what was taken out long ago."""
         try:
-            await asyncio.to_thread(self._book.read)
-        except OSError as exc:
+            await asyncio.to_thread(self._book.tidy, self._now())
+        except (ConflictError, OSError) as exc:
             logger.warning("The book about the user cannot be read", error=str(exc))
 
     def in_view(self) -> str:

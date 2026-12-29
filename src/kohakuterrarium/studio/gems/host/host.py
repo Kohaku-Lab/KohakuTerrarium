@@ -82,6 +82,10 @@ class GemHost:
         letters.register(self.engine, self)
         self.engine.looks_taken = self._looks
         self.engine.look_chosen = self._look_chosen
+        try:
+            await asyncio.to_thread(self.book.tidy, self.now())
+        except (ConflictError, OSError) as exc:
+            logger.warning("The book about the user cannot be read", error=str(exc))
         await self.tend()
 
     async def tend(self) -> None:

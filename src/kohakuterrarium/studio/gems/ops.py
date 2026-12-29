@@ -143,13 +143,13 @@ async def remove_line(host: GemHost, *, line_id: str) -> None:
 
 @hosts.op("restore_line")
 async def restore_line(host: GemHost, *, line_id: str) -> dict[str, Any]:
-    line = await asyncio.to_thread(host.book.restore, line_id)
+    line = await asyncio.to_thread(host.book.restore, line_id, now=host.now())
     return told.line_view(line, _names(host), _live(host))
 
 
 @hosts.op("rename_page")
 async def rename_page(host: GemHost, *, page_id: str, title: str) -> dict[str, str]:
-    page = await asyncio.to_thread(host.book.rename, page_id, title)
+    page = await asyncio.to_thread(host.book.rename, page_id, title, now=host.now())
     return {"id": page.id, "title": page.title}
 
 

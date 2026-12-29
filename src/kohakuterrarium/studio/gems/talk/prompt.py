@@ -3,6 +3,8 @@
 from collections.abc import Iterable, Sequence
 
 from kohakuterrarium.studio.gems.record.model import Gem
+from kohakuterrarium.studio.gems.rhythm.plan import slot_times
+from kohakuterrarium.studio.gems.rhythm.times import said_hours
 
 # Counts up when a Gem is told of itself in another way than before: a conversation from
 # before goes on with this prompt in the place of the old one.
@@ -26,7 +28,9 @@ RHYTHM = {
 _CORNER = {
     "branch": """\
 You have a corner of your own, {changes}: what you begin on your own grows there until
-  it is ready to be shown.""",
+  it is ready to be shown. In their projects you help a session that is stuck where it
+  works, and tell it what you changed; what you want to change there of your own accord
+  begins in your corner.""",
     "in_place": "What you begin on your own you do right where it belongs.",
 }
 # By whether it has a browser and a computer.
@@ -95,6 +99,8 @@ and other places you can reach from it, are your home, theirs and yours.
 ## When you wake by yourself
 
 {rhythm}
+Your hours are {hours}, every day; they come by themselves, so what belongs to them needs
+no time and no entry of its own.
 Look around your home, then think of your user. What you can take care of, take care of.
 When all is well, that is a good day.
 
@@ -155,6 +161,7 @@ def prompt(
     return _TEXT.format(
         name=gem.name,
         rhythm=RHYTHM[gem.settings.rhythm],
+        hours=said_hours(slot_times(gem.settings)),
         purpose=f"\n{_PURPOSE} {said}\n" if (said := gem.purpose.strip()) else "",
         keeps=_KEEPS.format(folders=", ".join(keeps)) if keeps else "",
         places=_PLACES.format(places=", ".join(first)) if first else "",
