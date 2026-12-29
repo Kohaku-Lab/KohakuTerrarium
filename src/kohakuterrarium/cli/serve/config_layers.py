@@ -28,6 +28,7 @@ Earlier files are overridden by later files in the search order.
 """
 
 import argparse
+import math
 import os
 from collections.abc import Mapping
 from pathlib import Path
@@ -35,7 +36,10 @@ from typing import Any
 
 import yaml
 
+from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.switches import AUTO_RESUME
+
+logger = get_logger(__name__)
 
 _BUILTIN_DEFAULTS: dict[str, dict[str, Any]] = {
     "host": {
@@ -181,6 +185,23 @@ def page_host_in_files(role: str, environ: Mapping[str, str]) -> tuple[Path, str
     return Path(), ""
 
 
+def _without_wrong_times(layer: dict[str, Any], source: object) -> dict[str, Any]:
+    """``layer`` without a time between heartbeats that means nothing; the log names it."""
+    value = layer.get("heartbeat_interval")
+    try:
+        means_something = value is None or 0 < float(value) < math.inf
+    except (TypeError, ValueError):
+        means_something = False
+    if means_something:
+        return layer
+    logger.warning(
+        "heartbeat_interval is no number of seconds above 0 and counts as not set",
+        value=str(value),
+        source=str(source),
+    )
+    return {key: one for key, one in layer.items() if key != "heartbeat_interval"}
+
+
 def _env_overlay(role: str) -> dict[str, Any]:
     """Build a fresh overlay dict from process env per ``_ENV_MAP``."""
     out: dict[str, Any] = {}
@@ -221,9 +242,11 @@ def load_layered_config(
     layered = _deep_merge(_BUILTIN_DEFAULTS[role], {})
 
     for path in _candidate_yaml_paths(role):
-        layered = _deep_merge(layered, _load_yaml_layer(path))
+        layer = _without_wrong_times(_load_yaml_layer(path), path)
+        layered = _deep_merge(layered, layer)
 
-    layered = _deep_merge(layered, _env_overlay(role))
+    overlay = _without_wrong_times(_env_overlay(role), "environment")
+    layered = _deep_merge(layered, overlay)
 
     if cli_overrides:
         layered = _deep_merge(layered, cli_overrides)

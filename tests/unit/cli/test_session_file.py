@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from kohakuterrarium.cli import session_file
+from kohakuterrarium.cli import main, session_file
 from kohakuterrarium.cli.resume.there import resume_there
 from kohakuterrarium.cli.session_file import (
     none_fits,
@@ -211,7 +211,11 @@ def test_a_pearl_that_somebody_gave_is_never_the_session_to_go_on_with(
     for query in ("Quarterly", "Quarterly brief 1", "pearl_a1234567", "pearl_"):
         assert resolve_session(query) is None and none_fits(query), query
     assert resolve_session(None, last=True) is None
-    assert capsys.readouterr().out == ""
+    # Named by its whole path it is found, and says what it is.
+    monkeypatch.setattr("sys.argv", ["kt", "resume", str(files["pearl_a1234567"])])
+    assert main() == 1
+    out, err = capsys.readouterr()
+    assert out == "" and "there is no conversation in it" in err
 
 
 def test_words_said_in_a_session_find_it_when_no_name_does(saved, tmp_path, capsys):

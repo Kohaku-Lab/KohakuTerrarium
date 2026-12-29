@@ -498,6 +498,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "세션을 찾을 수 없습니다: {name}",
         "Die Sitzung ist nicht da: {name}",
     ),
+    "This file holds a Pearl that somebody gave; there is no conversation in it to go on with": (
+        "這個檔案是別人送的珍珠，裡面沒有可以繼續的對話",
+        "这个文件是别人送的珍珠，里面没有可以继续的对话",
+        "このファイルは誰かから贈られたパールです。続けられる会話は入っていません",
+        "이 파일은 누군가 선물한 진주입니다. 이어 갈 대화가 들어 있지 않습니다",
+        "Diese Datei enthält eine Perle, die dir jemand gegeben hat; es gibt darin kein Gespräch zum Fortsetzen",
+    ),
     "This session was divided; open one of the sessions that came of it": (
         "這份紀錄已經分成幾份，請打開分出來的其中一份",
         "这个对话已经分成几个，请打开分出来的其中一个",

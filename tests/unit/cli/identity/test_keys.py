@@ -47,6 +47,20 @@ def test_an_unknown_provider_is_answered_with_the_known_ones(kt, monkeypatch):
         assert "codex" not in said and "grok-subscription" not in said
 
 
+@pytest.mark.parametrize("given", ["", " sk-x", " sk-x --name Work"])
+@pytest.mark.parametrize(
+    ("provider", "way"),
+    [("grok-subscription", "kt setup --source grok-cli"), ("codex", "kt login codex")],
+)
+def test_who_signs_in_elsewhere_is_told_the_way_and_keeps_no_key(
+    kt, monkeypatch, provider, way, given
+):
+    monkeypatch.setattr("getpass.getpass", lambda _text: pytest.fail("asked"))
+    code, said = kt(f"config key set {provider}{given}")
+    assert code == 1 and way in said and "saved" not in said
+    assert get_api_key(provider) == ""
+
+
 def test_several_keys_are_named_ordered_and_deleted_one_by_one(kt, monkeypatch):
     asked = []
     monkeypatch.setattr("builtins.input", lambda text: asked.append(text) or "y")

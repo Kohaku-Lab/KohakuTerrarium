@@ -803,13 +803,6 @@ WORDS = {
         "{name}에는 자체 로그인이 있습니다: 터미널에서 {command}을(를) 실행하세요",
         "{name} hat eine eigene Anmeldung: Führe {command} in einem Terminal aus",
     ),
-    "{name} keeps its own sign-in: KT stores no key for it": (
-        "{name} 自己管理登入：KT 不儲存它的金鑰",
-        "{name} 自己管理登录：KT 不保存它的密钥",
-        "{name} は自分でログインを管理します。KT はキーを保存しません",
-        "{name}은(는) 자체 로그인을 씁니다. KT는 키를 저장하지 않습니다",
-        "{name} hat eine eigene Anmeldung: KT speichert dafür keinen Schlüssel",
-    ),
     "API key for {provider}": (
         "{provider} 的 API 金鑰",
         "{provider} 的 API 密钥",

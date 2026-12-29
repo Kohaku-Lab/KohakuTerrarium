@@ -530,6 +530,8 @@ kt config key set <provider> [value] [--name NAME]
 
 不写 `--name` 时是第一个密钥，会替换原来那个。写了 `--name`，就更换那个名称的密钥；没有这个名称时，加在其他密钥后面。
 
+靠登录使用的供应商（例如 `codex`、`grok-subscription`）不收密钥：命令会说明怎么登录，什么都不保存，以 `1` 退出。
+
 #### `kt config key delete`
 
 清除保存的密钥（供应商条目本身不动）。
@@ -1245,7 +1247,7 @@ kt mcp logout <name> [--agent <path>]
 | `KT_HOST_URL`、`KT_HOST_TOKEN` | `host_url`、`host_token` | `client`：`--host` 和 `--token`。 |
 | `KT_CLIENT_NAME` | `client_name` | `client`：`--name`；`all`：其中那个 worker 的名称。 |
 | `KT_SESSION_DIR` | `session_dir` | `client`：`--session-dir`。 |
-| `KT_HEARTBEAT_INTERVAL` | `heartbeat_interval` | `client`：`--heartbeat-interval`。 |
+| `KT_HEARTBEAT_INTERVAL` | `heartbeat_interval` | `client`：`--heartbeat-interval`。不是大于 0 的数字就当作没设置，并写进日志。 |
 | `KT_LOG_LEVEL` | `log_level` | `client`：`--log-level`。 |
 | `KT_CONFIG_DIR` | `home_dir` | `--home-dir`。 |
 
