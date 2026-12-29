@@ -1023,6 +1023,7 @@ export default {
   "deepLink.install.failed": "无法安装这个包。",
   "desktop.backend.restarting": "正在重启后端…",
   "desktop.backend.failed": "后端已停止。",
+  "desktop.backend.failedMain": "要重启或查看日志，请到主窗口。",
   "settings.desktop.restoreTitle": "重新打开对话窗口",
   "settings.desktop.restoreHint": "退出应用时还开着的对话窗口，下次启动时会恢复。",
   "shell.tab.closeOthers": "关闭其他标签页",

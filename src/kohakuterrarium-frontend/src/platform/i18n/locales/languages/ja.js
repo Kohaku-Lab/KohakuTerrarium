@@ -1459,6 +1459,7 @@ export default {
   "deepLink.install.failed": "パッケージをインストールできませんでした。",
   "desktop.backend.restarting": "バックエンドを再起動しています…",
   "desktop.backend.failed": "バックエンドが停止しました。",
+  "desktop.backend.failedMain": "再起動とログはメインウィンドウにあります。",
   "settings.desktop.restoreTitle": "セッションのウィンドウを開き直す",
   "settings.desktop.restoreHint":
     "終了時に開いていたセッションのウィンドウを、次回の起動時に開き直します。",
