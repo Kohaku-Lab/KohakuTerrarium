@@ -204,11 +204,11 @@ it("keeps what the user changes in the book, and overwrites nobody unseen", asyn
   }
   let lines = [line]
   book.read = vi.fn(async () => ({ pages: [{ id: "portrait", title: "About you", lines }] }))
-  book.change = vi.fn(async (id, { text, was }) => {
+  book.change = vi.fn(async (id, { text, was, due = lines[0].due }) => {
     if (was !== lines[0].text) throw { response: { status: 409, data: { detail: lines[0] } } }
-    return (lines = [{ ...lines[0], text, by: null }])[0]
+    return (lines = [{ ...lines[0], text, due, by: null }])[0]
   })
-  book.add = vi.fn(async ({ text }) => (lines = [{ ...line, id: "l3", text }])[0])
+  book.add = vi.fn(async ({ text, due }) => (lines = [{ ...line, id: "l3", text, due }])[0])
   book.remove = vi.fn(async (id) => void (lines = lines.filter((one) => one.id !== id)))
   book.restore = vi.fn(async () => void (lines = [line, second]))
   gems.get.mockResolvedValue({ ...gemRow(), session_id: "graph_1", creature_id: "c1" })
@@ -240,6 +240,7 @@ it("keeps what the user changes in the book, and overwrites nobody unseen", asyn
   await open()
 
   await part("book-edit").trigger("click")
+  expect(part("book-gone").exists()).toBe(false)
   await wrapper.find("[data-test=gem-book] textarea").setValue("Likes coffee.")
   // Another writes meanwhile, and the page reads it before the user saves.
   lines = [{ ...line, text: "Likes green tea." }, second]
@@ -261,8 +262,12 @@ it("keeps what the user changes in the book, and overwrites nobody unseen", asyn
   await flushPromises()
   expect(shown()).toContain("Likes tea.")
 
-  // What the user writes stays when somebody takes the line out.
+  // What the user writes stays when somebody takes the line out, and so does its day.
+  lines = [{ ...line, due: "01-03" }, second]
+  wrapper.unmount()
+  await open()
   await part("book-edit").trigger("click")
+  expect(part("book-day").element.value).toMatch(/^20\d\d-01-03$/)
   await wrapper.find("[data-test=gem-book] textarea").setValue("Likes cocoa.")
   lines = [second]
   await part("book-remove").trigger("click")
@@ -270,7 +275,7 @@ it("keeps what the user changes in the book, and overwrites nobody unseen", asyn
   expect(part("book-gone").exists()).toBe(true)
   await part("book-save").trigger("click")
   await flushPromises()
-  expect(lines.map((one) => one.text)).toEqual(["Likes cocoa."])
+  expect(lines.map((one) => [one.text, one.due])).toEqual([["Likes cocoa.", "01-03"]])
   expect(shown()).toContain("Likes cocoa.")
 })
 

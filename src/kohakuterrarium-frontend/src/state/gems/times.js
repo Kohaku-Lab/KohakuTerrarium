@@ -32,6 +32,20 @@ export function dueName(due, t, locale, now = new Date()) {
   return dateText(date, other ? { ...inYear, year: "numeric" } : inYear, locale)
 }
 
+const two = (number) => String(number).padStart(2, "0")
+/** The day `due` as a field for dates takes it, `YYYY-MM-DD`: for every year the next one that comes. */
+export function dueDate(due, now = new Date()) {
+  const [day, month, year] = due.split("-").map(Number).reverse()
+  if (year || !due) return due
+  // The 29th of February comes within eight years.
+  for (let next = now.getFullYear(); next <= now.getFullYear() + 8; next += 1) {
+    const date = new Date(next, month - 1, day)
+    if (date.getDate() === day && daysAway(date, now) >= 0)
+      return `${next}-${two(month)}-${two(day)}`
+  }
+  return ""
+}
+
 /** A time that comes: the clock alone today, with the day before it on another one. */
 export function whenNext(seconds, t, locale, now = new Date()) {
   if (daysAway(new Date(seconds * 1000), now) === 0) return clockTime(seconds)

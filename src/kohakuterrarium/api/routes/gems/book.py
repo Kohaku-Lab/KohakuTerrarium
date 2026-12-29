@@ -13,19 +13,23 @@ router = Router()
 
 
 class NewLineBody(BaseModel):
-    """``page`` is an id; without one ``title`` names the page, which is made if needed."""
+    """``page`` is an id; without one ``title`` names the page, which is made if needed.
+    ``due`` is the day the line speaks of: ``2027-01-03``, or ``01-03`` for every year.
+    """
 
     text: str
     page: str = ""
     title: str = ""
+    due: str = ""
 
 
 class LineBody(BaseModel):
     """``was`` is the text the user began with: 409 with the line as it is now when
-    somebody changed it in the meantime."""
+    somebody changed it in the meantime. An empty ``due`` takes its day away."""
 
     text: str | None = None
     page: str | None = None
+    due: str | None = None
     was: str | None = None
 
 
@@ -43,7 +47,8 @@ async def read_book(gems: AccountManagers = Depends(get_gems)) -> dict[str, Any]
 async def add_line(
     body: NewLineBody, gems: AccountManagers = Depends(get_gems)
 ) -> dict[str, Any]:
-    return await gems.ask("add_line", page=body.page or body.title, text=body.text)
+    page = body.page or body.title
+    return await gems.ask("add_line", page=page, text=body.text, due=body.due)
 
 
 @router.patch("/book/lines/{line_id}")

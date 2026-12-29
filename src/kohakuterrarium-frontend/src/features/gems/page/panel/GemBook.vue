@@ -11,7 +11,7 @@
         >{{ page.id === "portrait" ? t("gems.book.portrait") : page.title }}<span class="ml-1.5 kt-text-caption font-normal text-warm-500">{{ page.lines.length }}</span></FoldSummary
       >
       <ul class="m-0 p-0 pb-1 list-none">
-        <BookLine v-for="line in page.lines" :key="line.id" :line="line" :home="home" :write="(...change) => write(page, ...change)" :gone="line === held?.line" @editing="edited($event, page, line)" @remove="remove" @open="$emit('open', $event)" />
+        <BookLine v-for="line in page.lines" :key="line.id" :line="line" :home="home" :write="(...change) => write(page, ...change)" :gone="!isThere(line)" @editing="edited($event, page, line)" @remove="remove" @open="$emit('open', $event)" />
       </ul>
     </details>
   </section>
@@ -52,7 +52,7 @@ const filled = computed(() => {
 })
 // Which pages the user opened or closed; the first one is open by itself.
 const opened = reactive({})
-const write = (page, line, text, was) => act(isThere(line) ? bookAPI.change(line.id, { text, was }) : bookAPI.add({ page: page.id, text }))
+const write = (page, line, { was, ...said }) => act(isThere(line) ? bookAPI.change(line.id, { ...said, was }) : bookAPI.add({ page: page.id, due: line.due, ...said }))
 const removed = ref("")
 async function remove(line) {
   if (await act(bookAPI.remove(line.id))) removed.value = line.id

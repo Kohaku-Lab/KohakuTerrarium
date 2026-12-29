@@ -12,6 +12,7 @@ import AsideRow from "@/features/gems/diary/AsideRow.vue"
 import DiaryRow from "@/features/gems/diary/DiaryRow.vue"
 import QuietRow from "@/features/gems/diary/QuietRow.vue"
 import StreamMark from "@/features/gems/diary/StreamMark.vue"
+import { firstWords } from "@/features/gems/model/steps"
 import { dayHeading, streamOf } from "@/features/gems/model/stream"
 
 const HIDDEN = { hidden: true, heads: [], sign: "hidden" }
@@ -40,11 +41,12 @@ const factsOf = (message) => ({
 })
 
 /**
- * `entries` are those of the diary, oldest first, `fresh` the ids of results not seen before,
+ * `entries` are those of the diary, oldest first, and `loaded` whether they have come, `fresh`
+ * the ids of results not seen before,
  * `End` stands below the newest row, `on` has `open(session)` and `file(path)`. `folds(message)`
  * tells whether the calls of a message are one line of words.
  */
-export function useStream({ entries, fresh, End, on, t, locale }) {
+export function useStream({ entries, loaded, fresh, End, on, t, locale }) {
   const view = shallowRef(null)
   const opened = ref(new Set())
   function toggle(key) {
@@ -79,16 +81,19 @@ export function useStream({ entries, fresh, End, on, t, locale }) {
     const own = item.turn?.rows || []
     const runs = isLast && !item.entry
     const asks = own.some((row) => row.asks)
-    head.of.push(runs, asks, own.length > 1)
     const why = item.entry?.why || own[0]?.why || []
     const more = { onOpen: on.open, onFile: on.file }
     const steps = (open || runs) && own.length > 1
+    // Its hello stays; what it says between its steps at other wakes is folded with them.
+    const says = item.entry && !steps && why.some((one) => one.kind === "first")
+    const hello = says ? firstWords(own.map((row) => row.message)) : ""
+    head.of.push(runs, asks, own.length > 1, hello)
     return [
       [
         {
           ...head,
           on: { ...head.on, ...more },
-          props: { entry: item.entry, at: item.at, why, open: open || runs, steps, asks },
+          props: { entry: item.entry, at: item.at, why, open: open || runs, steps, asks, hello },
         },
       ],
       (row) => row === own[0] || !(steps || row.asks || row.made),
@@ -165,14 +170,43 @@ export function useStream({ entries, fresh, End, on, t, locale }) {
     }
   }
 
-  // It opens at what is new, once both are there.
-  const stop = watch(
+  function showFrom(item) {
+    const [row] = item?.turn?.rows || []
+    if (row) void view.value.show(row.key)
+  }
+  /** The wake that is over at the end, past those that found nothing; undefined for anything else. */
+  const lastWake = computed(() => {
+    const last = items.value.findLast((item) => item.kind !== "quiet")
+    return last?.kind === "wake" && last.entry ? last : undefined
+  })
+  // It opens at the beginning of what is new, or of its last wake while nobody spoke since.
+  const stopOpening = watch(
+    () => !!rows.value.length && loaded.value,
+    (ready) => {
+      if (!ready) return
+      stopOpening()
+      if (!firstFresh.value) showFrom(lastWake.value)
+    },
+    { flush: "post" },
+  )
+  const stopFresh = watch(
     [firstFresh, () => rows.value.length],
     ([item, count]) => {
       if (!item || !count) return
-      stop()
-      const [row] = item.turn?.rows || []
-      if (row) void view.value.show(row.key)
+      stopFresh()
+      showFrom(item)
+    },
+    { flush: "post" },
+  )
+  // Whoever watched a wake stands at its beginning when it is over.
+  let running = null
+  watch(
+    items,
+    (now) => {
+      const last = now.at(-1)
+      const [row] = (last?.kind === "wake" && last.turn?.rows) || []
+      if (row && last.entry && running === row.key && view.value.follows()) showFrom(last)
+      running = row && !last.entry ? row.key : null
     },
     { flush: "post" },
   )

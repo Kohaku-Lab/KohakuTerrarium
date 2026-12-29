@@ -18,14 +18,24 @@ from kohakuterrarium.studio.gems.rhythm.times import (
     zone_of,
 )
 from kohakuterrarium.studio.gems.talk.prompt import RHYTHM
+from kohakuterrarium.studio.gems.talk.last_words import says_more
 from kohakuterrarium.studio.gems.talk.reasons import trouble, why
 from kohakuterrarium.studio.manage.record.work import WorkItem
 
 
 def diary_entry(noted: dict[str, Any]) -> dict[str, Any]:
-    """One entry of the diary, with its reasons and what stopped it told apart."""
+    """One entry of the diary, with its reasons and what stopped it told apart;
+    ``repeats``: its last words say nothing it had not sent the user before them."""
     reasons = [why(reason) for reason in noted["reasons"]]
-    return {**noted, "why": reasons, "trouble": trouble(noted["error"])}
+    sent = [
+        one.get("text") or "" for one in noted.get("did", ()) if one["do"] == "told"
+    ]
+    return {
+        **noted,
+        "why": reasons,
+        "trouble": trouble(noted["error"]),
+        "repeats": bool(sent) and not says_more(noted.get("said", ""), sent),
+    }
 
 
 def row(living: LivingGem) -> dict[str, Any]:

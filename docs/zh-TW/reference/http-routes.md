@@ -295,9 +295,9 @@ tags:
 | `GET /api/gems` |  |  |
 | `POST /api/gems` |  | `{name, creature, model, look, purpose, looks_after, settings, page_zone}` |
 | `GET /api/gems/book` | The pages, that of who the user is first; `by` is null for what the user wrote. |  |
-| `POST /api/gems/book/lines` |  | `{text*, page, title}` |
+| `POST /api/gems/book/lines` |  | `{text*, page, title, due}` |
 | `DELETE /api/gems/book/lines/{line_id}` |  |  |
-| `PATCH /api/gems/book/lines/{line_id}` |  | `{text, page, was}` |
+| `PATCH /api/gems/book/lines/{line_id}` |  | `{text, page, due, was}` |
 | `POST /api/gems/book/lines/{line_id}/restore` | Put a line back that was taken out. |  |
 | `PATCH /api/gems/book/pages/{page_id}` |  | `{title*}` |
 | `GET /api/gems/options` |  |  |

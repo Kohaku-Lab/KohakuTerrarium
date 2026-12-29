@@ -112,8 +112,10 @@ async def book(host: GemHost) -> dict[str, Any]:
 
 
 @hosts.op("add_line")
-async def add_line(host: GemHost, *, page: str, text: str) -> dict[str, Any]:
-    line = await asyncio.to_thread(host.book.add, page, text, now=host.now())
+async def add_line(
+    host: GemHost, *, page: str, text: str, due: str = ""
+) -> dict[str, Any]:
+    line = await asyncio.to_thread(host.book.add, page, text, now=host.now(), due=due)
     return told.line_view(line, _names(host), _live(host))
 
 
@@ -125,11 +127,18 @@ async def change_line(
     text: str | None,
     page: str | None,
     was: str | None,
+    due: str | None = None,
 ) -> dict[str, Any]:
     """``{line}``, or ``{newer}`` when it does not say ``was`` any more."""
     try:
         line = await asyncio.to_thread(
-            host.book.change, line_id, now=host.now(), text=text, page=page, was=was
+            host.book.change,
+            line_id,
+            now=host.now(),
+            text=text,
+            page=page,
+            was=was,
+            due=due,
         )
     except LineChangedError as exc:
         return {"newer": told.line_view(exc.line, _names(host), _live(host))}

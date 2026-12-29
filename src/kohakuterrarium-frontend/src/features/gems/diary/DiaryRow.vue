@@ -6,6 +6,7 @@
       ><span v-if="entry" :class="open ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" class="mt-[0.2em] shrink-0" />
     </button>
     <div v-if="entry" class="mt-1 kt-text-emphasis leading-[1.55] text-warm-800 dark:text-warm-100 break-words">
+      <MarkdownRenderer v-if="hello" class="mb-2" :content="hello" breaks :can-pin="false" data-test="diary-hello" />
       <template v-if="entry.outcome === 'done'">
         <div v-for="one in told" :key="one.result" :data-test="`diary-${one.do}`">
           <span v-if="unopened.has(one.result)" class="float-left mr-1.5 px-1.5 rounded-full kt-text-caption font-medium text-sage-ink bg-sage/15">{{ t("gems.diary.new") }}</span>
@@ -18,7 +19,7 @@
             </button>
           </li>
         </ul>
-        <MarkdownRenderer v-if="entry.said && !steps && (!done.told.length || open)" :class="told.length ? 'mt-1 text-warm-600 dark:text-warm-400' : ''" :content="entry.said" breaks :can-pin="false" />
+        <MarkdownRenderer v-if="entry.said && !steps && (isNews || open)" :class="[told.length && 'mt-2', !isNews && 'text-warm-600 dark:text-warm-400']" :content="entry.said" breaks :can-pin="false" data-test="diary-said" />
       </template>
       <p v-else-if="entry.outcome === 'interrupted'" class="m-0 text-warm-600 dark:text-warm-400">{{ t("gems.diary.stopped") }}</p>
       <p v-else class="m-0">
@@ -66,6 +67,8 @@ const props = defineProps({
   open: { type: Boolean, default: false },
   // Its steps, with its last words, stand below it.
   steps: { type: Boolean, default: false },
+  // What it said before it did anything.
+  hello: { type: String, default: "" },
   // Its questions stand below it as cards.
   asks: { type: Boolean, default: false },
   unopened: { type: Set, default: () => new Set() },
@@ -79,6 +82,8 @@ const NOTHING = { told: [], asked: [], sessions: [], set: [], others: [] }
 const { t } = useI18n()
 const done = computed(() => (props.entry ? deeds(props.entry) : NOTHING))
 const told = computed(() => [...done.value.told, ...(props.asks ? [] : done.value.asked)])
+/** Whether its last words say more than what it told before them. */
+const isNews = computed(() => !props.entry.repeats && !props.hello.startsWith(props.entry.said))
 const files = computed(() => [...new Set(done.value.told.flatMap((one) => one.files || []))])
 const reason = computed(() => props.why.map((one) => whyText(one, t)).join(t("gems.diary.and")))
 const others = computed(() => [...new Set(done.value.others.map(deedText))])
