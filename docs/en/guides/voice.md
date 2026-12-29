@@ -44,6 +44,8 @@ an address such as `http://192.168.1.5:8001` needs the [secure address](use-from
 
 ## The model
 
+**In this browser.** If a package offers a [browser recognizer](ui-extensions.md#browser-dictation), choose it in **Settings → Voice** on the device where you dictate. It is never selected automatically. Use only packages you trust: the extension receives the recording. If it fails or is disabled, KT does not send that recording to the host. Retrying a browser recording uses its original recognizer. If you recorded with a KT server model and then chose browser dictation, switch back to KT before retrying. Browser recognizers are for dictation, not hands-free conversation.
+
 While you have chosen none, the first of these hears that is there: one on this computer, one
 that a package brings, one of a provider you have a key for. Where there is none, the Android
 app opens the speech screen of the phone. The line over the box names it while

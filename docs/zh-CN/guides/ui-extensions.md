@@ -44,6 +44,7 @@ tags:
 | `graph-panel` | 关系图节点详情里的一节 | `package` | 整个主机 |
 | `tray-item` | 桌面应用托盘菜单里的一项 | `package` | 整个主机 |
 | `notification-channel` | 有事需要用户处理时被调用的处理函数 | `package` | 整个主机 |
+| `voice-recognizer` | 在浏览器里运行的语音识别器，在语音设置里提供 | `package` | 整个主机 |
 | `action` | 消息、输入框、标签页、侧栏项目、文件、关系图节点或连线上的按钮或菜单项 | `package` | 整个主机 |
 
 `panel` 只在**当前聚焦的生物加载并启用了那个插件**时显示，否则什么也不渲染。工具和触发器的渲染器对历史的块和正在生成的块都生效。如果两个扩展包给同一个工具提供渲染器，先注册的生效，另一个会记在浏览器控制台里。
@@ -71,7 +72,7 @@ ui:
   api: my_pkg.api:router        # optional raw-route fallback (APIRouter / FastAPI)
   node: my_pkg.node             # optional module whose functions run beside the creatures
   contributes:
-    - kind: settings            # settings | tab | rail | panel | tool-renderer | trigger-renderer | widget | overlay | command | status-item | action | message-renderer | message-decorator | file-view | graph-badge | graph-panel | tray-item | notification-channel
+    - kind: settings            # settings | tab | rail | panel | tool-renderer | trigger-renderer | widget | overlay | command | status-item | action | message-renderer | message-decorator | file-view | graph-badge | graph-panel | tray-item | notification-channel | voice-recognizer
       id: login                 # [a-z0-9][a-z0-9._-]*, unique in the package
       label: "QQ Bot"
       owner: package            # default for settings / tab / rail
@@ -141,9 +142,12 @@ export default defineExtension((kt) => {
 | `kt.registerGraphBadge(id, component, options?)`、`kt.registerGraphPanel(id, component, options?)` | 提供[关系图的徽标或面板](#关系图的徽标与面板) |
 | `kt.registerMessageDecorator(id, component, options?)` | 提供[消息装饰](#消息装饰) |
 | `kt.registerAction(id, handler, options?)` | 提供[动作](#动作)的处理函数；未声明的动作需要 `options.targets` |
+| `kt.registerVoiceRecognizer(id, recognize)` | 提供在浏览器里运行的[语音识别器](#浏览器听写)；id 必须在清单里声明 |
 | `kt.registerOverlay(id, component, options?)`、`kt.showOverlay / hideOverlay / toggleOverlay(id)` | 提供并控制[悬浮窗](#悬浮窗) |
 
 ### SDK 导出（`@kohakuterrarium/ui-sdk` v1）
+
+SDK 1.3 新增了 `kt.registerVoiceRecognizer`；用到它的包必须声明 `ui.sdk: ">=1.3,<2"`。
 
 SDK 1.2 新增了 `kt.signal` 和显式的 `useWorkContext({ target, enabled })` 观察。用到这些 API 的扩展包要声明 `ui.sdk: ">=1.2,<2"`。
 
@@ -525,6 +529,28 @@ kt.registerNotificationChannel("webhook", async (event) => {
 ```
 
 处理函数失败只记一次日志，不影响其他渠道。
+
+### 浏览器听写
+
+在 `ui.contributes` 里加一个 `voice-recognizer`，就能使用现有的麦克风和输入框。每一项是用户在本浏览器的**设置 → 语音**里可选的一个识别器。它的入口按需加载：第一次需要这个识别器时才加载，而不是在某个贡献项渲染时加载。
+
+```yaml
+- kind: voice-recognizer
+  id: dictation
+  label: Browser dictation
+```
+
+在包的入口里注册清单里声明的同一个 id；未声明的 id 不能注册。这里 `transcribe` 是你自己的端上解码器：
+
+```js
+kt.registerVoiceRecognizer("dictation", async ({ samples, language, signal }) => {
+  return await transcribe(samples, { language, signal })
+})
+```
+
+`samples` 是一段刚录完的录音的副本（单声道 16 kHz `Int16Array`）。`language` 是语言提示，可能为空。返回最终文本；`signal` 中止时停止工作；失败就抛错。用户取消或包卸载时 `signal` 会中止；即使识别器不理会 `signal`，尚未完成的调用也会被拒绝。回填和重试由 KT 处理。用 `kt.onDispose` 释放 worker 和模型。识别器只能 inline 运行（`isolation: frame` 会被拒绝），并且只在它包的 UI 已启用并加载时存在。
+
+识别失败时 KT 不会把录音发给服务器的语音接口。扩展本身会收到音频，所以只用信任的包。不要转发到其他服务。
 
 ### iframe 隔离
 
