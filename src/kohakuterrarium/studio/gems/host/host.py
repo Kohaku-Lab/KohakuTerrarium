@@ -15,6 +15,7 @@ from kohakuterrarium.looks import own_looks, pick
 from kohakuterrarium.looks.made import MadeLooks, looks_folder
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.choice import check_model
+from kohakuterrarium.studio.gems.book.store import UserBook
 from kohakuterrarium.studio.gems.host.gem import LivingGem
 from kohakuterrarium.studio.gems.record.folder import (
     GemFolder,
@@ -43,6 +44,8 @@ logger = get_logger(__name__)
 
 ABOUT = ("name", "creature", "model", "look", "purpose", "looks_after")
 NAME_CHARS = 60
+# Addresses beside those of the single Gems.
+NO_IDS = frozenset({"book", "options"})
 # All of them wake when a server starts; each session that loads takes the loop.
 LOAD_AT_ONCE = 2
 
@@ -68,6 +71,7 @@ class GemHost:
         # Where saved Gems are found; a new one goes to the first.
         self._roots = [gems_folder(folder) for folder in reach.session_dirs]
         self._made = MadeLooks([looks_folder(path) for path in reach.session_dirs])
+        self.book = UserBook(self._root)
         self._living: dict[str, LivingGem] = {}
         self._elsewhere: dict[str, Gem] = {}
         self._broken: set[Path] = set()
@@ -126,11 +130,17 @@ class GemHost:
         if not self._has_look(gem.look):
             gem.look = pick([], self._looks())
             folder.save(gem)
-        if gem.id in self._living:
+        if gem.id in self._living or gem.id in NO_IDS:
             gem.id = self._free_id(gem.id)
         try:
             living = LivingGem(
-                self.service, folder, gem, self._reach, self._clock, self._loading
+                self.service,
+                folder,
+                gem,
+                self._reach,
+                self._clock,
+                self._loading,
+                self.book,
             )
         except OSError:
             folder.lock.release()
@@ -151,6 +161,13 @@ class GemHost:
 
     def living(self) -> list[LivingGem]:
         return list(self._living.values())
+
+    @property
+    def user_id(self) -> int | None:
+        return self._reach.user_id
+
+    def now(self) -> float:
+        return self._clock.now()
 
     def everyone(self) -> list[LivingGem]:
         """The same: one is there whenever KT is."""
@@ -322,7 +339,7 @@ class GemHost:
         """A short id for a folder name, from the name where it has Latin letters."""
         base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "gem"
         taken = {path.name.lower() for root in self._roots for path in root.glob("*")}
-        taken |= {gem_id.lower() for gem_id in self._living}
+        taken |= {gem_id.lower() for gem_id in self._living} | NO_IDS
         number, gem_id = 1, base
         while gem_id in taken:
             number += 1

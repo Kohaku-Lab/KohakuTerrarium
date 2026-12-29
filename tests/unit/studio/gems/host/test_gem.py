@@ -17,6 +17,7 @@ from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.session.pearls.read import list_pearls
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.gems.book.told import HEAD
 from kohakuterrarium.studio.gems.host import session as gem_session
 from kohakuterrarium.studio.gems.host.desk import Desk
 from kohakuterrarium.studio.gems.rhythm.plan import GIVEN
@@ -694,7 +695,13 @@ async def test_joined_with_a_session_of_the_user_it_stays_itself(life, ruby):
     assert len(life.members(life.ruby.session.id)) == 2
 
     # Without the Gem it is a session of the user like any other.
+    life.ruby.wake_now()
+    await life.settled()
+    left = life.ruby.session.creature.agent
+    assert HEAD in left.get_system_prompt()
     await life.host.remove("ruby")
+    # A creature of the user from now on, which knows nothing of the book about them.
+    assert HEAD not in left.get_system_prompt()
     assert path in [row["path"] for row in live_sessions().rows()]
     assert len(life.engine.list_creatures()) == 2
 

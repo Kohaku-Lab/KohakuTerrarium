@@ -7,12 +7,15 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
+from kohakuterrarium.builtins.plugins.gems.specs import BOOK_TOOL
 from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.looks.made import MadeLooks, looks_folder
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.stickers import shelf, without_marks
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.gems.book.hand import BookHand
+from kohakuterrarium.studio.gems.book.store import UserBook
 from kohakuterrarium.studio.gems.host.screens import has_browser, has_computer
 from kohakuterrarium.studio.gems.places.asked import answered
 from kohakuterrarium.studio.gems.places.rooms import OwnRooms
@@ -83,6 +86,7 @@ class Desk:
         home: Callable[[], str],
         changed: Callable[[], None],
         saw: Callable[[SessionView, list[str]], None],
+        book: UserBook,
     ) -> None:
         self._service = service
         self._folder = folder
@@ -109,6 +113,7 @@ class Desk:
         self.talked_at = 0.0
         # What it did that is not in the diary yet.
         self.did: list[dict[str, Any]] = []
+        self.book = BookHand(book, gem, now, self._others_ids)
         # The folders in which its user keeps their things.
         self._keeps: list[str] = []
         # The turns it did that in.
@@ -140,6 +145,11 @@ class Desk:
         house = letters.house(as_engine(self._service), "gems")
         names = [one.name for one in house.living()] if house is not None else []
         return sorted(name for name in names if name != self._gem.name)
+
+    def _others_ids(self) -> list[str]:
+        house = letters.house(as_engine(self._service), "gems")
+        living = house.living() if house is not None else []
+        return [one.id for one in living if one.id != self._gem.id]
 
     def acts(self) -> dict[str, str]:
         """What its figure can do: each act by the words it is told with."""
@@ -191,6 +201,8 @@ class Desk:
         self, name: str, args: dict[str, Any], context: ToolContext | None = None
     ) -> Outcome:
         """Carry out one tool call of the Gem; ``context`` is that of its creature."""
+        if name == BOOK_TOOL:
+            return await self.book.call(args)
         gem, model = self._gem, model_of(self.agent)
         caller = Caller("gem", gem.id, gem.name, home=self._home(), model=model)
         here = await self.rooms.send(args, context) if name == "kt_send" else None

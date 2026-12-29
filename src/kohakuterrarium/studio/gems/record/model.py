@@ -62,6 +62,10 @@ class GemState:
     called_into: list[dict[str, Any]] = field(default_factory=list)
     # When the last finished wake began that was told what changed in KT until then.
     looked_at: float | None = None
+    # Up to when it was told what others wrote in the book about the user, and of which
+    # days in it, as ``told.coming`` marks them.
+    book_seen: float | None = None
+    days_told: list[str] = field(default_factory=list)
     # Machines that could not be asked then, and since when nothing is known of them.
     silent: dict[str, float] = field(default_factory=dict)
     # When, on the last day, another manager wrote to it, and when it wrote to that one.

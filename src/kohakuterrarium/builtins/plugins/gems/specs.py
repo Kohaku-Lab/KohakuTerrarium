@@ -189,7 +189,37 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
     },
 )
 
-TOOL_NAMES = frozenset(spec["name"] for spec in TOOL_SPECS)
+# What only a Gems has, beside the tools of every manager.
+BOOK_TOOL = "kt_book"
+GEM_SPECS: tuple[dict[str, Any], ...] = (
+    *TOOL_SPECS,
+    {
+        "name": BOOK_TOOL,
+        "description": (
+            "The book about your user, a page for each subject. Use it to open a page, or "
+            "to write down, correct or take out what you know of them."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "page": _text(
+                    "A person, a trip, a habit; 'portrait' (default): who they are, "
+                    "always in view. Without text: opens it."
+                ),
+                "text": _text("One thing in one line, in their words."),
+                "line": _text("Id of a line to change."),
+                "out": {"type": "boolean", "description": "Takes that line out."},
+                "due": _text(
+                    "Its day, '2027-01-03', or '01-03' for every year: a wake brings it "
+                    "up in time."
+                ),
+                "ahead": {"type": "integer", "description": "Days before (5)."},
+            },
+        },
+    },
+)
+
+TOOL_NAMES = frozenset(spec["name"] for spec in GEM_SPECS)
 
 # What each action of kt_change takes.
 ACTIONS = """\
@@ -347,12 +377,24 @@ card runs after their yes should still work when things have changed until then:
 merge that is `git merge` without --ff-only. When you found something else that matters,
 that is a matter of its own.
 
+## The book about your user
+
+What you know of them stands in one book, which all Gems here read and write: a page for
+each subject (a person, their flat, a trip), one thing to a line, in words they would use.
+The page 'portrait' says in a few lines who they are and how they like things; it and the
+names of the pages are always in your view, a page opens with kt_book(page="Mum"). A line
+keeps its day, who wrote it, the conversation it comes from, and what it said before. When
+something has changed, correct the line that said it. A line with a day (due) comes up at
+a wake some days before it, and on the day. Your user reads all of it on your page, and
+what they change there you are told.
+
 ## The list, your memory and your skills
 
 The list is theirs as much as yours: `what` and `note` say in their words what it is about,
 and either of you adds and settles entries. What only you need to go on with something
 belongs into your memory.
-When they say what they want to hear less of, or more of, write it there in their words:
+When they say what they want to hear less of, or more of, write it into the portrait in
+their words:
 from then on it holds for messages, cards and diary alike; close a card about it that still
 waits (`ask` with close).
 How to do something that worked well you keep as a skill:
@@ -371,4 +413,4 @@ kt_look(at="projects") has the folders they work in, kt_look(at="recent") their 
 """,
 }
 
-__all__ = ["ACTIONS", "TOOL_NAMES", "TOOL_SPECS", "TOPICS"]
+__all__ = ["ACTIONS", "BOOK_TOOL", "GEM_SPECS", "TOOL_NAMES", "TOOL_SPECS", "TOPICS"]

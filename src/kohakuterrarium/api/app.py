@@ -86,6 +86,7 @@ from kohakuterrarium.api.routes.app import at_login as app_at_login_route
 from kohakuterrarium.api.routes.app import secrets as app_secrets_route
 from kohakuterrarium.api.routes.app import shims as app_shims_route
 from kohakuterrarium.api.routes.app import update as app_update_route
+from kohakuterrarium.api.routes.gems import book as gem_book_route
 from kohakuterrarium.api.routes.gems import chat as gem_chat_route
 from kohakuterrarium.api.routes.gems import looks as looks_route
 from kohakuterrarium.api.routes import stickers as stickers_route
@@ -576,6 +577,7 @@ def create_app(
         catalog_commands.router, prefix="/api/configs/commands", tags=["configs"]
     )
 
+    app.include_router(gem_book_route.router, prefix="/api/gems", tags=["gems"])
     app.include_router(gems_route.router, prefix="/api/gems", tags=["gems"])
     app.include_router(gem_chat_route.router, prefix="/api/gems", tags=["gems"])
     app.include_router(looks_route.router, prefix="/api/looks", tags=["gems"])
