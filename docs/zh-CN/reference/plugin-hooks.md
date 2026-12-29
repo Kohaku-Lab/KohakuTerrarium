@@ -66,7 +66,7 @@ hook 抛了异常，或者返回的类型和表里写的不一样，都算失败
 | `await conversation()` | `list[ConversationRecord]`：生物当前分支上发生过的事，从旧到新。对话没保存时为空。 |
 | `creature` | `CreatureInfo`，含 `name`（创建时的名字，改名不会变）、`config_ref`（构建它时用的引用；路径会写成完整路径，文件夹搬过而且告诉过 KT 的话，它也保持不变；没有引用时是配置名）、`project_key`、`working_dir` 和 `called`（现在的名字）。 |
 | `agent_name`、`record_name` | 前者是生物创建时的名字，用来比较或显示；后者是它在这份记录里存数据用的名字，从 `session_store` 读它的数据时用。同一份记录里以前有过同名生物时，两者不同。 |
-| `await memory()` | `list[MemoryNote]`：生物现在有的记忆笔记，包括本对话的、团队的和长期保留的，每条有 `name`、`text`、`where`、`changed` 和 `whole`。`whole` 为 `False` 表示在对话开始时和压缩之后，生物只拿到这条笔记的名字或开头。KT 自己放在它面前的东西（比如 Gems 的清单和关于你的册子），`where` 是 `elsewhere`。 |
+| `await memory()` | `list[MemoryNote]`：生物现在有的记忆笔记，包括本对话的、团队的和长期保留的，每条有 `name`、`text`、`where`、`changed` 和 `whole`。`whole` 为 `False` 表示在对话开始时和压缩之后，生物只拿到这条笔记的名字或开头。KT 另外放在它面前、不算记忆的东西（比如 Gems 的清单和记得你的那本册子），`where` 是 `elsewhere`。 |
 | `await sessions(ids)` | `dict[str, SessionInfo]`：插件记下 id 的那些对话后来怎样了，每个 id 一项。见[下文](#插件记着的对话)。 |
 | `await drives()` | `list[DriveInfo]`：生物在做的目标和其他 Drive，从旧到新，结束了的也在内。每个有 `drive_id`、`kind`（目标是 `goal`）、`title`、`status`、`objective`（目标要求做到什么）、`stopped`（处于 active 或 blocked 却没有下一轮的原因，否则为空）、`created` 和 `changed`。 |
 | `data_dir()` | 给插件放文件的文件夹，比对话活得久：`<account data>/plugins/<plugin name>`，不存在就创建。没开账号时在配置目录里。提供界面的一方（UI owner）在 `context.data_dir` 能拿到同一个文件夹。 |
@@ -285,7 +285,7 @@ class Diary(BasePlugin):
 |---|---|---|
 | `on_agent_start` | `async on_agent_start() -> None` | `agent.start()` 完成。 |
 | `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` 已经结束了正在跑的那一轮（它的 `on_turn_end` 先发生）和后台子代理。接着是 `on_unload`。 |
-| `on_event` | `async on_event(event: TriggerEvent) -> None` | 任何事件注入控制器。 没有人说新的话时，比如 Gems 自己到点醒来，`event.context["routine"]` 为真。 |
+| `on_event` | `async on_event(event: TriggerEvent) -> None` | 任何事件注入控制器。没有人说新的话时，比如 Gems 自己到点醒来，`event.context["routine"]` 为真。 |
 | `on_turn_end` | `async on_turn_end(event: TriggerEvent, interrupted: bool) -> None` | `event` 开启的那一轮结束了，`processing_end` 还没发出。用户中途打断时 `interrupted` 为 true。 |
 | `on_interrupt` | `async on_interrupt() -> None` | 用户打断 Agent。 |
 | `on_session_attach` | `async on_session_attach() -> None` | 事件循环运行中接上了 session store（引擎可能在 `start()` 之后才接）。 |

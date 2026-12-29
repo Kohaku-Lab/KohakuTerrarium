@@ -295,7 +295,7 @@ kt gems connect Ruby --app qq
 | `computer` | 无 | 它在哪里操作电脑，比如 `windows.background`。没设：你给所有生物打开了哪里，它就用哪里。 |
 | `worker` | 一只通用生物 | 它开对话时没指定生物，就用这只。 |
 | `app_notices` | `on` | `off`：结果不在任何应用里弹通知，只发到聊天软件。 |
-| `remembers` | `off` | `on`：让模型把发生过的事再看一遍，记下来，用得上时会想起来，换哪个项目都一样。这是 kt-biome 的插件 `agentic_memory`，KT 会为它安装。有新的事才会另外用 token，KT 知道同一个服务有小模型时就用它。再关掉时，写下的会留着。 |
+| `remembers` | `off` | `on`：让模型把发生过的事再看一遍，记下来，用得上时会想起来，换哪个项目都一样。这是 kt-biome 的插件 `agentic_memory`，KT 会为它安装。有新的事才会另外用 token；同一个服务有 KT 认得的小模型时，就用那个。再关掉时，写下的会留着。 |
 | `stickers` | `on` | KT 里有[贴纸](stickers.md)时，它可以在回答末尾配一张。`off`：从不。 |
 | `quiet_from`、`quiet_to` | `22:00`、`08:00` | 这段时间内结果不响通知。两个值相同表示没有安静时间。 |
 | `unanswered_minutes` | 30 | 问题没人回答多久后关闭；0 表示一直开着。 |
