@@ -19,7 +19,7 @@ files you read and change as always, with your own tools.
 """
 
 
-# What an agent on another computer than KT's does with an address that leads nowhere there.
+# What an agent on another computer than KT's writes in place of an address.
 _OPEN_THERE = """
 If you run on another computer than KT, write {there} in place of {at}.
 """
@@ -32,10 +32,11 @@ write that in place of {at}.
 def invitation_text(
     code: str, address: str, only_here: bool = False, there: str | None = None
 ) -> str:
-    """``address`` is where the agent reaches the server; with ``only_here`` one on another
-    computer does not, but at ``there``, if that is known."""
+    """``address`` is where the agent reaches the server, ``there`` a better one for an
+    agent on another computer; with ``only_here`` that one does not reach ``address``.
+    """
     at = address.rstrip("/")
     elsewhere = ""
-    if only_here:
+    if there or only_here:
         elsewhere = (_OPEN_THERE if there else _ASK).format(at=at, there=there)
     return _TEXT.format(code=code, at=at, elsewhere=elsewhere)

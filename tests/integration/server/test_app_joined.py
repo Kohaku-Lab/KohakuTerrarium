@@ -150,7 +150,7 @@ class _SlowStart:
 
 
 async def _hears(url, headers):
-    """Whether a WebSocket of the app opens."""
+    """True when a WebSocket of the app opens, else the status it is refused with."""
     try:
         async with websockets.connect(
             f"{url.replace('http', 'ws')}/ws/runtime/graph",
@@ -158,8 +158,8 @@ async def _hears(url, headers):
             proxy=None,
         ):
             return True
-    except websockets.InvalidStatus:
-        return False
+    except websockets.InvalidStatus as refused:
+        return refused.response.status_code
 
 
 async def _shown_in_ktui():
@@ -231,8 +231,9 @@ class TestAppJoinedIntegration:
             answer = app.http.get("/api/auth/capabilities", headers=elsewhere)
             assert answer.status_code in (401, 403)
             here = f"http://127.0.0.1:{port}"
-            assert asyncio.run(_hears(here, {"X-KT-Program-Pass": given}))
-            assert not asyncio.run(_hears(here, {}))
+            assert asyncio.run(_hears(here, {"X-KT-Program-Pass": given})) is True
+            # By this number the extension knows that it has to join again.
+            assert asyncio.run(_hears(here, {})) == 403
             # What it starts there is the app's: another KT is told who has the session.
             started = app.http.post(
                 "/api/sessions/active/agents",

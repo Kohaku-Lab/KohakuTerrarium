@@ -30,6 +30,8 @@ from kohakuterrarium.utils.limits import current_limits
 from tests.helpers.network.one_loop_client import one_loop_client
 
 LOCAL = "http://127.0.0.1:8001"
+LAN = "http://192.168.1.5:8001"
+OPEN = "https://kt.example.com"
 
 
 def _config(name, folder):
@@ -90,34 +92,40 @@ def call(client, key, verb, **body):
 
 class TestInvitation:
     @pytest.mark.parametrize(
-        "at, open_at, said",
+        "at, open_at, named",
         [
+            (LOCAL, None, "ask me for the address"),
             (
                 LOCAL,
-                None,
-                f"ask me for the address at which you reach it, and\nwrite that in place of {LOCAL}.",
+                "http://192.168.1.5:8010",
+                "write http://192.168.1.5:8010 in place",
             ),
-            (
-                LOCAL,
-                "https://kt.example.com",
-                f"write https://kt.example.com in place of {LOCAL}.",
-            ),
-            ("https://my-pc.example.ts.net", "https://kt.example.com", None),
+            # One with encryption goes before one without.
+            (LAN, OPEN, f"write {OPEN} in place of {LAN}."),
+            (LAN, "http://192.168.1.5:8010", None),
+            ("https://my-pc.example.ts.net", OPEN, None),
         ],
     )
     def test_the_text_says_what_an_agent_on_another_computer_does(
-        self, server, monkeypatch, at, open_at, said
+        self, server, monkeypatch, at, open_at, named
     ):
         client, _engine, _run, session = server
         monkeypatch.setattr(RemoteAccess, "open_at", open_at)
         manager = client.post("/api/symbionts/invitations", json={"at": at}).json()
         for made in (invite(client, session("ada"), at=at), manager):
             text = made["text"]
-            assert f"--at {at}\n" in text and (said is None) == (
-                "another computer than KT" not in text
-            )
-            assert said is None or said in text
-            assert made["there"] == (open_at if said else None)
+            assert f"--at {at}\n" in text
+            assert ("another computer than KT" in text) == (named is not None)
+            assert named is None or named in text
+            assert made["there"] == (open_at if named else None)
+
+    def test_an_address_the_user_named_for_the_agent_stands_alone(
+        self, server, monkeypatch
+    ):
+        client, _engine, _run, session = server
+        monkeypatch.setattr(RemoteAccess, "open_at", OPEN)
+        made = invite(client, session("ada"), at=LAN, chosen=True)
+        assert OPEN not in made["text"] and made["there"] is None
 
     def test_the_session_lists_codes_then_guests(self, server):
         client, _engine, _run, session = server

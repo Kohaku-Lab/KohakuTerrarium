@@ -26,11 +26,13 @@ _NOT_RUNNING = {"code": "not_running", "message": "This session is not running."
 class InvitationPayload(BaseModel):
     """What the invited agent is in the session, and where it reaches this server.
 
-    Without ``at`` it is the address the request came to.
+    Without ``at`` it is the address the request came to. ``chosen`` says that the user
+    named ``at`` for this agent, so that no other address is offered.
     """
 
     privileged: bool = False
     at: str = ""
+    chosen: bool = False
 
 
 def _links_of(
@@ -73,7 +75,7 @@ async def invite_guest(
     )
     return {
         "code": code,
-        **for_the_agent(request, code, payload.at),
+        **for_the_agent(request, code, payload.at, payload.chosen),
         "guest_id": link.guest_id,
         "privileged": link.privileged,
         "expires_at": link.expires_at,

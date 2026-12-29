@@ -9,15 +9,21 @@ from kohakuterrarium.link.lines import invitation_text
 from kohakuterrarium.utils.network.host_api import is_loopback
 
 
-def for_the_agent(request: Request, code: str, at: str | None) -> dict[str, Any]:
+def for_the_agent(
+    request: Request, code: str, at: str | None, chosen: bool = False
+) -> dict[str, Any]:
     """The ``text`` with ``code``; ``at`` is the address the user reaches KT at.
 
     ``there`` is the open address of KT for an agent on another computer, where ``at``
-    works on this one only.
+    works on this one only, or has no encryption while the open one has. With ``chosen``
+    the user named ``at`` for that agent.
     """
     address = at or str(request.base_url)
     only_here = is_loopback(urlsplit(address).hostname or "")
-    there = request.app.state.remote_access.open_at if only_here else None
+    there = request.app.state.remote_access.open_at
+    if there and not only_here:
+        safer = there.startswith("https:") and address.startswith("http:")
+        there = there if safer and not chosen else None
     text = invitation_text(code, address, only_here, there)
     return {"text": text, "there": there}
 
