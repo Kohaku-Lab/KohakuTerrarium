@@ -66,16 +66,25 @@ export function desktopPetSupported() {
   )
 }
 
+/** Whether this shell can draw `overlay` in a window of its own on this desktop. */
+export function windowPossible(overlay) {
+  const can = capabilities.value
+  const { desktopPet, clickThrough, windowReady, contentPlacement } = overlay?.options || {}
+  return (
+    wantsWindow(overlay) &&
+    overlayWindowsSupported() &&
+    (!desktopPet || desktopPetSupported()) &&
+    (!clickThrough || can?.overlayPointer === true) &&
+    (!windowReady || can?.overlayPresentation >= 1) &&
+    (!contentPlacement || Boolean(can?.overlayResize && can.overlayPlacementNative))
+  )
+}
+
 function desired(overlay) {
   const allowed = overlay?.options.desktopPet
-    ? windowPreference(overlay.key) !== false && desktopPetSupported()
+    ? windowPreference(overlay.key) !== false
     : overlay?.options.firstParty === true || isWindowAllowed(overlay.key)
-  const supported =
-    (!overlay?.options.clickThrough || capabilities.value?.overlayPointer === true) &&
-    (!overlay?.options.windowReady || capabilities.value?.overlayPresentation >= 1) &&
-    (!overlay?.options.contentPlacement ||
-      (capabilities.value?.overlayResize && capabilities.value?.overlayPlacementNative))
-  return wantsWindow(overlay) && allowed && supported && overlayWindowsSupported()
+  return allowed && windowPossible(overlay)
 }
 
 export function windowActive(key) {
