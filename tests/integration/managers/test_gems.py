@@ -44,7 +44,7 @@ from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.gems import view
 from kohakuterrarium.studio.gems.host import session as gem_session
 from kohakuterrarium.studio.gems.host.gem import BUSY_LOOK_S
-from kohakuterrarium.studio.gems.ops import month, used
+from kohakuterrarium.studio.gems.ops import change, month, used
 from kohakuterrarium.studio.gems.record.names import names_now
 from kohakuterrarium.studio.gems.talk.reasons import TALKED
 from kohakuterrarium.studio.gems.view import diary_entry
@@ -88,6 +88,7 @@ pytestmark = pytest.mark.timeout(180)
 
 # One whose price KT knows, and one that a subscription pays.
 PRICED, SUBSCRIBED = "openai/gpt-6.2-sol", "codex/gpt-6-sol"
+DEEP = f"{PRICED}@reasoning=xhigh"
 
 
 class _JustOpening:
@@ -218,7 +219,7 @@ class TestGemsIntegration:
         # one too; the wakes go on.
         manager = ruby.session.creature.agent.compact_manager
         assert (manager.config.starts_at, manager._compact_count) == (200_000, 0)
-        life.host.change("ruby", {"settings": {"compact_at": 900}})
+        await life.host.change("ruby", {"settings": {"compact_at": 900}})
         await life.pass_time(DAY)
         await manager.wait_for_current()
         assert manager._compact_count == 1
@@ -229,7 +230,7 @@ class TestGemsIntegration:
         store.close(update_status=False)
         sizes = [e["context_limit"] for e in told if "context_limit" in e]
         assert sizes[-2:] == [200_000, 900]
-        life.host.change("ruby", {"settings": {"compact_at": 0}})
+        await life.host.change("ruby", {"settings": {"compact_at": 0}})
         await life.pass_time(6 * DAY)
         assert manager.config.starts_at == manager.config.window_share
         assert life.wakes()[-1]["outcome"] == "done"
@@ -342,6 +343,7 @@ class TestGemsIntegration:
         await self._asked_about_it(life, minds)
         await self._two_gems(life, minds)
         await self._no_default_model(life, minds, monkeypatch)
+        await self._gets_another_model(life, minds)
         await self._follows_its_files(life, minds, monkeypatch)
         await self._gets_another_name(life)
         await self._asked_about_kt(life, minds)
@@ -792,6 +794,76 @@ class TestGemsIntegration:
         assert own["tokens"] > ruby.tokens
         save_prefs({"kt-locale": None})
 
+    async def _gets_another_model(self, life: Life, minds: Minds) -> None:
+        """The model on its card is the one it runs on, wherever it was chosen."""
+
+        def agent() -> Any:
+            return life.ruby.session.creature.agent
+
+        async def saves(model: str) -> str:
+            return (await change(life.host, gem_id="ruby", values={"model": model}))[
+                "model"
+            ]
+
+        def runs_on() -> tuple[str, str]:
+            return view.row(life.ruby)["model"], agent().llm_identifier()
+
+        async def restarts() -> None:
+            await life.end()
+            await life.begin()
+            await life.settled()
+
+        # Chosen in its session: the card has it, and so has the next start.
+        agent().switch_model(DEEP)
+        assert runs_on() == (DEEP, DEEP)
+        await restarts()
+        assert runs_on() == (DEEP, DEEP)
+
+        # Saved in its settings: the running turn goes on, the next one has it.
+        during: list[str] = []
+
+        async def save_meanwhile() -> None:
+            if not during:
+                during.append("")
+                assert await saves(PRICED) == PRICED
+                during.append(agent().llm_identifier())
+
+        minds.after_piece = save_meanwhile
+        await agent().inject_input("go on", source="chat")
+        await life.settled()
+        minds.after_piece = None
+        assert during == ["", DEEP]
+        assert runs_on() == (PRICED, PRICED)
+        await restarts()
+        assert runs_on() == (PRICED, PRICED)
+
+        # Between turns at once; what cannot be used is refused and changes nothing.
+        assert await saves(DEEP) == DEEP == agent().llm_identifier()
+        for wrong in ("openai/no-such-model", "nobody/x"):
+            with pytest.raises(ValueError, match=wrong):
+                await change(
+                    life.host, gem_id="ruby", values={"model": wrong, "purpose": "x"}
+                )
+        assert runs_on() == (DEEP, DEEP) and life.ruby.gem.purpose != "x"
+
+        # Back to the default model, which then is no choice of its own.
+        assert await saves("") == "" and agent().llm_identifier() != DEEP
+        await restarts()
+        assert view.row(life.ruby)["model"] == ""
+        assert agent().llm_identifier() != DEEP
+
+        # A file of KT 3.0.0, whose saved model had never reached the session.
+        folder = life.ruby.folder.path
+        await life.end()
+        file = folder / "gem.json"
+        saved = json.loads(file.read_text("utf-8"))
+        del saved["state"]["model_waits"]
+        file.write_text(json.dumps(saved | {"model": DEEP}), "utf-8")
+        await life.begin()
+        await life.settled()
+        assert runs_on() == (DEEP, DEEP)
+        assert await saves(PRICED) == PRICED
+
     async def _no_default_model(self, life: Life, minds: Minds, monkeypatch) -> None:
         """What it starts works with its own model where KT has none by default."""
 
@@ -888,7 +960,7 @@ class TestGemsIntegration:
         """Its session and its creature are called like it, and so is who started others."""
         folder, ruby = life.folder / "sessions", life.ruby
         for name in ("Carnelian", "Ruby"):
-            life.host.change("ruby", {"name": name})
+            await life.host.change("ruby", {"name": name})
             session_id = ruby.session.id
             await until(
                 lambda: lifecycle.get_session(life.service, session_id).name == name
@@ -1038,7 +1110,7 @@ class TestGemsIntegration:
         chat.write("dm", "ann", "late one", at=clock.now())
         slots = {"rhythm": "patrol", "slots": ["07:15", "19:45"], "quiet_to": "06:30"}
         # The first KT with Gems had no setting for the length of its conversation.
-        life.host.change("ruby", {"settings": {**slots, "compact_at": 200_000}})
+        await life.host.change("ruby", {"settings": {**slots, "compact_at": 200_000}})
         settings, places = life.ruby.gem.settings, places_set()
         await life.end()
         as_first_written(folder)

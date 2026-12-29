@@ -22,6 +22,7 @@ from kohakuterrarium.core.agent.notes.limits import check_lost_limits
 from kohakuterrarium.core.config.settings import (
     KEY_CHOICE_STATE_KEY,
     MODEL_SELECTION_STATE_KEY,
+    STARTED_WITH_STATE_KEY,
     keep_setting,
 )
 from kohakuterrarium.errors import ProviderMissingError
@@ -73,6 +74,15 @@ def persist_model_selection(agent: Any, selector: str) -> None:
         keep_setting(store, key, str(selector))
     except Exception:  # pragma: no cover - persistence must never break a switch
         logger.warning("model selection persist skipped", exc_info=True)
+
+
+def forget_model_selection(agent: Any) -> None:
+    """Have a resume build the agent with the model of its config, or the default one."""
+    store = _store_of(agent)
+    if store is None:
+        return
+    for suffix in (MODEL_SELECTION_STATE_KEY, STARTED_WITH_STATE_KEY):
+        keep_setting(store, _state_key(agent, suffix), "")
 
 
 def persist_key_choice(agent: Any, choice: dict[str, str]) -> None:

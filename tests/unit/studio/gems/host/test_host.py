@@ -35,7 +35,7 @@ async def test_a_wrong_description_makes_nothing(life, ruby, tmp_path):
     with pytest.raises(ConflictError):
         await life.host.create({"name": "ruby"})
     with pytest.raises(InvalidRequestError):
-        life.host.change("ruby", {"purpose": "new", "settings": {"slots": ["x"]}})
+        await life.host.change("ruby", {"purpose": "new", "settings": {"slots": ["x"]}})
     assert ruby.gem.purpose == ""
     assert life.host.living() == [ruby]
     assert [p.name for p in ruby.folder.path.parent.iterdir()] == ["ruby"]
@@ -69,7 +69,7 @@ async def test_a_result_rings_only_where_the_user_wants_it(life, ruby):
     now = ruby.now()
     due = {"id": "r1", "at": now, "ring_at": now, "text": "done"}
     assert view.row(ruby)["ringing"] == [due]
-    life.host.change("ruby", {"settings": {"app_notices": False}})
+    await life.host.change("ruby", {"settings": {"app_notices": False}})
     assert view.row(ruby)["ringing"] == []
     assert view.row(ruby)["unopened_results"] == 1
 
@@ -111,7 +111,7 @@ async def test_two_at_once_with_one_name(life):
 
 
 async def test_a_change_holds_at_once_and_is_stored(life, ruby):
-    life.host.change("Ruby", {"name": "Rubin", "settings": {"slots": ["12:00"]}})
+    await life.host.change("Ruby", {"name": "Rubin", "settings": {"slots": ["12:00"]}})
     assert ruby.next().at == MONDAY + 12 * HOUR
     assert ruby.folder.load().name == "Rubin"
     await life.pass_time(2 * 3600)
@@ -130,7 +130,7 @@ async def test_one_process_at_a_time_lets_it_live(life, ruby):
     with pytest.raises(ConflictError):
         await second.create({"name": "ruby"})
     # What is said of Ruby, now Opal, never reaches another one that is called Ruby.
-    life.host.change("ruby", {"name": "Opal"})
+    await life.host.change("ruby", {"name": "Opal"})
     other = await second.create({"name": "Ruby"})
     await life.settled()
     for name in ("ruby", "opal"):
@@ -201,7 +201,7 @@ async def test_a_gem_from_before_the_accounts_lives_beside_one_of_the_same_name(
     await host.start()
     places = {gem.gem.id: gem.folder.path for gem in host.living()}
     assert places == {"ruby": made.folder.path, "ruby-2": ruby.folder.path}
-    host.change("ruby-2", {"name": "Rubin"})
+    await host.change("ruby-2", {"name": "Rubin"})
     await host.tend()
     assert len(host.living()) == 2
     await host.stop()

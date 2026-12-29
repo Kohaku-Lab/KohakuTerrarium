@@ -124,6 +124,7 @@ class LivingGem:
             clock,
             loading,
             self._wakes_at,
+            self.save,
         )
         self.places = self.desk.places = GemPlaces(self, clock, reach)
 
@@ -152,6 +153,7 @@ class LivingGem:
         self.watcher.stop()
         if self.gem.state.open_wake is None:
             self._note_talk(await self._cost_of_talk())
+        self.session.model.note()
         self.save()
 
     async def _live(self) -> None:

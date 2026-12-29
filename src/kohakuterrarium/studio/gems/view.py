@@ -36,6 +36,7 @@ def row(living: LivingGem) -> dict[str, Any]:
     unopened = [r for r in living.folder.results if not r["opened"]]
     return {
         **_who(gem),
+        "model": living.session.model.chosen,
         "state": living.state(),
         "session_id": living.session.id,
         "creature_id": state.creature_id,

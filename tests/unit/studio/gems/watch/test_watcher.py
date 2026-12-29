@@ -51,7 +51,7 @@ async def test_without_a_pause_no_end_is_missed(life, ruby):
     creature = await life.creature("helper", "Mine")
     path = str(life.engine._session_stores[creature.graph_id].path)
     ruby.watcher.follow(path, always=True)
-    life.host.change("ruby", {"settings": {"collect_seconds": 0}})
+    await life.host.change("ruby", {"settings": {"collect_seconds": 0}})
     await life.settled()
     start = life.clock.now() + 1
     await creature.agent.run("hello")

@@ -147,14 +147,23 @@ class ExternalModelMixin:
         )
         handle = ExternalModelHandle(profile, created_name(self))
         self._pending_model = (profile, *previous)
-        self._bind_handle(handle, profile_name)
-        persist_model_selection(self, profile_to_identifier(picked))
+        chosen = profile_to_identifier(picked)
+        self._bind_handle(handle, chosen)
+        persist_model_selection(self, chosen)
         logger.info(
             "External creature model switched",
             agent_name=self.config.name,
             identifier=identifier,
         )
         return identifier
+
+    def use_own_model(self, named: str = "") -> str:
+        """Only a model of its program can take the place of the one it has."""
+        if not named:
+            raise ExternalCreatureUnsupportedError(
+                f"A program runs {self.config.name!r}; choose one of its models"
+            )
+        return self.switch_model(named)
 
     def _bind_handle(self, handle: ExternalModelHandle, selector: str | None) -> None:
         self.llm = handle

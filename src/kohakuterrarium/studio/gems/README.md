@@ -11,7 +11,7 @@ gems/
 │                month uses: the guess, and from what it used)
 ├── talk/        prompt (the system prompt section), wake_text (what a wake reads)
 ├── host/        host (all Gems of one engine), gem (one life: the loop and its wakes),
-│                session, turn, desk (its tools' other side)
+│                session, choice (its model), turn, desk (its tools' other side)
 ├── places/      the chat apps a Gems is reached through: reads its session for the door
 │                of studio/chat, hears for it; asked.py knows who waits in a group,
 │                rooms.py writes to the channels and creatures of its own session
@@ -68,6 +68,10 @@ gems/
   conversation in its cache any more, and the tool results of earlier wakes are most of it.
   Results of `NOTES` stay whole, what was shortened stays as it is, and the wake says so.
   Of the texts of earlier wakes `wake_text.shorter` leaves out the list and what ran then.
+- The loaded session has the choice of the model (`Agent.chosen_model`), wherever it was
+  made; the card reads it there (`host/choice.py`). `Gem.model` is what a new session starts
+  with. A model saved while a turn runs or the session is not loaded waits
+  (`GemState.model_waits`) for the end of the turn (`GemsPlugin.on_turn_end`) or the load.
 - `host/session.py` makes the creature of the saved session anew from its present files
   (`take_files` of `studio/node/sessions/changing/remaking.py`) whenever it loads the session, and has it loaded
   again for that after an hour's pause (`follow_files`). `GemState.files_seen` is the state of the files

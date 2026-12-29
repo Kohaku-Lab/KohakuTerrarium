@@ -477,7 +477,7 @@ async def test_an_unknown_creature_is_said_and_can_be_corrected(life):
     gem = await life.host.create({"name": "Opal", "creature": "nobody"})
     await life.settled()
     assert "no creature or team 'nobody'" in gem.gem.state.error
-    life.host.change("opal", {"creature": str(life.folder / "jewel")})
+    await life.host.change("opal", {"creature": str(life.folder / "jewel")})
     gem.wake_now()
     await life.settled()
     assert gem.gem.state.error == "" and gem.session.id
