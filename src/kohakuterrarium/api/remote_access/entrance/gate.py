@@ -71,6 +71,8 @@ class EntranceGate:
         self.address: Address | None = None
         # Unset while the address is open for agents only: a device is then a stranger.
         self.for_devices = True
+        # Unset while it is open for machines of the laboratory only.
+        self.for_hands = True
         # Set while the address closes: nobody gets in any more, paired or not.
         self.closing = False
 
@@ -81,7 +83,8 @@ class EntranceGate:
             await Response(status_code=503)(scope, receive, send)
             return
         headers = Headers(scope=scope)
-        if scope["path"].startswith(DOOR) and self.is_for_here(headers):
+        for_hands = self.for_hands and scope["path"].startswith(DOOR)
+        if for_hands and self.is_for_here(headers):
             # A machine that lends its hands: the code in the path is what lets it in.
             await self._app(scope, receive, send)
             return
@@ -161,6 +164,7 @@ class EntranceGate:
             scope["type"] == "http"
             and scope["method"] == "GET"
             and "text/html" in headers.get("accept", "")
+            and self.for_hands
             and self.is_for_here(headers)
         )
         if wants_page:

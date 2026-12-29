@@ -84,6 +84,11 @@ def _remote(overview: dict[str, Any]) -> dict[str, Any]:
         "address": overview["address"],
         "devices": [one["page"] or one["name"] for one in overview["devices"]],
         "public": overview["public"]["allowed"],
+        "machines": {
+            "state": overview["machines"]["state"],
+            "address": overview["machines"]["address"],
+            "names": [one["name"] for one in overview["machines"]["machines"]],
+        },
         "agents": {
             "state": agents["state"],
             "way": agents["way"],

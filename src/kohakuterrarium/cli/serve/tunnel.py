@@ -22,6 +22,7 @@ from kohakuterrarium.utils.config_dir import config_dir, with_home
 from kohakuterrarium.utils.network.remote_control_key import sign_request
 
 _BASE = "/api/remote-access"
+CLOSE = "kt serve tunnel close"
 _POLL_SECONDS = 1.0
 # columns of a longer explanation
 LINE = 78
@@ -77,10 +78,16 @@ class _Refused(Exception):
 
 
 class _Server:
-    """The running server's switch, reached with the config folder's key."""
+    """The running server's switch, reached with the config folder's key.
 
-    def __init__(self, url: str) -> None:
+    With ``machines`` it is the one for other computers that run creatures, and what the
+    server says of that side takes the place of what it says of devices.
+    """
+
+    def __init__(self, url: str, machines: bool = False) -> None:
         self.url = url
+        self.machines = machines
+        self.side = "/machines" if machines else ""
         self._client = httpx.Client(base_url=url, timeout=15, trust_env=False)
 
     def ask(self, method: str, path: str = "", body: dict | None = None) -> dict:
@@ -92,7 +99,7 @@ class _Server:
         except ValueError:
             data = {}
         if answer.is_success and isinstance(data, dict) and "ways" in data:
-            return data
+            return {**data, **data["machines"]} if self.machines else data
         if answer.status_code == 401:
             other = "the server uses another config folder; name it: --home-dir"
             raise _Refused(say(other))
@@ -102,13 +109,15 @@ class _Server:
         raise _Refused(_reason(error) or fallback)
 
 
-def _find_server(url: str | None) -> tuple[_Server, dict[str, Any]] | None:
+def _find_server(
+    url: str | None, machines: bool
+) -> tuple[_Server, dict[str, Any]] | None:
     """The first server that accepts this config folder's key, and its status."""
     urls = [url] if url else []
     urls += [f"http://127.0.0.1:{port}" for port in announced_ports()]
     refusal: _Refused | None = None
     for candidate in dict.fromkeys(urls):
-        server = _Server(candidate)
+        server = _Server(candidate, machines)
         try:
             return server, server.ask("GET")
         except httpx.HTTPError:
@@ -123,7 +132,8 @@ def _find_server(url: str | None) -> tuple[_Server, dict[str, Any]] | None:
 def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
     """Run one ``kt serve tunnel`` action against the running server at ``url``."""
     try:
-        found = _find_server(url)
+        opens = args.tunnel_action in ("open", "close")
+        found = _find_server(url, args.machines and opens)
         if found is None:
             stopped = "KT is not running. Start it: {command}"
             print(say(stopped, command=with_home("kt serve start")))
@@ -133,8 +143,10 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
             case "status":
                 _print_status(status)
             case "close":
-                server.ask("POST", "/close")
-                print(say("Closed. No other device can reach this computer's KT now."))
+                server.ask("POST", f"{server.side}/close")
+                devices = "Closed. No other device can reach this computer's KT now."
+                afar = "Closed. Computers in other networks are away until it opens."
+                print(say(afar if server.machines else devices))
             case "forget":
                 way = _way_id(args.forgotten_way)
                 server.ask("DELETE", f"/ways/{way}/setup")
@@ -156,10 +168,15 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
                 )
                 print(say(refused))
             case "remove":
-                server.ask("DELETE", f"/devices/{args.device}")
+                paired = [one["id"] for one in status["machines"]["machines"]]
+                kind = "machines" if args.device in paired else "devices"
+                server.ask("DELETE", f"/{kind}/{args.device}")
                 print(say("Removed. That device has to pair again."))
             case _:
-                return _open_and_pair(server, status, _way_id(args.way))
+                way = _way_id(args.way)
+                if server.machines and way == "home":
+                    way = "cloudflare_quick"
+                return _open_and_pair(server, status, way)
     except _Refused as exc:
         print(say("Not done: {reason}.", reason=exc))
         return 1
@@ -184,7 +201,7 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
         temporary = "Opening the address, which takes up to a minute ..."
         is_new = way == "cloudflare_quick"
         print(say(temporary if is_new else "Opening the address ..."))
-        status = server.ask("POST", "/open", {"way": way})
+        status = server.ask("POST", f"{server.side}/open", {"way": way})
     elif status["state"] == "waiting":
         _print_reason(status)
     while status["state"] != "open" and not _is_not_there(status):
@@ -198,9 +215,10 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
         return 1
     _print_other_program(status)
     if status["code"] is None and status["request"] is None:
-        status = server.ask("POST", "/code")
+        body = {} if server.machines else None
+        status = server.ask("POST", f"{server.side}/code", body)
     if status["code"]:
-        _print_code(status["code"])
+        (_print_command if server.machines else _print_code)(status["code"])
     if not is_terminal(sys.stdin):
         return 0
     if not _wait_and_ask(server, lambda now: now["code"]):
@@ -212,7 +230,8 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
         )
     )
     stays = "It stays open until KT stops, or until: {command}"
-    print(say(stays, command=with_home("kt serve tunnel close")))
+    close = "kt serve tunnel --machines close" if server.machines else CLOSE
+    print(say(stays, command=with_home(close)))
     if way in _REOPENING:
         print(say("When KT starts again, it opens by itself."))
     return 0
@@ -341,6 +360,19 @@ def _print_code(code: dict[str, Any]) -> None:
     print(say("The code is valid for 5 minutes and for one device."))
 
 
+def _print_command(code: dict[str, Any]) -> None:
+    """How the other computer joins."""
+    print(say("\nRun this on the other computer, which needs KT:"))
+    print(f"\n    {code['command']}\n")
+    _print_wrapped(
+        "Or there: Settings > Machines > Join another KohakuTerrarium. Address: "
+        "{address}, code: {code}",
+        address=code["address"],
+        code=code["text"],
+    )
+    print(say("The code is valid for 5 minutes and for one computer."))
+
+
 def _wait_and_ask(server: _Server, code_of: Callable[[dict], Any]) -> bool:
     """Ask about the device or page that brings the code; whether it was allowed."""
     while True:
@@ -357,7 +389,8 @@ def _wait_and_ask(server: _Server, code_of: Callable[[dict], Any]) -> bool:
         site = "The website {page} ({device})"
         device = say(site, page=request["page"], device=device)
     wants = "\n{device} wants to use this computer. Its screen must show:"
-    print(say(wants, device=device))
+    joins = "\n{device} wants to run creatures of this KT. It must show:"
+    print(say(joins if request["machine"] else wants, device=device))
     print(f"\n    {request['number']}\n")
     answer = input(say("Same number, and allow it? [y/N] "))
     allow = answer.strip().lower() in ("y", "yes")
@@ -408,6 +441,7 @@ def _print_status(status: dict[str, Any]) -> None:
         print(f"  {device['id']}  {name}  ({', '.join(now)})")
     if not status["devices"]:
         print("  " + say("No device is paired."))
+    _print_machines(status["machines"])
     public = status["public"]
     if public["allowed"] and not public["login"]:
         reach = (
@@ -429,6 +463,15 @@ def _print_status(status: dict[str, Any]) -> None:
         print(
             say("If it is yours: {command}", command=with_home("kt serve tunnel page"))
         )
+
+
+def _print_machines(side: dict[str, Any]) -> None:
+    """The way for computers in other networks and those that were paired."""
+    if side["address"]:
+        print(say("Open for computers in other networks: {url}", url=side["address"]))
+    for one in side["machines"]:
+        now = say("connected" if one["connected"] else "away")
+        print(f"  {one['id']}  {one['name']}  ({now})")
 
 
 __all__ = ["serve_tunnel_cli"]

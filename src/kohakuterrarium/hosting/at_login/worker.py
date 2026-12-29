@@ -114,7 +114,10 @@ class LoginStart:
         self.add(start_order(["lab-client", "--home-dir", str(self.home)], environment))
 
     def add(self, order: Mapping[str, Any]) -> None:
-        """Add the entry of this folder; ``order`` says what the keeper starts."""
+        """Add the entry of this folder; ``order`` says what the keeper starts.
+
+        Where the system starts nothing at a login, the keeper is only made ready.
+        """
         self.files.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(keeper.__file__, self._script)
         # What a server needs can be a secret.
@@ -122,12 +125,14 @@ class LoginStart:
         write_private_text(fresh, json.dumps(order, ensure_ascii=False, indent=2))
         fresh.replace(self.order_file)
         self._name_program()
-        self.entries.write(self.name, self._command())
+        if self.entries is not None:
+            self.entries.write(self.name, self._command())
 
     def off(self) -> None:
         """Remove the entry of this folder; a running worker runs on."""
         remove_file(self.order_file)
-        self.entries.remove(self.name)
+        if self.entries is not None:
+            self.entries.remove(self.name)
 
     def is_on(self) -> bool:
         return self.entries.read(self.name) is not None and not (
@@ -189,7 +194,7 @@ class LoginStart:
 
     def start(self) -> None:
         """Start the worker now, as a login does; it outlives this process."""
-        if self.entries.start(self.name):
+        if self.entries is not None and self.entries.start(self.name):
             return
         subprocess.Popen(
             self._command(),

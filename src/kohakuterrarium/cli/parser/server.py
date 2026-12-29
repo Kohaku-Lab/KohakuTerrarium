@@ -145,6 +145,12 @@ def add_tunnel_subparser(serve_sub: Any) -> None:
     parser.add_argument(
         "--home-dir", default="", help="The folder of the settings of the server"
     )
+    parser.add_argument(
+        "--machines",
+        action="store_true",
+        help="Let in another computer that runs creatures of this KT, not a phone; "
+        "before close: end that",
+    )
     actions = parser.add_subparsers(dest="tunnel_action")
     actions.add_parser("status", help="Show the address and the paired devices")
     actions.add_parser("close", help="Close it; no other device gets in")

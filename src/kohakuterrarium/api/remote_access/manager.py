@@ -1,4 +1,4 @@
-"""The switch: opens ways to the entrance, for the user's devices and for agents."""
+"""The switch: opens ways to the entrance, for devices, for agents and for machines."""
 
 import asyncio
 from collections.abc import Callable, Coroutine, Iterable
@@ -15,6 +15,7 @@ from kohakuterrarium.api.remote_access.agents.agents import Agents
 from kohakuterrarium.api.remote_access.audience import Audience, Devices
 from kohakuterrarium.api.remote_access.entrance.connections import Connections
 from kohakuterrarium.api.remote_access.entrance.gate import EntranceGate
+from kohakuterrarium.api.remote_access.machines.machines import Machines
 from kohakuterrarium.api.remote_access.opening import Entrance, Opening, Timing
 from kohakuterrarium.api.remote_access.pages.pages import ForeignPages, website_of
 from kohakuterrarium.api.remote_access.pairing.desk import PairingDesk, shown
@@ -48,6 +49,8 @@ class RemoteAccess:
         timing: Timing = Timing(),
         public: PublicRequests | None = None,
         keeper: "Callable[[], Keeper]" = _no_keeper,
+        state: Any = None,
+        machines_may_come: Callable[[bool], None] = lambda _may: None,
     ) -> None:
         folder = config_path() / "remote-access"
         self.folder = folder
@@ -61,6 +64,8 @@ class RemoteAccess:
         self.public.on_change = self._note_change
         self.pages = ForeignPages(self.devices, self.public, self._note_change)
         self.agents = Agents(folder, self._note_change, keeper)
+        state = AppState() if state is None else state
+        self.machines = Machines(folder, self._note_change, state, machines_may_come)
         self._phones = Devices(
             folder / "reopen.json", self.desks, self.devices, self.connections
         )
@@ -82,7 +87,7 @@ class RemoteAccess:
 
     @property
     def _audiences(self) -> tuple[Audience, ...]:
-        return self._phones, self.agents
+        return self._phones, self.agents, self.machines
 
     @property
     def is_open(self) -> bool:
@@ -115,7 +120,7 @@ class RemoteAccess:
             await self._enter(audience, way)
 
     async def _enter(self, audience: Audience, way: Way) -> None:
-        """Bring an audience in, through an address the other one has open if it can."""
+        """Bring an audience in, through an address another one has open if it can."""
         opening = next(
             (
                 other.opening
@@ -175,6 +180,9 @@ class RemoteAccess:
     def _entrance(self, opening: Opening) -> Entrance:
         gate = EntranceGate(self._app, self.desks, self.devices, self.connections)
         door = self.agents.door(gate, lambda: self.agents in opening.audiences)
+        door = self.machines.door(
+            door, gate, lambda: self.machines in opening.audiences
+        )
         return Entrance(gate, door)
 
     async def reopen(self) -> None:
@@ -255,6 +263,7 @@ class RemoteAccess:
                     await audience.opening.stop()
             for audience in self._audiences:
                 await audience.closed()
+        await self.machines.stop()
         for way in self.__dict__.get("_ways", {}).values():
             if way.setup is not None:
                 await way.setup.stop()
@@ -280,14 +289,17 @@ class RemoteAccess:
         if agent and opening and opening.way.guest() and agent.place == opening.place:
             await self.close(self.agents)
 
-    def answer(self, request_id: str, allow: bool) -> bool:
-        """Allow or refuse the device or page that waits; False when it does not."""
+    def answer(self, request_id: str, allow: bool, by: int | None = None) -> bool:
+        """Allow or refuse the device, page or machine that waits; False when it does
+        not. ``by`` is the account of who answers."""
         desks = (self.desk, self.pages.desk)
-        return any(desk.answer(request_id, allow) for desk in desks)
+        return any(
+            desk.answer(request_id, allow) for desk in desks
+        ) or self.machines.answer(request_id, allow, by)
 
     def _waiting(self) -> dict[str, Any] | None:
-        """The device or page to ask about now, a device first."""
-        for desk in (self.desk, self.pages.desk):
+        """The device, page or machine to ask about now, a device first."""
+        for desk in (self.desk, self.pages.desk, self.machines.desk):
             request = desk.request
             if request is not None and request.answer == "waiting":
                 return {
@@ -295,6 +307,7 @@ class RemoteAccess:
                     "number": request.number,
                     "device": request.device,
                     "page": request.page or None,
+                    "machine": desk is self.machines.desk,
                     "seconds_left": desk.seconds_left(),
                 }
         return None
@@ -323,6 +336,7 @@ class RemoteAccess:
             "public": self.public.status(),
             "pages": self.pages.status(),
             "agents": self.agents.status(),
+            "machines": self.machines.status(),
         }
 
     def status(self) -> dict[str, Any]:

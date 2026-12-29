@@ -121,7 +121,7 @@ def test_the_app_leads_to_the_computer_and_back(tmp_path, browser):
     phone = Kt(tmp_path / "phone", None)
     phone.env["KT_PROFILE"] = "mobile"
     desk = Kt(tmp_path / "desk", [{"response": "Hello."}])
-    desk.command = "tests.helpers.network.kt_home_network"
+    desk.command = "tests.helpers.network.kt.home_network"
     with phone.serve() as here, desk.serve() as there:
 
         def outside(name: str):

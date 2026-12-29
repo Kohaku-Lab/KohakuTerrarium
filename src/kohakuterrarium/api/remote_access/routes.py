@@ -25,6 +25,7 @@ from kohakuterrarium.api.auth.gates.entrance_mark import device_of
 from kohakuterrarium.api.auth.gates.page_mark import page_of
 from kohakuterrarium.api.auth.gates.caller import is_at_the_computer
 from kohakuterrarium.api.remote_access.agents.routes import router as agents_router
+from kohakuterrarium.api.remote_access.machines.routes import router as machines_router
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.own_phones import router as own_phones_router
 from kohakuterrarium.api.remote_access.rules import (
@@ -39,6 +40,7 @@ from kohakuterrarium.api.routing import Router
 
 router = Router()
 router.include_router(agents_router, prefix="/agents")
+router.include_router(machines_router, prefix="/machines")
 router.include_router(own_phones_router, prefix="/mine")
 
 
@@ -173,10 +175,14 @@ async def new_page_code(
 
 @router.post("/requests/{request_id}", dependencies=[*_MANAGE, Depends(answers)])
 async def answer_request(
-    request_id: str, body: AnswerRequest, remote: RemoteAccess = Depends(remote_access)
+    request_id: str,
+    body: AnswerRequest,
+    remote: RemoteAccess = Depends(remote_access),
+    user: User | None = Depends(get_optional_user),
 ) -> dict[str, Any]:
-    """Allow or refuse the device or page that waits."""
-    if not remote.answer(request_id, body.allow):
+    """Allow or refuse the device, page or machine that waits; a machine works for the
+    account of who allows it, unless its code was made for another one."""
+    if not remote.answer(request_id, body.allow, user.id if user else None):
         raise no_longer_waits()
     return remote.status()
 

@@ -22,7 +22,7 @@ ON_HOME_SCREEN = "Object.defineProperty(navigator, 'standalone', { value: true }
 
 def test_kt_is_opened_from_the_home_screen(tmp_path, browser):
     kt = Kt(tmp_path / "home", [{"response": "Hello."}])
-    kt.command = "tests.helpers.network.kt_home_network"
+    kt.command = "tests.helpers.network.kt.home_network"
     creature = tmp_path / "probe"
     creature.mkdir()
     (creature / "config.yaml").write_text("name: probe\nsystem_prompt: hi\n")

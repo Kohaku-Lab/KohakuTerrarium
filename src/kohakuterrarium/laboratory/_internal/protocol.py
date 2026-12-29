@@ -64,6 +64,10 @@ class ProtocolError(ValueError):
     """Raised when an envelope or handshake payload violates the protocol."""
 
 
+class OtherHostError(Exception):
+    """What answers at the address is not the host this machine was paired with."""
+
+
 def is_node_name(name: str) -> bool:
     """Whether a worker may carry ``name``.
 
@@ -153,6 +157,9 @@ class HelloPayload:
             client does not say.
         again: Whether the user of that computer wants to join again after the
             client was disconnected at the host.
+        pairing: Id of the pairing of a machine that has a key of its own; its
+            ``token`` is empty then. Empty for one that shows a token.
+        nonce: The random number the host is to sign, of a paired machine.
     """
 
     protocol_version: str
@@ -165,10 +172,14 @@ class HelloPayload:
     machine: str = ""
     now: float | None = None
     again: bool = False
+    pairing: str = ""
+    nonce: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to a plain dict for embedding in an envelope payload."""
+        paired = {"pairing": self.pairing, "nonce": self.nonce} if self.pairing else {}
         return {
+            **paired,
             "protocol_version": self.protocol_version,
             "framework_version": self.framework_version,
             "client_name": self.client_name,
@@ -216,6 +227,8 @@ class HelloPayload:
             machine=str(data.get("machine") or ""),
             now=_time_in(data),
             again=data.get("again") is True,
+            pairing=str(data.get("pairing") or ""),
+            nonce=str(data.get("nonce") or ""),
         )
 
 
@@ -298,13 +311,13 @@ class RejectPayload:
     """Host → client handshake-failure payload.
 
     Sent in response to an invalid Hello (auth failure, protocol mismatch,
-    name conflict, …), and with ``"disconnected"`` to a connected client that the user
-    disconnects. The connection should be closed after sending.
+    name conflict, …), and with ``"disconnected"`` or ``"removed"`` to a connected client
+    that the user disconnects or removes. The connection should be closed after sending.
 
     Attributes:
         reason: Short, machine-readable category. Conventional values:
             ``"protocol_mismatch"``, ``"auth_failed"``, ``"invalid_name"``,
-            ``"name_conflict"``, ``"blocked"``, ``"disconnected"``.
+            ``"name_conflict"``, ``"blocked"``, ``"disconnected"``, ``"removed"``.
         detail: Human-readable details for logging.
     """
 
@@ -452,6 +465,7 @@ __all__ = [
     "LAB_PROTOCOL_VERSION",
     "MESSAGE_IDS_SINCE",
     "SHARED_PATHS_SINCE",
+    "OtherHostError",
     "ProtocolError",
     "RejectPayload",
     "WelcomePayload",

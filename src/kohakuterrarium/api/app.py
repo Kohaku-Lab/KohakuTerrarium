@@ -56,6 +56,7 @@ from kohakuterrarium.api.ext.dispatcher import ExtensionDispatcher
 from kohakuterrarium.api.gems.keeper import GemKeeper
 from kohakuterrarium.api.lifespan import lifespan
 from kohakuterrarium.api.machines.joining import Joining
+from kohakuterrarium.api.machines.routes import joined_router
 from kohakuterrarium.api.machines.routes import router as joining_router
 from kohakuterrarium.api.places.door import HandDoor
 from kohakuterrarium.api.places.routes import router as places_router
@@ -351,7 +352,11 @@ def create_app(
     # Use from other devices: closed until somebody opens it.
     public_requests = PublicRequests(app.state)
     app.state.remote_access = RemoteAccess(
-        app, public=public_requests, keeper=lambda: app.state.symbiont_keeper
+        app,
+        public=public_requests,
+        keeper=lambda: app.state.symbiont_keeper,
+        state=app.state,
+        machines_may_come=app.state.joining.let_in_from_afar,
     )
 
     app.add_middleware(JsonCompressionMiddleware)
@@ -601,6 +606,7 @@ def create_app(
     # /api/lab/clients/* + /api/lab/pairing-tokens/* — Sites tab verbs.
     app.include_router(lab_clients_route.router, prefix="/api/lab", tags=["lab"])
     app.include_router(joining_router, prefix="/api/lab/joining", tags=["lab"])
+    app.include_router(joined_router, prefix="/api/lab/joined", tags=["lab"])
     # /api/app/* — wrapper-aware self-update HTTP surface.
     app.include_router(app_update_route.router, prefix="/api/app", tags=["app-update"])
     # /api/app/shims — opt-in terminal command (``kt``) for desktop installs.

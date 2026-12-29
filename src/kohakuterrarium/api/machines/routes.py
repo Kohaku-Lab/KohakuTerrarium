@@ -1,6 +1,9 @@
-"""The switch "Let other machines join", for whoever runs this KohakuTerrarium."""
+"""``/api/lab/joining``, the switch "Let other machines join", and ``/api/lab/joined``,
+this computer as a machine of other KohakuTerrariums, whose creatures then work here."""
 
 import asyncio
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from fastapi import Depends, HTTPException, Request
@@ -16,9 +19,14 @@ from kohakuterrarium.api.auth.nodes.worker_tokens import WorkerTokens
 from kohakuterrarium.api.machines.choice import Place
 from kohakuterrarium.api.machines.joining import Joining, JoiningError
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.errors import error_text
+from kohakuterrarium.errors import KTError, error_text
+from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
+
+make_joining = deferred("kohakuterrarium.machines.joined.joining:JoiningOthers")
 
 router = Router()
+joined_router = Router(dependencies=[Depends(verify_admin_token)])
 
 
 def the_switch(request: Request) -> Joining:
@@ -88,4 +96,88 @@ async def read_token(
         raise HTTPException(404, error_text(exc)) from exc
 
 
-__all__ = ["router"]
+def joined_hosts(request: Request) -> Any:
+    """Dependency: the hosts this computer joined; 404 in the app of a phone, which
+    works for a computer in a way of its own."""
+    if is_mobile_profile():
+        raise HTTPException(404, "a phone joins in the settings of its app")
+    state = request.app.state
+    if getattr(state, "joining_others", None) is None:
+        state.joining_others = make_joining()
+    return state.joining_others
+
+
+class JoinRequest(BaseModel):
+    address: str = Field(max_length=300)
+    code: str = Field(max_length=40, repr=False)
+    name: str = Field(default="", max_length=64)
+
+
+class AddressRequest(BaseModel):
+    address: str = Field(max_length=300)
+
+
+@contextmanager
+def _telling() -> Iterator[None]:
+    """Answers a ``JoinError``, the one of KT's errors that joining raises."""
+    try:
+        yield
+    except KTError as exc:
+        status = 404 if exc.reason == "not_joined" else 409
+        detail = {"error": exc.reason, "message": str(exc), "detail": exc.detail}
+        raise HTTPException(status, detail) from exc
+
+
+@joined_router.get("")
+async def read_joined(joined: Any = Depends(joined_hosts)) -> dict[str, Any]:
+    """The hosts this computer joined and how each stands, and the number to compare
+    while one is asked."""
+    return await joined.overview()
+
+
+@joined_router.post("")
+async def join(
+    body: JoinRequest, joined: Any = Depends(joined_hosts)
+) -> dict[str, Any]:
+    """Bring a code to a host; it starts here once somebody there allows it."""
+    with _telling():
+        await joined.ask(body.address, body.code, body.name)
+    return await joined.overview()
+
+
+@joined_router.delete("/asking")
+async def give_up(joined: Any = Depends(joined_hosts)) -> dict[str, Any]:
+    """Wait for the answer of a host no more."""
+    await joined.give_up()
+    return await joined.overview()
+
+
+@joined_router.put("/{pairing}/address")
+async def move(
+    pairing: str, body: AddressRequest, joined: Any = Depends(joined_hosts)
+) -> dict[str, Any]:
+    """Look for a host at its new address, once it proved there that it is the same."""
+    with _telling():
+        await joined.move(pairing, body.address)
+    return await joined.overview()
+
+
+@joined_router.post("/{pairing}/again")
+async def join_again(
+    pairing: str, joined: Any = Depends(joined_hosts)
+) -> dict[str, Any]:
+    """Come back after the user of the host disconnected this computer."""
+    with _telling():
+        await joined.join_again(pairing)
+    return await joined.overview()
+
+
+@joined_router.delete("/{pairing}")
+async def leave(pairing: str, joined: Any = Depends(joined_hosts)) -> dict[str, Any]:
+    """End the work for a host and forget its pairing here."""
+    with _telling():
+        await joined.leave(pairing)
+    return await joined.overview()
+
+
+__all__ = ["joined_router", "router"]

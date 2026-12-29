@@ -10,6 +10,7 @@ from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.hosting.at_login.parted import Parted
 from kohakuterrarium.hosting.at_login.worker import SETTINGS, LoginStart, installed
+from kohakuterrarium.laboratory.pairing.joined import JoinedFile
 from kohakuterrarium.utils.config_dir import config_path, own_home
 from kohakuterrarium.utils.logging import get_logger
 
@@ -107,8 +108,10 @@ def _install(args: argparse.Namespace) -> int:
         "host_token": args.host_token or kept.get("host_token", ""),
         "client_name": args.name,
     }
+    given = settings["host_url"] or settings["host_token"]
+    paired = not given and JoinedFile(start.home).read() is not None
     for flag, value in (("--host-url", "host_url"), ("--host-token", "host_token")):
-        if not settings[value]:
+        if not settings[value] and not paired:
             print(say("{flag} is needed.", flag=flag), file=sys.stderr)
             return 2
     if args.no_install:

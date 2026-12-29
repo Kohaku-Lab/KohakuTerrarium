@@ -12,7 +12,7 @@ from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.laboratory.config import (
     DEFAULT_REQUEST_TIMEOUT_SECONDS,
@@ -41,7 +41,9 @@ from kohakuterrarium.laboratory._internal.protocol import (
     HOST_NODE_ID,
     LAB_PROTOCOL_VERSION,
     HelloPayload,
+    OtherHostError,
     ProtocolError,
+    RejectPayload,
     build_hello,
     pack_heartbeat,
     parse_reject,
@@ -54,10 +56,21 @@ from kohakuterrarium.laboratory._internal.transport.base import (
     ConnectionRefused,
     Transport,
 )
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.timing.together import until_next
 
+if TYPE_CHECKING:
+    from kohakuterrarium.laboratory.pairing.joined import Joined, JoinedFile
+
+line_of = deferred("kohakuterrarium.laboratory.pairing.address:line_of")
+new_nonce = deferred("kohakuterrarium.laboratory._internal.proof:new_nonce")
+answer_proof = deferred("kohakuterrarium.laboratory._internal.proof:answer_proof")
+
 _log = get_logger(__name__)
+
+# How often a removed machine looks whether it was paired anew.
+_LOOK_SECONDS = 5.0
 
 
 class ClientError(Exception):
@@ -90,6 +103,10 @@ class HostNotReadyError(ClientError):
 
 class PartedError(ClientError):
     """Raised with the name of the host when its user disconnected this worker."""
+
+
+class RemovedError(ClientError):
+    """Raised with the name of the host when its user removed this paired machine."""
 
 
 class RequestTimeoutError(TimeoutError):
@@ -169,15 +186,25 @@ def checked_reply(reply: Any, *, to_node: str, namespace: str, type: str) -> Any
     return reply
 
 
-def _parting(env: Envelope) -> str | None:
-    """The host that says with ``env`` that its user disconnects this worker."""
+def _parting(env: Envelope) -> RejectPayload | None:
+    """What the host says with ``env`` when its user disconnects or removes this worker."""
     if env.kind is not EnvelopeKind.CONTROL or env.from_node != HOST_NODE_ID:
         return None
     try:
         said = parse_reject(env)
     except ProtocolError:
         return None
-    return said.detail if said.reason == "disconnected" else None
+    return said if said.reason in ("disconnected", "removed") else None
+
+
+async def _handshake_answer(conn: Connection) -> Envelope:
+    """The next message of the host before the connection is made."""
+    try:
+        return Envelope.decode(await conn.recv_frame())
+    except ConnectionClosed as exc:
+        raise ConnectionClosed(f"welcome recv failed: {exc}") from exc
+    except EnvelopeDecodeError as exc:
+        raise ClientError(f"malformed handshake response: {exc}") from exc
 
 
 InboundHandler = Callable[[Envelope], Awaitable[None]]
@@ -193,6 +220,9 @@ class LinkChange(Enum):
     # The user disconnected it at the host, whose name is the reason: it stays off, and
     # only asks now and then whether it may come back.
     PARTED = "parted"
+    # The user removed it at the host, whose name is the reason: nothing is tried until
+    # it is paired anew.
+    REMOVED = "removed"
 
 
 class ClientConnector:
@@ -206,13 +236,19 @@ class ClientConnector:
         framework_version: str = "",
         on_change: Callable[[LinkChange, str], None] = lambda _change, _reason: None,
         wants_back: Callable[[], bool] = lambda: False,
+        joined: "JoinedFile | None" = None,
     ) -> None:
         self._config = config
+        # The pairing it comes with in place of a token, read anew for every attempt.
+        self._joined = joined
+        # The id of the one it tried last, and of the one the host does not know any more.
+        self._tried = ""
+        self._removed = ""
         # Whether the user here wants it to join again after it was disconnected there.
         self._wants_back = wants_back
         self._soon = asyncio.Event()
-        # The host that said on this connection that its user disconnects this worker.
-        self._parted_by: str | None = None
+        # What the host said on this connection when its user parted from this worker.
+        self._parted_by: RejectPayload | None = None
         # Told when a connection is made or lost, and why none is made.
         self._on_change = on_change
         self._transport = transport
@@ -494,6 +530,8 @@ class ClientConnector:
                 # every attempt so a new connection waits for its own failure.
                 self._disconnect_event.clear()
                 self._parted_by = None
+                if await self._is_removed():
+                    continue
                 try:
                     await self._connect_once()
                     if reconnect_attempt > 0:
@@ -511,7 +549,7 @@ class ClientConnector:
                     self._on_change(LinkChange.CONNECTED, "")
                     await self._disconnect_event.wait()
                     if self._parted_by is not None:
-                        raise PartedError(self._parted_by)
+                        raise self._error_of(self._parted_by)
                     self._on_change(LinkChange.LOST, "")
                     _log.info(
                         "lab client connection dropped; will reconnect",
@@ -547,6 +585,14 @@ class ClientConnector:
                             at=str(exc),
                         )
                         self._on_change(LinkChange.PARTED, str(exc))
+                except RemovedError as exc:
+                    _log.warning(
+                        "the user removed this machine at the host",
+                        client_name=self._config.client_name,
+                        at=str(exc),
+                    )
+                    told = ""
+                    self._on_change(LinkChange.REMOVED, str(exc))
                 except HostNotReadyError as exc:
                     if is_new(str(exc)):
                         _log.warning(
@@ -555,7 +601,12 @@ class ClientConnector:
                             detail=str(exc),
                         )
                         self._on_change(LinkChange.NOT_YET, str(exc))
-                except (ConnectionRefused, OSError, ConnectionClosed) as exc:
+                except (
+                    ConnectionRefused,
+                    OSError,
+                    ConnectionClosed,
+                    OtherHostError,
+                ) as exc:
                     if is_new(str(exc)):
                         _log.warning("no connection to the host", reason=str(exc))
                         self._on_change(LinkChange.NOT_YET, str(exc))
@@ -582,21 +633,53 @@ class ClientConnector:
             if first_attempt and not self._first_connect_done.is_set():
                 self._first_connect_done.set()
 
+    async def _pairing(self) -> "Joined | None":
+        """The pairing as it is kept now."""
+        return await asyncio.to_thread(self._joined.read) if self._joined else None
+
+    async def _is_removed(self) -> bool:
+        """Whether the host removed the pairing that is still kept; waits a moment then."""
+        if not self._removed:
+            return False
+        joined = await self._pairing()
+        if joined is not None and joined.id != self._removed:
+            self._removed = ""
+            return False
+        with suppress(asyncio.TimeoutError):
+            await asyncio.wait_for(self._soon.wait(), _LOOK_SECONDS)
+        self._soon.clear()
+        return True
+
+    def _error_of(self, said: RejectPayload) -> ClientError:
+        """What it means that the user parted from this worker at a known host."""
+        by = said.detail or self._config.host_url
+        if said.reason != "removed":
+            return PartedError(by)
+        self._removed = self._tried
+        return RemovedError(by)
+
     async def _connect_once(self) -> None:
-        conn = await self._transport.connect(self._config.host_url)
+        joined = await self._pairing()
+        if self._joined is not None and joined is None:
+            raise ConnectionRefused("this machine is not paired any more")
+        self._tried = joined.id if joined else ""
+        url = line_of(joined.address) if joined else self._config.host_url
+        conn = await self._transport.connect(url)
         self._connection = conn
 
         hello = HelloPayload(
             protocol_version=LAB_PROTOCOL_VERSION,
             framework_version=self._framework_version,
             client_name=self._config.client_name,
-            token=self._config.token,
+            token="" if joined else self._config.token,
             capabilities=self._config.capabilities,
             instance=self._instance,
             private=conn.is_private,
             machine=self._config.machine,
             now=time.time(),
             again=self._wants_back(),
+            pairing=joined.id if joined else "",
+            nonce=new_nonce() if joined else "",
         )
         try:
             await conn.send_frame(build_hello(hello).encode())
@@ -608,14 +691,11 @@ class ClientConnector:
             protocol_version=LAB_PROTOCOL_VERSION,
         )
 
-        try:
-            raw = await conn.recv_frame()
-        except ConnectionClosed as exc:
-            raise ConnectionClosed(f"welcome recv failed: {exc}") from exc
-        try:
-            env = Envelope.decode(raw)
-        except EnvelopeDecodeError as exc:
-            raise ClientError(f"malformed handshake response: {exc}") from exc
+        env = await _handshake_answer(conn)
+        if joined is not None:
+            # What an unknown host says counts for nothing, a refusal neither.
+            await answer_proof(conn, env, joined, hello.nonce, self._own_name)
+            env = await _handshake_answer(conn)
 
         match env.kind:
             case EnvelopeKind.WELCOME:
@@ -657,8 +737,8 @@ class ClientConnector:
                             "the host does not take this pass code: copy the line in "
                             "Settings, Machines again"
                         )
-                    case "disconnected":
-                        raise PartedError(reject.detail or self._config.host_url)
+                    case "disconnected" | "removed":
+                        raise self._error_of(reject)
                     case "not_yet":
                         raise HostNotReadyError(reject.detail or "not set up")
                     case "protocol_mismatch":
@@ -754,7 +834,7 @@ class ClientConnector:
                     _log.warning("client got malformed envelope: %s", exc)
                     continue
                 if (said := _parting(env)) is not None:
-                    self._parted_by = said or self._config.host_url
+                    self._parted_by = said
                     break
                 await self._dispatch_inbound(env)
         except asyncio.CancelledError:
@@ -905,6 +985,7 @@ __all__ = [
     "NameConflictError",
     "PartedError",
     "ProtocolMismatchError",
+    "RemovedError",
     "RequestAbortedError",
     "OperationUnknownError",
     "RequestEndedError",

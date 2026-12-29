@@ -56,7 +56,7 @@ def build_subscribe(
     *, from_node: str, to_node: str, channel: str, stream_id: int = 0, seq: int = 0
 ) -> Envelope:
     """Build a CONTROL envelope carrying a subscribe directive."""
-    return _build_control(
+    return build_control(
         from_node=from_node,
         to_node=to_node,
         stream_id=stream_id,
@@ -68,7 +68,7 @@ def build_subscribe(
 def build_unsubscribe(
     *, from_node: str, to_node: str, channel: str, stream_id: int = 0, seq: int = 0
 ) -> Envelope:
-    return _build_control(
+    return build_control(
         from_node=from_node,
         to_node=to_node,
         stream_id=stream_id,
@@ -80,7 +80,7 @@ def build_unsubscribe(
 def build_register_creature(
     *, from_node: str, to_node: str, ref: str, stream_id: int = 0, seq: int = 0
 ) -> Envelope:
-    return _build_control(
+    return build_control(
         from_node=from_node,
         to_node=to_node,
         stream_id=stream_id,
@@ -92,7 +92,7 @@ def build_register_creature(
 def build_unregister_creature(
     *, from_node: str, to_node: str, ref: str, stream_id: int = 0, seq: int = 0
 ) -> Envelope:
-    return _build_control(
+    return build_control(
         from_node=from_node,
         to_node=to_node,
         stream_id=stream_id,
@@ -121,7 +121,7 @@ def parse_control(env: Envelope) -> tuple[str, dict[str, Any]]:
     return control_type, fields
 
 
-def _build_control(
+def build_control(
     *,
     from_node: str,
     to_node: str,
@@ -129,6 +129,7 @@ def _build_control(
     seq: int,
     body: dict[str, Any],
 ) -> Envelope:
+    """Build a CONTROL envelope around ``body``, whose ``control`` key says what it is."""
     return Envelope(
         from_node=from_node,
         to_node=to_node,
@@ -145,6 +146,7 @@ __all__ = [
     "SubscribePayload",
     "UnregisterCreaturePayload",
     "UnsubscribePayload",
+    "build_control",
     "build_register_creature",
     "build_subscribe",
     "build_unregister_creature",
