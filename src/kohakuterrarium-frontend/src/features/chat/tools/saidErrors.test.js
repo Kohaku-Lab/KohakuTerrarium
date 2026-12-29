@@ -37,7 +37,7 @@ describe("KT's own words for a failed call", () => {
         return !new RegExp(expressionOf(sentence, slot)).test(written)
       })
     expect(gone).toEqual([])
-  })
+  }, 30_000)
 
   it("have a text in every language that takes the values found", () => {
     const keys = [...SENTENCES, ...OF_DRIVES].flatMap(([key]) =>

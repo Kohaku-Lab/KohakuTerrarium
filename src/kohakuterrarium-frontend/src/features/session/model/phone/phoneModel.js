@@ -1,14 +1,27 @@
 /** Rows of a phone session: its conversations and what each creature runs on, from the instance and the chat store. */
 
+import { bareModelName } from "@/features/models/inventory/modelName"
 import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
 import { conversationOptions, creatureWork } from "@/state/sessions/members/creatures"
 
-/** The model a creature runs, live from the chat store first. */
+/**
+ * The model a creature runs, of what its chat was told (`live`) and its record `c`. A chat told
+ * without a name for it only knows the bare model: the record names it, with its options, as long
+ * as it is still that model.
+ */
+export function modelRun(live, c) {
+  if (live?.llmName) return live.llmName
+  const bare = live?.model
+  const isSame = !bare || bare === c?.model || bare === bareModelName(c?.llm_name)
+  return (isSame && c?.llm_name) || bare || c?.model || ""
+}
+
+/** The model of the creature `name`, live from the chat store first. */
 export function modelOfCreature(instance, chat, name) {
   if (!name) return ""
   const live = liveInfoOf(instance, chat, name)
   const c = (instance?.creatures || []).find((x) => x.name === name)
-  return live?.llmName || c?.llm_name || live?.model || c?.model || ""
+  return modelRun(live, c)
 }
 
 /** {maxContext, contextWindow} of a creature's model, live from the chat store first; 0 / null when unknown. */

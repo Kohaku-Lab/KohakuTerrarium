@@ -14,6 +14,7 @@ import {
   isPrivileged,
 } from "@/state/sessions/members/creatures"
 import { contextTone, percentOf } from "@/platform/cost/usage"
+import { modelRun } from "@/features/session/model/phone/phoneModel"
 
 /**
  * One row per token source (creature tab or channel), heaviest first:
@@ -125,7 +126,7 @@ export function agentRows(
           creatureStatus(c),
           creatureWork({ processingByTab: processing, runningJobs, outageByTab: outages }, key),
         ),
-        model: info.llmName || c.llm_name || info.model || c.model || "",
+        model: modelRun(info, c),
         tokens: (usage.prompt || 0) + (usage.completion || 0),
         job: jobsByTab.get(key) || null,
         homeNode: c.files_node || c.home_node || instance?.home_node || "_host",
