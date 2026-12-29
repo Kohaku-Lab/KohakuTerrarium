@@ -1,6 +1,6 @@
 name: CI
 # auto-patch-release.yml knows by this name a run that says nothing of the other systems.
-run-name: ${{ inputs.mac && 'macOS alone' || '' }}
+run-name: ${{ inputs.without_macos && 'without macOS' || inputs.mac && !inputs.windows && !inputs.linux && 'macOS alone' || '' }}
 
 on:
   push:
@@ -15,9 +15,25 @@ on:
   workflow_dispatch:
     inputs:
       mac:
-        description: "Label of a Mac of our own: the macOS jobs alone, there. Empty: everything, at GitHub"
+        description: "Label of a Mac of our own. Without another label: the macOS jobs alone. Empty: GitHub's"
         type: string
         default: ""
+      windows:
+        description: "Label of a Windows of our own, for the tests on Windows. Empty: GitHub's"
+        type: string
+        default: ""
+      linux:
+        description: "Label of a Linux of our own, for the jobs of ubuntu-latest. Empty: GitHub's"
+        type: string
+        default: ""
+      arm:
+        description: "Label of an ARM machine of our own, for the tests on ubuntu-22.04-arm. Empty: GitHub's"
+        type: string
+        default: ""
+      without_macos:
+        description: "Leave the macOS jobs out: another run has them"
+        type: boolean
+        default: false
 
 # A new push to a pull request cancels the run of the previous one. Every other
 # run is a group of its own: each commit on main keeps its result.
@@ -81,7 +97,8 @@ jobs:
         run: >-
           python3 scripts/ci_matrix.py
           --event "${GITHUB_EVENT_NAME}"
-          ${{ inputs.mac && '--macos-only' || '' }}
+          ${{ inputs.mac && !inputs.windows && !inputs.linux && '--macos-only' || '' }}
+          ${{ inputs.without_macos && '--without-macos' || '' }}
           ${SUPERSEDED:-}
           --changed-files changed.txt
           --project-before before.toml
@@ -90,8 +107,8 @@ jobs:
   # Checks of the source that run nothing of KT. Each runs also after a failed one.
   guards:
     needs: [plan]
-    if: ${{ !inputs.mac && needs.plan.outputs.runs != 'nothing' }}
-    runs-on: ubuntu-latest
+    if: ${{ contains(fromJSON('["everything", "docs"]'), needs.plan.outputs.runs) }}
+    runs-on: ${{ inputs.linux || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -117,7 +134,7 @@ jobs:
   # changes nothing else; in every other run they are among all tests.
   docs-check:
     needs: [plan]
-    if: ${{ !inputs.mac && needs.plan.outputs.runs == 'docs' }}
+    if: ${{ needs.plan.outputs.runs == 'docs' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -143,8 +160,12 @@ jobs:
 
   test:
     needs: [plan]
-    if: ${{ needs.plan.outputs.runs == 'everything' }}
-    runs-on: ${{ startsWith(matrix.os, 'macos') && inputs.mac || matrix.os }}
+    if: ${{ contains(fromJSON('["everything", "macos"]'), needs.plan.outputs.runs) }}
+    runs-on: >-
+      ${{ startsWith(matrix.os, 'macos') && inputs.mac
+      || startsWith(matrix.os, 'windows') && inputs.windows
+      || matrix.os == 'ubuntu-22.04-arm' && inputs.arm
+      || matrix.os == 'ubuntu-latest' && inputs.linux || matrix.os }}
     # Twice what the slowest one takes. A test that stands still ends before that
     # and says where (tests/helpers/system/standstill.py).
     timeout-minutes: 30
@@ -164,19 +185,19 @@ jobs:
       # The suite creates many small files (per-test roots, SQLite + sidecars);
       # real-time scanning and NTFS dominate Windows wall time.
       - name: Disable Defender real-time scanning
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && !inputs.windows
         # Some runners have no scanner to turn off.
         continue-on-error: true
         shell: pwsh
         run: Set-MpPreference -DisableRealtimeMonitoring $true
       - name: Create Dev Drive
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && !inputs.windows
         uses: samypr100/setup-dev-drive@v3
         with:
           drive-size: 20GB
           drive-format: ReFS
       - name: Point TEMP at the Dev Drive
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && !inputs.windows
         shell: pwsh
         run: |
           $tmp = Join-Path $env:DEV_DRIVE "tmp"
@@ -222,7 +243,7 @@ jobs:
   # whether that is enough.
   versions:
     needs: [plan, test]
-    if: ${{ !cancelled() && !inputs.mac && github.event_name == 'schedule' && needs.plan.outputs.runs == 'everything' }}
+    if: ${{ !cancelled() && github.event_name == 'schedule' && needs.plan.outputs.runs == 'everything' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -248,11 +269,11 @@ jobs:
   test-browser:
     name: test-browser (${{ matrix.os }})
     needs: [plan]
-    if: ${{ !inputs.mac && needs.plan.outputs.runs == 'everything' }}
+    if: ${{ needs.plan.outputs.runs == 'everything' }}
     # The browser-backed tests skip in ``test``, which installs no Chromium.
     # Here Chromium is installed, and KT_TEST_REQUIRE_BROWSER=1 makes a skip
     # for want of it fail the job.
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && inputs.linux || matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -268,7 +289,7 @@ jobs:
         with:
           extras: dev,ktui,browser-use
       - name: Install Chromium and its system libraries
-        run: python -m playwright install --with-deps chromium
+        run: python -m playwright install ${{ !inputs.linux && '--with-deps' || '' }} chromium
       - name: Run browser tests
         run: pytest tests/unit/browser/ tests/integration/screen/test_browser.py --tb=short --durations=15
       # On other systems the e2e jobs do this.
@@ -298,11 +319,12 @@ jobs:
 
   test-e2e:
     needs: [plan]
-    if: ${{ !inputs.mac && needs.plan.outputs.runs == 'everything' }}
+    if: ${{ needs.plan.outputs.runs == 'everything' }}
     # Whole sessions of a user: a real page, the ``kt`` command, real server and
     # worker processes.
     name: test-e2e (${{ matrix.machines }}, ${{ matrix.part }})
-    runs-on: ubuntu-latest
+    # The journeys of several machines need the systemd of a user.
+    runs-on: ${{ matrix.page && inputs.linux || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -333,7 +355,7 @@ jobs:
         if: matrix.page
         with:
           node-version: "24"
-          cache: npm
+          cache: ${{ !inputs.linux && 'npm' || '' }}
           cache-dependency-path: src/kohakuterrarium-frontend/package-lock.json
       - name: Build the page
         if: matrix.page
@@ -351,11 +373,13 @@ jobs:
         run: |
           git clone https://github.com/Kohaku-Lab/kt-biome.git "$RUNNER_TEMP/kt-biome"
           kt install "$RUNNER_TEMP/kt-biome" -e
+      # A Linux of our own has the libraries, and no sudo.
       - name: Install Chromium, WebKit and their system libraries
         if: matrix.page
-        run: python -m playwright install --with-deps chromium webkit
+        run: python -m playwright install ${{ !inputs.linux && '--with-deps' || '' }} chromium webkit
+      # A Linux of our own has one, and names it itself.
       - name: Mount a small disk for the journey that fills one
-        if: matrix.page
+        if: ${{ matrix.page && !inputs.linux }}
         run: |
           mkdir "$RUNNER_TEMP/small"
           sudo mount -t tmpfs -o size=80m,mode=1777 tmpfs "$RUNNER_TEMP/small"
@@ -381,7 +405,7 @@ jobs:
   # session with it.
   built-kt:
     needs: [plan]
-    if: ${{ !inputs.mac && needs.plan.outputs.runs == 'everything' && contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) }}
+    if: ${{ needs.plan.outputs.runs == 'everything' && contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) }}
     runs-on: ubuntu-22.04-arm
     timeout-minutes: 40
     env:
@@ -440,7 +464,7 @@ jobs:
 
   desktop-shell:
     needs: [plan]
-    if: ${{ needs.plan.outputs.runs == 'everything' }}
+    if: ${{ contains(fromJSON('["everything", "macos"]'), needs.plan.outputs.runs) }}
     strategy:
       fail-fast: false
       matrix:
@@ -483,8 +507,8 @@ jobs:
 
   frontend-check:
     needs: [plan]
-    if: ${{ !inputs.mac && needs.plan.outputs.runs == 'everything' }}
-    runs-on: ubuntu-latest
+    if: ${{ needs.plan.outputs.runs == 'everything' }}
+    runs-on: ${{ inputs.linux || 'ubuntu-latest' }}
     defaults:
       run:
         working-directory: src/kohakuterrarium-frontend
@@ -493,7 +517,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-          cache: npm
+          cache: ${{ !inputs.linux && 'npm' || '' }}
           cache-dependency-path: src/kohakuterrarium-frontend/package-lock.json
       - run: npm ci
       - run: npm run format:check
@@ -536,8 +560,8 @@ jobs:
 
   vscode-extension-check:
     needs: [plan]
-    if: ${{ !inputs.mac && needs.plan.outputs.runs == 'everything' }}
-    runs-on: ubuntu-latest
+    if: ${{ needs.plan.outputs.runs == 'everything' }}
+    runs-on: ${{ inputs.linux || 'ubuntu-latest' }}
     defaults:
       run:
         working-directory: extensions/vscode
@@ -546,7 +570,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-          cache: npm
+          cache: ${{ !inputs.linux && 'npm' || '' }}
           cache-dependency-path: |
             extensions/vscode/package-lock.json
             src/kohakuterrarium-frontend/package-lock.json
@@ -575,12 +599,12 @@ jobs:
   # the code it shows runs against this KT.
   site-check:
     needs: [plan]
-    if: ${{ !inputs.mac && needs.plan.outputs.site == 'true' }}
-    runs-on: ubuntu-latest
+    if: ${{ needs.plan.outputs.site == 'true' }}
+    runs-on: ${{ inputs.linux || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: ./.github/actions/setup-python
         with:
           python-version: "3.13"
       - uses: actions/setup-node@v4
@@ -603,19 +627,19 @@ jobs:
 
   package-check:
     needs: [plan]
-    if: ${{ !inputs.mac && needs.plan.outputs.runs == 'everything' }}
-    runs-on: ubuntu-latest
+    if: ${{ needs.plan.outputs.runs == 'everything' }}
+    runs-on: ${{ inputs.linux || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: true
-      - uses: actions/setup-python@v5
+      - uses: ./.github/actions/setup-python
         with:
           python-version: "3.13"
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-          cache: npm
+          cache: ${{ !inputs.linux && 'npm' || '' }}
           cache-dependency-path: src/kohakuterrarium-frontend/package-lock.json
       - name: Build frontend
         working-directory: src/kohakuterrarium-frontend

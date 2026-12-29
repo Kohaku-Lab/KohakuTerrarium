@@ -155,10 +155,13 @@ def test_each_job_knows_what_a_run_is_for():
     jobs = yaml.safe_load(text)["jobs"]
     asked = {name: job.get("if", "") for name, job in jobs.items() if name != "plan"}
     runs = "needs.plan.outputs.runs "
-    assert f"{runs}!= 'nothing'" in asked.pop("guards")
+    assert """'["everything", "docs"]'""" in asked.pop("guards")
     assert f"{runs}== 'docs'" in asked.pop("docs-check")
     assert "needs.plan.outputs.site == 'true'" in asked.pop("site-check")
-    assert [name for name, when in asked.items() if "== 'everything'" not in when] == []
+    macs = [name for name, when in asked.items() if '"macos"' in when]
+    assert macs == ["test", "desktop-shell"]
+    rest = asked.keys() - set(macs)
+    assert [name for name in rest if f"{runs}== 'everything'" not in asked[name]] == []
 
 
 @pytest.mark.parametrize("listed", [True, False])
@@ -184,19 +187,23 @@ def test_a_run_on_our_own_mac_brings_no_other_system(outputs):
     tests = json.loads(told["tests"])
     assert {cell["os"] for cell in tests} == {"macos-latest"} and len(tests) == 12
     assert json.loads(told["shells"]) == ["macos-latest"]
-    jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text("utf-8"))[
-        "jobs"
-    ]
-    others = [
-        name for name, job in jobs.items() if "!inputs.mac" not in job.get("if", "")
-    ]
-    assert others == ["plan", "test", "desktop-shell"]
+    assert (told["runs"], told["site"]) == ("macos", "false")
 
 
-def test_a_run_of_macos_alone_lets_no_release_out():
+def test_a_run_beside_that_one_has_all_the_rest(outputs):
+    told = outputs("ci_matrix", "--event", "workflow_dispatch", "--without-macos")
+    assert "macos" not in str(told) and told["runs"] == "everything"
+    assert len(json.loads(told["tests"])) == 30
+    assert json.loads(told["shells"]) == list(ci_matrix.SHELLS)
+
+
+def test_half_a_run_lets_no_release_out():
     folder = ROOT / ".github/workflows"
     name = yaml.safe_load((folder / "ci.yml").read_text("utf-8"))["run-name"]
-    assert name == "${{ inputs.mac && 'macOS alone' || '' }}"
+    assert name == (
+        "${{ inputs.without_macos && 'without macOS' || inputs.mac && !inputs.windows"
+        " && !inputs.linux && 'macOS alone' || '' }}"
+    )
     reads = (folder / "auto-patch-release.yml").read_text("utf-8")
-    assert '.displayTitle != \\"macOS alone\\"' in reads
+    assert '.displayTitle | IN(\\"macOS alone\\", \\"without macOS\\") | not' in reads
     assert 'startswith("test (")' in reads, "nor does one of the docs alone"

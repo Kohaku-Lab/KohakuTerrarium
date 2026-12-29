@@ -104,7 +104,7 @@ jobs:
           for run in $(gh run list -R "${GITHUB_REPOSITORY}" \
             --workflow ci.yml --limit 50 \
             --json databaseId,headSha,displayTitle \
-            --jq ".[] | select(.headSha == \"${GITHUB_SHA}\" and .displayTitle != \"macOS alone\") | .databaseId"); do
+            --jq ".[] | select(.headSha == \"${GITHUB_SHA}\" and (.displayTitle | IN(\"macOS alone\", \"without macOS\") | not)) | .databaseId"); do
             conclusion=$(gh run view -R "${GITHUB_REPOSITORY}" "${run}" --json conclusion,jobs \
               --jq 'select(any(.jobs[]; (.name | startswith("test (")) and .conclusion != "skipped")) | .conclusion')
             [ -z "${conclusion}" ] || break
