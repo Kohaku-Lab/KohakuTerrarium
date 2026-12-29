@@ -3,8 +3,10 @@
 import time
 from collections.abc import Awaitable
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
+from kohakuterrarium.builtins.tools.arguments import ArgumentError, bool_arg
+from kohakuterrarium.builtins.tools.files.pdf import read_pdf
 from kohakuterrarium.builtins.tools.network import HopRefused, policy_of
 from kohakuterrarium.builtins.tools.web.deepseek import (
     DEEPSEEK_HOST,
@@ -26,10 +28,11 @@ from kohakuterrarium.core.tools.output_size import beginning
 from kohakuterrarium.llm.recovery.service import service_refusal
 from kohakuterrarium.utils.policies import host_switched_at
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
-from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.refusal import Refusal
 
+agent_sees = deferred("kohakuterrarium.core.given.unseen:agent_sees")
 httpx = deferred_module("httpx")
 
 logger = get_logger(__name__)
@@ -95,7 +98,7 @@ class WebFetchTool(BaseTool):
     @property
     def description(self) -> str:
         return (
-            "Fetch one URL and return it as markdown. Use it to read a page, doc or "
+            "Fetch one URL and return it as markdown. Use it to read a page, PDF or "
             "API whose address you have. Not for finding pages - use web_search."
         )
 
@@ -122,7 +125,8 @@ class WebFetchTool(BaseTool):
             if str(offset) != "0":
                 offset = integer_argument(offset, "offset")
             offset = int(offset)
-        except DeepSeekWebError as exc:
+            wants_links = bool_arg(args, "links")
+        except (ArgumentError, DeepSeekWebError) as exc:
             return ToolResult(error=str(exc))
         if "://" not in url:
             url = "https://" + url
@@ -139,53 +143,86 @@ class WebFetchTool(BaseTool):
                 except DeepSeekWebTransientError as exc:
                     if fallback != "auto":
                         raise
-                    result = await self._fetch_auto(url, context)
+                    result = await self._fetch_auto(url, context, offset)
                     metadata.update(fallback_from="deepseek", fallback_reason=str(exc))
             elif selected == "auto":
-                result = await self._fetch_auto(url, context)
+                result = await self._fetch_auto(url, context, offset)
             else:
                 return ToolResult(error=f"Unknown web fetch backend: {selected!r}")
         except DeepSeekWebError as exc:
             return ToolResult(error=str(exc))
         if not result.success:
             return result
+        links = result.metadata.pop("links", ())
         metadata.update(result.metadata)
+        if metadata.get("backend") == "pdf":
+            result.metadata = {**metadata, "session_metadata": {"url": url}}
+            return result
         content = result.get_text_output()
+        if wants_links and links:
+            content = "\n".join([content, "", "More links of the page:", *links])
         metadata.update(
             content_chars=len(content),
             duration_ms=round((time.monotonic() - started) * 1000, 1),
         )
         part, end = _part_of(content, offset, limit, self.output_limit)
+        if links and not wants_links and end == len(content):
+            part += f"\n[{len(links)} more links of the page: links=true lists them.]"
         result.output = part
         metadata["truncated"] = end < len(content)
         result.metadata = {**metadata, "session_metadata": dict(metadata)}
         return result
 
-    async def _fetch_auto(self, url: str, context: Any) -> ToolResult:
-        """The page itself first; a browser when it shows too little; then the reader."""
+    async def _pdf(self, answer: ways.Answer, page: int, context: Any) -> ToolResult:
+        """The pages of a PDF from ``page`` on, as ``read`` gives them."""
+        agent = context.agent if context and not context.subagent else None
+        name = unquote(urlsplit(answer.url).path.rpartition("/")[2]) or "document.pdf"
+        result = await read_pdf(
+            answer.data,
+            answer.url,
+            name,
+            first=page,
+            count=0,
+            room=self.output_limit,
+            sees=agent is None or agent_sees(agent),
+            options=self.config.extra,
+            begins=True,
+        )
+        result.metadata["backend"] = "pdf"
+        return result
+
+    async def _fetch_auto(self, url: str, context: Any, offset: int) -> ToolResult:
+        """The page itself first; a browser when it shows too little; then the reader.
+
+        ``offset`` is the first page to read of a PDF.
+        """
         reading = _Reading(url)
         try:
             answer = await reading.attempt("httpx", ways.ask(url, context))
-            if answer is not None and answer.is_text and not answer.is_html:
+            if answer is not None and answer.is_pdf:
+                pdf = await reading.attempt("pdf", self._pdf(answer, offset, context))
+                if pdf is not None:
+                    return pdf
+            elif answer is not None and answer.is_text and not answer.is_html:
                 return reading.done("httpx", answer.text)
             plain = PageText("", thin=True)
             if answer is not None and answer.is_html:
-                plain = page_text(answer.text)
+                plain = page_text(answer.text, url=answer.url)
             if plain.text and not plain.thin:
-                return reading.done("trafilatura", plain.text)
+                return reading.done("trafilatura", plain.text, plain.links)
             if answer is None or answer.is_html:
                 shown = await reading.attempt("browser", ways.by_browser(url, context))
                 if shown is not None and len(shown.text) > len(plain.text):
-                    return reading.done("browser", shown.text)
+                    return reading.done("browser", shown.text, shown.links)
         except HopRefused as exc:
             refused = f"SandboxViolation[network]: web_fetch: {exc}"
             return ToolResult(error=refused + host_switched_at(refused))
         if plain.text:
-            return reading.done("trafilatura", plain.text)
+            return reading.done("trafilatura", plain.text, plain.links)
         if read := await reading.attempt("jina", ways.by_reader(url)):
             return reading.done("jina", read)
         if answer is not None and answer.is_html:
-            if text := whole_page(answer.text):
+            if text := whole_page(answer.text, answer.url):
                 return reading.done("httpx", text)
         return ToolResult(error=reading.why())
 
@@ -236,14 +273,16 @@ class _Reading:
             )
             return None
 
-    def done(self, way: str, text: str) -> ToolResult:
+    def done(self, way: str, text: str, links: tuple[str, ...] = ()) -> ToolResult:
+        """``text``, and in the metadata the ``links`` of the page it does not have."""
         logger.info(
             "Web fetch success",
             url=self._url[:80],
             backend=way,
             content_len=len(text),
         )
-        return ToolResult(output=text, exit_code=0, metadata={"backend": way})
+        about = {"backend": way, "links": links}
+        return ToolResult(output=text, exit_code=0, metadata=about)
 
     def why(self) -> str:
         """What the site said no with, then what each way met."""

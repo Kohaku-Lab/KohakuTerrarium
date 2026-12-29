@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 import httpx
+import pymupdf
 import pytest
 
 from kohakuterrarium.builtins.tools.web import missing
@@ -90,6 +91,47 @@ async def test_a_page_is_read_by_the_first_way_that_shows_it(
     assert text in result.output and len(opened) == browsers
     assert result.metadata["requested_backend"] == "auto"
     assert result.metadata["backend"] == backend
+
+
+RULES = """<html><head><title>Rules</title></head><body>
+<p><a href="/">Home</a> <a href="#top">Up</a></p>
+<table><tr><th>Name</th><th>Year</th></tr>
+<tr><td><a href="r-112.html">Travel rules</a></td><td>112</td></tr>
+<tr><td><a href="r-115.html">Travel rules</a></td><td>115</td></tr></table>
+</body></html>"""
+MENU = '<nav><a href="/files/notes.pdf">Notes</a></nav><article>%s</article>' % ARTICLE
+
+
+async def test_the_links_of_a_page_can_be_followed(web):
+    """Two rules of one name are told apart, and a file beside the text is found."""
+    url = "https://example.com/office/rules.html"
+    web.says(html=RULES)
+    rules = (await _fetch({"url": url})).output
+    for year in (112, 115):
+        assert f"[Travel rules](https://example.com/office/r-{year}.html)" in rules
+    assert "#top" not in rules
+    web.says(html=MENU)
+    assert "notes.pdf" not in (short := (await _fetch({"url": url})).output)
+    assert "1 more links" in short
+    listed = (await _fetch({"url": url, "links": True})).output
+    assert "[Notes](https://example.com/files/notes.pdf)" in listed
+
+
+async def test_a_pdf_is_read_page_by_page(web):
+    """The pages come as text and picture, and a long one goes on where it was cut."""
+    doc = pymupdf.open()
+    for number in range(1, 23):
+        doc.new_page(width=200, height=100).insert_text((20, 50), f"Clause {number}.")
+    # Servers that name no kind send it too.
+    kind = {"content-type": "application/octet-stream"}
+    web.says(content=doc.tobytes(), headers=kind)
+    first = await _fetch({"url": "https://example.com/rules.pdf"})
+    text = first.get_text_output()
+    assert "Clause 1." in text and "Clause 21." not in text and first.has_images()
+    further = int(re.search(r"offset=(\d+) goes on", text)[1])
+    rest = await _fetch({"url": "https://example.com/rules.pdf", "offset": further})
+    assert f"Clause {further}." in rest.get_text_output()
+    assert "Clause 22." in rest.get_text_output()
 
 
 async def test_the_error_page_of_a_site_is_not_the_page(web):

@@ -137,9 +137,11 @@ or appending cells while preserving notebook metadata. Direct.
 the page itself → an empty browser, when the page shows too little text without one and
 a browser is there → Jina → everything in the page, menus included. Select `backend: deepseek`
 for the direct DeepSeek Fetch API. `fallback: auto` opts into the extractor chain
-only after transient failures. Content is capped at 100000 characters.
+only after transient failures. Content is capped at 100000 characters. Links keep their
+whole addresses; `links: true` adds those outside the text, as in menus. A PDF comes as
+`read` gives it, 20 pages at a time.
 
-- Args: `url`, `max_length` (1–100000).
+- Args: `url`, `max_length` (1–100000), `offset` (a character, of a PDF a page), `links`.
 
 **`web_search`**: DuckDuckGo by default; optional `codex`, `deepseek_api` (direct
 Search), and `deepseek` (legacy Responses, Pro only). Configure a DeepSeek key
