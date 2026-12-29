@@ -29,7 +29,7 @@ from kohakuterrarium.api.auth.gates.public_requests import (
 from kohakuterrarium.utils.config_dir import for_strangers
 from kohakuterrarium.utils.network.host_api import is_loopback
 
-_NAME = re.compile(r"[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?", re.ASCII)
+_NAME = re.compile(r"[a-z0-9_](?:[a-z0-9_.-]{0,251}[a-z0-9_])?", re.ASCII)
 _KNOWN_PORTS = {"http": 80, "https": 443}
 _OWN_PORT = (
     "This asks the KohakuTerrarium app at its own port {port} under the name {name}, as a "
