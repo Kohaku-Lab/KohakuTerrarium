@@ -105,12 +105,13 @@ class LateMachines:
         return heard is None or now - heard > CURRENT_SECONDS
 
     async def ask(
-        self, node: str, request: Awaitable[Any], *, within: float = SOON_SECONDS
+        self, node: str, request: Awaitable[Any], *, within: float | None = None
     ) -> Any:
         """The answer of ``node``, or :class:`NotYetError` when it takes longer.
 
         The request goes on until it has its answer.
         """
+        within = SOON_SECONDS if within is None else within
         return await self._wait(node, self._begin(node, request, within), within)
 
     async def soon(

@@ -33,7 +33,7 @@ async def two_workers(beat: float = 5.0):
         w1 = await join(host, "w1", over=wire)
         operations.load()
         here, service, adapters = _on_the_host(host)
-        engines, links = {}, []
+        engines, links, known = {}, [], []
         for node in (w1, w2):
             engine = engines[node.client_id] = Terrarium()
             TerrariumRuntimeAdapter(engine, node)
@@ -46,12 +46,15 @@ async def two_workers(beat: float = 5.0):
 
         async def leave():
             links.append(w1.link)
+            known.append(host._clients.get("w1"))
             wire.cut_at_worker()
             service.drop_remote("w1")
 
         async def come_back():
             wire.repair()
             await wait_until(lambda: w1.link not in (0, links[-1]))
+            # The worker is welcome a moment before the host lists it.
+            await wait_until(lambda: host._clients.get("w1") not in (None, known[-1]))
             service.add_remote("w1")
 
         async def restart_host():
