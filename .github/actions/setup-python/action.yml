@@ -1,5 +1,5 @@
 name: Set up Python
-description: Python of a version, on GitHub's machines and on a Mac of our own.
+description: Python of a version, on GitHub's machines and on those of our own.
 
 inputs:
   python-version:
@@ -20,7 +20,15 @@ runs:
       env:
         VERSION: ${{ inputs.python-version }}
       run: |
-        for at in "$RUNNER_TOOL_CACHE/Python/$VERSION".*/arm64; do
+        tools="$RUNNER_TOOL_CACHE"
+        [ "$RUNNER_OS" != Windows ] || tools="$(cygpath -u "$tools")"
+        for at in "$tools/Python/$VERSION".*/{arm64,x64}; do
+          if [ -x "$at/python.exe" ]; then
+            cygpath -w "$at" "$at/Scripts" >> "$GITHUB_PATH"
+            echo "pythonLocation=$(cygpath -w "$at")" >> "$GITHUB_ENV"
+            "$at/python.exe" --version
+            exit 0
+          fi
           if [ -x "$at/bin/python" ]; then
             echo "$at/bin" >> "$GITHUB_PATH"
             echo "pythonLocation=$at" >> "$GITHUB_ENV"

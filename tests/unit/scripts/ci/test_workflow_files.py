@@ -25,7 +25,7 @@ def test_every_file_a_workflow_names_is_there(workflow):
 
 
 def _macs(label):
-    """Each job that ``label`` can bring to a Mac of our own: its workflow, name and content."""
+    """Each job that ``label`` can bring to a machine of our own: its workflow, name and content."""
     for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
         told = yaml.safe_load(path.read_text(encoding="utf-8"))
         for name, job in told["jobs"].items():
@@ -38,7 +38,18 @@ def _secrets(said):
 
 
 # Without a label each of these is a machine of GitHub's.
+_TESTS = (
+    "${{ startsWith(matrix.os, 'macos') && inputs.mac"
+    " || startsWith(matrix.os, 'windows') && inputs.windows"
+    " || matrix.os == 'ubuntu-latest' && inputs.linux || matrix.os }}"
+)
+_LINUX = {
+    _TESTS,
+    "${{ inputs.linux || 'ubuntu-latest' }}",
+    "${{ matrix.os == 'ubuntu-latest' && inputs.linux || matrix.os }}",
+}
 _WAYS = {
+    _TESTS,
     "${{ startsWith(matrix.os, 'macos') && inputs.mac || matrix.os }}",
     "${{ inputs.mac || matrix.os }}",
     "${{ inputs.mac || 'macos-15' }}",
@@ -54,7 +65,11 @@ def _check_what_all_of_them_keep(workflow, job):
     may = job.get("permissions", workflow["permissions"])
     assert set(may.values()) == {"read"}
     steps = " ".join(
-        str(step.get("run")) for step in job["steps"] if "Linux" not in str(step)
+        str(step.get("run"))
+        for step in job["steps"]
+        if not any(
+            word in str(step) for word in ("Linux", "!inputs.linux }}", "-arm')")
+        )
     )
     assert not re.search(r"\b(sudo|brew)\b", steps)
     # It looks for /Users/runner, which only GitHub's Macs have.
@@ -87,6 +102,33 @@ def test_what_the_tests_write_there_does_not_name_the_computer(workflow, job):
         ]
 
 
+@pytest.mark.parametrize("workflow, job", [*_macs("windows"), *_macs("linux")])
+def test_our_own_windows_and_linux_get_no_secret_and_leave_no_cache(workflow, job):
+    assert job["runs-on"] in _LINUX and not _secrets(job)
+    _check_what_all_of_them_keep(workflow, job)
+    # Later runs on main and a release start from what is in the caches.
+    assert "rust-cache" not in str(job)
+    node = [
+        s for s in job["steps"] if str(s.get("uses")).startswith("actions/setup-node")
+    ]
+    kept = [s["with"].get("cache", "") for s in node if "-arm" not in s.get("if", "")]
+    assert set(kept) <= {"", "${{ !inputs.linux && 'npm' || '' }}"}
+
+
+def test_the_labels_bring_these_jobs():
+    assert [param.id for param in _macs("windows")] == ["ci-test"]
+    assert [param.id.removeprefix("ci-") for param in _macs("linux")] == [
+        "guards",
+        "test",
+        "test-browser",
+        "test-e2e",
+        "frontend-check",
+        "vscode-extension-check",
+        "site-check",
+        "package-check",
+    ]
+
+
 def test_two_jobs_alone_may_sign_there():
     """The owner allowed these two, by hand, a release too, each with nothing beside it."""
     found = [param.id for param in _macs("mac_sign")]
@@ -117,7 +159,7 @@ def test_a_job_that_signs_there_takes_its_keys_away_again(workflow, job):
 
 def test_no_other_words_choose_a_machine():
     """Fault: a label came from what a pull request, a branch or a setting says."""
-    ours = _WAYS | {_SIGNS, _ARM}
+    ours = _WAYS | _LINUX | {_SIGNS, _ARM}
     for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
         for name, job in yaml.safe_load(path.read_text("utf-8"))["jobs"].items():
             on = str(job.get("runs-on", ""))
@@ -142,7 +184,7 @@ def test_our_own_arm_machine_gets_main_and_releases_by_hand_alone():
     )
 
 
-@pytest.mark.parametrize("label", ["mac", "mac_sign", "machine"])
+@pytest.mark.parametrize("label", ["mac", "mac_sign", "machine", "windows", "linux"])
 @pytest.mark.parametrize(
     "path", sorted((ROOT / ".github/workflows").glob("*.yml")), ids=lambda p: p.stem
 )

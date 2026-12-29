@@ -5,12 +5,20 @@ What CI runs, and how to run it on a fork, is in [`CONTRIBUTING.md`](../../CONTR
 ## Machines of our own
 
 Some jobs can run on a computer of ours instead of GitHub's: the macOS jobs (inputs `mac` and
-`mac_sign`) and Linux on ARM (`linux-arm.yml`, input `machine`). This repository is public, so
+`mac_sign`), in `ci.yml` also the tests on Windows (`windows`) and the jobs of `ubuntu-latest`
+(`linux`), and Linux on ARM (`linux-arm.yml`, input `machine`). This repository is public, so
 anybody can send a pull request, and nothing of it may ever run there.
 
 **How a run gets there.** Somebody with write access starts a workflow by hand and gives it a
 label that was made for this one run. The machine registers one-job runners with that label just
 before, and they are gone after their job. Without a label every job runs at GitHub.
+
+**Two halves of one CI.** `mac` without another label runs the macOS jobs alone, and
+`without_macos` runs all the others, so that each half starts when its machines are free. With
+several labels one run has everything. `auto-patch-release.yml` counts neither half as a CI.
+
+**What stays at GitHub**, whatever the labels say: `plan`, the desktop app on Windows and Linux,
+Linux on ARM, and every release.
 
 **What keeps strangers out**, from the outside to the inside:
 
@@ -25,8 +33,9 @@ before, and they are gone after their job. Without a label every job runs at Git
    the label the one of this run; for `linux-arm.yml` also this workflow, on `main` or a tag `v*`.
    Anything else ends the runner.
 4. The jobs get no secret (the two jobs that sign for macOS are the exception, with their own
-   rules) and a token that can only read. On ARM the job runs in a container as a plain user,
-   without a folder of the host, without its Docker, and cannot replace the gate.
+   rules) and a token that can only read. On Linux the job runs in a container as a plain user,
+   without a folder of the host, without its Docker, and cannot replace the gate; on Windows in a
+   copy of a virtual machine, which is thrown away. They leave nothing in the caches of GitHub.
 
 **What would have to change to break it:**
 
@@ -38,5 +47,5 @@ before, and they are gone after their job. Without a label every job runs at Git
 | The gate left out, or its check of the event | nothing here: the trial of the gate, which lies beside it |
 | Write access for somebody who should not have it | nothing: who can start a workflow on `main` can use the machines |
 
-**When the machine does not answer**, the run is started without a label and takes GitHub's ARM
-machine. The nights of `ci.yml` never ask for ours.
+**When the machine does not answer**, the run is started without its label and takes GitHub's
+machines. The nights of `ci.yml` never ask for ours.

@@ -25,6 +25,7 @@ PYTHONS = {
 # What a push takes; the rest comes with a full run.
 AT_A_PUSH = ("ubuntu-latest", "windows-latest", "macos-latest")
 MAIN_PYTHON = "3.13"
+MACOS = "macos-latest"
 # What no push takes, whatever it changes.
 FULL_RUNS_ONLY = ("3.15",)
 # How many jobs share the tests of one Python version, so that each ends in about
@@ -171,6 +172,9 @@ def main() -> None:
         "--macos-only", action="store_true", help="For a run on a Mac of our own."
     )
     parser.add_argument(
+        "--without-macos", action="store_true", help="Another run has its jobs."
+    )
+    parser.add_argument(
         "--superseded", action="store_true", help="For a push that is not the newest."
     )
     parser.add_argument("--github-output", type=Path, required=True)
@@ -187,9 +191,12 @@ def main() -> None:
         "browsers": browser_systems(args.event),
         "site": runs != "nothing" and touches(args.event, changed, SITE_PATHS),
     }
+    if args.macos_only or args.without_macos:
+        there = [c for c in outputs["tests"] if (c["os"] == MACOS) is args.macos_only]
+        shells = [os for os in outputs["shells"] if (os == MACOS) is args.macos_only]
+        outputs |= {"tests": there, "shells": shells}
     if args.macos_only:
-        outputs["tests"] = [c for c in outputs["tests"] if c["os"] == "macos-latest"]
-        outputs["shells"] = ["macos-latest"]
+        outputs |= {"runs": "macos", "site": False}
     with args.github_output.open("a", encoding="utf-8") as handle:
         for name, value in outputs.items():
             line = f"{name}={value if name == 'runs' else json.dumps(value)}"
