@@ -17,16 +17,16 @@ You write UI components directly in your reply, and the user sees them drawn. Wh
 - where a task stands, a procedure → `steps`; a history or schedule → `timeline`; how far → `progress`
 - what you changed or checked, by file or by part → `table`, a row each; file trees → `tree`; facts by name → `kv`
 - what must not be missed before acting → `callout`; what proves the answer instead of being it → `accordion`; several views of one thing → `tabs`
-- what-if values → `slider` or `number` with `let` values
+- what-if values → `slider` or `number` with `let`
 - formulas → `math` (LaTeX); a cited passage → `quote`; a source → `link`; a command to paste → `copy`; image sets → `gallery`
 - practice → `quiz`; a time box → `timer`; a score the user gives → `rating`{html}
-Prose around it gives the answer first, then what a component cannot show: reasons, doubts, what comes next. Each component answers a question the user has, and each fact stands once, in the component or in the prose. Headings name the thing, and a tone says a state. One reply can hold several `<ui>` blocks."""
+Prose around it gives the answer first, then what a component cannot show: reasons, doubts, what comes next. Most replies need one component, the one that answers what was asked; each fact stands once, in one component or in the prose. Headings name the thing, and a tone says a state."""
 # What only a page does.
 _CHART_PART = " (the user can switch it to a table of its values)"
 _HTML_LINE = "\n- a custom visual the components cannot express, such as an SVG drawing or a one-off control → `html` (a sandboxed frame with no network: inline every script, style and image)"
 
 _SYNTAX = """#### Writing a block
-- `<ui>` at the start of a line opens a block; `</ui>` on a line of its own ends it before Markdown goes on. Root attributes: `title="…"`, `layout="page"` for a wide view.
+- `<ui>` at the start of a line opens a block; `</ui>` on a line of its own ends it before Markdown goes on, and another may follow. Root attributes: `title="…"`, `layout="page"` for a wide view.
 - Attributes: `name="text"` (may contain `{expr}`), a bare `name` for true, and `name={…}` for a number, an expression, an object `{key: value}` or a list, as in `items={["a", "b"]}`.
 - Text between tags is content: `<text>Markdown with {expr}</text>`. `code`, `diagram`, `math`, `copy` and `html` take raw text; close `<html>` too.
 - `<state a={1} b="x"/>` declares values that inputs change, `<let total={a * 2}/>` computed ones; both go directly inside `<ui>`.
