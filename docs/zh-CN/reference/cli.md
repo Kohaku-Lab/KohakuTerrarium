@@ -68,7 +68,7 @@ kt run <agent_path> [flags]
 | `--task` | str | （无） | 把这段输入交给生物（配方则交给 root），做完就退出。见下文和[在脚本里使用 KT](../guides/scripts.md)。 |
 | `--task-file` | path | （无） | 和 `--task` 一样，只是从文件读输入（`-` = stdin）。按 UTF-8 读，读不了就按系统编码。同时给了 `--task` 时，文件内容接在它的文字后面。 |
 | `--task-foreground` | flag | （无） | 配合 `--task`：所有工具和子代理调用都在前台执行，也不向模型提供后台执行。等同于在生物配置里写 `background_jobs: false`。 |
-| `--task-timeout` | 秒 | （无） | 超过这个时间就放弃任务，后台任务和它们引出的后续几轮都算在内。等一个没人能回答的问题也算时间。 |
+| `--task-timeout` | 秒 | （无） | 超过这个时间就放弃任务，后台任务和它们引出的后续几轮都算在内。等一个没人能回答的问题也算时间。`inf` 表示不限时间。 |
 | `--task-background-wait` | 秒 | 见下文 | 只剩后台任务在跑的时间超过这个值就放弃。`0` 表示第一轮结束就退出，`inf` 表示不管多久都等每个任务跑完。 |
 | `--json` | flag | （无） | 跑任务时用：[以 JSON 打印回答](../guides/scripts.md#json-格式的回答)，附带退出码、错误、Session ID、模型、提问、工具、Token 和耗时秒数。 |
 
@@ -138,7 +138,8 @@ kt resume [session] [flags]
 行为：
 
 - `.kohakutr` 和旧的 `.kt` 扩展名都接受，并自动去掉。
-- 匹配到好几个时（比如两个标题相同），会列出来让你选。
+- 匹配到好几个时（比如两个标题相同），会列出来让你选。列表和问题都写到 stderr，所以 stdout 上只有 `--json` 的结果。不在终端里运行时不会问，也不会读标准输入：命令把匹配到的列在 stderr，以 `2` 退出。其他要指定对话的命令也一样。
+- 别人送你的珍珠里没有对话，所以不会列在里面。
 - worker 上的对话也在列表里，并标着它在哪台机器（`在 bay 上`）。它由这台电脑上运行着的 KT（`kt serve` 或应用）在那个 worker 上继续，ktui 里的显示方式和 `kt attach` 一样：离开 ktui 后它接着运行。`cli` 和 `plain` 以行内布局打开 ktui，`tui` 打开全屏；任务和标准输入的各行也在那边执行。`--pwd` 指的是 worker 上的文件夹。worker 离线或没有 KT 在运行时，打印一句话说明，退出码为 `1`。
 - 如果这台电脑上的某个 KT 正开着这个对话，`--task` 或标准输入的各行就交给那个 KT 执行，输出和退出码与 `kt run` 相同。对话保持打开；Ctrl+C 停掉这次的工作。
 
@@ -671,6 +672,7 @@ kt login [<provider>] [--device-auth] [--home-dir PATH]
 ```
 
 - 没设 `base_url` 的 `codex` 后端：在这台电脑的浏览器里用 ChatGPT 登录，完成后回调到 `127.0.0.1` 的 1455 或 1457 端口。通过 SSH、没有桌面环境，或两个端口都被占用时，打印一个网址和一个验证码，你可以在任何设备上输入；`--device-auth` 则直接走验证码方式。Token 存在 `~/.kohakuterrarium/codex-auth.json`。设了 `base_url`（自定义的 OpenAI Responses 端点）时，改为让你输入 API 密钥。
+- `kt login grok-subscription` 显示登录指引，以 `1` 退出。用 `grok login` 登录，确认 `grok models` 显示 grok.com 后，运行 `kt setup --source grok-cli` 授权 KT 使用这次登录。这个后端无法使用 cursor.com 的登录。如果已在 OpenCode 登录 xAI，运行 `kt setup --source opencode`。
 - 用 API 密钥的后端：提示你输入（打码），保存到 `~/.kohakuterrarium/api_keys.yaml`。
 - 靠自己的包来登录的供应商，命令会指出是哪个包；KT 不保存它的密钥。
 - 不给供应商时列出所有供应商名称，以 `2` 退出。
@@ -976,7 +978,7 @@ kt lab-client --host <ws-url> --token <token> [flags]
 | `--name` | str | 这台电脑的名称 | 这个 worker 的名称，在主机上不能重复。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 这个 worker 的配置文件夹：密钥、OAuth Token、模型配置、对话记录。 |
 | `--session-dir` | path | `<home-dir>/sessions` | 记录文件放哪里。 |
-| `--heartbeat-interval` | 秒 | `5.0` | 心跳间隔。 |
+| `--heartbeat-interval` | 秒 | `5.0` | 心跳间隔，要大于 0。 |
 | `--log-level` | 同 `kt run` | | |
 
 主机地址、Token 和名称也可以从 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_NAME` 读取，或写在配置文件夹的 `client.yaml` 里：见[不靠命令行参数给服务器做设置](#不靠命令行参数给服务器做设置)。
@@ -1258,7 +1260,7 @@ kt mcp logout <name> [--agent <path>]
 - `2`：参数错误或缺参数。
 - 跑任务（`--task`）和管道输入还会用到 `124`、`130`、`143`、`129`；见 [`kt run`](#kt-run)。
 - `kt edit` / `kt config edit` 返回编辑器的退出码。
-- `kt drive` 用一套扩展的退出码，方便脚本分支判断：`0` 正常，`1` 错误，`2` 用法错误，`3` 冲突（revision 已变化，重新读取），`4` 找不到，`5` 没有权限。
+- `kt drive` 用一套扩展的退出码，方便脚本分支判断：`0` 正常，`1` 错误，`2` 用法错误，`3` 冲突（revision 已变化，重新读取），`4` 找不到，`5` 没有权限。出错的原因写到 stderr。
 
 ## 会停下来问你的命令
 

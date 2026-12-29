@@ -12,6 +12,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
+from kohakuterrarium.cli.asking import asked, tell
 from kohakuterrarium.cli.resume.left_out import parts_there
 from kohakuterrarium.cli.resume.missing_pictures import NotRepaired, ask_about
 from kohakuterrarium.cli.session_file import called, given_title, session_dir
@@ -230,7 +231,7 @@ def _go_on(
         if by_script and not isinstance(exc, NotRepaired):
             raise
         if isinstance(exc, NotRepaired):
-            return None, exc.code
+            return None, exc.code or int(by_script)
         print(say("\nInterrupted"))
         return None, 0
     except (_NotResumed, httpx.HTTPError) as exc:
@@ -310,17 +311,17 @@ def _other_folder(saved: str, node: str | None) -> str:
     """The folder on ``node`` to work in, as ``saved`` is gone there."""
     if node in (None, HOST_NODE):
         absent = "The folder of this session is not on this computer: {path}"
-        print(say(absent, path=saved))
+        tell(say(absent, path=saved))
     elif saved:
         gone = "The working folder is not there on {node}: {named}"
-        print(say(gone, node=node, named=saved))
+        tell(say(gone, node=node, named=saved))
     else:
-        print(say("No working folder is known on {node}", node=node))
+        tell(say("No working folder is known on {node}", node=node))
     if not is_terminal(sys.stdin):
         raise _NotResumed(say("Name another folder of that machine with --pwd."))
-    entered = input(say("Go on in which folder? (Enter leaves) ")).strip()
+    entered = asked(say("Go on in which folder? (Enter leaves) "))
     if not entered:
-        print(say("Resume cancelled."))
+        tell(say("Resume cancelled."))
         raise NotRepaired(0)
     return _whole(entered)
 

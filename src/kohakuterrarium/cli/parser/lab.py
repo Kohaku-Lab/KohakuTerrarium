@@ -2,6 +2,8 @@
 
 import argparse
 
+from kohakuterrarium.cli.parser.numbers import pause
+
 _NAME = "for --client: the worker's name (systemd: worker-1 when not given)"
 _SERVICE_HOME = "config folder; for --client the parent of the workers' folders"
 
@@ -32,7 +34,7 @@ def _worker_options(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--heartbeat-interval",
-        type=float,
+        type=pause,
         default=5.0,
         help="seconds between heartbeats (default 5.0)",
     )

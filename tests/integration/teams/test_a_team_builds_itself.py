@@ -20,6 +20,8 @@ from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.guest.seat import take_seat
 from kohakuterrarium.terrarium.guest.talk import send
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.terrarium.task.order import Order
+from kohakuterrarium.terrarium.task.work import Work
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.waiting import finish_within, wait_until
 
@@ -85,6 +87,13 @@ MEMBERS = {
         ScriptEntry("told it"),
     ],
     "silent": [ScriptEntry("text of silent")],
+    # Takes in a member of its own when the others have ended their turns.
+    "hires": [
+        ScriptEntry("SPAWNS"),
+        ScriptEntry("I wait"),
+        call("group_send", to="lead", message="RESULT of hires"),
+        ScriptEntry("told it"),
+    ],
     "lead": [],
 }
 # Those that work until the test lets them go.
@@ -173,6 +182,7 @@ def models(monkeypatch, tmp_path):
     built = {}
     scripts = {name: list(script) for name, script in (MEMBERS | TALKING).items()}
     scripts["middle"][0] = ScriptEntry(calls=[spawn(tmp_path, "stuck")])
+    scripts["hires"][0] = ScriptEntry(calls=[spawn(tmp_path, "silent")])
     scripts["leads"][0] = ScriptEntry(calls=[spawn(tmp_path, "below")], usage=USED)
     low = ("group_channel", {"action": "create", "channel": "low"})
     scripts["between"][0] = ScriptEntry(
@@ -182,7 +192,7 @@ def models(monkeypatch, tmp_path):
     def create(config, llm=None):
         kind = Reader if config.name in TALKING else ScriptedLLM
         kind = Broken if config.name == "breaks" else kind
-        kind = Held if config.name in HELD else kind
+        kind = Held if config.name in (*HELD, "hires") else kind
         kind = HeldAtTheEnd if config.name == "speaks" else kind
         return built.setdefault(config.name, kind(scripts[config.name]))
 
@@ -251,6 +261,38 @@ async def test_a_lead_hears_of_every_member_and_lets_them_go(models, tmp_path):
         assert set(left) == {"below", *DIRECT}
         assert left["writes"] == {"prompt": 200, "completion": 20, "cached": 0}
         assert left["below"] == {"prompt": 100, "completion": 10, "cached": 0}
+
+
+async def test_a_task_is_done_when_a_member_that_came_later_is(models, tmp_path):
+    """Fault: whoever joins while the task waits for the others is not waited for, and
+    ends in the middle of its work with the process of the task."""
+    script = [
+        ScriptEntry(calls=[spawn(tmp_path, "hires")]),
+        "I wait",
+        "It is all here.",
+    ]
+    async with Terrarium(pwd=str(tmp_path)) as engine:
+        lead = await engine.add_creature(
+            lead_config(tmp_path),
+            llm=ScriptedLLM(script),
+            is_privileged=True,
+            io="headless",
+        )
+        work = Work(lead, engine.list_creatures, Order("go"), lambda _news: None)
+        task = asyncio.create_task(work.done())
+        await wait_until(
+            lambda: "hires" in models and lead.status == "idle", what="the wait"
+        )
+        models["hires"].free.set()
+        await wait_until(
+            lambda: "silent" in models and team(engine)["hires"].status == "idle",
+            what="the member that came later",
+        )
+        assert not (await asyncio.wait({task}, timeout=0.5))[0]
+        models["silent"].free.set()
+        result = await finish_within(task, "the task", 30)
+        assert result.ok and result.text.endswith("It is all here.")
+        assert "RESULT of hires" in read_by(lead.agent.llm)
 
 
 async def test_a_lead_names_the_model_of_a_member_from_the_list(models, tmp_path):

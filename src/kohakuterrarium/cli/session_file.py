@@ -6,9 +6,12 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.cli.asking import NobodyToAsk, asked, tell
 from kohakuterrarium.cli.words import say
+from kohakuterrarium.session.given import GIVEN_KEY, is_only_a_pearl
 from kohakuterrarium.session.repair.words import ROWS
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
@@ -37,16 +40,15 @@ title_in_meta = deferred("kohakuterrarium.terrarium.session.joined_name:title_in
 read_entry_from_disk = deferred(
     "kohakuterrarium.studio.persistence.session_index:read_entry_from_disk"
 )
-is_studios = deferred(
-    "kohakuterrarium.studio.persistence.session_index.only:is_studios"
-)
-
 by_marks = deferred("kohakuterrarium.studio.persistence.listed.marked:by_marks")
 session_marks = deferred(
     "kohakuterrarium.studio.persistence.projects.marks:session_marks"
 )
 CurrentEntries = deferred(
     "kohakuterrarium.studio.persistence.session_index.current:CurrentEntries"
+)
+EntriesSoFar = deferred(
+    "kohakuterrarium.studio.persistence.session_index.current:EntriesSoFar"
 )
 
 find_said = deferred(
@@ -55,7 +57,11 @@ find_said = deferred(
 
 logger = get_logger(__name__)
 
-# What :func:`given_title` looks at, and the place a session was started from.
+_NOBODY = (
+    "Nobody is at the terminal to choose a session. Run the command again with the name "
+    "of one of these."
+)
+# What :func:`given_title` looks at, the place a session was started from, and who gave it.
 _LABEL_KEYS = (
     "name",
     "name_by",
@@ -63,6 +69,7 @@ _LABEL_KEYS = (
     "agents",
     "terrarium_name",
     "config_path",
+    GIVEN_KEY,
 )
 
 
@@ -78,7 +85,8 @@ def resolve_session(
     """The session file that ``query`` means; the user picks when it means several.
 
     It is a path, a file name, a title, a part of either, or words that were said in it;
-    None lists the recent ones.
+    None lists the recent ones. Raises :class:`NobodyToAsk` when there is something to
+    pick and standard input, which stays unread, is no terminal.
     With ``elsewhere`` also the sessions that a worker has, by the copies kept here.
     """
     if query and (Path(query).is_file() or is_session_file_name(query)):
@@ -100,14 +108,15 @@ def resolve_session(
         return None
 
     if last:
-        mine = (file for file in by_last_use(sessions) if not _is_studios(file))
+        known = EntriesSoFar(session_root)
+        mine = known.of_user(by_last_use(sessions, known.last_active))
         return next(mine, None)
 
     if not query:
         known = CurrentEntries(session_root)
         found = by_marks(by_last_use(sessions, known.last_active), known)
         shown = listed(found.seen or found.away, sessions, 10)
-        print(say("Recent sessions:"))
+        tell(say("Recent sessions:"))
         aside = len(listed(found.away, sessions)) if found.seen and found.away else 0
         query = _asked(shown, "Number or title (Enter: 1): ", aside)
         if not query or query.isdigit():
@@ -118,8 +127,8 @@ def resolve_session(
         return next(iter(matches), None)
     rows = listed(by_last_use(matches), sessions, 10)
     if len(rows) < 2:
-        return rows[0].path
-    print(say("Several sessions match '{query}':", query=query))
+        return rows[0].path if rows else None
+    tell(say("Several sessions match '{query}':", query=query))
     return _numbered(rows, _asked(rows, "Number [1-{count}]: ") or "")
 
 
@@ -167,11 +176,12 @@ def _meant(query: str, sessions: list[Path]) -> list[Path]:
     in which each of its words was said.
 
     One without a title is found by what the lists show in its place, and one that Studio
-    began only by its name.
+    began only by its name. A pearl that somebody gave has nothing to go on with and is
+    never meant.
     """
     names = {file: normalize_session_stem(file) for file in sessions}
     if called := [file for file in sessions if names[file] == query]:
-        return called
+        return [file for file in called if not is_only_a_pearl(_meta(file))]
     wanted, entries = query.strip().casefold(), CurrentEntries(session_dir())
     sessions = list(entries.of_user(sessions))
     found = {file: entries.of(file) for file in sessions}
@@ -195,12 +205,6 @@ def _meant(query: str, sessions: list[Path]) -> list[Path]:
     return called or _said(wanted, sessions)
 
 
-def _is_studios(file: Path) -> bool:
-    """Whether Studio began the session, to raise a creature."""
-    entry = read_entry_from_disk(file)
-    return entry is not None and is_studios(entry.to_dict())
-
-
 def _said(query: str, sessions: list[Path]) -> list[Path]:
     """Those of ``sessions`` in which each word of ``query`` was said."""
     parts, told = {}, False
@@ -222,12 +226,14 @@ def _asked(rows: "list[Row]", question: str, aside: int = 0) -> str | None:
     for number, row in enumerate(rows, 1):
         flags = (("pinned", marks.pinned), ("hidden", marks.hidden))
         on = [say(flag) for flag, names in flags if not names.isdisjoint(row.names)]
-        print(f"  {number}. {_described(row, on)}")
+        tell(f"  {number}. {_described(row, on)}")
     if aside:
-        print(say("  Hidden: {count}. A word of its title finds one.", count=aside))
-    print()
+        tell(say("  Hidden: {count}. A word of its title finds one.", count=aside))
+    tell()
+    if not is_terminal(sys.stdin):
+        raise NobodyToAsk(say(_NOBODY))
     try:
-        return input(say(question, count=len(rows))).strip()
+        return asked(say(question, count=len(rows)))
     except (EOFError, KeyboardInterrupt):
         return None
 

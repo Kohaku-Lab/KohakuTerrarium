@@ -35,7 +35,6 @@ from kohakuterrarium.cli.notes import (
     tell_places,
     warn,
 )
-from kohakuterrarium.cli.questions import TypedAnswers, answers_by_typing
 from kohakuterrarium.cli.run.reaching import reach_or_ask
 from kohakuterrarium.cli.run.recipe_terminal import (
     let_person_talk,
@@ -43,6 +42,7 @@ from kohakuterrarium.cli.run.recipe_terminal import (
     talk_plainly,
 )
 from kohakuterrarium.cli.run.end import RunEnd
+from kohakuterrarium.cli.run.questions import TypedAnswers, answers_by_typing
 from kohakuterrarium.cli.session_file import session_dir
 from kohakuterrarium.cli.stopped import STOPPED, StoppedRun
 from kohakuterrarium.cli.task.given import Task

@@ -82,7 +82,7 @@ Flags:
 | `--task` | str | (none) | Give the creature, or the root of a recipe, this input and exit when the work is done. See below and [KT in scripts](../guides/scripts.md). |
 | `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). UTF-8, else the encoding of the system. With `--task` too, the text follows its words. |
 | `--task-foreground` | flag | (none) | With `--task`: run every tool and sub-agent call in the foreground; the model is not offered background execution. Same as `background_jobs: false` in the creature config. |
-| `--task-timeout` | seconds | (none) | Give up on the task after this long, background jobs and their follow-up turns included. A question nobody can answer counts too. |
+| `--task-timeout` | seconds | (none) | Give up on the task after this long, background jobs and their follow-up turns included. A question nobody can answer counts too. `inf` is no limit. |
 | `--task-background-wait` | seconds | see below | Give up when only background jobs have been running for this long. `0` exits after the first turn, `inf` waits for every job however long. |
 | `--json` | flag | (none) | With a task: print [the answer as JSON](../guides/scripts.md#the-answer-as-json), with exit code, error, session, model, questions, tools, tokens and seconds. |
 
@@ -189,7 +189,11 @@ Flags:
 Behaviour:
 
 - `.kohakutr` and legacy `.kt` extensions are accepted and stripped.
-- Several sessions that fit, two of the same title for example, are listed to choose from.
+- Several sessions that fit, two of the same title for example, are listed to choose from. The
+  list and the question are on stderr, so that `--json` stays alone on stdout. Without a
+  terminal nothing is asked and standard input is not read: the command lists what fits on
+  stderr and ends with exit code `2`. The same holds for every command that takes a session.
+- A Pearl that somebody gave you has no conversation, so it is not among the sessions.
 - A session that a worker has is in the list with its machine (`on bay`). It is resumed on
   that worker by the KT that runs on this computer, `kt serve` or the app, and ktui shows it
   as `kt attach` does: leaving ktui leaves it running. `cli` and `plain` open ktui inline, `tui`
@@ -853,6 +857,10 @@ kt login [<provider>] [--device-auth] [--home-dir PATH]
   code directly. Tokens are stored at `~/.kohakuterrarium/codex-auth.json`.
   With a `base_url` set (custom OpenAI-Responses endpoint), it prompts for an
   API key instead.
+- `kt login grok-subscription` prints instructions and exits with `1`. Sign in with
+  `grok login`. When `grok models` shows grok.com, run `kt setup --source grok-cli`
+  to let KT use that login. A cursor.com session cannot authenticate this backend.
+  If you use xAI through OpenCode, run `kt setup --source opencode`.
 - For API-key backends: prompts (masked) and saves to
   `~/.kohakuterrarium/api_keys.yaml`.
 - A provider that signs in through its own package is named with that package; KT keeps no
@@ -1207,7 +1215,7 @@ kt lab-client --host <ws-url> --token <token> [flags]
 | `--name` | str | name of this computer | This worker's name, unique on the host. |
 | `--home-dir` | path | `~/.kohakuterrarium` | Config folder of this worker: keys, OAuth tokens, profiles, sessions. |
 | `--session-dir` | path | `<home-dir>/sessions` | Where session files go. |
-| `--heartbeat-interval` | seconds | `5.0` | Time between heartbeats. |
+| `--heartbeat-interval` | seconds | `5.0` | Time between heartbeats, more than 0. |
 | `--log-level` | as `kt run` | | |
 
 The host, token and name can also come from `KT_HOST_URL`, `KT_HOST_TOKEN` and
@@ -1529,7 +1537,7 @@ The files are, a later one before an earlier one: `/etc/kohakuterrarium/<role>.y
 - Editor exit code, for `kt edit` / `kt config edit`.
 - `kt drive` uses an extended set so scripts can branch: `0` ok, `1`
   error, `2` usage, `3` conflict (revision moved — refetch), `4` not
-  found, `5` permission denied.
+  found, `5` permission denied. What went wrong is on stderr.
 
 ## Interactive prompts
 

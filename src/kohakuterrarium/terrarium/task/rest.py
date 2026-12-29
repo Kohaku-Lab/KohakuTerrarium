@@ -126,17 +126,19 @@ class TeamAtRest:
                     enough=enough,
                 )
             await asyncio.sleep(_DELIVERY_SECONDS)
-            if all(
-                member.agent.settled_but_for(self._servers[member.creature_id].jobs)
-                for member in self._members()
-                if member.creature_id in self._servers
-            ):
+            if all(map(self._has_settled, self._members())):
                 # What waits in a channel is read now: nobody writes there any more.
                 readers = [m.agent.reads_later.finish() for m in self._members()]
                 left = [seconds for seconds in readers if seconds is not None]
                 if not left:
                     return
                 await asyncio.sleep(min([*left, _LATER_LOOK_SECONDS]))
+
+    def _has_settled(self, member: "Creature") -> bool:
+        """Whether ``member`` was waited for and has nothing left to do; one that joined
+        meanwhile was not."""
+        servers = self._servers.get(member.creature_id)
+        return servers is not None and member.agent.settled_but_for(servers.jobs)
 
 
 __all__ = ["WAIT_NOTICE_SECONDS", "OnlyServers", "TeamAtRest", "TellJobs"]

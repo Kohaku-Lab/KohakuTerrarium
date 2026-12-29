@@ -184,6 +184,12 @@ def test_a_package_is_found_used_and_removed(helpers, said, kt):
 
 
 def test_the_terminal_holds_what_a_person_needs(installed, said, kt):
+    keys = kt.home / "kt" / "api_keys.yaml"
+    before = keys.read_bytes()
+    for command in (("login",), ("config", "login")):
+        said(*command, "grok-subscription", lines="unused-key\n", ends=1)
+        assert keys.read_bytes() == before
+
     # The terminal holds what a person needs; the log is there when it is asked for.
     task = (
         "run",
@@ -211,12 +217,21 @@ def test_the_terminal_holds_what_a_person_needs(installed, said, kt):
     assert "openai" in said("config", "provider", "outage")
 
 
-def test_a_script_talks_to_a_creature(saved, said):
+def test_a_script_talks_to_a_creature(saved, said, kt):
     # A script talks to the creature: lines in, answers out, and the end of the
     # lines ends the command.
     assert said("run", HELPER, "--no-session", lines=ASKED) == ANSWERS
     assert said("run", HELPER, "--no-session") == ""
     assert said("resume", saved.stem, lines="Which day?\n") == "Friday, as I said.\n"
+    # Two sessions fit: nobody is there to choose, and the pipe is no answer to that.
+    said("run", HELPER, "--task", "What is new?")
+    for asked in (("What is new",), ()):
+        task = ("resume", *asked, "--task", "Which day?", "--json")
+        unclear = kt.run(*task, lines="1\n")
+        assert (unclear.returncode, unclear.stdout) == (2, ""), unclear.stderr
+        assert saved.stem in unclear.stderr and "terminal" in unclear.stderr
+    told = json.loads(said("resume", saved.stem, *task[1:]))
+    assert told["answer"] == "Friday, as I said."
     # Stopped there, it answers no more.
     for begin in (("run", HELPER, "--no-session"), ("resume", saved.stem)):
         assert "Friday" not in said(*begin, lines="/stop\nWhich day?\n")
