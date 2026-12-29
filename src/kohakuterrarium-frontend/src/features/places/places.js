@@ -114,7 +114,10 @@ const PLACES = {
     tabs.openTab({ kind, id })
   },
   /** With an id that one, else the first. */
-  gems: (tabs, id) => (id ? useGemsStore().open({ id, name: useGemsStore().byId(id)?.name }) : useGemsStore().openFirst()),
+  gems: (tabs, id) =>
+    id
+      ? useGemsStore().open({ id, name: useGemsStore().byId(id)?.name })
+      : useGemsStore().openFirst(),
   /** Claude Code, Codex, agy and others, with what they shall do chosen. */
   connect: (_tabs, answer) => openConnect(ANSWERS.includes(answer) ? answer : ""),
   symbionts: () => openConnect("manage"),
