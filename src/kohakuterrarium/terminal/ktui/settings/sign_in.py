@@ -22,6 +22,7 @@ from kohakuterrarium.studio.identity.api_keys import (
     set_key,
 )
 from kohakuterrarium.studio.identity.codex.oauth import get_status, login_async
+from kohakuterrarium.studio.identity.own_sign_in import NoKeyTakenError, own_sign_in
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 from kohakuterrarium.terminal.ktui.format import one_line
 from kohakuterrarium.terminal.ktui.settings.look import tell_look
@@ -35,8 +36,6 @@ logger = get_logger(__name__)
 
 # offered first; the others follow in KT's own order
 COMMON = ("openai", "anthropic", "gemini", "openrouter")
-# signed in by their own tools, or not a model provider: no key to ask for
-KEYLESS = {"grok-subscription", "credential"}
 ANOTHER = "another:"
 BY_CODE = {"id": "code", "label": "Use a code"}
 
@@ -54,8 +53,9 @@ def provider_items() -> list[dict]:
     rows = [
         row
         for row in list_keys_payload()
-        if row["backend_type"] not in KEYLESS
-        and not signs_in_with_browser(backends.get(row["provider"]))
+        # A "credential" is of a tool and no provider of models.
+        if row["backend_type"] != "credential"
+        and not own_sign_in(backends.get(row["provider"]))
     ]
     rank = {name: i for i, name in enumerate(COMMON)}
     rows.sort(key=lambda row: rank.get(row["provider"], len(rank)))
@@ -112,11 +112,8 @@ class SignIn:
             told = say(way, name=program.name, command=program.sign_in)
             self.shell.app.notify(told, "info")
             return False
-        if not any(row["provider"] == name for row in list_keys_payload()):
-            self.shell.app.notify(
-                say("{name} keeps its own sign-in: KT stores no key for it", name=name),
-                "info",
-            )
+        if way := own_sign_in(backend):
+            self.shell.app.notify(reason_of(NoKeyTakenError(way)), "info")
             return False
         return await self.key(name)
 

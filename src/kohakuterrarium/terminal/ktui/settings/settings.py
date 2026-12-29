@@ -59,7 +59,6 @@ from kohakuterrarium.terminal.ktui.pages.graph import growth
 from kohakuterrarium.terminal.ktui.pages.settings.options import parse
 from kohakuterrarium.terminal.ktui.pages.settings.rows import option_name
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
-from kohakuterrarium.terminal.ktui.settings.sign_in import KEYLESS
 from kohakuterrarium.terminal.ktui.words import many, reason_of, say
 from kohakuterrarium.core.config.types import UNLIMITED
 from kohakuterrarium.studio.identity.node_settings import SAME, SEPARATE
@@ -345,7 +344,7 @@ class Settings:
         items = []
         for row in list_backends():
             name, known = row["name"], bool(row["available"])
-            if row["backend_type"] in KEYLESS:
+            if row["backend_type"] == "grok-subscription":
                 state = say("signed in") if known else say("has its own sign-in")
             elif row["backend_type"] == "codex" and not row["base_url"]:
                 known = bool(get_status()["authenticated"])

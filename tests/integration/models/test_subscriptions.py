@@ -539,6 +539,10 @@ def test_grok_with_the_login_of_its_command_until_that_cannot_renew_it(
     grok.good = {"first"}
     assert client.get(f"{SETTINGS}/grok-status").json()["authenticated"] is False
     assert usage()["status"] == "not_logged_in"
+    # A key is no way in, so none is kept.
+    key = {"provider": "grok-subscription", "key": "unused"}
+    refused = client.post(f"{SETTINGS}/keys", json=key)
+    assert refused.status_code == 400 and "grok login" in refused.json()["detail"]
 
     login_consent.choose("grok-subscription")
     status = client.get(f"{SETTINGS}/grok-status").json()

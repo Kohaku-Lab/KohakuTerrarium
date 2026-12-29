@@ -118,6 +118,13 @@ async def test_an_unknown_provider_is_said():
     assert shell.said == [("unknown provider: nope", "error")]
 
 
+async def test_a_provider_without_a_key_says_where_its_login_is():
+    shell = _Shell()
+    assert not await shell.sign_in.provider("grok-subscription")
+    [(said, tone)] = shell.said
+    assert "grok login" in said and tone == "info" and not shell.asked
+
+
 # -- Codex ----------------------------------------------------------------
 
 

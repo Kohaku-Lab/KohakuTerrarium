@@ -368,6 +368,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{name}에는 자체 로그인이 있습니다. 실행하세요: {command}",
         "{name} hat eine eigene Anmeldung. Führe aus: {command}",
     ),
+    "Sign in with `grok login`. Check that `grok models` shows grok.com and run `kt setup --source grok-cli`. For an xAI login in OpenCode, run `kt setup --source opencode`.": (
+        "用 `grok login` 登入。確認 `grok models` 顯示 grok.com，再執行 `kt setup --source grok-cli`。若已在 OpenCode 登入 xAI，請執行 `kt setup --source opencode`。",
+        "用 `grok login` 登录。确认 `grok models` 显示 grok.com，再运行 `kt setup --source grok-cli`。如果已在 OpenCode 登录 xAI，请运行 `kt setup --source opencode`。",
+        "`grok login` でログインし、`grok models` に grok.com と表示されることを確認してから `kt setup --source grok-cli` を実行してください。OpenCode で xAI にログイン済みの場合は `kt setup --source opencode` を実行してください。",
+        "`grok login`으로 로그인하세요. `grok models`에 grok.com이 표시되는지 확인한 다음 `kt setup --source grok-cli`를 실행하세요. OpenCode에서 xAI에 로그인했다면 `kt setup --source opencode`를 실행하세요.",
+        "Melde dich mit `grok login` an. Prüfe, ob `grok models` grok.com anzeigt, und führe `kt setup --source grok-cli` aus. Wenn du bei xAI in OpenCode angemeldet bist, führe `kt setup --source opencode` aus.",
+    ),
     "You sign in to {name} through its package {package}; KT keeps no key for it.": (
         "{name} 由它的套件 {package} 負責登入；KT 不儲存它的金鑰。",
         "{name} 由它的包 {package} 负责登录；KT 不保存它的密钥。",

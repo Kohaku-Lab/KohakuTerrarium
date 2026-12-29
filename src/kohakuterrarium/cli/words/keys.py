@@ -1,13 +1,6 @@
 """The table of the API keys."""
 
 WORDS: dict[str, tuple[str, ...]] = {
-    "Sign in with `grok login`. Check that `grok models` shows grok.com and run `kt setup --source grok-cli`. For an xAI login in OpenCode, run `kt setup --source opencode`.": (
-        "用 `grok login` 登入。確認 `grok models` 顯示 grok.com，再執行 `kt setup --source grok-cli`。若已在 OpenCode 登入 xAI，請執行 `kt setup --source opencode`。",
-        "用 `grok login` 登录。确认 `grok models` 显示 grok.com，再运行 `kt setup --source grok-cli`。如果已在 OpenCode 登录 xAI，请运行 `kt setup --source opencode`。",
-        "`grok login` でログインし、`grok models` に grok.com と表示されることを確認してから `kt setup --source grok-cli` を実行してください。OpenCode で xAI にログイン済みの場合は `kt setup --source opencode` を実行してください。",
-        "`grok login`으로 로그인하세요. `grok models`에 grok.com이 표시되는지 확인한 다음 `kt setup --source grok-cli`를 실행하세요. OpenCode에서 xAI에 로그인했다면 `kt setup --source opencode`를 실행하세요.",
-        "Melde dich mit `grok login` an. Prüfe, ob `grok models` grok.com anzeigt, und führe `kt setup --source grok-cli` aus. Wenn du bei xAI in OpenCode angemeldet bist, führe `kt setup --source opencode` aus.",
-    ),
     "variable": (
         "環境變數",
         "环境变量",

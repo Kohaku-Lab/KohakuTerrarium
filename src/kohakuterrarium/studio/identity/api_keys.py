@@ -29,6 +29,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     load_backends,
     save_api_key,
 )
+from kohakuterrarium.studio.identity.own_sign_in import NoKeyTakenError, own_sign_in
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 
 _editing = deferred_module("kohakuterrarium.llm.keys.editing")
@@ -61,13 +62,15 @@ def _provider_credentials(
 def key_provider_names() -> list[str]:
     """Return the providers that are used with an API key."""
     backends = load_backends()
-    by_login = {
-        name
-        for name, backend in backends.items()
-        if backend.backend_type == "grok-subscription"
-        or (backend.backend_type == "codex" and not backend.base_url)
-    }
-    return sorted(set(_provider_credentials(backends)) - by_login)
+    names = _provider_credentials(backends)
+    return sorted(name for name in names if not own_sign_in(backends.get(name)))
+
+
+def check_takes_key(provider: str) -> None:
+    """Raise :class:`NoKeyTakenError`, which says how to sign in, for a provider that is
+    used without an API key."""
+    if way := own_sign_in(load_backends().get(provider)):
+        raise NoKeyTakenError(way)
 
 
 def keys_place() -> str:
@@ -168,12 +171,13 @@ def add_key(provider: str, key: str, name: str) -> str:
     """Put a key behind those that a provider has; its id.
 
     Raises:
-        ValueError: ``key`` is empty.
+        ValueError: ``key`` is empty, or the provider takes none.
         LookupError: there is no such provider.
     """
     if not key:
         raise ValueError("Provider and key are required")
     check_profiles_readable()
+    check_takes_key(provider)
     env_var = _env_var_of(provider)
     with default_stays():
         key_id = _editing.add(provider, key, name.strip(), env_var)
@@ -194,10 +198,12 @@ def change_keys(
     keys by their ids, and whether KT goes on with the next one.
 
     Raises:
-        ValueError: the key is a variable of the environment.
+        ValueError: the key is a variable of the environment, or the provider takes none.
         LookupError: there is no such provider or key.
     """
     check_profiles_readable()
+    if key:
+        check_takes_key(provider)
     env_var = _env_var_of(provider)
     if key:
         _editing.replace_secret(provider, key_id, key, env_var)
@@ -240,7 +246,8 @@ def several_to_lend(provider: str) -> dict[str, Any]:
 
 
 def set_key(provider: str, key: str) -> None:
-    """Persist an API key, rejecting missing values or unknown providers.
+    """Persist an API key, rejecting missing values, unknown providers and those that are
+    signed in to elsewhere.
 
     ``provider`` may also be the name that a saved session gives one of its secrets.
     """
@@ -250,6 +257,7 @@ def set_key(provider: str, key: str) -> None:
         save_api_key(provider, key)
         return
     check_profiles_readable()
+    check_takes_key(provider)
     if provider not in _provider_credentials():
         raise LookupError(f"Provider not found: {provider}")
     with default_stays():
