@@ -6,7 +6,7 @@
     ><template v-if="unsentCount"
       >{{ " " }}<b class="font-medium" data-test="server-silent-unsent">{{ t("remote.silentUnsent", { n: unsentCount }) }}</b></template
     >
-    <template v-if="inApp && !failed">
+    <template v-if="inApp && !failed && !tellsOnly">
       <button type="button" class="ml-2 px-3 py-0.5 rounded-md bg-iolite text-white font-medium hover:bg-iolite-shadow disabled:opacity-60" :disabled="opening" data-test="page-again" @click="reload">{{ losing ? t("update.reloadAnyway") : t("update.reload") }}</button>
       <button v-if="losing" type="button" class="ml-1 px-2 py-0.5 rounded-md text-warm-700 dark:text-warm-200 hover:bg-amber/15 transition-colors" @click="stay">{{ t("update.stay") }}</button>
     </template>
@@ -32,6 +32,7 @@ import { addressClosed } from "@/platform/ws/addressClosed"
 import { pageShutOut, serverSilent } from "@/platform/ws/serverSilent"
 import { unsentCount } from "@/state/waiting/unsent"
 
+const props = defineProps({ tellsOnly: { type: Boolean, default: false } })
 /** Over every page while KT does not answer: what is shown is how it was before, and what the user said since waits. */
 const { t } = useI18n()
 const bar = ref(null)
@@ -71,6 +72,7 @@ const says = computed(() => {
 const wayOn = computed(() => {
   if (!pageShutOut.value) return startCommand.value && t("remote.silentStart", { command: startCommand.value })
   if (!inApp.value) return t("remote.startedAgainRun", { command: "kt web" })
+  if (props.tellsOnly) return t("remote.startedAgainMain")
   return failed.value ? t("remote.startedAgainByHand") : ""
 })
 // Each of these says more in its own place.
