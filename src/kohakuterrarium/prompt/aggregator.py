@@ -35,6 +35,7 @@ from kohakuterrarium.prompt.framework_hints import (
     execution_model,
     get_framework_hint,
     is_default_hint,
+    system_line,
     working_folder_line,
 )
 from kohakuterrarium.modules.plugin.base import PluginContext as RuntimePluginContext
@@ -399,13 +400,17 @@ def prompt_sections(
         if execution:
             parts.append(Section("execution", execution))
 
-        if (
-            working_folder
-            and not names_folder(rendered_base, working_folder)
-            and works_in_folder(registry, visible_tool_names(registry, visibility))
+        if working_folder and works_in_folder(
+            registry, visible_tool_names(registry, visibility)
         ):
-            line = working_folder_line(working_folder)
-            parts.append(Section("folder", line, same_as=""))
+            lines = []
+            if not names_folder(rendered_base, working_folder):
+                lines.append(working_folder_line(working_folder))
+            # The part about another place names the system there.
+            if not place:
+                lines.append(system_line())
+            if lines:
+                parts.append(Section("folder", " ".join(lines), same_as=""))
 
     if place:
         parts.append(Section("place", place))

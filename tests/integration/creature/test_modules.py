@@ -103,6 +103,7 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.modules.tool.function import tool as kt_tool
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
+from kohakuterrarium.prompt.framework_hints import system_line
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.modules.trigger.timer import TimerTrigger
@@ -1369,7 +1370,7 @@ class TestModulesIntegration:
             asked = reader_llm.call_log[0][-1]["content"]
             assert asked == (
                 f"{task}\n\n[Working folder: {tmp_path.as_posix()}. "
-                "Relative paths start there.]"
+                f"Relative paths start there. {system_line()}]"
             )
             assert "the right one" in str(reader_llm.call_log[1][-1]["content"])
             cards = [

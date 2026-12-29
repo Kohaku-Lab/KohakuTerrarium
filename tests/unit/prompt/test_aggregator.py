@@ -14,7 +14,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
 )
 from kohakuterrarium.prompt.aggregator import aggregate_system_prompt
-from kohakuterrarium.prompt.framework_hints import team_block
+from kohakuterrarium.prompt.framework_hints import system_line, team_block
 from kohakuterrarium.skills.registry import Skill, SkillRegistry
 
 
@@ -266,7 +266,7 @@ def test_the_working_folder_is_told_where_a_tool_works_in_it():
             base, registry, working_folder="C:/work", **options
         )
 
-    assert build().endswith(line)
+    assert build().endswith(f"{line} {system_line()}")
     assert line not in build("You work in C:/work, always.")
     assert line not in build(registry=_registry("info"))
     assert line not in build(include_hints=False)

@@ -193,7 +193,7 @@ def spawn_refusal(engine: "Terrarium", parent: "Creature") -> str:
     if cap and living >= cap:
         return (
             f"The group has {living} of {cap} creatures: remove one "
-            "whose work is done, or ask the user for more."
+            "that nobody needs, or ask the user for more."
         )
     for holder, used, limit in _line(engine, parent):
         if limit is not None and used >= limit:
@@ -201,7 +201,7 @@ def spawn_refusal(engine: "Terrarium", parent: "Creature") -> str:
             has = "You have" if own else f"`{holder.name}` has"
             return (
                 f"{has} {used} of {limit} creatures below {'you' if own else 'it'}: "
-                f"remove one whose work is done, or ask {whom} for more and say "
+                f"remove one that nobody needs, or ask {whom} for more and say "
                 "how many."
             )
     return ""

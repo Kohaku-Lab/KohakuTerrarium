@@ -497,7 +497,7 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             },
             "options": {
                 "type": "array",
-                "description": "Versions, not yes and no",
+                "description": "Choices, not yes and no",
                 "items": {
                     "type": "object",
                     "properties": {

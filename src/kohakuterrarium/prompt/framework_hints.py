@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.platform.system_name import system_name
 
 logger = get_logger(__name__)
 
@@ -276,6 +277,11 @@ _DEFAULTS: dict[str, str] = {
 def working_folder_line(folder: str | Path) -> str:
     """Tell a model where its tools work; one line, also when the folder changes."""
     return f"Working folder: {Path(folder).as_posix()}. Relative paths start there."
+
+
+def system_line() -> str:
+    """Tell a model on which system its tools run, for those that run in this process."""
+    return f"The system is {system_name()}."
 
 
 def call_discipline(tool_format: str) -> str:

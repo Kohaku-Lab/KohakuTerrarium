@@ -26,7 +26,8 @@ Manages channels, who listens or sends on them, and reads what was said.
 
 ## Behavior
 
-- `create` puts you on it too; `channels` of `group_add_node` or `wire` add the others.
+- `create` puts you on it too. Once it exists, `channels` of `group_add_node` or `wire`
+  add the others.
 - Creatures outside your team join by themselves: tell them the name. You may take
   them off a channel your team made; they are told.
 - A new listener gets what is unanswered too; `read` shows all.

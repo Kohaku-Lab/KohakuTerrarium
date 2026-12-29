@@ -7,7 +7,7 @@ tags: [group]
 
 # group_add_node
 
-Adds a creature to your graph as your child: it and what it spawns are your team.
+Adds a creature to your graph; it and what it spawns are your team.
 
 ## Arguments
 
@@ -25,10 +25,10 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 
 ## Behavior
 
-- It works while you go on or end your turn. How `task` ended you hear once, in a new
-  turn, whoever gets the result; also when it fails or is cut by a restart. Say in
-  `task` who gets the result, if not you.
-- It takes your plugin policies, such as approval.
+- It works while you go on or end your turn. How `task` ended you hear once,
+  whoever gets the result; also when it fails or is cut by a restart. Say in `task` who
+  gets the result, if not you.
+- It takes your plugin policies, such as approval, and is never privileged.
 - Without `task` it waits; your first message says its part, on a channel for all at
   once: `@ann speaks for the users, @bo ...`.
 - With `bud_of` it knows the whole conversation, so `task` says only what is new.
@@ -37,6 +37,9 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 
 `llm` is written `provider/model@option=value,other=value`, the options as you like. One
 that cannot be used starts nothing, and the answer names the closest ones.
+
+When a team or the group is full, nothing is started: remove a member that nobody needs,
+or ask your creator or the user for more.
 
 The result says how many live below you (`team_size`) and how many may live below
 the new one (`spawn_limit`). A limit counts every living creature below one: children

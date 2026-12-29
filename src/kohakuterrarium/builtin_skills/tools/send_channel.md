@@ -26,7 +26,8 @@ Publishes onto a named group channel.
   there is, read it at once; `@all` is everyone. The others read what was said when the
   talk pauses, for a minute or so. So ask and end your turn: that pause wakes you, too.
 - A word of the user is read at once by those who talk there, or by all if nobody does.
-- A discussion ends when one of you says what was decided, with `decision`: one message
+- Members answer each other directly, by `@name` or `reply_to`, without being called on.
+  A discussion ends when one of you says what was decided, with `decision`: one message
   that is clear by itself. The user finds it on the list of decisions.
 - `held_for` in the result: it waits for a machine that is away. Do not send it again.
 

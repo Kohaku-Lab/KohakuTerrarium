@@ -75,7 +75,7 @@ from kohakuterrarium.prompt.aggregator import (
     aggregate_system_prompt,
     works_in_folder,
 )
-from kohakuterrarium.prompt.framework_hints import working_folder_line
+from kohakuterrarium.prompt.framework_hints import system_line, working_folder_line
 from kohakuterrarium.session.pearls.generated import keep_answered_picture
 from kohakuterrarium.session.store.records.run_facts import (
     BY_CREATURE,
@@ -545,7 +545,7 @@ class SubAgent:
             return ""
         if not works_in_folder(self.registry, self.registry.list_tools()):
             return ""
-        place = getattr(self._host_agent, "place_note", "") if hands else ""
+        place = getattr(self._host_agent, "place_note", "") if hands else system_line()
         return f"{working_folder_line(folder)} {place}".rstrip()
 
     def _budget_is_spent(self) -> SubAgentResult | None:

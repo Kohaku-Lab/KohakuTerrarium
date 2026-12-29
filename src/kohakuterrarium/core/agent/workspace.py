@@ -46,7 +46,7 @@ from kohakuterrarium.core.tools.gate import visible_tool_names
 from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.modules.plugin.base import PluginLockedError
 from kohakuterrarium.prompt.aggregator import names_folder, works_in_folder
-from kohakuterrarium.prompt.framework_hints import working_folder_line
+from kohakuterrarium.prompt.framework_hints import system_line, working_folder_line
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
 from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.logging import get_logger
@@ -153,6 +153,8 @@ class WorkspaceController:
 
     def _add_slip(self, folder: Path) -> None:
         line = working_folder_line(self._told(folder))
+        if getattr(self._agent, "hands", None) is None:
+            line = f"{line} {system_line()}"
         text = f"[{line} {_ANOTHER_BEFORE}]"
         self._agent.add_slip(text, source="workspace", key="folder", in_summary=True)
 
