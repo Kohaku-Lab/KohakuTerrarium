@@ -119,8 +119,6 @@ public class MainActivity extends Activity {
     // Marks an answer the app gave a page itself, and what an address says to everybody.
     private static final String FROM_APP = "X-KT-App";
     private static final String KNOWN_PATH = "/healthz";
-    // What a computer answers a device that is not paired with it.
-    private static final int STRANGER = 401;
     private static final int HOST_BOOT_POLL_MS = 250;
     // From here on the page says that it takes longer, and asks less often.
     private static final int HOST_BOOT_LONG_MS = 30_000;
@@ -266,11 +264,16 @@ public class MainActivity extends Activity {
         look.followPhone();
     }
 
-    /** A page or a sheet of the page is left first, as in a browser. */
+    /**
+     * A page or a sheet of the page is left first, as in a browser; what stands before a
+     * computer, such as its pairing, is left for the phone.
+     */
     @Override
     public void onBackPressed() {
         boolean onPage = webView != null && webView.getVisibility() == View.VISIBLE;
-        if (onPage && webView.canGoBack()) webView.goBack();
+        if (onPage && places.isAtComputer()
+            && !(places.isLetIn() && places.isOwn(webView.getUrl()))) openPhone("");
+        else if (onPage && webView.canGoBack()) webView.goBack();
         else super.onBackPressed();
     }
 
@@ -351,8 +354,11 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return request.isForMainFrame()
-                    && leavesPage(view.getUrl(), request.getUrl(), request.isRedirect());
+                if (!request.isForMainFrame()) return false;
+                boolean leaves =
+                    leavesPage(view.getUrl(), request.getUrl(), request.isRedirect());
+                if (!leaves) places.loads();
+                return leaves;
             }
 
             @Override
@@ -416,11 +422,14 @@ public class MainActivity extends Activity {
                 WebView view, WebResourceRequest request, WebResourceResponse answer
             ) {
                 super.onReceivedHttpError(view, request, answer);
-                if (request.isForMainFrame() && answer.getStatusCode() == STRANGER
+                if (request.isForMainFrame() && answer.getStatusCode() == LetIn.STRANGER
                     && asksToPair(request.getUrl().toString())) {
                     pageProof.beginsAnew();
                     reachComputer();
                     return;
+                }
+                if (request.isForMainFrame() && places.isOwn(request.getUrl().toString())) {
+                    places.refuses(answer.getStatusCode());
                 }
                 Map<String, String> headers = answer.getResponseHeaders();
                 boolean own = headers != null && headers.containsKey(FROM_APP);
@@ -438,6 +447,7 @@ public class MainActivity extends Activity {
                     pageMoves = false;
                     view.clearHistory();
                 }
+                places.shows(url);
                 // Written by itself only after half a minute, and the pairing with a computer is in it.
                 CookieManager.getInstance().flush();
                 if (destroyed || webView == null || !places.isPhone(url)) return;
@@ -685,6 +695,7 @@ public class MainActivity extends Activity {
         showStatus(words("computer_connecting", places.computerName()));
         mainHandler.removeCallbacks(computerLate);
         byCode.loads(address);
+        places.loads();
         mainHandler.postDelayed(computerLate, byCode.pageMs(COMPUTER_MS));
         pageMoves = true;
         // The login page of a tunnel may count on the white of a browser.

@@ -39,8 +39,10 @@ Briefcase-generated tree between ``briefcase create android`` and
   it stands under two computers.  ``ByCode.java`` is what is different
   while the app goes to a computer whose code the user reads.  What a
   page asks for at an address without a proof fails by ``Unreached.java``.
-  ``Addresses``, ``Computers``, ``Proof``, ``KeptProof`` and ``ByCode``
-  use nothing of Android, and
+  ``LetIn.java`` knows whether the computer has let this phone in: until
+  then Back leads to the phone, and the next start of the app does too.
+  ``Addresses``, ``Computers``, ``Proof``, ``KeptProof``, ``ByCode`` and
+  ``LetIn`` use nothing of Android, and
   ``tests/integration/outside/test_android_proof.py`` and
   ``tests/unit/packaging/test_android_addresses.py`` run them on a
   computer with a JDK.

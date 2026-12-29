@@ -285,6 +285,21 @@ it("shows no book where the server has none", async () => {
   expect(part("gem-book").exists()).toBe(false)
 })
 
+it.each([
+  ["failed", "This wake did not finish."],
+  ["interrupted", "You stopped it."],
+])("shows what a wake that %s had sent, and then how it ended", async (outcome, ended) => {
+  const did = [{ do: "told", text: "The dentist moved to 17:00.", result: "r1" }]
+  gems.diary.mockResolvedValue({
+    entries: [wake(1, HOUR, { nothing: false, outcome, did, trouble: null })],
+    more: false,
+  })
+  await open()
+  const said = part("diary-wake").text()
+  expect(said.indexOf("The dentist moved to 17:00.")).toBeGreaterThan(0)
+  expect(said.indexOf(ended)).toBeGreaterThan(said.indexOf("17:00"))
+})
+
 it("says what a wake cost: money first, and what came from the cache apart", async () => {
   const tokens = { in: 287_687, cached: 256_201, out: 16_778 }
   const paid = { cost_usd: 0.254, covered_usd: 0, covered_tokens: 0, unpriced_tokens: 0 }

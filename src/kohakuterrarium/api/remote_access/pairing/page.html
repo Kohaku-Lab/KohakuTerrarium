@@ -21,6 +21,7 @@ input,button{font:inherit;height:3rem;border-radius:.625rem;border:1px solid var
 input{flex:1;min-width:0;padding:0 .75rem;background:transparent;font-family:"JetBrains Mono","Cascadia Mono",ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-align:center}
 input::placeholder{color:var(--muted);opacity:.7}
 button{padding:0 1rem;font-weight:600;border-color:transparent;background:#5a4fcf;color:#fff}
+a{display:block;margin:1.5rem 0 0;padding:.6875rem 1rem;border-radius:.625rem;border:1px solid var(--muted);color:inherit;font-weight:600;text-decoration:none}
 :focus-visible{outline:2px solid var(--terrarium);outline-offset:2px}
 [hidden]{display:none}
 </style>
@@ -35,11 +36,13 @@ button{padding:0 1rem;font-weight:600;border-color:transparent;background:#5a4fc
 <input id="code" type="text" placeholder="ABCD-2345" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
 <button id="go" type="submit"></button>
 </form>
+<a id="leave" href="ktapp://phone" hidden></a>
 </main>
 <script>
 "use strict"
 const TEXTS = {
   en: {
+    leave: ["Back to this phone"],
     home: ["Enter the code from the computer", "KT on the home screen is paired once by itself. On the computer, open Settings, then Phone and remote."],
     typed: ["Code", "Connect"],
     scan: ["Scan the code on the computer", "On the computer, open Settings, then Phone and remote."],
@@ -52,6 +55,7 @@ const TEXTS = {
     offline: ["No connection to the computer", "Trying again."],
   },
   "zh-TW": {
+    leave: ["回到這支手機"],
     home: ["輸入電腦上的代碼", "主畫面上的 KT 要自己配對一次。在電腦上打開「設定」，再選「手機與遠端」。"],
     typed: ["代碼", "連線"],
     scan: ["掃描電腦上的 QR code", "在電腦上打開「設定」，再選「手機與遠端」。"],
@@ -64,6 +68,7 @@ const TEXTS = {
     offline: ["連不到電腦", "正在重試。"],
   },
   "zh-CN": {
+    leave: ["回到这部手机"],
     home: ["输入电脑上的配对码", "主屏幕上的 KT 要自己配对一次。在电脑上打开“设置”，再选“手机与远程”。"],
     typed: ["配对码", "连接"],
     scan: ["扫描电脑上的二维码", "在电脑上打开“设置”，再选“手机与远程”。"],
@@ -76,6 +81,7 @@ const TEXTS = {
     offline: ["连不上电脑", "正在重试。"],
   },
   ja: {
+    leave: ["このスマホに戻る"],
     home: ["パソコンのコードを入力してください", "ホーム画面の KT は、一度だけ別にペアリングします。パソコンで「設定」の「スマホとリモート」を開きます。"],
     typed: ["コード", "接続"],
     scan: ["パソコンの QR コードを読み取ってください", "パソコンで「設定」の「スマホとリモート」を開きます。"],
@@ -88,6 +94,7 @@ const TEXTS = {
     offline: ["パソコンに接続できません", "再試行しています。"],
   },
   ko: {
+    leave: ["이 휴대폰으로 돌아가기"],
     home: ["컴퓨터에 표시된 코드를 입력하세요", "홈 화면의 KT는 따로 한 번 페어링합니다. 컴퓨터에서 설정의 '휴대폰과 원격'을 여세요."],
     typed: ["코드", "연결"],
     scan: ["컴퓨터에 표시된 QR 코드를 스캔하세요", "컴퓨터에서 설정의 '휴대폰과 원격'을 여세요."],
@@ -100,6 +107,7 @@ const TEXTS = {
     offline: ["컴퓨터에 연결할 수 없습니다", "다시 시도하는 중입니다."],
   },
   de: {
+    leave: ["Zurück zu diesem Handy"],
     home: ["Den Code vom Computer eingeben", "KT auf dem Startbildschirm wird einmal für sich gekoppelt. Am Computer unter Einstellungen „Von unterwegs nutzen“ öffnen."],
     typed: ["Code", "Verbinden"],
     scan: ["Den Code am Computer scannen", "Am Computer unter Einstellungen „Von unterwegs nutzen“ öffnen."],
@@ -213,6 +221,9 @@ function start() {
 const [codeWord, goWord] = TEXTS[language].typed
 element("code").setAttribute("aria-label", codeWord)
 element("go").textContent = goWord
+// Only the KT app of a phone knows where this leads.
+element("leave").textContent = TEXTS[language].leave[0]
+element("leave").hidden = typeof window.KohakuBridge?.place !== "function"
 element("typed").addEventListener("submit", (event) => {
   event.preventDefault()
   // The whole link may be pasted as well.

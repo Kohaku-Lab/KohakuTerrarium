@@ -93,6 +93,26 @@ public class Coded {
     }
 }
 """
+# Whether the next start of the app leads to the computer, after each step.
+ENTERED = """package org.kohaku.terrarium;
+
+public class Entered {
+    public static void main(String[] one) {
+        LetIn computer = new LetIn(false);
+        for (String step : one) {
+            String[] said = step.split(" ");
+            switch (said[1]) {
+                case "scans": computer.goesTo("http://a/#pair=x", computer.is()); break;
+                case "opens": computer.goesTo("http://a", true); break;
+                case "loads": computer.loads(); break;
+                case "gets": computer.refuses(Integer.parseInt(said[2])); break;
+                default: computer.shows();
+            }
+            System.out.print(computer.is() + " ");
+        }
+    }
+}
+"""
 
 
 @pytest.fixture(scope="module")
@@ -104,11 +124,11 @@ def built(tmp_path_factory):
     folder = tmp_path_factory.mktemp("java")
     (folder / "Asked.java").write_text(ASKED, encoding="utf-8")
     (folder / "Kept.java").write_text(KEPT, encoding="utf-8")
-    files = [
-        JAVA / f"{name}.java" for name in ("Addresses", "ByCode", "Proof", "KeptProof")
-    ]
+    parts = ("Addresses", "ByCode", "LetIn", "Proof", "KeptProof")
+    files = [JAVA / f"{name}.java" for name in parts]
+    (folder / "Entered.java").write_text(ENTERED, encoding="utf-8")
     (folder / "Coded.java").write_text(CODED, encoding="utf-8")
-    files += [folder / f"{name}.java" for name in ("Asked", "Kept", "Coded")]
+    files += [folder / f"{name}.java" for name in ("Asked", "Kept", "Coded", "Entered")]
     command = ["javac", "-encoding", "UTF-8", "-d", folder, *files]
     subprocess.run(command, check=True, timeout=120)
     return folder
@@ -139,6 +159,37 @@ def test_a_code_the_user_reads_always_leads_on_and_gives_the_computer_time(built
     }
     asked = subprocess.run(
         ["java", "-cp", built, "org.kohaku.terrarium.Coded", *steps],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=120,
+    )
+    assert asked.stdout.split() == list(steps.values())
+
+
+def test_the_app_comes_back_to_a_computer_once_it_was_let_in(built):
+    """A pairing nobody answered is over with the app, which then begins at the phone. A
+    computer that let the phone in stays, also while a tunnel answers for it with an error;
+    one that asks to pair again does not."""
+    steps = {
+        "1 scans": "false",
+        "2 gets 401": "false",
+        "3 shows": "false",
+        "4 shows": "false",
+        "5 loads": "false",
+        "6 shows": "true",
+        "7 opens": "true",
+        "8 gets 502": "true",
+        "9 loads": "true",
+        "10 gets 401": "false",
+        "11 shows": "false",
+        "12 opens": "true",
+        "13 scans": "false",
+        "14 gets 502": "false",
+        "15 shows": "false",
+    }
+    asked = subprocess.run(
+        ["java", "-cp", built, "org.kohaku.terrarium.Entered", *steps],
         capture_output=True,
         text=True,
         check=True,

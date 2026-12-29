@@ -31,6 +31,7 @@ final class Places {
     private String at;
     private String name;
     private boolean atComputer;
+    private final LetIn letIn;
     // The page left the computer because it did not answer.
     private boolean lost = false;
     // It answered, but gave no proof: this phone may not be paired with it any more.
@@ -42,7 +43,9 @@ final class Places {
         computer = kept.getString("computer", "");
         at = Reach.of(context, computer).now();
         name = kept.getString("name", "");
-        atComputer = kept.getBoolean("at_computer", false) && !computer.isEmpty();
+        // An app of before kept no more than the name a computer tells once the phone is in.
+        letIn = new LetIn(kept.getBoolean("let_in", !name.isEmpty()));
+        atComputer = kept.getBoolean("at_computer", false) && letIn.is() && !computer.isEmpty();
     }
 
     /** ``scheme://host:port`` of an address; empty when it is none of the web. */
@@ -85,6 +88,30 @@ final class Places {
         return atComputer ? at : "";
     }
 
+    /** Whether the computer in use has let this phone in. */
+    synchronized boolean isLetIn() {
+        return letIn.is();
+    }
+
+    /** Another page of the computer comes. */
+    synchronized void loads() {
+        letIn.loads();
+    }
+
+    /** The page of the computer at ``address`` is there. */
+    synchronized void shows(String address) {
+        if (!atComputer || !at.equals(originOf(address))) return;
+        letIn.shows();
+        keep();
+    }
+
+    /** The computer answered with an error instead of its page. */
+    synchronized void refuses(int status) {
+        if (!atComputer) return;
+        letIn.refuses(status);
+        keep();
+    }
+
     synchronized void setPhone(String origin) {
         phone = origin;
     }
@@ -93,6 +120,8 @@ final class Places {
     synchronized boolean goToComputer(String address, String called) {
         String origin = originOf(address);
         if (origin.isEmpty()) return false;
+        // Only a computer that let the phone in is in the list, and has a name there.
+        letIn.goesTo(address, called != null || (letIn.is() && origin.equals(computer)));
         if (called != null) name = shortened(called);
         else if (!origin.equals(computer)) name = "";
         computer = origin;
@@ -177,6 +206,7 @@ final class Places {
             .putString("computer", computer)
             .putString("name", name)
             .putBoolean("at_computer", atComputer)
+            .putBoolean("let_in", letIn.is())
             .apply();
     }
 }

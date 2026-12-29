@@ -7,22 +7,20 @@
     </button>
     <div v-if="entry" class="mt-1 kt-text-emphasis leading-[1.55] text-warm-800 dark:text-warm-100 break-words">
       <AssistantText v-if="hello" class="mb-2" v-bind="says" :ui-store="uiStore" :ui-address="uiAddress" :content="hello" data-test="diary-hello" @say="$emit('say', $event)" />
-      <template v-if="entry.outcome === 'done'">
-        <div v-for="one in told" :key="one.result" :data-test="`diary-${one.do}`">
-          <span v-if="unopened.has(one.result)" class="float-left mr-1.5 px-1.5 rounded-full kt-text-caption font-medium text-sage-ink bg-sage/15">{{ t("gems.diary.new") }}</span>
-          <AssistantText v-bind="says" :content="one.text" @say="$emit('say', $event)" />
-        </div>
-        <ul v-if="files.length" class="m-0 mt-1.5 p-0 list-none flex flex-wrap gap-1.5">
-          <li v-for="path in files" :key="path" class="max-w-full">
-            <button type="button" :class="CHIP" :title="path" data-test="diary-file" @click="$emit('file', path)">
-              <span class="i-carbon-download shrink-0" /><span class="truncate">{{ nameOf(path) }}</span>
-            </button>
-          </li>
-        </ul>
-        <AssistantText v-if="entry.said && !steps && (isNews || open)" v-bind="says" :ui-store="uiStore" :ui-address="uiAddress" :class="[told.length && 'mt-2', !isNews && 'text-warm-600 dark:text-warm-400']" :content="last || entry.said" data-test="diary-said" @say="$emit('say', $event)" />
-      </template>
-      <p v-else-if="entry.outcome === 'interrupted'" class="m-0 text-warm-600 dark:text-warm-400">{{ t("gems.diary.stopped") }}</p>
-      <p v-else class="m-0">
+      <div v-for="one in told" :key="one.result" :data-test="`diary-${one.do}`">
+        <span v-if="unopened.has(one.result)" class="float-left mr-1.5 px-1.5 rounded-full kt-text-caption font-medium text-sage-ink bg-sage/15">{{ t("gems.diary.new") }}</span>
+        <AssistantText v-bind="says" :content="one.text" @say="$emit('say', $event)" />
+      </div>
+      <ul v-if="files.length" class="m-0 mt-1.5 p-0 list-none flex flex-wrap gap-1.5">
+        <li v-for="path in files" :key="path" class="max-w-full">
+          <button type="button" :class="CHIP" :title="path" data-test="diary-file" @click="$emit('file', path)">
+            <span class="i-carbon-download shrink-0" /><span class="truncate">{{ nameOf(path) }}</span>
+          </button>
+        </li>
+      </ul>
+      <AssistantText v-if="entry.said && !steps && (isNews || open)" v-bind="says" :ui-store="uiStore" :ui-address="uiAddress" :class="[told.length && 'mt-2', !isNews && 'text-warm-600 dark:text-warm-400']" :content="last || entry.said" data-test="diary-said" @say="$emit('say', $event)" />
+      <p v-if="entry.outcome === 'interrupted'" class="m-0 mt-1.5 first:mt-0 text-warm-600 dark:text-warm-400">{{ t("gems.diary.stopped") }}</p>
+      <p v-else-if="entry.outcome !== 'done'" class="m-0 mt-1.5 first:mt-0">
         <span class="i-carbon-warning-alt text-coral mr-1.5" />{{ t("gems.diary.failed") }}<span v-if="open" class="block font-mono kt-text-caption text-warm-600 dark:text-warm-400">{{ troubleText(entry.trouble, t, { whole: true }) }}</span>
       </p>
 
@@ -96,7 +94,7 @@ const files = computed(() => [...new Set(done.value.told.flatMap((one) => one.fi
 const reason = computed(() => props.why.map((one) => whyText(one, t)).join(t("gems.diary.and")))
 const others = computed(() => [...new Set(done.value.others.map(deedText))])
 /** Whether its small deeds are all there is to show. */
-const bare = computed(() => props.entry.outcome === "done" && !props.entry.said && !["told", "asked", "sessions", "set"].some((kind) => done.value[kind].length))
+const bare = computed(() => !props.entry.said && !["told", "asked", "sessions", "set"].some((kind) => done.value[kind].length))
 
 const KNOWN = ["noted", "dropped", "finished", "wrote", "answered", "point"]
 function deedText(one) {
