@@ -354,10 +354,12 @@ class Controller:
 
     def registered_tool_schemas(self) -> "list[ToolSchema]":
         """The schemas of every registered tool and sub-agent, hidden ones included."""
+        visibility = self.tool_visibility()
         return build_tool_schemas(
             self.registry,
             tool_doc_mode=self.config.tool_doc_mode,
             background_jobs=self.config.background_jobs,
+            hidden=visibility.hidden_tools if visibility else frozenset(),
         )
 
     def live_tool_schemas(self) -> "list[ToolSchema]":

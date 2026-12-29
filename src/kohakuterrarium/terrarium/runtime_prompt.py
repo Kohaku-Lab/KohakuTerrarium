@@ -324,7 +324,8 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
         lines.append("")
     if team:
         lines.extend(["", team])
-    return "\n".join(lines).rstrip()
+    text = "\n".join(lines).rstrip()
+    return creature.own_ways.fitted(text) if creature.own_ways else text
 
 
 def _has_room(creature: "Creature", text: str) -> bool:

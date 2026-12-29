@@ -299,6 +299,9 @@ kinds; KT picks the likely one and you can change it:
   talk it joins in only when it has something to say. What you ask there it does as if
   you had asked in KT; what others ask it takes as a wish.
 
+A Gems can also be in a [channel](channel-rooms.md) of KT: open its conversation, add a creature and
+a channel, and let it listen and write there. Name it with `@Ruby`, and it answers in the channel.
+
 You are heard everywhere, others only where you add them; who is not heard gets no answer.
 To let a whole group be heard, turn on **Listen to everybody here** for that place on its
 page, or use `--everybody on`; the page also names who wrote there without an answer, and

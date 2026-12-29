@@ -8,17 +8,23 @@ from tests.helpers.managers.gem_life import DAY, HOUR, call
 
 
 def _offered(creature):
-    schemas = creature.agent.controller._get_native_tool_schemas()
-    return {schema.name for schema in schemas}
+    schemas = creature.agent.controller.live_tool_schemas()
+    return {schema.name: schema.description for schema in schemas}
 
 
 async def test_a_gem_is_offered_its_own_tools_and_no_group_tool(life, ruby):
     group = set(GROUP_TOOL_NAMES)
+    ruby.session.creature.agent.controller.config.tool_format = "native"
     offered = _offered(ruby.session.creature)
-    assert TOOL_NAMES <= offered
-    assert offered & group == set()
-    plain = _offered(await life.creature("helper"))
-    assert group <= plain and not plain & TOOL_NAMES
+    assert TOOL_NAMES <= offered.keys()
+    assert offered.keys() & group == set()
+    named = [name for name in group for said in offered.values() if name in said]
+    assert named == [], "no description sends it to a tool that it does not have"
+    helper = await life.creature("helper")
+    helper.agent.controller.config.tool_format = "native"
+    plain = _offered(helper)
+    assert group <= plain.keys() and not plain.keys() & TOOL_NAMES
+    assert "send_channel" in plain["ask"]
 
 
 async def _work(ruby, **args):
