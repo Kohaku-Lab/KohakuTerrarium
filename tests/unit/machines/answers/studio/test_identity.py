@@ -11,6 +11,7 @@ from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.machines.answers.studio import identity as mod
 from kohakuterrarium.machines.answers.studio.identity import StudioIdentityAdapter
+from tests.helpers.waiting import wait_until
 
 
 class _FakeNode:
@@ -121,8 +122,7 @@ class TestCodexLoginByCode:
         assert "took the place" in (await first)["error"]["message"]
         assert ended == ["code"]
         adapter.detach()
-        await asyncio.sleep(0.01)
-        assert ended == ["code"] * 2
+        await wait_until(lambda: ended == ["code"] * 2)
 
     async def test_two_at_once_leave_the_later_one_and_answer_both(self, monkeypatch):
         gate = asyncio.Event()

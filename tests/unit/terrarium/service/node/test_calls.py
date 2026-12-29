@@ -216,32 +216,34 @@ class TestJobs:
         with pytest.raises(WorkspaceFileError, match="gone"):
             await finish_job(node.service, started)
 
-        undone = []
+        begun, undone = asyncio.Event(), []
 
         @registry.node_op("t.wait", job=True)
         async def wait(service, *, progress):
+            begun.set()
             try:
                 await asyncio.Event().wait()
             finally:
                 undone.append(True)
 
         started = await node.service.start_job("t.wait")
-        await asyncio.sleep(0.05)
+        await asyncio.wait_for(begun.wait(), 30)
         stopped = await node.service.cancel_job(started["job_id"])
         assert (stopped["state"], undone) == ("cancelled", [True])
         with pytest.raises(JobCancelledError):
             await finish_job(node.service, started)
 
     async def test_the_job_goes_on_when_its_starter_leaves(self, node):
-        step, ended = asyncio.Event(), asyncio.Event()
+        begun, step, ended = asyncio.Event(), asyncio.Event(), asyncio.Event()
 
         @registry.node_op("t.keep", job=True)
         async def keep(service, *, progress):
+            begun.set()
             await step.wait()
             ended.set()
 
         waiting = asyncio.create_task(node.service.node_call("t.keep"))
-        await asyncio.sleep(0.1)
+        await asyncio.wait_for(begun.wait(), 30)
         waiting.cancel()
         await asyncio.gather(waiting, return_exceptions=True)
         step.set()
@@ -295,8 +297,8 @@ class TestLink:
         stream = await linked.service.node_stream("t.hang")
         await linked.client.stop()
         with pytest.raises(NodeLostError):
-            await asyncio.wait_for(anext(stream), 5)
-        await asyncio.wait_for(ended.wait(), 5)
+            await asyncio.wait_for(anext(stream), 30)
+        await asyncio.wait_for(ended.wait(), 30)
 
     async def test_an_answer_cut_off_by_a_lost_node_is_an_error(
         self, linked, monkeypatch
@@ -310,10 +312,10 @@ class TestLink:
 
         monkeypatch.setattr(alice.agent, "inject_input", answer_half)
         answer = linked.service.chat(alice.creature_id, "hi")
-        assert await asyncio.wait_for(anext(answer), 5) == "half"
+        assert await asyncio.wait_for(anext(answer), 30) == "half"
         await linked.client.stop()
         with pytest.raises(NodeLostError, match="w1 left"):
-            await asyncio.wait_for(anext(answer), 5)
+            await asyncio.wait_for(anext(answer), 30)
 
     async def test_one_frame_that_cannot_travel_is_left_out(self, linked):
         @registry.node_stream("t.mixed")

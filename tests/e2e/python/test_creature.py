@@ -429,7 +429,6 @@ class TestProgCreatureJourney:
             await wait_until(
                 lambda: "summary: sub-agent reported back" in _assistant_text(agent)
                 and not agent.is_processing,
-                timeout=10,
                 what="the sub-agent's follow-up turn",
             )
             assert "summary: sub-agent reported back" in _assistant_text(agent)
@@ -544,8 +543,8 @@ class TestProgCreatureJourney:
             trig = _OneShotTrigger("wake the pilot")
             trigger_id = await agent.add_trigger(trig)
             assert agent.trigger_manager.get(trigger_id).running is True
-            await asyncio.wait_for(trig.fired.wait(), timeout=5.0)
-            for _ in range(500):
+            await asyncio.wait_for(trig.fired.wait(), timeout=30)
+            for _ in range(1500):
                 if "autonomous turn handled" in _assistant_text(agent):
                     break
                 await asyncio.sleep(0.02)
@@ -578,7 +577,7 @@ class TestProgCreatureJourney:
             assert "dispatching the bg job" in out_bg
             # The completion drives a fresh follow-up turn whose reply
             # acknowledges the real background output.
-            for _ in range(500):
+            for _ in range(1500):
                 if "bg job acknowledged" in _assistant_text(agent):
                     break
                 await asyncio.sleep(0.02)
@@ -587,7 +586,7 @@ class TestProgCreatureJourney:
             # The real background output reached the conversation.
             assert "bg-task-finished" in bg_convo
             # The end of the job is given once: the dispatch and one follow-up.
-            for _ in range(500):
+            for _ in range(1500):
                 if bg_llm.call_count >= 2:
                     break
                 await asyncio.sleep(0.02)
@@ -625,9 +624,9 @@ class TestProgCreatureJourney:
             inject_task = asyncio.create_task(
                 agent.inject_input("hang now", source="chat")
             )
-            await asyncio.wait_for(block.started.wait(), timeout=5.0)
+            await asyncio.wait_for(block.started.wait(), timeout=30)
             agent.interrupt()
-            await asyncio.wait_for(inject_task, timeout=5.0)
+            await asyncio.wait_for(inject_task, timeout=30)
             # The agent survived the interrupt — still alive, no leftover
             # processing task.
             assert agent.is_running is True
@@ -886,7 +885,7 @@ class TestProgCreatureJourney:
                     studio.service.chat_history_page(creature.creature_id), 10
                 )
                 assert "remember needle" in str(history)
-                await asyncio.wait_for(studio.sessions.stop(creature.graph_id), 5)
+                await asyncio.wait_for(studio.sessions.stop(creature.graph_id), 30)
                 await asyncio.wait_for(asyncio.gather(turn, return_exceptions=True), 10)
                 assert not engine.list_graphs()
                 reader = SessionStore.open_readonly(blocked_store.path)

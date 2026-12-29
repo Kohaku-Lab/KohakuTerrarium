@@ -541,7 +541,6 @@ class TestProgTerrariumJourney:
         async for chunk in service.chat("scout", "self report"):
             sc_chunks.append(chunk)
         assert "".join(sc_chunks) == "ack"
-        await asyncio.sleep(0.05)
         assert await service.unwire_output("scout", self_edge) is True
         assert await service.list_output_wiring("scout") == []
         # A secondary output sink round-trips through the service surface.
@@ -607,7 +606,9 @@ class TestProgTerrariumJourney:
         events: list = []
         collector = await _events(service, events)
         await service.remove_creature("bob")
-        await asyncio.sleep(0.05)
+        await wait_until(
+            lambda: any(one.kind == EventKind.TOPOLOGY_CHANGED for one in events)
+        )
         collector.cancel()
 
         # bob gone → graph fragmented into exactly {alice} and {carol}.
@@ -972,7 +973,7 @@ class TestProgTerrariumJourney:
 
             # The drive_ready delivered as an ordinary TriggerEvent and settled.
             conv_before = len(worker.agent.conversation_history)
-            for _ in range(200):
+            for _ in range(1000):
                 deliveries = await manager.list_deliveries(record.drive_id)
                 if any(d.state == "acknowledged" for d in deliveries):
                     break
@@ -998,7 +999,7 @@ class TestProgTerrariumJourney:
                 actor=actor,
             )
             await engine.start("worker")
-            for _ in range(300):
+            for _ in range(1000):
                 deliveries = await manager.list_deliveries(record.drive_id)
                 settled = [d for d in deliveries if d.state == "acknowledged"]
                 if len(settled) == 2:
@@ -1076,7 +1077,7 @@ class TestProgTerrariumJourney:
             # Autonomous continuation: the dispatcher re-arms the goal as each
             # turn settles — no manual update/wake — until the turn budget
             # stops it at exactly two turns.
-            for _ in range(300):
+            for _ in range(1000):
                 if len(await _acked()) >= 2:
                     break
                 await asyncio.sleep(0.03)
@@ -1118,7 +1119,7 @@ class TestProgTerrariumJourney:
                 actor=actor,
             )
             await service.wake_drive(drive_id, actor=actor)
-            for _ in range(300):
+            for _ in range(1000):
                 if len(await _acked()) >= 3:
                     break
                 await asyncio.sleep(0.03)

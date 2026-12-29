@@ -39,6 +39,7 @@ from tests.e2e.machines._lab_harness import (
     RealLabWorker,
     install_scripted_llm,
 )
+from tests.helpers.waiting import wait_until
 
 
 def _send_channel_tool_call(channel: str, message: str) -> str:
@@ -200,9 +201,6 @@ async def test_cross_node_broadcast_lands_in_receiver_channel_store(
             # Drive alpha's LLM → emits the send_channel tool call.
             await _drive_one_turn(host, graph_a, a_id, "please ping bravo")
 
-            # Give the cross-node notify + inject task a moment to land.
-            await asyncio.sleep(1.0)
-
             # The worker hosting the receiver must have persisted the
             # message under the receiver's graph.  Direct store inspection
             # — bypasses the topology API gap that doesn't expose history.
@@ -212,11 +210,9 @@ async def test_cross_node_broadcast_lands_in_receiver_channel_store(
                 f"bravo's session store missing for graph_b={graph_b!r}; "
                 f"available: {list(w2.engine._session_stores.keys())}"
             )
-            msgs = store_b.get_channel_messages("ch1")
-            contents = [m.get("content", "") for m in msgs]
-            assert any("hello from alpha" in str(c) for c in contents), (
-                "cross-node broadcast did not land in bravo's channel "
-                f"history.  messages: {msgs}"
+            await wait_until(
+                lambda: "hello from alpha" in str(store_b.get_channel_messages("ch1")),
+                what="the message in bravo's channel history",
             )
 
 
@@ -271,11 +267,12 @@ async def test_cross_node_burst_preserves_order_no_dupes(tmp_path, monkeypatch):
             # Drive alpha → emits 5 send_channel calls.
             await _drive_one_turn(host, graph_a, a_id, "please burst")
 
-            # Let the forward tasks drain.
-            await asyncio.sleep(2.0)
-
             store_b = w2.engine._session_stores.get(graph_b)
             assert store_b is not None
+            await wait_until(
+                lambda: "msg-4" in str(store_b.get_channel_messages("burst")),
+                what="the last of the burst at bravo",
+            )
             msgs = store_b.get_channel_messages("burst")
             contents = [m.get("content", "") for m in msgs]
             seen = [c for c in contents if isinstance(c, str) and c.startswith("msg-")]
@@ -324,7 +321,7 @@ async def test_cross_node_inject_does_not_re_forward(tmp_path, monkeypatch):
                 <= set(host.host_engine.alive_clients()),
                 "both workers join",
             )
-            graph_a, a_id, _a_name, _graph_b, _b_id, _b_name = (
+            graph_a, a_id, _a_name, graph_b, _b_id, _b_name = (
                 await _setup_cross_node_a_to_b(
                     host, w1.node_id, w2.node_id, cfg_a, cfg_b, "echo"
                 )
@@ -333,6 +330,12 @@ async def test_cross_node_inject_does_not_re_forward(tmp_path, monkeypatch):
             # Drive alpha to send ONE message via the bracket tool call.
             await _drive_one_turn(host, graph_a, a_id, "please send single")
 
+            store_b = w2.engine._session_stores.get(graph_b)
+            await wait_until(
+                lambda: "single" in str(store_b.get_channel_messages("echo")),
+                what="the message at bravo",
+            )
+            # An echo would leave bravo now.
             await asyncio.sleep(1.0)
 
             store_a = w1.engine._session_stores.get(graph_a)
@@ -456,9 +459,6 @@ async def test_cross_node_output_wire_fires_on_target_worker(tmp_path, monkeypat
                     if frame.get("type") == "idle":
                         break
 
-            # Wait for the cross-node delivery to drive bravo's turn.
-            await asyncio.sleep(1.0)
-
             # Behaviour assert: bravo's scripted LLM was invoked with a
             # user-role payload containing alpha's content.  This is the
             # *only* way bravo's controller could have been driven —
@@ -480,13 +480,9 @@ async def test_cross_node_output_wire_fires_on_target_worker(tmp_path, monkeypat
             # delivery becomes a triggered turn whose user-role message
             # carries the rendered prompt.
             agent = bravo_creature.agent
-            history = agent.conversation_history
-            joined = " ".join(
-                str(m.get("content", "")) for m in history if isinstance(m, dict)
-            )
-            assert "hello bravo from alpha" in joined, (
-                "bravo's conversation has no inbound wire delivery from "
-                f"alpha across worker boundary.  history: {history!r}"
+            await wait_until(
+                lambda: "hello bravo from alpha" in str(agent.conversation_history),
+                what="alpha's output in bravo's conversation",
             )
 
 
@@ -534,13 +530,7 @@ async def test_cross_subs_cleared_when_worker_drops(tmp_path, monkeypatch):
                 )
             # w2 has now dropped.  Give the host a moment to process the
             # disconnect.
-            await asyncio.sleep(0.5)
-            leftover = [
-                key
-                for key in getattr(service, "_cross_subs", {}).keys()
-                if w2.node_id in key
-            ]
-            assert not leftover, (
-                "_cross_subs leaked entries for the dropped worker; "
-                f"leftover: {leftover}"
+            await wait_until(
+                lambda: not any(w2.node_id in key for key in service._cross_subs),
+                what="no entry of the worker that left",
             )

@@ -28,6 +28,7 @@ from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.terrarium import _FakeAgent
 from tests.helpers.machines.lab_sockets import join
+from tests.helpers.waiting import wait_until
 
 
 @pytest.fixture
@@ -77,7 +78,7 @@ class TestGetOrCreate:
         scopes.loop = asyncio.get_running_loop()
         node = await asyncio.to_thread(scopes.get_or_create, 7)
         # The node was made in another thread and starts on this loop.
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(30):
             while node.engine._runtime_prompt._task is None:
                 await asyncio.sleep(0.01)
         await scopes.evict_all_async()
@@ -178,6 +179,7 @@ class TestWorkers:
         door = Door(WebSocketTransport(), lambda _token: asyncio.sleep(0, host))
         await door.open("127.0.0.1", 0)
         worker = await join(door, "w1")
+        await wait_until(lambda: node.service.connected_nodes() == ("w1",))
         scopes.get_or_create(2)
         assert set(scopes.live_user_ids()) == {1, 2}
         assert node.service.connected_nodes() == ("w1",)
