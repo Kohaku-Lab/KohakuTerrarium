@@ -186,6 +186,8 @@ Platform tags: `linux-x64`, `linux-arm64`, `macos-x64`, `macos-arm64`,
 
 Set it in **Settings → Version and updates → Automatic updates**.
 
+The same choice holds for the window of the desktop app, which is [a part of its own](desktop-app.md#updates).
+
 ## Rollback
 
 Side-by-side installs keep prior versions on disk. Rollback rewrites
@@ -201,6 +203,10 @@ conversation in 2.x becomes a conversation of its own then. A conversation begun
 but does not open there; its file stays untouched. Settings, keys and accounts stay. 2.x does
 not know accounts that may only use some folders: there they can use all folders and run
 commands. Where there are such accounts, the page and `kt self-update --rollback` say how many.
+
+The `kt-biome` that came with KT goes back too, when the older KT cannot read the one that is there: KT puts
+the copy from before into its place, or takes it out until you return to the newer KT. One you changed stays.
+See [Packages](packages.md#the-official-pack-kt-biome).
 
 ```
 kt self-update --rollback

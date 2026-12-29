@@ -53,7 +53,8 @@
       <SettingsGroup data-place="app-updates" v-if="showUpdate" :title="t('settings.desktop.sectionUpdates')" data-section="updates">
         <SettingsRow data-setting="shell-update" :title="t('settings.desktop.updateTitle')" :hint="t('settings.desktop.updateHint')">
           <template #detail>
-            <div v-if="updateStatus === 'current'" class="mt-1 kt-text-caption text-warm-500" data-update-status>{{ t("settings.desktop.updateCurrent") }}</div>
+            <div v-if="updateStatus === 'ahead'" class="mt-1 kt-text-caption text-iolite dark:text-iolite-light" data-update-status>{{ t("settings.desktop.updateAhead", { version: updateVersion }) }}</div>
+            <div v-else-if="updateStatus === 'current'" class="mt-1 kt-text-caption text-warm-500" data-update-status>{{ t("settings.desktop.updateCurrent") }}</div>
             <div v-else-if="updateStatus === 'available'" class="mt-1 kt-text-caption text-iolite dark:text-iolite-light" data-update-status>{{ t(shellUpdateInstall ? "settings.desktop.updateAvailable" : "settings.desktop.updateAvailableManual", { version: updateVersion }) }}</div>
             <div v-else-if="updateStatus === 'failed'" class="mt-1 kt-text-caption text-coral" data-update-status>{{ t("settings.desktop.updateFailed") }}</div>
           </template>
@@ -131,13 +132,13 @@ import { appSecretsAPI } from "@/features/settings/store/appSecretsApi"
 import { checkShellUpdate, desktopCapabilities, getAutostart, getCloseToTray, getExplorerVerbs, getSummonShortcut, setExplorerVerbs, exportDiagnostics, hasDesktopHost, hostSupports, installShellUpdate, onHostReady, openLogs, quitApp, repairRuntime, setAutostart, setCloseToTray, setSummonShortcut } from "@/platform/desktop/hostBridge"
 import { openExternal } from "@/platform/links/openLinks"
 import { useI18n } from "@/platform/i18n/i18n"
+import { RELEASES_URL, useNewerAppStore } from "@/features/update/newerApp"
 import { followRuntimeChannel } from "@/features/update/shellUpdateChannel"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 const { t } = useI18n()
 
 const MATERIALS = ["none", "auto", "mica", "acrylic"]
-const RELEASES_URL = "https://github.com/Kohaku-Lab/KohakuTerrarium/releases"
 
 const autostart = ref(false)
 const hostReady = ref(hasDesktopHost())
@@ -225,6 +226,18 @@ const updateStatus = ref("idle")
 const updateVersion = ref("")
 const updateBusy = ref(false)
 
+// What KT found by itself needs no press of the button.
+const newer = useNewerAppStore()
+watch(
+  () => [newer.ahead, newer.older?.version],
+  ([ahead, older]) => {
+    if (!ahead && !older) return
+    updateVersion.value = ahead || older
+    updateStatus.value = ahead ? "ahead" : "available"
+  },
+  { immediate: true },
+)
+
 async function checkUpdate() {
   updateBusy.value = true
   try {
@@ -290,6 +303,7 @@ async function loadAutostart() {
   materialSupported.value = capabilities?.platform === "windows"
   summonSupported.value = capabilities?.summonShortcut !== false
   shellUpdateInstall.value = capabilities?.shellUpdateInstall !== false
+  void newer.load()
 }
 
 function stopRecording() {

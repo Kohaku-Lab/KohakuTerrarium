@@ -10,6 +10,7 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.conversation import continuation
 from kohakuterrarium.session.conversation.chosen import live_branch_path
+from kohakuterrarium.session.store.events.read import EventReadMixin
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.loop_witness import LoopWitness
 
@@ -40,7 +41,7 @@ def _contents(agent):
 
 async def test_branch_switch_reads_and_replays_off_the_loop(agent, monkeypatch):
     witness = LoopWitness(asyncio.get_running_loop())
-    get_events = agent.session_store.get_events
+    get_events = EventReadMixin.get_events
     prepare = continuation.prepare_branch_view
 
     def observed_get_events(*args, **kwargs):
@@ -51,7 +52,7 @@ async def test_branch_switch_reads_and_replays_off_the_loop(agent, monkeypatch):
         witness.observe()
         return prepare(*args, **kwargs)
 
-    monkeypatch.setattr(agent.session_store, "get_events", observed_get_events)
+    monkeypatch.setattr(EventReadMixin, "get_events", observed_get_events)
     monkeypatch.setattr(continuation, "prepare_branch_view", observed_prepare)
     context = UserCommandContext(agent=agent)
 

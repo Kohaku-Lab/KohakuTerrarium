@@ -1,5 +1,6 @@
 """Look at a saved provider without asking a model: address, key, models."""
 
+import asyncio
 from dataclasses import replace
 from difflib import get_close_matches
 from typing import Any
@@ -10,6 +11,7 @@ from kohakuterrarium.llm.profiles.api_keys import NO_KEY, backend_api_key
 from kohakuterrarium.llm.profiles.backends import is_builtin_backend, load_backends
 from kohakuterrarium.llm.profiles.resolve import save_backend
 from kohakuterrarium.llm.profiles.types import LLMBackend
+from kohakuterrarium.studio.identity.api_keys import key_of_id, key_works
 from kohakuterrarium.studio.setup.connect import address, check
 from kohakuterrarium.studio.setup.connect.locate import locate
 from kohakuterrarium.studio.setup.connect.request import Target
@@ -19,8 +21,13 @@ from kohakuterrarium.studio.setup.texts import text
 _NEAR = 3
 
 
-async def look(name: str, model: str = "", lang: str = "en") -> dict[str, Any] | None:
+async def look(
+    name: str, model: str = "", lang: str = "en", *, key_id: str = ""
+) -> dict[str, Any] | None:
     """What is right or wrong with the provider ``name``, and with its ``model``.
+
+    ``key_id`` is the one of its keys to look with, else the one in use; a key that
+    works is no longer passed over. Raises ``LookupError`` for a key that is not there.
 
     The answer has ``ok``, a ``title``, a ``cause``, the ``base_url`` and, for an
     unknown fault, the raw ``detail``; what the service answered is always there. An address that only lacks its ending is corrected and saved.
@@ -29,8 +36,9 @@ async def look(name: str, model: str = "", lang: str = "en") -> dict[str, Any] |
     backend = load_backends().get(name)
     if backend is None or not backend.base_url or not supports_discovery(backend):
         return None
+    own = await asyncio.to_thread(key_of_id, name, key_id) if key_id else None
     try:
-        target = _target(backend)
+        target = _target(backend, own.secret if own is not None else "")
         found, models = await locate(target)
     except SetupProblem as failed:
         view = failed.problem.view(lang)
@@ -41,6 +49,8 @@ async def look(name: str, model: str = "", lang: str = "en") -> dict[str, Any] |
             "detail": _detail(view),
             "base_url": backend.base_url,
         }
+    if own is not None:
+        await asyncio.to_thread(key_works, name, own)
     cause = ""
     if found.base_url != target.base_url or found.base_url != backend.base_url:
         if not is_builtin_backend(backend) and "${" not in backend.base_url:
@@ -64,8 +74,8 @@ def _detail(view: dict[str, Any]) -> str:
     return view["detail"] if view["id"] == "unknown" else ""
 
 
-def _target(backend: LLMBackend) -> Target:
-    key = backend_api_key(backend.name, backend.api_key_env) or ""
+def _target(backend: LLMBackend, key: str = "") -> Target:
+    key = key or backend_api_key(backend.name, backend.api_key_env) or ""
     if backend.api_key_env and not key:
         raise problem("key_needed", action("edit_key"), provider=backend.name)
     api = "anthropic" if backend.backend_type == "anthropic" else "openai"

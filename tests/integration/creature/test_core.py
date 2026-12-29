@@ -3110,6 +3110,8 @@ class TestCoreIntegration:
                 await _process_input(agent, "paused", frames, "test", "paused-id")
                 queued = frames.get_nowait()
                 assert queued["type"] == "input_queued"
+                # What waits out a pause is no work.
+                assert queued["processing"] is False
                 assert agent.cancel_pending(queued["event_id"])
             finally:
                 agent.resume()

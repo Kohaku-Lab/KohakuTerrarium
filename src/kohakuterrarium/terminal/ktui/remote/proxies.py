@@ -45,6 +45,8 @@ from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import (
 from kohakuterrarium.terminal.ktui.history.turns import versions_at
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.llm.profiles.access import normalize_capabilities
+from kohakuterrarium.builtins.user_commands.model import KEY
+from kohakuterrarium.builtins.user_commands.model_pictures import WORD as PICTURES
 from kohakuterrarium.modules.user_command.base import ui_notify
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.skills.registry import Skill, SkillRegistry
@@ -55,6 +57,9 @@ from kohakuterrarium.utils.wording.language import system_language
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
+
+# What ``/model`` does besides switching the model.
+_OF_MODEL = (KEY, PICTURES)
 
 logger = get_logger(__name__)
 
@@ -182,11 +187,10 @@ class RemoteWorkspace:
 
 def in_turn(info: dict) -> bool:
     """Whether a creature of the server's list is in a turn; nobody knows that of one whose
-    machine is away."""
-    return absence_in(info) is None and (info.get("turn") or {}).get("state") in (
-        "running",
-        "waiting",
-    )
+    machine is away. Its ``turn`` also counts as running while only a job does."""
+    state = (info.get("turn") or {}).get("state")
+    works = info.get("is_processing", True)
+    return absence_in(info) is None and works and state in ("running", "waiting")
 
 
 def _config_notes(info: dict) -> list[str]:
@@ -570,7 +574,8 @@ class RemoteAgent:
         name, _, args = text.strip().lstrip("/").partition(" ")
         if not name:
             return None
-        if name in ("model", "llm") and args.strip():
+        words = args.split()
+        if name in ("model", "llm") and words and words[0] not in _OF_MODEL:
             return await self._switch_model(args.strip())
         if self._is_skill(name):
             # the server puts the instructions in place of the line

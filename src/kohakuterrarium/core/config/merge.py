@@ -13,6 +13,8 @@ The rules are deliberately small and apply to every field type:
 - **Other lists** — child replaces base.
 - ``reasoning_effort`` of the base is left out when the child names a thinking
   level in its model instead (``llm: <model>@reasoning=max``).
+- A model setting that is only the default of a variable stays marked as one
+  (:data:`FALLBACKS`) until the child writes that setting itself.
 
 Two directives opt out of defaults:
 
@@ -38,6 +40,7 @@ from kohakuterrarium.core.config.creature_servers import (
 )
 from kohakuterrarium.core.config.mcp_shapes import server_entries
 from kohakuterrarium.llm.profiles.efforts import REASONING_GROUPS, REASONING_ORDER
+from kohakuterrarium.llm.profiles.stated import STATED_KEYS
 from kohakuterrarium.utils.wording.config_values import is_name
 
 # Identity-keyed lists: items with the identity value present are merged
@@ -50,6 +53,11 @@ _LIST_IDENTITY: dict[str, str] = {
     "mcp_servers": "name",
     "triggers": "name",  # optional; triggers without name just append
 }
+
+
+# In the data of a config: which model settings are only the default of a variable that
+# nobody set, as ``controller.<setting>`` or ``<setting>``.
+FALLBACKS = "_fallbacks"
 
 
 # Lists whose entries may be a name alone, and the key that this name is.
@@ -83,6 +91,18 @@ def with_written_names(config_data: dict[str, Any]) -> dict[str, Any]:
     if servers := config_data.get("mcp_servers"):
         named["mcp_servers"] = server_entries(servers) or servers
     return {**config_data, **named}
+
+
+def model_settings(data: dict[str, Any]) -> dict[str, Any]:
+    """The settings of the model that ``data`` writes, by the names of
+    :data:`FALLBACKS`."""
+    controller = data.get("controller")
+    controller = controller if isinstance(controller, dict) else {}
+    return {key: data[key] for key in sorted(STATED_KEYS) if key in data} | {
+        f"controller.{key}": controller[key]
+        for key in sorted(STATED_KEYS)
+        if key in controller
+    }
 
 
 def _thinks_by_itself(data: dict[str, Any]) -> bool:
@@ -144,8 +164,15 @@ def merge_configs(base_data: dict[str, Any], child_data: dict[str, Any]) -> dict
     if "system_prompt" in child_data and child_data["system_prompt"] is not None:
         result["_inline_system_prompt"] = child_data["system_prompt"]
 
+    own = model_settings(child_data)
+    inherited = [one for one in base_data.get(FALLBACKS, ()) if one not in own]
+    if fallbacks := [*inherited, *child_data.get(FALLBACKS, ())]:
+        result[FALLBACKS] = fallbacks
+    else:
+        result.pop(FALLBACKS, None)
+
     for key, value in child_data.items():
-        if key in ("base_config", "no_inherit", "prompt_mode"):
+        if key in ("base_config", "no_inherit", "prompt_mode", FALLBACKS):
             # Merge directives control inheritance but are not runtime config.
             continue
         if value is None:

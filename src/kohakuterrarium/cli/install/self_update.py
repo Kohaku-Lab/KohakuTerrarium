@@ -51,6 +51,7 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.platform.container import in_container
 
+fit_bundled_to = deferred("kohakuterrarium.packages.bundled:fit_bundled_to")
 load_auth_config = deferred("kohakuterrarium.api.auth.config:load_auth_config")
 limited_accounts = deferred(
     "kohakuterrarium.api.auth.accounts.first_admin:limited_accounts"
@@ -185,6 +186,7 @@ def self_update_cli(args: argparse.Namespace) -> int:
                 "The older version could not be brought back: {reason}", result
             )
             return 1
+        fit_bundled_to(result.version)
         back = "KT is back at {version} from its next start on."
         _print(say(back, version=result.version))
         if left and session_format(result.version) < session_format(left.version):
@@ -223,6 +225,7 @@ def self_update_cli(args: argparse.Namespace) -> int:
         _tell_of_others()
         return 0
     refresh_terminal_launcher()
+    fit_bundled_to(result.version)
     updated = "KT is updated to {version}. Start it again to use it."
     _print(say(updated, version=result.version))
     _tell_of_others()

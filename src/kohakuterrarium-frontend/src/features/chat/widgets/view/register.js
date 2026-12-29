@@ -1,11 +1,11 @@
 /**
- * Registers the ``kt.view`` renderer: proposals to change a view the
- * window shows. The proposal bar on the view is its UI, so the chat draws
- * nothing for these widgets in any window. Only the dashboard registers
- * it, since only the dashboard mounts adjustable views.
+ * Registers the ``kt.view`` renderer: a creature shows something else in the window its
+ * user wrote in. The view with its line is the interface, so the chat draws nothing for
+ * these widgets in any window. Only the dashboard registers it, since only the dashboard
+ * has views that can change.
  */
 
-import { onViewWidgetAck, onViewWidgetClose, onViewWidgetOpen } from "./viewController.js"
+import { onViewWidgetClose, onViewWidgetOpen } from "./viewController.js"
 import { findWidgetRenderer, registerWidgetRenderer } from "@/ext/kinds/chat/widgets.js"
 
 // The registry requires a component; ``hidden`` keeps it from ever being drawn.
@@ -16,11 +16,10 @@ export function registerViewWidgetRenderer() {
   registerWidgetRenderer("kt.view", Placeholder, {
     key: "builtin",
     trust: "builtin",
-    version: 1,
+    version: 2,
     surfaces: ["chat"],
     onOpen: onViewWidgetOpen,
     onClose: onViewWidgetClose,
-    onAck: onViewWidgetAck,
     hidden: () => true,
   })
 }

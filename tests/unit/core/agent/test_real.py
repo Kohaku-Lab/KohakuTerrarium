@@ -19,6 +19,7 @@ from kohakuterrarium.core.turn import TurnCapture
 from kohakuterrarium.errors import (
     AgentNotRunningError,
     ConflictError,
+    CutCallError,
     ResponseStreamError,
     UnusableResponseError,
 )
@@ -417,6 +418,47 @@ async def test_the_call_of_an_answer_that_broke_off_can_be_stopped(make_agent, a
     finally:
         await agent.stop()
         await asyncio.gather(turn, return_exceptions=True)
+
+
+# ── a tool call that the output limit cut ────────────────────────
+
+
+class _CutLLM(ScriptedLLM):
+    """Breaks off inside a call wherever an answer of its script ends with ``cut``."""
+
+    async def chat(self, messages, **kwargs):
+        said = "".join([chunk async for chunk in super().chat(messages, **kwargs)])
+        yield said.removesuffix("cut")
+        if said.endswith("cut"):
+            raise CutCallError("m", "max_output_tokens", "write", "x" * 2000)
+
+
+async def test_a_model_goes_on_after_a_cut_call_unless_it_is_cut_twice_in_a_row(
+    make_agent,
+):
+    """A whole answer between them lets the turn go on after a second one too."""
+    script = ["cut", f"One.{ECHO}", "I write.cut", "Two.", "cut", "cut", "never asked"]
+    llm = _CutLLM([ScriptEntry(one) for one in script])
+    wiring = [OutputWiringEntry(to="other")]
+    agent = make_agent(llm=llm, outage=False, output_wiring=wiring)
+    agent.add_tool(echo)
+    receivers, capture = _Receivers(agent), TurnCapture()
+    async with agent:
+        result = await agent.run("work")
+        assert result.status == "ok"
+        assert result.text == "One.\n\nI write.\n\nTwo."
+        assert receivers.calls[-1]["content"] == "Two."
+        told = [
+            str(message["content"])
+            for message in llm.call_log[-1]
+            if "`write`, after 2,000 characters" in str(message["content"])
+        ]
+        assert len(told) == 2
+        agent.output_router.add_secondary(capture)
+        failed = await agent.run("again", raise_on_error=False)
+        assert failed.status == "error" and llm.call_count == 6
+    [error] = [a for a in capture.activities if a.kind == "processing_error"]
+    assert error.metadata["response_outcome"]["cut_call"]["size"] == 2000
 
 
 # ── what the creatures it is wired to are told ───────────────────

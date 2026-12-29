@@ -59,7 +59,7 @@ kt run <agent_path> [flags]
 | `--log-stderr` | `auto\|on\|off` | `auto` | 让日志也显示在终端（stderr）；不管怎样，日志都会写进 `~/.kohakuterrarium/logs/` 下的文件。`auto` = 给了 `--log-level` 且 `--mode` 不是 `cli`、`tui`、`ktui` 时显示；没给 `--log-level` 就只显示错误，而跑任务、手动输入或用管道送入文字时，连错误日志也不显示，因为运行本身会把错误打印出来。`on` = 总是显示；`off` = 从不显示。需要在 stderr 拿到完整日志的服务，用 `--log-stderr on` 启动。 |
 | `--session` | path | 自动 | 要写入的记录文件；相对路径从当前文件夹算起。不给路径时，在记录文件夹里新建一个。 |
 | `--no-session` | flag | （无） | 什么都不保存。 |
-| `--llm` | str | （无） | 换一个模型配置，对配方里的每只生物都生效（例如 `codex/gpt-6.2-sol`、`anthropic/claude-opus-5.6`）。可以带上变体选择器，见[配置文件参考](configuration.md#变体选择器)。 |
+| `--llm` | str | （无） | 换一个模型配置，对配方里的每只生物都生效（例如 `codex/gpt-6.2-sol`、`anthropic/claude-opus-5.6`）。可以带上变体选择器，见[配置文件参考](configuration.md#变体选择器)。模型的其他设置也这样只对一次运行生效，例如[回答的最大长度](configuration.md#codex-后端的输出上限)。 |
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置里的 I/O | `cli`：直接在终端滚动区里的 rich CLI。`tui`：全屏 TUI，配方里的每只生物、每个频道各占一个标签页。`ktui`：`kt ui` 用的前端。`plain`：一行行输入文字，输出纯文本，不管配置里写的是什么输入输出；工具调用前的询问，或队友提出的问题，用你输入的下一行回答；运行配方时，由 root（或第一只生物）和你对话。不给这个选项或给 `none` 时不挂任何界面，由生物自己配置的输入和输出驱动，机器人和监听程序需要这样。配方里的生物同样用各自配置的输入，读终端的那种除外。不给这个选项、又是在终端里运行，而且没有哪个成员带触发器、启动提示词或这类输入时，你输入的文字交给 root（或第一只生物），除非它自己的 `input` 不是终端类的；想看到整个团队就指定一种模式。`none` 从不读终端。在终端里，`/exit` 或输入结束会结束运行；没有终端时见下文。 |
 | `--add` | path or package ref | （无） | 往同一个团队里再加一只生物；和你自己添加的生物一样，它是特权生物。可重复使用。 |
 | `--at` | 地点 | （无） | 让生物[在服务器或容器里工作](../guides/work-elsewhere.md)：`user@host:/folder`、SSH 配置文件里的名称、`container:NAME:/folder`，或你保存过的地点。用在团队时，没有自己指定地点的成员都按这个来。 |
@@ -99,7 +99,7 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
 ```
 
 - 生物把输入当作一轮来执行，工具和子代理都算在内。只要还有后台任务在跑，进程就不退出：任务的结果会引出新的一轮，这类任务全部结束后进程才退出。只剩后台任务在跑时，它们的名字会打印到 stderr，之后每小时再打印一次。
-- 生物启动的服务器（比如开发服务器）不会把进程一直拖住：别的事都做完了，而它已经有一分钟只在端口上监听、没有任何连接、也没有任何输出，stderr 就写出它的名字，运行以 `0` 结束，服务器也随之结束。加上 `--task-background-wait inf` 则连它也等，直到你停掉它。其他永远不会结束的命令（比如监视文件的）一律会等。
+- 生物启动的服务器（比如开发服务器）不会把进程一直拖住：别的事都做完了，而它已经有一分钟只在端口上监听、没有任何连接、也没有任何输出，stderr 就写出它的名字，运行以 `0` 结束，服务器也随之结束。加上 `--task-background-wait inf` 则连它也等，直到你停掉它。其他永远不会结束的命令（比如监视文件的）一律会等；服务器旁边还有别的程序在跑的命令（比如自带服务器的测试）也一样。
 - 以 `/` 开头的 `--task` 是命令或技能，和在聊天里一样：`--task "/release 1.2"`。命令的输出写到 stdout。在 Git Bash 里要先设 `MSYS_NO_PATHCONV=1`，否则 `/release` 会被改成一个路径。`--task-file` 里的文字永远不会当成命令。
 - 写到 stdout 的只有最后一条有内容的回复。错误、没人能回答的问题和继续对话的提示写到 stderr。生物配置的输入和默认输出不会挂载。
 - 配方也能这样跑：任务交给 root，所有成员都不再干活时运行结束，root 的最后一条回复就是答案。各项上限按 root 计，`--task-timeout` 则管整个团队。
@@ -517,22 +517,35 @@ kt config llm default [name]
 
 #### `kt config key list`
 
-列：provider、api_key_env、来源（`stored`/`env`/`missing`）、打码后的值。
+列：provider、api_key_env、来源（`stored`/`env`/`missing`）、打码后的值，以及密钥是否在休息、额度用完或不被接受。有[多个密钥](../guides/models-and-keys.md#一家供应商用多个密钥)的供应商，每个密钥一行，写出名称，按使用顺序排列。
 
 #### `kt config key set`
 
 把 API 密钥存到 `~/.kohakuterrarium/api_keys.yaml`。不给 `value` 时提示你输入（输入内容打码）。这台电脑上运行着的 KT 从下一轮起就用上。`<provider>` 也可以是 `session-key:…` 这样的名字：聊天里会有一行给出它，用来补上[某个对话缺的密钥](../guides/sessions.md#记录里的密钥和密码)。
 
 ```
-kt config key set <provider> [value]
+kt config key set <provider> [value] [--name NAME]
 ```
+
+不写 `--name` 时是第一个密钥，会替换原来那个。写了 `--name`，就更换那个名称的密钥；没有这个名称时，加在其他密钥后面。
 
 #### `kt config key delete`
 
 清除保存的密钥（供应商条目本身不动）。
 
 ```
-kt config key delete <provider>
+kt config key delete <provider> [--name NAME]
+```
+
+有多个密钥时，用 `--name` 指定删哪个；不写的话，`kt` 只列出名称，什么都不删。
+
+#### `kt config key first`、`kt config key rotate`
+
+`first` 让某个密钥排在最前面。`rotate off` 之后，第一个密钥被拒绝时 KT 不会改用别的；默认是 `on`。
+
+```
+kt config key first <provider> <name>
+kt config key rotate <provider> {on | off}
 ```
 
 ### `kt config login`

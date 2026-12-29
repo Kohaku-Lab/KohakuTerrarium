@@ -42,6 +42,7 @@ from kohakuterrarium.studio.persistence.delete_family import (
 )
 from kohakuterrarium.studio.persistence.kept_keys import drop_unused, keys_of
 from kohakuterrarium.studio.persistence.session_index import (
+    has_session_index,
     open_session_index,
     sidecar_path_for,
 )
@@ -130,7 +131,7 @@ def _sizes_in(folder: Path, older: Collection[str]) -> Iterator[tuple[str, int]]
         return
     with os.scandir(folder) as listed:
         entries = {entry.name: entry for entry in listed}
-    lists, place = sidecar_path_for(folder).name, str(folder)
+    lists, place = f"{sidecar_path_for(folder).stem}.", str(folder)
     for name, entry in entries.items():
         # Windows lists a database that is open with the size it had before.
         in_use = name.endswith("-wal") or f"{name}-wal" in entries
@@ -459,7 +460,7 @@ def _purge_index_entries(
     """
     try:
         session_dir = _session_dir() if session_dir is None else session_dir
-        if not sidecar_path_for(session_dir).exists():
+        if not has_session_index(session_dir):
             return
         index = open_session_index(session_dir)
         for path in deleted_paths:

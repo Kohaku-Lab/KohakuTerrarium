@@ -359,6 +359,26 @@ class TestAModelOfKtBehindARelay:
         names = {"provider": "mp", "name": "m42", "model": "m42"}
         assert draft == {**names, **default, "variation_groups": groups}
 
+    @pytest.mark.parametrize(
+        "backend_type, model, on_a_socket",
+        [
+            ("codex", "gpt-6.1-sol", True),
+            ("codex", "openai/GPT-6.1-Sol", True),
+            ("codex", "gpt-daybreak-blue-latest", False),
+            ("codex", "my-own-model", False),
+            ("openai", "gpt-6.1-sol", False),
+        ],
+    )
+    @pytest.mark.parametrize("levels", [(), ("low", "high")])
+    def test_a_relay_of_codex_is_asked_like_codex(
+        self, backend_type, model, on_a_socket, levels
+    ):
+        save_backend(LLMBackend("relay", backend_type, "https://relay.example/v1"))
+        found = DiscoveredModel(model, reasoning_levels=levels)
+        (draft,) = suggest_drafts("relay", [found])
+        body = draft.get("extra_body") or {}
+        assert body.get("websocket_mode", False) is on_a_socket
+
     def test_a_provider_of_a_package_gets_nothing_from_others(self):
         package = LLMBackend("ext", "ext")
         draft = draft_preset(

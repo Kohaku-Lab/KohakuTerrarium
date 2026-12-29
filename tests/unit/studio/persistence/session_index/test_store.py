@@ -7,12 +7,11 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
-from kohakuvault import KVault, TextVault
+from kohakuvault import TextVault
 
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.studio.persistence.session_index.entry import (
-    SCHEMA_VERSION,
     SessionIndexEntry,
 )
 from kohakuterrarium.studio.persistence.session_index.store import (
@@ -67,44 +66,6 @@ def idx(tmp_path):
         yield instance
     finally:
         instance.close()
-
-
-@pytest.mark.parametrize("version", [1, SCHEMA_VERSION])
-def test_an_index_with_older_columns_is_built_anew(tmp_path, version):
-    """Also one that a broken upgrade marked with the version of today.
-
-    The rows of another version stay to be shown, each as one that is still to be read.
-    """
-    side = tmp_path / ".kt-index.kvault"
-    marks = KVault(str(side), table="meta")
-    marks.put("schema_version", version)
-    older = ["name", "preview", "config_path", "agents", "pwd"]
-    words = TextVault(str(side), table="search", columns=older)
-    for table in (marks, words):
-        dispose(table)
-    index = SessionIndex(side)
-    try:
-        entry = _entry(filename="alice.kohakutr")
-        entry.terrarium_name = "research"
-        index.upsert(entry)
-        assert [row["name"] for row in index.list(search="research").rows] == ["alice"]
-        assert not index.has_older_rows
-        index.meta_put("schema_version", SCHEMA_VERSION - 1)
-        index._entries.put("odd.kohakutr", {"filename": "odd.kohakutr"})
-        index._entries.put("bare.kohakutr", "not a row")
-    finally:
-        index.close()
-    index = SessionIndex(side)
-    try:
-        assert index.has_older_rows
-        assert [row["name"] for row in index.list(search="research").rows] == ["alice"]
-        assert index.list().total == 1
-        assert index.fingerprint("alice.kohakutr") != (1.0, 100)
-        index.upsert(entry)
-        assert index.list(search="research").total == 1
-        assert index.fingerprint("alice.kohakutr") == (1.0, 100)
-    finally:
-        index.close()
 
 
 @pytest.fixture

@@ -40,7 +40,7 @@ def _fake_engine(store):
     agent = SimpleNamespace(
         session_store=store,
         conversation_history=[{"role": "user", "content": "snap"}],
-        is_processing=True,
+        work_told=lambda: {"processing": True, "work_at": 1},
         model_calls={"job-x": SimpleNamespace(background=False)},
         subagent_manager=SimpleNamespace(get_running_jobs=lambda: []),
         executor=SimpleNamespace(get_running_jobs=lambda: []),

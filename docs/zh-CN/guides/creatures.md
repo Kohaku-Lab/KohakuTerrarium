@@ -379,6 +379,7 @@ Agent 用这些命令读取流式的工具输出、查它没记住的文档，�
 | `/clear` | | 清空上下文 |
 | `/model [name]` | `/llm` | 列出或切换 LLM profile |
 | `/model pictures [name]` | | 列出或切换[画图用的模型](models-and-keys.md#画图用的模型) |
+| `/model key [name]` | | 列出供应商的[密钥](models-and-keys.md#一家供应商用多个密钥)，或选优先使用的那个 |
 | `/compact` | | 手动压缩 |
 | `/regen` | `/regenerate`, `/retry` | 重新跑上一轮助手回答 |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | 管理生命周期插件 |

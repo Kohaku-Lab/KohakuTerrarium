@@ -7,6 +7,7 @@ import asyncio
 import os
 from copy import deepcopy
 from collections.abc import Collection, Mapping
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -18,6 +19,7 @@ import kohakuterrarium.terrarium.resume.workspace as _workspace
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput, leave_terminal
+from kohakuterrarium.core.config.load import build_agent_config
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.conversation.file_note import GOES_ON_HERE
 from kohakuterrarium.session.last_run import leave_open_turns
@@ -49,6 +51,7 @@ from kohakuterrarium.session.resume.resume import (
     SavedConversation,
     _open_store_with_migration,
     detect_session_type,
+    model_to_build,
     preflight_legacy_workspace,
 )
 from kohakuterrarium.session.repair.note import add_file_note
@@ -65,7 +68,7 @@ from kohakuterrarium.session.store.workspace_move import (
     settle_stopped_path,
 )
 from kohakuterrarium.session.machines.unanswered import cut_short, note_unanswered
-from kohakuterrarium.terrarium.config import load_terrarium_config
+from kohakuterrarium.terrarium.config import TerrariumConfig, load_terrarium_config
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
     _safe_creature_id,
@@ -679,6 +682,8 @@ async def _resume_terrarium_body(
         pwd = str(Path(pwd).expanduser().resolve())
 
     config = load_terrarium_config(config_path)
+    if llm is None:
+        config = await store.run(_with_saved_models, config, store)
 
     # Build the topology via the engine — creates every creature and
     # wires channels, but ``start=False``: a started creature schedules
@@ -817,6 +822,27 @@ async def _resume_terrarium_body(
         creatures=len(graph.creature_ids),
     )
     return sid
+
+
+def _with_saved_models(config: TerrariumConfig, store: SessionStore) -> TerrariumConfig:
+    """``config`` where each member that its recipe or the default model would now give to
+    another program, or to KT, names the model it was on (requires blocking)."""
+
+    def with_model(member: Any, name: str) -> Any:
+        data = member.config_data
+        built = build_agent_config(data, member.base_dir, place=member.place)
+        model = model_to_build(store, name, built)
+        if model is None:
+            return member
+        controller = {**(data.get("controller") or {}), "llm": model, "provider": ""}
+        return replace(member, config_data={**data, "controller": controller})
+
+    root = config.root
+    return replace(
+        config,
+        creatures=[with_model(one, one.name) for one in config.creatures],
+        root=with_model(root, "root") if root is not None else None,
+    )
 
 
 def _reserve_graph(engine: "Terrarium", graph_id: str | None) -> GraphTopology | None:

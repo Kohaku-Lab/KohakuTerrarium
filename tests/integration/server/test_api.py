@@ -40,6 +40,7 @@ import json
 import os
 import re
 import shutil
+import threading
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -76,6 +77,7 @@ from kohakuterrarium.core.incoming.pointing import POINTING_MIME
 from kohakuterrarium.core.agent import model as _agent_model
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.machines.answers.terrarium.file_mutations import unlink_enrolled
+from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.session.search.models.embedding import NullEmbedder
 from kohakuterrarium.session.pearls.record import new_version, publish_version
@@ -86,7 +88,7 @@ from kohakuterrarium.studio.sessions.search import search as _memory_search
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.creature.host import apply_creature_name
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
-from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.testing.mcp_http import bearer_mcp_server
 from kohakuterrarium.utils.logging import current_log_path, get_logger
@@ -106,6 +108,7 @@ pytestmark = pytest.mark.timeout(60)
 # unused entry per call; a plain creature turn = one LLM call.
 _REPLY_ONE = "Hello from the scripted creature."
 _REPLY_TWO = "Second scripted creature reply."
+_REPLY_TWO_ENTRY = ScriptEntry(_REPLY_TWO)
 
 _CREATURE_CONFIG = """\
 name: alice
@@ -115,6 +118,21 @@ input:
 output:
   type: stdout
 """
+
+
+class SlowToHear(BaseOutputModule):
+    """An output that takes the end of a turn only once it is let go on."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.hears, self.goes_on = threading.Event(), threading.Event()
+
+    async def write(self, content: str) -> None:
+        pass
+
+    async def on_processing_end(self) -> None:
+        self.hears.set()
+        await asyncio.to_thread(self.goes_on.wait, 10)
 
 
 # ── fixtures ──────────────────────────────────────────────────────────
@@ -1414,6 +1432,26 @@ class TestApiIntegration:
             # So is that the user hears the answer to what they spoke, and to that alone.
             assert listening.TEXT in read[-2] and listening.TEXT not in read[-1]
             assert "cart.py" not in str(sent_frames)
+            # Somebody who hears of the end after the page takes long: a history that is
+            # read meanwhile, and one read later, say what the last frame said.
+            slow = SlowToHear()
+            live.agent.output_router.add_secondary(slow)
+            sender.send_json({"type": "input", "content": "and once more"})
+            for _ in range(2):
+                while (ended := watcher.receive_json()).get("type") != "processing_end":
+                    pass
+            assert slow.hears.wait(10)
+            try:
+                during = client.get(f"{base}/history").json()
+            finally:
+                slow.goes_on.set()
+            assert (ended["processing"], during["is_processing"]) == (False, False)
+            assert during["work_at"] == ended["work_at"]
+            while sender.receive_json().get("type") != "idle":
+                pass
+            live.agent.output_router.remove_secondary(slow)
+            after = client.get(f"{base}/history").json()
+            assert after["work_at"] == ended["work_at"]
             # A picture is a file of the session for everyone who sees the message.
             shot = "data:image/png;base64,c2hvdA=="
             picture = {"type": "image_url", "image_url": {"url": shot}}
@@ -1426,6 +1464,58 @@ class TestApiIntegration:
             address = asked["content"][0]["image_url"]["url"]
             assert client.get(address).content == b"shot"
             assert "c2hvdA" not in str(events)
+
+            # The first asks to see the graph. Both windows hear of it, the frame names
+            # the page that wrote, and the creature reads what that page answers.
+            show = [("adjust_view", {"change": "tab", "to": "graph"})]
+            ask = "show me the graph here"
+            scripted_llm.script += [
+                ScriptEntry(match=ask, calls=show),
+                _REPLY_TWO_ENTRY,
+            ]
+            for ws_end in (sender, watcher):
+                ws_end.send_json({"type": "client_hello", "renderers": {"kt.view": 2}})
+            can = {"tab": ["chat", "graph"], "panel": ["none", "usage"]}
+            window = {"page": "p_first", "message": 1, "can": can}
+            sender.send_json(
+                {"type": "input", "content": ask, "viewing": {"window": window}}
+            )
+
+            def view_frame(ws_end, kind="widget"):
+                while True:
+                    frame = ws_end.receive_json()
+                    renderer = (frame.get("payload") or {}).get("renderer")
+                    if frame.get("type") == kind and (
+                        kind != "widget" or renderer == "kt.view"
+                    ):
+                        return frame
+
+            asked, heard = view_frame(sender), view_frame(watcher)
+            assert asked["event_id"] == heard["event_id"]
+            wanted = {"op": "set", "change": "tab", "to": "graph"}
+            assert asked["payload"]["spec"] == {
+                "page": "p_first",
+                "message": 1,
+                **wanted,
+            }
+            shows = {"tab": "graph", "panel": "none"}
+            answer = {"outcome": "changed", "shows": shows, "can": can}
+            sender.send_json(
+                {
+                    "type": "widget_msg",
+                    "event_id": asked["event_id"],
+                    "name": "view",
+                    "data": answer,
+                }
+            )
+            assert view_frame(watcher, "widget_close")["event_id"] == asked["event_id"]
+            while sender.receive_json().get("type") != "idle":
+                pass
+            sent = live.agent.llm.last_messages
+            (told,) = [str(m) for m in sent if "adjust_view can change" in str(m)]
+            assert ask in told and "tab: chat, graph; panel: none, usage" in told
+            assert "Done: tab is graph." in str(sent[-1])
+            assert "tab graph, panel none" in str(sent[-1])
 
         original_events = client.get(f"{base}/history").json()["events"]
         with client.websocket_connect(ws_url) as ws:
@@ -1474,6 +1564,9 @@ class TestApiIntegration:
             for message in reversed(scripted_llm.call_log[-1])
             if message["role"] == "user"
         )
+        # No window is open any more, and with it goes what only a window can show.
+        gone, *prepared = prepared
+        assert "`adjust_view`" in gone["text"]
         place = prepared[0]["text"].removeprefix(
             "Attached picture: original.png\nPath: "
         )

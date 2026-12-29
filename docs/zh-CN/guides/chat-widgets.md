@@ -239,7 +239,7 @@ plugins:
 
 - **后端。** 工具或插件用 `context.widgets.open(renderer, spec, title=..., surface=..., fallback=...)` 打开小组件，拿到一个 `WidgetHandle`（`update`、`close`、`wait`、`messages`、`state`）。没有任何连着的客户端能渲染这个 id 时，`open` 抛 `RendererUnavailable`。
 - **旁注。** 带 `"layout": "line"` 的 `kt.ui` 规格不画成带框的块，而是聊天旁的一行淡色小字；根组件用 `accordion` 的话，点一下展开。里面没有需要回答的内容时，打开后马上关掉。ktui 的显示方式相同，继续对话后也一样；行内布局下只显示标题。
-- **问一个问题。** `await context.widgets.ask(renderer, spec, names={...}, timeout_s=..., **open_options)` 打开小组件，返回第一条名称在 `names` 里的消息（超时或关闭时返回 `None`），并且无论从哪条路径退出（取消也算）都会关掉小组件。小组件刚送到就发出的回答也不会丢。用它，别自己写 `open` + `wait` + `close`。
+- **问一个问题。** `await context.widgets.ask(renderer, spec, names={...}, timeout_s=..., **open_options)` 打开小组件，返回第一条名称在 `names` 里的消息（超时或关闭时返回 `None`），并且无论从哪条路径退出（取消也算）都会关掉小组件。渲染器会自己回答时给 `of_person=False`，这样不会有人收到“有事等你”的提示。小组件刚送到就发出的回答也不会丢。用它，别自己写 `open` + `wait` + `close`。
 - **可见性。** 依赖某个渲染器的工具要声明 `requires_renderers = frozenset({"pkg.board"})`；没有连着的客户端能渲染它时，模型看不到这个工具，提示词里也没有。
 - **前端。** 用一条 `kind: widget` 贡献加 `kt.registerWidgetRenderer(id, component, {version, surfaces})` 注册渲染器（见 [UI 扩展](ui-extensions.md)）。组件拿到 `widget`（`id`、`spec`、`state`、`surface` 等）和 `host`（`send`、`setState`、`openInCanvas`、`theme`）。
 - **渲染器 hook。** 在应用自身里注册的渲染器（`src/ext/kinds/chat/widgets.js` 的 `registerWidgetRenderer`，共享聊天包也导出它）还能接收几个可选函数。下面前三个以 `{widget, store, tab}` 调用。`store` 是送来这个小组件的那条连接所属的聊天 store；它的 `submitWidgetMessage(tab, widget.id, name, data)` 回复生物，`ownsInput(ids)` 回答给定的输入 id 里有没有这个 store 发出的。

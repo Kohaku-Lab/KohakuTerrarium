@@ -50,9 +50,12 @@ describe_old_copies = deferred(
 )
 find_old_copies = deferred("kohakuterrarium.launcher.old_copies:find_old_copies")
 remove_old_copies = deferred("kohakuterrarium.launcher.old_copies:remove_old_copies")
+newer_release = deferred("kohakuterrarium.launcher.newer:newer_release")
+older_shell = deferred("kohakuterrarium.launcher.newer:older_shell")
 describe_runtime = deferred("kohakuterrarium.launcher.runtime_info:describe")
 package_pointer = deferred("kohakuterrarium.launcher.runtime_info:package_pointer")
 runnable_versions = deferred("kohakuterrarium.launcher.tree_ops:runnable_versions")
+fit_bundled_to = deferred("kohakuterrarium.packages.bundled:fit_bundled_to")
 knows_limited_accounts = deferred(
     "kohakuterrarium.launcher.tree_ops:knows_limited_accounts"
 )
@@ -183,6 +186,19 @@ async def get_runtime(request: Request) -> dict[str, Any]:
     return await asyncio.to_thread(describe_runtime)
 
 
+@router.get("/newer", dependencies=[Depends(require_operator)])
+async def get_newer(request: Request) -> dict[str, Any]:
+    """What the page tells unasked, by the ``mode`` of updates: a newer ``release``, unless
+    the next start installs it, and the desktop app, ``shell``, when it has changed
+    since the one that runs this release."""
+    _wrapper_mode_only(request)
+    mode = _launcher_settings.load().update.mode
+    comes_alone = mode == "auto-on-launch" and package_install() is None
+    release = None if comes_alone else await asyncio.to_thread(newer_release)
+    shell = await asyncio.to_thread(older_shell)
+    return {"mode": mode, "release": release, "shell": shell}
+
+
 class ChosenCopies(BaseModel):
     """Which rows of ``GET /old-copies`` to delete."""
 
@@ -278,6 +294,8 @@ async def post_rollback(request: Request) -> dict[str, Any]:
     _wrapper_mode_only(request)
     _launcher_managed_only()
     result = await asyncio.to_thread(rollback)
+    if result.ok:
+        await asyncio.to_thread(fit_bundled_to, result.version)
     return _result_to_dict(result)
 
 
@@ -326,7 +344,13 @@ async def _stream_update(ws: WebSocket) -> None:
         except RuntimeError:  # The client loop may already have closed.
             pass
 
-    runner = loop.run_in_executor(None, lambda: run_update(_push, ahead=True))
+    def install() -> Any:
+        result = run_update(_push, ahead=True)
+        if result.ok and result.restart_required:
+            fit_bundled_to(result.version)
+        return result
+
+    runner = loop.run_in_executor(None, install)
     getter = asyncio.create_task(queue.get())
     try:
         while True:

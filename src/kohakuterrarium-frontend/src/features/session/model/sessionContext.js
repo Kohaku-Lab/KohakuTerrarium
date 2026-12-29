@@ -12,7 +12,10 @@
  *   device: another side view stands before it until it closes, and closing
  *   the widget itself unpins it.
  * - `setTab(id)`: switches session tab; per-session, remembered locally.
- *   Phones have no Workspace tab: picking it there is ignored.
+ *   Phones have no Workspace tab: picking it there is ignored. `showOnce(work)`
+ *   opens one without remembering it.
+ * - `arrangement()`: what the session shows now, for `arrange(it)`, which shows it again,
+ *   also in another shell of the same session.
  * - `showConversation(tabKey)`: opens a conversation of the session in its chat.
  * - `leaveConversation(tabKey)`: the first of the other conversations takes its place on screen.
  * - `debugView`: the view the Debug tab shows (events, logs, prompt, trace).
@@ -30,7 +33,8 @@
  * - `refresh()`: reloads the shown instance after a mutation.
  * - `focused`: whether the shell takes keyboard shortcuts such as Esc.
  * - `viewing`: the file open beside the chat, which messages tell of (see
- *   `files/reference/viewing.js`).
+ *   `files/reference/viewing.js`), with what a creature may show here in another
+ *   way (`chat/widgets/view/views.js`).
  * - `undo`: which file changes are taken back, and taking them back (`changes/undo.js`).
  * - `openHere(payload)`: a shown Workspace opens a file named in its chat itself;
  *   null elsewhere. It answers whether it did; `payload` as for `openSide("file")`.
@@ -48,9 +52,11 @@ import { computed, inject, provide, ref, shallowRef } from "vue"
 import { agentAPI, terrariumAPI } from "@/platform/api/api"
 import { besideEditor } from "@/platform/hosts/besideEditor"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
+import { scopeOfStoreId } from "@/platform/scope/useScope"
 import { markDirectOpen } from "@/state/settings/settingsNav"
 import { useClusterStore } from "@/state/machines/cluster"
 import { chatViewState } from "@/features/chat/transcript/chatRenderWindow"
+import { windowSaid } from "@/features/chat/widgets/view/views"
 import { canBecomeTwo } from "@/features/budding/asked"
 import { becomeTwoIn } from "@/features/budding/becomeTwo"
 import { askForLook, hasLook } from "@/features/looks/choose/asked"
@@ -105,7 +111,14 @@ export function createSessionV2({
     actions: shallowRef(null),
   }
   const secondFocused = ref(false)
-  const viewing = createViewing({ instance, chat })
+  const openFile = createViewing({ instance, chat })
+  const viewing = {
+    ...openFile,
+    said(tab) {
+      const window = windowSaid(scopeOfStoreId(chat.$id))
+      return { ...openFile.said(tab), ...(window ? { window } : {}) }
+    },
+  }
   const sessionId = computed(
     () => instance.value?.graph_id || instance.value?.id || instanceId.value,
   )
@@ -138,6 +151,17 @@ export function createSessionV2({
     },
   )
 
+  let remembers = true
+  /** Do `work`, which opens something, without keeping the tab for the next time. */
+  function showOnce(work) {
+    remembers = false
+    try {
+      work()
+    } finally {
+      remembers = true
+    }
+  }
+
   function setTab(id) {
     if (!sessionTabs(phone.value).some((s) => s.id === id)) return
     if (phone.value) {
@@ -146,7 +170,14 @@ export function createSessionV2({
       return
     }
     chosen.value = id
-    writeLocalPref(tabKey(), id)
+    if (remembers) writeLocalPref(tabKey(), id)
+  }
+
+  const arranged = { chosen, beside, floating, debugView, layers: over.layers }
+  const arrangement = () =>
+    Object.fromEntries(Object.entries(arranged).map(([name, part]) => [name, part.value]))
+  function arrange(shown) {
+    for (const [name, part] of Object.entries(arranged)) part.value = shown[name]
   }
 
   function showSide(kind, payload) {
@@ -279,6 +310,9 @@ export function createSessionV2({
     settingsSection,
     settingsRequest,
     setTab,
+    showOnce,
+    arrangement,
+    arrange,
     showConversation: (tabKey) => chat.openTab(tabKey),
     leaveConversation(tabKey) {
       if (chat.secondTab === tabKey) chat.closeSecondTab()

@@ -107,6 +107,7 @@ import EventList from "@/features/session/debug/EventList.vue"
 import { eventRows, filterRows, logRows, rowKinds, rowPayload, rowSources, runRows, safeJson, traceRows } from "@/features/session/model/debug/debugModel"
 import { tabLabel } from "@/state/sessions/members/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
+import { DEBUG_VIEWS } from "@/features/session/model/sessionModel"
 import { useBesideRuns } from "@/features/session/model/debug/useBesideRuns"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { focusedCreature } from "@/features/session/model/widgets/widgetData"
@@ -127,13 +128,6 @@ import { useTabsStore } from "@/state/tabs/tabs"
  * beside a detail pane. Rows are built only for the view on screen. Phones and
  * narrow panes show the list full width and a row's detail in its place.
  */
-const VIEWS = [
-  { id: "events", icon: "i-carbon-event" },
-  { id: "logs", icon: "i-carbon-catalog" },
-  { id: "prompt", icon: "i-carbon-document" },
-  { id: "trace", icon: "i-carbon-flow-connection" },
-]
-
 const ctx = useSessionV2()
 const t = useV2T()
 const chat = ctx.chat
@@ -144,7 +138,7 @@ const logs = useLogStream({ autoConnect: false })
 
 const access = useAccessStore()
 const auth = useAuthStore()
-const views = computed(() => VIEWS.filter((v) => access.isOpen(v.id)))
+const views = computed(() => DEBUG_VIEWS.filter((v) => access.isOpen(v.id)))
 const view = computed(() => (access.isOpen(ctx.debugView.value) ? ctx.debugView.value : "events"))
 /** Only administrators see the lines of the server; others would wait for them in vain. */
 const noneText = computed(() => {

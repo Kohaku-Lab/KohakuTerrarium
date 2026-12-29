@@ -423,6 +423,7 @@ Slash commands the *user* types at the CLI/TUI prompt. The most used ones ([all 
 | `/clear` | | Clear conversation |
 | `/model [name]` | `/llm` | List or switch LLM profile |
 | `/model pictures [name]` | | List or switch [the model that draws](models-and-keys.md#the-model-that-draws) |
+| `/model key [name]` | | List [the keys](models-and-keys.md#several-keys-for-one-provider) of its provider, or choose the one to use first |
 | `/compact` | | Manual compaction |
 | `/regen` | `/regenerate`, `/retry` | Rerun last assistant turn |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | Manage lifecycle plugins |

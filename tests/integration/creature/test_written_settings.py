@@ -290,6 +290,64 @@ async def test_the_more_special_word_about_the_model_reaches_the_service(tmp_pat
             assert await _asked_with(server, team["kid"]) == (0.9, "priority")
 
 
+async def test_what_the_user_chose_goes_before_a_mere_default_of_the_config(
+    tmp_path, monkeypatch
+):
+    """Faults: a creature whose config says ``${REASONING:low}`` thinks at low although the
+    default model was chosen with more, a child does not think like its creator, and the
+    answer to the creator names another effort than the one that runs."""
+    monkeypatch.delenv("KT_TEST_REASONING", raising=False)
+    mere = {"reasoning_effort": "${KT_TEST_REASONING:low}"}
+    base = _write(tmp_path / "base", controller=mere)
+    ann = _write(tmp_path / "ann", base_config=base)
+    firm = {"base_config": base, "controller": {"reasoning_effort": "low"}}
+    bob = _write(tmp_path / "bob", **firm)
+    with real_llm_providers(), fake_model_server() as server:
+        _relay(server)
+        async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+
+            async def thinks(creature) -> str | None:
+                await creature.run("hello")
+                return _thought_with(server)
+
+            # Nobody chose an effort, so the one of the config counts.
+            assert await thinks(await engine.add_creature(ann)) == "low"
+            set_default_model("relay/one@reasoning=high,speed=slow")
+            creature = await engine.add_creature(ann, pwd=str(tmp_path))
+            assert await thinks(creature) == "high"
+            assert await thinks(await engine.add_creature(bob)) == "low"
+            path = creature.agent.session_store.path
+
+            async def child(config: str, name: str) -> tuple[str, str | None]:
+                done = await GroupAddNodeTool()._execute(
+                    {"config_path": f"{config}/config.yaml", "name": name},
+                    context=ToolContext(
+                        agent_name=creature.name,
+                        creature_id=creature.creature_id,
+                        session=None,
+                        working_dir=tmp_path,
+                        environment=creature.agent.environment,
+                    ),
+                )
+                assert done.error is None, done.error
+                told = json.loads(done.output)
+                made = engine.get_creature(told["creature_id"])
+                return told["llm"], await thinks(made)
+
+            runs_on = "relay/one@reasoning={},speed=slow"
+            assert await child(ann, "one") == (runs_on.format("high"), "high")
+            assert await child(bob, "two") == (runs_on.format("low"), "low")
+            monkeypatch.setenv("KT_TEST_REASONING", "low")
+            assert await child(ann, "three") == (runs_on.format("low"), "low")
+            monkeypatch.delenv("KT_TEST_REASONING")
+
+        async with await Terrarium.resume(path) as engine:
+            [again] = [
+                one for one in engine.list_creatures() if not one.parent_creature_id
+            ]
+            assert await thinks(again) == "high"
+
+
 async def test_a_tool_folder_a_prompt_beside_its_module_and_a_changed_limit(tmp_path):
     work = tmp_path / "work"
     (work / "scripts").mkdir(parents=True)

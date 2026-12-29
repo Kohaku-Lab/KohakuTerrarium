@@ -287,17 +287,22 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 
 画布上关掉过什么，记录存在浏览器本地，按连接目标区分。工具的 job ID 用来认出同一份发布：无论消息是实时的还是重放的，路径写成相对的还是解析后的。从消息里提取的图片和文本块仍然用消息 ID，所以从实时切到历史、ID 重新编号后，关闭状态只能尽力保留。
 
-## 可调整的视图（`kt.view`）
+## 生物可以改的视图（`kt.view`）
 
-装了 `ui.view` 插件的生物，可以对用户正打开的视图提出修改建议（issue #626）。相关部分在 `features/chat/widgets/view/`：
+有 `ui.view` 插件的生物，可以在用户发消息的那个窗口里打开别的画面。相关代码在 `features/chat/widgets/view/`，设计理由在 `docs/decisions/2026-12-29-view-changes-design.md`。
 
-- `views.js` 是视图注册表，目前只供内部用。视图挂载期间注册 `{id, kind, owner, title, state(), revision(), actions}`，可选加 `target()`（它当前显示的生物），卸载时注销。`owner` 是视图所属的 chat scope；实时 inspector 用 `provideViewOwner` 提供它，没有 owner 的视图永远不会注册。revision 来自 `nextViewRevision()`，每个窗口一个递增计数器，重新挂载的视图不会重复用旧 revision。一个 action 是 `{title, args, describe(args) -> {from, to}, apply(args) -> undoArgs | null}`；`apply` 返回时，`revision()` 必须已经反映出这次变化。
-- `viewController.js` 是 `kt.view` 渲染器的 `onOpen` / `onClose` / `onAck`。它只回应 `inputs` 是本 chat store 发出的 widget（`store.ownsInput(ids)`）；带 `target()` 的视图，只提供给那只生物的聊天分页（`store.creatureForTab(tab)` 会映射 `root` 别名）。每个归它管的 widget 有一条生命周期记录（open，发送出去后变成 replied），直到关闭，之后留一个墓碑，所以最多收到一次回复。一个视图最多保留一个待定建议；新建议先取消旧的。
-- 点应用，视图立刻改变，并回复 `applied`。这次回复收到状态为 `accepted` 的 `widget_ack` 才算确认（`dropped` / `unknown` / `rate_limited` 的 ack 从不单独决定结果，因为集群里每个 worker 可能各 ack 一次）。发送失败、`CONFIRM_GRACE_MS`（3 秒）内没有 `accepted` ack，或者 store 先断开了连接，只要视图还停在改后的状态，就回滚，提示条用一行字说明。只有确认过的修改才给撤销；revision 一变、提示条被关掉，或应用了后来的建议，撤销就消失。主动放弃连接的 store 撤回自己待定的建议，不回复。
-- `ViewProposalBar.vue` 画待定建议（应用 / 取消）、已确认的修改和它的撤销，以及回滚说明。视图把它放在自己的控件上方。
-- `register.js` 注册渲染器。由 `main.js` 调用，所以网页界面会声明支持 `kt.view`，共享的 chat 包不会。渲染器在任何窗口里都是 `hidden`：视图上的提示条就是界面，工具调用块是聊天里留下的记录。
+- `views.js` 记着当前挂载的视图。视图在 setup 里注册 `{id, owner, settings(), mark(), keep()}`，卸载时注销。`owner` 是它所属的 chat scope；实时对话的检查器用 `provideViewOwner` 提供，没有 owner 的视图不会注册。`settings()` 按名称给出 `{values, now, set(value), said(value), brings}`。视图显示的东西一变，`mark()` 就是另一段文字。`keep()` 给出一个函数，调用它就回到现在的画面。
+- `windowSaid(owner)` 是每条消息以 `viewing.window` 带上的内容：这个页面的名字（`PAGE`，每次加载都是新的）、消息的编号，以及 `can`，也就是各个名称和可用的值。它同时留下当时的 mark。
+- `viewController.js` 是渲染器的 `onOpen` / `onClose`。`spec.page` 是这个页面时它才动作，调用一个接一个处理，并回复一条 `view` 消息：`{outcome, shows, can, other}`。`outcome` 是 `changed`、`same`、`moved`（mark 和消息当时不同）、`unknown` 或 `shown`。回复发不出去时，改动会收回。
+- `ViewChangeLine.vue` 是带撤销的那行字，由视图放在自己的内容上方。
+- `register.js` 注册渲染器（第 2 版）。由 `main.js` 调用，所以网页界面会声明支持 `kt.view`，共享的 chat 包不会。聊天本身不画任何东西。
 
-目前只有一个这样的视图：轨迹分页（`features/history/viewer/trace/traceView.js`）。id 是 `session.trace:<owner>`，状态 `{errors_only, agent}`，target 是它的选择器当前显示的 Agent，action 是 `set_errors_only`。轨迹的任何筛选条件变化（包括选择器）或重新绑定，revision 都会前进。选择器的取值是 session namespace，和用作聊天分页名的生物名字相同；attach 上来的 Agent 的 namespace 永远对不上任何分页，所以从不提供。新视图照同样的形状做：setup 里注册，卸载时注销，通过视图自己的状态来应用修改，让用户和生物走同一条改法。
+| 视图 | 名称 | 文件 |
+|---|---|---|
+| 对话页面 | `tab`、`beside_chat`、`panel`、`record` | `features/session/model/sessionView.js` |
+| 实时记录的轨迹 | `trace_errors_only` | `features/history/viewer/trace/traceView.js` |
+
+新的设置用绝对值，只影响显示，而且 `keep()` 能完整还原。名称和值只用 `a-z` 和 `_`。改动走视图自己的状态，用户和生物走同一条路；做过的改动都不会存成用户的选择（对话 context 的 `showOnce`）。名称要加进 `builtin_skills/tools/adjust_view.md` 的表。
 
 ## 用户的选择
 

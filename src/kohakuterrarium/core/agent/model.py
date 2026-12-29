@@ -16,13 +16,18 @@ from kohakuterrarium.core.agent.model_name import find_model_name, known_nameles
 from kohakuterrarium.core.recovery.budget import attach_recovery_hooks
 from kohakuterrarium.core.agent.history.selection import (
     load_model_selection,
+    persist_key_choice,
     persist_model_selection,
 )
 from kohakuterrarium.core.config.settings import keep_setting
 from kohakuterrarium.core.agent.observability import shown_name
 from kohakuterrarium.core.agent.tools.provider_tools import sync_provider_tools
 from kohakuterrarium.core.token_ledger import context_figures
-from kohakuterrarium.errors import LLMNotConfiguredError, ProviderMissingError
+from kohakuterrarium.errors import (
+    ExternalBackendBindingError,
+    LLMNotConfiguredError,
+    ProviderMissingError,
+)
 from kohakuterrarium.llm.profiles.access import check_model_selection
 from kohakuterrarium.llm.base import BaseLLMProvider, fork_llm
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
@@ -45,9 +50,13 @@ from kohakuterrarium.llm.profiles.resolve import (
 )
 from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
 from kohakuterrarium.session.store.identity import CACHE_KEY
+from kohakuterrarium.session.store.records.harness import HARNESS_STATE_SUFFIX
 from kohakuterrarium.core.host_resources import host_resources_allowed
 from kohakuterrarium.utils.config_dir import to_run
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+_key_named = deferred("kohakuterrarium.llm.keys.choosing:key_named")
 
 logger = get_logger(__name__)
 
@@ -61,6 +70,8 @@ def _access_of(llm: Any) -> tuple:
 
 def _reloads_itself(llm: Any) -> bool:
     own = getattr(type(llm), "reload_credentials", None)
+    if getattr(llm, "keys", None) is not None:
+        return True
     return own is not None and own is not BaseLLMProvider.reload_credentials
 
 
@@ -94,6 +105,8 @@ class AgentModelMixin:
         self._shared_llm: Any = None
         # Canonical provider/name[@variations] id; lazy via llm_identifier().
         self._llm_identifier = ""
+        # The key that the user chose: ``provider``, ``id`` and ``name``; empty for none.
+        self.key_choice: dict[str, str] = {}
 
     def share_llm(self) -> None:
         """Leave the present provider open at the end: another creature uses it too."""
@@ -189,8 +202,12 @@ class AgentModelMixin:
                 logger.debug(
                     "Chosen model still unusable", selector=chosen, error=str(exc)
                 )
+        if self._is_of_a_program():
+            return
         try:
             new_llm = self._resolve_configured_llm()
+        except ExternalBackendBindingError:
+            return
         except Exception as exc:
             self.llm.reason = str(exc)
             return
@@ -198,6 +215,14 @@ class AgentModelMixin:
         identifier = self.llm_identifier()
         self._adopt_llm(new_llm, identifier)
         self._announce_llm(identifier)
+
+    def _is_of_a_program(self) -> bool:
+        """Whether a program outside KT has the conversation, whose package is gone.
+
+        Only the user gives such a creature a model of KT.
+        """
+        store, key = self.session_store, f"{self.config.name}:{HARNESS_STATE_SUFFIX}"
+        return store is not None and store.state.get(key) is not None
 
     def reload_credentials(self) -> bool:
         """Have the models of this creature read their key again; whether one changed.
@@ -210,6 +235,54 @@ class AgentModelMixin:
         models = [self.llm] if beside is self.llm else [self.llm, beside]
         reloads = [getattr(model, "reload_credentials", None) for model in models]
         return any([bool(reload()) for reload in reloads if reload is not None])
+
+    def choose_key(self, key_id: str) -> None:
+        """Use this key of the model's provider before the others; "" for none.
+
+        Raises:
+            ValueError: the provider has no such key.
+        """
+        choice = {}
+        if key_id:
+            keys = getattr(self.llm, "keys", None)
+            found = _key_named(keys.listed(), key_id) if keys is not None else None
+            if found is None:
+                raise ValueError(f"There is no key {key_id!r} for this model.")
+            choice = {"provider": keys.provider, "id": found.id, "name": found.name}
+        self.key_choice = choice
+        persist_key_choice(self, choice)
+        self.follow_key_choice()
+        self.reload_credentials()
+        if (outage := getattr(self, "outage", None)) is not None:
+            outage.model_changed()
+
+    def keys_now(self) -> dict[str, Any]:
+        """The keys of its model's provider as ``ProviderKeys.view`` gives them, and
+        ``whose`` choice the wanted one is: ``here``, ``creature`` (its config's) or
+        ``nobody`` (requires blocking)."""
+        if (keys := getattr(self.llm, "keys", None)) is None:
+            return {"provider": "", "keys": [], "wanted": "", "whose": "nobody"}
+        view = keys.view(self.llm._api_key or "")
+        whose = (
+            "here" if self.key_choice.get("provider") == keys.provider else "creature"
+        )
+        return {**view, "whose": whose if view["wanted"] else "nobody"}
+
+    def follow_key_choice(self, *more: Any) -> None:
+        """Have the models of this creature, and ``more``, use the chosen key first.
+
+        The key that its config names is one of its own model's provider.
+        """
+        beside = getattr(getattr(self, "compact_manager", None), "_llm", None)
+        own = getattr(getattr(self.llm, "keys", None), "provider", None)
+        for llm in (self.llm, beside, *more):
+            if (keys := getattr(llm, "keys", None)) is None:
+                continue
+            chosen = self.key_choice
+            if chosen.get("provider") == keys.provider:
+                keys.wanted, keys.wanted_name = chosen["id"], chosen.get("name", "")
+            elif keys.provider == own:
+                keys.wanted = keys.wanted_name = self.config.key_name
 
     async def _renew_model_access(self) -> None:
         """Take over a key that was changed, or an address that was corrected.
@@ -266,6 +339,7 @@ class AgentModelMixin:
         if (outage := getattr(self, "outage", None)) is not None:
             outage.model_changed()
         sync_provider_tools(self)
+        self.follow_key_choice()
         # A fresh provider needs the boot provider's recovery sync, or a drop or
         # repair after the switch leaves the controller holding refused content.
         attach_recovery_hooks(self, new_llm)

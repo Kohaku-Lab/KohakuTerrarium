@@ -244,6 +244,7 @@ class Agent(
         ):
             self._init_llm()
             attach_recovery_hooks(self, self.llm)
+            self.follow_key_choice()
             self._init_registry()
             self._init_executor()
             wire_memory(self)

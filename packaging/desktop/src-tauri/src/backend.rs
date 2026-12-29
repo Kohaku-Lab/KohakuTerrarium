@@ -414,6 +414,21 @@ fn layout(app: &AppHandle) -> Result<Layout, String> {
         .map_err(|error| format!("cannot copy Python out of the AppImage: {error}"))
 }
 
+/// Whether a KT that this app did not start runs from its Python, such as the server of a login.
+pub fn works_elsewhere(app: &AppHandle) -> bool {
+    let Ok(layout) = layout(app) else {
+        return false;
+    };
+    // `python/python.exe`, or `python/bin/python3`
+    let above = if cfg!(windows) { 1 } else { 2 };
+    layout.python.ancestors().nth(above).is_some_and(|folder| {
+        crate::updater::ahead::any_from(
+            folder,
+            crate::updater::ahead::running_programs().into_iter(),
+        )
+    })
+}
+
 fn spawn(
     app: &AppHandle,
     layout: &Layout,

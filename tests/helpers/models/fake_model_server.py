@@ -82,7 +82,8 @@ class Answer:
     (a text is sent as a web page); otherwise it is ``text`` and the ``call`` (name,
     arguments), and with ``cut`` the connection breaks after them. ``raw_calls`` are
     calls (id, name, arguments) sent just as they are written. ``ends`` is the reason
-    that the service gives for the end, with ``error``.
+    that the service gives for the end, with ``error``. A refusal comes once ``after``
+    is set.
     """
 
     text: str = ""
@@ -95,6 +96,7 @@ class Answer:
     error: dict[str, Any] = field(default_factory=dict)
     body: Any = None
     headers: dict[str, str] = field(default_factory=dict)
+    after: threading.Event | None = None
 
     def lines(self, model: Any) -> list[dict[str, Any]]:
         rows = short_answer("/completions", model, self.text)
@@ -138,6 +140,8 @@ class FakeModelServer:
         self.reply = "ok"
         # What the next chats get, one each; after them it is ``reply`` again.
         self.script: deque[Answer] = deque()
+        # What a chat with one of these keys gets, before anything of ``script``.
+        self.refuses: dict[str, Answer] = {}
         self.loaded_context = 0
         self.hold: threading.Event | None = None
         self.requests: list[tuple[str, str, dict[str, Any] | None]] = []
@@ -162,6 +166,15 @@ class FakeModelServer:
     def behave(self, manner: Manner) -> None:
         """Be the service of ``manner`` from now on."""
         self.manner, self.row, self.loads = manner, manner.row, manner.loads
+
+    @property
+    def keys_asked(self) -> list[str]:
+        """The key of each chat, in order."""
+        return [
+            auth.removeprefix("Bearer ")
+            for path, auth, body in self.requests
+            if body and path.endswith(_CHATS)
+        ]
 
     @property
     def chats(self) -> list[dict[str, Any]]:
@@ -259,8 +272,12 @@ class _Handler(BaseHTTPRequestHandler):
             status, data = refused
             fake.refused.append(json.dumps(data))
             chat = False
-        planned = fake.script.popleft() if chat and fake.script else None
+        planned = fake.refuses.get(auth.removeprefix("Bearer ")) if chat else None
+        if planned is None and chat and fake.script:
+            planned = fake.script.popleft()
         if planned is not None and planned.status:
+            if planned.after is not None:
+                planned.after.wait(30)
             status, data = planned.status, planned.body
             if data is None:
                 data = {"error": planned.error}
@@ -277,7 +294,7 @@ class _Handler(BaseHTTPRequestHandler):
             )
             if fake.manner is not None:
                 rows = fake.manner.shape(rows)
-            if fake.manner is not None and not body.get("stream"):
+            if self.path.endswith("/completions") and not body.get("stream"):
                 self._send(fake, 200, _whole(rows))
                 return
             lines = [

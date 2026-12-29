@@ -250,6 +250,8 @@ export default {
     "バージョン {version} があります。このインストールは、新しいパッケージをダウンロードして更新します。",
   "settings.desktop.updateDownload": "リリースページを開く",
 
+  "settings.desktop.updateAhead":
+    "バージョン {version} の準備ができました。次にアプリを起動すると切り替わります。",
   "settings.desktop.updateFailed": "更新の確認またはインストールに失敗しました。",
   "settings.prefs.readingSize": "文字の大きさ",
   "settings.prefs.readingSize.default": "標準",
@@ -1280,6 +1282,7 @@ export default {
     `${version} にはフォルダを限定する機能がありません。戻すと ${count} 個のアカウントがすべてのフォルダを使い、コマンドを実行できるようになります。`,
   "software.updates.title": "更新",
   "software.mode.title": "自動更新",
+  "software.mode.app": "デスクトップアプリ自体の更新にも適用されます。",
   "software.mode.manual": "自動では確認しない",
   "software.mode.notify-on-launch": "起動時に知らせる",
   "software.mode.auto-on-launch": "起動時にインストール",

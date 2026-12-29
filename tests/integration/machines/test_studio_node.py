@@ -343,6 +343,11 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert await ask("pictures.of_one", **one) == {"has": False}
     await ask("pictures.choose_for_one", **one, model="openai/gpt-image-2")
 
+    # Which key its model uses first: the scripted model has none.
+    one = {"creature_id": alice}
+    assert (await ask("keys.of_one", **one))["keys"] == []
+    assert (await ask("keys.choose_for_one", **one, key_id=""))["whose"] == "nobody"
+
     await _work_elsewhere(ask, root, alice)
 
     # What it leaves open.

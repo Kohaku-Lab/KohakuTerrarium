@@ -10,7 +10,7 @@ from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.persistence.session_index.current import current_index
 from kohakuterrarium.studio.persistence.viewer.rollups import graph_total_usage
 from kohakuterrarium.studio.usage import recorded as reading
-from kohakuterrarium.studio.usage.recorded import recorded, recorded_in
+from kohakuterrarium.studio.usage.recorded import recorded, recorded_in, starter_in
 from kohakuterrarium.studio.usage.spent import spent, start_of_day, used_since
 
 NOW = datetime(2026, 12, 23, 15).astimezone()
@@ -178,17 +178,65 @@ def test_what_a_gems_used_leaves_the_rest_to_be_counted(tmp_path):
         assert spent([tmp_path], NOW).total().tokens_in == 107
 
 
-def test_a_file_is_read_again_only_when_it_changed(tmp_path, monkeypatch):
+def _counted_anew(path):
+    store = SessionStore.open_readonly(path)
+    try:
+        return sorted(recorded(store), key=repr)
+    finally:
+        store.close(update_status=False)
+
+
+def test_a_file_is_read_whole_once(tmp_path, monkeypatch):
     path = _busy(tmp_path).close()
     first = recorded_in(path, current_index(tmp_path))
     close_session_index()
     index = current_index(tmp_path)
-    with monkeypatch.context() as closed:
-        closed.setattr(SessionStore, "open_readonly", None)
-        assert recorded_in(path, index) == first
-    store = SessionStore(path)
-    store.append_event("ann", "turn_token_usage", {"ts": 1.0, "prompt_tokens": 2})
-    store.flush()
-    # The writer still has it open.
-    assert len(recorded_in(path, index).rows) == len(first.rows) + 1
-    store.close()
+    one = Written(tmp_path, "busy")
+
+    def goes_on():
+        yield "nothing new"
+        # What came before is what counts so far, and no longer once this is there.
+        one.add("subagent_result", turn=2, name="look", job_id="j", prompt_tokens=90)
+        one.add("token_usage", turn=2, prompt_tokens=6, cached_tokens=4)
+        yield "a turn that goes on"
+        one.add("turn_token_usage", turn=2, prompt_tokens=11, completion_tokens=3)
+        one.add("token_usage", turn=2, prompt_tokens=1)
+        yield "its total"
+        one.add("session_info", model="gpt-6-terra", llm_name="codex/gpt-6-terra")
+        one.add("subagent_call", turn=3, job_id="k", model="claude-haiku-5-5")
+        one.add("token_usage", turn=3, prompt_tokens=13, carried=True)
+        one.add("token_usage", turn=3, prompt_tokens=17, completion_tokens=1)
+        yield "another model"
+        one.add("subagent_token_usage", turn=3, name="look", job_id="k", tokens_in=19)
+        one.add("turn_token_usage", creature="ann:attached:side:2", prompt_tokens=23)
+        one.add("turn_token_usage", creature="bob", prompt_tokens=29)
+        one.store.meta["agents"] = ["ann", "bob"]
+        yield "others beside it"
+
+    # The writer has it open all the time.
+    seen = [first.rows]
+    for step in goes_on():
+        one.store.flush()
+        with monkeypatch.context() as closed:
+            closed.setattr(SessionStore, "open_readonly", None)
+            found = recorded_in(path, index).rows
+        assert sorted(found, key=repr) == _counted_anew(path), step
+        seen.append(found)
+    assert seen[0] == seen[1] and len({len(rows) for rows in seen}) == 3
+    # Who asks only that takes nothing away of what is counted.
+    one.store.meta["started_by"] = {"id": "ruby"}
+    one.close()
+    assert starter_in(path, index) == "ruby"
+    monkeypatch.setattr(SessionStore, "open_readonly", None)
+    assert recorded_in(path, index).started_by == "ruby"
+
+
+def test_another_file_of_the_same_name_is_read_whole(tmp_path):
+    recorded_in(_busy(tmp_path).close(), index := current_index(tmp_path))
+    (tmp_path / "elsewhere").mkdir()
+    other = Written(tmp_path / "elsewhere", "busy")
+    for turn in range(1, 20):
+        other.add("turn_token_usage", turn=turn, prompt_tokens=turn)
+    path = shutil.copy(other.close(), tmp_path)
+    found = recorded_in(tmp_path / "busy.kohakutr", index).rows
+    assert sorted(found, key=repr) == _counted_anew(path)

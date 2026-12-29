@@ -9,6 +9,8 @@ const STAGES = [
   [/^starting Android for the first time$/, "android", []],
   [/^getting Debian$/, "debian", []],
   [/^installing WSL$/, "wsl", []],
+  [/^WSL is not installed yet\. .+? again((?: \([^]+\))?)$/, "wslMissing", ["why"]],
+  [/^WSL is installed, but does not run yet\./, "wslRestart", []],
   [/^installing programs$/, "programs", []],
   [/^asking an administrator$/, "administrator", []],
   [/^asking for the password$/, "password", []],

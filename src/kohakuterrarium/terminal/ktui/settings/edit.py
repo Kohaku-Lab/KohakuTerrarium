@@ -51,7 +51,10 @@ from kohakuterrarium.llm.profiles.types import (
 from kohakuterrarium.llm.recovery.outage import LIMITS, OutagePolicy
 from kohakuterrarium.mcp.entry.pasted import Blank
 from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES
-from kohakuterrarium.studio.identity.api_keys import get_existing_key
+from kohakuterrarium.studio.identity.api_keys import (
+    get_existing_key,
+    key_provider_names,
+)
 from kohakuterrarium.studio.identity.llm.backends import (
     list_backend_types,
     remove_backend,
@@ -67,10 +70,15 @@ from kohakuterrarium.studio.identity.mcp.form import (
 )
 from kohakuterrarium.studio.identity.mcp.managed import try_server
 from kohakuterrarium.studio.identity.mcp.servers import delete_server, load_servers
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell
+
+ProviderKeyList = deferred(
+    "kohakuterrarium.terminal.ktui.settings.keys:ProviderKeyList"
+)
 
 logger = get_logger(__name__)
 
@@ -267,11 +275,16 @@ class ConfigEdit:
                 ("login", say("sign in / set the key")),
                 ("outage", say("when it does not answer…")),
             ]
+            if name in key_provider_names():
+                actions.insert(1, ("keys", say("its keys…")))
             if not built_in:
                 actions += [("edit", say("edit")), ("delete", say("delete"))]
             choice = await self._menu(say("Provider {name}", name=name), actions)
             if choice == "login":
                 await shell.sign_in.provider(name)
+                return None
+            if choice == "keys":
+                await ProviderKeyList(shell).open(name)
                 return None
             if choice == "outage":
                 await self._outage(name)

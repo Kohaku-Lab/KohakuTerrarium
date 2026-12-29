@@ -6,7 +6,7 @@ import shutil
 import pytest
 
 from kohakuterrarium.errors import PackageError
-from kohakuterrarium.packages import bundled
+from kohakuterrarium.packages import bundled, locations
 from kohakuterrarium.packages.install import install_package, update_package
 from kohakuterrarium.packages.installed.record import can_update
 from kohakuterrarium.packages.locations import get_package_root
@@ -23,7 +23,7 @@ def bundle(tmp_path, monkeypatch):
     (package / "kohaku.yaml").write_text("name: kt-demo\nversion: 1.0.0\n")
     shutil.make_archive(str(root / "kt-demo"), "zip", package)
     (root / "index.json").write_text(json.dumps({"kt-demo": PIN}))
-    monkeypatch.setattr(bundled, "BUNDLE", root)
+    monkeypatch.setattr(locations, "BUNDLE", root)
     return root
 
 

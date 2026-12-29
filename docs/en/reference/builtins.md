@@ -283,8 +283,8 @@ returns that version. See [Chat widgets](../guides/chat-widgets.md#the-canvas-ca
   `pearl`, `version`, `edits`; for a page `data`, `surface`, `wait_for`,
   `timeout_s`.
 
-**`adjust_view`**: List the views in the user's window, or propose a change to one that the user applies with a click.
-Of the plugin [`ui.view`](builtin-plugins.md#uiview), which is off by default.
+**`adjust_view`**: Show the user something in the window they write in: a tab, the graph beside the chat, only errors.
+Args: `change`, `to`, `window`. Of the plugin [`ui.view`](builtin-plugins.md#uiview).
 
 - Args: `view`, `action`, `args`, `revision`; without `view` it lists them.
 
@@ -582,6 +582,7 @@ and if that is none of the six, the language of the region; else it is English.
 | `/status` | `/info` | Model, message count, tools, jobs, compact state. |
 | `/model [name]` | `/llm` | Show the current model or switch. Accepts `provider/name[@variations]`. |
 | `/model pictures [name \| default]` | | Show or switch the model that draws; `last 0-16`, `last creature` or `last default` sets how many of the last pictures go along. |
+| `/model key [name \| default]` | | Show the keys of the model's provider, or choose the one this conversation uses first; `default` follows the order in Settings. |
 | `/settings` | `/config` | Open the settings: keys, providers, models, MCP servers. |
 | `/clear` | | Clear the conversation. The session log keeps the history. |
 | `/compact` | | Compact the context now. |
@@ -778,8 +779,8 @@ uses all of it on a plan that has it.
 
 | Preset (short names) | Context | Thinking (**start**) | Other groups |
 |---|---|---|---|
-| `glm-5.4` (`glm-code`, `glm-coding`) | 262k | - | - |
-| `glm-5.3-flash` | 262k | - | - |
+| `glm-5.4` (`glm-code`, `glm-coding`) | 262k | `low`, `high`, **`max`** | - |
+| `glm-5.3-flash` | 262k | `low`, `high`, **`max`** | - |
 
 The window is 1M; the presets work with 262k, `context=1m` uses all of it.
 

@@ -6,6 +6,7 @@ primitives. Higher-level package management (:mod:`.install`,
 it, avoiding a cycle between those public modules.
 """
 
+import json
 import os
 import re
 from functools import lru_cache
@@ -13,6 +14,7 @@ from pathlib import Path
 
 import yaml
 
+from kohakuterrarium.packages.fingerprint import INFO_NAME
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.atomic import write_atomic
 from kohakuterrarium.utils.logging import get_logger
@@ -27,6 +29,8 @@ logger = get_logger(__name__)
 PACKAGES_DIR = Path.home() / ".kohakuterrarium" / "packages"
 _DEFAULT_PACKAGES_DIR = PACKAGES_DIR
 LINK_SUFFIX = ".link"
+# The packages inside this build (``scripts/bundle_packages.py``); a checkout has none.
+BUNDLE = Path(__file__).resolve().parents[1] / "bundled_packages"
 
 # Links whose missing folder is in the log already.
 _told_missing: set[tuple[str, str]] = set()
@@ -65,6 +69,41 @@ def packages_dir() -> Path:
 # Internal alias kept for the package-local modules that predate the
 # public name.
 _packages_dir = packages_dir
+
+
+def bundled_pins() -> dict[str, dict[str, str]]:
+    """Version and origin of each package inside this build, by its name (blocking)."""
+    try:
+        pins = json.loads((BUNDLE / "index.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return pins if isinstance(pins, dict) else {}
+
+
+def replaced_copy(name: str) -> Path:
+    """Where the copy of package ``name`` lies whose place a build's newer one took."""
+    return packages_dir().parent / "packages-before" / name
+
+
+def away_mark(name: str) -> Path:
+    """The file that says KT took ``name`` out for an older KT, which cannot read it."""
+    return packages_dir().parent / "packages-before" / f"{name}.away"
+
+
+def differs_from_build() -> bool:
+    """Whether a package that a build brought is not of this build's version: a quick look
+    at the records, for every start of KT (blocking)."""
+    for name, pin in bundled_pins().items():
+        if away_mark(name).exists():
+            return True
+        try:
+            text = (packages_dir() / name / INFO_NAME).read_text(encoding="utf-8")
+            record = json.loads(text)
+        except (OSError, ValueError):
+            continue
+        if record.get("brought") and record.get("version") != pin.get("version"):
+            return True
+    return False
 
 
 def project_dir() -> Path:

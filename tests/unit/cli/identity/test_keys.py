@@ -45,3 +45,26 @@ def test_an_unknown_provider_is_answered_with_the_known_ones(kt, monkeypatch):
         assert code == 1 and "no provider 'ghost'" in said and "openrouter" in said
         # Those are signed in to and take no key.
         assert "codex" not in said and "grok-subscription" not in said
+
+
+def test_several_keys_are_named_ordered_and_deleted_one_by_one(kt, monkeypatch):
+    asked = []
+    monkeypatch.setattr("builtins.input", lambda text: asked.append(text) or "y")
+    kt("config key set openai sk-first-0001")
+    kt("config key set openai sk-second-0002 --name Work")
+    assert get_api_key("openai") == "sk-first-0001"
+    # Which one is to go is not guessed.
+    code, said = kt("config key delete openai")
+    assert code == 1 and "Key 1, Work" in said and not asked
+    assert kt("config key first openai work")[0] == 0
+    assert get_api_key("openai") == "sk-second-0002"
+    assert kt("config key rotate openai off")[0] == 0
+    kt("config key set openai sk-third-0003 --name Work")
+    code, said = kt("config key list")
+    lines = [line.split() for line in said.splitlines()]
+    [at] = [at for at, words in enumerate(lines) if words[:1] == ["openai"]]
+    assert lines[at][-2:] == ["Work", "sk-t...0003"]
+    assert lines[at + 1] == ["Key", "1", "sk-f...0001"]
+    assert "only the first" in " ".join(lines[at + 2])
+    assert kt("config key delete openai --name Work")[0] == 0
+    assert "(Work)" in asked[0] and get_api_key("openai") == "sk-first-0001"

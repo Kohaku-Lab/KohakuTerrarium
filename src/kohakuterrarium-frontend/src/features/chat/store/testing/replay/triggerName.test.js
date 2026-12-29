@@ -44,6 +44,7 @@ describe("the note of a restart", () => {
     ])
     expect(goesOnKey("server_restart")).toBe("chat.row.serverRestarted")
     expect(goesOnKey("creatures_crash")).toBe("chat.row.processEnded")
+    expect(goesOnKey("call_cut")).toBe("chat.row.callCut")
   })
 })
 

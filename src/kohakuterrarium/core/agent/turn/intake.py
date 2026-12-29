@@ -168,18 +168,22 @@ class AgentIntakeMixin:
         )
 
     @property
-    def turn_input_ids(self) -> tuple[str, ...]:
-        """Pending ids of the fresh user inputs the running turn has claimed.
+    def turn_inputs(self) -> tuple[TriggerEvent, ...]:
+        """The fresh user inputs the running turn has claimed, oldest first.
 
-        Oldest first; an input folded mid-turn is listed from the moment it
-        is claimed, even if it turns out empty. Withdrawn envelopes, reruns
-        and inputs without a string id are left out. ``()`` when no turn is
-        running."""
-        ids = (
-            pending_id_of(env.event)
+        An input folded mid-turn is listed from the moment it is claimed, even
+        if it turns out empty. Withdrawn envelopes and reruns are left out.
+        ``()`` when no turn is running."""
+        return tuple(
+            env.event
             for env in (self.running_turn.run if self.running_turn else ())
             if not env.withdrawn and is_fresh_user_input(env.event)
         )
+
+    @property
+    def turn_input_ids(self) -> tuple[str, ...]:
+        """Pending ids of :attr:`turn_inputs`, without those that have no string id."""
+        ids = map(pending_id_of, self.turn_inputs)
         return tuple(pid for pid in ids if isinstance(pid, str) and pid)
 
     def edit_pending(self, pending_id: str, content: Any) -> bool:

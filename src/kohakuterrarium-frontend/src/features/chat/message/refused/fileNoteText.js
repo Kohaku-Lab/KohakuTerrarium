@@ -1,4 +1,6 @@
 import { awayText, isOpenQuestion } from "@/features/chat/message/refused/fileNote.js"
+import { keyName, untilText } from "@/features/models/keys/keyState.js"
+import { sentences } from "@/platform/i18n/sentences.js"
 import { inPageLanguage } from "@/platform/api/said.js"
 import { refusalReason } from "./refusal.js"
 import { saidOfService } from "./refusedTool.js"
@@ -41,6 +43,18 @@ export function fileNoteText(t, note, machine = "") {
     const what = note.recording ? "recording" : "picture"
     const left = t(`chat.fileNote.${what}LeftOut${by}`, named)
     return [left, refusalReason(t, note)].filter(Boolean).join(" ")
+  }
+  if (note.kind === "key_changed") {
+    const named = (name) => keyName(name, t)
+    const left = note.passed.map(({ name, why, until }) =>
+      t(`chat.fileNote.key.${why}${until ? "Until" : ""}`, {
+        key: named(name),
+        service: note.service,
+        time: until ? untilText(until) : "",
+      }),
+    )
+    const now = `chat.fileNote.key.now${note.subagent ? "By" : ""}`
+    return sentences(...left, t(now, { key: named(note.key), agent: note.subagent }))
   }
   if (note.kind === "needs_converter") {
     const names = note.names.join(", ")
@@ -118,6 +132,14 @@ export function fileNoteText(t, note, machine = "") {
     return said.join("\n")
   }
   if (note.kind === "folder_gone") return t("chat.fileNote.folderGone", { folder: note.folder })
+  if (note.kind === "model_gone") {
+    const error = inPageLanguage(note, "error").split("\n")[0]
+    return t(note.now ? "chat.fileNote.modelGone" : "chat.fileNote.noModelLeft", {
+      model: note.model,
+      now: note.now,
+      error,
+    })
+  }
   if (note.kind === "not_saved") {
     const error = inPageLanguage(note, "error")
     return t(machine ? "chat.fileNote.notSavedOn" : "chat.fileNote.notSaved", { error, machine })

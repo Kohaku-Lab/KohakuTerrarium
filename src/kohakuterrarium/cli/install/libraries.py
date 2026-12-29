@@ -1,16 +1,21 @@
-"""Before a command that uses packages: their Python libraries, after KT got a new Python."""
+"""Before a command that uses packages: what an update of KT changes about them."""
 
 import sys
 
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.packages.libraries.state import is_wanting
+from kohakuterrarium.packages.locations import differs_from_build
 from kohakuterrarium.utils.deferred import deferred
 
 bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")
+renew_bundled = deferred("kohakuterrarium.packages.bundled:renew_bundled")
 
 
 def ready_libraries() -> None:
-    """Install what is missing, saying so on stderr."""
+    """Install what is missing, saying so on stderr; before that, the packages that came
+    with KT become those of this KT."""
+    if differs_from_build():
+        renew_bundled()
     if not is_wanting():
         return
 

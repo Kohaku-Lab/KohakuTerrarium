@@ -1,11 +1,13 @@
 """A table whose rows of several record names appear under one of them."""
 
+from bisect import bisect_left
 from collections.abc import Iterable, Iterator
+from itertools import islice, takewhile
 from typing import Any
 
 from kohakuterrarium.session.vault.io import key_text, read_values
 
-_OWN = frozenset({"raw", "_stored", "_hidden"})
+_OWN = frozenset({"raw", "_stored", "_hidden", "_names"})
 
 
 class JoinedTable:
@@ -20,6 +22,7 @@ class JoinedTable:
         self.raw = raw
         self._stored = {k: v for k, v in stored.items() if k != v}
         self._hidden = set(self._stored.values()) - set(self._stored)
+        self._names = sorted(self._stored)
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self.raw, name)
@@ -55,7 +58,8 @@ class JoinedTable:
             for key in self.raw.keys(prefix=prefix, batch_size=batch_size)
             if (text := key_text(key)) not in self._hidden
         }
-        own.update(key for key in self._stored if key.startswith(wanted))
+        shown = islice(self._names, bisect_left(self._names, wanted), None)
+        own.update(takewhile(lambda key: key.startswith(wanted), shown))
         found = sorted(own, key=str.encode)
         return iter(found if limit is None else found[:limit])
 

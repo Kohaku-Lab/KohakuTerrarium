@@ -379,6 +379,7 @@ agent 用這些指令讀串流的工具輸出、查沒記住的文件，以及�
 | `/clear` | | 清除對話 |
 | `/model [name]` | `/llm` | 列出或更換模型 |
 | `/model pictures [name]` | | 列出或更換[畫圖用的模型](models-and-keys.md#畫圖用的模型) |
+| `/model key [name]` | | 列出供應商的[金鑰](models-and-keys.md#一家供應商用好幾把金鑰)，或選優先使用的那把 |
 | `/compact` | | 現在就壓縮 |
 | `/regen` | `/regenerate`, `/retry` | 重新產生上一次的回答 |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | 看外掛，打開或關掉 |

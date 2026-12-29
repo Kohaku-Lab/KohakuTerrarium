@@ -12,9 +12,15 @@ the default rather than failing the resume.
 import json
 from typing import Any
 
-from kohakuterrarium.builtins.plugin_catalog import NEW_SINCE_2, ONCE_OPT_IN
+from kohakuterrarium.builtins.plugin_catalog import (
+    NEW_SINCE_2,
+    ON_SINCE_3,
+    ONCE_OPT_IN,
+    default_on,
+)
 from kohakuterrarium.core.agent.notes.limits import check_lost_limits
 from kohakuterrarium.core.config.settings import (
+    KEY_CHOICE_STATE_KEY,
     MODEL_SELECTION_STATE_KEY,
     keep_setting,
 )
@@ -33,6 +39,8 @@ PLUGIN_OPTIONS_STATE_SUFFIX = "plugin_options"
 PLUGINS_KNOWN_STATE_KEY = "plugins_known"
 # Those of the enabled ones that nobody chose: they are on by default.
 PLUGINS_BY_DEFAULT_STATE_KEY = "plugins_by_default"
+# Those that a new creature had on by default then, chosen or turned off here or not.
+PLUGINS_DEFAULT_ON_STATE_KEY = "plugins_default_on"
 TOOL_SELECTION_STATE_KEY = "disabled_tools"
 MCP_SWITCHES_STATE_KEY = "mcp_switches"
 PROMPT_EDITS_STATE_KEY = "prompt_edits"
@@ -67,6 +75,35 @@ def persist_model_selection(agent: Any, selector: str) -> None:
         logger.warning("model selection persist skipped", exc_info=True)
 
 
+def persist_key_choice(agent: Any, choice: dict[str, str]) -> None:
+    """Snapshot which key of its provider the user chose; empty for none."""
+    store = _store_of(agent)
+    key = _state_key(agent, KEY_CHOICE_STATE_KEY)
+    if store is None or key is None:
+        return
+    try:
+        keep_setting(store, key, json.dumps(choice))
+    except Exception:  # pragma: no cover - persistence must never break a choice
+        logger.warning("choice of a key not saved", exc_info=True)
+
+
+def restore_key_choice(agent: Any, store: Any | None = None) -> None:
+    """Give a rebuilt agent the key that the user chose for its conversation."""
+    store = _store_of(agent, store)
+    key = _state_key(agent, KEY_CHOICE_STATE_KEY)
+    raw = store.state.get(key) if store is not None and key is not None else None
+    if not raw or not hasattr(agent, "key_choice"):
+        return
+    try:
+        saved = json.loads(str(raw))
+    except ValueError:
+        logger.warning("unusable choice of a key ignored", exc_info=True)
+        return
+    if isinstance(saved, dict):
+        agent.key_choice = {str(name): str(value) for name, value in saved.items()}
+        agent.follow_key_choice()
+
+
 def persist_plugin_selection(agent: Any, enabled_names: list[str]) -> None:
     """Snapshot the currently enabled plugin names, and which there were to choose from."""
     store = _store_of(agent)
@@ -80,6 +117,8 @@ def persist_plugin_selection(agent: Any, enabled_names: list[str]) -> None:
             store.state[_state_key(agent, PLUGINS_KNOWN_STATE_KEY)] = json.dumps(known)
             by_default = json.dumps(sorted(manager.default_on_names()))
             store.state[_state_key(agent, PLUGINS_BY_DEFAULT_STATE_KEY)] = by_default
+            usual = json.dumps(sorted(default_on()))
+            store.state[_state_key(agent, PLUGINS_DEFAULT_ON_STATE_KEY)] = usual
             if (left := getattr(agent, "left_out", None)) is not None:
                 enabled_names, off = left.guards.chosen(agent, enabled_names)
                 _vouch(store, off, limited=limits_of(agent) is not None)
@@ -230,7 +269,7 @@ def _load_name_list(
 
 def restore_selections(
     agent: Any, store: Any | None = None, *, keep_model: bool = False
-) -> None:
+) -> tuple[str, str] | None:
     """Re-apply persisted model / tool / plugin selections on resume.
 
     Called after the conversation, scratchpad, and native-tool-option
@@ -241,7 +280,10 @@ def restore_selections(
     tolerate names that no longer exist, and turned-off tool names stay off
     even before their tool is registered. ``keep_model`` leaves the model as it
     is: whoever resumes the session chose it.
+
+    Returns a chosen model that cannot be used, and why.
     """
+    unusable = None
     selector = "" if keep_model else load_model_selection(agent, store)
     if selector:
         switch = getattr(agent, "switch_model", None)
@@ -252,16 +294,19 @@ def restore_selections(
                 logger.warning(
                     "model of the session unusable", selector=selector, error=str(exc)
                 )
+                unusable = selector, str(exc)
                 wait = getattr(agent, "wait_for_model", None)
                 if callable(wait):
                     wait(selector, str(exc))
-            except Exception:
+            except Exception as exc:
                 logger.warning(
                     "stale model selection ignored",
                     selector=selector,
                     exc_info=True,
                 )
+                unusable = selector, str(exc)
 
+    restore_key_choice(agent, store)
     disabled_tools, tools_ok = load_tool_selection(agent, store)
     restore_tools = getattr(agent, "restore_disabled_tools", None)
     if tools_ok and callable(restore_tools):
@@ -270,6 +315,7 @@ def restore_selections(
     restore_mcp_switches(agent, store)
     restore_plugin_selection(agent, store)
     check_lost_limits(agent)
+    return unusable
 
 
 def restore_plugin_selection(agent: Any, store: Any | None = None) -> None:
@@ -327,6 +373,8 @@ def _align(agent: Any, store: Any, pm: Any, enabled: list[str], guards: Any) -> 
     came_later = current - set(known) if known_ok else set(NEW_SINCE_2)
     if not told:
         came_later |= ONCE_OPT_IN
+    usual, usual_ok = _load_name_list(agent, store, PLUGINS_DEFAULT_ON_STATE_KEY)
+    came_later |= default_on() - set(usual) if usual_ok else ON_SINCE_3
     for name in sorted(current - persisted - came_later):
         plugin = pm.get_plugin(name)
         if plugin is None or (guards is not None and guards.stays_on(plugin)):

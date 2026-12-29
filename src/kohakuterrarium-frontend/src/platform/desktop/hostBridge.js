@@ -425,6 +425,19 @@ export async function installShellUpdate() {
   }
 }
 
+/**
+ * Have the shell fetch its newer build for the next start (`true`) or keep none (`false`):
+ * `{ ready, version?, tried?, held?, error? }`, or ``null`` from a shell that cannot.
+ */
+export async function keepShellUpdate(wanted) {
+  if (!hostSupports("keep_shell_update")) return null
+  try {
+    return (await call("keep_shell_update", wanted)) || null
+  } catch {
+    return null
+  }
+}
+
 /** Whether the shell can draw an extension overlay in its own native window. */
 export function overlayWindowsSupported() {
   const caps = nativeCapabilities.value

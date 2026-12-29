@@ -61,6 +61,7 @@ from kohakuterrarium.llm.presets.drafts import (
     draft_kind,
     draft_with_matches,
     matching_presets,
+    usual_effort,
 )
 from kohakuterrarium.llm.presets.changes import changes_of
 from kohakuterrarium.llm.presets.store import (
@@ -91,6 +92,7 @@ from kohakuterrarium.llm.profiles.stated import (
     offered_effort,
     offered_selections,
     stated_fields,
+    without_said,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset, LLMProfile
 from kohakuterrarium.llm.profiles.validation import check_preset
@@ -112,6 +114,9 @@ logger = get_logger(__name__)
 
 # How alike two names of models are when one may be meant by the other.
 _NEAR_NAME = 0.75
+
+# The ``max_output`` that KT gives a model when nobody names one.
+_FILLED_IN = frozenset({16384, LLMPreset.max_output})
 
 # Stands for the user's default model, unless a preset has this name.
 DEFAULT_SELECTOR = "default"
@@ -198,6 +203,27 @@ def _resolve_preset(
     )
 
 
+def _output_limit(
+    preset: LLMPreset, resolved: LLMPreset, chosen: dict[str, str], backend: LLMBackend
+) -> int | None:
+    """The ``max_output`` that a person set, for a backend that sends no other.
+
+    An option that was ``chosen`` sets one, and so does the preset, unless its number is
+    one that KT fills in by itself.
+    """
+    if "max_output" in model_fields(backend.backend_type):
+        return None
+    number, groups = resolved.max_output, preset.variation_groups or {}
+    if any("max_output" in (groups.get(g, {}).get(o) or {}) for g, o in chosen.items()):
+        return number
+    if number in _FILLED_IN or any(
+        data.get("model") == preset.model and data.get("max_output") == number
+        for data in get_all_presets().values()
+    ):
+        return None
+    return number
+
+
 def _profile_with_backend(
     preset: LLMPreset,
     provider: LLMBackend | None,
@@ -231,6 +257,11 @@ def _profile_with_backend(
         selected_variations=normalized,
         context_window=preset.context_window,
         takes=resolved_preset.takes,
+        output_limit=(
+            _output_limit(preset, resolved_preset, normalized, provider)
+            if provider
+            else None
+        ),
         backend_provider_name=provider.provider_name if provider else "",
         backend_native_tools=(
             effective_native_tools(provider)
@@ -356,7 +387,16 @@ def _draft_discovered(
 ) -> tuple[LLMPreset, list[str]]:
     kind = draft_kind(load_backends().get(provider))
     draft, matches = draft_with_matches(provider, model, kind, catalog, saved)
-    return LLMPreset(**{"max_context": 128000, "max_output": 16384, **draft}), matches
+    preset = LLMPreset(**{"max_context": 128000, "max_output": 16384, **draft})
+    return _without_listed_output(preset), matches
+
+
+def _without_listed_output(preset: LLMPreset) -> LLMPreset:
+    """``preset`` of a listed model; what the list says is no limit that a person set."""
+    backend = load_backends().get(preset.provider)
+    if backend is None or "max_output" in model_fields(backend.backend_type):
+        return preset
+    return replace(preset, max_output=LLMPreset.max_output)
 
 
 def preset_for_model(provider: str, model: DiscoveredModel) -> tuple[LLMPreset, bool]:
@@ -467,6 +507,7 @@ def create_preset(
             if key in saved:
                 return saved[key], False
             return _preset_from_data(matches[0], catalog[key], provider), False
+        preset = _without_listed_output(preset)
     if _get_preset_definition(preset.name, preset.provider):
         raise PresetAlreadyExists(
             "A preset with this name already exists. Choose another name or open the existing preset."
@@ -882,7 +923,7 @@ def resolve_controller_llm(
 
     ``llm`` is the user's own pick: its options win over what the config writes,
     and that wins over the options of a selector in the config or of the default
-    model.
+    model. What the config names in ``fallbacks`` comes after all of these.
     """
     name = llm or controller_config.get("llm")
     raw_model = controller_config.get("model", "")
@@ -923,10 +964,38 @@ def resolve_controller_llm(
             logger.warning("LLM profile not found", profile_name=name or raw_model)
         return None
 
-    if stated := stated_fields(controller_config, profile.backend_type):
-        preset = _offering(profile)
-        profile = _at_stated_effort(profile, preset, stated, picked)
-        lay_over(profile, preset, stated, picked)
+    return _with_stated(profile, controller_config, picked)
+
+
+def _with_stated(
+    profile: LLMProfile, config: dict[str, Any], picked: dict[str, str]
+) -> LLMProfile:
+    """``profile`` with the settings that the config writes, those that are only the
+    default of a variable where the user chose nothing."""
+    names = set(config.get("fallbacks") or ())
+    own, fallbacks = (
+        stated_fields(
+            {key: value for key, value in config.items() if (key in names) is is_one},
+            profile.backend_type,
+        )
+        for is_one in (False, True)
+    )
+    if not own and not fallbacks:
+        return profile
+    preset, chosen = _offering(profile), dict(profile.selected_variations)
+    if fallbacks:
+        fallbacks = without_said(
+            fallbacks,
+            preset,
+            load_presets().get((profile.provider, profile.name)),
+            shipped_preset(profile.provider, profile.name),
+            usual_effort,
+        )
+    layers = [one for one in ((fallbacks, chosen), (own, picked)) if one[0]]
+    for stated, options in layers:
+        profile = _at_stated_effort(profile, preset, stated, options)
+    for stated, options in layers:
+        lay_over(profile, preset, stated, options)
     return profile
 
 

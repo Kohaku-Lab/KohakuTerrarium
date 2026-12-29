@@ -17,11 +17,12 @@ from kohakuterrarium.terminal.ktui.pages.settings.rows import (
     whole,
 )
 from kohakuterrarium.terminal.ktui.pages.settings.sections import SECTIONS
+from kohakuterrarium.terminal.ktui.settings.edit import ConfigEdit
 from kohakuterrarium.studio.identity import node_settings as node
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.llm.codex.image.budget import global_image_count
 from kohakuterrarium.llm.pictures.choice import get_picture_model, set_picture_model
-from kohakuterrarium.llm.profiles.api_keys import save_api_key
+from kohakuterrarium.llm.profiles.api_keys import local_key_list, save_api_key
 from kohakuterrarium.llm.profiles.removal import delete_backend
 from kohakuterrarium.llm.profiles.compaction.idle import get_compact_when_idle
 from kohakuterrarium.llm.profiles.compaction.model import get_compact_model
@@ -298,6 +299,29 @@ async def test_a_key_is_never_shown_whole(tmp_path):
         text = "\n".join(drawn)
         assert "sk-p…ghij" in text and SECRET not in text and SECRET[6:20] not in text
         assert page.frame.values["providers"].startswith("1 of ")
+
+
+async def test_the_keys_of_a_provider_are_changed_in_a_list(tmp_path):
+    save_backend(LLMBackend("acme", "openai", "http://127.0.0.1:9/v1"))
+    save_api_key("acme", SECRET)
+
+    def keys():
+        return [(key.name, key.secret) for key in local_key_list("acme").keys]
+
+    async with _shown(tmp_path) as (shell, _):
+        edit = ConfigEdit(shell)
+        shell.choices += ["keys", "add:", "sk-second", "", "add:", "sk-third", "Team"]
+        shell.choices += [None]
+        await edit.provider("acme")
+        shell.drop_unrun()
+        assert keys() == [("", SECRET), ("Key 2", "sk-second"), ("Team", "sk-third")]
+        assert "rotate:" in shell.menus[-1] and SECRET not in repr(shell.menus)
+        first, second, third = (key.id for key in local_key_list("acme").keys)
+        shell.choices += ["keys", third, "first", second, "name", "Mine"]
+        shell.choices += [first, "key", "sk-other", second, "remove", "rotate:", None]
+        await edit.provider("acme")
+        assert keys() == [("Team", "sk-third"), ("", "sk-other")]
+        assert not local_key_list("acme").rotate
 
 
 async def test_secret_looking_variables_are_left_out(tmp_path, monkeypatch):

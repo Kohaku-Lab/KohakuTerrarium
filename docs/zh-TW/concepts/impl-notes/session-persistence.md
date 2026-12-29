@@ -165,9 +165,11 @@ SQLite 每次提交都會把動到的頁整頁寫出，所以寫入量取決於�
 
 2. **Pull reconcile**（`studio/persistence/session_index/reconcile.py`）。走訪對話目錄，把每個檔案做指紋比對，只打開 `(mtime, size)` 和索引不同（或索引中尚未存在）的檔案，重新讀取它們的 meta 與 preview。已刪除的檔案會從索引剔除。這就是 API 在 `?refresh=true` 時觸發的路徑。`?full_rescan=true` 則強制重新讀取所有檔案，用在手動修改 `.kohakutr` 之後。
 
+   正在跑的對話會一直改自己的檔案。看它一次，只花上次之後新增內容的工夫：它那一列記著對話裡有誰、紀錄已經看到哪裡。如果這樣仍要占用處理器超過四分之一秒（幾十 MB 的對話、有成員離開過），就隔這段時間的 20 倍再讀，或等到沒有人再寫它時讀。hook 也照這個節奏。用量也是這樣算的（`studio/usage/recorded.py`）：索引記著每個成員的合計和算到的最後一個事件，之後只讀更新的事件。
+
    在另一台電腦上跑的對話，這裡的副本沒有整理好的對話內容，最後說了什麼要從整份紀錄算出來。清單不等這一步：標題和狀態立刻是新的，最後幾句先顯示已知的。一個執行緒（`studio/persistence/session_index/late_talk.py`）一份一份讀這些副本；同一份要隔上次讀取所花時間的 20 倍才會再讀，一輪結束或有人打開這個對話時則不必等。
 
-3. **Startup reconcile**。`get_session_index_default` 這個 singleton 在每個 process 第一次打開時跑 reconcile。第一次開啟時跑 full reconcile（bootstrap）並設定 `bootstrap_completed` 標記；之後的每次開啟（server 重啟）跑增量路徑，於是另一個 process 在 server 關閉期間產出的對話（例如另一個終端機跑的 `kt run`）會被自動接進來。這裡失敗的話會在 log 裡寫得很清楚，但不會擋住伺服器啟動；給舊資料總比完全不能用好。KT 更新後若索引的版本不同，新的 sidecar 會先接收舊的條目（`older_rows.py`），列表立就可以用；檔案則在背景重新讀取，最新的先讀。
+3. **Startup reconcile**。`get_session_index_default` 這個 singleton 在每個 process 第一次打開時跑 reconcile。第一次開啟時跑 full reconcile（bootstrap）並設定 `bootstrap_completed` 標記；之後的每次開啟（server 重啟）跑增量路徑，於是另一個 process 在 server 關閉期間產出的對話（例如另一個終端機跑的 `kt run`）會被自動接進來。這裡失敗的話會在 log 裡寫得很清楚，但不會擋住伺服器啟動；給舊資料總比完全不能用好。KT 更新後若索引的版本不同，新的 sidecar 會先接收舊的條目（`sidecar.py`），列表立刻可以用；檔案則在背景重新讀取，最新的先讀。舊版 KT 還開著時，可能佔用舊的 sidecar，而 Windows 無法刪除開啟中的檔案；這時新的會先建在旁邊（`.kt-index.<版本>.kvault`），之後第一次啟動時位置空出來了，就搬過去。sidecar 能不能用，看的是裡面的表格，不只看它寫的版本號。
 
 ### 為什麼要用 sidecar（而不是只放在記憶體）
 

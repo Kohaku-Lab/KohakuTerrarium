@@ -112,6 +112,14 @@ export default {
       `${service} refused ${count === 1 ? "a recording" : `${count} recordings`}, so the sub-agent ${agent} goes on without ${count === 1 ? "it" : "them"}.`,
     "chat.fileNote.recordingLeftOutSide": ({ service, count }) =>
       `${service} refused ${count === 1 ? "a recording" : `${count} recordings`}, so the side question goes on without ${count === 1 ? "it" : "them"}.`,
+    "chat.fileNote.key.limited": "The key “{key}” rests for a moment, because {service} limits it.",
+    "chat.fileNote.key.limitedUntil": "{service} limits the key “{key}” until {time}.",
+    "chat.fileNote.key.spent": "The key “{key}” of {service} has nothing left.",
+    "chat.fileNote.key.spentUntil": "The key “{key}” of {service} has nothing left until {time}.",
+    "chat.fileNote.key.wrong": "{service} does not accept the key “{key}”.",
+    "chat.fileNote.key.gone": "The key “{key}” that was chosen for {service} is no longer there.",
+    "chat.fileNote.key.now": "KT goes on with the key “{key}”.",
+    "chat.fileNote.key.nowBy": "The sub-agent {agent} goes on with the key “{key}”.",
     "chat.fileNote.littleRoom":
       "{program} gives {model} only {room} tokens of context. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}",
     "chat.fileNote.lessRoom":
@@ -128,6 +136,10 @@ export default {
       "Not in this branch: {names}. They left the team, and the first session does not know when.",
     "chat.fileNote.notInBranchMachines":
       "Not in this branch: what the team had on {machines}. The files of that are gone.",
+    "chat.fileNote.modelGone":
+      "{model}, the model of this creature, cannot be used. {error} It goes on with {now}.",
+    "chat.fileNote.noModelLeft":
+      "{model}, the model of this creature, cannot be used. {error} Choose another one for it.",
     "chat.fileNote.folderGone":
       "The working folder {folder} is not there. What this creature does with files or commands fails until it is back or another is chosen.",
     "chat.fileNote.mcpMissing": "This creature works without the MCP server “{server}”.",
@@ -315,6 +327,14 @@ export default {
       "{service} 拒絕了 {count} 段錄音或影片，所以 sub-agent {agent} 略過它們，繼續做下去。",
     "chat.fileNote.recordingLeftOutSide":
       "{service} 拒絕了 {count} 段錄音或影片，所以「順便問」略過它們，繼續做下去。",
+    "chat.fileNote.key.limited": "{service} 對金鑰「{key}」限流，所以它先休息一下。",
+    "chat.fileNote.key.limitedUntil": "{service} 對金鑰「{key}」限流到 {time}。",
+    "chat.fileNote.key.spent": "{service} 的金鑰「{key}」額度用完了。",
+    "chat.fileNote.key.spentUntil": "{service} 的金鑰「{key}」額度用完了，{time} 恢復。",
+    "chat.fileNote.key.wrong": "{service} 不接受金鑰「{key}」。",
+    "chat.fileNote.key.gone": "替 {service} 選的金鑰「{key}」已經不在了。",
+    "chat.fileNote.key.now": "KT 改用金鑰「{key}」繼續。",
+    "chat.fileNote.key.nowBy": "sub-agent {agent} 改用金鑰「{key}」繼續。",
     "chat.fileNote.littleRoom":
       "{program} 只給 {model} {room} token 的 context。放不下的 KT 會省略，所以這隻生物一次記得的比較少。要給它更多，這樣設定：{setting}",
     "chat.fileNote.lessRoom":
@@ -331,6 +351,8 @@ export default {
       "這個分支裡沒有 {names}。它們已經離開團隊，但原本的對話沒記下是什麼時候。",
     "chat.fileNote.notInBranchMachines":
       "這個分支裡沒有團隊在 {machines} 上的部分，那些檔案已經不在了。",
+    "chat.fileNote.modelGone": "這隻生物的模型 {model} 現在不能用。{error} 它先改用 {now}。",
+    "chat.fileNote.noModelLeft": "這隻生物的模型 {model} 現在不能用。{error} 請幫它選另一個模型。",
     "chat.fileNote.folderGone":
       "工作資料夾 {folder} 不在了。在它回來或換一個之前，這隻生物的檔案操作和指令都會失敗。",
     "chat.fileNote.mcpMissing": "這隻生物現在沒有 MCP 伺服器「{server}」可用。",
@@ -509,6 +531,14 @@ export default {
       "{service} 拒绝了 {count} 段录音或视频，所以子代理 {agent} 跳过它们，继续做下去。",
     "chat.fileNote.recordingLeftOutSide":
       "{service} 拒绝了 {count} 段录音或视频，所以“顺便问一下”跳过它们，继续做下去。",
+    "chat.fileNote.key.limited": "{service} 对密钥“{key}”限流，所以它先休息一下。",
+    "chat.fileNote.key.limitedUntil": "{service} 对密钥“{key}”限流到 {time}。",
+    "chat.fileNote.key.spent": "{service} 的密钥“{key}”额度已用完。",
+    "chat.fileNote.key.spentUntil": "{service} 的密钥“{key}”额度已用完，{time} 恢复。",
+    "chat.fileNote.key.wrong": "{service} 不接受密钥“{key}”。",
+    "chat.fileNote.key.gone": "为 {service} 选择的密钥“{key}”已经不在了。",
+    "chat.fileNote.key.now": "KT 改用密钥“{key}”继续。",
+    "chat.fileNote.key.nowBy": "子代理 {agent} 改用密钥“{key}”继续。",
     "chat.fileNote.littleRoom":
       "{program} 只给 {model} {room} Token 的上下文。放不下的 KT 会省略，所以这只生物一次知道得比较少。这样可以给它更多：{setting}",
     "chat.fileNote.lessRoom":
@@ -525,6 +555,8 @@ export default {
       "这个分支里没有 {names}。它们已经离开团队，原来的对话没记下是什么时候。",
     "chat.fileNote.notInBranchMachines":
       "这个分支里没有团队在 {machines} 上的部分，那些文件已经不在了。",
+    "chat.fileNote.modelGone": "这只生物的模型 {model} 现在不能用。{error} 它先改用 {now}。",
+    "chat.fileNote.noModelLeft": "这只生物的模型 {model} 现在不能用。{error} 请给它选另一个模型。",
     "chat.fileNote.folderGone":
       "工作目录 {folder} 不见了。恢复它或换一个之前，这只生物的文件操作和命令都会失败。",
     "chat.fileNote.mcpMissing": "这只生物现在没有 MCP 服务器“{server}”可用。",
@@ -706,6 +738,15 @@ export default {
       "{service} が音声・動画 {count} 件を拒否したため、サブエージェント {agent} はそれなしで続けます。",
     "chat.fileNote.recordingLeftOutSide":
       "{service} が音声・動画 {count} 件を拒否したため、「ちなみに」の質問はそれなしで続けます。",
+    "chat.fileNote.key.limited":
+      "{service} がキー「{key}」を制限しているため、しばらく休ませます。",
+    "chat.fileNote.key.limitedUntil": "{service} はキー「{key}」を {time} まで制限しています。",
+    "chat.fileNote.key.spent": "{service} のキー「{key}」は残高がありません。",
+    "chat.fileNote.key.spentUntil": "{service} のキー「{key}」は {time} まで残高がありません。",
+    "chat.fileNote.key.wrong": "{service} がキー「{key}」を受け付けません。",
+    "chat.fileNote.key.gone": "{service} 用に選んだキー「{key}」はもうありません。",
+    "chat.fileNote.key.now": "KT はキー「{key}」で続けます。",
+    "chat.fileNote.key.nowBy": "サブエージェント {agent} はキー「{key}」で続けます。",
     "chat.fileNote.littleRoom":
       "{program} は {model} に {room} トークンのコンテキストしか与えていません。入りきらないものは KT が省くため、このクリーチャーが一度に把握できることは少なくなります。増やす設定：{setting}",
     "chat.fileNote.lessRoom":
@@ -722,6 +763,10 @@ export default {
       "この分岐に {names} はいません。チームを離れていますが、いつ離れたかは元のセッションに残っていません。",
     "chat.fileNote.notInBranchMachines":
       "この分岐には、チームが {machines} に持っていた部分がありません。そのファイルはもうありません。",
+    "chat.fileNote.modelGone":
+      "このクリーチャーのモデル {model} は使えません。{error} 代わりに {now} で続けます。",
+    "chat.fileNote.noModelLeft":
+      "このクリーチャーのモデル {model} は使えません。{error} 別のモデルを選んでください。",
     "chat.fileNote.folderGone":
       "作業フォルダー {folder} がありません。フォルダーが元に戻るか、別のフォルダーを選ぶまで、このクリーチャーのファイル操作やコマンドは失敗します。",
     "chat.fileNote.mcpMissing": "このクリーチャーは MCP サーバー「{server}」なしで動いています。",
@@ -911,6 +956,14 @@ export default {
       "{service}에서 음성·동영상 {count}개를 거부해 하위 에이전트 {agent}이(가) 그것 없이 계속합니다.",
     "chat.fileNote.recordingLeftOutSide":
       "{service}에서 음성·동영상 {count}개를 거부해 곁가지 질문이 그것 없이 계속합니다.",
+    "chat.fileNote.key.limited": "{service}에서 키 ‘{key}’을(를) 제한하여 잠시 쉽니다.",
+    "chat.fileNote.key.limitedUntil": "{service}에서 키 ‘{key}’을(를) {time}까지 제한합니다.",
+    "chat.fileNote.key.spent": "{service}의 키 ‘{key}’은(는) 잔액이 없습니다.",
+    "chat.fileNote.key.spentUntil": "{service}의 키 ‘{key}’은(는) {time}까지 잔액이 없습니다.",
+    "chat.fileNote.key.wrong": "{service}에서 키 ‘{key}’을(를) 받아들이지 않습니다.",
+    "chat.fileNote.key.gone": "{service}용으로 고른 키 ‘{key}’이(가) 더 이상 없습니다.",
+    "chat.fileNote.key.now": "KT는 키 ‘{key}’(으)로 계속합니다.",
+    "chat.fileNote.key.nowBy": "하위 에이전트 {agent}이(가) 키 ‘{key}’(으)로 계속합니다.",
     "chat.fileNote.littleRoom":
       "{program}이(가) {model}에 주는 컨텍스트는 {room} 토큰뿐입니다. 들어가지 않는 내용은 KT가 빼므로 크리처가 한 번에 파악할 수 있는 내용이 줄어듭니다. 늘리는 설정: {setting}",
     "chat.fileNote.lessRoom":
@@ -927,6 +980,10 @@ export default {
       "이 분기에 없음: {names}. 팀을 떠났지만 언제 떠났는지 원래 세션에 남아 있지 않습니다.",
     "chat.fileNote.notInBranchMachines":
       "이 분기에는 팀이 {machines}에 두었던 부분이 없습니다. 그 파일은 이제 없습니다.",
+    "chat.fileNote.modelGone":
+      "이 크리처의 모델 {model}을(를) 쓸 수 없습니다. {error} 대신 {now}(으)로 계속합니다.",
+    "chat.fileNote.noModelLeft":
+      "이 크리처의 모델 {model}을(를) 쓸 수 없습니다. {error} 다른 모델을 골라 주세요.",
     "chat.fileNote.folderGone":
       "작업 폴더 {folder}이(가) 없습니다. 폴더가 다시 생기거나 다른 폴더를 고를 때까지 이 크리처의 파일 작업과 명령은 실패합니다.",
     "chat.fileNote.mcpMissing": "이 크리처는 MCP 서버 ‘{server}’ 없이 작동합니다.",
@@ -1121,6 +1178,15 @@ export default {
       `${service} hat ${count === 1 ? "eine Aufnahme" : `${count} Aufnahmen`} abgelehnt, darum macht der Sub-Agent ${agent} ohne sie weiter.`,
     "chat.fileNote.recordingLeftOutSide": ({ service, count }) =>
       `${service} hat ${count === 1 ? "eine Aufnahme" : `${count} Aufnahmen`} abgelehnt, darum geht die Nebenfrage ohne sie weiter.`,
+    "chat.fileNote.key.limited": "Der Schlüssel „{key}“ ruht kurz, weil {service} ihn begrenzt.",
+    "chat.fileNote.key.limitedUntil": "{service} begrenzt den Schlüssel „{key}“ bis {time}.",
+    "chat.fileNote.key.spent": "Der Schlüssel „{key}“ von {service} ist aufgebraucht.",
+    "chat.fileNote.key.spentUntil":
+      "Der Schlüssel „{key}“ von {service} ist bis {time} aufgebraucht.",
+    "chat.fileNote.key.wrong": "{service} nimmt den Schlüssel „{key}“ nicht an.",
+    "chat.fileNote.key.gone": "Der für {service} gewählte Schlüssel „{key}“ ist nicht mehr da.",
+    "chat.fileNote.key.now": "KT macht mit dem Schlüssel „{key}“ weiter.",
+    "chat.fileNote.key.nowBy": "Der Sub-Agent {agent} macht mit dem Schlüssel „{key}“ weiter.",
     "chat.fileNote.littleRoom":
       "{program} gibt {model} nur {room} Tokens Kontext. Was nicht hineinpasst, lässt KT weg; die Kreatur weiß also weniger auf einmal. Damit bekommt es mehr: {setting}",
     "chat.fileNote.lessRoom":
@@ -1137,6 +1203,10 @@ export default {
       "Nicht in diesem Zweig: {names}. Sie haben das Team verlassen, und die erste Sitzung weiß nicht, wann.",
     "chat.fileNote.notInBranchMachines":
       "Nicht in diesem Zweig: was das Team auf {machines} hatte. Die Dateien davon sind weg.",
+    "chat.fileNote.modelGone":
+      "{model}, das Modell dieser Kreatur, ist nicht nutzbar. {error} Sie macht mit {now} weiter.",
+    "chat.fileNote.noModelLeft":
+      "{model}, das Modell dieser Kreatur, ist nicht nutzbar. {error} Wähle ein anderes für sie.",
     "chat.fileNote.folderGone":
       "Der Arbeitsordner {folder} ist nicht da. Bis er zurück ist oder ein anderer gewählt wird, schlägt fehl, was diese Kreatur mit Dateien oder Befehlen tut.",
     "chat.fileNote.mcpMissing": "Diese Kreatur arbeitet ohne den MCP-Server „{server}“.",

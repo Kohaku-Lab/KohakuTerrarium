@@ -46,7 +46,7 @@ def read() -> str:
     return match.group(1)
 
 
-def nightly(version: str) -> str:
+def nightly(version: str, stamp: str = "") -> str:
     """Return a PEP 440 dev release of the NEXT patch: ``X.Y.(Z+1).devYYYYmmdd``.
 
     After the candidate ``X.Y.ZrcN`` it is one of the next candidate,
@@ -55,7 +55,7 @@ def nightly(version: str) -> str:
     anticipates, so ``pip install --pre`` upgrades onto a nightly and the
     eventual patch release reads as the summary of those nightlies.
 
-    The stamp is the UTC date, matching the ``nightly-YYYYmmdd`` release tag.
+    The stamp is the UTC date of today unless given, matching the ``nightly-YYYYmmdd`` release tag.
     Nightlies are cut once a day, so a finer stamp only lengthens the string.
     No ``+local`` segment: PyPI rejects local versions outright.
     """
@@ -63,7 +63,7 @@ def nightly(version: str) -> str:
     if not core:
         raise SystemExit(f"cannot parse version {version!r}")
     major, minor, patch_num = (int(g) for g in core.groups())
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+    stamp = stamp or datetime.now(timezone.utc).strftime("%Y%m%d")
     if candidate := CANDIDATE.match(version):
         return f"{core[0]}rc{int(candidate[4]) + 1}.dev{stamp}"
     return f"{major}.{minor}.{patch_num + 1}.dev{stamp}"

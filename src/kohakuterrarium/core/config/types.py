@@ -147,6 +147,8 @@ class AgentConfig:
     variation: str = ""  # optional shorthand; normalized into variation_selections
     auth_mode: str = ""  # empty = resolve via profile; "codex-oauth" for ChatGPT sub
     api_key_env: str = ""  # empty = resolve via profile
+    # The name of the key to use of those its provider has; empty = the first one.
+    key_name: str = ""
     base_url: str = ""  # empty = resolve via profile
     temperature: float | None = None  # None = that of the model
     max_tokens: int | None = None  # None = let the API decide
@@ -268,6 +270,10 @@ class AgentConfig:
     # The servers for every creature that are among ``mcp_servers``; the creature goes on
     # following them. None for one that has only its own.
     mcp_registry: list[dict[str, Any]] | None = field(default=None, kw_only=True)
+
+    # The settings of the model above that are only the default of a variable which
+    # nobody set. What the user chose with the model goes before them.
+    fallback_settings: list[str] = field(default_factory=list, kw_only=True)
 
     # The files, and in a recipe the creature, this was read from.
     config_place: str = field(default="", kw_only=True)

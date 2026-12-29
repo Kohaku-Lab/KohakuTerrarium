@@ -6,6 +6,7 @@
     <template v-else>
       <AskingRow v-if="asking.told.value" :key="agent" :name="agent" :told="asking.told.value" :busy="asking.busy.value" :error="asking.error.value" @choose="asking.choose" />
       <PhonePictures v-if="pictures.told.value" :key="`pictures-${agent}`" :pictures="pictures" />
+      <KeyRow v-if="keys.told.value" class="kt-v2-line border-b px-4 py-2 min-h-14" :keys="keys" />
       <div class="kt-v2-float sticky top-0 z-1 px-4 pt-3 pb-2 flex items-center gap-1">
         <label class="kt-v2-edge kt-v2-panel flex-1 min-w-0 h-11 px-3 flex items-center gap-2 rounded-xl border focus-within:border-iolite">
           <span class="i-carbon-search shrink-0 text-warm-500" />
@@ -50,6 +51,8 @@ import KButton from "@/design/ActionButton.vue"
 import { connectModel } from "@/state/setup/state"
 import ChoiceRow from "@/design/choice/ChoiceRow.vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
+import KeyRow from "@/features/models/keys/KeyRow.vue"
+import { useCreatureKeys } from "@/features/models/keys/useCreatureKeys"
 import { usePictures } from "@/features/models/pictures/usePictures"
 import AskingRow from "@/features/session/touch/pick/AskingRow.vue"
 import PhonePictures from "@/features/session/touch/pick/PhonePictures.vue"
@@ -98,6 +101,11 @@ const pictures = usePictures(
   () => agent.value,
 )
 const current = computed(() => modelOfCreature(ctx.instance.value, ctx.chat, agent.value))
+const keys = useCreatureKeys(
+  () => ctx.sessionId.value,
+  () => agent.value,
+  () => current.value,
+)
 const query = ref("")
 const picked = ref("")
 const going = ref("")

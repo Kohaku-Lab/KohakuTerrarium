@@ -14,6 +14,7 @@ from kohakuterrarium.session.history.replay import (
     collect_user_groups,
     dedupe_adjacent_duplicate_events,
 )
+from kohakuterrarium.session.readonly.live import read_beside
 
 
 def _format_listing(
@@ -86,8 +87,8 @@ class BranchCommand(BaseUserCommand):
                 error=say("There is no creature here, or no saved session.")
             )
         store = agent.session_store
-        meta, user_groups, recorded = await store.run(
-            _load_branch_history, store, agent.config.name, selected_branch_view(agent)
+        meta, user_groups, recorded = await read_beside(
+            store, _load_branch_history, agent.config.name, selected_branch_view(agent)
         )
 
         tokens = (args or "").split()

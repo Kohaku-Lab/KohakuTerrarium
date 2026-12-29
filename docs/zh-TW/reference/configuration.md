@@ -95,11 +95,12 @@ tags:
 | `variation` | str | `""` | 只選一個選項時的簡短寫法，KT 會自己找出它屬於哪一組。 |
 | `auth_mode` | str | `""` | 用於沒有任何 preset 描述的 inline `model`：`codex-oauth` 用 ChatGPT 訂閱登入，`anthropic` 用原生 Anthropic client，留空則用 OpenAI 相容的 client。 |
 | `api_key_env` | str | `""` | 裝 key 的環境變數，用於沒有任何 preset 描述的 inline `model`。Profile 用自己的。 |
+| `key_name` | str | `""` | 供應商有[好幾把金鑰](../guides/models-and-keys.md#一家供應商用好幾把金鑰)時，優先使用的那把的名稱。 |
 | `base_url` | str | `""` | Endpoint URL，用於沒有任何 preset 描述的 inline `model`。Profile 用自己的。 |
 | `temperature` | float | 模型的值 | Sampling temperature。寫在這裡的值一定算數，`0` 也是。 |
 | `outage` | bool \| dict | 供應商的 | [服務沒有回應時](#服務沒有回應時)怎麼做：`enabled`、`tries`、`first_wait`，或只寫 `false`。 |
 | `retry_policy` | dict | 模型的值 | 失敗的請求怎麼[重試](#openai-相容的重試)：`max_retries`、`base_delay`、`max_delay`、`jitter`、`retry_classes`。 |
-| `max_tokens` | int \| null | `null` | 對映到解析後 profile 的 `max_output` (每次回應的輸出上限)，不是 `max_context` (整體 window)。 |
+| `max_tokens` | int \| null | `null` | 對映到解析後 profile 的 `max_output` (每次回應的輸出上限)，不是 `max_context` (整體 window)。`codex` 後端[只有在你自己設定時才會收到](#codex-後端的輸出上限)。 |
 | `reasoning_effort` | str | 模型的值 | `none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`。等於選擇模型的同名選項（`@reasoning=`），因此對每個有推理檔位的模型都有效。模型沒有的檔位會改用最接近的較低檔位；沒有更低的，就用它最低的。 |
 | `service_tier` | str | 模型的值 | `priority`、`flex`。會送給 Codex、Anthropic 與 OpenAI endpoint。 |
 | `extra_body` | dict | `{}` | 深層合併到解析後 preset 的 `extra_body` 上 (後者可能已經帶有 variation patch)。 |
@@ -113,7 +114,7 @@ tags:
 2. 否則用 `controller.llm` (preset 名稱 + 可選的 `@group=option` selector)。
 3. 否則用 `controller.model`：依 model id 對內建與使用者 preset registry 做比對。`controller.provider` 用來消除跨後端的碰撞；`name@group=option` 形式的 selector 也會被拆出來。
 4. 如果 `llm` 跟 `model` 都沒設，fallback 到 `llm_profiles.yaml` 的 `default_model`。
-5. `temperature`、`reasoning_effort`、`service_tier`、`max_tokens` (remap 到 `max_output`) 與 `extra_body` 由較特定的一方決定：先是使用者替這隻生物或這段對話選的選項 (`--llm`、`/model`、模型選單)，再來是控制器區塊寫的值，再來是 config 自己的 selector 或已儲存的預設模型帶來的值，最後是模型自己的預設。選模型時沒選某個值，就照 config 的；生物執行中切換模型時，只有 `temperature` 與 `reasoning_effort` 如此，其他值留給原本的模型。`extra_body` 是深層合併，其他都是取代。
+5. `temperature`、`reasoning_effort`、`service_tier`、`max_tokens` (remap 到 `max_output`) 與 `extra_body` 由較特定的一方決定：先是使用者替這隻生物或這段對話選的選項 (`--llm`、`/model`、模型選單)，再來是控制器區塊寫的值，再來是 config 自己的 selector 或已儲存的預設模型帶來的值，最後是模型自己的預設。控制器區塊的值如果只是某個沒人設定的變數的預設值（例如 `reasoning_effort: "${REASONING:medium}"`），就只在你什麼都沒選時才算數：排在 selector 和預設模型帶來的選項、以及你在設定裡替該模型調過的值之後；模型沒有那個強度時，也不會因此想得比它原本的預設還少。選模型時沒選某個值，就照 config 的；生物執行中切換模型時，只有 `temperature` 與 `reasoning_effort` 如此，其他值留給原本的模型。`extra_body` 是深層合併，其他都是取代。
 
 ### Variation selector
 
@@ -184,6 +185,8 @@ Anthropic-via-OpenRouter preset 出廠已帶有 `extra_body.cache_control: {type
 
 無論使用哪個供應商，只要模型或內容過濾器拒絕請求，或整個輸出上限都用在 thinking 上，該輪就會以 `UnusableResponseError` 結束。使用 Claude 時，輸出始終不符合透過 `extra_body` 設定的 schema 也是如此。這類回應裡的原生工具呼叫一律不會執行，請求也不會重送。被拒絕的請求再送一次通常還是會被拒絕，請編輯訊息或改用其他模型。除了原生 Anthropic provider，在拒絕之前已收到的文字會保留在對話中。使用文字 `tool_format` 時，在那之前已完整輸出的呼叫已經開始執行。
 
+使用 Responses API 的模型在寫工具呼叫時碰到輸出上限、回答被截斷的話，KT 會告訴模型並再問一次，sub-agent 的模型也一樣。連續第二次被截斷，該輪就以 `CutCallError` 結束。對話檔與日誌會寫明是哪個工具、參數有多長，以及參數的開頭與結尾。
+
 只有文件中列明的值才算拒絕：`finish_reason: content_filter`、`refusal` 訊息或內容部分、Responses 狀態 `incomplete` 且原因為 `content_filter`，以及 OpenAI、Azure OpenAI 或 OpenRouter 的政策類錯誤碼。`finish_reason` 未知的回答會照常使用。
 
 送出對話歷史時，找不到的本機圖片與無法使用的對話產物圖片會略過，Responses 的 HTTP 與 WebSocket 請求也一樣。存下的對話保留原本的參照。
@@ -200,6 +203,23 @@ Responses 傳輸（`codex` 用 HTTP 或 WebSocket，`openai` 設了 `websocket_m
 
 重新啟動、換到另一個 process、匯入檔案或 fork 之後繼續的對話，從開頭起送出和之前相同的位元組，並使用同一個 `prompt_cache_key`；生物加入或離開圖時也保留自己的 key。快取還在不在由供應商決定：過一段時間就會失效，它的另一台電腦上也可能沒有。
 
+### `codex` 後端的輸出上限
+
+有自己的位址與金鑰的 `codex` 後端，只有在有人設定上限時才會收到它（`max_output_tokens`）：生物設定裡的 `max_tokens`、模型選項裡的 `max_output`，或你自己寫的模型裡的 `max_output`。寫在模型裡的 16384、65536 與內建模型的數值不算，因為那是 KT 自己填的；要送出這些數值，請寫在生物設定裡。`extra_body` 裡的 `max_output_tokens` 優先於以上所有寫法。服務拒絕這個上限時，KT 會拿掉它再送，並寫進日誌。ChatGPT 登入不接受上限：生物啟動時，KT 會說明你設的上限沒有作用。
+
+替自己寫的模型加一個選項，就能只對一次執行設定上限：`kt run --llm my-gateway/gpt@output=short`：
+
+```yaml
+# llm_profiles.yaml
+presets:
+  my-gateway:                  # codex 類型的供應商
+    gpt:
+      model: gpt-6.3-astra
+      variation_groups:
+        output:
+          short: {max_output: 8000}
+```
+
 ### Responses WebSocket 傳輸
 
 `openai` 與 `codex` 供應商用 `extra_body.websocket_mode: true` 打開 Responses WebSocket 傳輸。連線資源與存活檢查用 `extra_body.websocket_connection_options` 設定，值是字典或 `null`：
@@ -215,7 +235,7 @@ controller:
       ping_timeout: 120
 ```
 
-這些設定在建立供應商時驗證，並複製給每條連線。它們對那個供應商實例固定不變，包括重新載入憑證與程式中 `with_model()` 的複本；單次呼叫的 `extra_body` 不會改變它們。兩個框架 key 都會從送出的 HTTP 與 WebSocket 請求內容移除，退回 HTTP 時也一樣。無效的值或未知的選項會使建立失敗。
+這些設定在建立供應商時驗證，並複製給每條連線。它們對那個供應商實例固定不變，包括重新載入憑證與程式中 `with_model()` 的複本；單次呼叫的 `extra_body` 不會改變它們。兩個框架 key 都會從送出的 HTTP 與 WebSocket 請求內容移除，退回 HTTP 時也一樣。自訂位址的 `codex` 類型伺服器如果沒有 WebSocket，或接了連線卻從不回應，那段對話之後就改用 HTTP。從這種伺服器加入的模型，如果內建的同名模型有 `websocket_mode: true`，也會帶上它。無效的值或未知的選項會使建立失敗。
 
 | 選項 | 預設 | 接受的值與行為 |
 |---|---|---|
@@ -1065,7 +1085,7 @@ presets:
 
 `subagent_models` 讓使用者不用修改上游生物套件，就能設定各 subagent 的預設模型。鍵會與最終的 `SubAgentConfig.name` 精確匹配。命中的使用者設定會覆蓋未設定的模型，以及 `parent`、`inherit`、`default`、`subagent-default`、`subagent_default`。直接寫在該 subagent 設定上的具體 selector 仍然優先；沒有命中時繼承父 LLM。此映射在建立 subagent 時讀取，因此修改只影響之後建立的 job。Conversation 與 Inspector Trace 會記錄每個新 job 實際綁定的模型，優先顯示正規化 profile selector，缺少時 fallback 到 raw model id。
 
-`child_models` 為 `group_add_node` 提供同類的使用者預設模型。它不影響 `kt run`、Studio、recipe 與直接 Python API。本次呼叫的 `llm` 參數優先。具名 `@pkg/...` 設定會覆蓋具體模型，但表內 `default` 不會；它只用於未寫模型或 `parent`、`inherit`、`default`。結果回傳 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 與 `fallback_reason`，空的不列。查表時按正規化的 `@pkg/...`，從目前生物到 `base_config` 祖先，由近到遠使用第一個命中的鍵。鍵不匹配 `config.name`、衍生的 `name` 或本機路徑。表內 `default` 是全域 child 預設，與設定哨兵 `default` 不是同一個意思。表中的 selector 不可用時，回退到呼叫者模型，再回退到 `default_model`。工具回傳 `llm`、`llm_source` 與 `llm_fallback_from`。檔案在衍生時讀取，修改只影響之後的衍生。
+`child_models` 為 `group_add_node` 提供同類的使用者預設模型。它不影響 `kt run`、Studio、recipe 與直接 Python API。本次呼叫的 `llm` 參數優先。具名 `@pkg/...` 設定會覆蓋具體模型，但表內 `default` 不會；它只用於未寫模型或 `parent`、`inherit`、`default`。結果回傳 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 與 `fallback_reason`，空的不列；`llm` 是新生物實際使用的模型，連同選項。沿用建立者的模型時，推理強度也一起沿用，除非它自己的 config 有設。查表時按正規化的 `@pkg/...`，從目前生物到 `base_config` 祖先，由近到遠使用第一個命中的鍵。鍵不匹配 `config.name`、衍生的 `name` 或本機路徑。表內 `default` 是全域 child 預設，與設定哨兵 `default` 不是同一個意思。表中的 selector 不可用時，回退到呼叫者模型，再回退到 `default_model`。工具回傳 `llm`、`llm_source` 與 `llm_fallback_from`。檔案在衍生時讀取，修改只影響之後的衍生。
 
 ### 為單一生物覆寫模型設定
 
@@ -1314,6 +1334,8 @@ anthropic: sk-ant-...
 ```
 
 解析順序：儲存的檔案 → 環境變數 (`api_key_env`) → 空。
+
+有[好幾把金鑰](../guides/models-and-keys.md#一家供應商用好幾把金鑰)時，第一把放在供應商的名稱底下，舊版的 KT 也找得到；其他每一把放在 `<provider>/keys/<id>`。名稱和順序寫在旁邊的 `key-lists.json`；哪些在休息、額度用完或不被接受，寫在 `key-states.json`。這兩個檔案裡都沒有金鑰。
 
 在 Linux 與 macOS 上，存放密鑰的檔案（`api_keys.yaml`、`codex-auth.json`、`mcp_servers.yaml`、`config.toml` 與 `auth.db`）只有擁有者能讀寫（權限 `0600`）；既有檔案若權限更寬，KT 下次讀取時會收緊。在 Windows 上，它們沿用使用者資料夾的存取規則。
 

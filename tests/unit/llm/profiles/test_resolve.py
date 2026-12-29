@@ -4,6 +4,7 @@ Saving and deleting is in ``test_saved.py``.
 """
 
 import sys
+from dataclasses import replace
 
 import pytest
 
@@ -12,6 +13,7 @@ from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.backends import save_yaml_store
 from kohakuterrarium.llm.profiles.resolve import (
+    find_preset,
     get_default_model,
     get_profile,
     list_all,
@@ -28,6 +30,7 @@ from kohakuterrarium.testing.llm_seam import real_llm_providers
 from tests.unit._fakes.package_backend import echo_backend, install_backend_package
 
 OPUS = "anthropic/claude-opus-4.7"
+MERE_MEDIUM = {"reasoning_effort": "medium", "fallbacks": ["reasoning_effort"]}
 
 
 @pytest.mark.parametrize(
@@ -39,7 +42,13 @@ OPUS = "anthropic/claude-opus-4.7"
         ),
         (
             "glm-coding/glm-5.3",
-            {"backend_type": "anthropic", "extra_body": {"auth_as_bearer": True}},
+            {
+                "backend_type": "anthropic",
+                "extra_body": {
+                    "auth_as_bearer": True,
+                    "output_config": {"effort": "max"},
+                },
+            },
         ),
     ],
 )
@@ -241,8 +250,13 @@ class TestTheSettingsOfACreature:
                 "high",
                 "high",
             ),
+            (MERE_MEDIUM, None, "low", "low"),
+            (MERE_MEDIUM, "codex/gpt-6-sol", "medium", "medium"),
         ],
-        ids=["default model", "config", "pick without", "pick with", "own selector"],
+        ids=[
+            *("default model", "config", "pick without", "pick with", "own selector"),
+            *("default of a variable", "default of a variable, pick without"),
+        ],
     )
     def test_the_more_special_word_wins(self, config, picked, effort, named):
         set_default_model("codex/gpt-6-sol@reasoning=low")
@@ -271,6 +285,24 @@ class TestTheSettingsOfACreature:
         by_name = resolve_controller_llm({"llm": same})
         assert found.selected_variations == by_name.selected_variations
         assert found.extra_body == by_name.extra_body
+
+    @pytest.mark.parametrize(
+        "model, usual, effort",
+        [
+            # It has no medium, and by itself thinks more than the next lower level.
+            ("glm-coding/glm-5.4", None, "max"),
+            ("codex/gpt-6-sol", "high", "high"),
+        ],
+    )
+    def test_a_mere_default_gives_way_to_what_the_model_is_set_to(
+        self, model, usual, effort
+    ):
+        if usual:
+            changed = replace(find_preset("gpt-6-sol", "codex"), reasoning_effort=usual)
+            save_profile(changed)
+        profile = resolve_controller_llm({"llm": model, **MERE_MEDIUM})
+        sent = profile.extra_body.get("output_config") or {}
+        assert (sent.get("effort") or profile.reasoning_effort) == effort
 
     def test_what_they_add_to_the_body_of_a_request(self):
         added = {"extra_body": {"output_config": {"max_tokens": 9}}}

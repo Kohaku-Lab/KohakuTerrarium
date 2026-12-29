@@ -1,6 +1,7 @@
 """API key CRUD — list/save/delete provider keys."""
 
 import os
+from collections.abc import Sequence
 from typing import Any
 
 from kohakuterrarium.core.config.secrets.home import KEPT
@@ -8,10 +9,13 @@ from kohakuterrarium.llm.discovery.cache import invalidate_discovery
 from kohakuterrarium.llm.discovery.endpoints import SHARED_NAMES
 from kohakuterrarium.llm.profiles import secret_store
 from kohakuterrarium.llm.profiles.api_keys import (
-    _keys_path,
+    ENVIRONMENT,
     NO_KEY,
+    ApiKey,
     backend_api_key,
+    key_list,
     list_api_keys,
+    local_key_list,
 )
 from kohakuterrarium.llm.profiles.backend_registry import package_backend
 from kohakuterrarium.llm.profiles.backends import (
@@ -22,10 +26,15 @@ from kohakuterrarium.llm.profiles.resolve import (
     PROVIDER_KEY_MAP,
     _is_available,
     default_stays,
-    get_api_key,
     load_backends,
     save_api_key,
 )
+from kohakuterrarium.utils.deferred import deferred, deferred_module
+
+_editing = deferred_module("kohakuterrarium.llm.keys.editing")
+_state_of = deferred("kohakuterrarium.llm.keys.states:state_of")
+_note_works = deferred("kohakuterrarium.llm.keys.states:note_works")
+_first_usable = deferred("kohakuterrarium.llm.keys.choosing:first_usable")
 
 
 def _manages_own_credentials(backend_type: str) -> bool:
@@ -63,7 +72,37 @@ def key_provider_names() -> list[str]:
 
 def keys_place() -> str:
     """The file the keys are saved in; empty when that is the keychain of the system."""
-    return "" if secret_store.active() else str(_keys_path())
+    return "" if secret_store.active() else str(secret_store.keys_path())
+
+
+def masked_key(secret: str) -> str:
+    """The ends of a key, as a page may show them."""
+    return f"{secret[:4]}...{secret[-4:]}" if len(secret) > 8 else "****"
+
+
+def _keys_rows(provider: str, env_var: str) -> dict[str, Any]:
+    """The ``keys`` of a provider in their order, and whether KT may ``rotate`` them.
+
+    Each has its ``id``, ``name``, ``masked`` text, ``source``, ``state`` and whether it
+    is the one ``used`` now.
+    """
+    found = local_key_list(provider, env_var)
+    keys = [key for key in found.keys if key.secret != NO_KEY]
+    used = _first_usable(found) if keys else None
+    rows = []
+    for key in keys:
+        state = _state_of(provider, key)
+        rows.append(
+            {
+                "id": key.id,
+                "name": key.name,
+                "masked": masked_key(key.secret),
+                "source": "env" if key.id == ENVIRONMENT else "stored",
+                "used": key is used,
+                "state": state.to_dict() if state is not None else None,
+            }
+        )
+    return {"keys": rows, "rotate": found.rotate}
 
 
 def list_keys_payload() -> list[dict[str, Any]]:
@@ -80,6 +119,7 @@ def list_keys_payload() -> list[dict[str, Any]]:
                 "env_var": env_var,
                 "has_key": has_key,
                 "masked_key": masked.get(name, "") if has_key else "",
+                **_keys_rows(name, env_var),
                 "available": _is_available(name) if name in backends else has_key,
                 "built_in": (
                     is_builtin_backend(backends[name])
@@ -110,9 +150,93 @@ def list_keys_for_cli() -> list[dict[str, Any]]:
                 "env_var": env_var,
                 "source": source,
                 "shown": shown,
+                "keys": _keys_rows(provider, env_var),
             }
         )
     return rows
+
+
+def _env_var_of(provider: str) -> str:
+    """The variable that may hold a key of ``provider``. Raises ``LookupError``."""
+    known = _provider_credentials()
+    if provider not in known:
+        raise LookupError(f"Provider not found: {provider}")
+    return known[provider][1]
+
+
+def add_key(provider: str, key: str, name: str) -> str:
+    """Put a key behind those that a provider has; its id.
+
+    Raises:
+        ValueError: ``key`` is empty.
+        LookupError: there is no such provider.
+    """
+    if not key:
+        raise ValueError("Provider and key are required")
+    check_profiles_readable()
+    env_var = _env_var_of(provider)
+    with default_stays():
+        key_id = _editing.add(provider, key, name.strip(), env_var)
+    invalidate_discovery(provider)
+    return key_id
+
+
+def change_keys(
+    provider: str,
+    *,
+    key_id: str = "",
+    key: str = "",
+    name: str | None = None,
+    order: Sequence[str] | None = None,
+    rotate: bool | None = None,
+) -> None:
+    """Change what is given: the text or the name of the key ``key_id``, the order of all
+    keys by their ids, and whether KT goes on with the next one.
+
+    Raises:
+        ValueError: the key is a variable of the environment.
+        LookupError: there is no such provider or key.
+    """
+    check_profiles_readable()
+    env_var = _env_var_of(provider)
+    if key:
+        _editing.replace_secret(provider, key_id, key, env_var)
+    if name is not None:
+        _editing.rename(provider, key_id, name.strip(), env_var)
+    if order is not None:
+        _editing.put_in_order(provider, order, env_var)
+    if rotate is not None:
+        _editing.set_rotate(provider, rotate, env_var)
+    invalidate_discovery(provider)
+
+
+def key_of_id(provider: str, key_id: str) -> ApiKey:
+    """One key of a provider on this computer. Raises ``LookupError`` without it."""
+    for key in local_key_list(provider, _env_var_of(provider)).keys:
+        if key.id == key_id:
+            return key
+    raise LookupError(f"{provider} has no such key: {key_id}")
+
+
+def key_works(provider: str, key: ApiKey) -> None:
+    """A try of ``key`` went well: nothing is held against it any more."""
+    _note_works(provider, key)
+
+
+def several_to_lend(provider: str) -> dict[str, Any]:
+    """What a worker gets for a provider with several keys: the ``key`` to use now, all
+    ``keys`` with what is known of them, and the switch. Empty for a single key."""
+    backend = load_backends().get(provider)
+    env_var = backend.api_key_env if backend else PROVIDER_KEY_MAP.get(provider, "")
+    found = key_list(provider, env_var)
+    if len(found.keys) < 2:
+        return {}
+    rows = []
+    for key in found.keys:
+        state = _state_of(provider, key)
+        row = {"id": key.id, "name": key.name, "key": key.secret}
+        rows.append(row | {"state": state.to_dict() if state else None})
+    return {"key": _first_usable(found).secret, "keys": rows, "rotate": found.rotate}
 
 
 def set_key(provider: str, key: str) -> None:
@@ -133,18 +257,23 @@ def set_key(provider: str, key: str) -> None:
     invalidate_discovery(provider)
 
 
-def remove_key(provider: str) -> None:
-    """Delete a provider's stored key, rejecting unknown providers."""
+def remove_key(provider: str, key_id: str = "") -> None:
+    """Delete one key of a provider: ``key_id``, else the first stored one.
+
+    Raises ``LookupError`` for a provider or a key that is not there.
+    """
     check_profiles_readable()
-    if provider not in _provider_credentials():
-        raise LookupError(f"Provider not found: {provider}")
-    save_api_key(provider, "")
+    env_var = _env_var_of(provider)
+    if key_id:
+        _editing.remove(provider, key_id, env_var)
+    else:
+        save_api_key(provider, "")
     invalidate_discovery(provider)
 
 
 def get_existing_key(provider: str) -> str:
-    """Return the resolved provider key for masked display workflows."""
+    """The first key of a provider, for who shows it before it is replaced."""
     backend = load_backends().get(provider)
-    if backend:
-        return backend_api_key(provider, backend.api_key_env)
-    return get_api_key(provider)
+    env_var = backend.api_key_env if backend else PROVIDER_KEY_MAP.get(provider, "")
+    keys = key_list(provider, env_var).keys
+    return keys[0].secret if keys else ""

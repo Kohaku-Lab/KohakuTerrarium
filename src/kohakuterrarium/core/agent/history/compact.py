@@ -197,7 +197,9 @@ class AgentCompactMixin:
         name = getattr(self.llm, "_llm_identifier", "")
         if name and not self._llm_is_given:
             try:
-                return create_llm_from_profile_name(name, **stated_knobs(self.config))
+                llm = create_llm_from_profile_name(name, **stated_knobs(self.config))
+                self.follow_key_choice(llm)
+                return llm
             except Exception as e:
                 logger.warning(
                     "Failed to build a separate LLM; falling back to active provider",

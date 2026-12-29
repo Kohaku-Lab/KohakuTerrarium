@@ -158,11 +158,10 @@ class CodexImageClient:
                 tokens = await refresh_subscription_tokens(tokens)
                 response = await self._send(client, path, body, tokens)
         if response.status_code >= 400:
+            answer = answer_of(response)
             raise CodexImageError(
-                _failure(operation, response),
-                response.status_code,
-                answer_of(response).body,
-            )
+                _failure(operation, response), response.status_code, answer.body
+            ) from answer
         return _image_parts(operation, response, told)
 
     async def _send(

@@ -19,6 +19,7 @@ new creatures use, and change the model of a running creature in the middle of a
 |---|---|---|---|
 | Add the first provider | Settings → **Providers** | `/setup` | `kt setup` |
 | Enter a key | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config key set <provider>` |
+| Use [several keys](#several-keys-for-one-provider) of one provider | Settings → **Providers** → **Add another key** in the menu of the provider | `ctrl+k` → **Providers** → the provider → **its keys** | `kt config key set <provider> --name <name>` |
 | Sign in with a subscription | Settings → **Providers** | `/login <provider>` | `kt login codex` |
 | Add a provider or your own model server | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config provider add` |
 | Delete a provider; each place asks whether its models go too | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config provider delete <name>` |
@@ -130,6 +131,11 @@ The first of these that is set:
 
 A choice in a session changes that one creature. The others in the session, and new sessions, keep theirs.
 
+A session you open again goes on with the models chosen in it. A creature for which nobody chose one follows
+the default model, but it stays what it is: one that KT runs is not given to another program when the default
+model belongs to that program (such as `claude-code/...`), nor the other way round. It then keeps the model it
+had. When a chosen model cannot be used any more, the chat says so and names the one it goes on with.
+
 A model is written `provider/name`, for example `codex/gpt-6.2-sol`. `kt model list` shows the
 few that KT recommends at the providers you have a key for, `kt model list --all` every one. The lists in the
 app and in ktui do the same: the others are behind "more", and a search finds them all. A model that has been
@@ -184,6 +190,32 @@ or from a picture it made or you gave it.
 A key you stored counts before one in the environment, such as `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`.
 `kt config key list` shows which providers have one. A creature that runs takes a changed key at its
 next turn.
+
+## Several keys for one provider
+
+A provider can have several keys, each with a name you give it. KT uses the first one of the list
+that works:
+
+- A key with no credit or quota left is passed over, and the request goes on with the next one.
+- A key that is limited for a moment rests for the time the service names; then it is used again.
+- A key the service does not accept is passed over too.
+- When every key rests or is used up, KT does [what it does when a service does not answer](#when-the-model-does-not-answer).
+
+The chat says once that KT changed the key, with the name of the one in use. Settings → **Providers** shows
+the keys with the last characters of each and how it is, and there you put them in order, rename, change,
+test or remove them. **Go on with the next key** turns the change off for a provider: then only the first key is used.
+
+To use one key for a conversation, choose it under **Key** in the model picker of the chat, or with
+`/model key <name>`. A creature names its key with `key_name` in [its config](../reference/configuration.md).
+Such a key comes before the others; when it is refused, the same rules hold.
+
+- Every creature of this computer knows which keys rest or are used up, and creatures on [other machines](laboratory.md)
+  that use the keys of the host do too. Without a time from the service, KT tries a limited key again
+  after a minute, a used-up one after an hour and a wrong one after a day; **Test** tries it at once.
+- A key in the environment is the first one when you add another, and stays outside KT.
+- Model calls, sub-agents, compaction, pictures, voice and the web search with a DeepSeek key all take
+  their key from this list. Subscriptions are no keys and are not in it.
+- An older KT uses the first key of the list.
 
 ## What the provider gets to see: privacy and training
 

@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs"
+
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
 const api = vi.hoisted(() => ({
   request: vi.fn(),
@@ -19,6 +21,8 @@ vi.mock("@/features/cluster/NodeScope.vue", () => ({
   },
 }))
 
+import { useLocaleStore } from "@/platform/i18n/locale"
+import { loadLocale } from "@/platform/i18n/locales"
 import "@/platform/i18n/settingsTexts"
 import ComputerSection from "./ComputerSection.vue"
 
@@ -213,6 +217,27 @@ describe("ComputerSection", () => {
     await vi.advanceTimersByTimeAsync(10_000)
     expect(server.calls.length).toBe(asked)
   })
+
+  it.each(["", " (wsl --install: 0x80072ee7)"])(
+    "where WSL is missing it says what to do in the language of the page%s",
+    async (why) => {
+      const said = readFileSync("../kohakuterrarium/computer/linux/wsl/place.py", "utf-8")
+      const [, sentence] = /^NOT_INSTALLED = \(\n([^)]+)\n\)/m.exec(said.replaceAll("\r", ""))
+      const detail =
+        sentence
+          .match(/"[^"]+"/g)
+          .map(JSON.parse)
+          .join("") + why
+      serve([place("linux.wsl", "can_set_up", { reason: "wsl_not_installed", detail })])
+      await loadLocale("zh-TW")
+      const locale = useLocaleStore()
+      onTestFinished(() => locale.setLocale("en"))
+      locale.setLocale("zh-TW")
+      const { row } = await open()
+      expect(row("linux.wsl").text()).toContain(`再回來按一次安裝。${why}`)
+      expect(row("linux.wsl").text()).not.toContain("not installed")
+    },
+  )
 
   it("a place that works offers what is newer, and that does not choose it", async () => {
     const docker = place("linux.docker", "ready", { reason: "image_older", size_mb: 2100 })

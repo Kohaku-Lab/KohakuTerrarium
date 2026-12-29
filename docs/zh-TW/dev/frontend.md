@@ -269,17 +269,22 @@ agent 工作資料夾下的 PTY shell。訊息：
 
 關閉畫布的記錄存在瀏覽器裡，依接上的對象區分。工具 job 的 ID 用來辨認同一份發布，不論訊息是即時還是重播、路徑是相對還是解析後的。由訊息得來的圖片與文字區塊仍使用訊息 ID，因此從即時轉為歷史、重新編號之後，關閉狀態只能盡力保留。
 
-## 可調整的檢視（`kt.view`）
+## 生物可以改的檢視（`kt.view`）
 
-啟用 `ui.view` 外掛的生物可以對使用者開著的檢視提出變更（issue #626）。相關程式在 `features/chat/widgets/view/`：
+有 `ui.view` 外掛的生物，可以在使用者送出訊息的那個視窗裡打開別的畫面。相關程式在 `features/chat/widgets/view/`，設計理由在 `docs/decisions/2026-12-29-view-changes-design.md`。
 
-- `views.js` 是檢視註冊表，目前僅供內部使用。檢視在掛載期間註冊 `{id, kind, owner, title, state(), revision(), actions}`，也可以有 `target()`（目前顯示的生物），卸載時註銷。`owner` 是檢視所屬的 chat scope；live inspector 透過 `provideViewOwner` 提供它，沒有 owner 的檢視不會註冊。action 是 `{title, args, describe(args) -> {from, to}, apply(args) -> undoArgs | null}`；`apply` 回傳時 `revision()` 必須已經反映這次變更。
-- `viewController.js` 是 `kt.view` renderer 的 `onOpen` / `onClose` / `onAck`。它只處理 `inputs` 由本 chat store 送出的 widget（`store.ownsInput(ids)`）；帶 `target()` 的檢視只提供給該生物的 chat 分頁（`store.creatureForTab(tab)` 會把 `root` 別名對應過去）。每個 widget 有一筆生命週期紀錄（open，送出成功後為 replied），關閉後留下墓碑，因此最多回覆一次。每個檢視最多一個待處理提議，新的提議會先取消舊的。
-- 套用會立即變更檢視並回覆 `applied`；收到該回覆的 `widget_ack`（狀態 `accepted`）才算確認（`dropped`、`unknown`、`rate_limited` 的 ack 單獨不作決定，因為叢集裡每個 worker 都可能各回一次）。送出失敗、`CONFIRM_GRACE_MS`（3 秒）內沒有 `accepted`、或 store 先斷線時，若檢視仍是套用後的狀態就回滾，提議列用一行說明。只有確認的變更才提供復原；revision 變動、關閉提示或套用下一個提議時復原消失。檢視 revision 來自 `nextViewRevision()`，同一視窗內只增不減。放棄連線的 store 會撤回待處理的提議，不作回覆。
-- `ViewProposalBar.vue` 顯示待處理的提議（套用 / 取消），套用後提供本地復原。檢視把它放在自己的控制項上方。
-- `register.js` 註冊 renderer。由 `main.js` 呼叫，所以網頁介面會宣告 `kt.view`，共用 chat 套件不會。renderer 在所有視窗中都是 `hidden`：檢視上的提議列就是介面，工具呼叫區塊是聊天中的紀錄。
+- `views.js` 記著目前掛載的檢視。檢視在 setup 裡註冊 `{id, owner, settings(), mark(), keep()}`，卸載時註銷。`owner` 是它所屬的 chat scope；進行中對話的檢視器用 `provideViewOwner` 提供，沒有 owner 的檢視不會註冊。`settings()` 依名稱給出 `{values, now, set(value), said(value), brings}`。檢視顯示的東西一變，`mark()` 就是另一段文字。`keep()` 給出一個函式，呼叫它就回到現在的畫面。
+- `windowSaid(owner)` 是每則訊息以 `viewing.window` 帶上的內容：這個頁面的名稱（`PAGE`，每次載入都是新的）、訊息的編號，以及 `can`，也就是各個名稱和可用的值。它同時留下當時的 mark。
+- `viewController.js` 是渲染器的 `onOpen` / `onClose`。`spec.page` 是這個頁面時它才動作，呼叫一個接一個處理，並回覆一則 `view` 訊息：`{outcome, shows, can, other}`。`outcome` 是 `changed`、`same`、`moved`（mark 和訊息當時不同）、`unknown` 或 `shown`。回覆送不出去時，改動會收回。
+- `ViewChangeLine.vue` 是附復原的那行字，由檢視放在自己的內容上方。
+- `register.js` 註冊渲染器（第 2 版）。由 `main.js` 呼叫，所以網頁介面會宣告 `kt.view`，共用的 chat 套件不會。聊天本身不畫任何東西。
 
-目前唯一的檢視是 Trace 分頁（`features/history/viewer/trace/traceView.js`）：`session.trace:<owner>`，狀態 `{errors_only, agent}`，target 是選擇器目前顯示的 agent，action `set_errors_only`。任何 Trace 篩選條件（包括選擇器）變動或重新綁定對話時 revision 都會前進。選擇器的值是 session namespace，等於作為 chat 分頁名稱的生物名稱；附加 agent 的 namespace 不會對應到任何分頁，所以不會提供。新增檢視照同樣的方式：在 setup 中註冊、卸載時註銷，並透過檢視自己的狀態套用變更，讓使用者和生物走同一條路。
+| 檢視 | 名稱 | 檔案 |
+|---|---|---|
+| 對話頁面 | `tab`、`beside_chat`、`panel`、`record` | `features/session/model/sessionView.js` |
+| 進行中紀錄的軌跡 | `trace_errors_only` | `features/history/viewer/trace/traceView.js` |
+
+新的設定用絕對值，只影響顯示，而且 `keep()` 能完整還原。名稱和值只用 `a-z` 和 `_`。改動走檢視自己的狀態，使用者和生物走同一條路；做過的改動都不會存成使用者的選擇（對話 context 的 `showOnce`）。名稱要加進 `builtin_skills/tools/adjust_view.md` 的表。
 
 ## 使用者的選擇
 

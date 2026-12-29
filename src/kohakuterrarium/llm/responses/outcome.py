@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.errors import CutCallError
 from kohakuterrarium.llm.recovery.outcome import (
     declined_reason,
     output_limit_reached,
@@ -20,6 +21,8 @@ class ResponsesOutcome:
     def __init__(self) -> None:
         self._refusal = ""
         self._answered = False
+        # Output index or item id -> name and arguments of a call that is not whole yet.
+        self._open: dict[Any, tuple[str, list[str]]] = {}
 
     def consume(self, event: Any) -> None:
         """Read one stream event."""
@@ -29,8 +32,17 @@ class ResponsesOutcome:
             case "response.output_text.delta":
                 if str(event_field(event, "delta") or "").strip():
                     self._answered = True
+            case "response.output_item.added":
+                self._open_call(_key(event), event_field(event, "item"))
+            case "response.function_call_arguments.delta":
+                if (call := self._open.get(_key(event))) is not None:
+                    call[1].append(str(event_field(event, "delta") or ""))
             case "response.output_item.done":
-                self._read_item(event_field(event, "item"))
+                item = event_field(event, "item")
+                self._open.pop(_key(event), None)
+                if event_field(item, "status") == "incomplete":
+                    self._open_call(_key(event), item)
+                self._read_item(item)
 
     def ensure_usable(
         self, event: Any, model: str, max_tokens: int | None = None
@@ -46,6 +58,9 @@ class ResponsesOutcome:
         if kind == "response.incomplete" or status == "incomplete":
             details = event_field(response, "incomplete_details")
             reason = event_field(details, "reason")
+            if reason == "max_output_tokens" and self._open and not self._refusal:
+                name, pieces = list(self._open.values())[-1]
+                raise CutCallError(model, reason, name, "".join(pieces))
             if reason == "max_output_tokens" and not (self._refusal or self._answered):
                 raise output_limit_reached(model, reason, max_tokens)
             reason = reason if reason == "content_filter" else ""
@@ -64,6 +79,12 @@ class ResponsesOutcome:
                 explanation=self._refusal.strip() or explanation,
             )
 
+    def _open_call(self, key: Any, item: Any) -> None:
+        if event_field(item, "type") in ("function_call", "custom_tool_call"):
+            written = event_field(item, "arguments") or event_field(item, "input")
+            name = str(event_field(item, "name") or "")
+            self._open[key] = (name, [str(written or "")])
+
     def _read_item(self, item: Any) -> None:
         match event_field(item, "type"):
             case "message":
@@ -77,3 +98,13 @@ class ResponsesOutcome:
                 self._refusal = "\n".join(filter(None, refusals)) or self._refusal
             case "function_call" | "custom_tool_call" | "image_generation_call":
                 self._answered = True
+
+
+def _key(event: Any) -> Any:
+    """What the events of one output item have in common."""
+    index = event_field(event, "output_index")
+    if index is not None:
+        return index
+    return event_field(event, "item_id") or event_field(
+        event_field(event, "item"), "id"
+    )

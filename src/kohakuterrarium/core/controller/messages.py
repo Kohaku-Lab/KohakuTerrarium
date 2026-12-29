@@ -41,23 +41,30 @@ async def begin_assistant(controller: Any) -> None:
         await router.emit(OutputEvent(type="assistant_round_start", payload={}))
 
 
-def broken_off(error: BaseException) -> dict[str, str] | None:
-    """The outcome of an answer whose text stays after ``error``; None to drop it."""
+def broken_off(error: BaseException, *, goes_on: bool = False) -> dict[str, str] | None:
+    """The outcome of an answer whose text stays after ``error``; None to drop it.
+
+    ``goes_on``: another key of the provider may answer in place of the one refused.
+    """
     if isinstance(error, (ResponseStreamError, UnusableResponseError)):
         return error.response_outcome if error.keep_text else None
-    if passing_fault(error) is not None:
+    if goes_on or passing_fault(error) is not None:
         return _UNCONFIRMED
     return None
 
 
 def incomplete_assistant(
-    content: str, error: BaseException, *, called: bool = False
+    content: str,
+    error: BaseException,
+    *,
+    called: bool = False,
+    goes_on: bool = False,
 ) -> Message | None:
     """What stays of an answer that broke off with ``error``, if anything does.
 
     One of whose calls has begun (``called``) stays after every error.
     """
-    outcome = broken_off(error)
+    outcome = broken_off(error, goes_on=goes_on)
     if outcome is None and called:
         outcome = getattr(error, "response_outcome", _UNCONFIRMED)
     if not content.strip() or outcome is None:

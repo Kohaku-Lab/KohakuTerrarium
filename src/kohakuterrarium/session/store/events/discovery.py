@@ -9,10 +9,10 @@ from collections.abc import Iterable
 from typing import Any
 
 _FRAMEWORK_NAMESPACES = {"terrarium"}
-_ATTACHED = ":attached:"
+ATTACHED = ":attached:"
 _BESIDE = "beside:"
 # In every key of an agent beside a creature.
-IN_BESIDE = f"{_ATTACHED}{_BESIDE}"
+IN_BESIDE = f"{ATTACHED}{_BESIDE}"
 
 
 def _namespaces(event_keys: Iterable[str]) -> Iterable[str]:
@@ -24,7 +24,7 @@ def _namespaces(event_keys: Iterable[str]) -> Iterable[str]:
 
 def is_agent(namespace: str) -> bool:
     """Whether ``namespace`` is a standalone agent's own."""
-    return _ATTACHED not in namespace and namespace not in _FRAMEWORK_NAMESPACES
+    return ATTACHED not in namespace and namespace not in _FRAMEWORK_NAMESPACES
 
 
 def beside_role(plugin: str, role: str) -> str:
@@ -61,7 +61,7 @@ def discover_attached_agents(namespaces: Iterable[str]) -> list[dict[str, Any]]:
     """
     found = []
     for namespace in namespaces:
-        host, marker, remainder = namespace.partition(_ATTACHED)
+        host, marker, remainder = namespace.partition(ATTACHED)
         if not marker:
             continue
         # Roles may contain colons, so split the sequence from the right.

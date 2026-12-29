@@ -65,6 +65,7 @@ from kohakuterrarium.core.conversation.mend import (
     without_calls,
 )
 from kohakuterrarium.core.conversation.slips import beside_newest, slips_metadata
+from kohakuterrarium.core.recovery.outage import may_go_on
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import visible_catalog
 from kohakuterrarium.core.tools.native_calls import read_native_calls
@@ -477,7 +478,8 @@ class Controller:
     ) -> None:
         """Keep what an answer said, and that it ``called``, before it failed with ``exc``."""
         self.model_fault = exc
-        self.answer = incomplete_assistant(content, exc, called=called)
+        goes_on = await may_go_on(self.llm, exc)
+        self.answer = incomplete_assistant(content, exc, called=called, goes_on=goes_on)
         await self._tell_answer()
 
     async def _run_native_completion(

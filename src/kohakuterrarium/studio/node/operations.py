@@ -274,6 +274,10 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("approvals.choose_for_one", "approvals.of_one"),
         (),
     ),
+    "kohakuterrarium.studio.node.creature.keys": (
+        ("keys.choose_for_one", "keys.of_one"),
+        (),
+    ),
     "kohakuterrarium.studio.node.creature.pictures": (
         ("pictures.choose_for_one", "pictures.of_one"),
         (),

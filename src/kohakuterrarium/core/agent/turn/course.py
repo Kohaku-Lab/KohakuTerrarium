@@ -1,6 +1,7 @@
 """The turns of a creature: everything its loop asks of it, and whether a turn runs."""
 
 import asyncio
+import time
 from typing import Any
 
 from kohakuterrarium.core.agent.restore_hold import RestoreHold
@@ -74,6 +75,13 @@ class AgentCourseMixin(
         # Held while an input makes another branch the live one; later inputs
         # with a branch of their own wait here.
         self._branch_send_lock = asyncio.Lock()
+        # Whether it worked when last asked, and the number of that change. It begins
+        # with the clock, so that it grows over a restart too.
+        self._worked = False
+        self._work_at = time.time_ns() // 1_000_000
+        # The number that the outputs know, and whether the end of a turn is being told.
+        self._work_shown = self._work_at
+        self._tells_end = False
         # Set when a turn begins or ends and when awaited work changes.
         self._settle_wake = asyncio.Event()
         self.trigger_manager = TriggerManager(
@@ -104,6 +112,34 @@ class AgentCourseMixin(
     def is_processing(self) -> bool:
         """Whether a turn runs, is being opened, or something waits for one."""
         return self.in_turn or bool(self._event_inbox)
+
+    @property
+    def works(self) -> bool:
+        """Whether a turn runs whose end was not told, or one opens at once."""
+        turn = self.running_turn
+        if turn is None and self.in_turn:
+            return True
+        if turn is not None and not (turn.told or turn.over.done()):
+            return True
+        waits = any(not (env.aside or env.internal) for env in self.loop.waiting)
+        return waits and not self.loop.is_held
+
+    def work_told(self) -> dict[str, Any]:
+        """Whether it works, as ``processing``, and ``work_at``: a number that grows with
+        every change of that, so that of two answers the later one is known."""
+        works = self.works
+        if works != self._worked:
+            self._worked = works
+            self._work_at += 1
+        return {"processing": works, "work_at": self._work_at}
+
+    def _tell_work(self) -> None:
+        """Tell the outputs when it began or stopped to work since they heard of it."""
+        told = self.work_told()
+        if self._tells_end or told["work_at"] == self._work_shown:
+            return
+        self._work_shown = told["work_at"]
+        self.output_router.tell_work(told)
 
     async def turn_ended(self, turn: RunningTurn, *, timeout: float = 10.0) -> None:
         """Wait until ``turn`` is over; it goes on when that takes too long.

@@ -1,5 +1,6 @@
 """Slips of a running agent: kept until the next model request, then placed."""
 
+import time
 from dataclasses import replace
 from typing import Any
 
@@ -23,7 +24,7 @@ from kohakuterrarium.core.slips.model import (
     slip_from_info,
 )
 from kohakuterrarium.core.slips.saved import save_rows, slip_row, unread_rows
-from kohakuterrarium.core.incoming.viewing import VIEWING
+from kohakuterrarium.core.incoming.viewing import VIEWING, WINDOW
 from kohakuterrarium.core.incoming.ways import WAY
 from kohakuterrarium.modules.plugin.repeats import Repeats
 
@@ -110,6 +111,8 @@ class AgentSlipsMixin:
                 slip_from_info(str(row.get("slip_text") or ""), row),
                 pair=tuple(row["pair"]) if row.get("pair") else None,
                 lasting=True,
+                # The log as it is now does not hold it.
+                made=row.get("made") or time.time(),
             )
             if slip.id not in known and (
                 slip.key is None or self.waiting_slip(slip.source, slip.key) is None
@@ -120,7 +123,7 @@ class AgentSlipsMixin:
     def repeat_notes(self) -> None:
         """Give everything again with the next message; the context lost it."""
         self.renew_system_prompt()
-        self.context_lost = {VIEWING, WAY}
+        self.context_lost = {VIEWING, WINDOW, WAY}
         if block := block_slip(self):
             self.add_slip(
                 block.text, source=block.source, key=block.key, meta=block.meta

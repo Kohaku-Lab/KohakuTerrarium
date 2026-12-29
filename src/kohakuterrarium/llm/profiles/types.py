@@ -357,6 +357,8 @@ class LLMProfile:
     api_dialect: str | None = None
     backend_api_dialect: str | None = None
     takes: list[str] | None = None
+    # The ``max_output`` that a person set, for a backend that sends no other; else None.
+    output_limit: int | None = None
 
     def __post_init__(self) -> None:
         self.api_dialect = validate_api_dialect(

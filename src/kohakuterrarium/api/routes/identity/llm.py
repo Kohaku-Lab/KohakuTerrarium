@@ -10,7 +10,7 @@ from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import all_session_dirs
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.errors import ConfigError, error_text
 from kohakuterrarium.llm.discovery import words as discovery_words
 from kohakuterrarium.llm.discovery.discovery import ModelDiscoveryError
 from kohakuterrarium.llm.profiles.compaction.model import get_compact_model
@@ -109,9 +109,13 @@ class ProfileRequest(BaseModel):
 
 
 class LookRequest(BaseModel):
-    """What to look for at a provider: the id of a model, or nothing special."""
+    """What to look for at a provider: the id of a model, or nothing special.
+
+    ``key_id`` is the one of its keys to look with; empty for the one in use.
+    """
 
     model: str = ""
+    key_id: str = Field("", max_length=64)
 
 
 class DefaultModelRequest(BaseModel):
@@ -170,7 +174,11 @@ async def look_at_backend(name: str, req: LookRequest, lang: str = "en"):
     """
     if get_backend(name) is None:
         raise HTTPException(404, f"Provider not found: {name}")
-    return {"look": await look(name, req.model.strip(), lang)}
+    try:
+        found = await look(name, req.model.strip(), lang, key_id=req.key_id)
+    except LookupError as e:
+        raise HTTPException(404, error_text(e)) from e
+    return {"look": found}
 
 
 @router.get("/backend-types")

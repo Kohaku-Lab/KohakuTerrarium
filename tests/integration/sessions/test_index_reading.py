@@ -1,22 +1,27 @@
 """The first look at the session files after a start: it begins with the server, says
-how far it is, and is the only one, whoever asks for a list meanwhile."""
+how far it is, and is the only one, whoever asks for a list meanwhile. An older KT that
+still runs, and keeps its index of the same sessions open, is in the way of none of it.
+"""
 
 import os
 import threading
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from kohakuvault import KVault
+from kohakuvault import KVault, TextVault
 
 from kohakuterrarium.api import deps, lifespan
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index import (
+    SCHEMA_VERSION,
+    SEARCH_COLUMNS,
     close_session_index,
     get_session_index_default,
     index_reading,
@@ -197,3 +202,88 @@ def test_a_server_that_stops_meanwhile_leaves_the_rest_for_the_next(
 
     with TestClient(create_app()) as client:
         assert client.get("/api/sessions").json()["total"] == FILES
+
+
+def _of_an_older_kt(folder: Path, stamp: int, columns: list[str]) -> Path:
+    """The index that KT 2.2.7 left of ``folder``, with a name that no file has any more."""
+    file = sidecar_path_for(folder)
+    words = TextVault(str(file), table="search", columns=list(SEARCH_COLUMNS[:-1]))
+    rows, meta = KVault(str(file), table="entries"), KVault(str(file), table="meta")
+    for table in (rows, meta):
+        table.enable_auto_pack()
+    row = dict.fromkeys(("config_path", "pwd", "node_id", "preview", "created_at"), "")
+    row |= {"filename": "s0.kohakutr", "name": "s0", "title": "Moss", "agents": ["a"]}
+    row |= {"file_mtime": 1.0, "file_size": 1, "config_type": "agent"}
+    row |= {"status": "paused", "last_active": "2026-01-01", "format_version": 2}
+    rows.put("s0.kohakutr", row)
+    # No rows of a session.
+    rows.put("odd.kohakutr", {"filename": "odd.kohakutr"})
+    rows.put("bare.kohakutr", "not a row")
+    meta.put("schema_version", stamp)
+    meta.put("search_columns", columns)
+    for table in (words, rows, meta):
+        table.close()
+    return file
+
+
+@contextmanager
+def _held(file: Path):
+    """``file`` open in another program, which on Windows nobody can delete then."""
+    table, delete = KVault(str(file), table="meta"), Path.unlink
+
+    def unlink(path: Path, missing_ok: bool = False) -> None:
+        if path.name.startswith(file.name):
+            raise PermissionError(13, "in use by another process", str(path))
+        delete(path, missing_ok=missing_ok)
+
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(Path, "unlink", unlink)
+        yield
+    table.close()
+
+
+@pytest.mark.parametrize("still_runs", [True, False])
+@pytest.mark.parametrize(
+    "stamp, columns",
+    [
+        (6, list(SEARCH_COLUMNS[:-1])),
+        # What KT 3.0.0rc1 wrote on it while it was held.
+        (SCHEMA_VERSION, list(SEARCH_COLUMNS)),
+    ],
+    ids=["as 2.2.7 left it", "stamped as new"],
+)
+def test_the_index_of_an_older_kt(reader, tmp_path, stamp, columns, still_runs):
+    reader.goes_on.set()
+    file = _of_an_older_kt(tmp_path, stamp, columns)
+    (tmp_path / "s0.kohakutr").write_bytes(b"not a database" * 100)
+    os.utime(tmp_path / "s0.kohakutr", (1.0, 1.0))
+
+    def lists() -> None:
+        """Every list has every session, and what was said in one is found."""
+        with TestClient(create_app()) as client:
+            wait_until_sync(
+                lambda: client.get("/api/sessions?refresh=true").json()["total"]
+                == FILES,
+                what="all sessions",
+            )
+            assert client.get("/api/sessions/open").status_code == 200
+            assert client.get("/api/projects").json()["projects"]
+            found = client.get("/api/sessions?search=hello").json()["sessions"]
+            assert len(found) == FILES - 1
+            # The file is damaged: only the index still knew its name.
+            (moss,) = client.get("/api/sessions?search=Moss").json()["sessions"]
+            assert (moss["name"], moss["damage"] != "") == ("s0", True)
+
+    with _held(file) if still_runs else nullcontext():
+        lists()
+        used = Path(get_session_index_default(tmp_path).path)
+        assert (used != file) == still_runs
+        close_session_index()
+        reader.read.clear()
+        lists()
+        close_session_index()
+    # Free again: what was read stays, in the place of the old one.
+    lists()
+    assert get_session_index_default(tmp_path).path == str(file)
+    assert used == file or not used.exists()
+    assert reader.read.total() == 0

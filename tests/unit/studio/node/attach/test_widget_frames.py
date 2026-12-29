@@ -8,6 +8,7 @@ import pytest
 
 from kohakuterrarium.builtins.kt_ui.inline_state import InlineUiStates, block_ids
 from kohakuterrarium.builtins.tools.view.adjust import AdjustViewTool
+from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.widgets.service import WidgetRecord
@@ -122,13 +123,16 @@ async def test_a_state_is_confirmed_only_when_the_session_has_it(full):
 
 
 class _ViewAgent:
-    """An agent with a fresh input in its turn and two attached web windows."""
+    """An agent in a turn that began in one of its two attached web windows."""
 
     def __init__(self):
         self.injected = []
         self.session_store = None
         self.config = SimpleNamespace(name="alice")
-        self.turn_input_ids = ("web-a-1",)
+        window = {"page": "p_a", "message": 1, "can": {"tab": ["chat", "graph"]}}
+        self.turn_inputs = (
+            create_user_input_event("the graph", viewing={"window": window}),
+        )
         self.output_router = OutputRouter(OutputRecorder())
         self.output_router.widgets.bind_agent(self)
 
@@ -148,7 +152,7 @@ async def _next_view_frame(queue):
             return frame
 
 
-async def test_two_windows_get_the_proposal_and_only_the_first_answer_counts():
+async def test_every_window_hears_of_a_view_change_and_one_answer_counts():
     agent = _ViewAgent()
     queues = {name: asyncio.Queue() for name in ("a", "b")}
     outputs = {
@@ -156,38 +160,33 @@ async def test_two_windows_get_the_proposal_and_only_the_first_answer_counts():
     }
     for output in outputs.values():
         agent.output_router.add_secondary(output)
-        apply_client_hello({"renderers": {"kt.view": 1}}, [output])
+        apply_client_hello({"renderers": {"kt.view": 2}}, [output])
     acks = {"a": [], "b": []}
-    applied = {"outcome": "applied", "state": {"errors_only": True}, "revision": 8}
-    declined = {"outcome": "cancelled", "state": {"errors_only": False}, "revision": 7}
     ctx = ToolContext(agent_name="alice", session=None, working_dir=".", agent=agent)
-    proposal = {
-        "view": "session.trace:alice",
-        "action": "set_errors_only",
-        "args": {"value": True},
-        "revision": 7,
-    }
 
-    def answer(name, frame, data):
+    def answer(name, frame, outcome):
+        data = {"outcome": outcome, "shows": {"tab": "graph"}}
         handle_widget_msg(
-            {"event_id": frame["event_id"], "name": "result", "data": data},
+            {"event_id": frame["event_id"], "name": "view", "data": data},
             agent,
             name,
             acks[name].append,
         )
 
-    call = asyncio.create_task(AdjustViewTool()._execute(dict(proposal), ctx))
+    change = {"change": "tab", "to": "graph"}
+    call = asyncio.create_task(AdjustViewTool()._execute(change, ctx))
     frame_a = await _next_view_frame(queues["a"])
     frame_b = await _next_view_frame(queues["b"])
     assert frame_a["event_id"] == frame_b["event_id"]
-    assert frame_a["payload"]["spec"]["inputs"] == ["web-a-1"]
-    answer("a", frame_a, applied)
-    answer("b", frame_b, declined)
+    # The page of the window that wrote is named, so that the other one leaves it alone.
+    assert frame_a["payload"]["spec"]["page"] == "p_a"
+    answer("a", frame_a, "changed")
+    answer("b", frame_b, "unknown")
     result = await asyncio.wait_for(call, 10)
-    answer("b", frame_b, declined)
+    answer("b", frame_b, "unknown")
     await agent.output_router.widgets.drain()
 
-    assert result.output.startswith("applied:") and "revision 8" in result.output
+    assert result.output.startswith("Done: tab is graph.")
     assert [a["status"] for a in acks["a"]] == ["accepted"]
     assert [a["status"] for a in acks["b"]] == ["dropped", "unknown"]
     assert agent.injected == []

@@ -28,7 +28,7 @@ of the sandbox plugin, see
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`, `on_load` | Interactive user approval for tool calls. |
 | [`ui.apps`](#uiapps) | 50 | `contribute_tools`, `presentation_contribution` | Adds `canvas`: pages, documents, code and images beside the chat. |
 | [`ui.declarative`](#uideclarative) | 50 | `presentation_contribution`, `pre_llm_call` | Inline UI: `<ui>` components in replies (renderer `kt.ui`). |
-| [`ui.view`](#uiview) | 50 | `contribute_tools` | Adds `adjust_view`: the agent proposes view changes the user applies (renderer `kt.view`). Off by default. |
+| [`ui.view`](#uiview) | 50 | `contribute_tools` | Adds `adjust_view`: the creature shows something in the window its user writes in, with Undo (renderer `kt.view`). |
 | [`browser`](#browser) | 0 | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content`, `on_disable` | An interactive Chromium driven by six `browser_*` tools. |
 | [`computer`](#computer) | 50 | `contribute_tools`, `runtime_services`, `pre_llm_call`, `get_prompt_content`, `get_tool_visibility` | A desktop of its own for a creature, driven by `computer_look` and `computer_do`. |
 | `goal` | 50 | `contribute_user_commands` | `/goal`: a piece of work the creature keeps at over many turns. See [Drives and /goal](../guides/goal.md). |
@@ -48,12 +48,12 @@ prompt texts and the other hooks of the parent's plugins do not reach it.
 An option that a plugin does not have changes nothing, and the start says so with the name
 that was meant.
 
-`browser`, `computer`, `persistent`, `repeat_guard`, `ui.apps` and `ui.declarative` are **on
+`browser`, `computer`, `persistent`, `repeat_guard`, `ui.apps`, `ui.declarative` and `ui.view` are **on
 by default**, and so is `goal` in every creature of a `Terrarium`; every other plugin starts off. `browser` and `computer` add nothing until the browser
 or a place is turned on in the settings. `persistent` adds its prompt text
 and its tool only while the user has switched the mode on with `/persistent on`.
 `repeat_guard` adds no prompt text and no tool; the
-`ui.*` pair adds nothing until an attached client draws their renderer, so a
+three `ui.*` add nothing until an attached client draws their renderer, so a
 headless creature gets no prompt or tool from them. Turn one off with an entry
 in `plugins:`:
 
@@ -715,64 +715,51 @@ plugins:
 
 ## `ui.view`
 
-Contributes the `adjust_view` tool: the agent proposes a change to a view in
-the web UI window that sent the message, for example "show only errors here"
-on the Trace tab. Nothing changes until the user applies the proposal in that
-window; the tool returns what actually happened. The tool and its guidance are
-visible to the model only while an attached client renders `kt.view`.
+Contributes the `adjust_view` tool: asked to "show only errors here" or to "put the graph
+beside this", the creature changes the window the message came from. It happens at once, and
+a line in that window says what changed, with **Undo**. For the user:
+[Let the creature show it](../guides/conversation.md#let-the-creature-show-it).
 Implementation: `src/kohakuterrarium/builtins/plugins/view/plugin.py` and
 `src/kohakuterrarium/builtins/tools/view/adjust.py`.
 
-The plugin is **off by default**. Turn it on with an entry in `plugins:` or
-with `/plugin enable ui.view` in the chat.
+The plugin is **on by default** and has no options. The model sees the tool only while an
+attached client draws `kt.view`.
 
-### Options
+### What can be changed
 
-| Option | Type | Default | Purpose |
-|---|---|---|---|
-| `timeout_s` | float | 120 | How long a proposal waits for the user, clamped to 5-600 seconds. A value that is not a number fails the load. |
+| Name | Values |
+|---|---|
+| `tab` | `chat`, `graph`, `status`, `workspace`, `events`, `logs`, `prompt`, `trace`, `settings` |
+| `beside_chat` | `none`, `canvas`, `graph`, `screen` |
+| `panel` | `none`, `usage`, `agents`, `channels`, `memory`, `plugins`, `search`, `drives`, `jobs` |
+| `record` | `closed`, `overview`, `trace`, `cost`: the record of the session beside its chat |
+| `trace_errors_only` | `on`, `off`: the filter of the record's trace, while it is open |
+
+A message says which of them its window has now: a phone has no `beside_chat`, `record` and
+`workspace`, and `record` needs a window with room for two pages. The creature reads the list
+beside the message once, and again when it differs.
 
 ### Behaviour
 
-- The tool first lists the views the window shows (it waits 5 seconds for an
-  answer), then proposes one absolute change against the revision it listed.
-- Only the window that sent a message in the running turn shows the
-  proposal, next to the view it would change, with Apply and Cancel. Other
-  windows attached to the same creature show nothing.
-- The model gets one outcome: `applied` (with the state the view now shows),
-  `unchanged`, `cancelled`, `stale` (the view changed since the listing),
-  `unavailable`, `invalid`, or `expired` when nobody answered in time.
-- Text outputs (Rich CLI, TUI) print one line for a proposal and nothing for
-  a listing.
-
-### Known limits
-
-- The first release supports one view: the Trace tab's "Errors only" filter.
-  A Trace view sits beside the chat only in a split layout, or after the user
-  switches to the inspector; with no Trace view open the listing is empty.
-- When inputs from two windows fold into one turn, both windows own the
-  proposal; the first answer wins.
-- Regenerate and edit start a turn with no new message, so the tool answers
-  `unavailable` there.
-- The creature is not told about an Undo; its next proposal is answered
-  `stale` with the current state.
-- Windows attached to one creature trust each other. The requesting window
-  is recognised by the client, not enforced by the server, so another
-  attached client could answer a listing or a proposal.
-- The tool is offered when any attached client draws `kt.view`. A message
-  sent from a client that does not (a terminal) gets "no
-  window answered" after the 5-second listing wait.
-- Listings, proposals and replies are recorded in the session like other
-  widgets. What is not kept is any way to apply a proposal later: a replayed
-  one is hidden and cannot be answered.
+- Only the window that sent the message changes. Others that show the same session stay as
+  they are.
+- Nothing is started, saved or deleted, and the page does not remember the change as a
+  choice of the user.
+- Several changes of one answer share one line and one Undo. The line goes when the user
+  goes on by themselves, closes it, or sends the next message.
+- When the window has come to show something else since the message, the first call changes
+  nothing and the creature is told what is shown. The same call again does it.
+- When messages of several windows are in one turn, the creature is asked which one it means.
+- Nothing changes, and the result says why, when the window is closed, when the user wrote in
+  ktui or a chat app, and in a turn that began without a new message, such as **Regenerate**.
+- The creature is not told of an Undo.
 
 ### Example
 
 ```yaml
 plugins:
   - name: ui.view
-    options:
-      timeout_s: 60
+    enabled: false
 ```
 
 ## `computer`

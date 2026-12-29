@@ -12,6 +12,7 @@ from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.core.recovery.outage import OutageDesk
 from kohakuterrarium.core.registry import Registry
+from kohakuterrarium.errors import CutCallError
 from kohakuterrarium.llm.media.reference import current_media_session_path
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.llm.recovery.context_repair import ContextRepair
@@ -275,6 +276,27 @@ async def test_a_fault_of_the_model_is_told_as_what_it_is(raised):
 
     result, _ = await run_of(manager_of(Breaks(), timeout=30))
     assert not result.success and "it broke" in result.error
+
+
+@pytest.mark.parametrize("cut", [1, 2])
+async def test_it_goes_on_after_a_call_that_the_output_limit_cut(cut):
+    """Not after a second one in a row."""
+
+    class _Cut(ScriptedLLM):
+        async def chat(self, messages, **kwargs):
+            async for chunk in super().chat(messages, **kwargs):
+                if self.call_count > cut:
+                    yield chunk
+            if self.call_count <= cut:
+                raise CutCallError("m", "max_output_tokens", "write", "x" * 2000)
+
+    llm = _Cut(["", "", "done"][-cut - 1 :])
+    result, messages = await run_of(manager_of(llm))
+    assert (result.success, llm.call_count) == (cut == 1, 2)
+    told = [one for one in messages if "after 2,000 characters" in str(one)]
+    assert len(told) == 1
+    if cut == 1:
+        assert result.output == "done"
 
 
 @pytest.mark.parametrize("attended", [True, False])

@@ -310,6 +310,16 @@ disk; none of them is load-bearing on its own:
    re-read of every file; use it after manually editing a
    `.kohakutr` on disk.
 
+   A session that runs changes its file all the time. A look at it costs
+   what was added since the last one: its row knows who is in the session
+   and how far its log was looked through. Where that takes more than a
+   quarter of a second of the processor all the same (a conversation of
+   many megabytes, creatures that left), the file is read again only after
+   20 times as long, or once nobody writes it any more. The hook keeps the
+   same measure. What a session used is counted in the same way
+   (`studio/usage/recorded.py`): the index keeps the count of each creature
+   and the last event that is in it, and only later events are read.
+
    The copy of a session that runs on another machine has no finished
    conversation, so what was said last in it is worked out from its whole
    record. A list does not wait for that: its row has the new title and state
@@ -327,8 +337,14 @@ disk; none of them is load-bearing on its own:
    automatically. A failure here logs loudly but never blocks
    server startup; stale data is preferable to no service.
    After an update of KT that keeps another index, the new sidecar
-   takes over the rows of the old one (`older_rows.py`), so lists are
+   takes over the rows of the old one (`sidecar.py`), so lists are
    there at once, and the files are read behind them, newest first.
+
+   An older KT that still runs may hold the old sidecar open, and
+   Windows deletes no open file. Then the new one is made beside it
+   (`.kt-index.<version>.kvault`), and the first start that finds the
+   place free moves it there. Whether a sidecar can be used is asked of
+   its tables and not only of the version it names.
 
 ### Why a sidecar (not in-memory)
 

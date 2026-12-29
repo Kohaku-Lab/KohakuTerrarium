@@ -166,6 +166,22 @@ class TestRestore:
         assert plugins.is_enabled("browser")
         assert ("browser" not in plugins.default_on_names()) is chosen
 
+    def test_what_became_a_default_comes_on_once_and_stays_off_when_turned_off(self):
+        """An earlier KT 3 knew ``ui.view``, off by default, and did not say so."""
+        store = _Store()
+        names = ["ui.apps", "ui.view"]
+        store.state["alice:plugin_selection"] = json.dumps(["ui.apps"])
+        store.state["alice:plugins_known"] = json.dumps(names)
+        agent = _Agent(store=store, plugins=_PluginManager(names))
+        restore_selections(agent)
+        assert agent.plugins.is_enabled("ui.view")
+
+        agent.plugins.disable("ui.view")
+        persist_plugin_selection(agent, ["ui.apps"])
+        again = _Agent(store=store, plugins=_PluginManager(names))
+        restore_selections(again)
+        assert not again.plugins.is_enabled("ui.view")
+
 
 def test_a_copy_of_the_session_has_all_of_the_choice(tmp_path):
     """What nobody chose is on by default there too, not a choice of the user."""

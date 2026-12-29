@@ -15,6 +15,11 @@ from kohakuterrarium.modules.user_command.base import (
     ui_select,
 )
 from kohakuterrarium.utils.config_dir import to_run
+from kohakuterrarium.utils.deferred import deferred
+
+_run_keys = deferred("kohakuterrarium.builtins.user_commands.models.keys:run")
+# What follows ``/model`` for the keys of its provider.
+KEY = "key"
 
 
 @register_user_command("model")
@@ -32,6 +37,8 @@ class ModelCommand(BaseUserCommand):
         word, _, rest = args.strip().partition(" ")
         if word == WORD:
             return await run(rest.strip(), context)
+        if word == KEY:
+            return await _run_keys(rest.strip(), context)
         return self._switch_model(args.strip(), context)
 
     def _list_models(self, context: UserCommandContext) -> UserCommandResult:
@@ -95,6 +102,8 @@ class ModelCommand(BaseUserCommand):
         lines.append("")
         if can_draw(context.agent):
             lines.append(say("The model that draws: /model pictures"))
+        if getattr(getattr(context.agent, "llm", None), "keys", None) is not None:
+            lines.append(say("The key it uses: /model key"))
         lines.append(
             say(
                 "Switch: /model <provider>/<name>  "

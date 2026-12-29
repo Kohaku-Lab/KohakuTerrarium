@@ -6,6 +6,7 @@ from typing import Any
 
 from kohakuterrarium.llm.pictures.models import OPENAI_HOST, OPENROUTER_HOST
 from kohakuterrarium.llm.recovery.errors import retry_after
+from kohakuterrarium.llm.recovery.service import answer_of
 from kohakuterrarium.llm.voice.models import MISTRAL_HOST
 from kohakuterrarium.llm.voice.service import Heard, VoiceError
 from kohakuterrarium.llm.voice.words import as_prompt
@@ -54,18 +55,25 @@ def fields(heard: Heard, host: str) -> dict[str, Any]:
 
 
 async def transcribe(
-    heard: Heard, *, base_url: str, host: str, key: str, transport: Any = None
+    heard: Heard,
+    *,
+    base_url: str,
+    host: str,
+    key: str,
+    waits_most: int = _WAITS,
+    transport: Any = None,
 ) -> str:
     """What the service at ``base_url`` hears in the recording.
 
-    When it takes no more requests for some seconds, they are waited for.
+    When it takes no more requests for some seconds, they are waited for, as often as
+    ``waits_most``.
     """
     waits = 0
     while True:
         try:
             return await _asked(heard, base_url, host, key, transport)
         except VoiceError as exc:
-            if waits == _WAITS or not 0 < exc.wait <= _WAITED_FOR_S:
+            if waits >= waits_most or not 0 < exc.wait <= _WAITED_FOR_S:
                 raise
             waits += 1
             await asyncio.sleep(exc.wait)
@@ -118,7 +126,9 @@ def _refused(answer: Any, host: str) -> VoiceError:
     if code == "too_many":
         said = httpx.HTTPStatusError("", request=answer.request, response=answer)
         wait = max(0.0, retry_after(said) or 0.0)
-    return VoiceError(f"{host} answered HTTP {answer.status_code}{why}", code, wait)
+    refused = VoiceError(f"{host} answered HTTP {answer.status_code}{why}", code, wait)
+    refused.__cause__ = answer_of(answer)
+    return refused
 
 
 __all__ = ["LONGEST_S", "fields", "transcribe"]

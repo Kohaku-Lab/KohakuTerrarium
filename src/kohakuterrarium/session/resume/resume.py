@@ -1,6 +1,6 @@
 """Rebuild agents from session files and restore their persisted runtime state."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import nullcontext
 from functools import cached_property, partial
 from pathlib import Path
@@ -21,17 +21,19 @@ from kohakuterrarium.core.config.foreign.parts import (
 )
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.core.config.saved import saved_agent_config
+from kohakuterrarium.core.config.settings import STARTED_WITH_STATE_KEY
 from kohakuterrarium.core.conversation.elide import (
     elide_stale_tool_results,
     estimate_tokens,
 )
 from kohakuterrarium.core.known_files.record import read_known_files
 from kohakuterrarium.errors import SessionNotResumableError
+from kohakuterrarium.external.binding import kind_of, model_of_saved
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.packages.walk import package_snapshot
-from kohakuterrarium.core.conversation.file_note import is_over
+from kohakuterrarium.core.conversation.file_note import MODEL_GONE, is_over
 from kohakuterrarium.session.own.allowed import hold_allowed
 from kohakuterrarium.session.own.parts import vouch
 from kohakuterrarium.session.own.resuming import (
@@ -40,7 +42,7 @@ from kohakuterrarium.session.own.resuming import (
     sifted_config,
     sifted_snapshot,
 )
-from kohakuterrarium.session.repair.note import note_unreadable
+from kohakuterrarium.session.repair.note import add_file_note, note_unreadable
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     normalize_resumable_events,
@@ -75,6 +77,7 @@ from kohakuterrarium.session.resume.prompt import (
 )
 from kohakuterrarium.session.resume.skills import restore_skill_toggles
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.events.tally import MODEL_TYPES
 from kohakuterrarium.session.store.records.conversation.lines import LineLostError
 from kohakuterrarium.session.store.records.state_rows import EMBEDDING_KEY
 from kohakuterrarium.utils.limits import limits_of
@@ -396,8 +399,9 @@ def inject_saved_state(
         )
 
     # Restore persisted model/plugin selections before the store is attached.
+    gone = None
     try:
-        restore_selections(agent, store, keep_model=keep_model)
+        gone = restore_selections(agent, store, keep_model=keep_model)
     except Exception:  # pragma: no cover - resume continues without selections
         logger.warning("selection restore failed", agent=agent_name, exc_info=True)
     try:
@@ -409,9 +413,14 @@ def inject_saved_state(
 
     stage_resume_compact_state(agent, store, agent_name, line)
     unread = saved.unread_events
-    note = note_unreadable(store, agent_name, entries=unread)
-    if note is not None and end is None:
-        agent._pending_resume_events = [*resume_events, note]
+    notes = [note_unreadable(store, agent_name, entries=unread)]
+    if gone is not None:
+        model, error = gone
+        on = "" if getattr(agent.llm, "stands_in", False) else agent.llm_identifier()
+        facts = {"model": model, "error": error, "now": on}
+        notes.append(add_file_note(store, MODEL_GONE, agent=agent_name, **facts))
+    if (notes := [note for note in notes if note is not None]) and end is None:
+        agent._pending_resume_events = [*resume_events, *notes]
     saved.installed()
 
 
@@ -457,14 +466,14 @@ def _rebuild_agent(
     llm: Any,
     io_kwargs: dict[str, Any],
     pwd: str | None = None,
-    saved_model: str | None = None,
+    model_for: Callable[[AgentConfig], str | None],
 ) -> Agent:
     """Build the ``Agent`` from saved meta.
 
     Prefer a resolvable config path, then fall back to the embedded snapshot for
     cross-node or inline-spawn sessions. Non-strict construction lets users open
     saved history even when the original model profile is unavailable.
-    ``saved_model`` runs it unless ``llm`` is given: picked, or that of its config.
+    ``model_for`` says what runs a config unless ``llm`` is given, None for its own.
     """
     if config_path := readable(config_path):
         try:
@@ -474,7 +483,7 @@ def _rebuild_agent(
         if path_obj is not None and path_obj.exists():
             with package_snapshot():
                 cfg, left_out = sifted_config(load_agent_config(str(path_obj)))
-                llm = llm or _pick_of(saved_model, cfg)
+                llm = llm or model_for(cfg)
                 agent = Agent(cfg, llm=llm, pwd=pwd, strict=False, **io_kwargs)
                 agent.left_out = left_out or agent.left_out
                 return agent
@@ -487,16 +496,37 @@ def _rebuild_agent(
     known = built_known()
     filled, missing, left = sifted_snapshot(config_snapshot, known)
     cfg = saved_agent_config(filled)
-    llm = llm or _pick_of(saved_model, cfg)
+    llm = llm or model_for(cfg)
     agent = Agent(cfg, llm=llm, pwd=pwd, strict=False, **io_kwargs)
     agent.missing_keys.marks = missing
     agent.left_out.take(known, left)
     return agent
 
 
-def _pick_of(saved_model: str | None, config: AgentConfig) -> str | None:
-    """``saved_model``, unless it is only what the config names itself."""
-    return None if saved_model == config.llm_profile else saved_model
+def model_to_build(store: SessionStore, name: str, config: AgentConfig) -> str | None:
+    """The model that the creature ``name`` of ``store`` has to be built with, None where
+    ``config`` or the default model does; see :func:`model_of_saved` (blocking)."""
+
+    def ran_on() -> list[str]:
+        events, _ = store.usage_events(name)
+        told = MODEL_TYPES - {"subagent_call"}
+        named = [one.get("llm_name") for one in events if one.get("type") in told]
+        return [str(one) for one in reversed(named) if one]
+
+    try:
+        return model_of_saved(config, store.state, name, ran_on)
+    except Exception:
+        logger.warning("Model of a saved creature not read", exc_info=True)
+        return None
+
+
+def _started_with(store: SessionStore, name: str, config: AgentConfig) -> str | None:
+    """The model named when the creature was started, unless ``config`` names it or it
+    makes another kind of creature."""
+    model = store.state.get(f"{name}:{STARTED_WITH_STATE_KEY}")
+    if not model or model == config.llm_profile:
+        return None
+    return model if kind_of(config, model) == kind_of(config) else None
 
 
 def _rebuild_resumed_agent(
@@ -548,20 +578,17 @@ def _rebuild_resumed_agent(
         io_kwargs["input_module"] = inp
         io_kwargs["output_module"] = out
 
-    saved_model = None
-    if not llm:
-        try:
-            saved_model = store.state.get(
-                f"{meta.get('agents', ['agent'])[0]}:llm_profile"
-            )
-        except (KeyError, Exception):
-            pass
+    saved_name = meta.get("agents", ["agent"])[0]
+
+    def model_for(config: AgentConfig) -> str | None:
+        own = model_to_build(store, saved_name, config)
+        return own or _started_with(store, saved_name, config)
 
     agent = _rebuild_agent(
         config_path=config_path,
         config_snapshot=config_snapshot,
         llm=llm,
-        saved_model=saved_model,
+        model_for=model_for,
         io_kwargs=io_kwargs,
         pwd=pwd,
     )

@@ -242,8 +242,7 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
             self._replace_client()
 
     async def close(self) -> None:
-        if not self._borrowed_client:
-            await self._client_slot.close()
+        await self._close_clients()
 
     def with_model(self, name: str) -> "AnthropicProvider":
         """Return a sibling provider using the same SDK client."""
@@ -285,6 +284,7 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
             clone._credential_provider = credential_provider
             if hasattr(self, "_credential_env"):
                 clone._credential_env = self._credential_env
+        clone.keys = self.keys
         clone.told_window = self.told_window
         if hasattr(self, "_profile_max_context"):
             clone._profile_max_context = self._profile_max_context
@@ -292,6 +292,8 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
 
     def reload_credentials(self) -> bool:
         """Rotate credentials while preserving the endpoint's original auth shape."""
+        if self.keys is not None:
+            return self._take_first_key()
         lookup_key = getattr(self, "_credential_provider", "") or self.provider_name
         if not lookup_key:
             return False
@@ -414,7 +416,7 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
         first, came = FirstWords(stream), False
 
         async with closed_after(stream):
-            async for event in stream:
+            async for event in first.events(self.base_url, self._api_key):
                 came = True
                 event_type = getattr(event, "type", "")
                 if event_type == "message_start":

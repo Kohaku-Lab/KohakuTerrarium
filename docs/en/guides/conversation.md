@@ -152,6 +152,14 @@ One thing beside the chat at a time. Drag its edge to change the width.
 **A file** opens from its name in the chat: code with line numbers, Markdown, a page, pictures, PDF, video and sound. Mark lines there and
 [ask about them](workspace.md#ask-about-lines). **Open in Workspace** takes it into the editor.
 
+### Let the creature show it
+
+Say what you want to see: *put the graph beside this*, *show only errors here*, *open the status page*. The creature opens it in the
+window you write in, at once. A line says what changed, with **Undo**; it goes by itself as soon as you go on. Other windows stay as they are.
+
+It can open the pages of the session, what stands beside the chat, the windows of the dock, and the [record](inspector.md) of the session with
+its errors. On a phone it opens what a phone has. To switch it off: [`ui.view`](../reference/builtin-plugins.md#uiview).
+
 ## When it stops
 
 The last line of the chat says why, with a button for what helps:

@@ -83,6 +83,15 @@ def interpolate_env_vars(
     return value
 
 
+def is_only_default(value: Any, find: Callable[[str], str | None]) -> bool:
+    """Whether ``value`` is a text whose variables nobody set, so that only the
+    defaults written with them speak. ``find`` gives the value of a name."""
+    if not isinstance(value, str):
+        return False
+    names = [match.group(1) for match in ENV_VAR_PATTERN.finditer(value)]
+    return bool(names) and all(find(name) is None for name in names)
+
+
 def unset_env_vars(value: Any) -> list[str]:
     """Return the names ``value`` references as ``${VAR}`` that are not set."""
     return [name for name in named_env_vars(value) if name not in os.environ]

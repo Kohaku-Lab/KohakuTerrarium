@@ -16,6 +16,7 @@ from kohakuterrarium.api.at_work import sessions_at_work
 from kohakuterrarium.api.restore.boot import restore_on_boot
 from kohakuterrarium.api.deps import _session_dir, stop_shared
 from kohakuterrarium.packages.libraries.state import is_wanting
+from kohakuterrarium.packages.locations import differs_from_build
 from kohakuterrarium.hosting.loop_watchdog import LoopWatchdog
 from kohakuterrarium.hosting.process_metrics import get_aggregator
 from kohakuterrarium.launcher.paths import package_releases_dir
@@ -40,6 +41,7 @@ go_on_with_installs = deferred("kohakuterrarium.studio.setup.installs:go_on")
 close_installs = deferred("kohakuterrarium.studio.setup.installs:close")
 end_attempts = deferred("kohakuterrarium.studio.setup.connect.kept:close")
 bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")
+renew_bundled = deferred("kohakuterrarium.packages.bundled:renew_bundled")
 release_started = deferred("kohakuterrarium.launcher.keeping:release_started")
 is_launcher_install = deferred("kohakuterrarium.launcher.migration:is_launcher_install")
 follow_this_kt = deferred("kohakuterrarium.hosting.installs.follow:follow_this_kt")
@@ -118,6 +120,9 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     words = SaidReader(lambda: _is_busy(app))
     words.start()
     parts.stops_with("words of the sessions", words.stop)
+    # Before a session that comes back uses them.
+    if await asyncio.to_thread(differs_from_build):
+        await asyncio.to_thread(renew_bundled)
     if is_wanting():
         # creatures that start meanwhile wait for it
         libraries = asyncio.create_task(asyncio.to_thread(bring_back))

@@ -270,10 +270,12 @@ ENTRIES = (
     setting(
         "providers",
         "keys",
-        "API keys of the companies KT knows, each by its name on that page.",
+        "API keys of the companies KT knows, each by its name on that page. A provider "
+        "can have several, used in their order: one that is spent, limited or refused is "
+        "passed over.",
         _keys,
         "models-and-keys",
-        words=("api key", "openai", "anthropic", "gemini"),
+        words=("api key", "openai", "anthropic", "gemini", "several keys", "quota"),
         by_user=ACCESS,
     ),
     setting(

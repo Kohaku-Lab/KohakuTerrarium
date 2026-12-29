@@ -5,6 +5,7 @@ Define the provider protocol, shared response types, and base implementation.
 import asyncio
 import copy
 import json
+import time
 from dataclasses import dataclass, field
 from typing import Any, AsyncIterator, Callable, Protocol, runtime_checkable
 
@@ -22,10 +23,12 @@ from kohakuterrarium.llm.recovery.context_repair import (
     ContextRepair,
 )
 from kohakuterrarium.llm.recovery.errors import (
+    LONGEST_RETRY_S,
     ErrorClass,
     RetryPolicy,
     complaint_of,
     drop_last_tool_round,
+    hide_secret,
     own_words,
     told_room,
 )
@@ -44,7 +47,9 @@ from kohakuterrarium.llm.recovery.request_budget import (
 from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.llm.scripted_model import refuse_real_provider
 from kohakuterrarium.llm.served import Served, ask_server
+from kohakuterrarium.llm.stream.calls import has_begun_calls
 from kohakuterrarium.llm.stream.closing import closed_after
+from kohakuterrarium.llm.stream.signs import tell_again
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -203,6 +208,7 @@ class OverflowRecoveryState:
     drop_attempted: bool = False
     content_stage: int = 0
     shrinks: int = 0
+    key_waits: int = 0
     refused_bytes: int | None = None
 
 
@@ -217,6 +223,8 @@ _FORK_FRESH_STATE: dict[str, Callable[[], Any]] = {
     "_emergency_drop_callbacks": list,
     "_context_repair_callbacks": list,
     "_last_request_measure": lambda: None,
+    "_key_callbacks": list,
+    "_tried_keys": set,
 }
 
 
@@ -266,6 +274,13 @@ class BaseLLMProvider:
     # Supported native tools auto-register unless the creature explicitly disables them.
     provider_native_tools: frozenset[str] = frozenset()
 
+    # The ``ProviderKeys`` it takes its key from; None for a key that was given to it.
+    # Forks and siblings share them.
+    keys: Any = None
+    _api_key: str | None = None
+    # The key of the request under way, also when the user chose another meanwhile.
+    _asked_key: str | None = None
+
     def __init__(self, config: LLMConfig | None = None):
         refuse_real_provider(self)
         self.config = config or LLMConfig(model="")
@@ -274,6 +289,9 @@ class BaseLLMProvider:
             []
         )
         self._context_repair_callbacks: list[Callable[[ContextRepair], None]] = []
+        self._key_callbacks: list[Callable[[dict[str, Any]], None]] = []
+        # The ids of the keys that refused the request under way.
+        self._tried_keys: set[str] = set()
         # Host compaction gets one chance to shrink context before destructive recovery.
         self._overflow_rescue: Callable[[], Any] | None = None
         self._request_ceiling = RequestCeiling()
@@ -427,10 +445,12 @@ class BaseLLMProvider:
     ) -> list[dict[str, Any]] | None:
         """Return a reduced request for an overflow, oversize or content rejection.
 
+        A refusal of the key gives the same request once another key was taken.
         ``None`` means no stage is left and the error should be raised. The note
         written into the reduced request reports the provider's own refusal text,
         including a non-JSON response body.
         """
+        hide_secret(exc, self._asked_key or self._api_key or "")
         if (
             any(message.get(ADDED_TOOLS_KEY) for message in current)
             and self.takes_added_tools()
@@ -457,6 +477,8 @@ class BaseLLMProvider:
             return await self._recover_from_oversize(current, state, own_words(exc))
         if cls is ErrorClass.CONTENT:
             return self._recover_from_content_error(current, state, own_words(exc))
+        if await self.take_next_key(exc) or await self._key_has_rested(exc, state):
+            return list(current)
         return None
 
     def request_ceiling(self) -> RequestCeiling:
@@ -608,7 +630,81 @@ class BaseLLMProvider:
 
     def reload_credentials(self) -> bool:
         """Rebuild provider credentials when supported, reporting whether they changed."""
-        return False
+        return self._take_first_key() if self.keys is not None else False
+
+    def _take_first_key(self) -> bool:
+        """Use the key that comes first now (requires blocking); whether it is another."""
+        key = self.keys.first()
+        if key is None or key.secret == self._api_key:
+            return False
+        self._use_key(key.secret)
+        return True
+
+    def _use_key(self, secret: str) -> None:
+        """Send the next requests with ``secret``."""
+        self._api_key = secret
+
+    async def _key_ready(self) -> None:
+        """Before a request: take the key that comes first, where there are several."""
+        if self.keys is not None and not self._tried_keys and self.keys.matters:
+            key = await asyncio.to_thread(self.keys.first)
+            if key is not None and key.secret != self._api_key:
+                self._use_key(key.secret)
+        self._asked_key = self._api_key
+
+    async def take_next_key(self, exc: BaseException) -> bool:
+        """Take the next key after a refusal that is about the key; whether there is one
+        to ask at once."""
+        secret, tried = self._asked_key or self._api_key, self._tried_keys
+        if self.keys is None or not secret:
+            return False
+        key = await asyncio.to_thread(self.keys.refused, secret, exc, tried)
+        if key is None:
+            return False
+        if key.secret != self._api_key:
+            self._use_key(key.secret)
+        self._asked_key = key.secret
+        return True
+
+    async def _key_has_rested(
+        self, exc: BaseException, state: OverflowRecoveryState
+    ) -> bool:
+        """Once all keys were asked, wait for the one that rests the shortest time.
+
+        Not for longer, and not more often, than a request waits for a single key.
+        """
+        policy = getattr(self, "_retry_policy", None)
+        if not self._tried_keys or policy is None or not self.keys.matters:
+            return False
+        back = await asyncio.to_thread(self.keys.returns_at, exc)
+        wait_s = back - time.time() if back is not None else LONGEST_RETRY_S + 1
+        if state.key_waits >= policy.max_retries or wait_s > LONGEST_RETRY_S:
+            return False
+        state.key_waits += 1
+        tell_again(state.key_waits, policy.max_retries)
+        await asyncio.sleep(max(0.0, wait_s))
+        self._tried_keys = set()
+        await self._key_ready()
+        return True
+
+    def on_key_change(self, callback: Callable[[dict[str, Any]], None]) -> None:
+        """Register a callback that hears which key is used in place of which."""
+        self.__dict__.setdefault("_key_callbacks", []).append(callback)
+
+    async def _key_works(self, since: float, *, done: bool = False) -> None:
+        """The answer to the request of ``since`` begins, or is ``done``: tell once with
+        which key, when it is not the usual one."""
+        secret = self._asked_key or self._api_key
+        if self.keys is None or not secret:
+            return
+        if done:
+            await asyncio.to_thread(self.keys.answered, secret, since)
+            return
+        if not self._key_callbacks or not self.keys.matters:
+            return
+        if news := await asyncio.to_thread(self.keys.news, secret):
+            for callback in list(self._key_callbacks):
+                callback(news)
 
     def translate_provider_native_tool(self, tool: Any) -> dict | None:
         """Return a provider-native wire schema, or ``None`` if unsupported."""
@@ -669,7 +765,8 @@ class BaseLLMProvider:
         """Normalize messages and delegate streaming or completion to the provider."""
         self._last_tool_calls = []
         self._last_usage = {}
-        answered = False
+        self._tried_keys = set()
+        answered, came, since = False, False, time.time()
         try:
             asked = self._chat_chunks(
                 self._normalize_messages(messages),
@@ -680,8 +777,14 @@ class BaseLLMProvider:
             )
             async with closed_after(asked):
                 async for chunk in asked:
+                    if not came:
+                        came = True
+                        await self._key_works(since)
                     yield chunk
             answered = True
+            if not came:
+                await self._key_works(since)
+            await self._key_works(since, done=True)
         finally:
             if not answered:
                 self._begin_usage()
@@ -698,6 +801,7 @@ class BaseLLMProvider:
         if not stream:
             yield (await self._complete(normalized, kwargs)).content
             return
+        came = False
         while True:
             sent, offered = self._place_added_tools(normalized, tools)
             provider_stream = self._stream_chat(
@@ -708,10 +812,17 @@ class BaseLLMProvider:
             )
             try:
                 async for chunk in provider_stream:
+                    came = True
                     yield chunk
                 return
             except AddedToolsRefused:
                 continue
+            except Exception as exc:
+                hide_secret(exc, self._asked_key or self._api_key or "")
+                if came or has_begun_calls():
+                    raise
+                if not await self.take_next_key(exc):
+                    raise
             finally:
                 close = getattr(provider_stream, "aclose", None)
                 if close is not None:
@@ -724,13 +835,16 @@ class BaseLLMProvider:
     ) -> ChatResponse:
         """Default complete implementation."""
         self._last_usage = {}
-        answered = False
+        self._tried_keys = set()
+        answered, since = False, time.time()
         try:
             answer = await self._complete(self._normalize_messages(messages), kwargs)
             answered = True
         finally:
             if not answered:
                 self._begin_usage()
+        await self._key_works(since)
+        await self._key_works(since, done=True)
         return answer
 
     async def _complete(
@@ -744,6 +858,10 @@ class BaseLLMProvider:
                 return await self._complete_chat(sent, **{**kwargs, **tools})
             except AddedToolsRefused:
                 continue
+            except Exception as exc:
+                hide_secret(exc, self._asked_key or self._api_key or "")
+                if not await self.take_next_key(exc):
+                    raise
 
     async def _stream_chat(
         self,

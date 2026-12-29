@@ -35,7 +35,8 @@ package, with the family prefix dropped from file names.
 | `media/`                 | `preparation` (cached image compression), `reference` (local image references), `artifacts` (session/Studio artifact resolution) |
 | `tools/`                 | `build` (`build_tool_schemas`), `schemas` (builtin tool parameter schemas)                                                |
 | `presets/`               | `shipped/` (the models KT ships, pure data), `catalog` (with those of packages), `names` (what a saved name means now), `prices` (what tokens of a model cost, from the makers' price pages), `aliases`, `groups`, `packages`, `store`                                         |
-| `profiles/`              | `resolve` (profile resolution + management), `types` (`LLMBackend`/`LLMPreset`/`LLMProfile`), `variations`, `efforts` (thinking levels and the nearest one), `backends`, `backend_registry`, `api_keys`, `outage` (the setting per provider for a silent service), `service_name` (what every sentence calls the service of a model) |
+| `profiles/`              | `resolve` (profile resolution + management), `types` (`LLMBackend`/`LLMPreset`/`LLMProfile`), `variations`, `efforts` (thinking levels and the nearest one), `backends`, `backend_registry`, `api_keys` (the one way to ask for a key, and the reading of a list of them), `secret_store` (where they lie: the key file or the keychain, and the names and order of several), `outage` (the setting per provider for a silent service), `service_name` (what every sentence calls the service of a model) |
+| `keys/`                  | Several keys of one provider: `editing` (add, name, order, remove), `choosing` (which key is asked, and which after a refusal), `states` (which rest, are spent or wrong, for every process of the computer), `using` (`ProviderKeys` of a model and its forks, `ask_with_keys` for tools) |
 
 ## Codex image limits
 
@@ -64,6 +65,18 @@ fork, so a sub-agent never breaks the parent's continuation, never forces it
 onto HTTP while busy, and never reports recovery to the parent's conversation.
 Closing a fork closes its WebSocket session only; the borrowed client stays
 with the origin.
+
+## Several keys
+
+A provider made from a profile has `keys`, a `ProviderKeys` that its forks and siblings share.
+Before each request `_key_ready` takes the key that comes first now. `keys.using.key_fault` says what a
+refusal means for the key: limited, spent or wrong. Then the same request is asked with the next one:
+
+- before any output in `_recover_context`, or in `_chat_chunks` and `_complete` for a provider without it;
+- after an answer that broke off, where the turn goes on, in `Tries.again` of `core/recovery/outage.py`.
+
+When every key rests, a request waits as long as it would for a single key, and then the wait for a
+silent service begins, until the first key is back. `hide_secret` takes the key out of what a service says.
 
 ## Request size and frame ceiling
 

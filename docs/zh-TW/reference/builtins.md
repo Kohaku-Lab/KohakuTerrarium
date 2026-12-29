@@ -154,7 +154,7 @@ tags:
 
 - 參數：`action`（make、edit、read）；`kind`、`title`、`content` 或 `path`；`pearl`、`version`、`edits`；網頁另有 `data`、`surface`、`wait_for`、`timeout_s`。
 
-**`adjust_view`**：列出使用者視窗裡的檢視，或提議改其中一個，由使用者按一下套用。屬於外掛 [`ui.view`](builtin-plugins.md#uiview)，預設關著。
+**`adjust_view`**：在使用者正在用的視窗裡打開他想看的東西：分頁、聊天旁邊的關係圖、只看錯誤。參數：`change`、`to`、`window`。屬於外掛 [`ui.view`](builtin-plugins.md#uiview)。
 
 - 參數：`view`、`action`、`args`、`revision`；沒寫 `view` 就列出全部。
 
@@ -336,6 +336,7 @@ Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你�
 | `/status` | `/info` | 模型、訊息數、工具、作業、壓縮狀態。 |
 | `/model [name]` | `/llm` | 顯示目前的模型或切換。可以寫 `provider/name[@variations]`。 |
 | `/model pictures [name \| default]` | | 顯示或更換畫圖用的模型；`last 0-16`、`last creature`、`last default` 決定最近的圖片一起送幾張。 |
+| `/model key [name \| default]` | | 列出這個模型的供應商有哪些金鑰，或選這段對話優先使用的那把；`default` 照設定裡的順序。 |
 | `/settings` | `/config` | 打開設定：金鑰、供應商、模型、MCP 伺服器。 |
 | `/clear` | | 清除對話。對話的記錄仍保留歷史。 |
 | `/compact` | | 立刻壓縮 context。 |
@@ -518,8 +519,8 @@ KT 認得名字的服務如下。每一個怎麼接、訂閱怎麼用，看[模�
 
 | 預設（短名） | context | 思考（**起始**） | 其他 group |
 |---|---|---|---|
-| `glm-5.4` (`glm-code`, `glm-coding`) | 262k | - | - |
-| `glm-5.3-flash` | 262k | - | - |
+| `glm-5.4` (`glm-code`, `glm-coding`) | 262k | `low`, `high`, **`max`** | - |
+| `glm-5.3-flash` | 262k | `low`, `high`, **`max`** | - |
 
 視窗是 1M；預設使用 262k，`context=1m` 用滿它。
 

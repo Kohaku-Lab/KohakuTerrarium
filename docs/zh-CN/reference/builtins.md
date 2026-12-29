@@ -153,7 +153,7 @@ tags:
 
 - 参数：`action`（make、edit、read）；`kind`、`title`、`content` 或 `path`；`pearl`、`version`、`edits`；网页还有 `data`、`surface`、`wait_for`、`timeout_s`。
 
-**`adjust_view`**：列出用户窗口里的视图，或提议改动其中一个，用户点一下才应用。属于插件 [`ui.view`](builtin-plugins.md#uiview)，默认关闭。
+**`adjust_view`**：在用户正在用的窗口里打开他想看的东西：标签页、聊天旁边的关系图、只看错误。参数：`change`、`to`、`window`。属于插件 [`ui.view`](builtin-plugins.md#uiview)。
 
 - 参数：`view`、`action`、`args`、`revision`；不给 `view` 就列出全部。
 
@@ -335,6 +335,7 @@ tags:
 | `/status` | `/info` | 模型、消息数、工具、任务、压缩状态。 |
 | `/model [name]` | `/llm` | 查看当前模型，或切换模型。可以写 `provider/name[@variations]`。 |
 | `/model pictures [name \| default]` | | 查看或切换画图用的模型；`last 0-16`、`last creature` 或 `last default` 设置把最近几张图一起带上。 |
+| `/model key [name \| default]` | | 列出这个模型的供应商有哪些密钥，或选这段对话优先使用的那个；`default` 按设置中的顺序。 |
 | `/settings` | `/config` | 打开设置：密钥、供应商、模型、MCP 服务器。 |
 | `/clear` | | 清空上下文。历史仍留在对话记录里。 |
 | `/compact` | | 马上压缩上下文。 |
@@ -519,8 +520,8 @@ KT 认得名字的模型服务。每个怎么连接，以及各种订阅，见[�
 
 | 预设（短名） | 上下文 | 思考（**起始**） | 其他分组 |
 |---|---|---|---|
-| `glm-5.4` (`glm-code`, `glm-coding`) | 262k | - | - |
-| `glm-5.3-flash` | 262k | - | - |
+| `glm-5.4` (`glm-code`, `glm-coding`) | 262k | `low`, `high`, **`max`** | - |
+| `glm-5.3-flash` | 262k | `low`, `high`, **`max`** | - |
 
 窗口是 1M；预设按 262k 用，`context=1m` 用满。
 

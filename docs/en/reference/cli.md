@@ -73,7 +73,7 @@ Flags:
 | `--log-stderr` | `auto\|on\|off` | `auto` | Show the log in the terminal (stderr) too; it always goes to its file in `~/.kohakuterrarium/logs/`. `auto` = when `--log-level` is given and `--mode` is not `cli`, `tui` or `ktui`; without `--log-level` only errors, and for a task or typed or piped lines not those either, since the run prints them itself. `on` = always; `off` = never. A service that wants the whole log on stderr starts with `--log-stderr on`. |
 | `--session` | path | auto | Session file to write; a relative path starts at the current folder. Without a path, a new file in the session folder. |
 | `--no-session` | flag | (none) | Disable session persistence entirely. |
-| `--llm` | str | (none) | Override LLM profile, for every creature of a recipe (e.g. `codex/gpt-6.2-sol`, `anthropic/claude-opus-5.6`). Accepts a variation selector; see [configuration reference](configuration.md#variation-selector). |
+| `--llm` | str | (none) | Override LLM profile, for every creature of a recipe (e.g. `codex/gpt-6.2-sol`, `anthropic/claude-opus-5.6`). Accepts a variation selector; see [configuration reference](configuration.md#variation-selector). It is also the way to set anything else of the model for one run, such as [the longest answer](configuration.md#the-output-limit-of-a-codex-backend). |
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | the configured I/O | `cli`: rich CLI in the scrollback. `tui`: full-screen TUI, with a tab per creature and per channel of a recipe. `ktui`: the front end of `kt ui`. `plain`: typed lines in and text out, whatever input and output the config names, and a question before a tool call, or one that a teammate asks, is answered by the next line; of a recipe, the root (or first creature) talks. Without the flag, or with `none`, no interface is mounted: the creature's own configured input and output drive the run, as bots and listeners need. The creatures of a recipe use their configured input too, unless it reads the terminal. Without the flag, in a terminal, and when no member has a trigger, a startup prompt or such an input, the root (or first creature) takes typed lines, unless its own `input` is not a terminal one; a mode shows the whole team. `none` never reads the terminal. In a terminal, `/exit` or the end of input ends the run; without one, see below. |
 | `--add` | path or package ref | (none) | Add one more creature to the same graph, privileged like any creature the user adds. Repeatable. |
 | `--at` | place | (none) | Let the creature work [on a server or in a container](../guides/work-elsewhere.md): `user@host:/folder`, a name of your SSH config, `container:NAME:/folder`, or a place you saved. In a recipe it holds for each member that names none itself. |
@@ -132,7 +132,9 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   nobody connected and written nothing, stderr names it and the run ends with `0`, and
   the server with it.
   With `--task-background-wait inf` it is waited for too, until you stop it. Another
-  command that never ends, such as one that watches files, is always waited for.
+  command that never ends, such as one that watches files, is always waited for, and so
+  is one in which something else runs beside the server, such as a test with a server of
+  its own.
 - A `--task` that begins with `/` is a command or skill, as in a chat:
   `--task "/release 1.2"`. What a command says goes to stdout. In Git Bash, set
   `MSYS_NO_PATHCONV=1`, or it turns `/release` into a path. The text of `--task-file` is
@@ -652,7 +654,9 @@ Manage stored API keys.
 #### `kt config key list`
 
 Columns: provider, api_key_env, source (`stored`/`env`/`missing`),
-masked value.
+masked value, and whether the key rests, has nothing left or is not accepted. A provider
+with [several keys](../guides/models-and-keys.md#several-keys-for-one-provider) has a line for each, by
+its name and in the order of use.
 
 #### `kt config key set`
 
@@ -662,15 +666,30 @@ its next turn. `<provider>` may also be a name such as `session-key:…` that a
 line in the chat gives for a [key a session lacks](../guides/sessions.md#keys-and-passwords-in-a-session).
 
 ```
-kt config key set <provider> [value]
+kt config key set <provider> [value] [--name NAME]
 ```
+
+Without `--name` it is the first key, in place of the one before. With `--name` it changes the key of
+that name, or adds one behind the others.
 
 #### `kt config key delete`
 
 Clear the stored key (the provider entry itself stays intact).
 
 ```
-kt config key delete <provider>
+kt config key delete <provider> [--name NAME]
+```
+
+With several keys, `--name` says which one; without it, `kt` lists their names and deletes nothing.
+
+#### `kt config key first`, `kt config key rotate`
+
+`first` uses one of several keys before the others. `rotate off` has KT stay with the first key
+when it is refused; `on` is the default.
+
+```
+kt config key first <provider> <name>
+kt config key rotate <provider> {on | off}
 ```
 
 ### `kt config login`
