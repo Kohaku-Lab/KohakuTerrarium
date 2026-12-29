@@ -63,6 +63,26 @@ final class Addresses {
         return paired.equals(address) || known.containsKey(address);
     }
 
+    /** Whether ``address`` leads to the computer, or did and has to prove itself since. */
+    synchronized boolean concerns(String address) {
+        return leadsTo(address) || proving.contains(address);
+    }
+
+    /**
+     * The computer of ``all``, their names with what is kept of each, that ``address``
+     * belongs to; where it has to prove itself for one of them, that one.  Empty for none.
+     */
+    static String ownerOf(String address, Map<String, String> all) {
+        String owner = "";
+        for (Map.Entry<String, String> one : all.entrySet()) {
+            Addresses known = new Addresses(one.getKey(), one.getValue());
+            if (!known.concerns(address)) continue;
+            owner = one.getKey();
+            if (!known.mayShow(address)) break;
+        }
+        return owner;
+    }
+
     /** ``address`` is on the page now. */
     synchronized void use(String address) {
         if (!leadsTo(address)) return;

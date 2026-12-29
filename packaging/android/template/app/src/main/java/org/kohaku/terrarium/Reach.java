@@ -61,6 +61,17 @@ final class Reach {
         if (!all.kept().equals(before)) kept(context).edit().putString(computer, all.kept()).apply();
     }
 
+    /** The computer that ``address`` is known to lead to; empty for every other address. */
+    static synchronized String ownerOf(Context context, String address) {
+        if (address.isEmpty()) return "";
+        Map<String, String> all = new LinkedHashMap<>();
+        // The one used last may have nothing kept yet.
+        String last = new Places(context).computer();
+        if (!last.isEmpty()) all.put(last, "");
+        kept(context).getAll().forEach((name, text) -> all.put(name, String.valueOf(text)));
+        return Addresses.ownerOf(address, all);
+    }
+
     static synchronized void forget(Context context, String computer) {
         kept(context).edit().remove(computer).apply();
     }

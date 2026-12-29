@@ -31,6 +31,8 @@ public class Asked {
                 case "met": said = "" + known.trusts(
                     one.get(0), Proof.Result.valueOf(one.get(1))); break;
                 case "out": known.refuses(one.get(0)); break;
+                case "whose": said = Addresses.ownerOf(one.get(0), Map.of(
+                    "http://home", kept, "https://second", "stays http://desk")); break;
                 case "open": said = String.join(" ", known.missing(one)); break;
                 default: said = String.join(" ", known.inOrder());
             }
@@ -77,11 +79,15 @@ def test_the_addresses_of_a_computer_from_one_day_to_the_next(built):
         ("met http://home SILENT", "false"),
         ("open http://home", ""),
         ("met http://home WRONG", "false"),
+        ("whose http://home", "http://home"),
+        ("whose http://desk", "https://second"),
+        ("whose http://unknown", ""),
         ("open http://home", "http://home"),
         ("in http://home", ""),
         ("open http://home", ""),
         ("out http://home", ""),
         ("order", "https://own"),
+        ("whose http://home", "http://home"),
         ("open http://home", "http://home"),
         ("out https://own", ""),
         ("order", "http://home"),
