@@ -51,5 +51,7 @@ chat/
   `studio/gems/places/deeds.py` checks what is asked for against it.
 - A reaction without a message named goes to the last one the creature has read, which
   need not be the last that arrived.
+- Who writes in a place and is not heard there is shown where the place is set
+  (`Wire.passers_by`), as long as KT runs; those who spoke to the bot are kept the longest.
 - A reaction to a message of the bot waits in its place for the next message.
 - The token is in the key store under `Link.token_name`, and nowhere else.

@@ -8,6 +8,8 @@ from typing import Any
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.rhythm.plan import FIRST, LOOK, MORNING, WEEK
 from kohakuterrarium.studio.gems.rhythm.times import local, say_rule, say_time, zone_of
+from kohakuterrarium.studio.gems.talk.reasons import UNANSWERED
+from kohakuterrarium.studio.gems.talk.ways import ANSWERS
 from kohakuterrarium.studio.manage.look import cut
 from kohakuterrarium.studio.manage.record.entries import work_lines
 from kohakuterrarium.studio.manage.record.work import WorkItem
@@ -68,6 +70,11 @@ _HAPPENED = {
     "cut_off": "{creature} was at work when KT ended on its machine and is back without "
     "going on; a message has it go on",
     "message": "{creature} writes to you",
+    "overheard": "{creature} wrote there",
+    "spoken_to": "{creature} wrote there; " + ANSWERS,
+    UNANSWERED: "{creature} spoke to you there and has seen no answer: what you wrote is "
+    'only in this conversation. Send them theirs with kt_send(to="{place}", text="..."). '
+    "If you meant to stay silent, leave it so",
     "manager": "{creature}, who looks after this KT as you do, writes to you. If it asks "
     "for something, answer with kt_send to {creature}; else it expects nothing",
 }
@@ -169,6 +176,8 @@ def shorter(text: str) -> str:
 def _news_line(entry: dict[str, Any]) -> str:
     kind = "hands_in" if entry.get("for_user") else entry["kind"]
     kind = "manager" if entry.get("manager") else kind
+    if kind == "message" and entry.get("place"):
+        kind = "spoken_to" if entry.get("asked_by") else "overheard"
     what = _HAPPENED[kind].format_map({"question": "", **entry})
     where = (
         f'{entry["session"]} "{cut(entry["title"], 60)}": ' if entry["title"] else ""

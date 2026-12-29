@@ -891,8 +891,10 @@ class TestGemsIntegration:
         await until(lambda: line("dm", "Ruby: The build is green."))
         assert not line("dm", "Ruby: Told.")
 
-        # A group: its words come with names, the private talk is not shown there.
+        # A group: its words come with names, the private talk is not shown there. It
+        # answers as in a talk with its user, is told that nobody saw it, and sends it.
         minds.gem = [
+            "At nine, as you told me.",
             call("kt_send", to="#work", text="Tomorrow at nine."),
             "I answered there.",
         ]
@@ -901,13 +903,16 @@ class TestGemsIntegration:
         await quiet()
         await until(lambda: line("#work", "Ruby: Tomorrow at nine."))
         await life.settled()
-        words, sent = minds.read[read:]
+        words, told, sent = minds.read[read:]
+        assert "when is it?" in told and not line("#work", "Ruby: At nine")
         assert "ann (to you): when is it?" in words and "when is it?" not in sent
         assert '[#work: in Fake, Office, you are "Ruby" there: +react' in words
         assert "nothing of this conversation" in words
         assert "Fake" not in minds.prompts[-1] and "#work" not in minds.prompts[-1]
         assert len(chat.messages["dm"]) == before
-        assert not any("status?" in text for text in chat.texts("#work"))
+        assert not any(
+            word in text for text in chat.texts("#work") for word in ("status?", "told")
+        )
 
         # The app takes nothing there for now: KT keeps it, and the creature knows.
         chat.troubles = [NotNow("Only after somebody wrote there.")] * 9
@@ -1085,8 +1090,11 @@ class TestGemsIntegration:
             chat.write("#work", "ann", "", at=clock.now(), to_bot=True, files=files)
             await until(lambda: door.record.heard)
             await life.pass_time(10)
-            await until(lambda: "voice.wav" in minds.read[-1])
-            assert "written down by KT:] water the fern" in minds.read[-1]
+            in_group = await until(
+                lambda: [one for one in minds.read if "ann (to you): [file" in one]
+            )
+            assert "written down by KT:] water the fern" in in_group[0]
+            await life.settled()
             change_model("")
 
     async def _stickers(self, life: Life, minds: Minds, chat: FakeChat) -> None:

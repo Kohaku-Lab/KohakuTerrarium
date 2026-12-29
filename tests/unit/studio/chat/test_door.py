@@ -9,6 +9,7 @@ from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
 from kohakuterrarium.modules.chat_app.base import ChatRefused
 from kohakuterrarium.studio.chat import connections
+from kohakuterrarium.studio.chat.wire import PASSERS_BY
 from kohakuterrarium.testing.chat_app import FakeChatApp
 
 from tests.helpers.managers.fake_chat import until
@@ -58,9 +59,14 @@ async def test_somebody_who_is_not_heard_can_be_added(house, chat):
         return [p["passers_by"] for p in house.door.show()[0]["places"]]
 
     await until(lambda: passers_by() == [{"eve": "eve"}])
+    for number in range(PASSERS_BY):
+        house.write("#work", f"p{number}", "lunch?")
+    await until(lambda: f"p{number}" in passers_by()[0])
+    assert "eve" in passers_by()[0], "who spoke to it is not lost among the others"
+    assert len(passers_by()[0]) == PASSERS_BY
     (work,) = house.door.record.places
     house.door.change_place(work.key, {"people": {"ann": "ann", "eve": "Eve"}})
-    assert passers_by() == [{}]
+    assert "eve" not in passers_by()[0]
 
 
 async def test_changes_are_taken_whole_or_not_at_all(house, chat):

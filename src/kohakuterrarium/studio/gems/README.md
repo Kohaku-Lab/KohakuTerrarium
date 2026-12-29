@@ -13,7 +13,7 @@ gems/
 ├── host/        host (all Gems of one engine), gem (one life: the loop and its wakes),
 │                session, turn, desk (its tools' other side)
 ├── places/      the chat apps a Gems is reached through: reads its session for the door
-│                of studio/chat, hears for it
+│                of studio/chat, hears for it; asked.py knows who waits in a group
 ├── creature/    the default creature of a Gems and of the sessions it starts
 ├── uses.py      what a Gems used, and what a month of each rhythm uses with a model
 └── view.py      what HTTP clients are shown
@@ -47,6 +47,10 @@ gems/
 - Two managers write to each other by letters (`studio/manage/letters.py:write`), never into
   the session of the other one: a letter waits for the end of a rest or of a wake, and `LivingGem` holds
   each further one of an exchange back twice as long (`GemState.letters_from`, `letters_to`).
+- What a Gems writes in its conversation is never sent to a group. A letter from there says
+  beside the message how an answer gets there (`talk/ways.py:ANSWERS`). When a turn has read
+  it, somebody spoke to the Gems in it, and nothing went to that place since, one more wake
+  says so, once for a letter (`GemState.asked`); a turn the user stopped has none.
 - `host/traces.py` tells whether the commands of a wake left a commit, a branch or a changed
   file; without that, and without a deed, the diary calls the wake `nothing`. A new note or
   time of an entry of the list is no deed; the look back at the week is never `nothing`.

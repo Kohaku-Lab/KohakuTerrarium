@@ -19,12 +19,14 @@ from kohakuterrarium.studio.chat.conversation import (
 )
 from kohakuterrarium.studio.chat.door import ChatDoor, Held
 from kohakuterrarium.studio.chat.record import MINE, Heard, Link, Place
+from kohakuterrarium.studio.gems.places.asked import answered, take_unanswered
 from kohakuterrarium.studio.gems.places.deeds import carry_out
 from kohakuterrarium.studio.gems.places.pictures import symbol_parts
 from kohakuterrarium.studio.gems.rhythm.times import local, zone_of
 from kohakuterrarium.studio.gems.talk.ways import way_name, way_of, ways_page
 from kohakuterrarium.studio.manage.caller import Outcome, Post, Reach
 from kohakuterrarium.studio.manage.letters import LETTER_CHARS
+from kohakuterrarium.studio.manage.look import cut
 from kohakuterrarium.studio.persistence.resume.folders import require_here
 from kohakuterrarium.studio.voice.files import words_of_file
 from kohakuterrarium.terrarium.session.event_copy import comparable_event
@@ -39,6 +41,8 @@ logger = get_logger(__name__)
 LATE_S = 300
 LOOK_AGAIN_S = 3600
 AGAIN = "!again"
+# So much of what somebody said to it is told again when it did not answer.
+ASKED_CHARS = 200
 # How often a place gets more of an answer that is being written.
 WRITES_EVERY_S = 0.6
 # Events after which the conversation is read on.
@@ -413,13 +417,10 @@ class GemPlaces:
 
     def _letter(self, place: Place, heard: Heard) -> None:
         place.has_read(heard.messages[-1]["id"])
-        lines = [*self._came_late(place)] + [
-            f"{message['author']}{' (to you)' if message['to_bot'] else ''}: "
-            f"{self._words(message)}"
-            for message in heard.messages
-        ]
+        lines = [*self._came_late(place), *map(self._line, heard.messages)]
         symbols = [one for message in heard.messages for one in _symbols(message)]
         names = dict.fromkeys(message["author"] for message in heard.messages)
+        asked = [message for message in heard.messages if message["to_bot"]]
         link = self.door.record.link(place.link)
         self._gem.hear(
             {
@@ -431,9 +432,25 @@ class GemPlaces:
                 "path": "",
                 "creature": ", ".join(names),
                 "text": "\n".join(lines)[-LETTER_CHARS:],
+                "asked_by": list(dict.fromkeys(one["author"] for one in asked)),
+                "asked": "\n".join(cut(self._line(one), ASKED_CHARS) for one in asked),
                 **({"symbols": symbols} if symbols else {}),
             }
         )
+
+    def _line(self, message: dict[str, Any]) -> str:
+        to_you = " (to you)" if message["to_bot"] else ""
+        return f"{message['author']}{to_you}: {self._words(message)}"
+
+    def unanswered(self, *, stopped: bool) -> list[dict[str, Any]]:
+        """News of groups where somebody spoke to it and its last turn sent nothing.
+
+        A turn that the user ``stopped`` is not followed by any.
+        """
+        news = take_unanswered(self._gem.gem.state)
+        found = [(entry, self.door.find(entry["place"])) for entry in news]
+        groups = [entry for entry, place in found if place and place.kind != MINE]
+        return [] if stopped else groups
 
     def at_work(self) -> None:
         """The Gem reads its letters now; who asked it something sees that."""
@@ -558,7 +575,11 @@ class GemPlaces:
                 )
         if place is None:
             return None
+        before = self.door.last_out
         outcome = await carry_out(self.door, place, post)
+        if not outcome.failed or self.door.last_out > before:
+            answered(self._gem.gem.state, place.address)
+            self._gem.save()
         if post.react and place.kind == MINE and not outcome.failed:
             self._put = _bare(post.react)
         return outcome

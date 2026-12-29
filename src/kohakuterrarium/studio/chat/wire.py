@@ -71,8 +71,9 @@ class Wire:
     ) -> None:
         self.link = link
         self.deliveries: dict[str, Delivery] = {}
-        # Who wrote in a place and is not heard there; only while KT runs.
-        self.passers_by: dict[str, dict[str, str]] = {}
+        # Who wrote in a place and is not heard there, by id: the name, and whether it
+        # was to the bot; only while KT runs.
+        self.passers_by: dict[str, dict[str, tuple[str, bool]]] = {}
         self._record = record
         self._outbox = outbox
         self._inbox = inbox
@@ -435,10 +436,11 @@ class Wire:
 
     def _passed_by(self, place: Place, message: ChatMessage) -> None:
         people = self.passers_by.setdefault(place.key, {})
-        people.pop(message.author_id, None)
-        people[message.author_id] = message.author
+        _name, spoke = people.pop(message.author_id, ("", False))
+        people[message.author_id] = message.author, spoke or message.to_bot
         while len(people) > PASSERS_BY:
-            del people[next(iter(people))]
+            others = (one for one, (_, spoke) in people.items() if not spoke)
+            del people[next(others, next(iter(people)))]
 
     async def _load(self, message: ChatMessage, file: ChatFile) -> dict[str, Any]:
         """Store a file at once, as its address may not hold for long."""

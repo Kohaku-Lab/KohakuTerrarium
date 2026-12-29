@@ -347,6 +347,11 @@ class ChatDoor:
         for wire in self._wires.values():
             wire.look(entry["places"])
 
+    @property
+    def last_out(self) -> int:
+        """The number of the last thing given to a place; it rises with each."""
+        return self._outbox.last_seq
+
     def has_sent(self, source: str) -> bool:
         """Whether something from ``source`` was given to the places lately."""
         return source in self._sources
@@ -446,7 +451,11 @@ class ChatDoor:
             "people": place.people,
             "collect_seconds": place.collects,
             "shows_typing": place.shows_typing,
-            "passers_by": {k: v for k, v in passed.items() if not place.hears(k)},
+            "passers_by": {
+                known: name
+                for known, (name, _) in passed.items()
+                if not place.hears(known)
+            },
             "problem": asdict(problem) if problem else None,
             "waits": waits,
         }

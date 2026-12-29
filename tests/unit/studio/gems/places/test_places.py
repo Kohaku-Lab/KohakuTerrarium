@@ -75,19 +75,92 @@ async def talk(life, ruby, monkeypatch):  # noqa: F811
 async def test_a_letter_from_a_group(talk, life):  # noqa: F811
     key = talk.places.door.find("#work").key
     talk.places.door.change_place(key, {"everybody": True})
-    start = life.clock.now()
+    start, read = life.clock.now(), len(talk.minds.read)
     talk.write("#work", "bo", "lunch?")
-    talk.write("#work", "cy", "yes!", to_bot=True)
     await talk.hear("Not for me.")
     await life.settled()
-    (wake,) = life.wakes(start)
-    assert wake["nothing"]
-    assert wake["reasons"] == ["somebody wrote to you in a chat, see below"]
-    line = '- #work: bo, cy writes to you > "bo: lunch?\ncy (to you): yes!"'
-    assert line in talk.minds.read[-1]
+    assert len(life.wakes(start)) == 1, "nobody has asked it"
+    talk.write("#work", "bo", "really?")
+    talk.write("#work", "cy", "yes!", to_bot=True)
+    await talk.hear("Not for me.", "Still not.")
+    await life.pass_time(HOUR)
+    wakes = life.wakes(start)
+    assert [wake["said"] for wake in wakes[1:]] == ["Not for me.", "Still not."]
+    assert all(wake["nothing"] for wake in wakes)
+    assert {*wakes[0]["reasons"], *wakes[1]["reasons"], *wakes[2]["reasons"]} == {
+        "somebody wrote to you in a chat, see below"
+    }
+    talks = talk.minds.read[read:]
+    assert "bo: really?\ncy (to you): yes!" in talks[1]
+    assert "cy (to you): yes!" in talks[2] and "bo:" not in talks[2]
     assert "#work" in talk.chat.typed
     assert talk.places.door.record.heard == []
-    assert len(talk.chat.messages["#work"]) == 3, "silence is an answer"
+    said = [text for text in talk.chat.texts("#work") if text.startswith("Ruby:")]
+    assert said == [], "silence is an answer, and its words stay with its user"
+
+
+async def test_who_asks_in_a_group_gets_the_answer_there(talk, life):  # noqa: F811
+    """An answer in plain words is seen by nobody there; it learns that and sends it."""
+    start = life.clock.now()
+    talk.write("#work", "ann", "when is it?", to_bot=True)
+    answer = call("kt_send", to="#work", text="At noon.")
+    await talk.hear("At noon, she said in private.", answer, "Sent.")
+    await talk.shown("Ruby: At noon.", "#work")
+    await life.pass_time(HOUR)
+    assert len(life.wakes(start)) == 2
+    assert not any("private" in text for text in talk.chat.texts("#work"))
+
+
+@pytest.mark.parametrize(
+    "answer", [{"text": "At noon."}, {"react": "👍"}], ids=["words", "reaction"]
+)
+@pytest.mark.parametrize("fails", [0, 1], ids=["at once", "after a failure"])
+async def test_who_has_an_answer_is_not_told_of(
+    talk, life, answer, fails  # noqa: F811
+):
+    start, talk.minds.fails = life.clock.now(), fails
+    talk.write("#work", "ann", "when is it?", to_bot=True)
+    await talk.hear(call("kt_send", to="#work", **answer), "Done.")
+    await life.pass_time(HOUR)
+    outcomes = [wake["outcome"] for wake in life.wakes(start)]
+    assert outcomes == ["failed"] * fails + ["done"]
+
+
+async def test_a_wake_the_user_stops_is_followed_by_no_other(
+    talk, life, ruby  # noqa: F811
+):
+    start, talk.minds.hold = life.clock.now(), asyncio.Event()
+    talk.write("#work", "ann", "when is it?", to_bot=True)
+    await until(lambda: talk.places.door.record.heard)
+    await life.clock.advance(10, lambda: asyncio.sleep(0.05))
+    await until(lambda: talk.minds.held)
+    await life.service.interrupt(ruby.creature_id)
+    talk.minds.release()
+    await life.settled()
+    await life.pass_time(HOUR)
+    assert [wake["outcome"] for wake in life.wakes(start)] == ["interrupted"]
+
+
+async def test_a_group_asks_while_it_talks_with_its_user(
+    talk, life, ruby  # noqa: F811
+):
+    """The talk goes on; who asked is remembered after it."""
+    talk.minds.hold = asyncio.Event()
+    talk.write("dm", "ann", "tell me more")
+    await until(lambda: talk.places.door.record.heard)
+    await life.clock.advance(10, lambda: asyncio.sleep(0.05))
+    await until(lambda: talk.minds.held)
+    talk.write("#work", "ann", "when is it?", to_bot=True)
+    await until(lambda: len(talk.places.door.record.heard) > 1)
+    await life.clock.advance(10, lambda: asyncio.sleep(0.05))
+    await until(lambda: ruby.gem.state.news_handed)
+    answer = call("kt_send", to="#work", text="At noon.")
+    talk.minds.gem = ["More.", "At noon, Ann.", answer, "Sent."]
+    talk.minds.release()
+    await life.settled()
+    await life.pass_time(60)
+    assert talk.chat.texts("#work")[-1] == "Ruby: At noon."
+    assert not any("Ann" in text for text in talk.chat.texts("#work"))
 
 
 async def test_an_answer_goes_to_the_message_it_names(talk, ruby):  # noqa: F811
@@ -417,11 +490,11 @@ async def test_it_knows_what_becomes_of_its_words(talk, ruby, life):  # noqa: F8
     await talk.shown("Ruby: The build broke.", "#work")
     await talk.hear("Told.")
     await life.settled()
-    assert "could not be sent before now" in talk.minds.read[-1]
+    assert "could not be sent before now" in talk.minds.read[-2]
     talk.write("#work", "ann", "thanks", to_bot=True)
     await talk.hear("Fine.")
     await life.settled()
-    assert "could not be sent" not in talk.minds.read[-1].rpartition("thanks")[0][-300:]
+    assert "could not be sent" not in talk.minds.read[-2].rpartition("thanks")[0][-300:]
 
 
 async def test_an_answer_is_seen_while_it_is_written(

@@ -294,11 +294,14 @@ kinds; KT picks the likely one and you can change it:
 - `mine`: only for you. The whole conversation appears there, also what you write to
   your Gems in KT, under your name. What it does in its own wakes stays in its
   diary; its results come at the time they would ring.
-- `group`: others read along. The conversation with you never appears there. The Gems
-  reads what is written, and speaks only when it wants to say something there.
+- `group`: others read along. The conversation with you never appears there. Whoever
+  speaks to the Gems there, with `@Ruby` or a reply, is answered there; in the rest of the
+  talk it joins in only when it has something to say.
 
-You are heard everywhere, others only where you add them, and in a group you can let
-everybody be heard. Who is not heard gets no answer.
+You are heard everywhere, others only where you add them; who is not heard gets no answer.
+To let a whole group be heard, turn on **Listen to everybody here** for that place on its
+page, or use `--everybody on`; the page also names who wrote there without an answer, and
+one click lets that person be heard.
 
 ```
 kt gems chat Ruby                                 # the places, and who is heard
