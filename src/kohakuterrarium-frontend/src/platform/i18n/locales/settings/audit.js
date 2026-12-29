@@ -150,7 +150,7 @@ export default {
       "這是 KohakuTerrarium 啟動後最近一次被拒絕的網站。如果是你自己的，請在「手機與遠端」用代碼允許它。",
     "audit.reach.let_in.title": "在 {name} 這個網址，不用登入就能使用 KohakuTerrarium",
     "audit.reach.let_in.meaning":
-      "你放行了這個網址。你自己的 proxy 在那裡放進來的人，都能在這台電腦上執行指令。",
+      "你放行了這個網址。你的 proxy 讓誰從這裡進來，誰就能在這台電腦上執行指令。",
     "audit.reach.public_allowed.title": "來自網際網路和其他網站的請求不用登入就會得到回應",
     "audit.reach.public_allowed.meaning":
       "你選了「我已自行保護」。你的 tunnel 或 proxy 放進來的人，以及這台電腦瀏覽器裡開著的網站，都能在這裡執行指令。",
@@ -244,7 +244,7 @@ export default {
       "这是 KohakuTerrarium 启动后最近一次被拒绝的网站。如果是你自己的，请在“手机与远程”用配对码允许它。",
     "audit.reach.let_in.title": "在 {name} 这个网址，不用登录就能使用 KohakuTerrarium",
     "audit.reach.let_in.meaning":
-      "你放行了这个网址。你自己的反向代理在那里放进来的人，都能在这台电脑上执行命令。",
+      "你放行了这个网址。你的反向代理让谁从这里进来，谁就能在这台电脑上执行命令。",
     "audit.reach.public_allowed.title": "来自互联网和其他网站的请求不用登录就会得到响应",
     "audit.reach.public_allowed.meaning":
       "你选了“我已自行保护”。你的隧道或反向代理放进来的人，以及这台电脑的浏览器里开着的网站，都能在这里执行命令。",

@@ -249,8 +249,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Wer hineinkommt, entscheidet dein eigener Tunnel oder Proxy. Zurücknehmen: {command}",
     ),
     "The desktop app needs the address of your proxy, for example: {command}": (
-        "桌面版要知道是哪個網址，也就是你自己的 proxy 用的那個，例如：{command}",
-        "桌面版要知道是哪个网址，也就是你自己的反向代理用的那个，例如：{command}",
+        "桌面版一次放行一個網址，請寫上你自己的 proxy 用的那個，例如：{command}",
+        "桌面版一次放行一个网址，请写上你自己的反向代理用的那个，例如：{command}",
         "デスクトップアプリには自分のプロキシのアドレスが必要です。例: {command}",
         "데스크톱 앱에는 내 프록시의 주소가 필요합니다. 예: {command}",
         "Die Desktop-App braucht die Adresse deines Proxys, zum Beispiel: {command}",
@@ -277,8 +277,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Die Desktop-App antwortet nur ihrem eigenen Fenster.",
     ),
     "The desktop app answers at {name} without a login.": (
-        "在 {name} 這個網址，不用登入就能使用桌面版。",
-        "在 {name} 这个网址，不用登录就能使用桌面版。",
+        "從 {name} 這個網址打開的人，不用登入就能使用桌面版。",
+        "从 {name} 这个网址打开的人，不用登录就能使用桌面版。",
         "デスクトップアプリは {name} でログインなしに応答します。",
         "데스크톱 앱이 {name}에서 로그인 없이 응답합니다.",
         "Die Desktop-App antwortet unter {name} ohne Anmeldung.",

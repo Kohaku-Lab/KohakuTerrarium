@@ -110,14 +110,14 @@ refuse_public_without_login = true  # see "Requests from the internet"
 refuse_public_without_login = false
 ```
 
-放行后，浏览器里开着的网站只要知道这个网址，也进得来。桌面版不看这项设置：在桌面版点这个按钮，只放行刚才被拒绝的那一个网址，点旁边的**移除**就收回。命令也要写上网址：`kt serve tunnel allow-public my-pc.tail1234.ts.net`。放行的网址存在 `app_names`：
+放行后，浏览器里开着的网站只要知道这个网址，也进得来。桌面版不看这项设置：在桌面版点 **我已自行保护**，只放行刚才被拒绝的那一个网址，点旁边的**移除**就收回。用命令的话也要写上网址：`kt serve tunnel allow-public my-pc.tail1234.ts.net`。放行的网址存在 `app_names`：
 
 ```toml
 [auth]
 app_names = ["my-pc.tail1234.ts.net"]
 ```
 
-你的反向代理要保留 `Host`，或用 `X-Forwarded-Host` 带上原来的名字，而且要用和桌面版不同的端口。
+你的反向代理要保留 `Host`，或用 `X-Forwarded-Host` 带上原来的名字，而且它监听的端口要和桌面版的不同。
 
 ### 其他网站的网页
 

@@ -107,8 +107,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KohakuTerrarium antwortet unter {name} ohne Anmeldung",
     ),
     "You let this address in. Whoever your own proxy lets through there can run commands on this computer.": (
-        "你放行了這個網址。你自己的 proxy 在那裡放進來的人，都能在這台電腦上執行指令。",
-        "你放行了这个网址。你自己的反向代理在那里放进来的人，都能在这台电脑上执行命令。",
+        "你放行了這個網址。你的 proxy 讓誰從這裡進來，誰就能在這台電腦上執行指令。",
+        "你放行了这个网址。你的反向代理让谁从这里进来，谁就能在这台电脑上执行命令。",
         "このアドレスを通すことにしました。自分のプロキシがそこで通した人は、このコンピューターでコマンドを実行できます。",
         "이 주소를 허용했습니다. 내 프록시가 그곳에서 들여보낸 사람은 이 컴퓨터에서 명령을 실행할 수 있습니다.",
         "Du hast diese Adresse zugelassen. Wen dein eigener Proxy dort durchlässt, kann auf diesem Computer Befehle ausführen.",

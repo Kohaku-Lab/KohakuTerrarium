@@ -108,14 +108,14 @@ refuse_public_without_login = true  # 見「來自網際網路的請求」
 refuse_public_without_login = false
 ```
 
-放行後，瀏覽器裡開著的網站只要知道這個網址，也進得來。桌面版不看這項設定：在桌面版按這個按鈕，只放行剛才被拒絕的那一個網址，按旁邊的**移除**就收回。指令也要寫上網址：`kt serve tunnel allow-public my-pc.tail1234.ts.net`。放行的網址存在 `app_names`：
+放行後，瀏覽器裡開著的網站只要知道這個網址，也進得來。桌面版不看這項設定：在桌面版按**我已自行保護**，只放行剛才被拒絕的那一個網址，按旁邊的**移除**就收回。用指令的話也要寫上網址：`kt serve tunnel allow-public my-pc.tail1234.ts.net`。放行的網址存在 `app_names`：
 
 ```toml
 [auth]
 app_names = ["my-pc.tail1234.ts.net"]
 ```
 
-你的 proxy 要保留 `Host`，或用 `X-Forwarded-Host` 帶上原本的名稱，而且要用和桌面版不同的連接埠。
+你的 proxy 要保留 `Host`，或用 `X-Forwarded-Host` 帶上原本的名稱，而且它監聽的連接埠要和桌面版的不同。
 
 ### 其他網站的網頁
 

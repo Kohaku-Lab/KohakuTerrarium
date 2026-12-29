@@ -185,9 +185,9 @@ export default {
     "remote.public.unnamed": "一條 tunnel",
     "remote.public.refusedHint":
       "KT 沒有設定登入，知道網址的人都能在這台電腦上執行指令。如果你自己的 tunnel 或 proxy 已經會檢查誰能進來，就可以放行。",
-    "remote.public.letIn": "已放行：{name}",
+    "remote.public.letIn": "已放行的網址：{name}",
     "remote.public.letInHint":
-      "從這個網址打開 KT 的人都能使用它，也能在這台電腦上執行指令，所以要由你自己的 proxy 檢查來的是誰。",
+      "網址放行後，從那裡打開 KT 的人都能使用它，也能在這台電腦上執行指令，所以誰能進來，要由你自己的 proxy 檢查。",
     "remote.public.websites": "放行後，瀏覽器裡開著的網站只要知道這個網址，也進得來。",
     "remote.public.allow": "我已自行保護",
     "remote.public.allowed": "經由你自己的 tunnel 或 proxy 的請求會放行",
@@ -330,9 +330,9 @@ export default {
     "remote.public.unnamed": "隧道",
     "remote.public.refusedHint":
       "KT 没有设置登录，知道网址的人都能在这台电脑上执行命令。如果你自己的隧道或反向代理已经会检查谁能进来，就可以放行。",
-    "remote.public.letIn": "已放行：{name}",
+    "remote.public.letIn": "已放行的网址：{name}",
     "remote.public.letInHint":
-      "从这个网址打开 KT 的人都能使用它，也能在这台电脑上执行命令，所以要由你自己的反向代理检查来的是谁。",
+      "网址放行后，从那里打开 KT 的人都能使用它，也能在这台电脑上执行命令，所以谁能进来，要由你自己的反向代理检查。",
     "remote.public.websites": "放行后，浏览器里开着的网站只要知道这个网址，也进得来。",
     "remote.public.allow": "我已自行保护",
     "remote.public.allowed": "经由你自己的隧道或反向代理的请求会放行",
