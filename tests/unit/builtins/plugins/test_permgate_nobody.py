@@ -33,7 +33,7 @@ async def _agent(tmp_path, script, **options):
 async def test_a_turn_that_ran_out_of_time_says_what_it_waited_for(tmp_path):
     agent, llm = await _agent(tmp_path, [CALL, "I could not look.", CALL])
     try:
-        result = await agent.run("look", timeout=0.5, raise_on_error=False)
+        result = await agent.run("look", timeout=2.0, raise_on_error=False)
         assert (result.status, result.text) == ("timeout", "")
         assert NOBODY in result.error
 
@@ -42,7 +42,7 @@ async def test_a_turn_that_ran_out_of_time_says_what_it_waited_for(tmp_path):
         assert "User manually interrupted" not in str(llm.call_log[-1])
 
         with pytest.raises(TurnTimeoutError, match="nobody was here to answer"):
-            await agent.run("again", timeout=0.5)
+            await agent.run("again", timeout=2.0)
     finally:
         await agent.stop()
 

@@ -115,6 +115,8 @@ async def test_queued_withdrawal_does_not_interrupt_another_turn(
     llm = _GatedLLM()
     agent = await _build(tmp_path, llm)
     tasks = []
+    # The first turn is still to begin when its time starts.
+    patience = 1.5 if claimed else 0.05
     try:
         if claimed:
             agent.loop.hold("test")
@@ -125,7 +127,7 @@ async def test_queued_withdrawal_does_not_interrupt_another_turn(
         second = asyncio.create_task(
             agent.run(
                 "SECOND",
-                timeout=0.05 if withdraw == "timeout" else None,
+                timeout=patience if withdraw == "timeout" else None,
                 raise_on_error=False,
             )
         )
@@ -250,7 +252,7 @@ async def test_a_timeout_leaves_a_turn_that_is_somebody_elses(tmp_path):
             agent.run_until_settled("GO", timeout=1.0, raise_on_error=False)
         )
         await asyncio.wait_for(tool.entered.wait(), 10)
-        await wait_until(lambda: agent.is_processing is False, timeout=10)
+        await wait_until(lambda: agent.is_processing is False)
         other = asyncio.create_task(agent.inject_input("WHAT TIME IS IT"))
         await asyncio.wait_for(llm.entered.wait(), 10)
         assert (await asyncio.wait_for(settled, 20)).status == "timeout"
@@ -399,7 +401,7 @@ async def test_timeout_leaves_out_a_question_somebody_can_answer(tmp_path, atten
         router.add_secondary(StreamOutput("web", asyncio.Queue()))
     try:
         first = asyncio.create_task(agent.run("A", timeout=1, raise_on_error=False))
-        for _ in range(1000):
+        for _ in range(3000):
             if router._pending_replies:
                 break
             await asyncio.sleep(0.01)
@@ -461,7 +463,7 @@ async def test_a_creature_that_stops_while_a_turn_opens_asks_no_model(tmp_path):
     turn = asyncio.create_task(agent.run("ONE", raise_on_error=False))
     await asyncio.wait_for(opening.wait(), 10)
     stop = asyncio.create_task(agent.stop())
-    await wait_until(lambda: not agent.is_running, timeout=10)
+    await wait_until(lambda: not agent.is_running)
     release.set()
     await asyncio.wait_for(stop, 20)
     result = await asyncio.wait_for(turn, 10)
@@ -625,7 +627,7 @@ async def test_human_interrupt_during_timeout_cleanup_is_preserved(tmp_path):
     event = TriggerEvent(type="drive_ready", content="FIRST", stackable=False)
     task = asyncio.create_task(agent.run_event(event, timeout=1))
     try:
-        await asyncio.wait_for(llm.cancelled.wait(), 10)
+        await asyncio.wait_for(llm.cancelled.wait(), 30)
         agent.interrupt()
         llm.cleanup.set()
         result = await task

@@ -128,5 +128,5 @@ async def test_new_lines_are_sent_whole_also_of_a_log_begun_anew(tmp_path, monke
         if len(lines) == 3:
             raise WebSocketDisconnect()
 
-    await asyncio.wait_for(dl_mod._tail(path, send), timeout=5)
+    await asyncio.wait_for(dl_mod._tail(path, send), timeout=30)
     assert lines == ["中文", "partial", "new"]

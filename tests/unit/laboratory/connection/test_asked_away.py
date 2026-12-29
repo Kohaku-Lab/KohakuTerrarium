@@ -87,7 +87,7 @@ async def test_a_question_waits_on_while_its_machine_is_away(
             ]
             return copies[0].open_questions("far") and copies[1].open_questions_noted()
 
-        await wait_until(copied, timeout=10)
+        await wait_until(copied)
         assert (await _asked(one))[1] == 2
         await one.leave()
         if restarted:
@@ -106,7 +106,7 @@ async def test_a_question_waits_on_while_its_machine_is_away(
         async def hears(change):
             told.clear()
             await change
-            await wait_until(lambda: told, timeout=5)
+            await wait_until(lambda: told)
 
         me = CommandAuthority()
 
@@ -144,7 +144,7 @@ async def test_a_question_waits_on_while_its_machine_is_away(
         await one.come_back()
         replies = [await asyncio.wait_for(asking[name], 20) for name in (far, alone)]
         assert [reply.action_id for reply in replies] == ["allow_once", "no"]
-        await wait_until(lambda: told, timeout=5)
+        await wait_until(lambda: told)
         news.stop()
 
 
@@ -157,7 +157,7 @@ async def test_what_is_to_be_stopped_or_goes_on_elsewhere_asks_nothing(
         asking = asyncio.create_task(creature.agent.output_router.emit_and_wait(MAY_IT))
         await one.service.list_creatures()
         copy = one.service.mirror.store_for(creature.graph_id)
-        await wait_until(lambda: copy.open_questions("far"), timeout=10)
+        await wait_until(lambda: copy.open_questions("far"))
         await one.leave()
         assert (await _asked(one))[1] == 1
         await one.service.stop_creature(far)

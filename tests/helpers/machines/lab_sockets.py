@@ -11,6 +11,7 @@ from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
 from kohakuterrarium.terrarium.service.node.link import pack_error
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
+from tests.helpers.waiting import wait_until
 
 TOKEN = "lab-token"
 
@@ -45,9 +46,15 @@ def connector(
 async def join(
     host: HostEngine | Door, name: str, token: str = TOKEN, **settings
 ) -> ClientConnector:
-    """Connect the worker that :func:`connector` makes; raises when the host refuses it."""
+    """Connect the worker that :func:`connector` makes; raises when the host refuses it.
+
+    The worker is welcome a moment before the host lists it; this waits for both."""
     client = connector(host, name, token, **settings)
     await client.start()
+    if isinstance(host, HostEngine):
+        await wait_until(
+            lambda: name in host.alive_clients(), what=f"{name} at the host"
+        )
     return client
 
 

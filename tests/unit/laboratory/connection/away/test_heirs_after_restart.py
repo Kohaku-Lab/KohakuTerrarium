@@ -43,8 +43,8 @@ async def test_the_child_goes_to_the_creator_above(
         assert last.parent_creature_id == middle
         await one.come_back()
         expected = None if lead_goes_too else lead
-        await wait_until(lambda: last.parent_creature_id == expected, timeout=10)
-        await wait_until(lambda: not one.service._record.heirs, timeout=10)
+        await wait_until(lambda: last.parent_creature_id == expected)
+        await wait_until(lambda: not one.service._record.heirs)
         assert last.is_running
 
 
@@ -61,7 +61,7 @@ async def test_a_removal_on_the_session_page_reaches_the_child(
         assert await lifecycle.remove_creature(one.service, session, middle) is None
         if away:
             await one.come_back()
-        await wait_until(lambda: last.parent_creature_id == lead, timeout=10)
+        await wait_until(lambda: last.parent_creature_id == lead)
 
 
 async def test_a_removal_with_everything_below_reaches_the_child(tmp_path, monkeypatch):

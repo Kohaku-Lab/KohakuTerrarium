@@ -53,10 +53,13 @@ def test_a_start_ends_soon_and_the_server_stays(tmp_path):
 
     def starts(command, *, succeeds, public_ready):
         began = time.monotonic()
+        cli("status", "--json")
+        # How long this computer takes to start the program at all.
+        a_look, began = time.monotonic() - began, time.monotonic()
         code, said = cli(command)
         assert code == (not succeeds), said
         assert succeeds == (f"{address[1]}/mcp/" in said) != (RUNS_HERE in said), said
-        assert time.monotonic() - began < LONGEST_WAIT_S
+        assert time.monotonic() - began < LONGEST_WAIT_S + 4 * a_look
         now = state()
         assert now["running"] and now["local_ready"], now
         assert now["public_ready"] is public_ready, now

@@ -48,9 +48,9 @@ from kohakuterrarium.utils.process import identity
 from tests.helpers.machines.slow_start import SlowCreature
 from tests.helpers.machines.lab_sockets import Wire, join
 from tests.helpers.machines.two_workers import read_by
-from tests.helpers.waiting import wait_until
+from tests.helpers.waiting import DEFAULT_TIMEOUT, wait_until
 
-pytestmark = pytest.mark.timeout(130)
+pytestmark = pytest.mark.timeout(300)
 
 SLOW = {"response": "word " * 400, "delay_per_chunk": 0.1, "chunk_size": 5}
 ASKS = {
@@ -209,7 +209,7 @@ def world(tmp_path, monkeypatch):
     close_session_index()
 
 
-def _until(check, seconds=30):
+def _until(check, seconds=DEFAULT_TIMEOUT):
     end = time.monotonic() + seconds
     while not (found := check()):
         assert time.monotonic() < end, "it does not happen"
@@ -427,7 +427,7 @@ class TestNodeProcessIntegration:
     def test_a_creature_that_was_getting_ready_comes_back(
         self, world, tmp_path, monkeypatch
     ):
-        monkeypatch.setattr(changes, "BEAT_SECONDS", 20.0)
+        monkeypatch.setattr(changes, "BEAT_SECONDS", 120.0)
         monkeypatch.setattr(changes, "SETTLE_SECONDS", 10.0)
         world("fine")
         with TestClient(create_app()) as client:
@@ -491,7 +491,7 @@ class TestNodeProcessIntegration:
             assert gone.status_code == 200, gone.text
 
     def test_a_server_whose_creatures_run_beside_it(self, world, tmp_path, monkeypatch):
-        monkeypatch.setattr(changes, "BEAT_SECONDS", 20.0)
+        monkeypatch.setattr(changes, "BEAT_SECONDS", 120.0)
         monkeypatch.setattr(changes, "SETTLE_SECONDS", 10.0)
         world(ASKS, "fine")
         with TestClient(create_app()) as client:
@@ -1008,10 +1008,12 @@ class TestNodeProcessIntegration:
         def begin(client, name, folder):
             login = {"username": name, "password": "secret"}
             assert client.post("/api/auth/login", json=login).status_code == 200
-            made = client.post(
-                "/api/sessions/active/creature",
-                json={"config_path": str(folder), "pwd": str(tmp_path)},
-            )
+            # The page is open: a start may take longer than it may be idle here.
+            with client.websocket_connect("/ws/changes"):
+                made = client.post(
+                    "/api/sessions/active/creature",
+                    json={"config_path": str(folder), "pwd": str(tmp_path)},
+                )
             assert made.status_code == 200, made.text
             sid = made.json()["session_id"]
             return sid, made.json()["creatures"][0]["creature_id"]

@@ -115,11 +115,11 @@ async def test_a_line_that_ends_ends_what_goes_over_it_at_once(tmp_path):
         await wait_until(lambda: len(got) > 2 and list(into.iterdir()), timeout=20)
         line.wire.cut()
         ended = await asyncio.wait_for(
-            asyncio.gather(*going, return_exceptions=True), timeout=5
+            asyncio.gather(*going, return_exceptions=True), timeout=30
         )
         assert all(isinstance(one, _LOST) for one in ended), ended
         assert sum(map(len, got)) < source.size
-        await wait_until(lambda: not list(into.iterdir()), timeout=10)
+        await wait_until(lambda: not list(into.iterdir()))
 
         # The user asks again once the machine is back; the rest is enough.
         line.wire.repair()
@@ -132,7 +132,7 @@ async def test_a_line_that_ends_ends_what_goes_over_it_at_once(tmp_path):
             except (KeyError, *_LOST):
                 return None
 
-        for _ in range(100):
+        for _ in range(300):
             if (anew := await again()) is not None:
                 break
             await asyncio.sleep(0.1)

@@ -51,7 +51,7 @@ async def two_workers(beat: float = 5.0):
 
         async def come_back():
             wire.repair()
-            await wait_until(lambda: w1.link not in (0, links[-1]), timeout=10)
+            await wait_until(lambda: w1.link not in (0, links[-1]))
             service.add_remote("w1")
 
         async def restart_host():

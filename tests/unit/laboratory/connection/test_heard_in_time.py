@@ -40,13 +40,13 @@ async def test_who_was_wired_by_a_tool_is_heard_of_when_it_answers(monkeypatch):
 
         await use("group_channel", action="create", channel="plan")
         await wire("b", "send")
-        await wait_until(lambda: there() == [], timeout=15)
+        await wait_until(lambda: there() == [])
         # What is not told before the tool answers is told only much later.
         monkeypatch.setattr(listeners, "TOGETHER_SECONDS", 3600)
         await wire("b", "listen")
         assert there() == ["b"]
         await use("send_channel", channel="plan", message="step one")
-        await wait_until(lambda: "step one" in read_by(b), timeout=15)
+        await wait_until(lambda: "step one" in read_by(b))
         await use(
             "group_channel",
             action="unwire",
@@ -74,7 +74,7 @@ async def test_a_name_and_a_rule_hold_on_the_other_machine_too():
         def hears():
             return {one.name for one in listeners_of(here, a.graph_id, "news")}
 
-        await wait_until(lambda: hears() == {"a", "b", "c"}, timeout=15)
+        await wait_until(lambda: hears() == {"a", "b", "c"})
 
         async def say(text):
             message = ChannelMessage(sender="a", sender_id=a.creature_id, content=text)
@@ -83,13 +83,13 @@ async def test_a_name_and_a_rule_hold_on_the_other_machine_too():
 
         await say("nobody-in-particular")
         both = ["nobody-in-particular"]
-        await wait_until(lambda: _waits(b) == _waits(c) == both, timeout=15)
+        await wait_until(lambda: _waits(b) == _waits(c) == both)
         await say("@c for-you")
-        await wait_until(lambda: "for-you" in read_by(c), timeout=15)
+        await wait_until(lambda: "for-you" in read_by(c))
         assert "nobody-in-particular" in read_by(c), "taken along"
-        await wait_until(lambda: _waits(b) == [*both, "for-you"], timeout=15)
+        await wait_until(lambda: _waits(b) == [*both, "for-you"])
         assert "for-you" not in read_by(b)
         # From now on everybody reads at once, what waited included.
         rule = {"mode": "everyone"}
         await service.update_channel(a.graph_id, "news", attention=rule)
-        await wait_until(lambda: "for-you" in read_by(b), timeout=15)
+        await wait_until(lambda: "for-you" in read_by(b))

@@ -653,7 +653,7 @@ class TestMCPServer:
                         try:
                             await wait_until((tmp_path / "startup-entered").exists)
                             _, cancellation = await asyncio.wait_for(
-                                call("job_cancel", {"job_id": starting["job_id"]}), 5
+                                call("job_cancel", {"job_id": starting["job_id"]}), 30
                             )
                             assert cancellation["cancelled"]
                             assert (tmp_path / "startup-cancelled").exists()

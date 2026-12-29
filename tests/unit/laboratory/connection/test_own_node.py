@@ -104,7 +104,7 @@ async def test_the_node_is_never_too_late():
     async with _laboratory(**limits) as (host, node, _worker):
         node.register_app_extension("terrarium.broadcast", _say("node"))
         # The worker is as silent as the node.
-        await wait_until(lambda: "w1" not in host.alive_clients(), timeout=10)
+        await wait_until(lambda: "w1" not in host.alive_clients())
         assert host.has_own_node
         ask = {"to_node": HOST_NODE_ID, "namespace": "terrarium.broadcast"}
         assert (await host.request(type="inject", **ask))["by"] == "node"
@@ -145,4 +145,4 @@ async def test_a_node_that_closes_gets_no_new_request():
         assert not asking.done()
         closes = False
         next_one.set()
-        assert (await asyncio.wait_for(asking, 5))["by"] == "node"
+        assert (await asyncio.wait_for(asking, 30))["by"] == "node"

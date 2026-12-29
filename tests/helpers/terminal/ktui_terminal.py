@@ -33,7 +33,7 @@ class Terminal:
 
     async def _once(self, seen: Callable[[], bool], what: str) -> None:
         try:
-            await wait_until(seen, timeout=20, what=what)
+            await wait_until(seen, what=what)
         except AssertionError as late:
             raise AssertionError(f"{late}\n{self.screen}") from None
 

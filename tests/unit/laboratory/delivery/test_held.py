@@ -219,7 +219,7 @@ async def test_a_lost_message_is_told_once_while_those_behind_it_move_on():
     # Its sender is away at first; the second time it is there and takes a while.
     await wait_until(lambda: old.given_up)
     old.sender_there = True
-    await asyncio.wait_for(telling.wait(), 5)
+    await asyncio.wait_for(telling.wait(), 30)
     held.move("old", "new")
     assert not held.withdraw("old", 1)
     told.set()
@@ -252,7 +252,7 @@ async def test_a_waiting_message_is_tried_at_once_when_its_target_may_be_back():
     assert held.has_waiting("t")
     target.there = True
     held.try_now()
-    await wait_until(lambda: not held.has_waiting("t"), timeout=5)
+    await wait_until(lambda: not held.has_waiting("t"))
 
 
 async def test_a_message_counts_as_seen_only_when_it_was_taken_in():

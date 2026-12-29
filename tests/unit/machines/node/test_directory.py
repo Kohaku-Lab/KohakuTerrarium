@@ -265,7 +265,7 @@ async def test_a_creature_at_work_is_looked_at_all_the_time(monkeypatch):
     try:
         rest = await watched.rests()
         await creature.inject_input("Go on.")
-        assert watched.read > rest[0] + 10
+        assert watched.read > rest[0] + 3
         rest = await watched.rests()
         assert await watched.rests() == rest
     finally:

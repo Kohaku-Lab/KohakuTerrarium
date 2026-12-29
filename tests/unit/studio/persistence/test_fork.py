@@ -53,7 +53,7 @@ async def test_who_does_not_wait_for_a_fork_leaves_no_file_open(parent, monkeypa
 
     def slowly(path):
         begun.set()
-        assert goes_on.wait(5)
+        assert goes_on.wait(30)
         opened.append(real(path))
         return opened[0]
 

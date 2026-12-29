@@ -54,7 +54,6 @@ class FullTerminal:
         """The conversation, once all of these are in it."""
         await wait_until(
             lambda: all(text in self.chat(creature) for text in texts),
-            timeout=10,
             what=f"{texts} in the conversation",
         )
         return self.chat(creature)

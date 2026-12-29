@@ -402,9 +402,9 @@ class TestTunnel:
             for _ in range(8):
                 writer.write(b".")
                 await writer.drain()
-                await asyncio.sleep(0.1)
+                await asyncio.sleep(0.3)
 
-        proxy, _ = await public(ticker, idle_timeout=0.35)
+        proxy, _ = await public(ticker, idle_timeout=2.0)
         async with client(proxy, connect("public.test:443")) as (reader, _):
             await within(reader.readuntil(b"\r\n\r\n"))
             assert await within(reader.read()) == b"." * 8

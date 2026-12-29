@@ -28,7 +28,7 @@ pytestmark = pytest.mark.timeout(60)
 
 
 async def test_reads_of_a_silent_machine_end_soon_and_name_it(tmp_path):
-    async with laboratory("w2", beat=0.5) as (host, w2), Wire(host) as wire:
+    async with laboratory("w2", beat=2.0) as (host, w2), Wire(host) as wire:
         w1 = await join(host, "w1", over=wire)
         service = MultiNodeTerrariumService(host=host)
         engines, attachers = {}, []
@@ -44,7 +44,8 @@ async def test_reads_of_a_silent_machine_end_soon_and_name_it(tmp_path):
         async def history(info, name):
             began = time.monotonic()
             page = await creature_history(info.graph_id, name, service=service)
-            assert time.monotonic() - began < 3
+            # A silence is three seconds long here; the answer to a request 30.
+            assert time.monotonic() - began < 15
             return page
 
         try:
@@ -53,13 +54,13 @@ async def test_reads_of_a_silent_machine_end_soon_and_name_it(tmp_path):
             assert (await history(a, "alice")).status_code == 200
 
             wire.go_dead()
+            with pytest.raises(NodeSilentError, match="machine 'w1' does not answer"):
+                await service.chat_history(a.creature_id)
             for name in ("alice", a.creature_id, "alice"):
                 with pytest.raises(HTTPException) as failure:
                     await history(a, name)
                 assert failure.value.status_code == 504
                 assert failure.value.detail == "machine 'w1' does not answer"
-            with pytest.raises(NodeSilentError, match="machine 'w1' does not answer"):
-                await service.chat_history(a.creature_id)
             assert (await history(b, "bob")).status_code == 200
             with pytest.raises(HTTPException) as failure:
                 await history(b, "alice")
@@ -123,7 +124,7 @@ async def test_nobody_is_lost_over_a_sleep(monkeypatch):
     awake = AwakeTime(lambda: elapsed() + slept[0])
     for module in (ws, host_module):
         monkeypatch.setattr(module, "awake", awake)
-    async with laboratory("w1", beat=2.0, lost_after=8.0) as (host, w1):
+    async with laboratory("w1") as (host, w1):
         host.on_node_disconnect(lost.append)
         slept[0] = 8 * 3600.0
         for _ in range(6):

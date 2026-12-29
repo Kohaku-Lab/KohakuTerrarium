@@ -263,7 +263,7 @@ class TestConcurrentUpdates:
             calls.append(1)
             if len(calls) == 1:
                 entered.set()
-                assert release.wait(5)
+                assert release.wait(30)
             return original_insert(*args, **kwargs)
 
         monkeypatch.setattr(idx._search, "insert", gated_insert)
@@ -272,7 +272,7 @@ class TestConcurrentUpdates:
                 idx.upsert, _entry(filename="same.kohakutr", preview="needle")
             )
             try:
-                assert entered.wait(5)
+                assert entered.wait(30)
                 second = pool.submit(
                     idx.upsert, _entry(filename="same.kohakutr", preview="needle")
                 )
@@ -282,8 +282,8 @@ class TestConcurrentUpdates:
                     pass
             finally:
                 release.set()
-            first.result(timeout=5)
-            second.result(timeout=5)
+            first.result(timeout=30)
+            second.result(timeout=30)
         assert idx.list(search="needle").total == 1
         assert idx.delete("same.kohakutr")
         assert idx._search.search("needle") == []
@@ -299,14 +299,14 @@ class TestQueuedUpdates:
 
         def gated_upsert(entry):
             entered.set()
-            assert release.wait(5), "index writer was not released"
+            assert release.wait(30), "index writer was not released"
             upsert(entry)
 
         monkeypatch.setattr(idx, "upsert", gated_upsert)
         first = idx.submit_update(_entry(filename="first.kohakutr", preview="first"))
         second = idx.submit_update(_entry(filename="second.kohakutr", preview="second"))
         try:
-            assert entered.wait(2)
+            assert entered.wait(30)
             with ThreadPoolExecutor(max_workers=1) as caller:
                 closed = caller.submit(idx.close)
                 try:
@@ -314,9 +314,9 @@ class TestQueuedUpdates:
                         closed.result(timeout=0.05)
                 finally:
                     release.set()
-                closed.result(timeout=2)
-            first.result(timeout=2)
-            second.result(timeout=2)
+                closed.result(timeout=30)
+            first.result(timeout=30)
+            second.result(timeout=30)
             with pytest.raises(RuntimeError, match="closed"):
                 idx.submit_update(_entry(filename="late.kohakutr"))
             reopened = SessionIndex(tmp_path / ".kt-index.kvault")

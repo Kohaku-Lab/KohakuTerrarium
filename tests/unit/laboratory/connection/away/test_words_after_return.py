@@ -68,7 +68,7 @@ async def _team(one):
         made["far"]
     )
     copy = one.service.mirror.path_of(far.graph_id)
-    await wait_until(lambda: copy.exists(), timeout=10)
+    await wait_until(lambda: copy.exists())
     await one.service.saved_teams.settled()
     return lead, far
 
@@ -114,7 +114,7 @@ async def test_they_arrive_once_and_in_order(tmp_path, monkeypatch, speaker):
         def heard():
             return [one.content for one in channel.history if one.sender == speaker]
 
-        await wait_until(lambda: "three" in heard(), timeout=10)
+        await wait_until(lambda: "three" in heard())
         assert heard() == ["one", "two", "three"]
 
 
@@ -146,8 +146,8 @@ async def test_a_machine_that_joins_while_the_hearer_starts_is_heard(
             await one.service.connect(made["tom"], made["lea"], channel="talk")
             await _say(one.engine, "tom", "one")
             lea = engine.get_creature(made["lea"])
-            await wait_until(lambda: "one" in read_by(lea), timeout=10)
-            await wait_until(one.service.mirror.path_of(session_id).exists, timeout=10)
+            await wait_until(lambda: "one" in read_by(lea))
+            await wait_until(one.service.mirror.path_of(session_id).exists)
             await one.service.saved_teams.settled()
         await one.leave()
         await one.restart_host()
@@ -160,14 +160,14 @@ async def test_a_machine_that_joins_while_the_hearer_starts_is_heard(
             await take_in(one.service, "w1")
             await _say(one.engine, "tom", "two")
             go_on.set()
-            await wait_until(lambda: len(engine.list_creatures()) == 2, timeout=10)
+            await wait_until(lambda: len(engine.list_creatures()) == 2)
             await _say(one.engine, "tom", "three")
 
             def heard():
                 _lea, channel = _channel(engine, "lea")
                 return [m.content for m in channel.history] if channel else []
 
-            await wait_until(lambda: "three" in heard(), timeout=10)
+            await wait_until(lambda: "three" in heard())
             assert heard()[-2:] == ["two", "three"]
             assert heard().count("two") == 1
 
@@ -244,7 +244,6 @@ async def test_what_the_host_says_outlasts_restarts_before_a_worker_joins(
         await wait_until(
             lambda: all(f"three {how}" in read_by(far) for how in ("to you", "by wire"))
             and any("three" in str(m.content) for m in channel.history),
-            timeout=10,
         )
         assert [m.content for m in channel.history] == [f"{x} to all" for x in said]
         for how in ("to you", "by wire"):
@@ -278,7 +277,7 @@ async def test_whoever_speaks_is_told_when_nobody_will_listen_again(
 
         await _say(one.engine, "far", "is anybody there")
         far, _talk = _channel(one.engine, "far")
-        await wait_until(lambda: "did not reach" in read_by(far), timeout=10)
+        await wait_until(lambda: "did not reach" in read_by(far))
         assert "is anybody there" in read_by(far)
         assert one.engine._broadcast_adapter.waiting_of(far.creature_id) == []
 

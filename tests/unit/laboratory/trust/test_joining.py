@@ -30,7 +30,7 @@ pytestmark = pytest.mark.timeout(60)
 async def test_a_name_of_the_framework_is_refused(name):
     async with laboratory() as (host,):
         with pytest.raises(ClientError, match="name"):
-            await asyncio.wait_for(join(host, name), 5)
+            await asyncio.wait_for(join(host, name), 30)
         assert host.alive_clients() == set()
 
 
@@ -61,7 +61,7 @@ async def test_a_machine_speaks_only_under_the_name_of_its_connection():
         try:
             for one in (rogue, taken):
                 await one.request(to_node=HOST_NODE_ID, namespace="my.app", type="say")
-            await wait_until(lambda: len(heard.messages) >= 3, timeout=10)
+            await wait_until(lambda: len(heard.messages) >= 3)
         finally:
             await early.stop()
         assert sorted(one.sender_node for one in heard.messages) == [

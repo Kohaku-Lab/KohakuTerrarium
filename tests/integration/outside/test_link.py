@@ -135,7 +135,10 @@ class TestLink:
 
         async def answers(graph: str, action: str, **values) -> None:
             """The user presses something on the one card, in the guest's chat."""
-            [asked] = await questions()
+            async with asyncio.timeout(60):
+                while not (open_ones := await questions()):
+                    await asyncio.sleep(0.05)
+            [asked] = open_ones
             chat = f"{url.replace('http', 'ws')}/ws/sessions/{graph}"
             async with connect(f"{chat}/creatures/{guest_id}/chat") as page:
                 reply = {"type": "ui_reply", "event_id": asked["id"]}

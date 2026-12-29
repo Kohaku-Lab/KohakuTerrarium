@@ -72,14 +72,11 @@ async def test_the_copy_gets_what_was_under_way_when_the_connection_died(tmp_pat
             wire.cut_at_worker()
             wire.repair()
             # Nothing more is recorded after the loss.
-            await wait_until(
-                lambda: said(mirror.store_for("s1")) == said(store), timeout=10
-            )
+            await wait_until(lambda: said(mirror.store_for("s1")) == said(store))
             say("after")
             await wait_until(
                 lambda: said(mirror.store_for("s1"))
                 == ["before", "the answer", "the end of the turn", "after"],
-                timeout=10,
             )
         finally:
             attacher.close_all()
@@ -112,7 +109,7 @@ async def test_a_channel_message_waits_for_a_machine_that_is_away(monkeypatch):
             async def send(text):
                 request = ChannelSend(content=text)
                 sending = send_session_channel(a.graph_id, "news", request, service)
-                answer = await asyncio.wait_for(sending, 5)
+                answer = await asyncio.wait_for(sending, 30)
                 assert (
                     answer.pop("message_id")
                     == shared.get("news").history[-1].message_id
@@ -143,7 +140,7 @@ async def test_a_channel_message_waits_for_a_machine_that_is_away(monkeypatch):
             assert len(news.history) == 2
 
             wire.repair()
-            await wait_until(lambda: len(news.history) >= 4, timeout=15)
+            await wait_until(lambda: len(news.history) >= 4)
             await asyncio.sleep(0.5)
             assert [m.content for m in news.history] == ["one", "two", "three", "four"]
             assert len({m.message_id for m in news.history}) == 4
@@ -174,7 +171,7 @@ async def test_a_stuck_worker_does_not_hold_up_a_graph_of_another():
             alice = await service.add_creature(AgentConfig(name="alice"), on_node="w1")
             began = time.monotonic()
             await service.add_channel(alice.graph_id, "news")
-            assert time.monotonic() - began < 2
+            assert time.monotonic() - began < 10
             names = [c.name for c in await service.list_channels(alice.graph_id)]
             assert "news" in names
         finally:

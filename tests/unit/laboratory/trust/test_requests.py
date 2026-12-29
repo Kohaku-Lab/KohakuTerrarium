@@ -71,7 +71,7 @@ async def test_a_worker_reaches_no_service_of_another_worker():
         # The host still reaches every one of them, after all that was sent before.
         for namespace in heard:
             assert await host.request(
-                to_node="target", namespace=namespace, type="ask", timeout=5
+                to_node="target", namespace=namespace, type="ask", timeout=30
             ) == {"served": True}
         for namespace, extension in heard.items():
             assert [m.sender_node for m in extension.messages] == [
@@ -107,7 +107,7 @@ async def test_a_worker_subscribes_only_to_the_channel_it_was_told_to():
                 namespace="terrarium.broadcast",
                 type="subscribe",
                 body={**wanted, **body},
-                timeout=5,
+                timeout=30,
             )
 
         with pytest.raises(RequestRefusedError):
@@ -126,7 +126,7 @@ async def test_a_worker_subscribes_only_to_the_channel_it_was_told_to():
             namespace="terrarium.broadcast",
             type="proxy_subscribe",
             body=told,
-            timeout=5,
+            timeout=30,
         )
         assert answer == {"subscribed": True}
         assert [message.body for message in there.messages] == [wanted]
@@ -138,7 +138,7 @@ async def test_a_worker_subscribes_only_to_the_channel_it_was_told_to():
                 namespace="terrarium.broadcast",
                 type=kind,
                 body=wanted,
-                timeout=5,
+                timeout=30,
             )
         with pytest.raises(RequestRefusedError):
             await subscribe()
@@ -182,7 +182,7 @@ async def test_an_answer_counts_only_from_the_node_that_was_asked():
                     timeout=10,
                 )
             )
-            await asyncio.wait_for(seen.wait(), 5)
+            await asyncio.wait_for(seen.wait(), 30)
             await answer_in_its_place(name)
             await wait_for_control(host, other)
             release.set()
@@ -204,7 +204,7 @@ async def test_a_registered_name_takes_no_messages_of_a_node():
                 to_node="target",
                 namespace="terrarium.broadcast",
                 type="inject",
-                timeout=5,
+                timeout=30,
             ) == {"by": "target"}
         assert at_rogue.messages == []
 
@@ -250,7 +250,7 @@ async def test_a_stream_takes_frames_from_its_own_node_only():
                 body={"stream_id": "s1", "text": text},
             )
             await wait_for_control(host, sender)
-        assert (await asyncio.wait_for(queue.get(), 5))["text"] == "real"
+        assert (await asyncio.wait_for(queue.get(), 30))["text"] == "real"
         assert queue.empty()
 
 
@@ -262,7 +262,7 @@ async def test_an_application_opens_its_own_namespace():
 
         async def ask(node, kind):
             return await asker.request(
-                to_node=node, namespace="my.app", type=kind, timeout=5
+                to_node=node, namespace="my.app", type=kind, timeout=30
             )
 
         assert await ask("target", "ping") == {"served": True}

@@ -66,7 +66,7 @@ async def test_a_stopped_creature_is_started_and_heard_to_the_end(listening):
     engine, node = listening
     await engine.stop("alice")
     await node.ask(SAY_HI)
-    await wait_until(lambda: len(node.told) >= 2, timeout=10)
+    await wait_until(lambda: len(node.told) >= 2)
     assert node.told == [
         {"stream_id": "s1", "token": "hello"},
         {"stream_id": "s1", "eof": True},
@@ -84,7 +84,7 @@ async def test_a_turn_that_fails_is_no_end(listening):
 
     engine.get_creature("alice").chat = fails
     await node.ask(SAY_HI)
-    await wait_until(lambda: len(node.told) >= 2, timeout=10)
+    await wait_until(lambda: len(node.told) >= 2)
     half, end = node.told
     assert half["token"] == "half" and "eof" not in end
     assert end["error"]["kind"] == "engine"
@@ -98,7 +98,7 @@ async def test_a_turn_that_fails_is_no_end(listening):
     engine.subscribe = breaks
     node.told.clear()
     await node.ask(_msg("start_subscribe"))
-    await wait_until(lambda: node.told, timeout=10)
+    await wait_until(lambda: node.told)
     assert [frame["error"]["message"] for frame in node.told] == ["engine died"]
 
 

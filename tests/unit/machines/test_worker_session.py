@@ -305,10 +305,10 @@ async def test_both_sides_of_a_split_keep_recording(tmp_path):
         shared = pair[0].agent.session_store
         await engine.connect(*pair, channel="team")
         for creature in pair:
-            assert (await creature.run("together", timeout=5)).ok
+            assert (await creature.run("together", timeout=30)).ok
         await engine.disconnect(*pair)
         for creature in pair:
-            assert (await creature.run("apart", timeout=5)).ok
+            assert (await creature.run("apart", timeout=30)).ok
         stores = {c.name: c.agent.session_store for c in pair}
         assert shared in stores.values() and len(set(stores.values())) == 2
         for creature in pair:
@@ -410,7 +410,6 @@ class TestTheEndOfASession:
         """Wait until nothing that ended is still being sent."""
         await wait_until(
             lambda: not attacher._ending and attacher._catching_up.done(),
-            timeout=10,
             what="the end of the sessions",
         )
 
@@ -427,11 +426,10 @@ class TestTheEndOfASession:
             graph_id, store = one.graph_id, one.agent.session_store
             await wait_until(
                 lambda: (controller.folder / f"{graph_id}.kohakutr").exists(),
-                timeout=5,
                 what="mirror",
             )
             controller.up.clear()
-            assert (await one.run("hello", timeout=5)).ok
+            assert (await one.run("hello", timeout=30)).ok
             await engine.remove_creature(one)
             assert not attacher._graph_tees
             assert self._listed(tmp_path) == {graph_id}
@@ -459,7 +457,7 @@ class TestTheEndOfASession:
             one = await self._add(engine, attacher, "one")
             graph_id, store = one.graph_id, one.agent.session_store
             controller.up.clear()
-            assert (await one.run("hello", timeout=5)).ok
+            assert (await one.run("hello", timeout=30)).ok
             store.meta["title"] = "last"
             monkeypatch.setattr(SessionStore, "open_readonly", reopened)
             body = {"graph_id": graph_id, "session_path": store.path}
@@ -481,16 +479,15 @@ class TestTheEndOfASession:
             one = await self._add(engine, attacher, "one")
             await wait_until(
                 lambda: list(controller.folder.glob("*.kohakutr")),
-                timeout=5,
                 what="mirror",
             )
             controller.up.clear()
-            assert (await one.run("hello", timeout=5)).ok
+            assert (await one.run("hello", timeout=30)).ok
             pump = attacher._graph_tees[one.graph_id]._pump_task
             attacher.end_graph(one.graph_id)
             attacher.discard_graph(one.graph_id)
             controller.up.set()
-            await asyncio.wait({pump}, timeout=5)
+            await asyncio.wait({pump}, timeout=30)
             assert pump.cancelled()
             assert controller.said(one.graph_id, "one") == []
 
@@ -502,7 +499,7 @@ class TestTheEndOfASession:
             two = await self._add(engine, attacher, "two")
             before = {one.graph_id: one, two.graph_id: two}
             for creature in (one, two):
-                assert (await creature.run("apart", timeout=5)).ok
+                assert (await creature.run("apart", timeout=30)).ok
             await engine.connect(one, two, channel="team")
             kept = one.graph_id
             [gone] = set(before) - {kept}
@@ -517,7 +514,6 @@ class TestTheEndOfASession:
                     controller.mirror.store_for(kept).meta.get("agents")
                     == ["one", "two"]
                 ),
-                timeout=5,
                 what="metadata of the merged session",
             )
             controller.mirror.checkpoint(gone)
@@ -532,10 +528,9 @@ class TestTheEndOfASession:
             # The member that joined is mirrored after the first one left.
             await engine.remove_creature(before[kept])
             left = before[gone]
-            assert (await left.run("alone", timeout=5)).ok
+            assert (await left.run("alone", timeout=30)).ok
             await wait_until(
                 lambda: controller.said(kept, left.name) == ["apart", "alone"],
-                timeout=5,
                 what="mirror of the member that joined",
             )
         # Closing the controller's copies does not reopen the absorbed one.
@@ -557,7 +552,6 @@ class TestTheEndOfASession:
             copy = controller.mirror.store_for(gone)
             await wait_until(
                 lambda: copy.meta.get("status") == "completed",
-                timeout=5,
                 what="the end of the absorbed session",
             )
             assert not copy.meta["conversation_open"]
@@ -570,7 +564,7 @@ class TestTheEndOfASession:
             one = await self._add(engine, attacher, "one")
             two = await self._add(engine, attacher, "two")
             for creature in (one, two):
-                assert (await creature.run("first", timeout=5)).ok
+                assert (await creature.run("first", timeout=30)).ok
             graphs = {one.graph_id, two.graph_id}
             await wait_until(
                 lambda: (
@@ -578,13 +572,12 @@ class TestTheEndOfASession:
                     == controller.said(two.graph_id, "two")
                     == ["first"]
                 ),
-                timeout=5,
                 what="mirrors",
             )
             controller.up.clear()
-            assert (await one.run("second", timeout=5)).ok
+            assert (await one.run("second", timeout=30)).ok
             await engine.connect(one, two, channel="team")
-            assert (await two.run("third", timeout=5)).ok
+            assert (await two.run("third", timeout=30)).ok
             kept = one.graph_id
             [gone] = graphs - {kept}
             started = time.monotonic()
@@ -622,13 +615,11 @@ class TestTheEndOfASession:
     ):
         async with self._worker(tmp_path, controller) as (engine, attacher):
             one = await self._add(engine, attacher, "one")
-            assert (await one.run("first", timeout=5)).ok
+            assert (await one.run("first", timeout=30)).ok
             graph_id = one.graph_id
-            await wait_until(
-                lambda: controller.said(graph_id, "one"), timeout=5, what="mirror"
-            )
+            await wait_until(lambda: controller.said(graph_id, "one"), what="mirror")
             controller.up.clear()
-            assert (await one.run("unsent", timeout=5)).ok
+            assert (await one.run("unsent", timeout=30)).ok
         controller.up.set()
         copy = controller.mirror.store_for(graph_id)
         path = controller.folder / f"{graph_id}.kohakutr"

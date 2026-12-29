@@ -68,7 +68,7 @@ class TestBundleCancelHoldsPublish:
             paths["source"] = Path(source)
             paths["target"] = Path(dest)
             entered.set()
-            hold.wait(5)
+            hold.wait(30)
             return real_replace(source, dest)
 
         def spy_rmtree(path, *args, **kwargs):
@@ -156,7 +156,7 @@ class TestStreamCancel:
 
         def slow_replace(source, dest):
             entered.set()
-            hold.wait(5)
+            hold.wait(30)
             if fails:
                 raise OSError("replace failed")
             real_replace(source, dest)

@@ -35,9 +35,7 @@ async def _team(one, *channels):
 async def _joined(one):
     """Wait until the host has taken in what the worker runs."""
     record = one.service._record
-    await wait_until(
-        lambda: "w1" in record.told_teams and "w1" not in record.joining, timeout=10
-    )
+    await wait_until(lambda: "w1" in record.told_teams and "w1" not in record.joining)
 
 
 @pytest.mark.parametrize("others", [(), ("team",)])

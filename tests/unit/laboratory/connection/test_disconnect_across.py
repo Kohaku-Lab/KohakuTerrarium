@@ -100,7 +100,7 @@ async def test_the_other_listeners_go_on_hearing_the_channel(parted, stays, away
         await say(tom, "plan", AFTER_IT)
         if away:
             await service.come_back()
-        await wait_until(lambda: "after it" in read_by(out), timeout=10)
+        await wait_until(lambda: "after it" in read_by(out))
         assert "after it" not in read_by(lea)
 
         await service.disconnect(tom.creature_id, out.creature_id, channel="plan")
@@ -140,7 +140,7 @@ async def test_who_has_no_line_left_goes_on_alone(how):
         assert await _told(service) == team
         # The only listener that is left reads at once what names nobody.
         await say(tom, "plan", "after it")
-        await wait_until(lambda: "after it" in read_by(out), timeout=10)
+        await wait_until(lambda: "after it" in read_by(out))
         assert "after it" not in read_by(lea)
 
 
@@ -200,4 +200,4 @@ async def test_a_channel_that_is_passed_on_again_stays_heard(meanwhile, monkeypa
         speaker = engines["w1"].get_creature(tom.creature_id)
         listener = engines["w2"].get_creature(lea.creature_id)
         await say(speaker, "plan", "are you there")
-        await wait_until(lambda: "are you there" in read_by(listener), timeout=10)
+        await wait_until(lambda: "are you there" in read_by(listener))

@@ -68,7 +68,7 @@ async def another_worker(one, name, folder):
     """A second worker of the server ``one``; yields its engine."""
     client, engine = await join(one.door, name), Terrarium()
     attacher = _serve_as_worker(engine, client, name, folder)
-    await wait_until(lambda: name in one.service.connected_nodes(), timeout=10)
+    await wait_until(lambda: name in one.service.connected_nodes())
     try:
         yield engine
     finally:
@@ -114,7 +114,7 @@ async def host_and_worker(tmp_path, monkeypatch, *, older=False):
         await one.node.stop()
 
     async def is_back():
-        await wait_until(lambda: "w1" in one.service.connected_nodes(), timeout=10)
+        await wait_until(lambda: "w1" in one.service.connected_nodes())
 
     await start()
     async with Wire(one.door) as wire:
@@ -133,9 +133,7 @@ async def host_and_worker(tmp_path, monkeypatch, *, older=False):
 
         async def leave():
             wire.cut()
-            await wait_until(
-                lambda: "w1" not in one.service.connected_nodes(), timeout=10
-            )
+            await wait_until(lambda: "w1" not in one.service.connected_nodes())
 
         async def come_back():
             wire.repair()
