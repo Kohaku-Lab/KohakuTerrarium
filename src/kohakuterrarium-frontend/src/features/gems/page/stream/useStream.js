@@ -12,7 +12,7 @@ import AsideRow from "@/features/gems/diary/AsideRow.vue"
 import DiaryRow from "@/features/gems/diary/DiaryRow.vue"
 import QuietRow from "@/features/gems/diary/QuietRow.vue"
 import StreamMark from "@/features/gems/diary/StreamMark.vue"
-import { firstWords } from "@/features/gems/model/steps"
+import { firstWords, lastWords } from "@/features/gems/model/steps"
 import { dayHeading, streamOf } from "@/features/gems/model/stream"
 
 const HIDDEN = { hidden: true, heads: [], sign: "hidden" }
@@ -63,6 +63,9 @@ export function useStream({ entries, loaded, fresh, End, on, t, locale }) {
   const isFresh = (item) => !!item.entry?.did?.some((one) => fresh.value.has(one.result))
   const firstFresh = computed(() => items.value.find(isFresh) || null)
 
+  /** Say something to it as the user, like a button in its words does. */
+  const say = (text) => view.value?.say(text)
+
   /** `[heads, hides, whole]` of an item: what stands above its rows, whether a row of it is left out, and whether their calls stand as in every chat. */
   function formOf(item, isLast) {
     if (item.kind === "talk") return [[], (row) => row.inbound]
@@ -82,18 +85,25 @@ export function useStream({ entries, loaded, fresh, End, on, t, locale }) {
     const runs = isLast && !item.entry
     const asks = own.some((row) => row.asks)
     const why = item.entry?.why || own[0]?.why || []
-    const more = { onOpen: on.open, onFile: on.file }
+    const more = { onOpen: on.open, onFile: on.file, onSay: say }
     const steps = (open || runs) && own.length > 1
     // Its hello stays; what it says between its steps at other wakes is folded with them.
     const says = item.entry && !steps && why.some((one) => one.kind === "first")
-    const hello = says ? firstWords(own.map((row) => row.message)) : ""
+    const messages = own.map((row) => row.message)
+    const hello = says ? firstWords(messages) : ""
+    const last = lastWords(messages, item.entry?.said || "")
+    const words = {
+      hello,
+      last,
+      ...view.value?.uiOf(messages.findLast((one) => one.role === "assistant")),
+    }
     head.of.push(runs, asks, own.length > 1, hello)
     return [
       [
         {
           ...head,
           on: { ...head.on, ...more },
-          props: { entry: item.entry, at: item.at, why, open: open || runs, steps, asks, hello },
+          props: { entry: item.entry, at: item.at, why, open: open || runs, steps, asks, ...words },
         },
       ],
       (row) => row === own[0] || !(steps || row.asks || row.made),
@@ -215,5 +225,5 @@ export function useStream({ entries, loaded, fresh, End, on, t, locale }) {
   const since = computed(() => rows.value.find((row) => row.at)?.at || 0)
   const beside = computed(() => !!view.value?.beside())
   const folds = (message) => !drawn.value.wholes.has(toRaw(message))
-  return { make, since, beside, folds, focus: () => view.value?.focus() }
+  return { make, since, beside, folds, say, focus: () => view.value?.focus() }
 }

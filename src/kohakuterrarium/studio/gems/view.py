@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.builtins.kt_ui.inline_text import inline_ui_text
 from kohakuterrarium.studio.gems.host.gem import LivingGem
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.record.settings import (
@@ -142,7 +143,11 @@ def _ringing(living: LivingGem) -> list[dict[str, Any]]:
         return []
     due = living.folder.results.ringing(living.now())
     return [
-        {key: result[key] for key in ("id", "at", "ring_at", "text")} for result in due
+        {
+            **{key: result[key] for key in ("id", "at", "ring_at")},
+            "text": inline_ui_text(result["text"]),
+        }
+        for result in due
     ]
 
 

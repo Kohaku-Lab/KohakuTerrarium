@@ -1,9 +1,9 @@
 <template>
   <!-- Assistant text: Markdown, with each inline <ui> block drawn as a kt.ui tree. -->
-  <MarkdownRenderer v-if="!segments" :content="shown" :whole="!streaming" :breaks="breaks" :origin="origin" />
+  <MarkdownRenderer v-if="!segments" :content="shown" :whole="!streaming" :breaks="breaks" :origin="origin" :can-pin="canPin" />
   <div v-else class="kt-assistant-text" data-test="assistant-text">
     <template v-for="(segment, i) in segments" :key="`${i}:${segment.kind}`">
-      <MarkdownRenderer v-if="segment.kind === 'markdown'" :content="segment.text" :whole="!streaming" :breaks="breaks" :origin="origin" />
+      <MarkdownRenderer v-if="segment.kind === 'markdown'" :content="segment.text" :whole="!streaming" :breaks="breaks" :origin="origin" :can-pin="canPin" />
       <ExtensionFenceBlock v-else-if="segment.kind === 'fence'" :id="segment.id" :source="segment.source" @say="(text) => emit('say', text)" />
       <InlineUiBlock v-else :source="segment.source" :closed="segment.closed" :streaming="streaming" :can-open-canvas="canOpenCanvas" :binding="bindingFor(blockIds[i])" :say-blocked="sayBlocked" @say="(text) => emit('say', text)" @open-canvas="(payload) => emit('open-canvas', payload)" />
     </template>
@@ -27,6 +27,8 @@ const props = defineProps({
   content: { type: String, default: "" },
   breaks: { type: Boolean, default: false },
   origin: { type: String, default: null },
+  // Whether its code can be opened on the canvas, where there is one.
+  canPin: { type: Boolean, default: true },
   streaming: { type: Boolean, default: false },
   canOpenCanvas: { type: Boolean, default: false },
   // The chat store and ``{tab, turn, branch}`` of this reply; without them block state stays local.

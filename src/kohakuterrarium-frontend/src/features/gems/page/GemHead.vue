@@ -18,6 +18,7 @@
         <el-dropdown-item v-else command="rest" :disabled="stopped" data-test="gem-rest"><span class="i-carbon-moon mr-2" />{{ t("gems.page.rest") }}</el-dropdown-item>
         <el-dropdown-item command="whole" :disabled="!session" data-test="gem-whole"><span class="i-carbon-launch mr-2" />{{ t("gems.page.whole") }}</el-dropdown-item>
         <li v-if="used" class="max-w-72 px-4 pt-2 pb-1 kt-text-caption leading-[1.125rem] text-warm-600 dark:text-warm-400" data-test="gem-used">{{ used }}</li>
+        <el-dropdown-item command="another" divided data-test="gem-another"><span class="i-carbon-add mr-2" />{{ t("gems.page.another") }}</el-dropdown-item>
       </el-dropdown-menu>
     </template>
   </el-dropdown>
@@ -41,7 +42,7 @@ defineProps({
   // What it used, in words.
   used: { type: String, default: "" },
 })
-// `run` with "diary", "wake", "rest", "endRest" or "whole".
+// `run` with "diary", "wake", "rest", "endRest", "whole" or "another".
 defineEmits(["run"])
 
 const { t } = useI18n()

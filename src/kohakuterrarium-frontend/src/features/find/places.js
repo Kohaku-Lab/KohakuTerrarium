@@ -68,7 +68,9 @@ export function usePlaces() {
 
   const gemWords = () => wordsOf(locale.value, "find.words.gems")
   const newGem = computed(() => ({
-    ...entry("gemNew", "", t("find.gemNew"), () => openTab({ kind: "gem", id: "gem" })),
+    ...entry("gemNew", "", t(gemStore.gems.length ? "find.gemAnother" : "find.gemNew"), () =>
+      openTab({ kind: "gem", id: "gem" }),
+    ),
     words: gemWords(),
     gem: "waiting",
   }))
@@ -89,7 +91,7 @@ export function usePlaces() {
             words: gemWords(),
             run: () => gemStore.open(gem),
           })),
-          ...(gemStore.gems.length ? [] : [newGem.value]),
+          newGem.value,
           gemChat.value,
         ],
   )
@@ -106,7 +108,7 @@ export function usePlaces() {
 
   return {
     pages,
-    /** The Gems, or the way to a first one, and the way to their chat apps. */
+    /** The Gems, the way to a new one and to their chat apps. */
     gems,
     hasGem: computed(() => gemStore.gems.length > 0),
     invite,

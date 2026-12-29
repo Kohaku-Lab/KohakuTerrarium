@@ -103,6 +103,7 @@ The menu of its picture at the top has:
 - **Diary**: its diary alone, without the conversation. **Back to the conversation** stands at its end.
 - **Wake now** and **Rest today**, and what it used in the last days.
 - **Open as an ordinary session**: the same conversation with its creatures, channels, files and side views.
+- **Set up another Gems**: for a task of its own. The search of KT leads there too.
 
 It wakes at once after its setup, and you see it work. It says hello, tells
 you who it is, and asks how you like to be called. What you write into its list, it begins within a
