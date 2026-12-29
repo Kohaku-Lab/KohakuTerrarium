@@ -133,7 +133,7 @@ export const WORDS = {
   "place.choose": ["appPlace.change", "appPlace.here", "appPlace.at"],
   "place.add": ["appPlace.computer", "appPlace.another"],
   "place.scan": "appPlace.scan.start",
-  "place.type": "appPlace.type",
+  "place.type": "appPlace.direct",
   "way.open:": "remote.open",
   "way.download:": "remote.download",
   "way.set-up:": "remote.setup.start",

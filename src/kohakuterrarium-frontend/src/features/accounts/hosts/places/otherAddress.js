@@ -48,7 +48,7 @@ function showAt(address) {
 
 /** Whether the computer at `url` answers at any address the app has of it. */
 export async function answersSomewhere(url) {
-  if (!hand("can").addresses) return (await whatAnswers(url)) === "kt"
+  if (!hand("can").addresses) return ["kt", "pairs"].includes(await whatAnswers(url))
   return Boolean((await handAndHear("reach", { computer: url }, "reached")).address)
 }
 
