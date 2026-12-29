@@ -278,6 +278,37 @@ async def test_what_keeps_it_from_happening(world):
     assert await lies() == 2
 
 
+async def test_a_slow_model_has_time_for_two_tries(world):
+    """Fault: with an hour of cache it began a minute before the end as well, where a
+    slow answer or one refusal came when the cache was gone."""
+    clock, llm = world.clock, world.llm
+    llm.lasts = llm.cache_promised = 3600
+    chat, refused = llm.chat, []
+
+    async def slow(messages, **kwargs):
+        clock.sleep(40)
+        if ASKED in str(messages[-1]) and not refused:
+            refused.append(clock.now())
+            raise ConnectionError("The service is overloaded")
+        async for chunk in chat(messages, **kwargs):
+            yield chunk
+
+    llm.chat = slow
+    set_compact_when_idle(20_000)
+    await world.talk(10)
+    went_out = clock.now() - 40
+    await world.pass_time(3400)
+    assert not refused
+    # The summary itself waits for the clock here, between its two tries.
+    await clock.advance(160, lambda: asyncio.sleep(0.3))
+    await world.settled()
+    ended = world.compactions()[-1]
+    assert (world.asked(), ended["type"]) == (1, "compact_complete")
+    assert ended["cached_tokens"] > 25_000
+    # Whoever comes back within three quarters of an hour finds it as it was.
+    assert 2880 < refused[0] - went_out < 3560
+
+
 async def test_a_task_does_not_pay_for_a_summary_that_was_under_way(world):
     """Fault: the tokens of a compaction that a task found running were its own."""
     agent, llm, question = world.agent, world.llm, "What is the serial?"

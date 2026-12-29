@@ -48,6 +48,7 @@ class Request:
         self._thinks = False
         self._held = False
         self._over = False
+        self._heard = False
         self._go_out()
 
     @cached_property
@@ -58,6 +59,8 @@ class Request:
         """Take what the provider tells."""
         if self._over:
             return
+        if sign in (Sign.WORKS, Sign.THINKS):
+            self._is_heard()
         match sign:
             case Again():
                 self._again, self._worked, self._thinks = sign, None, False
@@ -85,8 +88,15 @@ class Request:
     def begun(self) -> None:
         """The answer has begun, or the request has ended."""
         if not self._over:
+            self._is_heard()
             self._over = True
             self._desk.leaves(self)
+
+    def _is_heard(self) -> None:
+        """The first sign of life of the service to a request of the creature itself."""
+        if not self._heard and not self.job and self._since is not None:
+            self._heard = True
+            self._desk.waited = self._desk.clock.elapsed() - self._since
 
     def _go_out(self) -> None:
         clock = self._desk.clock
@@ -146,6 +156,8 @@ class SilenceDesk:
         self._clock = clock
         self._requests: list[Request] = []
         self._last: list[dict[str, Any]] = []
+        # How long the service took to begin its last answer to the creature itself.
+        self.waited: float | None = None
         self._watch: asyncio.Task | None = None
         self._watches_until = 0.0
         self._sooner = asyncio.Event()

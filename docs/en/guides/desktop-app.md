@@ -162,7 +162,7 @@ window, right-click a session in the left rail and choose **Open in new window**
 **Session: pop out into its own window** from the search (Ctrl+K). The session
 opens alone in a second window, handy for a second monitor; each session gets one
 window, and doing it again raises it. The window shows the same live session as the
-tab it came from. Close it, or drag it onto the tabs of the main window, and the session
+tab it came from. Close it (also with Ctrl+W), or drag it onto the tabs of the main window, and the session
 is a tab there again. Session windows that are
 open when you quit come back at the next start (**Reopen session windows**, on by
 default).
@@ -205,7 +205,8 @@ images, dragging does what it does in a browser.
 On macOS the menu bar has the standard application, File, Edit, View, Window and Help
 menus. Edit carries cut, copy, paste and select all (the page needs them for the keyboard
 shortcuts to work), and the app-specific items — Settings (⌘,), New Session (⌘N), Search
-(⌘K) and Pop Out Session — do what their names say. Windows has no menu bar; the search
+(⌘K) and Pop Out Session — do what their names say. ⌘W closes the tab in front first, and the window
+once only the Lab is left. Windows has no menu bar; the search
 (Ctrl+K) finds the same actions.
 
 ## Opening files and folders
@@ -281,6 +282,10 @@ token that only the app knows; the server exchanges it for a cookie that the
 window alone holds, and refuses every request without it, including requests from
 web pages in your browser. Requests whose `Host` or `Origin` is not the local
 address are refused too. `kt serve` and `kt web` are unchanged.
+
+When KT was started again behind a page that is still open, it does not know that page any more, and
+an amber line over the page says so. In the window of the app, **Reload** in that line opens it anew. In
+a browser, run `kt web`: the page goes on by itself then. Drafts and messages that were not sent yet stay.
 
 Another program of yours, such as the [VS Code extension](vscode.md), gets in with a key
 file in the KT folder that only your account may read. It signs a request for this one

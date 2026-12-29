@@ -104,6 +104,10 @@ half. Each part has its own tabs, so a session can stand beside another one, bes
 
 They work while you are not writing in a text box.
 
+In the desktop app and the installed web app `Ctrl+W` (`Cmd+W` on a Mac) closes the tab in front, also
+while you write. The Lab stays, and in a terminal `Ctrl+W` goes to the terminal. In a browser the key
+belongs to the browser.
+
 **Windows.** In the desktop app a tab is also dragged out of the window, and back in. See
 [Session windows](desktop-app.md#session-windows).
 

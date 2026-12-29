@@ -14,9 +14,11 @@ from kohakuterrarium.core.compact.arguments import shortened
 from kohakuterrarium.core.compact.from_cache import (
     LATEST_S,
     FromCache,
+    cache_lasts,
     cached_now,
     seconds_left,
 )
+from kohakuterrarium.core.compact.idle.moment import lead
 from kohakuterrarium.core.compact.text import (
     summary_input,
     summary_prompt,
@@ -26,6 +28,7 @@ from kohakuterrarium.core.compact.window import (
     counted_tokens,
     history_scale,
     history_tokens,
+    measured_prompt,
 )
 from kohakuterrarium.core.compact.worth import (
     Sizes,
@@ -42,8 +45,6 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# So long before the cache runs out it begins, and not later than ``LATEST_S``.
-LEAD_S = 60.0
 # The summary of an idle conversation takes at most this part of its size.
 _SUMMARY_SHARE = 16
 _LEAST_SUMMARY = 512
@@ -77,7 +78,7 @@ class IdleCompaction:
             if left is None:
                 await self._changed.wait()
                 continue
-            await self._clock.wait(left - LEAD_S, self._changed)
+            await self._clock.wait(left - self._lead(), self._changed)
             if self._changed.is_set():
                 continue
             self._looked = True
@@ -90,6 +91,16 @@ class IdleCompaction:
                     error=str(exc),
                     exc_info=True,
                 )
+
+    def _lead(self) -> float:
+        """How long before the cache runs out it begins."""
+        host = self._agent.controller
+        measured = measured_prompt(host)
+        size = measured.prompt_tokens if measured is not None else 0
+        return lead(cache_lasts(host) or 0.0, size, self._agent.silence.waited)
+
+    async def _pause(self, seconds: float) -> None:
+        await self._clock.wait(seconds, asyncio.Event())
 
     def _too_late(self) -> bool:
         left = seconds_left(self._agent.controller)
@@ -181,8 +192,9 @@ class IdleCompaction:
             manager.unfit,
             pays=own_pays,
             alone=True,
+            pause=self._pause,
         )
         return replace(aim, behind=behind), size
 
 
-__all__ = ["IdleCompaction", "LEAD_S"]
+__all__ = ["IdleCompaction"]

@@ -95,7 +95,7 @@ Without being asked:
 | **[Drives](goal.md)** with a goal, unless `autonomy=manual` | When their last turn ends, and no creature or background job it gave work to still works | One turn after another; after two that got nothing done the pause grows from a minute to an hour |
 | **[Creatures wired in a circle](terrariums.md#creatures-wired-in-a-circle)** | At every turn end of the other | Until one has nothing to say; from the third round on both are told of the circle |
 | **Compaction** | When the context fills up | Once in 30 seconds; after failures the pause grows to 10 minutes |
-| **[Compact while idle](sessions.md#compact-while-idle)**, off at first | About a minute before the provider's cache of a long conversation runs out | Once in each idle time, and only if that is cheaper than coming back to all of it |
+| **[Compact while idle](sessions.md#compact-while-idle)**, off at first | A few minutes at most before the provider's cache of a long conversation runs out | Once in each idle time, and only if that is cheaper than coming back to all of it |
 | **Session summaries**, the one line in History | After the first turn, every 5 turns, and after a compaction | One short call each. With **First prompt**, **Compaction summary** or **Off** there is none. A [worker](laboratory.md) follows the choice of its host |
 | **Tries after a fault** of the model's service | While it is away | The number of tries of the creature's settings, with growing pauses |
 

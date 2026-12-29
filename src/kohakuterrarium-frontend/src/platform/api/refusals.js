@@ -13,6 +13,7 @@ const TEXTS = {
   page_not_allowed: "remote.refused.unknownPage",
   auth_required: "remote.refused.loginNeeded",
   admin_required: "remote.refused.adminNeeded",
+  app_window_only: "remote.startedAgain",
 }
 
 // A request without an answer: the machine is gone, or it is only slow.
@@ -73,6 +74,8 @@ export function readRefusal(error) {
     data.detail = translate(useLocaleStore().locale, "node.stoppedUntil", { time: data.time })
   else if (data?.code === "session_damaged")
     data.detail = translate(useLocaleStore().locale, `history.damage.${data.damage}`)
+  // Another KT that belongs to its own window says that itself.
+  else if (code === "app_window_only" && useHostsStore().activeHostId) readSaid(error)
   else if (code in TEXTS) data.detail = refusalOf(code)
   else readSaid(error)
 }

@@ -176,6 +176,15 @@ class SummaryWriting:
         return await self._by(own, text)
 
     async def _from_cache(self, behind: FromCache) -> str:
+        try:
+            return await self._once_from_cache(behind)
+        except Exception as exc:
+            if not await behind.may_ask_again(exc):
+                raise
+            logger.info("A summary is asked for once more", error=str(exc))
+        return await self._once_from_cache(behind)
+
+    async def _once_from_cache(self, behind: FromCache) -> str:
         llm, result = behind.sibling(), ""
         before = getattr(llm, "last_usage", None)
         try:

@@ -14,7 +14,7 @@
 | `arguments.py` | the messages that stay, made shorter |
 | `branch.py` | which recorded events a summary stands for |
 | `shown.py` | why one happened and an end that changed nothing, in words |
-| `idle/` | the one while the creature is idle: `watch.py` waits for the moment before the provider's cache runs out and decides whether a summary pays |
+| `idle/` | the one while the creature is idle: `moment.py` says how long before the provider's cache runs out it begins, `watch.py` waits for that and decides whether a summary pays |
 
 ## The life of a compaction
 

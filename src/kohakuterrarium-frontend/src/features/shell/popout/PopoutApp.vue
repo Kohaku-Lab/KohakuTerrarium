@@ -20,7 +20,8 @@ import { acquireScope, releaseScope } from "@/platform/scope/useScope"
 import { useWindowChrome } from "@/platform/desktop/useWindowChrome"
 import { useDesktopPublisher } from "@/ext/host/work/desktopContext"
 import { useWorkContext } from "@/ext/host/work/workContext"
-import { ackPopoutWindow } from "@/platform/desktop/hostBridge"
+import { ackPopoutWindow, returnPopoutWindow } from "@/platform/desktop/hostBridge"
+import { useCloseKey } from "@/platform/keyboard/keys/closeKey"
 
 /** One session shown alone in a native window; the shell opens it with `?kt_popout=<scope>`. */
 const props = defineProps({
@@ -33,6 +34,7 @@ onScopeDispose(() => releaseScope(sessionScope))
 useDesktopPublisher(() => useWorkContext({ scope: props.scope, local: true, includeSpeech: true }))
 useWindowChrome()
 useFollowSettings()
+useCloseKey(() => void returnPopoutWindow(true))
 const tab = computed(() => ({ id: `popout:${props.scope}`, kind: "attach", target: props.scope }))
 
 onMounted(() => {
