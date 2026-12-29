@@ -14,7 +14,8 @@ The block has a section for each thing that changes by itself, so that a change
 repeats no other:
 
 - ``## The graph``: what a graph is and how its creatures reach each other; also for a
-  creature alone that can spawn others, unless its prompt was replaced
+  creature alone that can spawn others, unless its prompt was replaced or the context of
+  its model is small
 - ``## Working with the group``: what holds in every group, and the tags of arrivals
 - ``## Your place in the group``: the name every other creature reads for the caller
   (``— privileged`` suffix when applicable), its id where that differs, the channels
@@ -28,7 +29,9 @@ import asyncio
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.core.agent.prompt.sizes import tokens_of
 from kohakuterrarium.core.tools.gate import is_tool_visible
+from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.prompt.framework_hints import (
     HINT_GROUP_GROWTH,
     HINT_GROUP_MODEL,
@@ -37,6 +40,7 @@ from kohakuterrarium.prompt.framework_hints import (
     is_default_hint,
     team_block,
 )
+from kohakuterrarium.prompt.sections import Section
 from kohakuterrarium.terrarium.creature.naming import find_called, graph_members
 from kohakuterrarium.terrarium.events import EventKind
 from kohakuterrarium.terrarium.graph.ownership import children_of, kin_elsewhere
@@ -61,6 +65,9 @@ _ARRIVALS = (
     "`[Channel '<name>' from <sender>, id <id>]`; to answer a channel message, pass "
     "its id as `reply_to`."
 )
+
+# For a creature alone the graph takes at most this part of the opening of a small context.
+_OPENING_SHARE = 16
 
 _REFRESH_DEBOUNCE_SEC = 0.1
 _REFRESH_KINDS = {
@@ -270,7 +277,8 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
         picture = graph_block(may_spawn=can_spawn)
     if not (listens or sends or output_in or output_out or grouped):
         replaced = getattr(creature.agent, "prompt_is_replaced", False)
-        return picture if can_spawn and not replaced else ""
+        wanted = can_spawn and not replaced and _has_room(creature, picture)
+        return picture if wanted else ""
 
     privileged_suffix = " — privileged" if creature.is_privileged else ""
 
@@ -317,6 +325,14 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
     if team:
         lines.extend(["", team])
     return "\n".join(lines).rstrip()
+
+
+def _has_room(creature: "Creature", text: str) -> bool:
+    """Whether ``text`` takes little of what the model has room for before a conversation."""
+    room = room_of(getattr(creature.agent, "llm", None))
+    if not room.small:
+        return True
+    return tokens_of([Section(_OWNER, text)]) <= room.opening // _OPENING_SHARE
 
 
 def _can_spawn(creature: "Creature") -> bool:

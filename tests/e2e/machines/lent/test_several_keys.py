@@ -17,6 +17,7 @@ from tests.e2e.machines._lab_harness import (
     RealLabSubprocessWorker,
 )
 from tests.helpers.models.fake_model_server import Answer, fake_model_server
+from tests.helpers.waiting import not_in_use, wait_until
 
 pytestmark = [pytest.mark.timeout(120), pytest.mark.real_llm_provider]
 
@@ -98,5 +99,10 @@ async def test_a_worker_goes_on_with_the_next_key_of_the_host(
                 assert (now["wanted"], now["whose"]) == (second, "here")
                 assert await asyncio.wait_for(say("And now"), limit) == [TWO]
             left = [path for path in (tmp_path / "w1").rglob("*") if path.is_file()]
+            said = {path: await _content(path) for path in left}
             for key in KEYS:
-                assert [p for p in left if key.encode() in p.read_bytes()] == []
+                assert [path for path in left if key.encode() in said[path]] == []
+
+
+async def _content(path: Path) -> bytes:
+    return (await wait_until(not_in_use(lambda: [path.read_bytes()])))[0]

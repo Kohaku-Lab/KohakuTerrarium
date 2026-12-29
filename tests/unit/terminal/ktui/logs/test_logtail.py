@@ -45,8 +45,7 @@ def test_lines_of_every_thread_are_taken_until_the_end_and_nobody_waits():
     assert lines == [
         "W probe: from the first thread",
         "W probe: from the second thread",
-        "W probe: Token usage [total=7, note=two",
-        "lines]",
+        "W probe: Token usage [total=7, note=two\\nlines]",
         "a stray print",
         "中文 from a child",
     ]

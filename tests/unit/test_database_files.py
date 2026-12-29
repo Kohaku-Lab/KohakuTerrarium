@@ -53,6 +53,7 @@ PLAIN = {
     f"{APART}/program.py": "runs in a process of its own",
     "session/artifact_sync/receive.py": "pictures and other artifacts",
     "session/artifact_sync/send.py": "pictures and other artifacts",
+    "session/own/seals.py": "log files of KT",
     "session/pearls/read.py": "files of a pearl",
     "session/pearls/shelf.py": "files of a pearl",
     "session/pearls/words.py": "files of a pearl",
