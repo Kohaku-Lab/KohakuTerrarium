@@ -2,7 +2,7 @@ import { ElMessage } from "element-plus"
 import { nextTick, onActivated, onDeactivated, onMounted, ref, watch } from "vue"
 
 import { placeInRow, showPlace } from "@/features/history/viewer/placeInRow"
-import { answeredRow, isOtherVersion } from "@/features/chat/room/answered"
+import { answeredRow, isOtherVersion } from "@/features/chat/room/answering/answered"
 import { callOf, reaches, saidAt } from "@/features/chat/room/rows"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useV2T } from "@/platform/i18n/sessionTexts"

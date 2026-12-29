@@ -29,7 +29,7 @@ import {
 } from "@/features/chat/room/rows"
 import { startsTurn } from "@/features/chat/message/answers"
 import { GO_TO_ANSWERED } from "@/features/chat/message/messageActions"
-import { answeredRow, isOtherVersion } from "@/features/chat/room/answered"
+import { answeredRow, isOtherVersion } from "@/features/chat/room/answering/answered"
 import { useRoomMembers } from "@/features/chat/room/useRoomMembers"
 import { useRoomReading } from "@/features/chat/room/useRoomReading"
 import { useRoomsStore } from "@/state/rooms/rooms"

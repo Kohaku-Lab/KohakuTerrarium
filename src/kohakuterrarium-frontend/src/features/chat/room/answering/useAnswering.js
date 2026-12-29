@@ -2,7 +2,7 @@ import { computed, inject } from "vue"
 
 import { answerRows } from "@/features/chat/message/answers"
 import { GO_TO_ANSWERED } from "@/features/chat/message/messageActions"
-import { chosenIn, quoteOfRow } from "@/features/chat/room/answered"
+import { chosenIn, quoteOfRow } from "@/features/chat/room/answering/answered"
 import { useRoom } from "@/features/chat/room/room"
 import { messageId } from "@/features/chat/room/rows"
 import { splitAnswered } from "@/state/message/answered"

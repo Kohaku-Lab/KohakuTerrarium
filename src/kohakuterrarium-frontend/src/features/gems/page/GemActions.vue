@@ -46,7 +46,7 @@ const view = defineModel("view", { type: String, required: true })
 const only = defineModel("only", { type: Boolean, required: true })
 
 const QUIET = "h-9 px-2.5 rounded-lg flex items-center gap-1.5 kt-text-body whitespace-nowrap text-warm-600 dark:text-warm-300 hover:bg-warm-300/50 dark:hover:bg-warm-700/50 disabled:opacity-50"
-const ICON = "w-9 h-9 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 rounded-lg flex items-center justify-center text-lg text-warm-600 dark:text-warm-300 hover:bg-warm-300/50 dark:hover:bg-warm-700/50"
+const ICON = "w-9 h-9 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 rounded-lg flex items-center justify-center kt-text-title text-warm-600 dark:text-warm-300 hover:bg-warm-300/50 dark:hover:bg-warm-700/50"
 const ON = "!text-iolite dark:!text-iolite-light bg-iolite/10"
 
 const { t } = useI18n()
