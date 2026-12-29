@@ -61,7 +61,12 @@ watch(
 const asking = ref(false)
 const registering = ref(false)
 const asks = computed(() => (kind.value === "login" && registering.value ? (auth.firstAdmin === "make" ? "firstAdmin" : "register") : kind.value))
-const title = computed(() => t(`hosts.gate.${asks.value}`, { name: hostName(hosts.loginHost) }))
+const title = computed(() => {
+  const name = hostName(hosts.loginHost)
+  // The address below says which server it is, as long as that has not told its name.
+  if (asks.value === "login" && name === t("hosts.thisServer")) return t("hosts.login.submit")
+  return t(`hosts.gate.${asks.value}`, { name })
+})
 const address = computed(() => shownAddress(hosts.loginHost.url))
 
 const tryToken = async (token) => hostProblem(await auth.submitHostToken(token))

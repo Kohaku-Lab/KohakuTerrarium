@@ -136,13 +136,19 @@ final class PlaceSheet {
         row(Kt.PHONE, words("place_phone"), "", words("place_rests"), quiet);
         for (ComputerList.Computer one : Listed.all(activity).inOrder()) {
             Reach.State answer = answers.get(one.address);
-            row(one.address, one.name(), one.address.replaceFirst("^https?://", ""),
+            row(one.address, one.name(), addressBelow(one.address, one.name()),
                 words(wordOf(answer)), colourOf(answer));
         }
         body.addView(button(words("place_add"), ink, () -> {
             close();
             chosen.add();
         }), below(12, false));
+    }
+
+    /** The address for the line below ``name``; empty where that is the address itself. */
+    private static String addressBelow(String kt, String name) {
+        String address = kt.replaceFirst("^https?://", "");
+        return address.equals(name) ? "" : address;
     }
 
     private void row(String kt, String name, String address, String state, int colour) {
@@ -210,7 +216,8 @@ final class PlaceSheet {
         editing = true;
         body.removeAllViews();
         title(Listed.all(activity).nameOf(kt));
-        body.addView(oneLine(kt.replaceFirst("^https?://", ""), 13, quiet, false));
+        String address = addressBelow(kt, Listed.all(activity).nameOf(kt));
+        if (!address.isEmpty()) body.addView(oneLine(address, 13, quiet, false));
 
         body.addView(text(words("place_name"), 14, ink, true), below(20, false));
         EditText name = new EditText(activity);
