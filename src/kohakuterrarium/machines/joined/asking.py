@@ -7,7 +7,7 @@ from typing import Any
 
 import httpx
 
-from kohakuterrarium.laboratory._internal.proof import is_at
+from kohakuterrarium.laboratory._internal.proof import end_pairing, is_at
 from kohakuterrarium.laboratory._internal.transport.base import (
     ConnectionClosed,
     ConnectionRefused,
@@ -18,9 +18,14 @@ from kohakuterrarium.laboratory.pairing.earlier import shown_of
 from kohakuterrarium.laboratory.pairing.joined import Joined
 from kohakuterrarium.laboratory.pairing.keys import is_public_key, new_key, public_of
 from kohakuterrarium.machines.joined.errors import JoinError
+from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.outside.clients import async_client
 
+logger = get_logger(__name__)
+
 ANSWER_SECONDS = 30.0
+# Somebody waits for the page or the command meanwhile.
+LEAVE_SECONDS = 10.0
 POLL_SECONDS = 1.0
 # A tunnel that hiccups for a moment does not end the pairing.
 _PATIENCE = 10
@@ -130,6 +135,16 @@ async def check(joined: Joined, name: str) -> None:
         raise JoinError("another_host")
 
 
+async def tell_left(joined: Joined, name: str) -> bool:
+    """Have the host of a pairing end it; False when that is still to do there."""
+    try:
+        end = end_pairing(WebSocketTransport(), joined, name)
+        return await asyncio.wait_for(end, LEAVE_SECONDS)
+    except (ConnectionRefused, ConnectionClosed, OSError, asyncio.TimeoutError) as exc:
+        logger.info("the host was not told that this machine left", error=str(exc))
+        return False
+
+
 def _json(answer: httpx.Response) -> dict[str, Any]:
     try:
         said = answer.json()
@@ -138,4 +153,4 @@ def _json(answer: httpx.Response) -> dict[str, Any]:
     return said if isinstance(said, dict) else {}
 
 
-__all__ = ["Asked", "address_in", "answer_to", "ask", "check"]
+__all__ = ["Asked", "address_in", "answer_to", "ask", "check", "tell_left"]

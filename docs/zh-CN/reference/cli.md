@@ -999,7 +999,7 @@ kt join [--leave]
 | `<code>` | 只能用一次，5 分钟内有效。在终端里没有给时会询问。 |
 | `--name` | 这台电脑在那个 KT 上的名称，默认是电脑的名称。搭配 `--leave` 或新的地址时，指定是哪一个 worker。 |
 | `--at-login` | 在后台运行，每次登录这台电脑时自己连回来。之后也可以用 `kt service install --client --name NAME` 设置。 |
-| `--leave` | 不再为那个 KT 工作。存放对话的文件夹会留着。 |
+| `--leave` | 不再为那个 KT 工作。那边的配对也会结束；通知不到时，会说要在那边移除这台电脑。存放对话的文件夹会留着。 |
 | `--home-dir` | worker 的配置文件夹，默认是 `~/.kohakuterrarium`；第二个 worker 用 `~/.kohakuterrarium-workers` 下面的文件夹。 |
 
 不带 `--host`、`--token` 直接运行 `kt lab-client`，就能把配对过的 worker 再启动起来，容器和服务里也一样。

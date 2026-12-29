@@ -14,7 +14,7 @@ from kohakuterrarium.utils.process.identity import Match, identity, match
 
 FILE = "joined.json"
 STATE_FILE = "joined-state.json"
-# The pairings that ended here, whose keys show their hosts who comes back.
+# The pairings before, whose keys show their hosts who comes back.
 LEFT_FILE = "joined-before.json"
 _MOST_LEFT = 4
 # The states in which the worker looks for its host and does not reach it.
@@ -55,10 +55,11 @@ class JoinedFile:
             return None
 
     def write(self, joined: Joined) -> None:
-        """Keep a pairing in place of the one before."""
+        """Keep a pairing in place of the one before, which is one of :meth:`left` then:
+        a host that did not know who came back gives the name back at the next time."""
         self.home.mkdir(parents=True, exist_ok=True)
+        self._end_present(joined.id)
         write_private_text(self._path, json.dumps(asdict(joined), indent=2))
-        self._keep_left(self._left_of_others(joined.host_key))
         if not self.state()["runs"]:
             remove_file(self._state)
 
@@ -83,20 +84,17 @@ class JoinedFile:
     def forget(self) -> None:
         """No worker comes in with this pairing any more; it is one of those that
         :meth:`left` tells."""
-        if (now := self.read()) is not None:
-            self._keep_left([now, *self._left_of_others(now.host_key)][:_MOST_LEFT])
+        self._end_present()
         remove_file(self._path)
         remove_file(self._state)
 
-    def _left_of_others(self, host_key: str) -> list[Joined]:
-        return [one for one in self.left() if one.host_key != host_key]
-
-    def _keep_left(self, pairings: list[Joined]) -> None:
-        if pairings:
-            kept = json.dumps([asdict(one) for one in pairings], indent=2)
-            write_private_text(self._left, kept)
-        else:
-            remove_file(self._left)
+    def _end_present(self, next_id: str = "") -> None:
+        now = self.read()
+        if now is None or now.id == next_id:
+            return
+        ended = [now, *(one for one in self.left() if one.id != now.id)]
+        kept = [asdict(one) for one in ended[:_MOST_LEFT]]
+        write_private_text(self._left, json.dumps(kept, indent=2))
 
     def tell(self, state: str, why: str = "") -> None:
         """Note how the connection of the worker stands that this process runs."""

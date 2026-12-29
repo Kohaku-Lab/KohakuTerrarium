@@ -17,6 +17,7 @@ from kohakuterrarium.laboratory._internal.handshake import (
     NotYetError,
     put_off,
     refuse_removed,
+    say_ended,
 )
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.proof import ask_proof
@@ -41,12 +42,14 @@ class PairedMachines:
     """Knows the machines with a key of their own and brings each to its account."""
 
     def __init__(self, app_state: Any, folder: Path) -> None:
-        self.store = MachineStore(folder / "machines.json")
+        self._hosts = Hosts(app_state)
+        self.store = MachineStore(
+            folder / "machines.json", main_account=self._hosts.main_account
+        )
         self._key_file = folder / "host-key"
         self._key = ""
         self._reading_key = asyncio.Lock()
         self._app = app_state
-        self._hosts = Hosts(app_state)
         self._looking: asyncio.Task[None] | None = None
 
     async def host_key(self) -> str:
@@ -75,10 +78,7 @@ class PairedMachines:
         of a machine that never was paired it gets by the id of its worker.
         """
         host_key = public_of(await self.host_key())
-        kept = await run_in_io_executor(self.store.all)
-        former = await run_in_io_executor(self.store.former)
-        mine = [one for one in kept if one.account == account]
-        former = [one for one in former if one.account == account]
+        mine, former = await run_in_io_executor(self.store.of_account, account)
         proven = {
             one.id for one in [*mine, *former] if earlier.had(one.id, one.key, host_key)
         }
@@ -91,9 +91,7 @@ class PairedMachines:
             taken = {one.name for one in former if one.id not in proven}
         else:
             # Unless a machine with the pass code took the name since.
-            former = [
-                one for one in former if names.get(one.name, "") in {"", *one.computers}
-            ]
+            former = [one for one in former if one.had_last(names.get(one.name))]
             paired = {one.name for one in [*mine, *former]}
             free = {one.name for one in former if one.id in proven} | {
                 name
@@ -122,13 +120,20 @@ class PairedMachines:
         """Whether there is a machine with this pairing; it did not prove that yet."""
         return await run_in_io_executor(self.store.get, pairing) is not None
 
-    async def has_name(self, host: HostEngine, name: str) -> bool:
-        """Whether a paired machine of ``host`` has this name, also one that is off."""
-        for one in await run_in_io_executor(self.store.all):
+    async def keeps_name(self, host: HostEngine, name: str, computer: str) -> bool:
+        """Whether a name of ``host`` is not for the worker ``computer`` with the pass code:
+        a paired machine has it, also one that is off, or had it and was removed. In that
+        case the worker of that machine itself may take it."""
+        paired, former = await run_in_io_executor(self.store.with_name, name)
+        former = [
+            one
+            for one in former
+            if one.had_last(host.names.had_by(name)) and computer not in one.computers
+        ]
+        for one in [*paired, *former]:
             with suppress(NotYetError):
-                if one.name == name:
-                    if await self._hosts.by_account(one.account) is host:
-                        return True
+                if await self._hosts.by_account(one.account) is host:
+                    return True
         return False
 
     async def let_in(
@@ -138,7 +143,7 @@ class PairedMachines:
         it. It has the name it was paired under, whatever it calls itself."""
         try:
             answer = ask_proof(conn, hello, await self.host_key(), address)
-            signed_by = await asyncio.wait_for(answer, PROOF_SECONDS)
+            proof = await asyncio.wait_for(answer, PROOF_SECONDS)
         except (ConnectionClosed, asyncio.TimeoutError):
             # Also one that only looked whether its host is here.
             await conn.close()
@@ -148,8 +153,15 @@ class PairedMachines:
             await conn.close()
             return
         machine = await run_in_io_executor(self.store.get, hello.pairing)
-        if machine is None or not signed_by(machine.key):
+        if machine is None and proof.leaves:
+            await say_ended(conn, hello)
+            return
+        if machine is None or not proof.is_by(machine.key):
             await refuse_removed(conn, hello)
+            return
+        if proof.leaves:
+            await self.remove(machine.id)
+            await say_ended(conn, hello)
             return
         hello = replace(hello, client_name=machine.name)
         try:

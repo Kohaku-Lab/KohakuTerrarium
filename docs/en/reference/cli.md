@@ -1236,7 +1236,7 @@ when one is not reached.
 | `<code>` | Works once and for 5 minutes. In a terminal it is asked for when it is missing. |
 | `--name` | What the other KT calls this computer; by default its name. With `--leave` or a new address: which worker is meant. |
 | `--at-login` | Run in the background, and join again whenever you log in to this computer. `kt service install --client --name NAME` does the same later. |
-| `--leave` | Work for that KT no more. The folder with the sessions stays. |
+| `--leave` | Work for that KT no more; the pairing ends there too, or it says that you have to remove this computer there. The folder with the sessions stays. |
 | `--home-dir` | Config folder of the worker; by default `~/.kohakuterrarium`, and a folder below `~/.kohakuterrarium-workers` for a second one. |
 
 `kt lab-client` alone, without `--host` and `--token`, starts a paired worker again, also in a container or a service.

@@ -51,6 +51,9 @@ SHARED_PATHS_SINCE = "1.1"
 STAYS_OFF_SINCE = "1.1"
 """From this laboratory version on a worker stays off when the user disconnects it."""
 
+LEFT = "left"
+"""Why a host refuses a paired machine that said it leaves: its pairing is over."""
+
 HOST_NODE_ID = "_host"
 """Sentinel NodeId for the host. Both sides know this convention.
 
@@ -364,7 +367,8 @@ class RejectPayload:
     Attributes:
         reason: Short, machine-readable category. Conventional values:
             ``"protocol_mismatch"``, ``"auth_failed"``, ``"invalid_name"``,
-            ``"name_conflict"``, ``"blocked"``, ``"disconnected"``, ``"removed"``.
+            ``"name_conflict"``, ``"blocked"``, ``"disconnected"``, ``"removed"``,
+            ``"left"``.
         detail: Human-readable details for logging.
     """
 
@@ -511,6 +515,7 @@ __all__ = [
     "HOST_NODE_ID",
     "HelloPayload",
     "LAB_PROTOCOL_VERSION",
+    "LEFT",
     "LONGEST_NAME",
     "MESSAGE_IDS_SINCE",
     "SHARED_PATHS_SINCE",

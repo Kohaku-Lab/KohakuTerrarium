@@ -43,13 +43,25 @@ class FormerName:
     key: str
     computers: list[str] = field(default_factory=list)
 
+    def had_last(self, computer: str | None) -> bool:
+        """Whether nobody took the name since, when ``computer`` had it last; that is
+        None or empty where it is not known."""
+        return not computer or computer in self.computers
+
 
 class MachineStore:
     """Every paired machine of one config folder, shared by its servers."""
 
-    def __init__(self, path: Path, clock: Callable[[], float] = time.time) -> None:
+    def __init__(
+        self,
+        path: Path,
+        clock: Callable[[], float] = time.time,
+        main_account: Callable[[], int | None] = lambda: None,
+    ) -> None:
         self._file = SharedFile(path)
         self._clock = clock
+        # Whose the machines from before there were accounts are.
+        self._main_account = main_account
         self._machines: dict[str, Machine] = {}
         self._former: list[FormerName] = []
 
@@ -58,10 +70,29 @@ class MachineStore:
         self._load()
         return list(self._machines.values())
 
-    def former(self) -> list[FormerName]:
-        """The names of machines that were removed or go on under another name."""
+    def of_account(self, account: int | None) -> tuple[list[Machine], list[FormerName]]:
+        """The machines of an account, and the names that machines of it had."""
         self._load()
-        return list(self._former)
+        whose = self._whose(account)
+
+        def is_mine(one: Machine | FormerName) -> bool:
+            return whose(one.account) == whose(account)
+
+        mine = list(filter(is_mine, self._machines.values()))
+        return mine, list(filter(is_mine, self._former))
+
+    def with_name(self, name: str) -> tuple[list[Machine], list[FormerName]]:
+        """Whoever has or had a name, in any account."""
+        self._load()
+        paired = [one for one in self._machines.values() if one.name == name]
+        return paired, [one for one in self._former if one.name == name]
+
+    def _whose(self, *accounts: int | None) -> Callable[[int | None], int | None]:
+        """Gives the first administrator and none the same sign: both have one laboratory."""
+        rows = (one.account for one in [*self._machines.values(), *self._former])
+        numbers = {one for one in (*accounts, *rows) if one is not None}
+        main = self._main_account() if numbers else None
+        return lambda account: None if account == main else account
 
     def ids(self) -> set[str]:
         return {machine.id for machine in self.all()}
@@ -87,12 +118,14 @@ class MachineStore:
         stay its own, and ``computers`` the ids of its workers.
         """
         now, made = self._clock(), []
+        whose = self._whose(account)
 
         def put(machines: dict[str, Machine], former: list[FormerName]) -> None:
             for one in before:
-                if one in machines and machines[one].account == account:
+                if one in machines and whose(machines[one].account) == whose(account):
                     former.append(_former(machines.pop(one)))
-            names = {m.name for m in machines.values() if m.account == account}
+            mine = [m for m in machines.values() if whose(m.account) == whose(account)]
+            names = {one.name for one in mine}
             free = _free_name(name, names | set(taken))
             new_id = secrets.token_hex(8)
             ids = list(computers)
@@ -140,7 +173,7 @@ class MachineStore:
                 del machines[one]
             former[:] = [one for one in former if one.account != account]
 
-        if any(one.account == account for one in [*self.all(), *self.former()]):
+        if any(one.account == account for one in [*self.all(), *self._former]):
             self._change(end)
 
     def _load(self) -> None:
@@ -163,9 +196,10 @@ class MachineStore:
             machines = {machine.id: machine for machine in self.all()}
             former = list(self._former)
             edit(machines, former)
-            here = {(m.account, m.name) for m in machines.values()}
+            whose = self._whose(*(m.account for m in [*machines.values(), *former]))
+            here = {(whose(m.account), m.name) for m in machines.values()}
             # The last one of a name had it last.
-            by_name = {(one.account, one.name): one for one in former}
+            by_name = {(whose(one.account), one.name): one for one in former}
             kept = [asdict(one) for at, one in by_name.items() if at not in here]
             rows = [asdict(m) for m in machines.values()]
             self._file.write({"machines": rows, "former": kept})

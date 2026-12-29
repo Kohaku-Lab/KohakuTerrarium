@@ -15,7 +15,7 @@ logger = get_logger(__name__)
 
 
 class HomeDoor(Door):
-    """Keeps the name of a paired machine for that one, also while it is off."""
+    """Keeps the name of a paired machine for that one, also when it is off or removed."""
 
     def __init__(self, app_state: Any) -> None:
         super().__init__(WebSocketTransport(), Hosts(app_state).by_token)
@@ -25,8 +25,8 @@ class HomeDoor(Door):
         self, host: HostEngine, conn: Connection, hello: HelloPayload
     ) -> None:
         remote = getattr(self._app, "remote_access", None)
-        if remote is None or not await remote.machines.paired.has_name(
-            host, hello.client_name
+        if remote is None or not await remote.machines.paired.keeps_name(
+            host, hello.client_name, hello.machine
         ):
             await host.accept(conn, hello)
             return

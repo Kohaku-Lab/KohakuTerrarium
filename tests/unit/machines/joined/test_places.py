@@ -53,7 +53,10 @@ def test_a_computer_that_left_can_still_show_who_it_was(home):
     assert pairings() == [OTHER, HOST]
     new = Joined("id3", "https://c.example", "studio", "host key", "new")
     keep(new, "desk")
-    assert sorted(one.id for one in pairings()) == ["id2", "id3"]
+    assert [one.id for one in pairings() if one.host_key == "host key"] == [
+        "id3",
+        "id1",
+    ]
 
 
 async def test_what_a_computer_with_many_workers_shows_is_read_by_a_host():

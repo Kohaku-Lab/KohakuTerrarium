@@ -12,6 +12,7 @@ NEW_ADDRESS = (
     "If it has a new address now, that stands on {host} under Settings > Machines. "
     "Then run here: {command}"
 )
+NO_MORE = "This computer works for {host} no more."
 MOVE = "kt join <address>"
 _SINCE = "not reachable since {time}, it tries again"
 _STATES = {
@@ -39,4 +40,4 @@ def to_do(row: dict[str, Any]) -> list[str]:
     return [f"  {line}" for line in wrapped(told, LINE - 2, whole=MOVE)]
 
 
-__all__ = ["LINE", "MOVE", "NEW_ADDRESS", "stands", "to_do"]
+__all__ = ["LINE", "MOVE", "NEW_ADDRESS", "NO_MORE", "stands", "to_do"]

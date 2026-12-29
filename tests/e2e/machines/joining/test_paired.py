@@ -136,6 +136,7 @@ def test_computers_of_another_network_are_paired_and_taken_away(tmp_path):
 
                     # Who left and comes back is no second computer.
                     desk.run("join", "--leave")
+                    assert _side(server)["machines"] == []
                     at_desk.kill()
                     with _joins(server, desk, "desk"):
                         rows = _side(server)["machines"]
