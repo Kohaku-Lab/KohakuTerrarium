@@ -241,6 +241,12 @@ export const useHostsStore = defineStore("hosts", {
   },
 
   actions: {
+    /** Whether the login this page uses on the active host is still the saved one. */
+    loginIsSaved() {
+      const saved = _loadPersisted().hosts.find((host) => host.id === this.activeHostId)
+      return !this.activeHostId || saved?.userToken === this.activeUserToken
+    },
+
     /** Adopt credentials already persisted by another window without writing them back. */
     reloadFromStorage() {
       this._adopt(_loadPersisted())

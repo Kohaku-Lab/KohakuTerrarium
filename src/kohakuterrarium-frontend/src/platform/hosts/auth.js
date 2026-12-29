@@ -178,6 +178,11 @@ export const useAuthStore = defineStore("auth", {
       return this.sameOriginUser
     },
 
+    /** Whether the server of this page did not answer, so that nobody said who is logged in there. */
+    sameOriginUnknown() {
+      return !this.sameOriginUser && this.statusByHost._same_origin === "unreachable"
+    },
+
     /** True when the active host has multi-user enabled AND the current
      *  user's role is ``admin``.  This is the ONLY gate for the admin
      *  portal — the backend enforces the same (``_require_admin`` on the
