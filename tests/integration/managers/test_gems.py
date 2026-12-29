@@ -905,7 +905,10 @@ class TestGemsIntegration:
         await life.settled()
         words, told, sent = minds.read[read:]
         assert "when is it?" in told and not line("#work", "Ruby: At nine")
-        assert "ann (to you): when is it?" in words and "when is it?" not in sent
+        assert (
+            "ann (your user, to you): when is it?" in words
+            and "when is it?" not in sent
+        )
         assert '[#work: in Fake, Office, you are "Ruby" there: +react' in words
         assert "nothing of this conversation" in words
         assert "Fake" not in minds.prompts[-1] and "#work" not in minds.prompts[-1]
@@ -1040,7 +1043,7 @@ class TestGemsIntegration:
         await until(lambda: door.record.heard)
         await life.pass_time(10)
         await life.settled()
-        assert "ann (to you): :dog:" in minds.read[-1]
+        assert "ann (your user, to you): :dog:" in minds.read[-1]
         assert "[#work:" not in minds.read[-1], "it is said once"
         assert shown() == [":cat:", ":dog:"]
         keys = {row["token"]: row["key"] for row in door.symbols.show()}
@@ -1091,7 +1094,9 @@ class TestGemsIntegration:
             await until(lambda: door.record.heard)
             await life.pass_time(10)
             in_group = await until(
-                lambda: [one for one in minds.read if "ann (to you): [file" in one]
+                lambda: [
+                    one for one in minds.read if "ann (your user, to you): [file" in one
+                ]
             )
             assert "written down by KT:] water the fern" in in_group[0]
             await life.settled()

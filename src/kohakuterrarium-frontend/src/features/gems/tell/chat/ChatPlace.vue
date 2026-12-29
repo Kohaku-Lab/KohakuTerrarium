@@ -23,7 +23,7 @@
         ></span>
       </div>
       <div v-if="!place.everybody && Object.keys(place.passers_by).length" class="flex flex-wrap items-center gap-1.5" data-test="gem-chat-unheard">
-        <span :class="HINT">{{ t("gems.chat.unheard") }}</span>
+        <span class="w-full" :class="HINT">{{ t("gems.chat.unheard") }}</span>
         <button v-for="(name, id) in place.passers_by" :key="id" type="button" class="kt-tap-around kt-v2-b kt-v2-edge h-7 px-2.5 rounded-full border !border-dashed flex items-center gap-1 kt-text-caption text-iolite hover:border-iolite/50" :title="t('gems.chat.hear', { name })" :data-test="`gem-chat-hear-${id}`" @click="$emit('change', { people: { ...place.people, [id]: name } })"><span class="i-carbon-add" />{{ name }}</button>
       </div>
       <span v-if="!place.everybody" :class="HINT">{{ t("gems.chat.heardHint") }}</span>

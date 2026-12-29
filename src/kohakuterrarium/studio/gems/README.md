@@ -47,6 +47,9 @@ gems/
 - Two managers write to each other by letters (`studio/manage/letters.py:write`), never into
   the session of the other one: a letter waits for the end of a rest or of a wake, and `LivingGem` holds
   each further one of an exchange back twice as long (`GemState.letters_from`, `letters_to`).
+- In a letter from a group `(your user)` stands beside the name of the owner of the bot. Only
+  the id counts (`ChatRecord.owner_in`); what people write or are called can bring no such mark
+  to the beginning of a line (`GemPlaces._line`). The rule for it is `talk/ways.py:USER_THERE`.
 - What a Gems writes in its conversation is never sent to a group. A letter from there says
   beside the message how an answer gets there (`talk/ways.py:ANSWERS`). When a turn has read
   it, somebody spoke to the Gems in it, and nothing went to that place since, one more wake
