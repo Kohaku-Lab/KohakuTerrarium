@@ -86,6 +86,7 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
         # 網頁的聊天要用 WebSocket
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
@@ -114,6 +115,8 @@ server {
     location = /readyz  { proxy_pass http://kt_http/readyz;  access_log off; }
 }
 ```
+
+不管用哪一種 proxy，都要像上面這樣由它自己設定 `X-Forwarded-Host`，不要把訪客送來的值轉給 KT。
 
 然後在 worker 那邊，把 `KT_HOST_URL` 改成公開的加密位址：
 

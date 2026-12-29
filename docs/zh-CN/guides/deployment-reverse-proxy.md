@@ -86,6 +86,7 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
         # WebSocket upgrade headers; Studio's chat WS uses them.
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
@@ -114,6 +115,8 @@ server {
     location = /readyz  { proxy_pass http://kt_http/readyz;  access_log off; }
 }
 ```
+
+不管用哪种反向代理，都要像上面这样由它自己设置 `X-Forwarded-Host`，不要把访问者发来的值转给 KT。
 
 然后在 worker 上，把 `KT_HOST_URL` 指向公网的 TLS 地址：
 

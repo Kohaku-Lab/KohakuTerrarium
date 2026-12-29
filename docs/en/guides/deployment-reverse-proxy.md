@@ -92,6 +92,7 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
         # WebSocket upgrade headers; Studio's chat WS uses them.
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
@@ -120,6 +121,8 @@ server {
     location = /readyz  { proxy_pass http://kt_http/readyz;  access_log off; }
 }
 ```
+
+Whatever proxy you use, have it set `X-Forwarded-Host` itself, as above, and never pass on the one a visitor sent.
 
 Then on the workers, point `KT_HOST_URL` at the public TLS URL:
 

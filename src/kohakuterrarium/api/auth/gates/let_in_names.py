@@ -29,7 +29,7 @@ from kohakuterrarium.api.auth.gates.public_requests import (
 from kohakuterrarium.utils.config_dir import for_strangers
 from kohakuterrarium.utils.network.host_api import is_loopback
 
-_NAME = re.compile(r"[a-z0-9_](?:[a-z0-9._-]{0,251}[a-z0-9_])?", re.ASCII)
+_NAME = re.compile(r"[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?", re.ASCII)
 _KNOWN_PORTS = {"http": 80, "https": 443}
 _OWN_PORT = (
     "This asks the KohakuTerrarium app at its own port {port} under the name {name}, as a "
@@ -72,11 +72,15 @@ def _parts(netloc: str) -> tuple[str, int | None]:
         name, port = (parts.hostname or "").rstrip(".").lower(), parts.port
     except ValueError:
         return "", None
+    return (name if _NAME.fullmatch(name) or _is_address(name) else ""), port
+
+
+def _is_address(text: str) -> bool:
+    """Whether ``text`` is an IP address without a zone."""
     try:
-        ip_address(name)
+        return not getattr(ip_address(text), "scope_id", None)
     except ValueError:
-        name = name if _NAME.fullmatch(name) else ""
-    return name, port
+        return False
 
 
 def name_in(text: str) -> str:

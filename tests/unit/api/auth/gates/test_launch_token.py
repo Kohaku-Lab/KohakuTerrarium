@@ -161,6 +161,12 @@ def _socket_answers(client, headers):
             "kt.example.com",
         ),
         ({"X-Forwarded-For": "192.168.1.9"}, "proxy_without_name", None),
+        # The name stands in a command to copy: letters, digits, "-" and "." only, or
+        # an address without a zone.
+        ({"Host": "[fd7a:115c::1]"}, "not_let_in", "fd7a:115c::1"),
+        ({"Host": "[fe80::1%a;b]"}, "proxy_without_name", None),
+        ({"X-Forwarded-Host": "[fe80::1%25eth0]"}, "proxy_without_name", None),
+        ({"Host": "my_pc.example.com"}, "proxy_without_name", None),
         # A website that gave a name of its own the address of this computer; its page
         # may send any header.
         ({"Host": "evil.example:8001"}, "own_port", None),
