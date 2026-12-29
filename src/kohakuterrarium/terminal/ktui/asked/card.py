@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Card, Code, Component, Diff, Markdown, Picker, Prompt, Text
 
+from kohakuterrarium.modules.output.questions.calls import SHELL
 from kohakuterrarium.modules.output.questions.model import NO, YES, ran_lines
 from kohakuterrarium.skills.user_slash import typed_line
 from kohakuterrarium.studio.sessions.questions import since_asked_in
@@ -115,15 +116,20 @@ def brief(spec: dict[str, Any], remarks: Sequence[dict[str, Any]] = ()) -> str:
     )
     if spec.get("yes"):
         parts.append(say("Yes: {what}", what=spec["yes"]))
-    if then := spec.get("then"):
+    if then := [
+        one["shown"] for one in spec.get("then") or () if not _folds(spec, one)
+    ]:
         between = " " if len(then) == 1 else "\n  "
-        parts.append(
-            between.join([_after_a_yes(spec), *(one["shown"] for one in then)])
-        )
+        parts.append(between.join([_after_a_yes(spec), *then]))
     if spec.get("until"):
         parts.append(say("Until {when}", when=spec["until"]))
     parts += said_lines(spec)
     return "\n".join(part for part in parts if part)
+
+
+def _folds(spec: dict[str, Any], call: dict[str, Any]) -> bool:
+    """Whether the sentence of the yes stands for this call of a tool at the input."""
+    return bool(spec.get("yes")) and call.get("tool", SHELL) != SHELL
 
 
 def _after_a_yes(spec: dict[str, Any]) -> str:
@@ -182,7 +188,7 @@ def answers(
         found.append((LEAVE_OUT, say("Leave a part out")))
     if any(map(_is_text, _all_shown(spec))):
         found.append((REMARK, say("Comment on a line")))
-    if clipped:
+    if clipped or any(_folds(spec, one) for one in spec.get("then") or ()):
         found.append((SHOW_ALL, say("Show all of it")))
     if remarks:
         label = many(remarks, "Send the {n} remark", "Send the {n} remarks")

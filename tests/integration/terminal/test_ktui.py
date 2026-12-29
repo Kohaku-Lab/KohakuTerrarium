@@ -232,7 +232,9 @@ def _handed_in(folder: Path) -> str:
     shown = (folder / "lamp.diff").as_posix()
     return (
         f'[/ask]\n@@title=Take the new lamp?\n@@wait=false\n@@show=["{shown}"]\n'
-        '@@then=["echo lamp"]\nThe lamp is brighter.\n[ask/]'
+        "@@yes=It hangs in the hall.\n"
+        '@@then=["echo lamp", {"tool": "ask", "args": {"title": "Which bulb?"}}]\n'
+        "The lamp is brighter.\n[ask/]"
     )
 
 
@@ -249,9 +251,13 @@ async def _work_handed_in(shell: KtuiShell, app: App, folder: Path, url: str) ->
     await _settled()
     app.inject({"key": "f2"})
     await _until(lambda: "2 In my own words" in screen(), "the answers by key")
+    # Of the call of a tool the sentence is enough there; a command stands as it is.
+    assert "It hangs in the hall." in screen() and "echo lamp" in screen()
+    assert "Show all of it" in screen() and "title: Which bulb?" not in screen()
     app.inject({"key": "esc"}, {"key": "alt+3"})
     await _until(lambda: "bright light" in screen(), "the file as it was handed in")
     assert "echo lamp" in screen() and "Take the new lamp?" in screen()
+    assert "title: Which bulb?" in screen()
     # A long path pushes the words onto the next line of the card.
     card = " ".join(row.partition("│")[2].strip() for row in app.screen())
     assert "is gone" in card, screen()

@@ -12,6 +12,16 @@ import { baseName } from "@/features/files/languageOf"
 /** Whether `message` was put with `ask`. */
 export const isAsked = (message) => !!message?.payload?.question_id
 
+/**
+ * The calls that a yes runs, each with its place `at` in the list: `open` are those the user
+ * reads on the card, `folded` those of tools, which the sentence of the yes stands for.
+ */
+export function callsAfterYes(spec) {
+  const calls = (spec.then || []).map((call, at) => ({ ...call, at }))
+  const isFolded = ({ tool }) => !!spec.yes && !!tool && tool !== "bash"
+  return { open: calls.filter((call) => !isFolded(call)), folded: calls.filter(isFolded) }
+}
+
 /** Whether the question `spec` hands in something for a yes, which only the user gives. */
 export const isProposal = (spec) =>
   !!(spec?.yes || spec?.then?.length || spec?.show?.length) && !spec.options?.length

@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { readdirSync } from "node:fs"
+
 import { describe, expect, it } from "vitest"
 
 import { doingText, stepsText } from "@/features/gems/model/steps"
@@ -12,7 +14,18 @@ const call = (name, args = {}, more = {}) => ({
 const text = (content) => ({ type: "text", content })
 const answer = (...parts) => ({ role: "assistant", parts })
 
+const SHIPPED = readdirSync("../kohakuterrarium/builtin_skills/tools")
+  .map((file) => file.replace(".md", ""))
+  .concat("wake_later", "drive_create", "group_drive")
+  .concat(["look", "start", "send", "change", "set", "point", "work", "book"].map((n) => `kt_${n}`))
+
 describe("the steps of a turn in words", () => {
+  it("name no tool that KT ships", () => {
+    const raw = SHIPPED.filter((name) => stepsText([call(name)], t).includes("Used " + name))
+    expect(SHIPPED.length).toBeGreaterThan(50)
+    expect(raw).toEqual([])
+  })
+
   it.each([
     [
       [call("kt_work", { what: "Look at the trains", wake: "daily 17:00" })],
@@ -34,6 +47,16 @@ describe("the steps of a turn in words", () => {
       [call("kt_work", {}), call("bash"), call("grep"), call("info")],
       "Looked at the list, Ran a command, and 2 more",
     ],
+    [
+      [
+        call("kt_book", { text: "Birthday" }),
+        call("kt_book", { text: "Likes lilies" }),
+        call("kt_book", { text: "Tea" }),
+        call("memory", {}),
+      ],
+      "Wrote down about you: Birthday, Likes lilies, Looked through its notes, and 1 more",
+    ],
+    [[call("memory", { action: "write", name: "trains" })], "Made a note: trains"],
     // The card of a question says it already.
     [[call("ask", { title: "Which train?" })], ""],
     [[call("kt_start", {})], "Gave to others"],
