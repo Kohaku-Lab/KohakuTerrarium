@@ -87,9 +87,10 @@ from kohakuterrarium.utils.config_dir import is_folder
 
 logger = get_logger(__name__)
 
-line_before_rows = deferred(
-    "kohakuterrarium.session.conversation.older.rows:line_before_rows"
+line_from_log = deferred(
+    "kohakuterrarium.session.conversation.older.rows:line_from_log"
 )
+is_behind = deferred("kohakuterrarium.session.conversation.older.rows:is_behind")
 runs_before_rows = deferred(
     "kohakuterrarium.session.conversation.older.runs:runs_before_rows"
 )
@@ -147,6 +148,8 @@ class SavedConversation:
         self._namespace = namespace
         self._count = count
         self._read_at = self._position()
+        # How many rows of the log are damaged, once it was read for the conversation.
+        self._unread: int | None = None
 
     def _position(self) -> tuple[int, dict[int, int] | None]:
         store, namespace = self._store, self._namespace
@@ -190,11 +193,15 @@ class SavedConversation:
     @property
     def unread_events(self) -> int:
         """How many rows of the whole log are damaged; 0 when only a part was read."""
-        if self.end is not None:
-            return 0
+        if self._unread is None and self.end is None:
+            self._was_read(len(self.log))
+        return self._unread or 0
+
+    def _was_read(self, count: int) -> None:
+        """The whole log was read and gave ``count`` events."""
         store, name = self._store, self._namespace
         there = store.event_seqs(name, 0, store.event_sequence(name))
-        return len(there) - len(self.log)
+        self._unread = len(there) - count
 
     @property
     def events(self) -> list[dict]:
@@ -209,16 +216,24 @@ class SavedConversation:
             runs_before_rows(self._store)
         return line
 
+    def _is_behind(self) -> bool:
+        """Whether something saved by an earlier KT knows more than the rows."""
+        store, name = self._store, self._namespace
+        segments = store.conversation.segments
+        has_older = segments is not None and segments.rows(name)
+        return bool(has_older) and is_behind(store, name, self.end.events)
+
     def _saved_line(self) -> dict | None:
         store, name, chosen = self._store, self._namespace, self._read_at[1]
-        if self.end is not None:
+        if self.end is not None and not self._is_behind():
             found = SavedLines(store, name, self.end.events, self.end.pairs)
             if (line := found.newest(chosen)) is not None:
                 return line
-        if line := SavedLines(store, name, self.log).newest(chosen):
-            return line
-        with self._step(READ, REBUILT):
-            return line_before_rows(store, name, self.log)
+        with self._step(0, REBUILT):
+            line = line_from_log(store, name, chosen, self._was_read)
+        # With the rows that are there now, the end of the log may be enough.
+        self.__dict__.pop("end", None)
+        return line
 
     @property
     def selected(self) -> dict[int, int]:

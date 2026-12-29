@@ -5,6 +5,7 @@ from typing import Any
 
 import kohakuterrarium.studio.sessions.summary.edit as _edit
 from kohakuterrarium.session.machines.holder import name_team
+from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.session.store.owners import add_owners
 from kohakuterrarium.studio.node.sessions.changing.members import rename_session
 from kohakuterrarium.studio.node.sessions.listed import show_in_lists
@@ -77,7 +78,7 @@ async def turn_end(
     """The id of the last event of a turn of a running session."""
     _, store = require_open_store(service.engine, name)
     await store.run(store.flush)
-    return await store.run(end_of_turn, store, agent, turn, branch)
+    return await read_beside(store, end_of_turn, agent, turn, branch)
 
 
 @node_op("sessions.last_event")

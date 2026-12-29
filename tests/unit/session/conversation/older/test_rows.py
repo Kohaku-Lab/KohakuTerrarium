@@ -2,12 +2,18 @@
 
 import pytest
 
+from kohakuterrarium.session.conversation.chosen import persist_branch_view
+from kohakuterrarium.session.conversation.older.last import last_conversation
 from kohakuterrarium.session.resume.resume import SavedConversation
 from kohakuterrarium.session.conversation.older.rows import (
     line_before_rows,
+    line_from_log,
     lines_of,
     newest_through,
 )
+from kohakuterrarium.session.store.events import light
+from kohakuterrarium.session.store.records.conversation.snapshot import load_records
+from kohakuterrarium.session.store.records.conversation.lines import LineRow
 from tests.helpers.sessions.older_conversations import (
     NOTHING_COMPACTED,
     save_checkpoint,
@@ -131,6 +137,67 @@ def test_a_branch_that_was_left_has_what_was_saved_of_it(store, written):
     assert now == ["sent 1", "sent 2", *_turns((3, 2), (4, 2))]
     left = conversation_on(store, "a", dict([*FIRST, (5, 1)]))
     assert _said(left["messages"]) == [f"sent {turn}" for turn in range(1, 6)]
+
+
+@pytest.mark.parametrize("chosen", [None, dict([*FIRST, (5, 1)]), dict(FIRST)])
+@pytest.mark.parametrize("cleared", [False, True])
+def test_a_log_without_its_long_texts_tells_the_same(store, written, chosen, cleared):
+    """Whatever is left out because a summary or another branch has it."""
+    if cleared:
+        place = {"turn_index": 5, "branch_id": 1, "parent_branch_path": FIRST}
+        store.append_event("a", "context_cleared", {}, **place)
+        store.append_event("a", "text_chunk", {"content": "anew"}, **place)
+    if chosen:
+        persist_branch_view(store, "a", chosen)
+    for key, event in list(store.events.items()):
+        if "content" in event:
+            store.events[key] = {**event, "content": event["content"] * light.LONG}
+    records = load_records(store, "a")
+    whole = last_conversation(store, "a", store.get_events("a"), records)
+    found = line_from_log(store, "a", chosen)
+    assert (found["messages"], found["selected"]) == (
+        whole["messages"],
+        whole["selected"],
+    )
+
+
+def test_a_text_that_was_left_out_and_is_needed_is_read(store, monkeypatch):
+    """The answer to a call that a later version of the turn has not got."""
+    monkeypatch.setattr(light, "LONG", 4)
+    kept = light.light_event({"type": "x", "output": "long"})["output"]
+    assert kept == light.light_event({"type": "y", "output": "long"})["output"]
+    for needs in (
+        lambda: kept == "long",
+        lambda: "o" in kept,
+        lambda: light.refuse_left_out([{"content": "".join(["so ", kept])}]),
+    ):
+        with pytest.raises(light.WholeLogNeededError):
+            needs()
+
+
+def test_what_failed_attempts_left_is_there_once(store, written):
+    """3.0.0rc left the rows it had written with each attempt that failed."""
+    line = lines_of(store, "a").read("a")
+    place = {"turn_index": 4, "branch_id": 2, "parent_branch_path": SECOND[:-1]}
+    latest = store.agent_max_event_id("a")
+    save_checkpoint(store, "a", line.messages, branch=place, watermark=latest)
+    half = [row for _, row in lines_of(store, "a").heads("a", oldest_first=True)][:-1]
+    assert len(half) > 2
+    for _ in range(3):
+        begun = store.lines.last("a")
+        for row in half:
+            row = {**row, "of": row["of"] and row["of"] + begun}
+            store.lines.add("a", _as_line(row))
+    opened = SavedConversation(store, "a").line["messages"]
+    assert _said(opened) == _turns(*SECOND)
+    numbers = [number for number, _ in store.lines.heads("a", oldest_first=True)]
+    assert numbers[: len(half)] == list(range(1, len(half) + 1))
+    assert numbers[len(half)] == 3 * len(half) + 1
+
+
+def _as_line(row):
+    pieces = [tuple(one) if isinstance(one, list) else one for one in row["pieces"]]
+    return LineRow(row["of"], pieces, row["path"], row["after"], row["compact"], upto=0)
 
 
 def _goes_on_without_rows(store, kind):

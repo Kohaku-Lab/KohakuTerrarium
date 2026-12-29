@@ -64,6 +64,7 @@ from kohakuterrarium.session.store.team.then import left_unsaid, team_then
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
 from kohakuterrarium.session.unread_mail import MAIL_PREFIX, carry_later, with_mail
 from kohakuterrarium.session.vault.io import (
+    READ_CHUNK,
     copy_rows,
     read_prefix,
     scan_keys,
@@ -76,6 +77,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 # It builds on the store that this module belongs to.
+light_event = deferred("kohakuterrarium.session.store.events.light:light_event")
 carry_rows = deferred("kohakuterrarium.session.conversation.older.rows:carry_rows")
 
 # Its format, the file it was converted from, its forks, what a resume made of it, which
@@ -104,6 +106,10 @@ _PARENT_ONLY_META = frozenset(
 )
 
 
+# What tells which branch an event is on.
+_PLACE_FIELDS = frozenset(
+    {"type", "event_id", "turn_index", "branch_id", "parent_branch_path"}
+)
 # Fork stability pairs each call event with its corresponding result event.
 _OPEN_CALL_TYPES = {"tool_call", "subagent_call"}
 _CLOSE_RESULT_TYPES = {
@@ -204,6 +210,17 @@ def _copy_table(src: KVault, dst: KVault, keys: list[str] | None = None) -> int:
     return copy_rows(src, dst, keys, what="fork table row")
 
 
+def _copy_events(
+    source: SessionStoreLike, dest: SessionStoreLike, keys: list[str]
+) -> None:
+    """Copy the events ``keys``, a part of them with each commit."""
+    for start in range(0, len(keys), READ_CHUNK):
+        copy_rows(
+            source.events, dest.events, keys[start : start + READ_CHUNK], what="event"
+        )
+        dest.events.flush_cache()
+
+
 def _copy_runs(source: SessionStoreLike, dest: SessionStoreLike, moment: float) -> None:
     """Copy the runs of sub-agents that had begun at ``moment``."""
     keys = set(_iter_keys(source.subagents))
@@ -221,7 +238,7 @@ def _copy_branch_views(source: SessionStoreLike, dest: SessionStoreLike) -> None
     for key in _iter_keys(source.state):
         if not key.endswith(":branch_view"):
             continue
-        events = dest.get_events(key.removesuffix(":branch_view"))
+        events = dest.get_event_fields(key.removesuffix(":branch_view"), _PLACE_FIELDS)
         pairs = {
             (event.get("turn_index"), event.get("branch_id"))
             for event in events
@@ -303,6 +320,21 @@ def _record_child_in_parent(
     parent_meta_table["forked_children"] = existing
 
 
+def _parent_of(source: SessionStoreLike) -> SessionStoreLike:
+    """The session a fork of ``source`` comes from, which may be read from a copy."""
+    return source.original or source
+
+
+def _tell_parent(
+    parent: SessionStoreLike, source: SessionStoreLike, **child: Any
+) -> None:
+    """Record a child in the session it was made from, on the thread of that one."""
+    if parent is source:
+        _record_child_in_parent(parent.meta, **child)
+    else:
+        parent.submit(_record_child_in_parent, parent.meta, **child).result()
+
+
 def _on_its_way(folder: str, names: list[str]) -> set[str]:
     """What of an artifact folder has not arrived in it yet."""
     return {name for name in names if is_incoming(name)}
@@ -313,8 +345,9 @@ def _collect_copy_range(
 ) -> tuple[list[tuple[str, dict[str, Any]]], dict[str, Any] | None]:
     """Return ordered events through the fork point and that point's event.
 
-    A pearl deleted later is gone from the fork too, for its files are. ``whole`` gives
-    all events, for a file where the id alone does not say which were before.
+    Only the event of the fork point has its long texts. A pearl deleted later is gone
+    from the fork too, for its files are. ``whole`` gives all events, for a file where
+    the id alone does not say which were before.
     """
     source.events.flush_cache()
     in_range: list[tuple[str, dict[str, Any]]] = []
@@ -328,7 +361,7 @@ def _collect_copy_range(
             continue
         if eid > at_event_id and not whole and not counts_everywhere(evt):
             continue
-        in_range.append((key, dict(evt)))
+        in_range.append((key, light_event(evt)))
         if eid == at_event_id:
             fork_point = dict(evt)
     # Match replay ordering, using the storage key only as a stable tiebreaker.
@@ -461,7 +494,7 @@ def _fill_child(
         dest.meta["name"] = name
 
     lineage = _build_lineage(
-        parent_meta={**parent_meta, "__parent_path__": source.path},
+        parent_meta={**parent_meta, "__parent_path__": _parent_of(source).path},
         parent_session_id=parent_session_id,
         at_event_id=at_event_id,
         mutate=mutate,
@@ -497,14 +530,11 @@ def _fill_child(
     if any(is_by_others(evt) for _, evt in in_range):
         dest.note_pearls_by_others(True)
     if mutate is None or fork_point_event is None:
-        write_rows(dest.events, in_range, what="event")
+        _copy_events(source, dest, [key for key, _ in in_range])
     else:
         # Reinsert the fork point only when the mutator returns an event.
-        write_rows(
-            dest.events,
-            [(key, evt) for key, evt in in_range if key != fork_point_key],
-            what="non-fork event",
-        )
+        keys = [key for key, _ in in_range if key != fork_point_key]
+        _copy_events(source, dest, keys)
         if mutated_fork_event is not None and fork_point_key is not None:
             # Preserve replay-critical identity when the mutator omits it.
             payload = dict(mutated_fork_event)
@@ -600,7 +630,10 @@ def perform_fork(
     The child has the team that there was at the cut. ``moment`` is the time of the cut
     where the event does not say it: that of another part of the team, or infinity for
     the team as it is now.
+
+    A ``source`` that is a copy of an open store stands for its original.
     """
+    parent = _parent_of(source)
     if at_event_id < (0 if may_be_empty else 1):
         raise ValueError(
             f"at_event_id must be >= 1 (event_ids start at 1, got {at_event_id})"
@@ -662,7 +695,7 @@ def perform_fork(
             dest.close(update_status=False)
         fold_in(building)
         copy_artifacts(
-            Path(source.path),
+            Path(parent.path),
             target,
             Path(f"{building}.artifacts"),
             leave_out=_on_its_way,
@@ -670,14 +703,15 @@ def perform_fork(
         if target.exists():
             raise FileExistsError(target)
         place(building, target)
-    goes_on_as(source.path, target)
+    goes_on_as(parent.path, target)
 
     # A file of an older format belongs to the KT that wrote it; the child names it.
     version = parent_meta.get("format_version", FORMAT_VERSION)
-    if version == FORMAT_VERSION and not source.read_only:
+    if version == FORMAT_VERSION and not parent.read_only:
         try:
-            _record_child_in_parent(
-                source.meta,
+            _tell_parent(
+                parent,
+                source,
                 child_session_id=child_session_id,
                 child_path=str(target),
                 at_event_id=at_event_id,
@@ -687,13 +721,13 @@ def perform_fork(
         except Exception as e:
             logger.warning(
                 "Fork could not update parent forked_children",
-                parent_path=source.path,
+                parent_path=parent.path,
                 error=str(e),
             )
 
     logger.info(
         "Session forked",
-        parent_path=source.path,
+        parent_path=parent.path,
         child_path=str(target),
         fork_point=at_event_id,
         mutation=getattr(mutate, "__name__", None) if mutate else None,

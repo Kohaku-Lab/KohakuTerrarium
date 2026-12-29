@@ -61,6 +61,7 @@ the session in one place, whole, with at most the rows lost that were in memory 
 | merged, split (`terrarium/session/coord.py`) | the target with all its rows, the mark `resume_successor` in the source (`pending`), the graph in the target, the mark (`ready`) | with the graph saved, the session goes on in the target; without it, in the source, which is whole until then (`repair/unfinished.py`) |
 | forked, imported, converted (`building.py`) | everything under a hidden name, pictures and Drives, the session file last | no session of that name; what is hidden goes at the next conversion of the same file, else after six hours |
 | budded (`store/inherited/begin.py`) | the settings of the original under the new name, the mark `buds` in the metadata with the event `budded`, the conversation, all committed together; the creature is in the graph record only after that | rows of a creature that is not in the team, or a bud that has everything |
+| a conversation of an older KT gets its rows (`conversation/older/rows.py`) | the mark that no row behind a number counts, the rows with several commits, then the mark is emptied | the rows do not count; the next opening takes them away and writes them again |
 | mended (`repair/mend.py`) | the new file under a hidden name, the damaged one gets a second name, then the new one takes the place; no store of the process opens the file meanwhile, and what a machine sends for its copy waits | a file lies at the path at every moment |
 | resumed | writer lock, damage, conversion, then the retirement is looked at again under the lock | nothing was changed but the format, in a new file |
 | mirrored to the host (`sync/`, `mirror/`) | what the machine sends that has the session now; a part recorded elsewhere is brought in before its file is deleted | sent again from where the host's copy ends |
@@ -194,7 +195,9 @@ session. Without the mapping a whole history takes about 1.4 ms longer for each 
 
 While a file cannot be written (a full disk, a drive that is away, another program that
 holds it) every row waits in memory (`vault/held/`), and all that waits goes in with one
-commit once it can be. More than 256 MB of one table go into a file that is opened anew
+commit once it can be. A table keeps 256 MB. Where more is written, as by
+a fork, what waits is committed on the way. Only what belongs together (`store.as_one()`) has
+to fit in, so nothing that grows with the length of a session is written so. More than 256 MB of one table go into a file that is opened anew
 with several commits. Where another file took the place of the open one, the whole
 session lies in `unsaved/` until the last of them, so a kill between them loses nothing.
 

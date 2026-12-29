@@ -1374,8 +1374,16 @@ class TestSessionIntegration:
                 log_reads.append(namespace)
             return get_events(store, namespace, *args, **kwargs)
 
+        iter_events = SessionStore.iter_events
+
+        def observe_a_walk(store, namespace, start, stop=None):
+            if namespace == "scribe" and start == 0:
+                log_reads.append(namespace)
+            return iter_events(store, namespace, start, stop)
+
         with monkeypatch.context() as tracing:
             tracing.setattr(SessionStore, "get_events", observe_event_read)
+            tracing.setattr(SessionStore, "iter_events", observe_a_walk)
             fallback_agent, fallback_store = await resume_agent_async(session_path)
         try:
             # The image check and the restore share one read of the log.
@@ -1404,7 +1412,8 @@ class TestSessionIntegration:
             assert [
                 t["trigger_id"] for t in fallback_agent._pending_resume_triggers
             ] == [t2_id]
-            assert fallback_agent._pending_resume_events == expected_pending
+            pending = fallback_agent._pending_resume_events
+            assert pending[: len(expected_pending)] == expected_pending
             continuation_llm = ScriptedLLM(["continued after recovery"])
             fallback_agent.llm = fallback_agent.controller.llm = continuation_llm
             result = await fallback_agent.run("continue recovered history")

@@ -37,6 +37,10 @@ class _CountingStore(SessionStore):
         self.event_reads += 1
         return super().get_events(agent, since_event_id)
 
+    def iter_events(self, agent, start, stop=None):
+        self.event_reads += start == 0
+        return super().iter_events(agent, start, stop)
+
 
 def _save_history(
     store,

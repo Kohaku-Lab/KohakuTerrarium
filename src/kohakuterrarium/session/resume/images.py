@@ -25,6 +25,18 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.progress import ProgressSink
 
 MissingImagesPolicy = Literal["ignore", "warn", "error"]
+# What tells of an event which call it is about, and where that is.
+_ORIGIN_FIELDS = frozenset(
+    {
+        "type",
+        "event_id",
+        "turn_index",
+        "branch_id",
+        "parent_branch_path",
+        "call_id",
+        "job_id",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -125,8 +137,9 @@ def _inspect_store(
         messages = saved.final_messages()
         if not unavailable_images(messages, session_path=store.path):
             continue
-        # What may be replaced depends on turns a window leaves out.
-        events, selected = saved.log, saved.selected
+        # What may be replaced depends on turns a window leaves out, but not on their texts.
+        events = store.get_event_fields(namespace, _ORIGIN_FIELDS)
+        selected = saved.selected
         tip = max(selected, default=0)
         found = inspect_history_images(
             messages,

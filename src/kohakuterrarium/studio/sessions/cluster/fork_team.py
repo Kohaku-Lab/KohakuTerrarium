@@ -45,6 +45,8 @@ Forked = dict[str, Any]
 
 # Later than every clock; infinity does not cross to another process.
 _NOW = 1e12
+# Enough of an event to know that there is one.
+_ANY = frozenset({"type"})
 
 
 async def fork_session(
@@ -179,7 +181,7 @@ def _part_with(agent: str, parts: Sequence[Part], asked: str) -> tuple[Part, str
     for part, name in places_of(agent, lead_first):
         store = SessionStore.open_to_read(part.path)
         try:
-            if store.get_events(name):
+            if store.get_event_fields(name, _ANY):
                 return part, name
         finally:
             store.close(update_status=False)

@@ -270,7 +270,7 @@ def _up_to_question(
     if line is None:
         if any(event.get(STUB_FLAG) for event in events):
             raise StandInNeededError
-        lines = lines_from_log(store, name, events, path)
+        lines = lines_from_log(store, name, events, path, turn=turn)
         line = SavedLines(store, name, events, lines=lines).up_to_question(path, turn)
     if line is None:
         raise ConflictError("Cannot find the message to change in the session")
