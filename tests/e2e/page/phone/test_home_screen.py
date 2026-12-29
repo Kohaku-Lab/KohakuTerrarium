@@ -1,12 +1,16 @@
-"""KT on the home screen of a phone, reached through the guarded address.
+"""KT on the home screen of a phone, reached through the guarded addresses.
 
 On an iPhone the page there shares nothing with Safari, where a scanned code opens, so
-its code is typed. Android installs the page with the pairing of its browser.
+its code is typed. Android installs the page with the pairing of its browser. A second
+address opens beside the first one, and the phone uses both after one pairing.
 """
+
+import os
 
 import pytest
 
 from tests.e2e._kt import Kt
+from tests.e2e.page.outside.test_machines_page import _looks
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(180)
@@ -77,6 +81,52 @@ def test_kt_is_opened_from_the_home_screen(tmp_path, browser):
         errors = chrome.send("Page.getInstallabilityErrors")["installabilityErrors"]
         assert {error["errorId"] for error in errors} <= {"in-incognito"}
 
+        # At the computer: the temporary address opens beside the home network.
+        page_of_computer = f"{server.url}/?open=settings/remote"
+        desk = browser.new_page(viewport={"width": 1440, "height": 900}, locale="en-US")
+        desk.goto(page_of_computer)
+        ways = desk.locator("[data-place=ways]:visible")
+        ways.locator("[data-control='way.open:cloudflare_quick']").click(timeout=SHOWN)
+        for way in ("home", "cloudflare_quick"):
+            closes = ways.locator(f"[data-control='way.close:{way}']")
+            closes.wait_for(timeout=SHOWN)
+        link = desk.locator("[data-place=pairing] [data-link]")
+        link.get_by_text("http://localhost").wait_for(timeout=SHOWN)
+        desk.locator("[data-address-way=home]").click()
+        link.get_by_text(address).wait_for(timeout=SHOWN)
+        for width in (1440, 400) if os.environ.get("KT_TEST_PICTURES") else ():
+            looks = {"width": width, "height": 1300}
+            seen = browser.new_page(viewport=looks, locale="zh-TW")
+            seen.goto(page_of_computer)
+            seen.locator("[data-test=address-choice]:visible").wait_for(timeout=SHOWN)
+            _looks(seen, f"two-open-{width}")
+            seen.close()
+
+        # On the phone: one tap leads to the other address, and nobody is asked.
+        page.goto(f"{address}/?open=settings/remote")
+        other = page.locator("[data-elsewhere=cloudflare_quick]:visible")
+        other.wait_for(timeout=SHOWN)
+        _looks(page, "phone-elsewhere")
+        other.get_by_role("button").tap()
+        page.wait_for_url("http://localhost:*/**", timeout=SHOWN)
+        page.locator("[data-test=lab-headline]:visible").wait_for(timeout=SHOWN)
+        assert len(server.get(OUTSIDE)["devices"]) == 2
+        # The home network closes, and this address goes on.
+        ways.locator("[data-control='way.close:home']").click()
+        ways.locator("[data-control='way.open:home']").wait_for(timeout=SHOWN)
+        page.reload()
+        page.locator("[data-test=lab-headline]:visible").wait_for(timeout=SHOWN)
+        ways.locator("[data-control='way.open:home']").click()
+        closes = ways.locator("[data-control='way.close:home']")
+        closes.wait_for(timeout=SHOWN)
+        desk.close()
+        wait_until_sync(
+            lambda: [one["state"] for one in server.get(OUTSIDE)["openings"]]
+            == ["open", "open"],
+            what="both addresses",
+            timeout=30,
+        )
+
     # KT starts again: the phone gets in as before, until somebody closes the address.
     with kt.serve() as server:
 
@@ -84,8 +134,9 @@ def test_kt_is_opened_from_the_home_screen(tmp_path, browser):
             return server.get(OUTSIDE)["state"]
 
         wait_until_sync(lambda: state() == "open", what="the address", timeout=60)
-        page.goto(address)
-        page.get_by_text("Tea").first.wait_for(timeout=SHOWN)
+        assert [one["way"] for one in server.get(OUTSIDE)["openings"]] == ["home"]
+        page.goto(f"{address}/?open=settings/remote")
+        page.locator("[data-test=remote-device]:visible").wait_for(timeout=SHOWN)
         server.post(f"{OUTSIDE}/close", {})
         android.close()
     with kt.serve() as server:

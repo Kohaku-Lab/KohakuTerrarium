@@ -49,6 +49,7 @@
  *                                   the rest of the phone, see ``AtHand``
  *   ``KohakuBridge.licences()``     the programs in the app, as JSON
  *   ``ktapp://computer?url=&name=`` open the page of a computer
+ *   ``ktapp://over?address=&path=`` go on at another address of this one
  *   ``ktapp://phone?show=``         back to the KT on this phone, with
  *                                   ``#place=<show>`` in its address
  *   ``ktapp://share?text=``         the share sheet of the phone
@@ -68,11 +69,15 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
 import android.webkit.CookieManager;
@@ -90,6 +95,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -98,6 +104,9 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 public class MainActivity extends Activity {
     private static final String TAG = "KtMainActivity";
@@ -107,6 +116,11 @@ public class MainActivity extends Activity {
     private static final String LICENCES = "sandbox/bin/licences.json";
     // How long a computer may take to begin its page.
     private static final int COMPUTER_MS = 12_000;
+    // Marks an answer the app gave a page itself, and what an address says to everybody.
+    private static final String FROM_APP = "X-KT-App";
+    private static final String KNOWN_PATH = "/healthz";
+    // What a computer answers a device that is not paired with it.
+    private static final int STRANGER = 401;
     private static final int HOST_BOOT_POLL_MS = 250;
     // From here on the page says that it takes longer, and asks less often.
     private static final int HOST_BOOT_LONG_MS = 30_000;
@@ -129,6 +143,26 @@ public class MainActivity extends Activity {
     private String lostNote = "";
     // Added to the address of the phone's page when it loads next.
     private String phoneShow = "";
+    // That of the address the page of a computer comes from.
+    private final KeptProof pageProof = new KeptProof(SystemClock::elapsedRealtime);
+    private final ByCode byCode = new ByCode();
+    private final ConnectivityManager.NetworkCallback networks =
+        new ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onAvailable(Network network) {
+                pageProof.beginsAnew();
+            }
+
+            @Override
+            public void onLost(Network network) {
+                pageProof.beginsAnew();
+            }
+
+            @Override
+            public void onLinkPropertiesChanged(Network network, LinkProperties now) {
+                pageProof.beginsAnew();
+            }
+        };
     private final Runnable computerLate = () -> loseComputer("no page in time");
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private HandlerThread probeThread;
@@ -140,6 +174,10 @@ public class MainActivity extends Activity {
     private boolean webViewLoaded = false;
     // The page that comes next is of another KohakuTerrarium: Back does not lead to this one.
     private boolean pageMoves = false;
+    // Goes up with each search for the computer and each page of it: an older search is over.
+    private volatile int reaching = 0;
+    // An address of the computer is being looked for: nothing of it loads yet.
+    private boolean searching = false;
     // When the host on the page wrote its port file; 0 for none.
     private volatile long shownHost = 0;
     private volatile boolean destroyed = false;
@@ -170,6 +208,7 @@ public class MainActivity extends Activity {
             }
         });
 
+        getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(networks);
         setupUi();
 
         probeThread = new HandlerThread("kt-host-probe");
@@ -179,7 +218,7 @@ public class MainActivity extends Activity {
         handleConnectIntent(getIntent());
         // One that is made anew after the system ended it has done this already.
         if (savedInstanceState == null) atHand.take(getIntent());
-        if (places.isAtComputer() && !pageMoves) loadComputer(places.computer());
+        if (places.isAtComputer() && !pageMoves) reachComputer();
     }
 
     @Override
@@ -245,6 +284,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         if (atHand != null) atHand.end();
         destroyed = true;
+        getSystemService(ConnectivityManager.class).unregisterNetworkCallback(networks);
         saves.close();
         mainHandler.removeCallbacksAndMessages(null);
         if (probeHandler != null) {
@@ -320,7 +360,22 @@ public class MainActivity extends Activity {
                 WebView view, WebResourceRequest request
             ) {
                 Uri asked = request.getUrl();
-                return places.isOwn(asked.toString()) ? Given.answer(MainActivity.this, asked) : null;
+                if (places.isOwn(asked.toString())) {
+                    WebResourceResponse given = Given.answer(MainActivity.this, asked);
+                    if (given != null) return given;
+                }
+                if (KNOWN_PATH.equals(asked.getPath())) return null;
+                String address = Places.originOf(asked.toString());
+                final int mine = reaching;
+                if (isProven(address)) return null;
+                // The page takes this for a computer that does not answer.
+                if (!request.isForMainFrame()) return Unreached.answer();
+                mainHandler.post(() -> pageNotProven(address, mine));
+                Map<String, String> headers = new HashMap<>();
+                headers.put("Cache-Control", "no-store");
+                headers.put(FROM_APP, "not proven");
+                return new WebResourceResponse("text/plain", "utf-8", 503, "Not Proven",
+                    headers, new ByteArrayInputStream(new byte[0]));
             }
 
             @Override
@@ -334,8 +389,10 @@ public class MainActivity extends Activity {
             @Override
             public void onPageCommitVisible(WebView view, String url) {
                 super.onPageCommitVisible(view, url);
-                if (destroyed || !places.isAtComputer()) return;
+                // The page of before is not what the user waits for.
+                if (destroyed || !places.isAtComputer() || searching || isLeft(url)) return;
                 mainHandler.removeCallbacks(computerLate);
+                byCode.shows(url);
                 places.movedTo(url);
                 showPage();
             }
@@ -348,7 +405,8 @@ public class MainActivity extends Activity {
                 String why = String.valueOf(error.getDescription());
                 // Aborted: another page was asked for before this one came.
                 if (request.isForMainFrame() && !why.contains("ERR_ABORTED")
-                    && !places.isPhone(request.getUrl().toString())) {
+                    && !places.isPhone(request.getUrl().toString())
+                    && !searching && !isLeft(request.getUrl().toString())) {
                     loseComputer(why);
                 }
             }
@@ -358,8 +416,17 @@ public class MainActivity extends Activity {
                 WebView view, WebResourceRequest request, WebResourceResponse answer
             ) {
                 super.onReceivedHttpError(view, request, answer);
+                if (request.isForMainFrame() && answer.getStatusCode() == STRANGER
+                    && asksToPair(request.getUrl().toString())) {
+                    pageProof.beginsAnew();
+                    reachComputer();
+                    return;
+                }
+                Map<String, String> headers = answer.getResponseHeaders();
+                boolean own = headers != null && headers.containsKey(FROM_APP);
                 // A tunnel answers so while its computer is away.
-                if (request.isForMainFrame() && answer.getStatusCode() >= 500) {
+                if (request.isForMainFrame() && answer.getStatusCode() >= 500 && !own
+                    && !searching && !isLeft(request.getUrl().toString())) {
                     loseComputer("status " + answer.getStatusCode());
                 }
             }
@@ -394,6 +461,40 @@ public class MainActivity extends Activity {
         return Words.of(this, name, values);
     }
 
+    /** The page did not load: go on at another address, or say why there is none. */
+    private void pageNotProven(String address, int asked) {
+        if (destroyed || asked != reaching || searching || !places.isAtComputer()
+            || isLeft(address)) return;
+        if (Reach.mayShow(this, address)) loseComputer("no proof in time");
+        else reachComputer();
+    }
+
+    /**
+     * Whether a page may load from ``address``, whichever page asks and wherever the app is
+     * going; not on the main thread.
+     */
+    private boolean isProven(String address) {
+        if (!Proof.isNeeded(address)) return true;
+        String computer = Reach.ownerOf(getApplicationContext(), address);
+        return computer.isEmpty() || pageProof.holds(address, () ->
+            Kt.isTheOne(getApplicationContext(), computer, address, byCode.proofMs()));
+    }
+
+    /**
+     * Whether the page of ``address`` asks a phone to pair that was paired there: a code typed
+     * into it would not get there without a proof, so the app says what is the matter.
+     */
+    private boolean asksToPair(String address) {
+        return places.isAtComputer() && !searching && places.isOwn(address)
+            && !Reach.mayShow(this, Places.originOf(address));
+    }
+
+    /** Whether ``address`` is one of a computer that the app is not at any more. */
+    private boolean isLeft(String address) {
+        return !places.isOwn(address)
+            && Reach.isLeft(this, places.at(), Places.originOf(address));
+    }
+
     private void startHostService() {
         Intent serviceIntent = new Intent(this, KohakuHostService.class);
         // minSdk = 26, so startForegroundService is available.
@@ -420,7 +521,7 @@ public class MainActivity extends Activity {
                 final boolean down = KohakuHostService.hostDown;
                 final boolean late = System.currentTimeMillis() > longFrom;
                 mainHandler.post(() -> {
-                    if (destroyed || statusView == null) return;
+                    if (destroyed || statusView == null || places.isAtComputer()) return;
                     statusView.setText(
                         lostNote + words(down ? "host_down" : late ? "host_late" : "host_starting")
                     );
@@ -520,15 +621,71 @@ public class MainActivity extends Activity {
     private void openComputer(String address, String name) {
         if (destroyed || webView == null || !places.goToComputer(address, name)) return;
         probeHandler.removeCallbacksAndMessages(null);
-        loadComputer(address);
+        if (ByCode.isIn(address)) {
+            Reach.pairsAnew(this, places.computer());
+            pageProof.beginsAnew();
+            places.use(places.computer());
+            loadComputer(address);
+        } else {
+            reachComputer();
+        }
+    }
+
+    /** Show the computer at the first of its addresses that answers. */
+    private void reachComputer() {
+        final String computer = places.computer();
+        final List<String> all = Reach.of(this, computer).inOrder();
+        if (all.size() < 2 && !Proof.isNeeded(all.get(0))) {
+            places.use(all.get(0));
+            loadComputer(all.get(0));
+            return;
+        }
+        showStatus(words("computer_connecting", places.computerName()));
+        final int mine = ++reaching;
+        searching = true;
+        new Thread(() -> {
+            Reach.Found found = Reach.find(getApplicationContext(), computer, "");
+            mainHandler.post(() -> {
+                if (destroyed || mine != reaching || !places.isAtComputer()
+                    || !computer.equals(places.computer())) return;
+                searching = false;
+                Addresses now = Reach.of(this, computer);
+                boolean none = found.address.isEmpty();
+                String address = none ? now.now() : found.address;
+                if (none && !Reach.mayShow(this, address)) {
+                    loseComputer("no address of it proves itself", found.unpaired);
+                    return;
+                }
+                // Without an answer the page itself says what is in the way.
+                places.use(address);
+                loadComputer(address);
+            });
+        }, "kt-reach").start();
+    }
+
+    /** Go on with the computer on the page at another of its addresses. */
+    private void changeOver(String address, String path) {
+        final String computer = places.computer();
+        if (address == null || searching || !Reach.of(this, computer).leadsTo(address)) return;
+        final int mine = ++reaching;
+        new Thread(() -> {
+            boolean good = Kt.isTheOne(getApplicationContext(), computer, address);
+            mainHandler.post(() -> {
+                if (!good || destroyed || mine != reaching || !places.use(address)) return;
+                loadComputer(path != null && path.startsWith("/") ? address + path : address);
+            });
+        }, "kt-reach").start();
     }
 
     private void loadComputer(String address) {
         if (saysTooOld()) return;
+        reaching++;
+        searching = false;
         shownHost = 0;
         showStatus(words("computer_connecting", places.computerName()));
         mainHandler.removeCallbacks(computerLate);
-        mainHandler.postDelayed(computerLate, COMPUTER_MS);
+        byCode.loads(address);
+        mainHandler.postDelayed(computerLate, byCode.pageMs(COMPUTER_MS));
         pageMoves = true;
         // The login page of a tunnel may count on the white of a browser.
         webView.setBackgroundColor(Color.WHITE);
@@ -537,10 +694,15 @@ public class MainActivity extends Activity {
 
     /** The computer gives no page: show the phone's own, which says so and offers both. */
     private void loseComputer(String why) {
+        loseComputer(why, false);
+    }
+
+    private void loseComputer(String why, boolean unpaired) {
         if (destroyed || webView == null || !places.isAtComputer()) return;
         Log.i(TAG, "the computer gives no page: " + why);
-        places.lose();
-        lostNote = words("computer_lost", places.computerName()) + "\n\n";
+        places.lose(unpaired);
+        String said = unpaired ? "computer_unpaired" : "computer_lost";
+        lostNote = words(said, places.computerName()) + "\n\n";
         leaveComputer();
         offerComputer();
     }
@@ -556,6 +718,8 @@ public class MainActivity extends Activity {
     }
 
     private void leaveComputer() {
+        reaching++;
+        searching = false;
         mainHandler.removeCallbacks(computerLate);
         webView.stopLoading();
         shownHost = 0;
@@ -569,9 +733,14 @@ public class MainActivity extends Activity {
         boolean asked = APP_SCHEME.equals(target.getScheme());
         if (asked && "phone".equals(target.getHost())) {
             openPhone(target.getQueryParameter("show"));
+        } else if (asked && "over".equals(target.getHost()) && places.isOwn(page)) {
+            changeOver(target.getQueryParameter("address"), target.getQueryParameter("path"));
         } else if (asked && places.isPhone(page)) {
             if ("computer".equals(target.getHost())) {
-                openComputer(target.getQueryParameter("url"), target.getQueryParameter("name"));
+                String to = target.getQueryParameter("url");
+                if (ByCode.goes(to, places.isAtComputer())) {
+                    openComputer(to, target.getQueryParameter("name"));
+                }
             } else if ("share".equals(target.getHost())) {
                 share(target.getQueryParameter("text"));
             } else if ("paste".equals(target.getHost())) {
@@ -741,6 +910,7 @@ public class MainActivity extends Activity {
             ask(word, () -> {
                 String kt = Places.originOf(address);
                 places.forget(address);
+                Reach.forget(MainActivity.this, kt);
                 if (!Kt.isKnown(MainActivity.this, kt)) return;
                 PushDoor.end(MainActivity.this, kt);
                 People.forget(MainActivity.this, kt);

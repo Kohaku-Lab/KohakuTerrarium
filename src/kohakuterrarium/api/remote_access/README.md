@@ -5,9 +5,9 @@ home network, or a tunnel. Three **audiences** come in there, each opened and cl
 the user's own devices, allowed once by QR code and number, get all of KT; agents such as
 ChatGPT, allowed once by a number or let in by a key, get tools and nothing of KT; machines of
 another network, allowed once by code and number, get a line of the laboratory and nothing else.
-Closed by default. A restart opens what was opened and not closed since (`Way.reopens`): the home
-network and the fixed addresses. Opening a temporary address in between does not
-change that; closing does, whichever is open.
+Closed by default. An audience can use several ways side by side, each opened and closed by itself.
+A restart opens every way that was opened and not closed since (`Way.reopens`): the home network
+and the fixed addresses.
 
 ```
 device  --> address --> entrance (own port) --> machines' door --> agents' door --> gate --> the app object
@@ -20,16 +20,16 @@ machine --> address --> entrance (own port) --> machines' door --> pairing, or i
 | `manager.py` | `RemoteAccess`: brings an audience in through an opening and takes it out; two audiences with the same way share one |
 | `opening.py` | one address: opened, watched, closed (tunnel first, entrance second), and a lost fixed one opened again |
 | `shared_address.py` | whether the page has a fixed address open, for `kt mcp-serve`, which can have the same one |
-| `audience.py` | what an audience does when its address opens and closes, and the way it uses; `Devices` is the one of phones |
+| `audience.py` | what an audience does when its address opens and closes, and the ways it uses; `Devices` is the one of phones |
 | `agents/` | the other audience: `agents.py` (all of it together), `door.py` (in front of the gate), `desk.py` (who waits), `store.py` (who was allowed), `routes.py` |
 | `machines/` | the third audience: `machines.py` (all of it together), `door.py` (in front of the agents' door), `line.py` (a socket as a connection of the laboratory); who was allowed is in `api/machines/paired/` |
 | `agents/signin/` | KT as an OAuth server: the steps (`provider.py`, `app.py`), which programs there are (`clients.py`), the page with the number |
 | `agents/tools/` | what agents use: the tools of `kt mcp-serve` in this server (`workshop.py`), the shared list of folders, a screen, KT as a manager |
-| `remembered.py` | the way that was opened and not closed, for the next start |
+| `remembered.py` | the ways that were opened and not closed, for the next start; `way`, the last one, is what 3.0.0 reads |
 | `entrance/gate.py` | every request: right address, paired device, own page; then the app |
 | `entrance/listener.py` | the socket; when it stops, the way closes |
 | `entrance/connections.py` | what a device has open, so removing it ends that |
-| `pairing/` | code, number and answer (`desk.py`), the desks of the accounts (`desks.py`), stored devices with their owner (`devices.py`), the page an unpaired device gets, a small JSON body (`body.py`), a code as a picture (`qr.py`) |
+| `pairing/` | code, number and answer (`desk.py`), the desks of the accounts and the tickets for another address (`desks.py`), stored devices with their owner (`devices.py`), the page an unpaired device gets, a small JSON body (`body.py`), a code as a picture (`qr.py`) |
 | `pages/` | pages of other websites on KT's own port: which are foreign (`rule.py`), what they get (`gate.py`), their code (`desk.py`) and link (`link.py`), all of it together (`pages.py`) |
 | `ways/` | how an address leads to the entrance: `home.py`, `cloudflare/`, `ngrok.py`, listed in `all.py`; `tunneled.py` is what the tunnels share, `download.py` gets a way's program after the user agreed |
 | `ways/setup/` | what a fixed address needs once: log in and choose a name, or paste a key |
@@ -43,11 +43,21 @@ machine --> address --> entrance (own port) --> machines' door --> pairing, or i
 - KT's own port is never given to a tunnel. A way receives a running `Listener`.
 - The gate never looks at where a connection comes from: a tunnel program runs on this
   computer, so everybody looks local. KT sees a paired device as *not* local.
+- Every address has its own listener, gate, address check and secret of a device. Who waits, a
+  ticket and a sign-in are worth nothing at another address (`at` in `pairing/desk.py`).
+- A paired device takes another open address along: `POST /self/elsewhere` gives a ticket for that
+  address, good once and for five minutes, and `/pair/elsewhere` there turns it into a secret of its
+  own (`Device.elsewhere`). It stays one device, and removing it ends all of them.
+- An address proves that it is the computer before the Android app uses its login there:
+  `/pair/proof` answers a number of the app with an HMAC over number and address
+  (`Address.proof`), by the hash of the login the device has there or of its ticket.
+- A status names every address in `openings`; `way`, `state` and `address` beside it speak of one,
+  an open one first, for the pages of 3.0.0. A close without a way closes all of that audience.
 - A paired device reaches every route. Allowing a new device is the one thing its route keeps
   for the computer.
 - Without a paired device every answer is 401 and the app is not called, but for the three paths
   of `kt-link` (`auth/gates/link_paths.py`), where KT looks at the invitation or key of an agent
-  itself. Only the answer at `/healthz`, which says nothing but that, can be read by a page of
+  itself; such a request ends with the address it came to. Only the answer at `/healthz`, which says nothing but that, can be read by a page of
   another address.
 - When an address closes, the open pages hear it before the tunnel ends: 1001 when it opens
   again by itself, 4410 when somebody has to open it. From then on the gate answers 503.

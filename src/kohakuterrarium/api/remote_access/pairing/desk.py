@@ -41,6 +41,8 @@ class PairingRequest:
     expires_at: float
     # The website of a page; empty for a device.
     page: str = ""
+    # The address it came to, the only one where it can hear the answer.
+    at: str = ""
     answer: Answer = "waiting"
 
 
@@ -109,11 +111,22 @@ class PairingDesk:
         self.voided = False
         self._changed()
 
+    def leave(self, at: str | None, last: bool) -> None:
+        """The address ``at`` closes: who came to it waits no more. The code is good at
+        the others, unless it was the last one."""
+        if last:
+            self.clear()
+        elif self._request is not None and self._request.at == at:
+            self._request = None
+            self._changed()
+
     def is_code(self, value: str) -> bool:
         """Whether ``value``, as somebody typed it, is the code that can be used now."""
         return self.code is not None and _same(_typed(value), self._code.value)
 
-    def claim(self, value: str, agent: str, page: str = "") -> PairingRequest | None:
+    def claim(
+        self, value: str, agent: str, page: str = "", at: str = ""
+    ) -> PairingRequest | None:
         """Use the code up for one device; None when it is not the current one."""
         if self.code is None:
             return None
@@ -128,6 +141,7 @@ class PairingDesk:
             device=agent,
             expires_at=self._clock() + REQUEST_SECONDS,
             page=page,
+            at=at,
         )
         self._changed()
         return self._request
@@ -146,6 +160,11 @@ class PairingDesk:
         request.answer = "allowed" if allow else "refused"
         self._changed()
         return True
+
+    def look_at(self, ticket: str, at: str) -> PairingRequest | None:
+        """The request behind a ticket, for a device that asks at the address ``at``."""
+        here = self._request is not None and self._request.at == at
+        return self.look(ticket) if here else None
 
     def look(self, ticket: str, page: str = "") -> PairingRequest | None:
         """The request behind a device's ticket; an answered one is handed out once."""

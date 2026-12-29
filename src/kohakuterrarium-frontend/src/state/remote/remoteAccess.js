@@ -11,6 +11,7 @@ import { translate } from "@/platform/i18n/i18n"
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import { remoteAccessAPI, remoteAgentsAPI, remoteMachinesAPI } from "@/state/remote/api"
 import { reasonOf } from "@/platform/api/refusals"
+import { openingsOf } from "@/state/remote/openings"
 import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 
 const POLL_MS = 4000
@@ -39,6 +40,13 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
   /** Whether this page may let a device or agent in; an older server tells only where it is. */
   const mayAnswer = computed(() => self.value.can_answer ?? self.value.at_computer)
 
+  /** The way this paired device came in by; closing it cuts this page off. */
+  const cameBy = computed(() => {
+    if (!self.value.device || self.value.page) return ""
+    const here = window.location.origin
+    return openingsOf(status.value).find((one) => one.address === here)?.way || ""
+  })
+
   function take(next) {
     status.value = next
     readAt.value = Date.now()
@@ -64,9 +72,9 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
     if (!(await refresh())) waiting.stop()
   }, OPENING_MS)
   const isOpening = computed(() =>
-    [status.value, status.value?.agents, status.value?.machines].some(
-      (side) => side?.state === "opening",
-    ),
+    [status.value, status.value?.agents, status.value?.machines]
+      .flatMap(openingsOf)
+      .some((one) => one.state === "opening"),
   )
   watch(isOpening, (now) => (now ? waiting.start() : waiting.stop()))
 
@@ -112,9 +120,9 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
     }
   }
 
-  /** Close or change the address; a device that came in through it hears no answer. */
-  async function actOnAddress(call) {
-    const cutsOff = self.value.device && !self.value.page && status.value?.state === "open"
+  /** Close or change the address of `way`; a device that came in by it hears no answer. */
+  async function actOnAddress(way, call) {
+    const cutsOff = cameBy.value === way
     let refused = ""
     const done = await act(() =>
       call().catch((err) => {
@@ -140,15 +148,16 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
     answering,
     relevant,
     mayAnswer,
+    cameBy,
     start,
     stop,
     refresh,
-    open: (way) => actOnAddress(() => remoteAccessAPI.open(way)),
+    open: (way) => actOnAddress(way, () => remoteAccessAPI.open(way)),
     download: (way) => act(() => remoteAccessAPI.download(way)),
     logIn: (way) => act(() => remoteAccessAPI.logIn(way)),
     setUp: (way, values) => act(() => remoteAccessAPI.setUp(way, values)),
-    forgetSetup: (way) => actOnAddress(() => remoteAccessAPI.forgetSetup(way)),
-    close: () => actOnAddress(() => remoteAccessAPI.close()),
+    forgetSetup: (way) => actOnAddress(way, () => remoteAccessAPI.forgetSetup(way)),
+    close: (way) => actOnAddress(way, () => remoteAccessAPI.close(way)),
     newCode: () => act(() => remoteAccessAPI.newCode()),
     newPageCode: (page) =>
       act(() => remoteAccessAPI.newPageCode(page, useHostsStore().loginHost.url)),
@@ -157,7 +166,7 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
     setPublic: (allow, name) => act(() => remoteAccessAPI.setPublic(allow, name)),
     removeDevice: (id) => act(() => remoteAccessAPI.removeDevice(id)),
     openForMachines: (way) => act(() => remoteMachinesAPI.open(way)),
-    closeForMachines: () => act(() => remoteMachinesAPI.close()),
+    closeForMachines: (way) => act(() => remoteMachinesAPI.close(way)),
     newMachineCode: (account) => act(() => remoteMachinesAPI.newCode(account)),
     /** Resolves to the answer, whose `knows_code` says that it can still come in at home. */
     async removeMachine(id) {
@@ -166,7 +175,7 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
       return answer
     },
     openForAgents: (way) => act(() => remoteAgentsAPI.open(way)),
-    closeForAgents: () => act(() => remoteAgentsAPI.close()),
+    closeForAgents: (way) => act(() => remoteAgentsAPI.close(way)),
     expectAgent: () => act(() => remoteAgentsAPI.expect()),
     answerAgent: (id, allow) => act(() => remoteAgentsAPI.answer(id, allow)),
     addFolder: (path) => act(() => remoteAgentsAPI.addFolder(path)),

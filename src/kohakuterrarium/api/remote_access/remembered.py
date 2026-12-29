@@ -1,4 +1,4 @@
-"""The way that was opened, so that a restart opens it again."""
+"""The ways that were opened, so that a restart opens them again."""
 
 from pathlib import Path
 
@@ -6,28 +6,48 @@ from kohakuterrarium.hosting.records import read_json, write_json
 from kohakuterrarium.utils.file.atomic import remove_file
 
 
-class RememberedWay:
-    """The id of one way, in a small file. Methods block for a moment."""
+class RememberedWays:
+    """Ids of ways in a small file, the one opened last at the end.
+
+    ``way`` in the file is that last one, for a KT that opens one way only. Methods
+    block for a moment.
+    """
 
     def __init__(self, path: Path) -> None:
         self._path = path
 
-    def get(self) -> str | None:
-        """The way that was open, or None."""
+    def all(self) -> list[str]:
+        """The ways that were opened and not closed."""
         try:
-            way = read_json(self._path)["way"]
-        except (OSError, ValueError, KeyError, TypeError):
-            return None
-        return way if isinstance(way, str) else None
+            content = read_json(self._path)
+            last, ways = content["way"], content.get("ways")
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return []
+        if not isinstance(last, str):
+            return []
+        # A KT that knows one way only wrote its own beside those of before.
+        if not isinstance(ways, list) or last not in ways:
+            return [last]
+        return [way for way in dict.fromkeys(ways) if isinstance(way, str)]
 
     def keep(self, way_id: str) -> None:
         """Remember an open way until somebody closes it."""
-        if self.get() != way_id:
-            write_json(self._path, {"way": way_id})
+        ways = self.all()
+        if way_id not in ways:
+            self._write([*ways, way_id])
 
-    def forget(self) -> None:
-        """Nothing opens by itself any more."""
-        remove_file(self._path)
+    def forget(self, way_id: str | None = None) -> None:
+        """A way, or every one, does not open by itself any more."""
+        ways = self.all()
+        left = [way for way in ways if way_id is not None and way != way_id]
+        if left != ways or not ways:
+            self._write(left)
+
+    def _write(self, ways: list[str]) -> None:
+        if ways:
+            write_json(self._path, {"way": ways[-1], "ways": ways})
+        else:
+            remove_file(self._path)
 
 
-__all__ = ["RememberedWay"]
+__all__ = ["RememberedWays"]

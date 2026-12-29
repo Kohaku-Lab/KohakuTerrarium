@@ -45,6 +45,7 @@ import { ref } from "vue"
 import QrCamera from "@/features/accounts/hosts/add/QrCamera.vue"
 import { canScan } from "@/features/accounts/hosts/add/scan"
 import { ERROR, INPUT, LABEL, LINK, PRIMARY, SECONDARY } from "@/features/accounts/hosts/fields/styles"
+import { leadsOn } from "@/features/accounts/hosts/places/useAppPlace"
 import { openComputer, shareText } from "@/platform/device/phoneApp"
 import { findComputer, pageOf, readComputer } from "@/platform/hosts/computer"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -71,7 +72,7 @@ const message = [t("appPlace.sent"), ...INSTALL.map((line) => `${line.system}:\n
 
 function reset() {
   attempt += 1
-  busy.value = false
+  busy.value = leadsOn.value = false
   problem.value = other.value = ""
 }
 
@@ -97,7 +98,10 @@ function cameraFailed() {
   problem.value = t("hosts.problem.camera")
 }
 
-const open = (url) => openComputer({ url })
+function open(url) {
+  leadsOn.value = true
+  openComputer({ url })
+}
 
 /** Open what was scanned or typed, once something answers there. */
 async function go(text, typed = "") {
@@ -107,13 +111,14 @@ async function go(text, typed = "") {
   // A link for a page of another address keeps to its own steps.
   if (wanted.link) return emit("link", wanted.link)
   const mine = attempt
-  busy.value = true
+  busy.value = leadsOn.value = true
   const found = await findComputer(wanted.urls)
   if (mine !== attempt) return
   busy.value = false
+  const page = found && pageOf(found.url, wanted.code)
+  if (page && (found.what === "kt" || wanted.code)) return open(page)
+  leadsOn.value = false
   if (!found) return (problem.value = t("appPlace.nothing"))
-  const page = pageOf(found.url, wanted.code)
-  if (found.what === "kt" || wanted.code) return open(page)
   problem.value = t("appPlace.other")
   other.value = page
 }

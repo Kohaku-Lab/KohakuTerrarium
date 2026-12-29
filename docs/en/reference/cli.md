@@ -1157,7 +1157,7 @@ kt serve tunnel [--way <way>] [--machines] [--home-dir PATH] [status | close | r
 | Argument | Description |
 |---|---|
 | `status` | Address, paired devices and pages, and what was refused last. |
-| `close` | Close the address. Devices paired at home stay in the list; those of a temporary address are removed. |
+| `close [--way <way>]` | Close every address, or only that one. Devices paired at home stay in the list; one that knows only a temporary address is removed with it, and one that can use another address too stays until you remove it. |
 | `remove <id>` | Remove a paired device or computer and disconnect it. |
 | `forget <way>` | Forget the setup of `cloudflare-fixed` or `ngrok` and its devices. What was created in your account at the company stays there. |
 | `page [<address>]` | Print a code that lets the page of another KT use this one, and ask about it. With the address of that page, also a link that opens it with the code. Only for a KT without a login. |

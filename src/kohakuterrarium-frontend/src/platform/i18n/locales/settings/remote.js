@@ -6,10 +6,10 @@ export default {
       "Use the KT on this computer from your phone, or let an agent such as ChatGPT use this computer.",
     "remote.ways.title": "How other devices reach this computer",
     "remote.ways.hint":
-      "Closed until you open it. What you opened opens again by itself when KT restarts, until you close it. Only a temporary address does not.",
+      "Closed until you open them; several can be open at the same time. What you opened opens again by itself when KT restarts, until you close it. Only a temporary address does not.",
     "remote.cutOff": "This device is cut off now, until the address is opened again.",
     "remote.state.openHere":
-      "Open, and this device came in here. If you close it or open another way, this device is cut off until somebody opens it again.",
+      "Open, and this device came in here. If you close it, this device is cut off until somebody opens it again.",
     "remote.state.waiting": "Not reachable at the moment. KT tries again by itself.",
     "remote.reason.open_elsewhere": "Another KT on this computer has this address open.",
     "remote.shared":
@@ -41,6 +41,8 @@ export default {
     "remote.way.home": "Home network",
     "remote.way.home.hint":
       "For devices on the same network. It is not encrypted, so use it only on a network you trust.",
+    "remote.quickStays":
+      "After Close, a device that has another address here too stays paired until you remove it. One that knows only this address has to pair again.",
     "remote.way.cloudflare_quick": "Temporary Cloudflare address",
     "remote.way.cloudflare_quick.hint":
       "From anywhere, without an account. The address is new each time. Everything passes through Cloudflare, which can read it, and Cloudflare does not promise that it keeps working.",
@@ -71,6 +73,8 @@ export default {
     "remote.setup.key.do": "Save",
     "remote.experimental": "Experimental",
     "remote.open": "Open",
+    "remote.which": "By which address",
+    "remote.elsewhere.hint": "This device can come in here too, without pairing again.",
     "remote.close": "Close",
     "remote.state.opening": "Opening…",
     "remote.state.openingNew": "Opening… This takes up to a minute.",
@@ -162,10 +166,10 @@ export default {
     "settings.desc.remote": "用手機使用這台電腦上的 KT，或讓 ChatGPT 這類 agent 使用這台電腦。",
     "remote.ways.title": "其他裝置如何連到這台電腦",
     "remote.ways.hint":
-      "預設關閉，需要時再開啟。開過之後，KT 每次重新啟動都會自動再開啟，直到你關閉它；只有臨時網址不會。",
+      "預設關閉，需要時再開啟，也可以同時開好幾種。開過之後，KT 每次重新啟動都會自動再開啟，直到你關閉它；只有臨時網址不會。",
     "remote.cutOff": "這個裝置現在斷線了，要等網址再打開才連得上。",
     "remote.state.openHere":
-      "已開啟，這個裝置就是從這裡進來的。關閉它或改用其他方式後，這個裝置會斷線，要等有人再次開啟才能連上。",
+      "已開啟，這個裝置就是從這裡進來的。關閉它之後，這個裝置會斷線，要等有人再次開啟才能連上。",
     "remote.state.waiting": "目前連不到，KT 會自己再試。",
     "remote.reason.open_elsewhere": "這台電腦上的另一個 KT 已經開啟了這個網址。",
     "remote.shared":
@@ -194,6 +198,8 @@ export default {
     "remote.public.refuse": "改回拒絕",
     "remote.way.home": "家中網路",
     "remote.way.home.hint": "給同一個網路上的裝置使用。連線沒有加密，請只在信任的網路上使用。",
+    "remote.quickStays":
+      "關閉後，也能用其他網址的裝置會一直保持配對，直到你移除它；只能用這個網址的裝置要重新配對。",
     "remote.way.cloudflare_quick": "Cloudflare 臨時網址",
     "remote.way.cloudflare_quick.hint":
       "在任何地方都能用，不需要帳號。每次開啟都是新的網址。所有內容都會經過 Cloudflare，它看得到；Cloudflare 也不保證網址一直能用。",
@@ -224,6 +230,8 @@ export default {
     "remote.setup.key.do": "儲存",
     "remote.experimental": "實驗功能",
     "remote.open": "開啟",
+    "remote.which": "用哪個網址",
+    "remote.elsewhere.hint": "這個裝置也能從這裡進來，不用再配對。",
     "remote.close": "關閉",
     "remote.state.opening": "正在開啟…",
     "remote.state.openingNew": "正在開啟…最多要一分鐘。",
@@ -307,10 +315,10 @@ export default {
     "settings.desc.remote": "用手机使用这台电脑上的 KT，或让 ChatGPT 这类 Agent 使用这台电脑。",
     "remote.ways.title": "其他设备如何连到这台电脑",
     "remote.ways.hint":
-      "默认关闭，需要时再打开。打开过之后，KT 每次重新启动都会自动再打开，直到你关闭它；只有临时网址不会。",
+      "默认关闭，需要时再打开，也可以同时打开几种。打开过之后，KT 每次重新启动都会自动再打开，直到你关闭它；只有临时网址不会。",
     "remote.cutOff": "这个设备已经断开，要等网址再次打开才能连上。",
     "remote.state.openHere":
-      "已打开，这个设备就是从这里进来的。关闭它或改用其他方式后，这个设备会断开，要等有人再次打开才能连上。",
+      "已打开，这个设备就是从这里进来的。关闭它之后，这个设备会断开，要等有人再次打开才能连上。",
     "remote.state.waiting": "现在连不上，KT 会自己重试。",
     "remote.reason.open_elsewhere": "这台电脑上的另一个 KT 已经打开了这个网址。",
     "remote.shared":
@@ -339,6 +347,8 @@ export default {
     "remote.public.refuse": "改回拒绝",
     "remote.way.home": "家庭网络",
     "remote.way.home.hint": "给同一个网络上的设备使用。连接没有加密，请只在信任的网络上使用。",
+    "remote.quickStays":
+      "关闭后，也能用其他网址的设备会一直保持配对，直到你移除它；只能用这个网址的设备要重新配对。",
     "remote.way.cloudflare_quick": "Cloudflare 临时网址",
     "remote.way.cloudflare_quick.hint":
       "在任何地方都能用，不需要账号。每次打开都是新的网址。所有内容都会经过 Cloudflare，它看得到；Cloudflare 也不保证网址一直能用。",
@@ -369,6 +379,8 @@ export default {
     "remote.setup.key.do": "保存",
     "remote.experimental": "实验功能",
     "remote.open": "打开",
+    "remote.which": "用哪个网址",
+    "remote.elsewhere.hint": "这个设备也能从这里进来，不用再配对。",
     "remote.close": "关闭",
     "remote.state.opening": "正在打开…",
     "remote.state.openingNew": "正在打开…最多要一分钟。",
@@ -453,10 +465,10 @@ export default {
       "スマートフォンからこのコンピューターの KT を使ったり、ChatGPT のようなエージェントにこのコンピューターを使わせたりします。",
     "remote.ways.title": "ほかのデバイスからの接続方法",
     "remote.ways.hint":
-      "開くまでは閉じています。一度開くと、閉じるまでは KT を再起動しても自動でまた開きます。一時的なアドレスだけは開きません。",
+      "開くまでは閉じています。同時にいくつでも開けます。一度開くと、閉じるまでは KT を再起動しても自動でまた開きます。一時的なアドレスだけは開きません。",
     "remote.cutOff": "このデバイスは切断されました。アドレスがまた開かれるまで使えません。",
     "remote.state.openHere":
-      "開いています。このデバイスはここから入っています。閉じるか別の方法を開くと、誰かがまた開くまでこのデバイスは切断されます。",
+      "開いています。このデバイスはここから入っています。閉じると、誰かがまた開くまでこのデバイスは切断されます。",
     "remote.state.waiting": "今は接続できません。KT が自動でもう一度試します。",
     "remote.reason.open_elsewhere": "このコンピューターの別の KT がこのアドレスを開いています。",
     "remote.shared":
@@ -489,6 +501,8 @@ export default {
     "remote.way.home": "自宅のネットワーク",
     "remote.way.home.hint":
       "同じネットワークにあるデバイス用です。暗号化されないため、信頼できるネットワークでのみ使ってください。",
+    "remote.quickStays":
+      "閉じたあとも、ほかのアドレスも使えるデバイスは、削除するまでペアリングされたままです。このアドレスだけのデバイスは、もう一度ペアリングが必要です。",
     "remote.way.cloudflare_quick": "Cloudflare の一時的なアドレス",
     "remote.way.cloudflare_quick.hint":
       "どこからでも、アカウントなしで使えます。アドレスは開くたびに変わります。通信はすべて Cloudflare を通り、Cloudflare はその内容を読めます。使い続けられる保証もありません。",
@@ -519,6 +533,8 @@ export default {
     "remote.setup.key.do": "保存",
     "remote.experimental": "実験的機能",
     "remote.open": "開く",
+    "remote.which": "使うアドレス",
+    "remote.elsewhere.hint": "このデバイスは、もう一度ペアリングしなくてもここから入れます。",
     "remote.close": "閉じる",
     "remote.state.opening": "開いています…",
     "remote.state.openingNew": "開いています…最長 1 分ほどかかります。",
@@ -616,10 +632,10 @@ export default {
       "휴대폰에서 이 컴퓨터의 KT를 쓰거나 ChatGPT 같은 에이전트가 이 컴퓨터를 쓰게 합니다.",
     "remote.ways.title": "다른 기기가 이 컴퓨터에 연결하는 방법",
     "remote.ways.hint":
-      "직접 열기 전에는 닫혀 있습니다. 한 번 열면 닫을 때까지 KT를 다시 시작해도 저절로 다시 열립니다. 임시 주소만 다시 열리지 않습니다.",
+      "직접 열기 전에는 닫혀 있고, 여러 개를 동시에 열 수 있습니다. 한 번 열면 닫을 때까지 KT를 다시 시작해도 저절로 다시 열립니다. 임시 주소만 다시 열리지 않습니다.",
     "remote.cutOff": "이 기기의 연결이 끊겼습니다. 주소가 다시 열릴 때까지 사용할 수 없습니다.",
     "remote.state.openHere":
-      "열려 있으며, 이 기기도 이 주소로 연결되어 있습니다. 닫거나 다른 방법을 열면 누군가 다시 열 때까지 이 기기의 연결이 끊깁니다.",
+      "열려 있으며, 이 기기도 이 주소로 연결되어 있습니다. 닫으면 누군가 다시 열 때까지 이 기기의 연결이 끊깁니다.",
     "remote.state.waiting": "지금은 연결할 수 없습니다. KT가 스스로 다시 시도합니다.",
     "remote.reason.open_elsewhere": "이 컴퓨터의 다른 KT가 이 주소를 열고 있습니다.",
     "remote.shared":
@@ -650,6 +666,8 @@ export default {
     "remote.way.home": "집 네트워크",
     "remote.way.home.hint":
       "같은 네트워크에 있는 기기용입니다. 암호화되지 않으므로 신뢰하는 네트워크에서만 사용하세요.",
+    "remote.quickStays":
+      "닫은 뒤에도 다른 주소도 쓸 수 있는 기기는 삭제할 때까지 페어링된 상태로 남습니다. 이 주소만 쓰는 기기는 다시 페어링해야 합니다.",
     "remote.way.cloudflare_quick": "Cloudflare 임시 주소",
     "remote.way.cloudflare_quick.hint":
       "어디서나 계정 없이 쓸 수 있습니다. 주소는 열 때마다 바뀝니다. 모든 내용이 Cloudflare를 거치며 Cloudflare가 읽을 수 있고, 계속 작동한다는 보장도 없습니다.",
@@ -680,6 +698,8 @@ export default {
     "remote.setup.key.do": "저장",
     "remote.experimental": "실험 기능",
     "remote.open": "열기",
+    "remote.which": "사용할 주소",
+    "remote.elsewhere.hint": "이 기기는 다시 페어링하지 않고 여기로도 들어올 수 있습니다.",
     "remote.close": "닫기",
     "remote.state.opening": "여는 중…",
     "remote.state.openingNew": "여는 중… 최대 1분쯤 걸립니다.",
@@ -771,10 +791,10 @@ export default {
       "KT auf diesem Computer vom Handy aus nutzen oder einen Agenten wie ChatGPT diesen Computer nutzen lassen.",
     "remote.ways.title": "Wie andere Geräte diesen Computer erreichen",
     "remote.ways.hint":
-      "Geschlossen, bis du es öffnest. Was du geöffnet hast, öffnet sich nach jedem Neustart von KT von selbst wieder, bis du es schließt. Nur eine vorübergehende Adresse nicht.",
+      "Geschlossen, bis du sie öffnest; mehrere können gleichzeitig offen sein. Was du geöffnet hast, öffnet sich nach jedem Neustart von KT von selbst wieder, bis du es schließt. Nur eine vorübergehende Adresse nicht.",
     "remote.cutOff": "Dieses Gerät ist jetzt getrennt, bis die Adresse wieder geöffnet wird.",
     "remote.state.openHere":
-      "Offen, und dieses Gerät ist auf diesem Weg verbunden. Wenn du ihn schließt oder einen anderen öffnest, ist dieses Gerät getrennt, bis jemand ihn wieder öffnet.",
+      "Offen, und dieses Gerät ist auf diesem Weg verbunden. Wenn du ihn schließt, ist dieses Gerät getrennt, bis jemand ihn wieder öffnet.",
     "remote.state.waiting": "Gerade nicht erreichbar. KT versucht es von selbst erneut.",
     "remote.reason.open_elsewhere":
       "Ein anderes KT auf diesem Computer hat diese Adresse geöffnet.",
@@ -807,6 +827,8 @@ export default {
     "remote.way.home": "Heimnetz",
     "remote.way.home.hint":
       "Für Geräte im selben Netz. Die Verbindung ist nicht verschlüsselt, nutze sie nur in einem Netz, dem du vertraust.",
+    "remote.quickStays":
+      "Nach dem Schließen bleibt ein Gerät, das hier noch eine andere Adresse hat, gekoppelt, bis du es entfernst. Eines, das nur diese Adresse kennt, muss neu gekoppelt werden.",
     "remote.way.cloudflare_quick": "Vorübergehende Cloudflare-Adresse",
     "remote.way.cloudflare_quick.hint":
       "Von überall, ohne Konto. Die Adresse ist jedes Mal neu. Alles läuft über Cloudflare, das mitlesen kann, und Cloudflare verspricht nicht, dass sie dauerhaft funktioniert.",
@@ -838,6 +860,9 @@ export default {
     "remote.setup.key.do": "Speichern",
     "remote.experimental": "Experimentell",
     "remote.open": "Öffnen",
+    "remote.which": "Über welche Adresse",
+    "remote.elsewhere.hint":
+      "Dieses Gerät kommt auch hier hinein, ohne erneut gekoppelt zu werden.",
     "remote.close": "Schließen",
     "remote.state.opening": "Wird geöffnet…",
     "remote.state.openingNew": "Wird geöffnet… Das dauert bis zu einer Minute.",

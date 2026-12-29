@@ -42,14 +42,15 @@ class Workshop:
         self._pool: Any = None
         self._task: asyncio.Task[None] | None = None
         self._stop = asyncio.Event()
+        self._ready: asyncio.Future[None] | None = None
 
     async def start(self) -> None:
-        if self._task is not None and not self._task.done():
-            return
-        self._stop = asyncio.Event()
-        ready = asyncio.get_running_loop().create_future()
-        self._task = asyncio.create_task(self._live(ready))
-        await ready
+        """Return once the tools answer; the first of several addresses starts them."""
+        if self._task is None or self._task.done():
+            self._stop = asyncio.Event()
+            self._ready = asyncio.get_running_loop().create_future()
+            self._task = asyncio.create_task(self._live(self._ready))
+        await asyncio.shield(self._ready)
 
     async def _live(self, ready: asyncio.Future[None]) -> None:
         """Hold the tools open; they start and end in one task."""

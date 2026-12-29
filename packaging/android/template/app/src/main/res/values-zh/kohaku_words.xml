@@ -9,6 +9,7 @@
     <string name="browser_update">更新 %1$s</string>
     <string name="computer_connecting">正在连接 %1$s…</string>
     <string name="computer_lost">%1$s 没有响应。</string>
+    <string name="computer_unpaired">这部手机和 %1$s 的配对可能已经取消了。</string>
     <string name="computer_open">打开 %1$s</string>
     <string name="file_saving">正在保存 %1$s…</string>
     <string name="file_saved">已保存到“下载”：%1$s</string>

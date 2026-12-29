@@ -178,6 +178,17 @@ def test_a_fixed_address_is_set_up_by_answering(served, monkeypatch, capsys):
     assert _run(url, "--way", "cloudflare-fixed") == 0
     assert "https://kt.example.com/#pair=" in capsys.readouterr().out
     assert about(folder)["pid"] == program_id
+
+    # The home network opens beside it, and is closed without it.
+    assert _run(url) == 0
+    said = capsys.readouterr().out
+    assert "http://127.0.0.1:" in said and "https://kt.example.com" not in said
+    assert _run(url, "status") == 0
+    said = capsys.readouterr().out
+    assert "http://127.0.0.1:" in said and "https://kt.example.com" in said
+    assert _run(url, "close", "--way", "home") == 0
+    assert "Still open: https://kt.example.com" in capsys.readouterr().out
+    assert [one["way"] for one in remote.status()["openings"]] == [way.id]
     assert _run(url, "forget", "cloudflare-fixed") == 0
     assert not remote.is_open and way.setup.address() is None
 

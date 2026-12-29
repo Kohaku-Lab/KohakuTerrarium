@@ -32,11 +32,13 @@ class PageDesk(PairingDesk):
         self._wrong = Counter()
         return super()._new_value()
 
-    def claim(self, value: str, agent: str, page: str = "") -> PairingRequest | None:
+    def claim(
+        self, value: str, agent: str, page: str = "", at: str = ""
+    ) -> PairingRequest | None:
         """Use the code up for a page; a website with too many wrong ones gets no more."""
         if self._wrong[page] >= _MAX_WRONG_CODES:
             return None
-        return super().claim(value, agent, page)
+        return super().claim(value, agent, page, at)
 
     def _note_wrong(self, page: str) -> None:
         if len(self._wrong) >= _MAX_WEBSITES:

@@ -101,6 +101,7 @@ FOR_USERS = {
     "/api/auth/tokens": "own account",
     "/api/auth/tokens/": "own account",
     "/api/remote-access/self/leave": "own device",
+    "/api/remote-access/self/elsewhere": "own device",
     "/api/remote-access/mine/": "own phone",
     "/api/push/devices": "own device",
     "/api/push/devices/": "own device",

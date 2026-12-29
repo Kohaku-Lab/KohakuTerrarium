@@ -44,6 +44,8 @@ _DROPPED_PREFIXES = (b"x-forwarded-", b"cf-", b"tailscale-")
 _DROPPED_HEADERS = frozenset(
     {b"cookie", b"forwarded", b"x-real-ip", b"cdn-loop", b"true-client-ip"}
 )
+# The number of an app that asks for a proof, in characters.
+_NUMBER_LENGTH = range(32, 129)
 # What this path answers is the same for everybody, so any page may read it: the app of a
 # phone tells by it that a KT is at an address.
 _KNOWN_PATH = "/healthz"
@@ -104,7 +106,7 @@ class EntranceGate:
         if known and device is None:
             device = by_key = self._device_of_key(scope)
         if device is None and known and _is_of_kt_link(scope):
-            await self._app(self._scope_for_app(scope), receive, send)
+            await self._let_agent_in(scope, receive, send)
             return
         if device is None:
             await self._answer_stranger(scope, receive, send, headers)
@@ -116,9 +118,8 @@ class EntranceGate:
         if self._devices.needs_touch(device):
             note_use(self._devices, device)
             send = self._with_new_cookie(send, device, headers)
-        await self._connections.run(
-            device.id, self._app, self._scope_for_app(scope, device), receive, send
-        )
+        inner, at = self._scope_for_app(scope, device), self.address.origin
+        await self._connections.run(device.id, self._app, inner, receive, send, at)
 
     def is_for_here(self, headers: Headers) -> bool:
         """Whether the request names this entrance's own address."""
@@ -149,12 +150,28 @@ class EntranceGate:
 
     # ── callers without a device ──────────────────────────────────────
 
+    async def _let_agent_in(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Hand KT what an agent outside sends, which ends with the address."""
+
+        async def receive_while_open() -> Message:
+            message = await receive()
+            # The address may have closed while the body came.
+            is_open = self.for_devices and not self.closing
+            return message if is_open else {"type": "http.disconnect"}
+
+        inner, at = self._scope_for_app(scope), self.address.origin
+        await self._connections.run(
+            None, self._app, inner, receive_while_open, send, at
+        )
+
     async def _answer_stranger(
         self, scope: Scope, receive: Receive, send: Send, headers: Headers
     ) -> None:
         steps: dict[str, Callable[[dict, Headers], Awaitable[Response]]] = {
             "/pair/start": self._start_pairing,
             "/pair/wait": self._wait_for_answer,
+            "/pair/elsewhere": self._bring_ticket,
+            "/pair/proof": self._prove,
         }
         step = steps.get(scope["path"])
         if (
@@ -166,7 +183,13 @@ class EntranceGate:
             and self._is_own_page(headers)
         ):
             body = await read_small_json(Request(scope, receive))
-            answer = await step(body, headers)
+            # The address may have closed while the body came.
+            if self.closing:
+                answer = Response(status_code=503)
+            elif not self.for_devices:
+                answer = self._refuse_stranger(scope, headers)
+            else:
+                answer = await step(body, headers)
             answer.headers.update(_COMMON_HEADERS)
         else:
             answer = self._refuse_stranger(scope, headers)
@@ -195,7 +218,9 @@ class EntranceGate:
 
     async def _start_pairing(self, body: dict[str, Any], headers: Headers) -> Response:
         agent = device_name(headers.get("user-agent", ""))
-        request = self._desks.claim(str(body.get("code", "")), agent)
+        request = self._desks.claim(
+            str(body.get("code", "")), agent, self.address.origin
+        )
         if request is None:
             logger.warning("A device tried a pairing code that is not valid")
             return JSONResponse({"error": "code_not_valid"}, 401)
@@ -204,7 +229,9 @@ class EntranceGate:
     async def _wait_for_answer(
         self, body: dict[str, Any], headers: Headers
     ) -> Response:
-        request, owner = self._desks.look(str(body.get("ticket", "")))
+        request, owner = self._desks.look(
+            str(body.get("ticket", "")), self.address.origin
+        )
         if request is None:
             return JSONResponse({"state": "gone"}, 401)
         answer = JSONResponse({"state": request.answer})
@@ -216,6 +243,30 @@ class EntranceGate:
             logger.info("Device paired", device_name=device.name)
             self._set_cookie(answer, cookie)
         return answer
+
+    async def _bring_ticket(self, body: dict[str, Any], headers: Headers) -> Response:
+        """Let a device in here that is paired at another address of this KT."""
+        address = self.address
+        device_id = self._desks.tickets.use(str(body.get("ticket", "")), address.origin)
+        cookie = device_id and await run_in_io_executor(
+            self._devices.take_along, device_id, address.place, address.temporary
+        )
+        if not cookie:
+            return JSONResponse({"state": "gone"}, 401)
+        answer = JSONResponse({"state": "allowed"})
+        self._set_cookie(answer, cookie)
+        return answer
+
+    async def _prove(self, body: dict[str, Any], headers: Headers) -> Response:
+        """Prove to an app that this is the computer, by its login here or its ticket."""
+        address, device_id = self.address, str(body.get("device", ""))
+        number = str(body.get("number", ""))
+        keys: list[str] = []
+        if len(number) in _NUMBER_LENGTH:
+            keys = self._desks.tickets.keys(device_id, address.origin)
+            if device := self._devices.known(device_id, address.place):
+                keys.append(device.hash_at(address.place))
+        return JSONResponse({"proofs": [address.proof(key, number) for key in keys]})
 
     def _set_cookie(self, answer: Response, cookie: str) -> None:
         answer.set_cookie(
@@ -272,7 +323,9 @@ class EntranceGate:
             "scheme": kinds[scope["type"]][self.address.secure],
         }
         if device is not None:
-            seen[ENTRANCE_SCOPE_KEY] = PairedDevice(device.id, device.name)
+            seen[ENTRANCE_SCOPE_KEY] = PairedDevice(
+                device.id, device.name, self.address.origin
+            )
         return seen
 
 

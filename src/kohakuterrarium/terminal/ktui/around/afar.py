@@ -61,12 +61,20 @@ async def side_of(shell: "KtuiShell") -> dict[str, Any]:
     return status.get("machines") or {}
 
 
+CLOSE_ONE = (
+    "Close {machine}",
+    "the computers that come in by it are away until it opens again",
+    "Closed {machine}",
+)
+
+
 def lines_of(side: dict[str, Any]) -> list[str]:
-    """What is told of that way."""
+    """What is told of its addresses."""
     lines = []
-    if side.get("address"):
-        address = f"`{side['address']}`"
-        lines += ["", say("Open for other networks at {address}", address=address)]
+    for one in side.get("openings", ()):
+        if one["address"]:
+            address = f"`{one['address']}`"
+            lines += ["", say("Open for other networks at {address}", address=address)]
     return lines
 
 
@@ -75,50 +83,76 @@ def paired_names(side: dict[str, Any]) -> list[str]:
     return [one["name"] for one in side.get("machines", ())]
 
 
-def ways_of(
-    side: dict[str, Any],
-) -> list[tuple[str, str, str, tuple[str, str, str]]]:
-    """What can be done: the method, the path, the machine and the words."""
+def ways_of(side: dict[str, Any]) -> list[tuple]:
+    """What can be done: the method, the path, the machine or address and the words, and
+    what is sent, if anything."""
     found = [
         ("delete", f"{MACHINES}/{one['id']}", one["name"], REMOVE)
         for one in side.get("machines", ())
     ]
-    if side.get("state", "closed") != "closed":
-        found.append(("post", f"{MACHINES}/close", "", CLOSE))
+    active = _active(side)
+    words = CLOSE_ONE if len(active) > 1 else CLOSE
+    for one in active:
+        name = one["address"] or say(WAYS.get(one["way"], one["way"]))
+        found.append(("post", f"{MACHINES}/close", name, words, {"way": one["way"]}))
     return found
 
 
+def _active(side: dict[str, Any]) -> list[dict[str, Any]]:
+    """The addresses that are open or on their way."""
+    return [one for one in side.get("openings", ()) if one["state"] != "closed"]
+
+
+async def _open(shell: "KtuiShell") -> bool:
+    """Lets a way that is still closed be chosen, and whether it is open then."""
+    kt = shell.kt
+    way = await _chosen(shell, await kt.get(REMOTE))
+    if way is None:
+        return False
+    command = f"`kt serve tunnel --way {way['id'].replace('_', '-')} --machines`"
+    if way["missing"] or way["download"]:
+        await _on_the_page(shell, say(SET_UP, command=command))
+        return False
+    await kt.post(f"{MACHINES}/open", {"way": way["id"]})
+
+    def state(side: dict[str, Any]) -> str:
+        found = (o["state"] for o in side["openings"] if o["way"] == way["id"])
+        return next(found, "closed")
+
+    if await _until(shell, say(OPENS), {}, lambda side: state(side) != "opening"):
+        return False
+    if state((await kt.get(REMOTE))["machines"]) == "open":
+        return True
+    await _on_the_page(shell, say(FAILED, command=command))
+    return False
+
+
 async def add_from_afar(shell: "KtuiShell") -> None:
-    """Opens the way if it is not open, and shows the line until somebody is in."""
+    """Opens a way if none is open, and shows the line until somebody is in."""
     kt = shell.kt
     status = await kt.get(REMOTE)
-    if status["machines"]["state"] != "open":
-        way = await _chosen(shell, status)
-        if way is None:
-            return
-        command = f"`kt serve tunnel {way['id'].replace('_', '-')} --machines`"
-        if way["missing"] or way["download"]:
-            await _on_the_page(shell, say(SET_UP, command=command))
-            return
-        await kt.post(f"{MACHINES}/open", {"way": way["id"]})
-        if await _until(shell, say(OPENS), {}, _is_settled) != "":
-            return
-        if (await kt.get(REMOTE))["machines"]["state"] != "open":
-            await _on_the_page(shell, say(FAILED, command=command))
-            return
-    # The way shows a code by itself when it has just opened.
+    if status["machines"]["state"] != "open" and not await _open(shell):
+        return
+    # A way shows a code by itself when it has just opened.
     if (await kt.get(REMOTE))["machines"]["code"] is None:
         await kt.post(f"{MACHINES}/code", {})
     while True:
-        code = (await kt.get(REMOTE))["machines"]["code"]
+        status = await kt.get(REMOTE)
+        code = status["machines"]["code"]
         if code is None:
             break
-        line = code["command"]
-        text = f"{say(HOW)}\n\n```\n{line}\n```"
-        match await _until(shell, text, {"y": "copy"}, _has_no_code):
+        keys = {"y": "copy"}
+        if _closed_ways(status):
+            keys["o"] = "open another address"
+        # Any of them will do; the address opened last comes first.
+        lines = "\n".join(one["command"] for one in code["links"])
+        text = f"{say(HOW)}\n\n```\n{lines}\n```"
+        match await _until(shell, text, keys, _has_no_code):
             case "y":
-                shell.app.copy(line)
+                shell.app.copy(code["command"])
                 shell.app.notify(say("Command copied"), "success")
+            case "o":
+                await _open(shell)
             case "":
                 break
             case _:
@@ -142,8 +176,15 @@ async def _on_the_page(shell: "KtuiShell", text: str) -> None:
         await shell.kt.open_page("settings/sites/machines-afar")
 
 
+def _closed_ways(status: dict[str, Any]) -> list[dict[str, Any]]:
+    """The ways that can still be opened for machines."""
+    active = {one["way"] for one in _active(status["machines"])}
+    serve = [way for way in status["ways"] if "machines" in way["serves"]]
+    return [way for way in serve if way["id"] not in active]
+
+
 async def _chosen(shell: "KtuiShell", status: dict[str, Any]) -> dict[str, Any] | None:
-    ways = [way for way in status["ways"] if "machines" in way["serves"]]
+    ways = _closed_ways(status)
     items = [
         {"label": say(WAYS.get(way["id"], way["id"])), "value": way["id"]}
         for way in ways
@@ -192,10 +233,6 @@ async def _wait(shell: "KtuiShell", done: Any) -> None:
 
 def _connected(side: dict[str, Any]) -> set[str]:
     return {one["id"] for one in side["machines"] if one["connected"]}
-
-
-def _is_settled(side: dict[str, Any]) -> bool:
-    return side["state"] in ("open", "waiting", "closed")
 
 
 def _has_no_code(side: dict[str, Any]) -> bool:
