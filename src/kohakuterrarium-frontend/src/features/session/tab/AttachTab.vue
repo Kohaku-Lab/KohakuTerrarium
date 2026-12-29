@@ -125,11 +125,26 @@ function _matchesInstance(inst, id) {
   return (inst.creatures || []).some((c) => c.creature_id === id || c.agent_id === id || c.name === id)
 }
 
+// The name the session is saved by, "" until a list has told it: its id is that of the run.
+const listed = ref("")
+const savedAs = computed(() => props.tab.saved_name || listed.value)
 const { machine, removed, sessionName, savedRow } = useSessionMachine(
   () => target.value,
   () => loadedInstance.value,
   () => gone.value,
-  () => props.tab.saved_name,
+  () => savedAs.value,
+)
+const nameInList = computed(() => {
+  const running = conversations.liveRows.find((row) => row.runtime_id === target.value)
+  return running?.saved_name || (savedRow.value ? savedAs.value || sessionName.value : "")
+})
+watch(
+  [target, nameInList],
+  ([id, name], [before] = []) => {
+    if (name || id !== before) listed.value = name
+    if (name) tabsStore.updateSurfaceMeta(id, { saved_name: name })
+  },
+  { immediate: true },
 )
 
 const instance = computed(() => {
@@ -221,9 +236,13 @@ async function isSaved(name) {
   }
 }
 
-/** Ask whether anything is saved of a session that does not run; one deleted elsewhere takes its tab along. */
+/**
+ * Ask whether anything is saved of a session that does not run; one deleted elsewhere takes its
+ * tab and what was typed there along. Under an unknown name nothing can be said of it.
+ */
 async function lookForSaved() {
-  const name = props.tab.saved_name || sessionName.value
+  const name = savedAs.value
+  if (!name) return
   const called = title.value || props.tab.config_name
   let saved = await isSaved(name)
   if (saved === false) {
