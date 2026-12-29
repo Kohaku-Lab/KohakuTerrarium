@@ -42,6 +42,9 @@ final class AtHand {
         /** Show the page of ``kt``, if it is not that one. */
         void goTo(String kt);
 
+        /** Show the list of places over the page of a computer. */
+        void showPlaces();
+
         /** Run a script on the page. */
         void run(String script);
     }
@@ -111,6 +114,11 @@ final class AtHand {
         shown = kt;
     }
 
+    /** The list of computers is another one. */
+    void listed() {
+        tell("computers", new JSONObject());
+    }
+
     void inFront(boolean front) {
         tilt.inFront(front);
         if (front) {
@@ -160,6 +168,7 @@ final class AtHand {
                     .put("nfc", Tags.can(activity))
                     .put("places", true)
                     .put("addresses", true)
+                    .put("computers", Listed.all(activity).size())
                     .put("member", true)
                     .put("files", Folders.areThere(activity))
                     .put("notices", mayNotify());
@@ -195,6 +204,18 @@ final class AtHand {
                 });
                 break;
             }
+            // The page of a computer learns how many there are, and none of them.
+            case "computers":
+                return Kt.PHONE.equals(kt) ? Listed.told(activity) : new JSONObject();
+            case "called":
+                if (Kt.PHONE.equals(kt)) {
+                    Listed.change(activity, (all) ->
+                        all.call(Places.originOf(given.optString("url")), given.optString("name")));
+                }
+                break;
+            case "list":
+                activity.runOnUiThread(page::showPlaces);
+                break;
             case "wanted":
                 return takeWanted();
             case "taken":

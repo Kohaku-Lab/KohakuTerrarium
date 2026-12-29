@@ -4,8 +4,11 @@ import { ref, shallowRef, watch } from "vue"
 
 import {
   appPlace,
+  computersOfApp,
   forgetComputer,
+  hand,
   inPhoneApp,
+  onHand,
   onThisPhone,
   openThisPhone,
   tellComputerName,
@@ -47,16 +50,27 @@ export function choosePhone() {
 /** The saved computers that open at their own page. */
 export const computersOf = (hosts) => hosts.hosts.filter((host) => host.ownPage)
 
+/** The page of the phone shows the computers that the app keeps. */
+function followApp() {
+  const { computers } = hand("computers")
+  if (computers) useHostsStore().followApp(computers)
+}
+
 /**
- * The computer that was open last joins the list of the phone once it has said its name:
- * one that never let this phone in is not kept.
+ * An app of before keeps only the computer that was open last, which joins the list of the
+ * phone here once it has said its name: one that never let this phone in is not kept.
  */
 function keepComputer() {
   const hosts = useHostsStore()
   const { computer: url, name, lost, unpaired } = appPlace()
+  const appKeeps = computersOfApp() !== undefined
+  if (appKeeps) {
+    followApp()
+    onHand("computers", followApp)
+  }
   if (!url) return
   const saved = hosts.hosts.find((host) => host.url === url)
-  if (!saved && name) hosts.addHost({ name, url, ownPage: true })
+  if (!saved && name && !appKeeps) hosts.addHost({ name, url, ownPage: true })
   if (lost) lostComputer.value = { url, name: saved?.name || name || url, unpaired }
 }
 
@@ -75,6 +89,12 @@ export function stayOnPhone() {
   lostComputer.value = null
   choosePhone()
   openThisPhone()
+}
+
+/** The user calls a computer `name`. */
+export function callComputer(host, name) {
+  useHostsStore().updateHost(host.id, { name })
+  if (host.ownPage) hand("called", { url: host.url, name })
 }
 
 /** Take a computer out of the list. */

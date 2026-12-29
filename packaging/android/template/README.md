@@ -41,11 +41,22 @@ Briefcase-generated tree between ``briefcase create android`` and
   page asks for at an address without a proof fails by ``Unreached.java``.
   ``LetIn.java`` knows whether the computer has let this phone in: until
   then Back leads to the phone, and the next start of the app does too.
-  ``Addresses``, ``Computers``, ``Proof``, ``KeptProof``, ``ByCode`` and
-  ``LetIn`` use nothing of Android, and
-  ``tests/integration/outside/test_android_proof.py`` and
-  ``tests/unit/packaging/test_android_addresses.py`` run them on a
+  ``Addresses``, ``Computers``, ``Proof``, ``KeptProof``, ``ByCode``,
+  ``ComputerList`` and ``LetIn`` use nothing of Android, and
+  ``tests/integration/outside/test_android_proof.py``,
+  ``tests/unit/packaging/test_android_addresses.py`` and
+  ``tests/unit/packaging/test_android_computers.py`` run them on a
   computer with a JDK.
+
+- ``ComputerList.java``, ``Listed.java``, beside it — the computers of
+  the user: each is in the list from the moment it let the phone in until
+  the user removes it.  The page of the phone shows the list (``computers``
+  in ``AtHand.java``).  The page of a computer comes from that computer, so
+  it learns only how many there are, and ``PlaceSheet.java`` draws the list
+  over it.  ``OldLists.java`` takes over once what the page of the phone kept
+  for an older app, under each port it had; ``PageStorage.java`` reaches the
+  storage of an address.  ``Logins.java`` takes back the logins of a removed
+  computer.
 
 - ``Look.java``, beside it — the bars of the system and the app
   itself have the ground of the page, which the page tells

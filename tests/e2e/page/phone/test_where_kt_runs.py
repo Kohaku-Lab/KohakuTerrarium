@@ -27,17 +27,25 @@ window.KohakuBridge = {
   forgetComputer: (url) => window.tellJava("forget", url),
 }
 """
-# An app that keeps several addresses of a computer.
+# An app that keeps several addresses of a computer, or the list of the computers.
 HANDS = """
-const known = %s
+const { known, listed, phone } = %s
 window.KohakuBridge.hand = (what, json) => {
   const given = JSON.parse(json || "{}")
-  if (what === "can") return JSON.stringify({ addresses: true })
+  if (what === "can")
+    return JSON.stringify({ addresses: Boolean(known), computers: listed?.length })
+  if (what === "computers" && location.origin === phone)
+    return JSON.stringify({ computers: listed })
   if (what === "openNow")
     return JSON.stringify({ missing: given.open.filter((one) => !known.includes(one)) })
-  if (["enter", "reach"].includes(what)) window.tellJava(what, json)
+  if (["enter", "reach", "called"].includes(what)) window.tellJava(what, json)
   return "{}"
 }
+if (listed && location.origin !== phone)
+  window.addEventListener("kt-open-host-picker", (asked) => {
+    asked.stopImmediatePropagation()
+    window.tellJava("list", "")
+  }, true)
 """
 FIELD = ".kt-chat-composer textarea:visible"
 REACHED = """(address) => window.dispatchEvent(new CustomEvent("kt-hand", {
@@ -53,6 +61,8 @@ class App:
         self.computer = self.name = ""
         # The addresses it can come in by; None for an app that keeps only one.
         self.known: list[str] | None = None
+        # The computers in its list; None for an app that leaves it to the page.
+        self.listed: list[dict[str, str]] | None = None
         self.told: list[tuple[str, str]] = []
         self.kept, self.page = None, None
 
@@ -73,8 +83,9 @@ class App:
         context.add_init_script(
             JAVA % json.dumps({**place, "lost": lost, "unpaired": unpaired})
         )
-        if self.known is not None:
-            context.add_init_script(HANDS % json.dumps(self.known))
+        if self.known is not None or self.listed is not None:
+            hands = {"known": self.known, "listed": self.listed, "phone": self.phone}
+            context.add_init_script(HANDS % json.dumps(hands))
         self.page = context.new_page()
         self.page.set_default_timeout(SHOWN)
         # No event of Playwright tells of an address the browser cannot open.
@@ -288,6 +299,47 @@ def test_the_app_leads_to_the_computer_and_back(tmp_path, browser):
             cleared.close()
         app.page.context.close()
         monitor.close()
+
+
+def test_the_app_keeps_the_computers_and_shows_them_on_every_page(tmp_path, browser):
+    """The page of a computer says how many there are and has the app show them, without
+    learning where the others are. The page of the phone shows what the app has, whatever
+    was in its own storage."""
+    phone = Kt(tmp_path / "phone", None)
+    phone.env["KT_PROFILE"] = "mobile"
+    desk = Kt(tmp_path / "desk", [{"response": "Hello."}])
+    with phone.serve() as here, desk.serve() as there:
+        there.post("/api/setup/approvals", {"choice": "free"})
+        other = "http://192.0.2.7:8031"
+        app = App(browser, here.url)
+        app.listed = [
+            {"url": there.url, "name": "Desk"},
+            {"url": other, "name": "Attic"},
+        ]
+        app.computer, app.name = there.url, "Desk"
+        app.show(there.url)
+        line = app.part("place-line")
+        line.get_by_text("2 computers").wait_for()
+        line.tap()
+        app.heard("list")
+        assert app.part("hosts").count() == 0
+        assert "Attic" not in app.page.content() and other not in app.page.content()
+
+        app.show(f"{here.url}/#place=list")
+        rows = app.part("host-use")
+        rows.filter(has_text="Attic").wait_for()
+        assert rows.count() == 3
+        app.part("host-edit").last.tap()
+        app.part("host-name").fill("Loft")
+        app.part("host-rename").tap()
+        assert json.loads(app.heard("called")) == {"url": other, "name": "Loft"}
+
+        # Removed on the page of a computer: it is gone here too, and the rest stays.
+        app.listed = app.listed[:1]
+        app.show(f"{here.url}/#place=list")
+        app.part("host-use").filter(has_text="Desk").wait_for()
+        assert app.part("host-use").count() == 2
+        app.page.context.close()
 
 
 def test_the_app_goes_on_at_another_address_of_the_computer(tmp_path, browser):

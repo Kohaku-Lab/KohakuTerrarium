@@ -162,6 +162,8 @@ Needs a computer with KT in the same Wi-Fi.
 | Swipe KT away and open it again | The page of the computer, without a code; no notification of a host on the phone |
 | End KT on the computer, open the app again | The name of the computer "does not answer", with a way to the phone; once KT runs on the computer again, its page comes by itself |
 | Tap the line, choose **This phone**, and go back the same way | Each time the sessions of that place |
+| Connect a second computer from the page of the first, then tap the line there | The line says "2 computers"; the list has this phone and both, each with whether it answers; one tap leads to each, from every one of them |
+| ⋮ beside the computer that is on the page, **Remove this computer** | The phone's own page with the list, without that computer; opened again, it asks for the pairing or the token |
 | Turn the phone while the computer is on the page | The page stays |
 
 Wrong: "Nothing answers there" although the browser of the phone opens the address, or a code

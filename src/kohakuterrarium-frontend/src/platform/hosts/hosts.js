@@ -320,6 +320,19 @@ export const useHostsStore = defineStore("hosts", {
       return true
     },
 
+    /** The app of the phone keeps the computers, as `[{ url, name }]`: this list follows it. */
+    followApp(computers) {
+      this._takeSaved()
+      const known = new Map(this.hosts.filter((h) => h.ownPage).map((h) => [h.url, h]))
+      this.hosts = [
+        ...computers.map(({ url, name }) =>
+          _normaliseHost({ id: _newId(), url, ownPage: true, ...known.get(url), name }),
+        ),
+        ...this.hosts.filter((h) => !h.ownPage),
+      ]
+      _persist(this.$state)
+    },
+
     /** Switch active host.  Passing ``null`` reverts to same-origin
      *  mode.  Unknown ids are coerced to ``null`` for safety. */
     setActive(id) {
