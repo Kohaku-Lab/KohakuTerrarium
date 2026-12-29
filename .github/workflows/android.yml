@@ -521,8 +521,9 @@ jobs:
 
   validate-manifest:
     # Runs on every PR + every push to catch manifest schema mistakes
-    # without waiting for the slow full-build job.  No JDK / NDK /
-    # Briefcase needed.  The packaging tests are stdlib-only, but the
+    # without waiting for the slow full-build job.  No NDK / Briefcase
+    # needed; the JDK of the runner compiles the parts of the app that
+    # need nothing of Android.  The packaging tests are stdlib-only, but the
     # root conftest.py imports the framework and pytest's addopts need
     # xdist, so the dev extra is installed.
     runs-on: ubuntu-latest
@@ -535,4 +536,6 @@ jobs:
       - name: Install the framework and test tooling
         run: python -m pip install --quiet -e ".[dev]"
       - name: Validate sandbox manifest schema + postcreate logic
-        run: python -m pytest tests/unit/packaging/ -q
+        run: >-
+          python -m pytest tests/unit/packaging/
+          tests/integration/outside/test_android_proof.py -q

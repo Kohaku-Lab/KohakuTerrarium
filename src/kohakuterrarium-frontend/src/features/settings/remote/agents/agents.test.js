@@ -30,13 +30,16 @@ vi.mock("@/state/remote/api", () => {
       open: act("open", (way) =>
         agents({ state: "open", way, address: server.url, seconds_expected: 900 }),
       ),
-      close: act("close", () => agents({ state: "closed", address: null })),
+      close: act("close", (way) => {
+        const openings = server.status.agents.openings?.filter((one) => one.way !== way)
+        agents(openings?.length ? { openings } : { state: "closed", address: null, openings })
+      }),
       expect: act("expect"),
       answer: act("answer", (id) => agents({ requests: without("requests", id) })),
       change: act("change"),
       remove: act("remove", (id) => agents({ agents: without("agents", id) })),
-      addKey: async (name) => {
-        server.asked.push(["addKey", name])
+      addKey: async (name, way) => {
+        server.asked.push(["addKey", name, way])
         return { id: "k1", address: `${server.url}/secret` }
       },
       address: async () => `${server.url}/secret`,
@@ -194,7 +197,7 @@ it("goes from nothing to an address with a folder, a way and Open", async () => 
   await part.get('[data-test="add-agent"] input').setValue("Cursor")
   await part.get('[data-test="add-agent"] form').trigger("submit")
   await flushPromises()
-  expect(server.asked.at(-1)).toEqual(["addKey", "Cursor"])
+  expect(server.asked.at(-1)).toEqual(["addKey", "Cursor", "cloudflare_quick"])
   expect(part.get('[data-test="key-address"]').text()).toContain(`${server.url}/secret`)
 
   // Nobody can use an address, or copy it, before it leads here.
@@ -226,6 +229,41 @@ it("says which program is missing, fetches it, and opens when it is there", asyn
   await useRemoteAccessStore().refresh()
   await flushPromises()
   expect(server.asked.at(-1)).toEqual(["open", "cloudflare_quick"])
+})
+
+it("has several addresses side by side, and the steps are for the chosen one", async () => {
+  const own = "https://kt.example/agents/mcp"
+  const one = (way, address) => ({ way, address, state: "open", reason: null })
+  now({
+    state: "open",
+    way: "cloudflare_quick",
+    address: server.url,
+    openings: [one("cloudflare_quick", server.url), one("ngrok", own)],
+    folders: [{ id: "f1", path: "/a", there: true }],
+  })
+  await useRemoteAccessStore().refresh()
+  const part = await agentsPart()
+  const shown = () =>
+    part.findAll('[data-test="agents-address"]').map((one) => one.attributes("data-address-of"))
+  expect(shown()).toEqual(["cloudflare_quick", "ngrok"])
+  await press(part, '[data-client="other"]')
+  const steps = part.get('[data-test="add-agent"]')
+  expect(steps.text()).toContain(`kt ${server.url}`)
+  expect(steps.get("[data-chosen-address]").text()).toContain(server.url)
+  await press(steps, '[data-address-way="ngrok"]')
+  expect(steps.get("[data-chosen-address]").text()).toContain(own)
+  expect(steps.text()).toContain(`kt ${own}`)
+  await steps.get("form").trigger("submit")
+  await flushPromises()
+  expect(server.asked.at(-1)).toEqual(["addKey", "", "ngrok"])
+
+  // Whatever is still closed can be opened beside them.
+  await press(part, "[data-settings-fold]")
+  const closed = part.findAll("[data-agents-way]").map((one) => one.attributes("data-agents-way"))
+  expect(closed).toEqual(["openai"])
+  await press(part, '[data-address-of="ngrok"] [data-action="close-agents"]')
+  expect(server.asked.at(-1)).toEqual(["close", "ngrok"])
+  expect(shown()).toEqual(["cloudflare_quick"])
 })
 
 it("asks about an agent by itself only while one is expected", async () => {

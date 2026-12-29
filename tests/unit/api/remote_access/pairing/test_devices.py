@@ -48,6 +48,47 @@ def test_a_device_is_known_by_its_secret_at_its_own_address(store, tmp_path):
         assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 
+def test_a_device_has_a_secret_of_its_own_for_every_address(store, tmp_path):
+    quick, own = "https://calm-owl.example", "https://kt.example"
+    device, cookie = store.add("iPhone, Safari", quick)
+    at_own, at_home = (store.take_along(device.id, p) for p in (own, "home"))
+    assert store.take_along("unknown", own) is None
+    for good, place in ((cookie, quick), (at_own, own), (at_home, "home")):
+        for other in (quick, own, "home"):
+            assert (store.find(good, other) is not None) == (other == place)
+    # A KT that knows one address of a device reads the same file.
+    path = tmp_path / "remote" / "devices.json"
+    (row,) = json.loads(path.read_text(encoding="utf-8"))["devices"]
+    known = {"id", "name", "place", "secret_hash", "added_at", "used_at"}
+    assert set(row) == known and row["place"] == quick
+
+    store.remove_place(quick)
+    beside = DeviceStore(path)
+    (left,) = beside.all()
+    assert (left.id, left.places) == (device.id, [own, "home"])
+    assert beside.find(cookie, quick) is None and beside.find(at_own, own)
+    # A new ticket for the same address takes the place of the secret of before.
+    again = store.take_along(device.id, own)
+    assert store.find(again, own) and store.find(at_own, own) is None
+    for place in (own, "home"):
+        store.remove_place(place)
+    assert store.all() == []
+
+
+def test_temporary_addresses_never_push_out_one_that_stays(store, tmp_path):
+    """Those of a KT that was ended at once are never closed, and add up."""
+    device, _ = store.add("iPhone, Safari", "https://calm-owl.example")
+    at_home = store.take_along(device.id, "home")
+    words = [f"https://words-{n}.example" for n in range(9)]
+    for place in words:
+        # A server that starts anew reads the marks from the file.
+        store = DeviceStore(tmp_path / "remote" / "devices.json")
+        store.take_along(device.id, place, temporary=True)
+    assert store.find(at_home, "home")
+    (left,) = store.all()
+    assert words[-1] in left.places and words[0] not in left.places
+
+
 def test_two_servers_of_one_folder_share_the_list(store, tmp_path, clock):
     beside = DeviceStore(tmp_path / "remote" / "devices.json", clock)
     assert beside.all() == []

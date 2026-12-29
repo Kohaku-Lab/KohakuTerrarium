@@ -1,5 +1,9 @@
 """What Studio remembers of a creature outlasts the end of KT."""
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
+from kohakuterrarium.studio.raising import record
 from kohakuterrarium.studio.raising.record import Raised, Records
 
 
@@ -46,3 +50,28 @@ def test_a_file_that_cannot_be_read_takes_no_record_away(tmp_path):
     kept.save()
     back = Records.at(tmp_path / "sessions")
     assert back.of(tmp_path / "bird").trial == "a.kohakutr"
+
+
+def test_a_save_that_began_earlier_does_not_undo_a_later_one(tmp_path, monkeypatch):
+    """Fault: the pictures of the page were saved while a creature was made, and it lost
+    the wish it goes by."""
+    kept = Records.at(tmp_path / "sessions")
+    bird = tmp_path / "creatures" / "new-creature"
+    kept.keep_look(bird, "ruby")
+    writes, began, later = record.write_json, threading.Event(), threading.Event()
+
+    def slowly(path, rows):
+        if not began.is_set():
+            began.set()
+            later.wait(0.3)
+        writes(path, rows)
+
+    monkeypatch.setattr(record, "write_json", slowly)
+    with ThreadPoolExecutor(1) as other:
+        first = other.submit(kept.save)
+        assert began.wait(5)
+        kept.of(bird).wish = "Sings to me"
+        kept.save()
+        later.set()
+        first.result(5)
+    assert Records.at(tmp_path / "sessions").of(bird).called == "Sings to me"

@@ -29,6 +29,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 
 final class AtHand {
@@ -158,6 +159,7 @@ final class AtHand {
                     .put("tile", Build.VERSION.SDK_INT >= 33)
                     .put("nfc", Tags.can(activity))
                     .put("places", true)
+                    .put("addresses", true)
                     .put("member", true)
                     .put("files", Folders.areThere(activity))
                     .put("notices", mayNotify());
@@ -168,6 +170,31 @@ final class AtHand {
             case "filesShow":
                 return with("ok", Kt.PHONE.equals(kt)
                     && Folders.show(activity, given.optString("path")));
+            // The other addresses of the computer on the page, see ``Reach``.
+            case "openNow":
+                if (!Kt.PHONE.equals(kt)) {
+                    aside(() -> Kt.isTheOne(activity, kt, Kt.origin(activity, kt)));
+                }
+                return with("missing", missing(kt, given.getJSONArray("open")));
+            case "enter": {
+                String address = Places.originOf(given.getString("address"));
+                String ticket = given.getString("ticket"), device = given.getString("device");
+                boolean stays = given.optBoolean("stays");
+                if (Kt.PHONE.equals(kt) || address.isEmpty()) break;
+                aside(() -> Reach.enter(activity, kt, address, stays, device, ticket));
+                break;
+            }
+            // The page of the phone asks for a computer, that of a computer for itself.
+            case "reach": {
+                String computer = Kt.PHONE.equals(kt) ? given.optString("computer") : kt;
+                String but = given.optString("but");
+                aside(() -> {
+                    Reach.Found found = Reach.find(activity, computer, but);
+                    tell("reached", with("computer", computer, "address", found.address,
+                        "unpaired", found.unpaired));
+                });
+                break;
+            }
             case "wanted":
                 return takeWanted();
             case "taken":
@@ -293,6 +320,19 @@ final class AtHand {
         } else {
             PushDoor.begin(activity, kt, given.getString("key"), answer);
         }
+    }
+
+    private JSONArray missing(String kt, JSONArray open) throws JSONException {
+        if (Kt.PHONE.equals(kt)) return new JSONArray();
+        List<String> addresses = new ArrayList<>();
+        for (int at = 0; at < open.length(); at++) addresses.add(open.getString(at));
+        JSONArray missing = new JSONArray();
+        Reach.change(activity, kt, (all) -> all.missing(addresses).forEach(missing::put));
+        return missing;
+    }
+
+    private static void aside(Runnable what) {
+        new Thread(what, "kt-addresses").start();
     }
 
     private JSONObject with(Object... pairs) {

@@ -71,6 +71,12 @@ def stat_of(path: str | Path) -> os.stat_result | None:
     return once(("stat", str(path)), lambda: _stat(path))
 
 
+def state_of(found: os.stat_result) -> tuple[int, int, int]:
+    """What differs once a file was written: also when that was within one step of the
+    clock and left its size, if it was replaced as a whole."""
+    return found.st_ino, found.st_mtime_ns, found.st_size
+
+
 def is_dir(path: str | Path) -> bool:
     """Whether ``path`` is a folder."""
     return once(("folder", str(path)), lambda: os.path.isdir(path))
@@ -91,4 +97,4 @@ def _stat(path: str | Path) -> os.stat_result | None:
         return None
 
 
-__all__ = ["Look", "file_key", "is_dir", "once", "one_look", "stat_of"]
+__all__ = ["Look", "file_key", "is_dir", "once", "one_look", "stat_of", "state_of"]

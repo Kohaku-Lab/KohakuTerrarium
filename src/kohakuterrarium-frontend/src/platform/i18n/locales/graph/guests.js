@@ -52,7 +52,7 @@ export default {
     "guests.give": "把這段貼進你和 agent 的對話，再加上你要它做的事：",
     "guests.copied": "已複製",
     "guests.thisComputer":
-      "agent 若在另一台電腦上，請把這個網址換成它連得到 KT 的網址；還沒有的話，先到「設定 → 手機與遠端」開啟一個。",
+      "如果 agent 在另一台電腦上，請把下面文字裡的網址換成它連得到 KT 的網址；還沒有的話，先到「設定 → 手機與遠端」開啟一個。",
     "guests.there": "另一台電腦上的 agent 從 {address} 進來，文字裡已經寫明。",
     "guests.copy": "複製",
     "guests.copyFailed": "瀏覽器不允許複製，請直接選取文字。",
@@ -90,7 +90,7 @@ export default {
     "guests.give": "把这段粘贴到你和 Agent 的聊天里，再加上要它做的事：",
     "guests.copied": "已复制",
     "guests.thisComputer":
-      "Agent 若在另一台电脑上，请把这个网址换成它连得到 KT 的网址；还没有的话，先到“设置 → 手机与远程”打开一个。",
+      "如果 Agent 在另一台电脑上，请把下面文字里的网址换成它连得到 KT 的网址；还没有的话，先到“设置 → 手机与远程”打开一个。",
     "guests.there": "另一台电脑上的 Agent 从 {address} 进来，文字里已经写明。",
     "guests.copy": "复制",
     "guests.copyFailed": "浏览器不允许复制，请直接选中文字。",

@@ -40,6 +40,11 @@ export default {
       "Is the computer on, is KT open there, and is this phone in its network? This page tries again by itself.",
     "appPlace.stay": "Use this phone for now",
     "appPlace.go": "Open {name}",
+    "appPlace.over": "Go on at another address",
+    "appPlace.unpaired": "This phone may not be paired with {name} any more",
+    "appPlace.unpaired.hint":
+      "Open the QR code on the computer and scan it again. If the phone is in another network now, KT opens here by itself once it is back.",
+    "appPlace.pairAgain": "Pair again",
     "appPlace.setting.hint":
       "The app shows one KT at a time: the one on this phone, or that of a computer.",
   },
@@ -81,6 +86,11 @@ export default {
     "appPlace.lost": "電腦開著嗎？上面的 KT 開著嗎？手機連得到它的網路嗎？這一頁會自己再試。",
     "appPlace.stay": "先用這支手機",
     "appPlace.go": "打開 {name}",
+    "appPlace.over": "改用另一個網址",
+    "appPlace.unpaired": "這支手機和 {name} 的配對可能已經取消了",
+    "appPlace.unpaired.hint":
+      "在電腦上打開 QR code，再掃一次就好。如果手機現在連的是別的網路，回到原本的網路後，這裡會自己打開。",
+    "appPlace.pairAgain": "重新配對",
     "appPlace.setting.hint": "這個 App 一次顯示一個 KT：這支手機上的，或某台電腦上的。",
   },
   "zh-CN": {
@@ -121,6 +131,11 @@ export default {
     "appPlace.lost": "电脑开着吗？上面的 KT 开着吗？手机连得到它的网络吗？这一页会自己再试。",
     "appPlace.stay": "先用这部手机",
     "appPlace.go": "打开 {name}",
+    "appPlace.over": "改用另一个网址",
+    "appPlace.unpaired": "这部手机和 {name} 的配对可能已经取消了",
+    "appPlace.unpaired.hint":
+      "在电脑上打开二维码，再扫一次就行。如果手机现在连的是别的网络，回到原来的网络后，这里会自己打开。",
+    "appPlace.pairAgain": "重新配对",
     "appPlace.setting.hint": "应用一次只显示一个 KT：这部手机上的，或某台电脑上的。",
   },
   ja: {
@@ -164,6 +179,11 @@ export default {
       "コンピューターの電源と、そこの KT は入っていますか。スマホはそのネットワークにありますか。このページは自動でもう一度試します。",
     "appPlace.stay": "今はこのスマホを使う",
     "appPlace.go": "{name} を開く",
+    "appPlace.over": "別のアドレスで続ける",
+    "appPlace.unpaired": "このスマホは {name} とのペアリングが解除された可能性があります",
+    "appPlace.unpaired.hint":
+      "コンピューターで QR コードを表示し、もう一度読み取ってください。スマホが今ほかのネットワークにつながっている場合は、元のネットワークに戻ると自動で開きます。",
+    "appPlace.pairAgain": "もう一度ペアリング",
     "appPlace.setting.hint":
       "このアプリが表示する KT は一度に 1 つ、このスマホのものか、コンピューターのものです。",
   },
@@ -207,6 +227,11 @@ export default {
       "컴퓨터가 켜져 있고 KT가 열려 있나요? 휴대폰이 그 네트워크에 있나요? 이 페이지가 스스로 다시 시도합니다.",
     "appPlace.stay": "지금은 이 휴대폰 사용",
     "appPlace.go": "{name} 열기",
+    "appPlace.over": "다른 주소로 계속하기",
+    "appPlace.unpaired": "이 휴대폰은 더 이상 {name}와(과) 페어링되어 있지 않을 수 있습니다",
+    "appPlace.unpaired.hint":
+      "컴퓨터에서 QR 코드를 열고 다시 스캔하세요. 휴대폰이 지금 다른 네트워크에 있다면, 원래 네트워크로 돌아오면 여기서 저절로 열립니다.",
+    "appPlace.pairAgain": "다시 페어링",
     "appPlace.setting.hint":
       "이 앱은 한 번에 하나의 KT를 보여 줍니다. 이 휴대폰의 것이거나 컴퓨터의 것입니다.",
   },
@@ -250,6 +275,11 @@ export default {
       "Ist der Computer an, ist KT dort offen, und ist das Handy in seinem Netz? Diese Seite versucht es von selbst weiter.",
     "appPlace.stay": "Vorerst dieses Handy nutzen",
     "appPlace.go": "{name} öffnen",
+    "appPlace.over": "Über eine andere Adresse weiter",
+    "appPlace.unpaired": "Dieses Handy ist vielleicht nicht mehr mit {name} gekoppelt",
+    "appPlace.unpaired.hint":
+      "Öffne den QR-Code am Computer und scanne ihn noch einmal. Ist das Handy gerade in einem anderen Netz, öffnet sich KT hier von selbst, sobald es zurück ist.",
+    "appPlace.pairAgain": "Neu koppeln",
     "appPlace.setting.hint":
       "Die App zeigt immer ein KT: das auf diesem Handy oder das eines Computers.",
   },

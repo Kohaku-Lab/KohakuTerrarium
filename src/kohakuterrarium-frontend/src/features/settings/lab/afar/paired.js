@@ -5,6 +5,7 @@ import { useAuthStore } from "@/platform/hosts/auth"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useI18n } from "@/platform/i18n/i18n"
 import { relativeTime } from "@/platform/time/relativeTime"
+import { openingsOf } from "@/state/remote/openings"
 import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
 import "@/platform/i18n/settingsTexts"
 
@@ -28,7 +29,9 @@ export function usePairedMachines() {
       : t("afar.paired.never")
   }
   const isLost = (machine) =>
-    side.value.state === "open" && !machine.connected && machine.address !== side.value.address
+    side.value.state === "open" &&
+    !machine.connected &&
+    openingsOf(side.value).every((one) => one.address !== machine.address)
   const all = computed(() =>
     (side.value?.machines || []).map((machine) => ({
       ...machine,

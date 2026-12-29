@@ -23,6 +23,7 @@ from kohakuterrarium.api.auth.db import (
     connection,
     ensure_migrated,
 )
+from kohakuterrarium.api.auth.dependencies import login_required_error
 from kohakuterrarium.api.auth.gates.asset_token import mint_asset_token
 from kohakuterrarium.api.deps import get_service, set_service
 
@@ -32,9 +33,7 @@ from tests.helpers.network.served_routes import served_routes
 ROUNDS = 4
 # The answer of a request that got past every check in front of its handler.
 PASSED = 418
-REFUSAL = {
-    "detail": {"error": "auth_required", "message": "user authentication required"}
-}
+REFUSAL = {"detail": login_required_error().detail}
 # What a client needs before it can log in, or to log out.
 PUBLIC = {
     "/api/auth/capabilities",
@@ -102,6 +101,7 @@ FOR_USERS = {
     "/api/auth/tokens": "own account",
     "/api/auth/tokens/": "own account",
     "/api/remote-access/self/leave": "own device",
+    "/api/remote-access/self/elsewhere": "own device",
     "/api/remote-access/mine/": "own phone",
     "/api/push/devices": "own device",
     "/api/push/devices/": "own device",

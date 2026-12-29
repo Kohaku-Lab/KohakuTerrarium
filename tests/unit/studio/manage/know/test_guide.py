@@ -1,5 +1,7 @@
 """``studio/manage/know/guide.py``: the documentation, listed, searched and read."""
 
+import os
+
 import pytest
 
 from kohakuterrarium.errors import NotFoundError
@@ -67,11 +69,14 @@ def test_one_heading_is_read_with_those_below_it(docs):
 
 def test_an_english_heading_is_read_in_the_language_of_the_user(docs):
     """A search finds English sections too, whose names the translation has not."""
+    file = docs / "zh-TW/guides/tea.md"
+    before = file.stat()
     text = guide.read("zh-TW", "tea#Black tea")
     assert text.startswith("## Black tea"), "the translation lacks a heading"
-    file = docs / "zh-TW/guides/tea.md"
     more = "\n## 紅茶\n\n茶葉。\n\n### 加奶\n\n奶最後放。\n"
     file.write_text(file.read_text(encoding="utf-8") + more, encoding="utf-8")
+    # An update may bring a page that is no newer than the others.
+    os.utime(file, ns=(before.st_atime_ns, before.st_mtime_ns))
     assert guide.read("zh-TW", "tea#Black tea").startswith("## 紅茶\n\n茶葉。")
     assert guide.read("zh-TW", "tea#加奶").startswith("### 加奶")
     with pytest.raises(NotFoundError, match="在哪裡設定, 紅茶"):

@@ -12,7 +12,7 @@ from typing import Any, Protocol
 from kohakuterrarium.core.config.attention import AttentionRule, rule_block
 from kohakuterrarium.utils.config_dir import config_dir, config_path
 from kohakuterrarium.utils.file.atomic import write_json
-from kohakuterrarium.utils.file.look import stat_of
+from kohakuterrarium.utils.file.look import stat_of, state_of
 from kohakuterrarium.utils.file.parsed import parse_known, read_known_to_change
 
 
@@ -22,7 +22,7 @@ class Watcher(Protocol):
 
 
 _watchers: "weakref.WeakSet[Watcher]" = weakref.WeakSet()
-_read: tuple[tuple[str, int, int], AttentionRule] | None = None
+_read: tuple[tuple, AttentionRule] | None = None
 
 
 def settings_path() -> Path:
@@ -37,7 +37,7 @@ def load_settings() -> AttentionRule:
         stat = stat_of(path)
         if stat is None:
             return AttentionRule()
-        stamp = (str(path), stat.st_mtime_ns, stat.st_size)
+        stamp = (str(path), *state_of(stat))
         if _read is None or _read[0] != stamp:
             found = json.loads(path.read_text("utf-8"))
             _read = (stamp, parse_known(path, found, parse_settings))

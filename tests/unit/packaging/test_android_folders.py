@@ -11,6 +11,7 @@ import sys
 import pytest
 
 from kohakuterrarium.studio.attach.workspace.files import get_file_tree
+from tests.helpers.jdk import has_jdk
 from tests.helpers.scripts import ROOT
 
 SHOWN = (
@@ -62,17 +63,9 @@ public class Asked {
 """
 
 
-def _runs(program: str) -> bool:
-    """Whether the program is there; macOS without Java has one that only says so."""
-    if (found := shutil.which(program)) is None:
-        return False
-    asked = subprocess.run([found, "-version"], capture_output=True, timeout=120)
-    return asked.returncode == 0
-
-
 @pytest.fixture(scope="module")
 def built(tmp_path_factory):
-    if not (_runs("javac") and _runs("java")):
+    if not has_jdk():
         if os.environ.get("GITHUB_ACTIONS") and sys.platform == "linux":
             pytest.fail("the runners of GitHub have a JDK; without it nothing is tried")
         pytest.skip("needs a JDK")

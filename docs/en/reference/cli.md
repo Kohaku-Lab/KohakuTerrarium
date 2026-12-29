@@ -1151,17 +1151,17 @@ Use the running server from a phone; see [Use from outside](../guides/use-from-o
 Without an action it opens the address, prints a QR code and asks whether to allow the device.
 
 ```
-kt serve tunnel [--way <way>] [--machines] [--home-dir PATH] [status | close | remove <id> | forget <way> | page [<address>] | allow-public | refuse-public]
+kt serve tunnel [--way <way>] [--machines] [--home-dir PATH] [status | close | remove <id> | forget <way> | page [<address>] | allow-public [<address>] | refuse-public [<address>]]
 ```
 
 | Argument | Description |
 |---|---|
 | `status` | Address, paired devices and pages, and what was refused last. |
-| `close` | Close the address. Devices paired at home stay in the list; those of a temporary address are removed. |
+| `close [--way <way>]` | Close every address, or only that one. Devices paired at home stay in the list; one that knows only a temporary address is removed with it, and one that can use another address too stays until you remove it. |
 | `remove <id>` | Remove a paired device or computer and disconnect it. |
 | `forget <way>` | Forget the setup of `cloudflare-fixed` or `ngrok` and its devices. What was created in your account at the company stays there. |
 | `page [<address>]` | Print a code that lets the page of another KT use this one, and ask about it. With the address of that page, also a link that opens it with the code. Only for a KT without a login. |
-| `allow-public`, `refuse-public` | Let requests that come through a tunnel or under a public host name reach a KT without a login, because your own tunnel or proxy checks who gets in; and undo that. |
+| `allow-public [<address>]`, `refuse-public [<address>]` | Let requests that come through a tunnel or under a public host name reach a KT without a login, because your own tunnel or proxy checks who gets in; and undo that. For the desktop app, add the address of your proxy: `allow-public my-pc.tail1234.ts.net`; `refuse-public` without one takes all away. |
 | `--way` | How devices reach this computer. `home`: the home network. `cloudflare-quick`: a temporary address on the internet through Cloudflare (experimental); downloads `cloudflared` if it is not there. `cloudflare-fixed`: a name of your own domain at Cloudflare. `ngrok`: the address of your ngrok account. The last two ask for their setup the first time. |
 | `--machines` | Open or close the way for computers of another network that [run creatures](../guides/laboratory.md#let-a-computer-of-another-network-join), instead of devices: prints the `kt join` line for one, and asks whether to allow it. |
 | `--home-dir` | Config folder of the server, when it was started with `--home-dir`. |

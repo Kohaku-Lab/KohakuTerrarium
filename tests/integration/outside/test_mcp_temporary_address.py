@@ -164,8 +164,6 @@ def test_one_command_opens_a_temporary_address(endpoint):
 
     tree = ask(url, "tree", workspace_id="my-project").json()["result"]
     assert "note.txt" in tree["structuredContent"]["output"]
-    elsewhere = url.replace(NAME, "somebody-else")
-    assert ask(elsewhere, "workspaces").status_code == 421
     assert cli("url") == (0, url + "\n")
     first = settled(lambda s: s["state"] == "ready")
     assert first["public_origin"] == url.partition("/mcp/")[0]
@@ -182,7 +180,6 @@ def test_one_command_opens_a_temporary_address(endpoint):
     assert cli("url") == (0, moved + "\n")
     assert "replace the URL" in cli("status")[1]
     assert ask(moved, "workspaces").status_code == 200
-    assert ask(url, "workspaces").status_code == 421
 
     # A restart stays temporary, with a new address and a new secret.
     (outside / "name").write_text("green-owl-five-six")

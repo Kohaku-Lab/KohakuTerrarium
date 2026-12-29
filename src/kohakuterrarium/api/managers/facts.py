@@ -56,8 +56,10 @@ def server_facts(app: Any, user: User | None, service: Any) -> dict[str, Any]:
     joining = getattr(state, "joining", None)
     if joining is not None:
         facts["machines"]["switch"] = joining.overview()
+    remote = getattr(state, "remote_access", None)
+    is_app = remote is not None and remote.public.is_app
     findings = [
-        *login_findings(config, bound or "127.0.0.1"),
+        *login_findings(config, bound or "127.0.0.1", is_app),
         *joining_findings(joining),
         *unsaved_findings(config),
         *account_findings(users),
@@ -76,23 +78,35 @@ def _address(host: str, port: int | None) -> str:
     return f"http://{host}:{port}" if host and port else ""
 
 
+def _open(side: dict[str, Any]) -> list[dict[str, str]]:
+    """Every address of a side of the switch, by its way."""
+    return [
+        {"way": one["way"], "address": one["address"]}
+        for one in side["openings"]
+        if one["address"]
+    ]
+
+
 def _remote(overview: dict[str, Any]) -> dict[str, Any]:
     agents = overview["agents"]
     return {
         "state": overview["state"],
         "way": overview["way"],
         "address": overview["address"],
+        "open": _open(overview),
         "devices": [one["page"] or one["name"] for one in overview["devices"]],
         "public": overview["public"]["allowed"],
         "machines": {
             "state": overview["machines"]["state"],
             "address": overview["machines"]["address"],
+            "open": _open(overview["machines"]),
             "names": [one["name"] for one in overview["machines"]["machines"]],
         },
         "agents": {
             "state": agents["state"],
             "way": agents["way"],
             "address": agents["address"],
+            "open": _open(agents),
             "names": [one["name"] for one in agents["agents"]],
             "folders": [one["path"] for one in agents["folders"]],
         },

@@ -24,6 +24,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.api.machines.paired.paired import PairedMachines
+    from kohakuterrarium.api.remote_access.opening import Opening
     from kohakuterrarium.laboratory.pairing.earlier import Earlier
 
 make_paired = deferred("kohakuterrarium.api.machines.paired.paired:PairedMachines")
@@ -72,9 +73,11 @@ class Machines(Audience):
         self._for: int | None = None
         self._account: int | None = None
         self._asking: _Asking | None = None
-        # Ticket and pairing of the last machine, for one that did not hear the answer.
-        self._given: tuple[str, dict[str, Any]] | None = None
-        self._lines: set[Any] = set()
+        # Ticket, address and pairing of the last machine, for one that did not hear the
+        # answer.
+        self._given: tuple[str, str, dict[str, Any]] | None = None
+        # Every line and the address it came to.
+        self._lines: dict[Any, str] = {}
         # Those on their way to prove who they are, the first one first, and what brings
         # each there. One that names a pairing which is here is no stranger any more.
         self._visitors: dict[Any, asyncio.Task[None]] = {}
@@ -92,24 +95,28 @@ class Machines(Audience):
 
     # As an audience
 
-    async def welcome(self, asked: bool) -> None:
+    async def welcome(self, opening: "Opening", asked: bool) -> None:
         self._opened(True)
-        if asked:
+        # A machine that waits for its answer came by another address.
+        if asked and self.desk.request is None:
             self.new_code()
 
-    async def say_goodbye(self, code: int) -> bool:
-        return await self._end_lines()
+    async def say_goodbye(self, opening: "Opening", code: int) -> bool:
+        return await self._end_lines(opening.origin)
 
-    async def gone(self, place: str | None) -> None:
-        await self._end_lines()
-        self.desk.clear()
-        self._given = None
+    async def gone(self, opening: "Opening", place: str | None) -> None:
+        await self._end_lines(opening.origin)
+        self.desk.leave(opening.origin, last=not self.has_others(opening))
+        if self._given is not None and self._given[1] == opening.origin:
+            self._given = None
 
-    async def closed(self) -> None:
-        self._opened(False)
+    async def closed(self, opening: "Opening") -> None:
+        if not self.has_others(opening):
+            self.desk.clear()
+            self._opened(False)
 
-    async def _end_lines(self) -> bool:
-        lines = list(self._lines)
+    async def _end_lines(self, address: str | None) -> bool:
+        lines = [line for line, at in self._lines.items() if at == address]
         await asyncio.gather(*(one.close() for one in lines), return_exceptions=True)
         return bool(lines)
 
@@ -133,15 +140,15 @@ class Machines(Audience):
         self._for, self._given = account, None
         self.desk.new_code()
 
-    def claim(self, body: dict[str, Any]) -> PairingRequest | None:
-        """Use the code up for the machine that sent ``body``; None for a wrong one."""
+    def claim(self, body: dict[str, Any], address: str) -> PairingRequest | None:
+        """Use the code up for the machine that sent ``body`` to ``address``; None for a
+        wrong one."""
         key, name = str(body.get("key", "")), str(body.get("name", "")).strip()
         if not is_public_key(key):
             return None
         name = name[:_LONGEST_NAME].strip()
-        request = self.desk.claim(
-            str(body.get("code", "")), name if is_node_name(name) else "machine"
-        )
+        name = name if is_node_name(name) else "machine"
+        request = self.desk.claim(str(body.get("code", "")), name, at=address)
         if request is not None:
             self._asking = _Asking(key, read_earlier(body))
         return request
@@ -156,11 +163,11 @@ class Machines(Audience):
 
     async def look(self, ticket: str, address: str) -> dict[str, Any]:
         """What the machine with ``ticket`` hears; when it is allowed, its pairing."""
-        if self._given is not None and compare_digest(
-            ticket.encode("utf-8", "replace"), self._given[0].encode()
-        ):
-            return self._given[1]
-        request, asking = self.desk.look(ticket), self._asking
+        if self._given is not None and self._given[1] == address:
+            given, _, said = self._given
+            if compare_digest(ticket.encode("utf-8", "replace"), given.encode()):
+                return said
+        request, asking = self.desk.look_at(ticket, address), self._asking
         if request is None or asking is None:
             return {"state": "gone"}
         if request.answer != "allowed":
@@ -175,7 +182,7 @@ class Machines(Audience):
             "name": machine.name,
             "host_key": public_of(await self.paired.host_key()),
         }
-        self._given = (ticket, said)
+        self._given = (ticket, address, said)
         self._changed()
         return said
 
@@ -184,7 +191,7 @@ class Machines(Audience):
         if not self._make_room():
             await line.turn_away()
             return
-        self._lines.add(line)
+        self._lines[line] = address
         greeting = asyncio.create_task(self._greet(line, address))
         self._visitors[line] = greeting
         self._strangers.append(line)
@@ -203,7 +210,7 @@ class Machines(Audience):
             greeting.cancel()
             self._part(line)
             await line.close()
-            self._lines.discard(line)
+            self._lines.pop(line, None)
             self._changed()
 
     def _make_room(self) -> bool:
@@ -258,20 +265,29 @@ class Machines(Audience):
             "address_shown": shown_address(self.origin) if self.origin else "",
             "reason": self.reason,
             "reason_detail": self.detail,
+            "openings": self.rows(),
             "code": self._shown_code(),
             "code_voided": self.desk.voided,
             "machines": self.paired.rows(),
         }
 
     def _shown_code(self) -> dict[str, Any] | None:
-        code = self.desk.code
-        if code is None or self.state != "open" or not self.origin:
+        code, openings = self.desk.code, self.open_now()
+        if code is None or not openings:
             return None
-        address = shown_address(self.origin)
+        links = [
+            {
+                "way": opening.way.id,
+                "address": (address := shown_address(opening.origin)),
+                "command": f"kt join {address} {shown(code)}",
+            }
+            for opening in openings
+        ]
         return {
             "text": shown(code),
-            "address": address,
-            "command": f"kt join {address} {shown(code)}",
+            "address": links[0]["address"],
+            "command": links[0]["command"],
+            "links": links,
             "seconds_left": self.desk.seconds_left(),
         }
 

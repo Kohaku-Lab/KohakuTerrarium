@@ -21,16 +21,11 @@ create_app = deferred("kohakuterrarium.api.mcp.tools:create_app")
 
 logger = get_logger(__name__)
 
-# The door has checked the address already; inside there is one name.
-_PORT = 8765
-_HOST = f"127.0.0.1:{_PORT}".encode()
 # The door's own proof, and what the tools would read as facts about the way here.
 _DROPPED = frozenset(
     {
         b"authorization",
         b"cookie",
-        b"host",
-        b"origin",
         SECRET_HEADER.lower().encode(),
     }
 )
@@ -47,14 +42,15 @@ class Workshop:
         self._pool: Any = None
         self._task: asyncio.Task[None] | None = None
         self._stop = asyncio.Event()
+        self._ready: asyncio.Future[None] | None = None
 
     async def start(self) -> None:
-        if self._task is not None and not self._task.done():
-            return
-        self._stop = asyncio.Event()
-        ready = asyncio.get_running_loop().create_future()
-        self._task = asyncio.create_task(self._live(ready))
-        await ready
+        """Return once the tools answer; the first of several addresses starts them."""
+        if self._task is None or self._task.done():
+            self._stop = asyncio.Event()
+            self._ready = asyncio.get_running_loop().create_future()
+            self._task = asyncio.create_task(self._live(self._ready))
+        await asyncio.shield(self._ready)
 
     async def _live(self, ready: asyncio.Future[None]) -> None:
         """Hold the tools open; they start and end in one task."""
@@ -63,7 +59,6 @@ class Workshop:
             app = create_app(
                 GlobalToolsConfig(name="KohakuTerrarium"),
                 secret=self._secret,
-                port=_PORT,
                 registry=self.folders.registry,
                 more=self._extras,
             )
@@ -112,7 +107,7 @@ class Workshop:
             "path": path,
             "raw_path": path.encode(),
             "query_string": b"",
-            "headers": [*kept, (b"host", _HOST)],
+            "headers": kept,
             CALLER_SCOPE_KEY: agent_id,
         }
         await self._app(inner, receive, send)

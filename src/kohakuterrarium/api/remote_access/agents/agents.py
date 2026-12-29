@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.api.remote_access.agents.tools.folders import Folders
     from kohakuterrarium.api.remote_access.agents.tools.manager import Managers
     from kohakuterrarium.api.remote_access.agents.tools.workshop import Workshop
+    from kohakuterrarium.api.remote_access.opening import Opening
 
 _PACKAGE = "kohakuterrarium.api.remote_access.agents"
 make_clients = deferred(f"{_PACKAGE}.signin.clients:Clients")
@@ -88,6 +89,7 @@ class Agents(Audience):
         self.store = AgentStore(folder / "agents.json")
         self.connections = Connections(changed, self.store.ids)
         self._keeper = keeper
+        # By way: another address of the same way has another one.
         self._sign_ins: dict[str, "SignIn"] = {}
         self._calls: dict[str, deque[Call]] = defaultdict(lambda: deque(maxlen=_CALLS))
         self._writing: set[asyncio.Task[None]] = set()
@@ -112,48 +114,52 @@ class Agents(Audience):
 
     @cached_property
     def workshop(self) -> "Workshop":
-        """The tools that run while the address is open."""
+        """The tools that run while an address is open."""
         return make_workshop(self.folders, self._extras)
 
     # As an audience
 
-    async def welcome(self, asked: bool) -> None:
+    async def welcome(self, opening: "Opening", asked: bool) -> None:
         await self.workshop.start()
-        guest = self.opening.way.guest() if self.opening else None
+        guest = opening.way.guest()
         if asked and guest is None:
             self.desk.expect()
         elif asked:
-            await self._seat(*guest)
+            await self._seat(*guest, opening.place)
 
-    async def say_goodbye(self, code: int) -> bool:
-        await self.connections.end_all(code)
+    async def say_goodbye(self, opening: "Opening", code: int) -> bool:
+        await self.connections.end_all(code, opening.origin)
         return False
 
-    async def gone(self, place: str | None) -> None:
-        await self.connections.end_all(ENTRANCE_CLOSED)
-        self.desk.clear()
+    async def gone(self, opening: "Opening", place: str | None) -> None:
+        await self.connections.end_all(ENTRANCE_CLOSED, opening.origin)
+        self.desk.leave(opening.origin, last=not self.has_others(opening))
         if place is not None:
             await self.remove_place(place)
 
-    async def closed(self) -> None:
+    async def closed(self, opening: "Opening") -> None:
+        if self.has_others(opening):
+            return
+        self.desk.leave(None, last=True)
         if "workshop" in self.__dict__:
             await self.workshop.stop()
 
     # The door
 
-    def door(self, gate: EntranceGate, is_on: Callable[[], bool]) -> ASGIApp:
+    def door(
+        self, gate: EntranceGate, way_id: str, is_on: Callable[[], bool]
+    ) -> ASGIApp:
         """What an entrance serves: the agents' paths, and the gate behind them."""
-        return AgentsDoor(gate, self, is_on)
+        return AgentsDoor(gate, self, way_id, is_on)
 
-    def sign_in_at(self, address: Address) -> "SignIn":
+    def sign_in_at(self, way_id: str, address: Address) -> "SignIn":
         """The sign-in of an address; one that is on its way survives a lost tunnel."""
-        if address.origin not in self._sign_ins:
-            self._sign_ins = {
-                address.origin: make_sign_in(
-                    address, self.desk, self.store, self.clients, self._changed
-                )
-            }
-        return self._sign_ins[address.origin]
+        known = self._sign_ins.get(way_id)
+        if known is None or known.origin != address.origin:
+            known = self._sign_ins[way_id] = make_sign_in(
+                address, self.desk, self.store, self.clients, self._changed
+            )
+        return known
 
     def note(self, agent: Agent, called: tuple[str, dict[str, Any]] | None) -> None:
         """An agent asked for something."""
@@ -172,9 +178,8 @@ class Agents(Audience):
         if not task.cancelled() and task.exception() is not None:
             logger.warning("Last use not stored", error=str(task.exception()))
 
-    async def _seat(self, name: str, key: str) -> None:
+    async def _seat(self, name: str, key: str, place: str) -> None:
         """Give the only agent of an address its row, unless it has one."""
-        place = self.opening.place
         if self.store.by_key(key, place) is None:
             await run_in_io_executor(partial(self.store.add_key, name, place, key=key))
             self._changed()
@@ -187,12 +192,15 @@ class Agents(Audience):
             raise NotFoundError("This agent is not in the list.")
         return agent
 
-    async def add_key(self, name: str) -> str:
-        """An address of its own for an agent that cannot sign in; returns its id."""
-        if self.state != "open" or self.opening.way.guest():
+    async def add_key(self, name: str, way_id: str = "") -> str:
+        """An address of its own for an agent that cannot sign in, by a way or by the one
+        opened last; returns its id."""
+        at = (o for o in self.open_now() if not o.way.guest())
+        opening = next((o for o in at if way_id in ("", o.way.id)), None)
+        if opening is None:
             raise WayError("not_open")
         name = " ".join(name.split())[:60] or "Agent"
-        agent = await run_in_io_executor(self.store.add_key, name, self.origin)
+        agent = await run_in_io_executor(self.store.add_key, name, opening.origin)
         self._changed()
         return agent.id
 
@@ -266,16 +274,17 @@ class Agents(Audience):
     # What the pages show
 
     def status(self) -> dict[str, Any]:
-        """The address, who waits, who is in, and where they start."""
+        """The addresses, who waits, who is in, and where they start."""
         is_open = self.state == "open"
-        place = self.opening.place if self.opening else None
-        alone = bool(self.opening and self.opening.way.guest())
+        here = {opening.place: way for way, opening in self.openings.items()}
+        main = self.main
         return {
             "state": self.state,
             "way": self.way,
-            "address": place if alone else self._address(),
+            "address": self._address(main) if main else None,
             "reason": self.reason,
             "reason_detail": self.detail,
+            "openings": self.rows(),
             "seconds_expected": self.desk.seconds_expected() if is_open else 0,
             "requests": [
                 {
@@ -286,22 +295,36 @@ class Agents(Audience):
                 }
                 for knock in self.desk.waiting()
             ],
-            "agents": [self._row(agent, place) for agent in self.store.all()],
+            "agents": [self._row(agent, here) for agent in self.store.all()],
             "folders": self.folders.rows(),
             "has_screen": bool(load_settings().places),
         }
 
-    def _address(self) -> str | None:
-        return f"{self.origin}{MCP_PATH}" if self.origin else None
+    def rows(self) -> list[dict[str, Any]]:
+        """The addresses as an agent needs them."""
+        rows = super().rows()
+        for row in rows:
+            if row["address"]:
+                row["address"] = self._address(self.openings[row["way"]])
+        return rows
 
-    def _row(self, agent: Agent, place: str | None) -> dict[str, Any]:
+    @staticmethod
+    def _address(opening: "Opening") -> str | None:
+        """What an agent is given; OpenAI's tunnel has an ID instead of an address."""
+        if opening.way.guest():
+            return opening.place
+        return f"{opening.origin}{MCP_PATH}" if opening.origin else None
+
+    def _row(self, agent: Agent, here: dict[str | None, str]) -> dict[str, Any]:
         calls = self._calls.get(agent.id, ())
         return {
             "id": agent.id,
             "name": agent.name,
             "host": agent.host,
             "place": agent.place,
-            "is_here": agent.place == place,
+            "is_here": agent.place in here,
+            # By which open way it comes.
+            "way": here.get(agent.place),
             "has_key": agent.has_address,
             "added_at": agent.added_at,
             "used_at": agent.used_at,

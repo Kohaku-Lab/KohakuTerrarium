@@ -918,17 +918,17 @@ kt serve logs [--follow] [--lines 80] [--home-dir PATH]
 用手機使用執行中的伺服器，見[在外面使用](../guides/use-from-outside.md)。不加動作時會開啟網址、印出 QR code，並詢問是否允許裝置。
 
 ```
-kt serve tunnel [--way <way>] [--machines] [--home-dir PATH] [status | close | remove <id> | forget <way> | page [<address>] | allow-public | refuse-public]
+kt serve tunnel [--way <way>] [--machines] [--home-dir PATH] [status | close | remove <id> | forget <way> | page [<address>] | allow-public [<address>] | refuse-public [<address>]]
 ```
 
 | 參數 | 說明 |
 |---|---|
 | `status` | 網址、已配對的裝置與網頁，以及上次拒絕了什麼。 |
-| `close` | 關閉網址。在家中網路配對的裝置會留在清單中，臨時網址的裝置會移除。 |
+| `close [--way <way>]` | 關閉所有網址，或只關指定的那一個。在家中網路配對的裝置會留在清單中，只能用臨時網址的裝置會跟著移除；也能用其他網址的裝置會留著，直到你移除它。 |
 | `remove <id>` | 移除已配對的裝置或電腦，並中斷它的連線。 |
 | `forget <way>` | 忘記 `cloudflare-fixed` 或 `ngrok` 的設定與它的裝置。已經建立的東西會留在你在該公司的帳號裡。 |
 | `page [<address>]` | 印出代碼，讓另一個 KT 的網頁使用這個 KT，並詢問是否允許。加上那個網頁的網址時，還會印出已填好代碼的連結。只用於沒有登入的 KT。 |
-| `allow-public`、`refuse-public` | KT 沒有登入時，放行經由 tunnel 或公開網域名稱來的請求，因為你自己的 tunnel 或 proxy 會檢查誰能進來；以及改回拒絕。 |
+| `allow-public [<address>]`、`refuse-public [<address>]` | KT 沒有登入時，放行經由 tunnel 或公開網域名稱來的請求，因為你自己的 tunnel 或 proxy 會檢查誰能進來；以及改回拒絕。桌面版要加上你的 proxy 的網址：`allow-public my-pc.tail1234.ts.net`；`refuse-public` 不寫網址就全部收回。 |
 | `--way` | 裝置如何連到這台電腦。`home`：家中網路。`cloudflare-quick`：透過 Cloudflare 的臨時網址（實驗功能），電腦上沒有 `cloudflared` 時會下載它。`cloudflare-fixed`：Cloudflare 上你自己網域的名稱。`ngrok`：你的 ngrok 帳號的網址。後兩種第一次使用時會詢問設定。 |
 | `--machines` | 開啟或關閉給別的網路的電腦用的入口（讓生物在那些電腦上執行）：印出一台電腦要用的 `kt join` 指令，並詢問是否允許。 |
 | `--home-dir` | 伺服器以 `--home-dir` 啟動時，它的設定資料夾。 |

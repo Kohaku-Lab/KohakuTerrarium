@@ -18,8 +18,10 @@ class Way:
     serves = ("devices", "agents", "machines")
     download = setup = None
 
-    def __init__(self, name: str, port: int) -> None:
-        self.id = name
+    def __init__(self, name: str, port: int, host: str = "127.0.0.1") -> None:
+        """``host`` is what the address calls this computer: browsers keep the logins of
+        each name apart."""
+        self.id, self._host = name, host
         self.experimental = self.temporary = not port
         self.reopens = bool(port)
         self._port = port
@@ -34,7 +36,7 @@ class Way:
         return "127.0.0.1", self._port
 
     async def connect(self, listener) -> Line:
-        origin = f"http://127.0.0.1:{listener.port}"
+        origin = f"http://{self._host}:{listener.port}"
         return Line(origin, origin)
 
 

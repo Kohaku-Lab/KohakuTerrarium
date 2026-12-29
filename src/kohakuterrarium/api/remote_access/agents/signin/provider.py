@@ -92,7 +92,7 @@ class SignIn(OAuthAuthorizationServerProvider[_Code, RefreshToken, AccessToken])
             raise AuthorizeError("invalid_request", "this address is not KT's")
         details = (self, client, params)
         knock = self._desk.knock(
-            client_name(client), shown_place(params.redirect_uri), details
+            client_name(client), shown_place(params.redirect_uri), details, self.origin
         )
         return f"{self.origin}{ALLOW_PAGE}#{knock.ticket}"
 

@@ -27,10 +27,10 @@ class _Peer:
         self.sent.append(message)
 
 
-async def _open(connections, device, app, kind="websocket"):
+async def _open(connections, device, app, kind="websocket", at="home"):
     peer = _Peer()
     task = asyncio.create_task(
-        connections.run(device, app, {"type": kind}, peer.receive, peer.send)
+        connections.run(device, app, {"type": kind}, peer.receive, peer.send, at)
     )
     await asyncio.sleep(0)
     await asyncio.sleep(0)
@@ -85,22 +85,30 @@ async def test_a_device_that_another_server_removed_loses_its_socket():
     async def listen(scope, receive, send):
         heard.append((await receive())["code"])
 
+    async def call(scope, receive, send):
+        heard.append((await receive())["type"])
+
     phone, phone_task = await _open(connections, "phone", listen)
     tablet, tablet_task = await _open(connections, "tablet", listen)
     allowed.remove("phone")
     await asyncio.wait_for(phone_task, 30)
     assert phone.sent == [{"type": "websocket.close", "code": DEVICE_REMOVED}]
     assert connections.connected == {"tablet"} and tablet.sent == []
+    # An agent outside KT is no device: it stays until its address closes.
+    _, agent = await _open(connections, None, call, "http")
     # One that comes after everybody left is looked after too.
     allowed.remove("tablet")
     await asyncio.wait_for(tablet_task, 30)
     _, late = await _open(connections, "phone", listen)
     await asyncio.wait_for(late, 30)
-    assert heard == [DEVICE_REMOVED] * 3
+    assert heard == [DEVICE_REMOVED] * 3 and not agent.done()
+    await connections.end_all(ADDRESS_CLOSED, "home")
+    await asyncio.wait_for(agent, 30)
+    assert heard[3:] == ["http.disconnect"]
 
 
 @pytest.mark.parametrize("code", [ENTRANCE_CLOSED, ADDRESS_CLOSED])
-async def test_closing_the_entrance_ends_every_socket(code):
+async def test_closing_an_address_ends_every_socket_that_came_in_by_it(code):
     connections = Connections(lambda: None)
     codes = []
 
@@ -108,12 +116,16 @@ async def test_closing_the_entrance_ends_every_socket(code):
         codes.append((await receive())["code"])
 
     peers = [await _open(connections, name, listen) for name in ("phone", "tablet")]
-    assert await connections.end_all(code)
+    there, stays = await _open(connections, "phone", listen, at="away")
+    assert await connections.end_all(code, "home")
     for peer, task in peers:
         await asyncio.wait_for(task, 30)
         assert peer.sent == [{"type": "websocket.close", "code": code}]
-    assert codes == [code, code] and connections.connected == set()
-    assert not await connections.end_all(code)
+    assert codes == [code, code] and connections.connected == {"phone"}
+    assert not await connections.end_all(code, "home") and not there.sent
+    assert await connections.end_all(code, "away")
+    await asyncio.wait_for(stays, 10)
+    assert connections.connected == set()
 
 
 async def test_a_stream_of_a_removed_device_sends_nothing_more():

@@ -190,10 +190,23 @@ async function pair(code) {
   }
 }
 
+/** Come in with the ticket this device got at another address of the same KT. */
+async function comeAlong(ticket) {
+  const mine = ++attempt
+  show("connecting")
+  const answer = await keepAsking(mine, "/pair/elsewhere", { ticket })
+  if (!answer) return
+  if (answer.state !== "allowed") return show("gone")
+  show("allowed")
+  location.replace("/")
+}
+
 function start() {
-  const code = new URLSearchParams(location.hash.slice(1)).get("pair")
+  const given = new URLSearchParams(location.hash.slice(1))
+  const [code, ticket] = [given.get("pair"), given.get("elsewhere")]
   history.replaceState(null, "", location.pathname)
   if (code) pair(code)
+  else if (ticket) comeAlong(ticket)
   else if (!attempt) show(AT_HOME ? "home" : "scan")
 }
 

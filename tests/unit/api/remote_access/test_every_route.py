@@ -20,9 +20,6 @@ from tests.helpers.network.entrance import Entrance
 from tests.helpers.network.served_routes import served_routes
 
 REACHED = 299
-PAIR_FIRST = {
-    "detail": {"error": "pairing_required", "message": "this device is not paired"}
-}
 
 
 class _Recorder:
@@ -105,7 +102,10 @@ def test_an_unpaired_device_reaches_no_route(app, tmp_path):
                 for method, path in served
                 for answer in [_ask(client, method, path, headers)]
                 if answer.status_code != 401
-                or (method != "HEAD" and answer.json() != PAIR_FIRST)
+                or (
+                    method != "HEAD"
+                    and answer.json()["detail"]["error"] != "pairing_required"
+                )
             ]
             assert answered == []
     assert kt.reached == []

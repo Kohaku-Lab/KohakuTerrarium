@@ -9,6 +9,7 @@
     <string name="browser_update">Update %1$s</string>
     <string name="computer_connecting">Connecting to %1$s…</string>
     <string name="computer_lost">%1$s does not answer.</string>
+    <string name="computer_unpaired">This phone may not be paired with %1$s any more.</string>
     <string name="computer_open">Open %1$s</string>
     <string name="file_saving">Saving %1$s…</string>
     <string name="file_saved">Saved in Downloads: %1$s</string>

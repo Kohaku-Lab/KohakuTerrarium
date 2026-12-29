@@ -75,6 +75,9 @@ async def test_a_team_is_branched_as_a_whole(tmp_path, monkeypatch):
             (scout, "and the quay"),
         ):
             await creature.agent.run(text)
+            # What came before what is told by the clock, which moves in steps.
+            over = time.time() + 0.05
+            await wait_until(lambda: time.time() > over)
         # Its name is that of its file, which the host has for the page.
         name = Path(lead.agent.session_store.path).name.split(".kohakutr")[0]
 

@@ -3,6 +3,7 @@
 import hashlib
 import os
 import re
+import threading
 from collections.abc import Callable, Mapping
 from copy import deepcopy
 from dataclasses import MISSING, Field, asdict, dataclass, field, fields
@@ -114,6 +115,8 @@ class Records:
     _trials: list[str] = field(default_factory=list)
     # The file as it was read or written here last.
     _saved: Saved = field(default_factory=Saved)
+    # Held while the file is written, and while it is read together with ``_saved``.
+    _file: threading.RLock = field(default_factory=threading.RLock, repr=False)
 
     @classmethod
     def at(cls, session_dir: str | Path) -> "Records":
@@ -124,8 +127,10 @@ class Records:
 
     def changed(self) -> tuple[Saved, Saved] | None:
         """What was read before and what the file says now, if that can be read and changed."""
-        before, stamp = self._saved, _stamp(self.home / FILE)
-        saved = None if stamp in (None, before.stamp) else read_json(self.home / FILE)
+        with self._file:
+            before, stamp = self._saved, _stamp(self.home / FILE)
+            known = stamp in (None, before.stamp)
+            saved = None if known else read_json(self.home / FILE)
         if not isinstance(saved, dict):
             return None
         kinds = {one.name: _kind_of(one) for one in fields(Raised)}
@@ -294,12 +299,15 @@ class Records:
             self.save()
 
     def save(self) -> None:
-        self.take_in(self.changed())
-        self.home.mkdir(parents=True, exist_ok=True)
-        rows = {key: row for key, one in self._known.items() if (row := _row(one))}
-        more = {"trials": self._trials} if self._trials else {}
-        write_json(self.home / FILE, {"creatures": list(rows.values()), **more})
-        self._saved = Saved(_stamp(self.home / FILE), rows, tuple(self._trials))
+        """Write what is known now; one save after the other."""
+        with self._file:
+            self.take_in(self.changed())
+            self.home.mkdir(parents=True, exist_ok=True)
+            known = list(self._known.items())
+            rows = {key: row for key, one in known if (row := _row(one))}
+            more = {"trials": self._trials} if self._trials else {}
+            write_json(self.home / FILE, {"creatures": list(rows.values()), **more})
+            self._saved = Saved(_stamp(self.home / FILE), rows, tuple(self._trials))
 
     def work_folder(self, folder: str | Path) -> Path:
         """A folder of its own for the trial of a creature.

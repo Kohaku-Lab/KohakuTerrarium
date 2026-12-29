@@ -37,7 +37,6 @@ from kohakuterrarium.mcp_server.management import (
     serve_management,
     stop_requested,
 )
-from kohakuterrarium.mcp_server.origins import answer_at
 from kohakuterrarium.utils.config_dir import speaks_from
 from kohakuterrarium.utils.file.lock import FileLockBusy
 from kohakuterrarium.utils.network import host_api
@@ -230,8 +229,8 @@ def _start_tunnel(store: EndpointStore, run_id: str):
         )
 
 
-async def _note_address(store, record, run_id: str, security, origin) -> bool:
-    """Answer at the address a temporary tunnel has now, and tell it to ``status``."""
+async def _note_address(store, record, run_id: str, origin) -> bool:
+    """Tell ``status`` the address a temporary tunnel has now."""
     try:
         await asyncio.to_thread(store.note_active_origin, run_id, origin)
     except (OSError, ValueError):
@@ -239,7 +238,6 @@ async def _note_address(store, record, run_id: str, security, origin) -> bool:
         if origin:
             return False
     record.public_origin = origin
-    answer_at(security, record.port, origin or "")
     return True
 
 
@@ -261,9 +259,7 @@ async def _keep_looking(store: EndpointStore, record, snapshot) -> None:
         await _look_at_page(store, record, snapshot)
 
 
-async def _monitor(
-    store, record, server, serving, snapshot, management, health, security=None
-):
+async def _monitor(store, record, server, serving, snapshot, management, health):
     temporary = record.tunnel == "cloudflare_quick"
     given = 0
     tunnel = probing = None
@@ -294,9 +290,7 @@ async def _monitor(
                     await tunnel.close()
                     tunnel = None
                     if temporary and record.public_origin:
-                        await _note_address(
-                            store, record, snapshot["run_id"], security, None
-                        )
+                        await _note_address(store, record, snapshot["run_id"], None)
                     next_start = now + retry_delay
                     retry_delay = min(retry_delay * 2, 30)
                 if tunnel is None and now >= next_start and server.started:
@@ -324,7 +318,7 @@ async def _monitor(
                     and tunnel.origin
                     and not record.public_origin
                     and await _note_address(
-                        store, record, snapshot["run_id"], security, tunnel.origin
+                        store, record, snapshot["run_id"], tunnel.origin
                     )
                 ):
                     given += 1
@@ -414,8 +408,6 @@ async def serve(store: EndpointStore, run_id: str) -> None:
         app = create_app(
             config,
             secret=record.secret,
-            port=record.port,
-            public_origin=record.public_origin or "",
             registry=store.registry,
             base_dir=store.home_dir,
         )
@@ -444,7 +436,6 @@ async def serve(store: EndpointStore, run_id: str) -> None:
             snapshot,
             management,
             health,
-            app.state.mcp_security,
         )
         if serving.done():
             await serving
