@@ -288,7 +288,8 @@ async def managers_of(
 ) -> list[AccountManagers]:
     """Dependency: the managers of the caller's account, of every kind it has."""
     state = conn_info.app.state
-    keepers = (state.gem_keeper, state.symbiont_keeper)
+    kept = (getattr(state, name, None) for name in ("gem_keeper", "symbiont_keeper"))
+    keepers = [one for one in kept if one is not None]
     if user is None and any(one._isolated for one in keepers):
         return []
     found = [one.of(user) for one in keepers]

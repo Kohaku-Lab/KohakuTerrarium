@@ -26,6 +26,10 @@ const KINDS = {
       return [args.state === "done" ? "did.finished" : "did.dropped", "list", args.what]
     return ["listed", "list", args.what]
   },
+  kt_book: (args) => {
+    if (args.out) return ["tookOut", "other"]
+    return args.text ? ["noted", "write", args.text] : ["knows", "other"]
+  },
   kt_look: (args) => (args.search ? ["searched", "other", args.search] : ["looked", "other"]),
   kt_start: (args) => ["given", "given", args.title],
   kt_send: (args) => ["sent", "writes", args.text],

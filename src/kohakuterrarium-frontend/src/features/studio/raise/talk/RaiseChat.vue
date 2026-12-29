@@ -16,7 +16,7 @@ import { computed, nextTick, ref, watch } from "vue"
 
 import { useNearView } from "@/design/dom/useNearView"
 import { changeDraftOf, draftKeyFor } from "@/features/chat/composer/drafts"
-import { provideSpeaker } from "@/features/chat/message/speaker"
+import { provideSpeaker } from "@/features/chat/message/talk/speaker"
 import ChatColumn from "@/features/session/chat/ChatColumn.vue"
 import ConfigNotes from "@/features/session/ConfigNotes.vue"
 import StandingNotes from "@/features/session/StandingNotes.vue"
@@ -31,7 +31,7 @@ const props = defineProps({
   member: { type: String, default: "" },
   /** Another one after the session was loaded again. */
   revision: { type: String, default: "" },
-  /** Who answers here, as in `features/chat/message/speaker.js` without the look. */
+  /** Who answers here, as in `features/chat/message/talk/speaker.js` without the look. */
   speaker: { type: Object, required: true },
   /** Whether the answers have the face of the creature that runs. */
   faced: { type: Boolean, default: false },

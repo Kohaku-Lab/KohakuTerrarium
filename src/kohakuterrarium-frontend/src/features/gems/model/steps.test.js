@@ -20,6 +20,11 @@ describe("the steps of a turn in words", () => {
     ],
     [[call("kt_work", { item: "g1", what: "Bags", state: "done" })], "Finished: Bags"],
     [[call("kt_work", { wake: "in 40m" })], "Set when to wake next"],
+    [
+      [call("kt_book", { page: "Mum", text: "Birthday", due: "01-03" })],
+      "Wrote down about you: Birthday",
+    ],
+    [[call("kt_book", { page: "Mum" })], "Looked up what it knows of you"],
     [[call("web_fetch", { url: "https://trains.example/a?b=1" })], "Opened trains.example"],
     [[call("read[0a1b2c]", '{"path": "D:\\\\work\\\\prices.xlsx"}')], "Read prices.xlsx"],
     [[call("browser_act"), call("browser_navigate")], "Used the browser"],

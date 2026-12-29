@@ -95,6 +95,8 @@ also says how many decisions wait for you:
   or a channel, read along, answer and write. Esc or a press beside closes it, and **Open as a session** shows the
   whole session with its graph.
 - **List**: what it has to do, from you and from itself.
+- **What it knows of you**: the [book](#what-it-can-do) all your Gems share, by subject, to correct or
+  take out.
 
 The menu of its picture at the top has:
 

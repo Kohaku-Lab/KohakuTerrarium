@@ -22,6 +22,16 @@ export function dayName(seconds, t, locale, now = new Date()) {
   return dateText(date, { month: "long", day: "numeric" }, locale)
 }
 
+/** The day a line of the book speaks of: `YYYY-MM-DD`, or `MM-DD` for every year. */
+export function dueName(due, t, locale, now = new Date()) {
+  const [day, month, year] = due.split("-").map(Number).reverse()
+  const date = new Date(year || 2000, month - 1, day)
+  const inYear = { month: "long", day: "numeric" }
+  if (!year) return t("gems.book.yearly", { day: dateText(date, inYear, locale) })
+  const other = year !== now.getFullYear()
+  return dateText(date, other ? { ...inYear, year: "numeric" } : inYear, locale)
+}
+
 /** A time that comes: the clock alone today, with the day before it on another one. */
 export function whenNext(seconds, t, locale, now = new Date()) {
   if (daysAway(new Date(seconds * 1000), now) === 0) return clockTime(seconds)

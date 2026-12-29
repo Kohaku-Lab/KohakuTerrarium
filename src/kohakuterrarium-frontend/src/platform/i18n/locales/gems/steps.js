@@ -2,6 +2,9 @@
 export default {
   en: {
     "gems.step.listed": "Put on the list: {what}",
+    "gems.step.noted": "Wrote down about you: {what}",
+    "gems.step.knows": "Looked up what it knows of you",
+    "gems.step.tookOut": "Took out a line about you",
     "gems.step.list": "Looked at the list",
     "gems.step.wake": "Set when to wake next",
     "gems.step.looked": "Looked around in KT",
@@ -42,6 +45,9 @@ export default {
   },
   "zh-TW": {
     "gems.step.listed": "寫進清單：{what}",
+    "gems.step.noted": "記下關於你的事：{what}",
+    "gems.step.knows": "翻了它記得的你",
+    "gems.step.tookOut": "拿掉一行關於你的事",
     "gems.step.list": "看了清單",
     "gems.step.wake": "定了下次什麼時候醒",
     "gems.step.looked": "在 KT 裡看了看",
@@ -82,6 +88,9 @@ export default {
   },
   "zh-CN": {
     "gems.step.listed": "写进清单：{what}",
+    "gems.step.noted": "记下关于你的事：{what}",
+    "gems.step.knows": "翻了它记得的你",
+    "gems.step.tookOut": "拿掉一行关于你的事",
     "gems.step.list": "看了清单",
     "gems.step.wake": "定了下次什么时候醒",
     "gems.step.looked": "在 KT 里看了看",
@@ -122,6 +131,9 @@ export default {
   },
   ja: {
     "gems.step.listed": "リストに追加：{what}",
+    "gems.step.noted": "あなたについてメモ：{what}",
+    "gems.step.knows": "あなたについてのメモを確認",
+    "gems.step.tookOut": "あなたについてのメモを一つ削除",
     "gems.step.list": "リストを確認",
     "gems.step.wake": "次に起きる時間を設定",
     "gems.step.looked": "KT の様子を確認",
@@ -162,6 +174,9 @@ export default {
   },
   ko: {
     "gems.step.listed": "목록에 추가: {what}",
+    "gems.step.noted": "나에 대해 적어 둠: {what}",
+    "gems.step.knows": "나에 대해 아는 것을 찾아봄",
+    "gems.step.tookOut": "나에 대한 내용 하나를 지움",
     "gems.step.list": "목록을 확인함",
     "gems.step.wake": "다음에 깨어날 시간을 정함",
     "gems.step.looked": "KT 상황을 살펴봄",
@@ -202,6 +217,9 @@ export default {
   },
   de: {
     "gems.step.listed": "Auf die Liste gesetzt: {what}",
+    "gems.step.noted": "Über dich notiert: {what}",
+    "gems.step.knows": "Nachgesehen, was es über dich weiß",
+    "gems.step.tookOut": "Eine Zeile über dich entfernt",
     "gems.step.list": "Die Liste angesehen",
     "gems.step.wake": "Nächstes Aufwachen festgelegt",
     "gems.step.looked": "Sich in KT umgesehen",

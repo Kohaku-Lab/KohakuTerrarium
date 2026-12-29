@@ -4,7 +4,7 @@ import { ElMessage } from "element-plus"
 import { ref } from "vue"
 
 import { validateAttachments } from "@/features/chat/composer/chatAttachments"
-import { fitPicture, isPictureOver } from "@/features/chat/message/pictureFit"
+import { fitPicture, isPictureOver } from "@/features/chat/message/given/pictureFit"
 import { openPlace, placeOf } from "@/features/places/places"
 import { openTalk } from "@/features/places/talk"
 import { leaveFirstMessage } from "@/state/newSession/firstMessage"

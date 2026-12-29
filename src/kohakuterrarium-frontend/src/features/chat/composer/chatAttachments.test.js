@@ -14,9 +14,9 @@ import {
   namePastedFile,
   parseFilePlaceholderOrdinal,
 } from "./chatAttachments.js"
-import { fitPicture } from "../message/pictureFit.js"
+import { fitPicture } from "@/features/chat/message/given/pictureFit.js"
 
-vi.mock("../message/pictureFit.js", () => ({ fitPicture: vi.fn() }))
+vi.mock("@/features/chat/message/given/pictureFit.js", () => ({ fitPicture: vi.fn() }))
 
 function file(name, type, content) {
   return new File([content], name, { type })
