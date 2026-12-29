@@ -11,7 +11,7 @@ the server runs; sessions of this computer are not touched.
 | `workers.py` | whether there is a machine to speak of: one may join, or one is away |
 | `hosts.py` | `Hosts`: the laboratory of the account that a token or a paired machine belongs to |
 | `home_door.py` | where machines of the home network come in with the pass code; the name of a paired one is not given to them |
-| `paired/` | machines with a key of their own: `store.py` keeps the public keys in `remote-access/machines.json`, `paired.py` lets one in that proves its key and ends what a removed one has open, and tells whether its computer also knows the pass code (`HostEngine.knows_code`). They come in at the entrance of `api/remote_access/machines/` |
+| `paired/` | machines with a key of their own: `store.py` keeps the public keys in `remote-access/machines.json`, and for each name of a removed machine the key that gets it back, `paired.py` lets one in that proves its key and ends what a removed one has open, and tells whether its computer also knows the pass code (`HostEngine.knows_code`). They come in at the entrance of `api/remote_access/machines/` |
 | `routes.py` | `/api/lab/joining`: the state for whoever runs KT, the change and the pass code for administrators. `/api/lab/joined`: this computer as a machine of other hosts (`machines/joined/`) |
 
 `Joining` writes `lab_mode`, `lab_bind`, `lab_token` and `lab_door` of the app state, which the

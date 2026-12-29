@@ -24,9 +24,11 @@ from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.api.machines.paired.paired import PairedMachines
+    from kohakuterrarium.laboratory.pairing.earlier import Earlier
 
 make_paired = deferred("kohakuterrarium.api.machines.paired.paired:PairedMachines")
 shown_address = deferred("kohakuterrarium.laboratory.pairing.address:shown")
+read_earlier = deferred("kohakuterrarium.laboratory.pairing.earlier:read_earlier")
 is_public_key = deferred("kohakuterrarium.laboratory.pairing.keys:is_public_key")
 public_of = deferred("kohakuterrarium.laboratory.pairing.keys:public_of")
 make_door = deferred("kohakuterrarium.api.remote_access.machines.door:MachinesDoor")
@@ -44,13 +46,7 @@ class _Asking:
     """The machine that brought the code: what it is kept with once it is allowed."""
 
     key: str
-    before: tuple[str, ...]
-    computers: tuple[str, ...]
-    again: tuple[str, ...]
-
-
-def _words(given: Any) -> tuple[str, ...]:
-    return tuple(str(one)[:64] for one in given) if isinstance(given, list) else ()
+    earlier: "Earlier"
 
 
 class Machines(Audience):
@@ -147,8 +143,7 @@ class Machines(Audience):
             str(body.get("code", "")), name if is_node_name(name) else "machine"
         )
         if request is not None:
-            ids = (_words(body.get(part)) for part in ("before", "computers", "again"))
-            self._asking = _Asking(key, *ids)
+            self._asking = _Asking(key, read_earlier(body))
         return request
 
     def answer(self, request_id: str, allow: bool, by: int | None) -> bool:
@@ -171,13 +166,7 @@ class Machines(Audience):
         if request.answer != "allowed":
             return {"state": request.answer}
         machine = await self.paired.pair(
-            request.device,
-            asking.key,
-            self._account,
-            address,
-            asking.before,
-            asking.computers,
-            asking.again,
+            request.device, asking.key, self._account, address, asking.earlier
         )
         logger.info("Machine paired", client_name=machine.name)
         said = {

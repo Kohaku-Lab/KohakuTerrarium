@@ -14,6 +14,7 @@ from kohakuterrarium.laboratory._internal.transport.base import (
 )
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.pairing.address import START, WAIT, origin_of
+from kohakuterrarium.laboratory.pairing.earlier import shown_of
 from kohakuterrarium.laboratory.pairing.joined import Joined
 from kohakuterrarium.laboratory.pairing.keys import is_public_key, new_key, public_of
 from kohakuterrarium.machines.joined.errors import JoinError
@@ -49,25 +50,20 @@ async def ask(
     typed: str,
     code: str,
     name: str,
-    before: Collection[str] = (),
+    before: Collection[Joined] = (),
     computers: Collection[str] = (),
     again: Collection[str] = (),
 ) -> Asked:
     """Bring the code to the host at an address.
 
-    ``before`` are the pairings that this computer has already, which a new one with the
+    ``before`` are the pairings that this computer has or had, which a new one with the
     same host replaces, ``computers`` the ids of its workers and ``again`` those that the
     new one may go on as. Raises :class:`JoinError`.
     """
     address, key = address_in(typed), new_key()
-    body = {
-        "code": code,
-        "name": name,
-        "key": public_of(key),
-        "before": list(before)[:10],
-        "computers": list(computers)[:10],
-        "again": list(again)[:10],
-    }
+    public = public_of(key)
+    earlier = shown_of(code, public, before, computers, again)
+    body = {"code": code, "name": name, "key": public, **earlier}
     try:
         async with async_client(timeout=ANSWER_SECONDS) as client:
             answer = await client.post(address + START, json=body)

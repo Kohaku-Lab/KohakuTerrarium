@@ -13,7 +13,7 @@ from kohakuterrarium.api.deps import shared_node, stop_shared
 from kohakuterrarium.api.machines.home_door import HomeDoor
 from kohakuterrarium.api.machines.paired import paired as paired_module
 from kohakuterrarium.api.machines.paired.paired import PairedMachines
-from kohakuterrarium.api.machines.paired.store import MachineStore
+from kohakuterrarium.api.machines.paired.store import Machine, MachineStore
 from kohakuterrarium.laboratory._internal.client import (
     ClientConnector,
     LinkChange,
@@ -30,6 +30,7 @@ from kohakuterrarium.laboratory._internal.transport.base import ConnectionClosed
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
 from kohakuterrarium.laboratory.config import ClientConfig
 from kohakuterrarium.laboratory.pairing.address import line_of
+from kohakuterrarium.laboratory.pairing.earlier import read_earlier, shown_of
 from kohakuterrarium.laboratory.pairing.joined import Joined, JoinedFile
 from kohakuterrarium.laboratory.pairing.keys import new_key, public_of
 from tests.helpers.machines.lab_sockets import TOKEN, join
@@ -71,11 +72,23 @@ class _Host:
 
     async def pair(self, name: str = "desk") -> JoinedFile:
         key = new_key()
-        kept = await self.paired.pair(name, public_of(key), None, HERE, ())
+        kept = await self.paired.pair(name, public_of(key), None, HERE)
         file = JoinedFile(self.folder / name)
         host_key = public_of(await self.paired.host_key())
         file.write(Joined(kept.id, HERE, "host", host_key, key))
         return file
+
+    async def asks(self, name: str, *before: Joined, again=(), code="") -> Machine:
+        """Let a computer in that shows what it was here before; with ``code`` it shows
+        what it had made for that other one."""
+        body = {"code": "ABCD-EFGH", "key": public_of(new_key())}
+        made_for = code or body["code"], body["key"]
+        body |= shown_of(*made_for, before, again, again)
+        earlier = read_earlier(body)
+        return await self.paired.pair(name, body["key"], None, HERE, earlier)
+
+    def names(self) -> list[str]:
+        return [one["name"] for one in self.paired.rows()]
 
     def connected(self) -> list[str]:
         return [one["name"] for one in self.paired.rows() if one["connected"]]
@@ -213,15 +226,14 @@ async def test_a_paired_machine_that_is_kept_out_stays_out_under_another_id(
 
 
 async def test_a_name_that_another_machine_had_is_not_given_again(host, tmp_path):
-    """Whoever has the name of a machine has its conversations. The same computer, which
-    shows its id, goes on under the name it had."""
+    """Whoever has the name of a machine has its conversations. A machine that came with
+    the pass code and shows its id goes on under the name it had."""
     laboratory = shared_node().laboratory
     laboratory.names.add("lamp", "the-lamp")
     laboratory.names.add("old", "")
 
     async def name_of(name: str, *again: str) -> str:
-        paired = host.paired.pair(name, "key", None, HERE, (), (), again)
-        return (await paired).name
+        return (await host.asks(name, again=again)).name
 
     assert await name_of("lamp", "another", "") == "lamp-2"
     assert await name_of("old", "") == "old-2"
@@ -230,6 +242,47 @@ async def test_a_name_that_another_machine_had_is_not_given_again(host, tmp_path
     # Two that want the same name at the same time get two.
     both = await asyncio.gather(name_of("twin"), name_of("twin"))
     assert sorted(both) == ["twin", "twin-2"]
+
+
+async def test_who_was_a_paired_machine_is_shown_by_its_key_and_not_by_its_ids(
+    host, starts
+):
+    """Every host that a computer goes to hears its ids. Else that one ends the pairing
+    with another host, or gets the name and with it the conversations."""
+    file = await host.pair("desk")
+    starts(file, "desk", "the-desk")
+    known = file.read().id
+    was_in = lambda: host.paired.store.get(known).computers == ["the-desk"]
+    await wait_until(was_in, what="desk")
+    mine = file.read()
+
+    knows_ids = replace(mine, key=new_key())
+    assert (await host.asks("desk", knows_ids, again=["the-desk"])).name == "desk-2"
+    # What it showed another host is not good here.
+    another = replace(mine, host_key=public_of(new_key()))
+    assert (await host.asks("desk", another)).name == "desk-3"
+    assert (await host.asks("desk", mine, code="WXYZ-WXYZ")).name == "desk-4"
+    assert host.names()[0] == "desk" and host.connected() == ["desk"]
+
+    # Nor once the desk was removed.
+    await host.paired.remove(known)
+    assert (await host.asks("desk", knows_ids, again=["the-desk"])).name == "desk-5"
+    assert (await host.asks("desk", mine)).name == "desk"
+
+
+async def test_a_machine_that_joins_anew_takes_the_place_of_its_earlier_pairing(host):
+    """Also under another name; its first name is kept for it."""
+    file = await host.pair("desk")
+    first, key = file.read(), new_key()
+    shown = shown_of("ABCD-EFGH", public_of(key), [first], (), ())
+    earlier = read_earlier({"code": "ABCD-EFGH", "key": public_of(key), **shown})
+    second = await host.paired.pair("table", public_of(key), None, HERE, earlier)
+    assert host.names() == ["table"]
+    shared_node().laboratory.names.add("desk", "")
+    assert (await host.asks("desk")).name == "desk-2"
+    now = replace(first, id=second.id, key=key)
+    assert (await host.asks("desk", now)).name == "desk"
+    assert host.names() == ["desk-2", "desk"]
 
 
 async def test_the_pass_code_does_not_give_the_name_of_a_paired_machine(

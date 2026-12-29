@@ -14,6 +14,9 @@ from kohakuterrarium.utils.process.identity import Match, identity, match
 
 FILE = "joined.json"
 STATE_FILE = "joined-state.json"
+# The pairings that ended here, whose keys show their hosts who comes back.
+LEFT_FILE = "joined-before.json"
+_MOST_LEFT = 4
 # The states in which the worker looks for its host and does not reach it.
 _AWAY = ("lost", "not_yet")
 
@@ -39,12 +42,12 @@ class JoinedFile:
         self.home = Path(home)
         self._path = self.home / FILE
         self._state = self.home / STATE_FILE
+        self._left = self.home / LEFT_FILE
 
     def read(self) -> Joined | None:
         """The pairing; None without one that makes sense."""
         try:
-            kept = json.loads(self._path.read_text(encoding="utf-8"))
-            return Joined(**{name: str(kept[name]) for name in Joined.__annotations__})
+            return _joined(json.loads(self._path.read_text(encoding="utf-8")))
         except FileNotFoundError:
             return None
         except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -55,6 +58,7 @@ class JoinedFile:
         """Keep a pairing in place of the one before."""
         self.home.mkdir(parents=True, exist_ok=True)
         write_private_text(self._path, json.dumps(asdict(joined), indent=2))
+        self._keep_left(self._left_of_others(joined.host_key))
         if not self.state()["runs"]:
             remove_file(self._state)
 
@@ -65,10 +69,34 @@ class JoinedFile:
                 self._path, json.dumps(asdict(replace(now, address=address)), indent=2)
             )
 
+    def left(self) -> list[Joined]:
+        """The pairings that ended here, the last one first."""
+        try:
+            kept = json.loads(self._left.read_text(encoding="utf-8"))
+            return [_joined(one) for one in kept]
+        except FileNotFoundError:
+            return []
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            logger.warning("former pairings cannot be read", error=type(exc).__name__)
+            return []
+
     def forget(self) -> None:
-        """Nobody can come in with this pairing from here any more."""
+        """No worker comes in with this pairing any more; it is one of those that
+        :meth:`left` tells."""
+        if (now := self.read()) is not None:
+            self._keep_left([now, *self._left_of_others(now.host_key)][:_MOST_LEFT])
         remove_file(self._path)
         remove_file(self._state)
+
+    def _left_of_others(self, host_key: str) -> list[Joined]:
+        return [one for one in self.left() if one.host_key != host_key]
+
+    def _keep_left(self, pairings: list[Joined]) -> None:
+        if pairings:
+            kept = json.dumps([asdict(one) for one in pairings], indent=2)
+            write_private_text(self._left, kept)
+        else:
+            remove_file(self._left)
 
     def tell(self, state: str, why: str = "") -> None:
         """Note how the connection of the worker stands that this process runs."""
@@ -91,6 +119,10 @@ class JoinedFile:
             return {"state": "", "why": "", "at": 0.0, "runs": False}
         shown = {name: said.get(name) for name in ("state", "why", "at")}
         return {**shown, "runs": process is Match.SAME}
+
+
+def _joined(kept: dict[str, Any]) -> Joined:
+    return Joined(**{name: str(kept[name]) for name in Joined.__annotations__})
 
 
 __all__ = ["Joined", "JoinedFile"]

@@ -11,6 +11,8 @@ _ED25519 = "cryptography.hazmat.primitives.asymmetric.ed25519"
 _BYTES = 32
 # The two ends of a line; a signature of one is never good as one of the other.
 HOST, MACHINE = "host", "machine"
+# A machine that joins anew and had this key at the same host before.
+EARLIER = "earlier"
 
 
 def new_key() -> str:
@@ -74,6 +76,7 @@ def _bytes(text: str) -> bytes:
 
 
 __all__ = [
+    "EARLIER",
     "HOST",
     "MACHINE",
     "is_public_key",

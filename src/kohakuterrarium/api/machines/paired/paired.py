@@ -1,7 +1,6 @@
 """The paired machines of one server: let in by their key, and out at once when removed."""
 
 import asyncio
-from collections.abc import Collection
 from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
@@ -23,7 +22,8 @@ from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.proof import ask_proof
 from kohakuterrarium.laboratory._internal.protocol import HelloPayload
 from kohakuterrarium.laboratory._internal.transport.base import ConnectionClosed
-from kohakuterrarium.laboratory.pairing.keys import kept_key
+from kohakuterrarium.laboratory.pairing.earlier import Earlier
+from kohakuterrarium.laboratory.pairing.keys import kept_key, public_of
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -66,31 +66,46 @@ class PairedMachines:
         key: str,
         account: int | None,
         address: str,
-        before: Collection[str],
-        computers: Collection[str] = (),
-        again: Collection[str] = (),
+        earlier: Earlier = Earlier(),
     ) -> Machine:
         """Keep a machine that somebody allowed, under a name that no other one ever had
         here: whoever has a name has the conversations of that machine.
 
-        ``before`` are the pairings that computer says it had here, which end, and
-        ``computers`` the ids of its workers; the new one may go on as one of ``again``.
+        The pairings that ``earlier`` proves end, and their names are free for it. The name
+        of a machine that never was paired it gets by the id of its worker.
         """
+        host_key = public_of(await self.host_key())
         kept = await run_in_io_executor(self.store.all)
+        former = await run_in_io_executor(self.store.former)
         mine = [one for one in kept if one.account == account]
-        before = [one.id for one in mine if one.id in before]
-        again = set(again) - {""}
-        own = {one.name for one in mine if one.id in before}
+        former = [one for one in former if one.account == account]
+        proven = {
+            one.id for one in [*mine, *former] if earlier.had(one.id, one.key, host_key)
+        }
+        own = {one.name for one in mine if one.id in proven}
+        computers: list[str] = []
         try:
             host = await self._hosts.by_account(account)
             names = await self._hosts.names_of(account)
         except NotYetError:
-            taken = set()
+            taken = {one.name for one in former if one.id not in proven}
         else:
-            free = {name for name, computer in names.items() if computer in again}
-            taken = (names.keys() - free | host.alive_clients()) - own
-        for one in before:
-            await self._part(one)
+            # Unless a machine with the pass code took the name since.
+            former = [
+                one for one in former if names.get(one.name, "") in {"", *one.computers}
+            ]
+            paired = {one.name for one in [*mine, *former]}
+            free = {one.name for one in former if one.id in proven} | {
+                name
+                for name, computer in names.items()
+                if name not in paired and earlier.goes_on_as(computer)
+            }
+            taken = (names.keys() | paired) - free
+            taken = (taken | host.alive_clients()) - own
+            computers = earlier.computers_of({*names.values(), *host.knows_code.ids()})
+        for one in mine:
+            if one.id in proven:
+                await self._part(one.id)
         return await run_in_io_executor(
             lambda: self.store.add(
                 name,
@@ -98,7 +113,7 @@ class PairedMachines:
                 account,
                 address,
                 taken=taken,
-                before=before,
+                before=proven,
                 computers=computers,
             )
         )
