@@ -69,6 +69,8 @@ def _ask_user(args: argparse.Namespace, said: dict[str, Any]) -> None:
         f"Asked, id {asked}. An answer after this command comes {how_it_comes(place)}."
     )
     print(json.dumps(sent) if args.json else as_typed(told), flush=True)
+    if said_of_it := sent.get("remark"):
+        remark(said_of_it)
     if not args.seconds:
         warn_if_deaf(place, args.json)
     elif not _print_answer(args, place, data, asked, time.time() + args.seconds):

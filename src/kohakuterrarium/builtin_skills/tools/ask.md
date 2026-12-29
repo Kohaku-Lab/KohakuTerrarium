@@ -37,12 +37,18 @@ A card the user answers.
 
 ## Limits
 
-- `then` does not go with `options`. What is handed in needs `yes` or `then`.
+- `options` leave no Yes and no `then`.
+- `git diff main` needs `then`.
 - What a teammate asked for goes to the teammate.
 
 ## Reference
 
 Where nobody can answer, a call with `wait` returns at once and says so.
+
+Work without `yes` and `then` has a plain Yes and No; a yes runs nothing by itself.
+With `options`, picking one is the answer: `yes` is left out and the result says so.
+These come back unshown: `then` together with `options`, a single option, and
+`git diff main` in `show` with neither `options` nor `then`.
 
 ### An entry of `then`
 

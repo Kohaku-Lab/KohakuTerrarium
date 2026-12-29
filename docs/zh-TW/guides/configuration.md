@@ -461,7 +461,7 @@ KT 先找這隻自己的那項，再找它從哪隻套件生物改來的，最�
 
 | 來源 | 使用者（home） | 專案（工作資料夾） |
 | --- | --- | --- |
-| `kt` | `.kohakuterrarium/skills` | `.kt/skills` |
+| `kt` | KT 資料夾裡的 `skills`：`~/.kohakuterrarium`，還有 `KT_CONFIG_DIR` 指定的那個 | `.kt/skills` |
 | `claude` | `.claude/skills` | `.claude/skills` |
 | `agents` | `.agents/skills` | `.agents/skills` |
 

@@ -96,19 +96,9 @@ _ASKS_WORDS = re.compile(
 def left_out(args: dict[str, Any]) -> str:
     """What the asker may have forgotten in the work it hands in, "" for nothing.
 
-    It shows a diff or speaks of a commit, a merge or a push, and lists no command, or
-    its options seem to be a yes and a no.
+    It shows a diff or speaks of a commit, a merge or a push, and lists no command.
     """
     show, options = _entries(args.get("show")), _entries(args.get("options"))
-    if options and not args.get("then"):
-        own = any(isinstance(one, dict) and one.get("show") for one in options)
-        if args.get("yes") or (show and not own):
-            return (
-                "Not shown yet: with `options` the card has no Yes. If they say to do "
-                "it or to change it first, ask again without them, with `yes` and "
-                "`then`: Yes, No and room for changes are on the card. If they are "
-                "versions to pick from, ask again as it is."
-            )
     handed_in = args.get("yes") and not options
     if not handed_in or _entries(args.get("then")):
         return ""
@@ -123,6 +113,22 @@ def left_out(args: dict[str, Any]) -> str:
         "Ask again with the commands that commit and merge the work, or as it is if "
         "the user does that."
     )
+
+
+def shown_as(args: dict[str, Any], spec: dict[str, Any]) -> str:
+    """What the card of ``spec`` has or lacks beside what was asked for, "" for nothing."""
+    if spec.get("options"):
+        own = any(one.get("show") for one in spec["options"])
+        if not (args.get("yes") or (spec.get("show") and not own)):
+            return ""
+        left = " and `yes` is left out" if args.get("yes") else ""
+        return (
+            f"It has your options to pick from{left}: there is no Yes on it. If they "
+            "say to do it or not, ask again with this id and without `options`."
+        )
+    if is_proposal(spec) and not (spec.get("yes") or spec.get("then")):
+        return "It has a plain Yes and No; a yes runs nothing by itself."
+    return ""
 
 
 def title_of(args: dict[str, Any]) -> str:
@@ -169,10 +175,7 @@ async def _spec(
     if folder:
         spec["folder"] = True
     shown = _entries(args.get("show"))
-    handed_in = is_proposal({"show": shown, "options": options})
-    if handed_in and not (then or spec.get("yes")):
-        raise ValueError("`yes` is missing: what happens after the user's yes")
-    if args.get("then") is None and any(map(is_diff, shown)):
+    if not options and args.get("then") is None and any(map(is_diff, shown)):
         raise ValueError(
             "`then` is missing: the commands that bring this change in after a yes, "
             "commit and merge; none runs before it"
@@ -181,6 +184,8 @@ async def _spec(
         spec["show"] = show
     if options:
         spec["options"] = options
+        # Picking one is the answer.
+        spec.pop("yes", None)
     if then:
         spec["then"] = then
         if (hands := hands_of(shelf.agent)) is not None:
@@ -304,4 +309,4 @@ def _line(raw: Any) -> str:
     return " ".join(str(raw or "").split())[:MAX_TITLE]
 
 
-__all__ = ["files_of", "left_out", "question_event", "title_of"]
+__all__ = ["files_of", "left_out", "question_event", "shown_as", "title_of"]

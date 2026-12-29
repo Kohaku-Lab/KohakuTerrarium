@@ -23,6 +23,7 @@ from kohakuterrarium.session.vault.lenient import is_damage
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.choice import GemModel
 from kohakuterrarium.studio.gems.host.desk import Desk
+from kohakuterrarium.studio.gems.host.skills import learn
 from kohakuterrarium.studio.gems.record.model import Gem, keeper_of
 from kohakuterrarium.studio.gems.record.refusals import NO_GEM
 from kohakuterrarium.studio.manage.afar import link
@@ -451,7 +452,8 @@ class GemSession:
             plugins = agent.plugins
             if plugins.get_plugin(name) and plugins.is_enabled(name) != wanted:
                 await agent_toggle_plugin(agent, name, wanted, by_hand=False)
-        if self._desk.prompt() not in agent.get_system_prompt():
+        learnt = learn(agent.skills)
+        if learnt or self._desk.prompt() not in agent.get_system_prompt():
             agent.refresh_system_prompt()
 
     def _is_resting(self) -> bool:

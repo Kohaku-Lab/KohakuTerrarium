@@ -149,6 +149,18 @@ def test_disabled_roots_preserve_package_and_creature_skills(settings, tmp_path)
         ]
 
 
+def test_skills_in_the_folder_kt_is_told_to_use(tmp_path, monkeypatch):
+    """What lies in ``KT_CONFIG_DIR`` is found, and counts more than the usual folder."""
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "elsewhere"))
+    usual, named = Path.home() / ".kohakuterrarium", tmp_path / "elsewhere"
+    for folder, names in ((usual, ("both", "usual")), (named, ("both", "named"))):
+        (folder / "skills").mkdir(parents=True, exist_ok=True)
+        for name in names:
+            (folder / "skills" / f"{name}.md").write_text(folder.name, encoding="utf-8")
+    found = {one.name: one.body for one in discovery.discover_skills(cwd=tmp_path)}
+    assert found == {"both": "elsewhere", "usual": usual.name, "named": "elsewhere"}
+
+
 async def test_catalog_default_and_saved_toggle(settings, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     root = Path.home() / ".agents/skills/external"

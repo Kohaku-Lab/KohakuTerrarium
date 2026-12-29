@@ -7,11 +7,8 @@ import pymupdf
 import pytest
 from PIL import Image
 
-from kohakuterrarium.builtins.tools.files.read import (
-    MAX_DEFAULT_LINES,
-    ReadTool,
-    encode_page,
-)
+from kohakuterrarium.builtins.tools.files.pdf import encode_page
+from kohakuterrarium.builtins.tools.files.read import MAX_DEFAULT_LINES, ReadTool
 from kohakuterrarium.modules.tool.base import DEFAULT_MAX_OUTPUT, ToolConfig
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
 from tests.helpers.models.recordings import tone

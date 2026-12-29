@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from kohakuterrarium.errors import ConfigError
-from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.config_dir import config_dir, config_path
 from kohakuterrarium.utils.deferred import deferred_module
 
 yaml = deferred_module("ruamel.yaml")
@@ -28,6 +28,22 @@ def app_skill_root() -> Path | None:
     """The folder with the skills of the app KT runs in, None outside of one."""
     named = os.environ.get(APP_SKILLS, "")
     return Path(named) if named else None
+
+
+def user_skill_folders(chosen: Sequence[str], home: Path | None = None) -> list[Path]:
+    """Where the user's skills of the ``chosen`` sources lie, the last one winning.
+
+    A KT folder that ``KT_CONFIG_DIR`` names comes after the one in the home folder.
+    ``home`` stands for a whole home of its own, with the KT folder in it.
+    """
+    at, folders = home or Path.home(), []
+    for source in chosen:
+        folders.append(at / source)
+        if home is None and source == _USER["kt"]:
+            own = config_path() / "skills"
+            if own != folders[-1]:
+                folders.append(own)
+    return folders
 
 
 @dataclass(frozen=True)
