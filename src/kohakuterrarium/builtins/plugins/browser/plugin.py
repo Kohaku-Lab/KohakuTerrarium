@@ -214,6 +214,9 @@ class BrowserPlugin(BasePlugin):
     listed = "screens"
     group_order = 2
     settings_at = "computer/computer-browser"
+    # What the one who keeps this creature decided for it alone, as KT does for a Gems;
+    # None: the settings decide.
+    given: bool | None = None
     session_factory = open_session
     kept_factory = open_kept
 
@@ -290,23 +293,31 @@ class BrowserPlugin(BasePlugin):
         """
         if not PROGRAM.can_be_here():
             return False
-        if self._use != SETTINGS:
-            return self._use == ON
-        if self.chosen:
+        if self._is_off():
+            return False
+        if self._use == ON or self.chosen:
             return True
-        return load_settings().browser and bool(PROGRAM.uses())
+        return self._is_wanted() and bool(PROGRAM.uses())
+
+    def _is_off(self) -> bool:
+        """Whether this creature is to have none, whatever the settings say."""
+        return self._use == OFF or self._use == SETTINGS and self.given is False
+
+    def _is_wanted(self) -> bool:
+        """Whether this creature has the browser as soon as there is one to start."""
+        return load_settings().browser if self.given is None else self.given
 
     def standing(self) -> str:
         """Whether it is ``off`` for this creature, ``closed`` for all, ``missing`` here or
         ``never`` possible on such a computer, else whose logins it works with:
         ``shared``, or none: ``own`` options, a ``limited`` network, or ``apart`` from
         the programs of this computer. Without a creature, what a new one would have."""
-        if self._use == OFF:
+        if self._is_off():
             return "off"
         if not PROGRAM.can_be_here():
             return "never"
         if not self.open_here():
-            return "missing" if load_settings().browser else "closed"
+            return "missing" if self._is_wanted() else "closed"
         if self._context is None:
             return "shared" if self._browser_options.shareable() else "own"
         if self._may_share():

@@ -116,7 +116,7 @@ const { gem, entries: newestFirst, more, work, results, used, unopened, loaded, 
 const known = new Map()
 const entries = computed(() => [...newestFirst.value].reverse().map((entry) => known.get(entry.seq) || (known.set(entry.seq, entry), entry)))
 
-/** "chat", "list" or "settings". */
+/** "chat", "list", "memory" or "settings". */
 const view = ref("chat")
 /** Only what it did, without the conversations. */
 const only = ref(false)

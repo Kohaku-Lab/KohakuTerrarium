@@ -28,6 +28,10 @@ class GemSettings:
     steady_minutes: float = 60
     # Where changes go that the Gem thought of itself; told in the prompt.
     own_ideas: str = "branch"
+    # Whether it has a browser, wherever there is one, and the place of the computer it
+    # works at; empty: those of the general settings, if any.
+    browser: bool = True
+    computer: str = ""
     # The creature of a session it starts without naming one; empty: its own kind.
     worker: str = ""
     # Whether the app of the user shows a notification for a result.
@@ -131,6 +135,8 @@ _CHECKS: dict[str, Callable[[Any], bool]] = {
     "timezone": _is_zone,
     "steady_minutes": _number(1, _YEAR_MINUTES),
     "own_ideas": _one_of(IDEAS),
+    "browser": lambda value: isinstance(value, bool),
+    "computer": lambda value: isinstance(value, str),
     "worker": lambda value: isinstance(value, str),
     "app_notices": lambda value: isinstance(value, bool),
     "stickers": lambda value: isinstance(value, bool),

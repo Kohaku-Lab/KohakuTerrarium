@@ -15,7 +15,8 @@ gems/
 ├── places/      the chat apps a Gems is reached through: reads its session for the door
 │                of studio/chat, hears for it; asked.py knows who waits in a group,
 │                rooms.py writes to the channels and creatures of its own session
-├── creature/    the default creature of a Gems and of the sessions it starts
+├── creature/    what a Gems is made of, unless its user chose another
+├── worker/      the creature of a session it starts without naming one
 ├── skills/      what every Gems knows how to do, whatever creature it is made of
 ├── uses.py      what a Gems used, and what a month of each rhythm uses with a model
 └── view.py      what HTTP clients are shown
@@ -97,6 +98,23 @@ gems/
   every project, on each machine (`Manage.changed`, `studio/manage/changed/`). What KT could
   not find out is told as not known, never left out, and told once it is known: the time stays
   where it was, and for a machine that did not answer in `GemState.silent`.
+- At every wake it reads one line for each other Gems and Symbiont with something in hand: the
+  open entries of its list and the sessions it began (`studio/manage/in_hand.py`).
+- The prompt (`talk/prompt.py`) says two things, from which the rest follows: it is the
+  personal assistant of its user, and KT with all it can reach from there is the home of both.
+  How KT works for it stands in the topics `gems:life` and `gems:change`
+  (`builtins/plugins/gems/specs.py`). When it speaks of itself in another way than before,
+  `FORM` counts up, and a conversation from before goes on with the new prompt in the place of
+  the old one.
+- `own_ideas` decides whether the prompt names its corner (`GemFolder.changes`, or `.gems/<id>`
+  in the folder of an account that is kept to one). The folders in which its user keeps their
+  things are those of the computer, wherever they were moved (`utils/platform/own_folders.py`), or
+  the folder of the account; they are looked up when its session is made ready.
+- `host/screens.py` gives its creature the browser and the computer of its settings: the
+  plugins `browser` and `computer` take them as `given`, before the settings for every creature. The
+  prompt names only what can start here.
+- `record/former.py` reads what an earlier KT wrote: a purpose that its setup had filled in is no
+  word of the user.
 - A wake is a turn of the session of the Gems: `wake` in the notice of that turn is `started` of
   its entry in the diary, by which the page joins the two (`features/gems/model/stream.js`).
 - `figure` of `kt_work` is the act its picture shows until the next wake: `GemState.figure`,

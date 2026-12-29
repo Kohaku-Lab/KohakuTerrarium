@@ -7,7 +7,7 @@ import pytest
 from kohakuterrarium.studio.gems.record.model import Gem, GemState
 from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.studio.gems.rhythm.plan import EVENING, FIRST, LOOK, MORNING
-from kohakuterrarium.studio.gems.talk.wake_text import wake_text
+from kohakuterrarium.studio.gems.talk.wake_text import shorter, wake_text
 from kohakuterrarium.studio.manage.record.entries import ITEMS_SHOWN
 from kohakuterrarium.studio.manage.record.work import WorkItem
 
@@ -44,7 +44,7 @@ def test_a_quiet_wake_has_only_what_applies():
     ],
 )
 def test_only_a_wake_for_nothing_in_particular_is_time_of_its_own(reasons, news, own):
-    assert ("this time is your own" in _text(reasons=reasons, news=news)) is own
+    assert ("the time is yours" in _text(reasons=reasons, news=news)) is own
 
 
 @pytest.mark.parametrize("reasons", [[FIRST], [MORNING, FIRST], [MORNING]])
@@ -52,6 +52,12 @@ def test_a_first_wake_speaks_to_the_user_also_when_it_is_tried_again(reasons):
     text, first = _text(reasons=reasons), FIRST in reasons
     assert ("looking at your page" in text) is first
     assert ("Your diary reaches nobody" in text) is not first
+
+
+def test_what_others_have_in_hand_goes_with_the_moment():
+    text = _text(others=["- Jade: mend the shop (session s4)"])
+    assert "\n- Jade: mend the shop (session s4)\n" in text
+    assert "Jade" not in shorter(text) and "Why: a" in shorter(text)
 
 
 def test_of_what_nobody_opened_the_newest_are_told():

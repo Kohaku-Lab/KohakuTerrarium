@@ -1,17 +1,12 @@
 <template>
-  <div class="flex flex-col gap-4">
-    <label class="flex flex-col gap-1.5">
-      <span :class="LABEL">{{ t("gems.setup.purpose") }}</span>
-      <el-input v-model="draft.purpose" type="textarea" :autosize="{ minRows: 2, maxRows: 8 }" data-test="gem-purpose" />
-      <span :class="HINT">{{ t("gems.setup.purposeHint") }}</span>
-    </label>
+  <div>
     <div class="flex flex-col gap-1.5">
       <button type="button" class="kt-tap-around self-start max-w-full flex items-center gap-1.5 text-left" :aria-expanded="open" data-test="gem-attention" @click="open = !open">
         <span class="shrink-0 text-warm-500" :class="open ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" />
-        <span class="shrink-0" :class="LABEL">{{ t(unknown ? "gems.setup.begin" : "gems.setup.attention") }}</span>
-        <span class="truncate" :class="HINT">{{ picked || (unknown || !known ? "" : t("gems.setup.attentionNone")) }}</span>
+        <span class="shrink-0" :class="LABEL">{{ t("gems.setup.attention") }}</span>
+        <span class="truncate" :class="HINT">{{ picked || (known ? t("gems.setup.attentionNone") : "") }}</span>
       </button>
-      <span v-if="open && !(unknown && picked)" :class="HINT">{{ t(unknown ? "gems.setup.attentionFirst" : "gems.setup.attentionHint") }}</span>
+      <span v-if="open" :class="HINT">{{ t("gems.setup.attentionHint") }}</span>
       <ul v-if="open" class="kt-v2-card m-0 p-0 list-none overflow-hidden">
         <li v-for="place in places" :key="place.path" class="kt-v2-line border-b">
           <label class="min-h-10 max-md:min-h-12 px-3 py-1.5 flex items-center gap-2.5 cursor-pointer hover:bg-warm-200/60 dark:hover:bg-warm-800/40">
@@ -32,7 +27,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue"
+import { computed, ref } from "vue"
 
 import LoadingLine from "@/design/LoadingLine.vue"
 import PathText from "@/design/PathText.vue"
@@ -43,7 +38,7 @@ import { nameOf } from "@/features/gems/model/diary"
 import { HINT, LABEL } from "@/design/settings/formText"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** What the Gem is for and who it is, and folders to pay special attention to. */
+/** The folders the user cares about most. */
 const props = defineProps({
   projects: { type: Array, required: true },
   // Whether KT has told its projects.
@@ -54,10 +49,7 @@ const draft = defineModel("draft", { type: Object, required: true })
 const { t } = useI18n()
 const { isCompact } = useDensity()
 const picking = ref(false)
-// Where KT knows no project, a folder is where it can begin.
-const unknown = computed(() => props.known && !props.projects.length)
-const open = ref(unknown.value)
-watch(unknown, (none) => none && (open.value = true))
+const open = ref(false)
 const added = ref([...draft.value.looks_after])
 
 const places = computed(() => {

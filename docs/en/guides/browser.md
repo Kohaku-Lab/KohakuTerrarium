@@ -42,6 +42,8 @@ the switch off no creature sees them, except one that has the browser by its own
 config. The tools of a creature then show them folded under **Browser**, with the
 reason and **Open settings**, which leads to the switch.
 
+A [Gems](gems.md) has the browser by a switch of its own, without this one.
+
 The page says which browser there is and gets what is missing:
 
 - **Download Chromium** fetches it into the configuration folder, about 330 MB on

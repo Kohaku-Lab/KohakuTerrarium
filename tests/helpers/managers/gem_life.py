@@ -26,6 +26,8 @@ MONDAY = datetime(2027, 1, 4, tzinfo=timezone.utc).timestamp()
 HOUR, DAY = 3600, 86400
 # Nobody has moved for so many real seconds.
 QUIET_S = 0.03
+# What only a Gem reads in its system prompt.
+IN_ITS_PROMPT = "the personal assistant of your user"
 # What every model call of the test reports.
 CALL_USAGE = {"prompt_tokens": 1000, "completion_tokens": 10, "total_tokens": 1010}
 CREATURE = """\
@@ -91,7 +93,7 @@ class Minds:
 
     def answer(self, messages: list[dict]) -> str:
         system, last = str(messages[0]["content"]), _last_user(messages)
-        if "Your life as a Gems" not in system:
+        if IN_ITS_PROMPT not in system:
             return self._worker(last)
         self.prompts.append(system)
         self.read.append(last)
@@ -138,11 +140,11 @@ class Mind(ScriptedLLM):
 
     async def chat(self, messages, **kwargs):
         hold = self._minds.hold
-        if hold is not None and "Your life as a Gems" in str(messages[0]):
+        if hold is not None and IN_ITS_PROMPT in str(messages[0]):
             self._minds.held = True
             await hold.wait()
             self._minds.held = False
-        if self._minds.others_hold and "Your life as a Gems" not in str(messages[0]):
+        if self._minds.others_hold and IN_ITS_PROMPT not in str(messages[0]):
             await self._minds.others_hold.wait()
         if "take your time" in _last_user(messages):
             await asyncio.Event().wait()

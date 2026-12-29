@@ -119,6 +119,15 @@ def test_the_inventory_is_not_repeated_where_the_prompt_places_it():
     assert prompt.count("what read does") == 1 and INVENTORY not in prompt
 
 
+@pytest.mark.parametrize("own", ["Ask before you buy.", ""])
+def test_the_config_of_a_creature_says_how_a_tool_is_used(own):
+    registry = _registry(_tool("ask", says="Ask before a merge."), "read")
+    registry.get_tool("ask").config.extra["guidance"] = own
+    prompt = aggregate_system_prompt("I help.", registry)
+    assert "merge" not in prompt and (f"## {GUIDANCE}" in prompt) is bool(own)
+    assert own in prompt
+
+
 def test_a_hidden_callable_is_named_nowhere():
     canvas = _tool(
         "canvas",

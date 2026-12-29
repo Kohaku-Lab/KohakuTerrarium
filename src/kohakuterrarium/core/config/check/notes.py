@@ -50,7 +50,7 @@ _BLOCK_KEYS = {
 }
 _ENTRY_KEYS = frozenset({"name", "type", "module", "class", "options"})
 _LIST_KEYS = {
-    "tools": _ENTRY_KEYS | {"doc", "doc_mode"},
+    "tools": _ENTRY_KEYS | {"doc", "doc_mode", "guidance"},
     "plugins": _ENTRY_KEYS | {"class_name", "description"},
     "mcp_servers": frozenset(
         "name transport command args env url headers cwd connect_timeout enabled".split()

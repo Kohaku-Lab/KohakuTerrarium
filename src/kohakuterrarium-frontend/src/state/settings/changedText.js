@@ -71,6 +71,8 @@ export const LABELS = {
   "gems.slots": "gems.setup.times",
   "gems.wakes_on": "gems.setup.happens",
   "gems.own_ideas": "gems.setup.ideas",
+  "gems.browser": "gems.setup.browser",
+  "gems.computer": "gems.setup.computer",
   "gems.compact_at": "gems.setup.length",
   "gems.stickers": "stickers.gems",
   "tray.tray": "settings.desktop.trayTitle",

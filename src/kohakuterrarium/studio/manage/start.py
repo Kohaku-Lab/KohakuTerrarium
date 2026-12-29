@@ -11,7 +11,7 @@ from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.catalog import (
-    OWN_KIND,
+    WORKER_KIND,
     Startable,
     find_folder,
     find_startable,
@@ -124,7 +124,7 @@ async def _new_session(
     call_id: str,
 ) -> tuple[SessionView, list[str]]:
     """The session it starts, and the packages its machine got for that."""
-    wanted = Startable("worker", str(OWN_KIND), False)
+    wanted = Startable("worker", str(WORKER_KIND), False)
     if kind:
         wanted = await asyncio.to_thread(find_startable, kind, reach)
     project, machine, model = (

@@ -48,9 +48,9 @@ export default {
     "setup.after.canvas.title": "See what creatures make",
     "setup.after.canvas.detail":
       "Ask for a page or a document and it opens on the canvas. What a creature makes there is called a pearl; the page Pearls has them all.",
-    "setup.after.gems.title": "Let Gems look after KT",
+    "setup.after.gems.title": "Meet Gems, your assistant",
     "setup.after.gems.detail":
-      "Gems wakes by itself, starts and checks sessions, and tells you what came out.",
+      "It remembers what matters to you, prepares your day, and is there whenever you write.",
     "setup.programs.about":
       "Above, creatures of KT think with the model of your subscription. Here Claude Code, Codex, agy or another agent comes in itself: it works in a team, joins a session or manages KT.",
     "setup.after.agents.title": "Connect Claude Code, Codex, agy …",
@@ -119,8 +119,8 @@ export default {
     "setup.after.canvas.title": "看生物做出來的東西",
     "setup.after.canvas.detail":
       "請它做一個網頁或一份文件，就會在畫布上打開。生物做出來的東西叫珍珠，全都在「珍珠」頁。",
-    "setup.after.gems.title": "請 Gems 照顧 KT",
-    "setup.after.gems.detail": "Gems 會自己醒來，開對話、檢查結果，再告訴你做出了什麼。",
+    "setup.after.gems.title": "認識 Gems，你的助理",
+    "setup.after.gems.detail": "它記得對你重要的事，替你把一天準備好，你找它它都在。",
     "setup.programs.about":
       "上面是讓 KT 的生物用你訂閱的模型。這裡是讓 Claude Code、Codex、agy 或其他 agent 自己進來：在團隊裡工作、進某段對話，或管理整個 KT。",
     "setup.after.agents.title": "連接 Claude Code、Codex、agy…",
@@ -188,8 +188,8 @@ export default {
     "setup.after.canvas.title": "看生物做出来的东西",
     "setup.after.canvas.detail":
       "让它做一个网页或一份文档，就会在画布上打开。生物做出来的东西叫珍珠，全都在“珍珠”页。",
-    "setup.after.gems.title": "请 Gems 照顾 KT",
-    "setup.after.gems.detail": "Gems 会自己醒来，开对话、检查结果，再告诉你做出了什么。",
+    "setup.after.gems.title": "认识 Gems，你的助理",
+    "setup.after.gems.detail": "它记得对你重要的事，替你把一天准备好，你找它它都在。",
     "setup.programs.about":
       "上面是让 KT 的生物用你订阅的模型。这里是让 Claude Code、Codex、agy 或其他 Agent 自己进来：在团队里干活、加入对话，或管理 KT。",
     "setup.after.agents.title": "连接 Claude Code、Codex、agy…",
@@ -258,9 +258,8 @@ export default {
     "setup.after.canvas.title": "クリーチャーが作ったものを見る",
     "setup.after.canvas.detail":
       "ページや文書を頼むと、キャンバスに開きます。クリーチャーが作ったものはパールと呼び、「パール」のページにすべて並びます。",
-    "setup.after.gems.title": "Gems に KT の世話を任せる",
-    "setup.after.gems.detail":
-      "Gems は自分で起き、セッションを始めて結果を確かめ、何ができたかを知らせます。",
+    "setup.after.gems.title": "アシスタントの Gems に会う",
+    "setup.after.gems.detail": "大事なことを覚え、一日の準備をして、声をかければいつでも応えます。",
     "setup.programs.about":
       "上の項目では、KT のクリーチャーがサブスクリプションのモデルを使います。ここでは Claude Code、Codex、agy などのエージェント自身が加わり、チームで働く、セッションに入る、KT を管理する、のどれかをします。",
     "setup.after.agents.title": "Claude Code、Codex、agy などをつなぐ",
@@ -330,9 +329,9 @@ export default {
     "setup.after.canvas.title": "크리처가 만든 것 보기",
     "setup.after.canvas.detail":
       "페이지나 문서를 부탁하면 캔버스에 열립니다. 크리처가 만든 것은 진주라고 하며, ‘진주’ 페이지에 모두 모입니다.",
-    "setup.after.gems.title": "Gems에게 KT 맡기기",
+    "setup.after.gems.title": "비서 Gems를 만나기",
     "setup.after.gems.detail":
-      "Gems는 스스로 깨어나 세션을 시작하고 결과를 확인한 뒤, 무엇이 나왔는지 알려 줍니다.",
+      "중요한 일을 기억하고, 하루를 준비해 주며, 말을 걸면 언제든 답합니다.",
     "setup.programs.about":
       "위 항목은 KT의 크리처가 구독 모델을 쓰는 것입니다. 여기서는 Claude Code, Codex, agy 등의 에이전트가 직접 들어와 팀에서 일하거나, 세션에 참여하거나, KT를 관리합니다.",
     "setup.after.agents.title": "Claude Code, Codex, agy 등 연결",
@@ -403,9 +402,9 @@ export default {
     "setup.after.canvas.title": "Sehen, was Kreaturen machen",
     "setup.after.canvas.detail":
       "Bitte um eine Seite oder ein Dokument, und es öffnet sich auf dem Canvas. Was eine Kreatur dort macht, heißt Perle; die Seite „Perlen“ zeigt alle.",
-    "setup.after.gems.title": "KT einem Gems anvertrauen",
+    "setup.after.gems.title": "Lerne Gems kennen, deinen Assistenten",
     "setup.after.gems.detail":
-      "Ein Gems wacht von selbst auf, startet und prüft Sitzungen und sagt, was herauskam.",
+      "Es merkt sich, was dir wichtig ist, bereitet deinen Tag vor und ist da, wenn du schreibst.",
     "setup.programs.about":
       "Oben denken Kreaturen von KT mit dem Modell deines Abos. Hier kommt Claude Code, Codex, agy oder ein anderer Agent selbst herein: Er arbeitet in einem Team, kommt in eine Sitzung oder verwaltet KT.",
     "setup.after.agents.title": "Claude Code, Codex, agy … verbinden",

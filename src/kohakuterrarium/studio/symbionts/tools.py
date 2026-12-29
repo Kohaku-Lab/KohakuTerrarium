@@ -3,7 +3,7 @@
 import copy
 from typing import Any
 
-from kohakuterrarium.builtins.plugins.gems.specs import TOPICS
+from kohakuterrarium.builtins.plugins.gems.specs import ACTIONS
 from kohakuterrarium.studio.manage.manage import Manage
 
 _WORK = (
@@ -35,7 +35,7 @@ def tools() -> list[dict[str, Any]]:
             del properties["react"], properties["act"]
         elif spec["name"] == "kt_change":
             spec["description"] = _CHANGE
-            properties["args"]["description"] = TOPICS["change"]
+            properties["args"]["description"] = ACTIONS
     return specs
 
 

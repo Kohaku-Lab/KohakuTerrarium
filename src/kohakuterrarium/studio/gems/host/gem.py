@@ -572,6 +572,7 @@ class LivingGem:
                 looked_at=looked_at,
                 unopened=self.folder.results.unopened(),
                 around=(around.runs, around.sessions),
+                others=await self.desk.others_in_hand(),
                 language=await self.desk.language(),
                 rests_until=state.rest_until,
             )

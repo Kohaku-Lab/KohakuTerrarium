@@ -30,27 +30,35 @@ GEMS = "/api/gems"
 START = "start"
 # The names a new one is offered, as the page offers them.
 NAMES = ("Opal", "Jade", "Topaz", "Garnet", "Onyx", "Beryl", "Citrine", "Ruby")
-PURPOSE = "Look after this KT. Find what could be better, and do it."
 RHYTHMS = {
-    "patrol": ("Rounds", "Looks around at fixed times and does what it finds."),
+    "patrol": ("Rounds", "Looks in at fixed times to see what you need."),
     "day": (
         "A day of its own",
-        "Looks around in the morning, picks a thing or two, chooses its own times in "
-        "between, and closes the day in the evening.",
+        "Plans its day in the morning and closes it in the evening. In "
+        "between it comes at times of its own.",
     ),
     "steady": (
         "One thing after another",
-        "While its list has entries, it takes the next one within the hour.",
+        "While your list has entries, it takes care of the next one within the hour.",
     ),
 }
 IDEAS = {
     "branch": "On a branch of its own",
     "in_place": "Directly in the project",
 }
+PLACES = {
+    "windows.background": "Windows programs in the background",
+    "macos.background": "Mac programs in the background",
+    "linux.direct": "Second screen on this Linux",
+    "linux.wsl": "Linux desktop in WSL",
+    "linux.docker": "Linux desktop in Docker",
+    "windows.seat": "Second Windows seat",
+    "android": "Android phone",
+}
 # 0 is as long as the model can hold
 LENGTHS = (200_000, 400_000, 600_000, 0)
 _CLOCK = re.compile(r"(\d{1,2}):?(\d{2})?")
-OTHER = "other"
+OTHER, NONE = "other", "none"
 Values = dict[str, Any]
 
 
@@ -106,7 +114,7 @@ async def new(shell: "KtuiShell") -> str:
     taken = {gem["name"].casefold() for gem in await shell.kt.get(GEMS)}
     values: Values = {
         "name": free_name(taken),
-        "purpose": say(PURPOSE),
+        "purpose": "",
         "model": "",
         "creature": "",
         "look": "",
@@ -118,7 +126,7 @@ async def new(shell: "KtuiShell") -> str:
         first = {
             "label": say("Start"),
             "detail": say(
-                "It wakes at once and looks around. All of this can be changed later."
+                "It says hello right away. You can change all of this later."
             ),
             "value": START,
         }
@@ -201,10 +209,12 @@ def _merged(values: Values, changed: Values) -> Values:
 # -- the questions -------------------------------------------------------
 
 
-def _typed(name: str, question: str) -> Callable[[Desk, Values], Awaitable]:
+def _typed(
+    name: str, question: str, empty: bool = False
+) -> Callable[[Desk, Values], Awaitable]:
     async def ask(desk: Desk, values: Values) -> Values | None:
         said = await desk.text(say(question), values[name])
-        return {name: said} if said else None
+        return {name: said} if said or (empty and said is not None) else None
 
     return ask
 
@@ -322,7 +332,7 @@ async def _folders(desk: Desk, values: Values) -> Values | None:
         for path, name in rows.items()
     ]
     items.append({"label": say("Another folder…"), "value": OTHER})
-    title = say("Pay special attention to")
+    title = say("Folders you care about most")
     picked = await desk.pick(title, items, multi=True, max_visible=10)
     if picked is None:
         return None
@@ -342,6 +352,29 @@ async def _ideas(desk: Desk, values: Values) -> Values | None:
     title = f"{say('Changes it thought of itself')} · {say(_IDEAS)}"
     picked = await desk.pick(title, rows)
     return {"settings": {"own_ideas": str(picked)}} if picked else None
+
+
+async def _computer(desk: Desk, values: Values) -> Values | None:
+    """None of its own, or one of the places that are ready here."""
+    now = values["settings"]["computer"]
+    try:
+        found = (await desk.shell.kt.get("/api/settings/computer"))["known"]
+    except RemoteError as exc:
+        # Only who may change this computer reads what it has.
+        desk.shell.kt.refused(exc, "not saved: {why}")
+        return None
+    ready = [one["id"] for one in found if one["status"] == "ready"]
+    rows = [
+        {"label": _place(one) if one else say("none"), "value": one or NONE}
+        for one in ["", *dict.fromkeys([*ready, *filter(None, [now])])]
+    ]
+    for row in rows:
+        row["current"] = row["value"] == (now or NONE)
+    title = f"{say('A computer of its own')} · {say(_COMPUTER)}"
+    picked = await desk.pick(title, rows)
+    if not picked:
+        return None
+    return {"settings": {"computer": "" if picked == NONE else str(picked)}}
 
 
 async def _length(desk: Desk, values: Values) -> Values | None:
@@ -414,6 +447,10 @@ def _tokens(size: int) -> str:
     return say("Up to {n}K tokens", n=size // 1000)
 
 
+def _place(place: str) -> str:
+    return say(PLACES[place]) if place in PLACES else place
+
+
 def _has_no_quiet(settings: Values) -> bool:
     return settings["quiet_from"] == settings["quiet_to"]
 
@@ -430,16 +467,22 @@ def _on(name: str) -> Callable[[Desk, Values], str]:
 
 
 _IDEAS = "What you ask for, it changes directly."
+_COMPUTER = "you make others ready on the page, in Settings > Computer and browser"
 _LENGTH = "every wake reads it again, so a shorter one costs less"
-_NO_FOLDERS = "nothing in particular; it sees all sessions and projects"
+_NO_FOLDERS = "none chosen; it sees everything all the same"
 
 ITEMS = (
     Item("name", "Name", lambda _, v: v["name"], _typed("name", "Its name")),
     Item(
         "purpose",
-        "What it is for, and who it is",
+        "What would you like it to help with?",
         lambda _, v: v["purpose"],
-        _typed("purpose", "What it is for, who it is and how it speaks"),
+        _typed(
+            "purpose",
+            "What would you like it to help with? For example: remember what I "
+            "promised, look after my projects",
+            empty=True,
+        ),
     ),
     Item("model", "Model", lambda _, v: v["model"] or say("The default model"), _model),
     Item(
@@ -463,7 +506,7 @@ ITEMS = (
     ),
     Item(
         "looks_after",
-        "Pay special attention to",
+        "Folders you care about most",
         lambda _, v: " · ".join(v["looks_after"]) or say(_NO_FOLDERS),
         _folders,
     ),
@@ -472,6 +515,13 @@ ITEMS = (
         "Changes it thought of itself",
         lambda _, v: say(IDEAS[v["settings"]["own_ideas"]]),
         _ideas,
+    ),
+    Item("browser", "A browser of its own", _on("browser"), _switched("browser")),
+    Item(
+        "computer",
+        "A computer of its own",
+        lambda _, v: _place(v["settings"]["computer"]) or say("none"),
+        _computer,
     ),
     Item(
         "creature",

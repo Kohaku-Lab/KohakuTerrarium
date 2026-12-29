@@ -25,7 +25,7 @@ it("sends only what the setup edits, as copies", () => {
     model: "",
     purpose: "p",
     looks_after: ["/a"],
-    settings: { ...emptyDraft((k) => k).settings, slots: ["09:00"], app_notices: false, other: 1 },
+    settings: { ...emptyDraft().settings, slots: ["09:00"], app_notices: false, other: 1 },
   }
   const draft = draftOf(gem)
   expect(draft.settings.app_notices).toBe(false)

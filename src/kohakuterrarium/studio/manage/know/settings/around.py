@@ -215,7 +215,7 @@ ENTRIES = (
     Entry(
         "gems",
         "gems",
-        "Creatures that wake by themselves and look after this KT.",
+        "The assistants of the user, which also look in by themselves.",
         _gems,
         "gems",
         host=False,

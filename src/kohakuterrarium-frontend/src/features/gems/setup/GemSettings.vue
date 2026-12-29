@@ -1,10 +1,12 @@
 <template>
   <div class="max-w-xl flex flex-col gap-7 pb-6" data-test="gem-settings">
     <WhoPart v-model:draft="draft" />
+    <WishPart v-model:draft="draft" />
+    <ScreensPart v-model:draft="draft" />
     <ModelPart v-model:draft="draft" :models="choices.models" :standard="choices.standard" :known="known.standard" />
     <BasePart v-model:draft="draft" :creatures="choices.creatures" />
-    <p class="m-0" :class="HINT" data-test="gem-reach">{{ known.options ? t(reachText(choices.everywhere)) : "&nbsp;" }}</p>
-    <CarePart v-model:draft="draft" :projects="choices.projects" :known="known.projects" />
+    <FoldersPart v-model:draft="draft" :projects="choices.projects" :known="known.projects" />
+    <p class="m-0 -mt-4" :class="HINT" data-test="gem-reach">{{ known.options ? t(reachText(choices.everywhere)) : "&nbsp;" }}</p>
     <LoadingLine v-if="!known.options" />
     <template v-else>
       <IdeasPart v-model:draft="draft" :git="choices.git" />
@@ -30,11 +32,13 @@ import { computed, ref, watch } from "vue"
 
 import { canSend, draftOf, sameDraft } from "@/features/gems/model/draft"
 import LoadingLine from "@/design/LoadingLine.vue"
-import CarePart from "@/features/gems/setup/CarePart.vue"
 import ModelPart from "@/features/gems/setup/ModelPart.vue"
 import RhythmPart from "@/features/gems/setup/RhythmPart.vue"
+import ScreensPart from "@/features/gems/setup/ScreensPart.vue"
 import WhoPart from "@/features/gems/setup/WhoPart.vue"
+import WishPart from "@/features/gems/setup/WishPart.vue"
 import BasePart from "@/features/gems/setup/more/BasePart.vue"
+import FoldersPart from "@/features/gems/setup/more/FoldersPart.vue"
 import HappensPart from "@/features/gems/setup/more/HappensPart.vue"
 import IdeasPart from "@/features/gems/setup/more/IdeasPart.vue"
 import QuietPart from "@/features/gems/setup/more/QuietPart.vue"

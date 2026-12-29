@@ -24,12 +24,16 @@ Of what your tools returned at earlier wakes only the first lines are left above
 changed since you learn from what is there now, held against your notes, the history of the
 project or the full text in search_history."""
 _FIRST = """
-This is your first wake, and your user is probably looking at your page. Look around and
-do a first piece of work if there is one. End your turn with two or three sentences to
-them, {language}: what you found here, by its name, and what comes next.
-Where there is no project and no session yet, say nothing of what is missing and nothing
-of KT's own records: say what you will do once there is something, and ask for one thing,
-the folder of a project to begin with. They can write it into your list on that page."""
+This is the first time you are awake, and your user is probably looking at your page. Say
+hello, {language}, in two or three sentences: who you are, and that you are there for them
+from now on. When they have told you what they want you for, say how you begin with it.
+Ask how they like to be called and what is on their mind these days. When something above
+shows what they are busy with, mention it by its name, like somebody who noticed and would
+like to help."""
+_FREE_TIME = """
+Nothing has come in, so the time is yours. Look around the place, and think of your user:
+what will they meet today and this week, what would they be glad to find ready or done?
+See to it. When there is nothing, rest."""
 _END = """
 Your diary reaches nobody by itself. When you found what costs your user money, data or
 work if they learn of it late, tell them now, once: with a card, or with kt_send.
@@ -98,6 +102,7 @@ def wake_text(
     looked_at: float | None = None,
     unopened: Sequence[str] = (),
     around: tuple[str, str] = ("", ""),
+    others: Sequence[str] = (),
     language: str = "en",
     rests_until: float | None = None,
 ) -> str:
@@ -108,7 +113,8 @@ def wake_text(
     ``unopened`` are the results nobody opened yet, newest first. ``shortened``:
     of what its tools returned earlier only the first lines are left. ``around`` is
     what runs, and which sessions have something new since ``looked_at``; ``changed``
-    tells the same of the projects, line by line. ``language`` is the one in which
+    tells the same of the projects, line by line. ``others`` has a line for each other
+    manager with something in hand. ``language`` is the one in which
     KT speaks to the user. ``rests_until`` is the end of a rest that goes on after this
     wake: the user called it into a room.
     """
@@ -143,6 +149,8 @@ def wake_text(
         lines += ["\nWhat runs now:", runs]
     if new:
         lines += ["\nSessions with something new since you last looked:", new]
+    if others:
+        lines += ["\nWhat the others here have in hand:", *others]
     if unopened:
         lines.append(
             "\nYour user has these results and, as far as KT knows, has not opened them "
@@ -158,11 +166,7 @@ def wake_text(
     elif FIRST in reasons:
         lines.append(_FIRST.format(language=spoken))
     elif not news and _FREE.issuperset(reasons):
-        lines.append(
-            "\nNothing has come in, so this time is your own. Look closely at one part of "
-            "a project you have not been through yet; your memory says which you have. "
-            "When there is none left and nothing changed, there is nothing to do."
-        )
+        lines.append(_FREE_TIME)
     else:
         lines.append(
             "\nNow do what is useful, as your instructions say. That can be nothing."

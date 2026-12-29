@@ -152,7 +152,6 @@ class TestGemsIntegration:
         spent = first["tokens"]["in"] + first["tokens"]["out"]
         assert first["cost"]["unpriced_tokens"] == spent > 0
         assert "keep the project tidy" in minds.prompts[0]
-        assert "gem/ruby" in minds.prompts[0]
         # What every Gems can do, also one made of a creature of the user.
         assert "`matter-with-an-authority`" in minds.prompts[0]
         assert str(life.ruby.folder.path / "changes") in minds.prompts[0]

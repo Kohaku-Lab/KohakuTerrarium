@@ -13,6 +13,7 @@ from kohakuterrarium.looks.made import MadeLooks, looks_folder
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.stickers import shelf, without_marks
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.gems.host.screens import has_browser, has_computer
 from kohakuterrarium.studio.gems.places.asked import answered
 from kohakuterrarium.studio.gems.places.rooms import OwnRooms
 from kohakuterrarium.studio.gems.record.folder import GemFolder
@@ -31,6 +32,7 @@ from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.afar.rows import model_of
 from kohakuterrarium.studio.manage.caller import Caller, Outcome, Post
 from kohakuterrarium.studio.manage.clock import clock_of
+from kohakuterrarium.studio.manage.in_hand import in_hand
 from kohakuterrarium.studio.manage.manage import Manage
 from kohakuterrarium.studio.manage.point.seen import looked_at
 from kohakuterrarium.studio.manage.record.entries import (
@@ -41,6 +43,7 @@ from kohakuterrarium.studio.manage.record.entries import (
 from kohakuterrarium.studio.manage.record.work import WorkItem
 from kohakuterrarium.studio.manage.views import SessionView
 from kohakuterrarium.studio.manage.watch.watcher import Watcher
+from kohakuterrarium.utils.platform.own_folders import own_folders
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -106,6 +109,8 @@ class Desk:
         self.talked_at = 0.0
         # What it did that is not in the diary yet.
         self.did: list[dict[str, Any]] = []
+        # The folders in which its user keeps their things.
+        self._keeps: list[str] = []
         # The turns it did that in.
         self.turns: set[int] = set()
         # When the first of them began that has no number; no user began that one.
@@ -119,11 +124,12 @@ class Desk:
         return agent is not None and agent is self.agent
 
     def prompt(self) -> str:
-        everywhere = as_engine(self._service).limits is None
         return prompt(
             self._gem,
             self._changes(),
-            everywhere=everywhere,
+            keeps=self._keeps,
+            browser=has_browser(self.agent),
+            computer=has_computer(self.agent),
             stickers=self._gem.settings.stickers and bool(shelf()),
             others=self._others(),
             acts=self.acts(),
@@ -157,6 +163,19 @@ class Desk:
 
     def ways(self) -> str:
         return self.places.page()
+
+    async def look_at_folders(self) -> None:
+        """Know where the user keeps their things: an account in its own folder."""
+        own = self._manage.reach.folder
+        self._keeps = [own] if own else await asyncio.to_thread(own_folders)
+
+    async def others_in_hand(self) -> list[str]:
+        """What each other Gems and Symbiont of this KT is at, one line each."""
+        try:
+            return await in_hand(self._service, self._gem.name)
+        except Exception as exc:  # noqa: BLE001 - it can still ask them
+            logger.warning("What the others have in hand is not known", error=str(exc))
+            return []
 
     def _changes(self) -> str:
         """Where it works on ideas of its own: its folder, or a part of the account's."""

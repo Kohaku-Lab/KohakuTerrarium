@@ -108,6 +108,9 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "kohakuterrarium.studio.gems.ops": (
         (
             "gems.add_link",
+            "gems.call",
+            "gems.callable",
+            "gems.calls",
             "gems.change",
             "gems.change_place",
             "gems.chat",
@@ -118,11 +121,12 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "gems.diary",
             "gems.happened",
             "gems.list",
+            "gems.month",
+            "gems.named",
             "gems.open",
             "gems.options",
             "gems.remove",
             "gems.remove_link",
-            "gems.month",
             "gems.remove_look",
             "gems.remove_place",
             "gems.remove_work",
@@ -202,9 +206,13 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     ),
     "kohakuterrarium.studio.symbionts.ops": (
         (
+            "symbionts.call",
+            "symbionts.callable",
+            "symbionts.calls",
             "symbionts.dismiss",
             "symbionts.forget",
             "symbionts.list",
+            "symbionts.named",
             "symbionts.request",
             "symbionts.seat",
             "symbionts.shown_file",

@@ -237,7 +237,9 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
         # The creature beside it is spoken to in the page, and not in the talk with Ruby.
         part("gem-panel-teams").get_by_text("Mina").click()
         team = part("gem-team")
-        team.locator("[data-test=graph-node-chat] textarea").last.fill("Pack the orders")
+        team.locator("[data-test=graph-node-chat] textarea").last.fill(
+            "Pack the orders"
+        )
         page.keyboard.press("Enter")
         team.get_by_text("Both are packed.", exact=True).wait_for()
         page.keyboard.press("Escape")
