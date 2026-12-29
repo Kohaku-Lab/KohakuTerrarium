@@ -247,6 +247,18 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
         said.wait_for()
         assert page.get_by_text("Both are packed.", exact=True).count() == 0
 
+        # A line of the book that comes meanwhile is read and corrected here.
+        book = "/api/gems/book"
+        server.post(f"{book}/lines", {"title": "Mum", "text": "Likes roses"})
+        part("gem-book").get_by_text("Likes roses").hover()
+        part("book-edit").click()
+        page.keyboard.press("Control+a")
+        page.keyboard.type("Likes lilies")
+        page.keyboard.press("Enter")
+        part("gem-book").get_by_text("Likes lilies").wait_for()
+        [mum] = server.get(book)["pages"]
+        assert [line["text"] for line in mum["lines"]] == ["Likes lilies"]
+
         part("gem-menu").click()
         part("gem-diary-only").click()
         part("gem-diary").get_by_text("I looked at the trains.").wait_for()

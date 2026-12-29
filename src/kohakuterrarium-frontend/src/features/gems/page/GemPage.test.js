@@ -208,8 +208,9 @@ it("keeps what the user changes in the book, and overwrites nobody unseen", asyn
     if (was !== lines[0].text) throw { response: { status: 409, data: { detail: lines[0] } } }
     return (lines = [{ ...lines[0], text, by: null }])[0]
   })
-  book.remove = vi.fn(async () => void (lines = []))
-  book.restore = vi.fn(async () => void (lines = [line]))
+  book.add = vi.fn(async ({ text }) => (lines = [{ ...line, id: "l3", text }])[0])
+  book.remove = vi.fn(async (id) => void (lines = lines.filter((one) => one.id !== id)))
+  book.restore = vi.fn(async () => void (lines = [line, second]))
   gems.get.mockResolvedValue({ ...gemRow(), session_id: "graph_1", creature_id: "c1" })
   const session = { runtime_id: "graph_1", saved_name: "gem_1", is_live: true, creatures: [] }
   useConversationsStore().rows = [session]
@@ -233,13 +234,17 @@ it("keeps what the user changes in the book, and overwrites nobody unseen", asyn
     await open()
     expect(part("book-from").text()).toBe(says)
   }
-  lines = [line]
+  const second = { ...line, id: "l2", text: "Reads the news." }
+  lines = [line, second]
   wrapper.unmount()
   await open()
 
   await part("book-edit").trigger("click")
   await wrapper.find("[data-test=gem-book] textarea").setValue("Likes coffee.")
-  lines = [{ ...line, text: "Likes green tea." }]
+  // Another writes meanwhile, and the page reads it before the user saves.
+  lines = [{ ...line, text: "Likes green tea." }, second]
+  await part("book-remove").trigger("click")
+  await flushPromises()
   await part("book-save").trigger("click")
   await flushPromises()
   expect(part("book-newer").text()).toContain("Likes green tea.")
@@ -255,6 +260,18 @@ it("keeps what the user changes in the book, and overwrites nobody unseen", asyn
   await part("book-undo").trigger("click")
   await flushPromises()
   expect(shown()).toContain("Likes tea.")
+
+  // What the user writes stays when somebody takes the line out.
+  await part("book-edit").trigger("click")
+  await wrapper.find("[data-test=gem-book] textarea").setValue("Likes cocoa.")
+  lines = [second]
+  await part("book-remove").trigger("click")
+  await flushPromises()
+  expect(part("book-gone").exists()).toBe(true)
+  await part("book-save").trigger("click")
+  await flushPromises()
+  expect(lines.map((one) => one.text)).toEqual(["Likes cocoa."])
+  expect(shown()).toContain("Likes cocoa.")
 })
 
 it("shows no book where the server has none", async () => {
