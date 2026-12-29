@@ -41,11 +41,13 @@ def _secrets(said):
 _TESTS = (
     "${{ startsWith(matrix.os, 'macos') && inputs.mac"
     " || startsWith(matrix.os, 'windows') && inputs.windows"
+    " || matrix.os == 'ubuntu-22.04-arm' && inputs.arm"
     " || matrix.os == 'ubuntu-latest' && inputs.linux || matrix.os }}"
 )
 _LINUX = {
     _TESTS,
     "${{ inputs.linux || 'ubuntu-latest' }}",
+    "${{ matrix.page && inputs.linux || 'ubuntu-latest' }}",
     "${{ matrix.os == 'ubuntu-latest' && inputs.linux || matrix.os }}",
 }
 _WAYS = {
@@ -100,7 +102,9 @@ def test_what_the_tests_write_there_does_not_name_the_computer(workflow, job):
         ]
 
 
-@pytest.mark.parametrize("workflow, job", [*_macs("windows"), *_macs("linux")])
+@pytest.mark.parametrize(
+    "workflow, job", [*_macs("windows"), *_macs("linux"), *_macs("arm")]
+)
 def test_our_own_windows_and_linux_get_no_secret_and_leave_no_cache(workflow, job):
     assert job["runs-on"] in _LINUX and not _secrets(job)
     _check_what_all_of_them_keep(workflow, job)
@@ -175,7 +179,9 @@ def test_our_own_arm_machine_gets_main_and_releases_by_hand_alone():
     )
 
 
-@pytest.mark.parametrize("label", ["mac", "mac_sign", "machine", "windows", "linux"])
+@pytest.mark.parametrize(
+    "label", ["mac", "mac_sign", "machine", "windows", "linux", "arm"]
+)
 @pytest.mark.parametrize(
     "path", sorted((ROOT / ".github/workflows").glob("*.yml")), ids=lambda p: p.stem
 )

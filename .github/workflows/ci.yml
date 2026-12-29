@@ -26,6 +26,10 @@ on:
         description: "Label of a Linux of our own, for the jobs of ubuntu-latest. Empty: GitHub's"
         type: string
         default: ""
+      arm:
+        description: "Label of an ARM machine of our own, for the tests on ubuntu-22.04-arm. Empty: GitHub's"
+        type: string
+        default: ""
       without_macos:
         description: "Leave the macOS jobs out: another run has them"
         type: boolean
@@ -160,6 +164,7 @@ jobs:
     runs-on: >-
       ${{ startsWith(matrix.os, 'macos') && inputs.mac
       || startsWith(matrix.os, 'windows') && inputs.windows
+      || matrix.os == 'ubuntu-22.04-arm' && inputs.arm
       || matrix.os == 'ubuntu-latest' && inputs.linux || matrix.os }}
     # Twice what the slowest one takes. A test that stands still ends before that
     # and says where (tests/helpers/system/standstill.py).
@@ -318,7 +323,8 @@ jobs:
     # Whole sessions of a user: a real page, the ``kt`` command, real server and
     # worker processes.
     name: test-e2e (${{ matrix.machines }}, ${{ matrix.part }})
-    runs-on: ${{ inputs.linux || 'ubuntu-latest' }}
+    # The journeys of several machines need the systemd of a user.
+    runs-on: ${{ matrix.page && inputs.linux || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false

@@ -6,7 +6,7 @@ What CI runs, and how to run it on a fork, is in [`CONTRIBUTING.md`](../../CONTR
 
 Some jobs can run on a computer of ours instead of GitHub's: the macOS jobs (inputs `mac` and
 `mac_sign`), in `ci.yml` also the tests on Windows (`windows`) and the jobs of `ubuntu-latest`
-(`linux`), and Linux on ARM (`linux-arm.yml`, input `machine`). This repository is public, so
+(`linux`), and the tests on Linux on ARM (`arm`; alone: `linux-arm.yml`, input `machine`). This repository is public, so
 anybody can send a pull request, and nothing of it may ever run there.
 
 **How a run gets there.** Somebody with write access starts a workflow by hand and gives it a
@@ -18,7 +18,8 @@ before, and they are gone after their job. Without a label every job runs at Git
 several labels one run has everything. `auto-patch-release.yml` counts neither half as a CI.
 
 **What stays at GitHub**, whatever the labels say: `plan`, the desktop app on Windows and Linux,
-Linux on ARM, and every release.
+the journeys of several machines, which need the systemd of a user, the package and the page on
+ARM, and every release.
 
 **What keeps strangers out**, from the outside to the inside:
 
