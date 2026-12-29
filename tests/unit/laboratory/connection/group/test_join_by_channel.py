@@ -254,10 +254,10 @@ async def test_two_sessions_of_one_machine_hear_the_same_channel_of_another():
         await service.disconnect(tom.creature_id, lea.creature_id, channel="plan")
         rest = whole - {lea.graph_id}
         assert record_of(service).team_of(service, tom.graph_id) == rest
-        await service.send_channel_message(tom.graph_id, "plan", "to one")
-        await service.send_channel_message(out.graph_id, "plan", "to one again")
-        await wait_until(lambda: "to one again" in read_by(out))
-        assert "to one" not in read_by(lea)
+        await service.send_channel_message(tom.graph_id, "plan", "lea has left")
+        await service.send_channel_message(out.graph_id, "plan", "lea has left, again")
+        await wait_until(lambda: "lea has left, again" in read_by(out))
+        assert "lea has left" not in read_by(lea)
 
         await service.disconnect(tim.creature_id, out.creature_id, channel="plan")
         assert not cluster_groups(service)
