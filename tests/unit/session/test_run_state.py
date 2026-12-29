@@ -196,6 +196,39 @@ def test_starting_again_clears_a_stopped_record_and_nothing_else(store):
         rs.thaw(store)
 
 
+@pytest.mark.parametrize(
+    ("tell", "known"),
+    [
+        (lambda run: run.stopped(), {"state": rs.STOPPED}),
+        (lambda run: run.started(), {"state": rs.IDLE, "paused": False}),
+        (lambda run: run.turn_ended(), {"state": rs.IDLE}),
+        (lambda run: run.paused(False), {"paused": False}),
+    ],
+    ids=["stopped", "started", "turn ended", "no longer paused"],
+)
+def test_what_was_told_before_a_session_closes_counts_and_nothing_after(
+    store, tell, known
+):
+    """Fault: what a user did right before a session closed, or the end of a turn, still
+    waited for its turn to be written and was dropped, so the creature came back as it
+    was before that."""
+    stops = known.get("state") == rs.STOPPED
+    rs.write_run(store, "alice", rs.STARTED if stops else rs.STOPPED)
+    rs.set_paused(store, "alice", True)
+    waiting = []
+    run = rs.RunTracker(
+        store, "alice", lambda write, *args, **told: waiting.append((write, args, told))
+    )
+    tell(run)
+    rs.freeze(store)
+    run.turn_started(9)
+    for write, args, told in waiting:
+        write(*args, **told)
+    record = rs.read_run(store, "alice")
+    assert {name: record[name] for name in known} == known
+    assert record["turn_id"] != 9
+
+
 async def test_session_output_brackets_turns_and_stops(store):
     out = SessionOutput("alice", store, _Agent(turn=3))
     await out.on_processing_start()

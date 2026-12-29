@@ -228,11 +228,11 @@ def ddgs_backends(monkeypatch):
         (SandboxPlugin(), None),
         (SandboxPlugin(network_allowlist=["duckduckgo.com"]), {"duckduckgo"}),
         (
-            SandboxPlugin(network_allowlist=["duckduckgo.com", "search.brave.com"]),
-            {"duckduckgo", "brave"},
+            SandboxPlugin(network_allowlist=["duckduckgo.com", "www.mojeek.com"]),
+            {"duckduckgo", "mojeek"},
         ),
     ],
-    ids=["no sandbox", "no allowlist", "duckduckgo", "duckduckgo and brave"],
+    ids=["no sandbox", "no allowlist", "duckduckgo", "duckduckgo and another"],
 )
 async def test_the_search_package_asks_only_allowed_engines(
     ddgs_backends, tmp_path, sandbox, engines
@@ -240,7 +240,10 @@ async def test_the_search_package_asks_only_allowed_engines(
     pytest.importorskip("ddgs")
     await _call(WebSearchTool(), {"query": "q"}, tmp_path, sandbox)
     [chosen] = ddgs_backends
-    assert (chosen and set(chosen.split(","))) == engines
+    # A release of the package may offer other engines than the one before.
+    assert (chosen and set(chosen.split(","))) == (
+        engines and engines & ddgs_package.ENGINES.keys()
+    )
 
 
 async def test_a_redirect_of_the_search_page_is_judged(web, tmp_path):

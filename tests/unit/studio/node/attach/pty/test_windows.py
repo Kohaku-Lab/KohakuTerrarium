@@ -121,8 +121,8 @@ async def test_the_host_of_a_shell_is_never_this_process_or_its_console(tmp_path
 
 
 WAITS = """import os, time
-print(f"kt-{os.getpid()}-end", flush=True)
 try:
+    print(f"kt-{os.getpid()}-end", flush=True)
     time.sleep(60)
 except KeyboardInterrupt:
     print("interrupted", flush=True)

@@ -151,6 +151,27 @@ def write_run(
     """
     if is_frozen(store):
         return None
+    return _write_run(
+        store,
+        agent,
+        state,
+        turn_id=turn_id,
+        failed=failed,
+        service_failed=service_failed,
+        now=now,
+    )
+
+
+def _write_run(
+    store: Any,
+    agent: str,
+    state: str,
+    *,
+    turn_id: Any = None,
+    failed: bool | None = None,
+    service_failed: bool = False,
+    now: float | None = None,
+) -> dict:
     now = time.time() if now is None else now
     prev = read_run(store, agent) or {}
     turn_started = state == STARTED
@@ -241,8 +262,13 @@ def leave_standing(store: Any, agent: str) -> None:
 
 def set_paused(store: Any, agent: str, paused: bool) -> None:
     """Note that ``agent`` takes no turns, or takes them again."""
+    if not is_frozen(store):
+        _set_paused(store, agent, paused)
+
+
+def _set_paused(store: Any, agent: str, paused: bool) -> None:
     record = read_run(store, agent) or {}
-    if is_frozen(store) or bool(record.get("paused")) == paused:
+    if bool(record.get("paused")) == paused:
         return
     store.state[f"{RUN_PREFIX}{agent}"] = {**record, "paused": paused}
 
@@ -252,8 +278,11 @@ def set_first_task(store: Any, agent: str, known: dict[str, Any]) -> None:
     spawned it an answer to its first task, whether that one was told that it got stuck,
     and whether it heard it on a channel; and with which turn it waits for others.
     """
-    if is_frozen(store):
-        return
+    if not is_frozen(store):
+        _set_first_task(store, agent, known)
+
+
+def _set_first_task(store: Any, agent: str, known: dict[str, Any]) -> None:
     record = read_run(store, agent) or {"state": IDLE}
     told = {name: known[name] for name in (*FIRST_TASK, WAITS_WITH)}
     store.state[f"{RUN_PREFIX}{agent}"] = {**record, **told}
@@ -381,10 +410,14 @@ def mark_shutdown(store: Any) -> None:
 
 def clear_stopped(store: Any, agent: str) -> dict | None:
     """Turn ``agent``'s ``stopped`` record back to ``idle``; a start ends a pause too."""
-    set_paused(store, agent, False)
+    return None if is_frozen(store) else _clear_stopped(store, agent)
+
+
+def _clear_stopped(store: Any, agent: str) -> dict | None:
+    _set_paused(store, agent, False)
     if (read_run(store, agent) or {}).get("state") != STOPPED:
         return None
-    return write_run(store, agent, IDLE)
+    return _write_run(store, agent, IDLE)
 
 
 def _at_once(store: Any, write: Callable[..., Any], *args: Any) -> Any:
@@ -399,7 +432,8 @@ class RunTracker:
     ``turn_started`` / ``turn_ended`` bracket a turn, ``touch`` is called on
     every recorded event and writes an ``active`` beat at most every
     :data:`BEAT_INTERVAL` seconds while a turn is open, ``stopped`` marks a
-    stopped creature. ``submit`` runs the write (the store's affinity thread).
+    stopped creature. ``submit`` runs the write (the store's affinity thread). What was
+    told before :func:`freeze` is written also when its turn there comes later.
     """
 
     def __init__(self, store: Any, agent: str, submit) -> None:
@@ -416,8 +450,12 @@ class RunTracker:
         self._store = store
         self._agent = agent
 
+    def _tell(self, write: Callable[..., Any], *args: Any, **kwargs: Any) -> None:
+        if not is_frozen(self._store):
+            self._submit(write, *args, **kwargs)
+
     def _write(self, state: str, **kwargs: Any) -> None:
-        self._submit(write_run, self._store, self._agent, state, **kwargs)
+        self._tell(_write_run, self._store, self._agent, state, **kwargs)
 
     def turn_started(self, turn_id: Any = None) -> None:
         self._in_turn = True
@@ -446,14 +484,14 @@ class RunTracker:
 
     def stopped(self) -> None:
         self._in_turn = False
-        self._submit(_at_once, self._store, write_run, self._agent, STOPPED)
+        self._tell(_at_once, self._store, _write_run, self._agent, STOPPED)
 
     def paused(self, paused: bool) -> None:
-        self._submit(_at_once, self._store, set_paused, self._agent, paused)
+        self._tell(_at_once, self._store, _set_paused, self._agent, paused)
 
     def first_task(self, known: dict[str, Any]) -> None:
-        self._submit(set_first_task, self._store, self._agent, known)
+        self._tell(_set_first_task, self._store, self._agent, known)
 
     def started(self) -> None:
         """The creature runs again: it no longer counts as stopped."""
-        self._submit(_at_once, self._store, clear_stopped, self._agent)
+        self._tell(_at_once, self._store, _clear_stopped, self._agent)
