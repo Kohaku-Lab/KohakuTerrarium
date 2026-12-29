@@ -8,6 +8,7 @@ from typing import Any
 from kohakuterrarium.core.memory.kept.form import hashed_file
 from kohakuterrarium.core.memory.model import KEPT, NoteChange
 from kohakuterrarium.utils.file.atomic import write_atomic
+from kohakuterrarium.utils.file.look import state_of
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.secrets import find_secret
 
@@ -38,7 +39,7 @@ class EarlierTexts:
     def __init__(self, folder: Path) -> None:
         self._path = folder / FOLDER_NAME
         # Path -> (time, size, name, past) as last read.
-        self._read: dict[Path, tuple[int, int, str, Past]] = {}
+        self._read: dict[Path, tuple[tuple, str, Past]] = {}
 
     def add(self, note: NoteChange, change: NoteChange) -> None:
         """Keep what ``note`` said before ``change`` took its place."""
@@ -70,18 +71,18 @@ class EarlierTexts:
 
     def all(self) -> dict[str, Past]:
         """The former texts by the name of the note."""
-        found: dict[Path, tuple[int, int, str, Past]] = {}
+        found: dict[Path, tuple[tuple, str, Past]] = {}
         for path in self._path.glob(f"*{SUFFIX}"):
             try:
                 stat = path.stat()
                 known = self._read.get(path)
-                if known is None or known[:2] != (stat.st_mtime_ns, stat.st_size):
-                    known = (stat.st_mtime_ns, stat.st_size, *_parsed(path))
+                if known is None or known[0] != state_of(stat):
+                    known = (state_of(stat), *_parsed(path))
                 found[path] = known
             except (OSError, ValueError, KeyError, TypeError) as e:
                 logger.debug("Earlier texts not read", path=str(path), error=str(e))
         self._read = found
-        return {name: past for _, _, name, past in found.values()}
+        return {name: past for _, name, past in found.values()}
 
 
 def _parsed(path: Path) -> tuple[str, Past]:

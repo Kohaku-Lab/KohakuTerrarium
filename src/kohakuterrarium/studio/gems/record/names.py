@@ -5,7 +5,7 @@ from pathlib import Path
 from kohakuterrarium.studio.gems.record.folder import load_gem
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.saved import GEM_FILE, gems_folder, saved_gems
-from kohakuterrarium.utils.file.look import stat_of
+from kohakuterrarium.utils.file.look import stat_of, state_of
 
 # Each file of a Gems as it was when it was last read.
 _read: dict[Path, tuple[tuple, Gem | None]] = {}
@@ -13,7 +13,7 @@ _read: dict[Path, tuple[tuple, Gem | None]] = {}
 
 def _known(folder: Path) -> Gem | None:
     found = stat_of(folder / GEM_FILE)
-    state = (found.st_mtime_ns, found.st_size) if found else ()
+    state = state_of(found) if found else ()
     if folder not in _read or _read[folder][0] != state:
         _read[folder] = state, load_gem(folder)
     return _read[folder][1]

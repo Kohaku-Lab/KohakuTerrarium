@@ -30,6 +30,7 @@ from kohakuterrarium.llm.profiles.secret_store import (
 )
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
+from kohakuterrarium.utils.file.look import state_of
 from kohakuterrarium.utils.logging import get_logger
 
 _first_usable = deferred("kohakuterrarium.llm.keys.choosing:first_usable")
@@ -46,12 +47,12 @@ def keys_stamp() -> tuple:
     return tuple(_file_stamp(p) for p in paths)
 
 
-def _file_stamp(path: Path) -> tuple[int, int] | None:
+def _file_stamp(path: Path) -> tuple[int, int, int] | None:
     try:
         found = path.stat()
     except OSError:
         return None
-    return found.st_mtime_ns, found.st_size
+    return state_of(found)
 
 
 # Sent and stored for a server that asks for no key, because every client sends one.
