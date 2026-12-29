@@ -99,6 +99,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "아직 들어올 수 있습니다. 날짜는 마지막으로 사용한 날입니다. 더 이상 갖고 있지 않은 기기는 제거하세요.",
         "Sie kommen weiterhin herein. Das Datum ist die letzte Nutzung; entferne Geräte, die du nicht mehr hast.",
     ),
+    "KohakuTerrarium answers at {name} without a login": (
+        "在 {name} 這個網址，不用登入就能使用 KohakuTerrarium",
+        "在 {name} 这个网址，不用登录就能使用 KohakuTerrarium",
+        "KohakuTerrarium は {name} でログインなしに応答します",
+        "KohakuTerrarium이 {name}에서 로그인 없이 응답합니다",
+        "KohakuTerrarium antwortet unter {name} ohne Anmeldung",
+    ),
+    "You let this address in. Whoever your own proxy lets through there can run commands on this computer.": (
+        "你放行了這個網址。你的 proxy 讓誰從這裡進來，誰就能在這台電腦上執行指令。",
+        "你放行了这个网址。你的反向代理让谁从这里进来，谁就能在这台电脑上执行命令。",
+        "このアドレスを通すことにしました。自分のプロキシがそこで通した人は、このコンピューターでコマンドを実行できます。",
+        "이 주소를 허용했습니다. 내 프록시가 그곳에서 들여보낸 사람은 이 컴퓨터에서 명령을 실행할 수 있습니다.",
+        "Du hast diese Adresse zugelassen. Wen dein eigener Proxy dort durchlässt, kann auf diesem Computer Befehle ausführen.",
+    ),
     "Requests from the internet and from websites are answered without a login": (
         "來自網際網路和其他網站的請求不用登入就會得到回應",
         "来自互联网和其他网站的请求不用登录就会得到响应",

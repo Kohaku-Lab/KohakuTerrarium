@@ -44,6 +44,11 @@ TEXTS: dict[str, tuple[str, str]] = {
         "“I protect it myself” is chosen. Whoever your tunnel or proxy lets through, and "
         "a website open in a browser on this computer, can run commands here.",
     ),
+    "reach.let_in": (
+        "KohakuTerrarium answers at {name} without a login",
+        "You let this address in. Whoever your own proxy lets through there can run "
+        "commands on this computer.",
+    ),
     "reach.token_local": (
         "This computer is not asked for the server token",
         "Requests from this computer are answered without it, also those from a website open in a browser here. Other computers need the token.",

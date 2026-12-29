@@ -58,7 +58,10 @@ export const remoteAccessAPI = {
   /** Show a code for a page of another website; `page` is its address, or empty. */
   newPageCode: (page, here) => send("post", "/pages/code", { page, here }),
   answer: (id, allow) => send("post", `/requests/${encodeURIComponent(id)}`, { allow }),
-  /** Whether requests from the internet get in while KT has no login. */
-  setPublic: (allow) => send("post", "/public", { allow }),
+  /**
+   * Whether requests from the internet get in while KT has no login; for the desktop app
+   * whether those that ask for `name` do.
+   */
+  setPublic: (allow, name) => send("post", "/public", { allow, name }),
   removeDevice: (id) => send("delete", `/devices/${encodeURIComponent(id)}`),
 }

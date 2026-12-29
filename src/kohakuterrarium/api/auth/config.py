@@ -72,6 +72,10 @@ class AuthConfig:
     """Refuse requests from the internet while neither a host token nor required
     accounts protect the server, e.g. through a tunnel somebody opened to its port."""
 
+    app_names: tuple[str, ...] = ()
+    """The names under which the desktop app answers through a proxy of the user,
+    without a login. ``kt serve`` does not look at them."""
+
     session_expire_hours: int = 24 * 90
     """How long an unused L4 login lasts; every use starts it again."""
 
@@ -204,8 +208,16 @@ def load_auth_config() -> AuthConfig:
         for field, switch in _SWITCHES.items()
     }
     contact = str(toml_section.get("contact") or "").strip()
+    names = toml_section.get("app_names")
+    app_names = (
+        tuple(str(one).lower() for one in names) if isinstance(names, list) else ()
+    )
     return AuthConfig(
-        host_token=host_token, admin_token=admin_token, contact=contact, **chosen
+        host_token=host_token,
+        admin_token=admin_token,
+        contact=contact,
+        app_names=app_names,
+        **chosen,
     )
 
 

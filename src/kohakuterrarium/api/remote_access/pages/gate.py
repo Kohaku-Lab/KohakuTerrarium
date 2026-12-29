@@ -1,8 +1,9 @@
 """The check of pages: a website somewhere else gets in only after it was paired.
 
 It sits just inside CORS, so a refused page can read why. Without a pairing such a page
-reaches the two pairing steps, ``/healthz`` and what ``kt-link`` calls, nothing else. Every other caller passes,
-but for one whose browser says that a link or picture of a website names a network folder.
+reaches the two pairing steps, ``/healthz`` and what ``kt-link`` calls, nothing else. Every
+other caller passes, but for one whose browser says that a link or picture of a website names
+a network folder.
 """
 
 from starlette.datastructures import Headers

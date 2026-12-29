@@ -7,7 +7,7 @@ servers is `mcp/`.
 | Module | What it holds |
 |--------|---------------|
 | `service.py`, `management.py` | start, stop and state of the server process |
-| `endpoint.py`, `origins.py` | the address it answers at, and which tools it offers |
+| `endpoint.py` | the address it answers at, and which tools it offers |
 | `registry.py`, `workspaces.py` | the folders it may work in, each with a runtime of its own |
 | `config.py`, `setup.py`, `hosting/records.py` | the settings, a change of them reviewed before it holds, the files |
 | `runtime.py` | the tools, run through KT's own dispatch |

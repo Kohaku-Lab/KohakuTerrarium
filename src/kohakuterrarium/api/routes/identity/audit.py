@@ -56,13 +56,18 @@ class ForgetBody(NodeBody):
     tool: str
 
 
-def login_findings(config: AuthConfig, bound_host: str) -> list[Finding]:
+def login_findings(
+    config: AuthConfig, bound_host: str, is_app: bool = False
+) -> list[Finding]:
     """What a server bound to ``bound_host`` leaves open to other people."""
     found = []
     if not is_loopback(bound_host) and not config.guards_every_request:
         values = {"address": bound_host or "0.0.0.0"}
         found.append(Finding("reach.no_login", OTHERS, values, fix="login"))
-    if not config.refuse_public_without_login and not config.guards_every_request:
+    if is_app and not config.guards_every_request:
+        for name in config.app_names:
+            found.append(Finding("reach.let_in", CHOSEN, {"name": name}, fix="remote"))
+    elif not config.refuse_public_without_login and not config.guards_every_request:
         found.append(Finding("reach.public_allowed", CHOSEN, fix="remote"))
     asks_accounts = config.multi_user == "required"
     if config.host_token_enabled and config.loopback_bypass and not asks_accounts:
@@ -180,7 +185,7 @@ async def audit_of(
     bound = getattr(state, "bound_host", "127.0.0.1")
     remote: RemoteAccess = state.remote_access
     reach = [
-        *login_findings(config, bound),
+        *login_findings(config, bound, remote.public.is_app),
         *unread_findings(state.unread_settings),
         *await asyncio.to_thread(unsaved_findings, config),
         *account_findings(await asyncio.to_thread(users_of, config)),

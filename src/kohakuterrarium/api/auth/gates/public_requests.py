@@ -5,6 +5,9 @@ like a program on this computer. What gives such a request away is the public na
 it asked for, or the headers the tunnel adds. A server with a host token or with
 required accounts answers it; a server without either refuses, until its owner says
 that something else guards it (``refuse_public_without_login`` is then off).
+
+The desktop app goes by names instead (``let_in_names.py``): that setting opens nothing
+there, and a request under a name the user let in is marked with ``LET_IN_SCOPE_KEY``.
 """
 
 import dataclasses
@@ -23,6 +26,7 @@ from kohakuterrarium.api.auth.gates.entrance_mark import device_of
 from kohakuterrarium.api.auth.gates.link_paths import LINK_PATHS
 from kohakuterrarium.utils.config_dir import for_strangers
 
+LET_IN_SCOPE_KEY = "kohakuterrarium.let_in"
 _UNGATED_PATHS = frozenset({"/healthz", "/readyz", *LINK_PATHS})
 # Headers that only a public tunnel or content network adds.
 _TUNNEL_HEADERS = (
@@ -139,6 +143,8 @@ class PublicRequests:
 
     def __init__(self, state: State) -> None:
         self._state = state
+        # Set for the server of the desktop app.
+        self.is_app = False
         self._refused: dict[str, Any] | None = None
         self.on_change: Callable[[], None] = lambda: None
 
@@ -146,29 +152,63 @@ class PublicRequests:
         cfg = self._state.auth_config
         return cfg.refuse_public_without_login and not cfg.guards_every_request
 
-    def note_refused(self, name: str) -> None:
+    def has_login(self) -> bool:
+        """Whether a login decides who gets in, and none of what is kept here."""
+        return self._state.auth_config.guards_every_request
+
+    @property
+    def names(self) -> tuple[str, ...]:
+        """The names under which the app answers through a proxy of the user."""
+        return self._state.auth_config.app_names
+
+    def note_refused(self, name: str, address: str = "") -> None:
         """Keep the last refusal, so that a page can offer to let such requests in."""
         now, last = time.time(), self._refused
         if last and last["name"] == name and now - last["at"] < _SAME_NAME_SECONDS:
             return
-        self._refused = {"name": name, "at": now}
+        self._refused = {"name": name, "address": address, "at": now}
         self.on_change()
+
+    def refuse(self, scope: Scope) -> Response:
+        """The answer to a request that is not let in, which is noted."""
+        self.note_refused(_public_name(scope))
+        command, hint = for_strangers("kt serve tunnel allow-public")
+        said = REFUSAL.format(command=command, hint=hint).strip()
+        return refusal(scope, "public_without_login", said)
 
     def allow(self, allowed: bool) -> None:
         """Let such requests in, or refuse them again; kept in ``config.toml``."""
-        change = {"refuse_public_without_login": not allowed}
-        write_auth_section(change)
-        self._state.auth_config = dataclasses.replace(self._state.auth_config, **change)
+        self._change(refuse_public_without_login=not allowed)
+
+    def let_in(self, name: str) -> None:
+        """Have the app answer under ``name``; kept in ``config.toml``."""
+        self._change(app_names=tuple(sorted({*self.names, name})))
+
+    def take_away(self, name: str = "") -> None:
+        """Have the app answer under ``name`` no more, or without one under none."""
+        left = tuple(one for one in self.names if name and one != name)
+        self._change(app_names=left)
+
+    def _change(self, **values: Any) -> None:
+        kept = {k: list(v) if isinstance(v, tuple) else v for k, v in values.items()}
+        write_auth_section(kept)
+        self._state.auth_config = dataclasses.replace(self._state.auth_config, **values)
         self._refused = None
         self.on_change()
 
     def status(self) -> dict[str, Any]:
-        """What a page shows; ``login`` says that a login decides instead."""
-        cfg = self._state.auth_config
+        """What a page shows; ``login`` says that a login decides instead.
+
+        The app lets in the ``names`` and nothing else.
+        """
+        unguarded = not self._state.auth_config.refuse_public_without_login
+        names = list(self.names) if self.is_app else []
         return {
-            "login": cfg.guards_every_request,
-            "allowed": not cfg.refuse_public_without_login,
+            "login": self.has_login(),
+            "allowed": bool(names) if self.is_app else unguarded,
             "refused": self._refused,
+            "app": self.is_app,
+            "names": names,
         }
 
 
@@ -181,11 +221,7 @@ class PublicRequestMiddleware:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] in ("http", "websocket") and self._refuses(scope):
-            self._requests.note_refused(_public_name(scope))
-            command, hint = for_strangers("kt serve tunnel allow-public")
-            said = REFUSAL.format(command=command, hint=hint).strip()
-            answer = refusal(scope, "public_without_login", said)
-            await answer(scope, receive, send)
+            await self._requests.refuse(scope)(scope, receive, send)
             return
         await self._app(scope, receive, send)
 
@@ -193,12 +229,14 @@ class PublicRequestMiddleware:
         return (
             self._requests.refuses()
             and device_of(scope) is None
+            and LET_IN_SCOPE_KEY not in scope
             and scope.get("path") not in _UNGATED_PATHS
             and came_from_public(scope)
         )
 
 
 __all__ = [
+    "LET_IN_SCOPE_KEY",
     "PublicRequestMiddleware",
     "PublicRequests",
     "came_from_public",

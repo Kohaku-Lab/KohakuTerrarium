@@ -169,6 +169,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "내 터널이나 프록시가 로그인 없이 KT에 연결하게 하기",
         "Dem eigenen Tunnel oder Proxy den Zugang zu KT ohne Anmeldung erlauben",
     ),
+    "for the desktop app: the address of your proxy, for example my-pc.tail1234.ts.net": (
+        "桌面版要填：你自己的 proxy 用的網址，例如 my-pc.tail1234.ts.net",
+        "桌面版要填：你自己的反向代理用的网址，例如 my-pc.tail1234.ts.net",
+        "デスクトップアプリの場合: 自分のプロキシのアドレス。例 my-pc.tail1234.ts.net",
+        "데스크톱 앱인 경우: 내 프록시의 주소, 예 my-pc.tail1234.ts.net",
+        "für die Desktop-App: die Adresse deines Proxys, zum Beispiel my-pc.tail1234.ts.net",
+    ),
     "Undo allow-public": (
         "取消 allow-public",
         "取消 allow-public",

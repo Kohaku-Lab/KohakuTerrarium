@@ -112,7 +112,10 @@ machine --> address --> entrance (own port) --> machines' door --> pairing, or i
 - OpenAI's tunnel (`ways/openai.py`) has no public address and serves agents only. Its one agent
   gets its row when the user presses Open, and proves itself by a header; removing it closes
   the way.
-- Behind Cloudflare Access only `/agents/*` and `/.well-known/*` have to be public.
+- The desktop app answers through a proxy of the user under each name that was let in with one click
+  (`set_public`, `api/auth/gates/let_in_names.py`); `let_in` holds what is open under it.
+- Behind Cloudflare Access only `/agents/*` and `/.well-known/*` have to be public, and `/api/link/*`
+  for `kt-link`.
 
 A newer cloudflared: change version, sizes and fingerprints in
 `hosting/tunnel/cloudflared/release.py` together. `gh api

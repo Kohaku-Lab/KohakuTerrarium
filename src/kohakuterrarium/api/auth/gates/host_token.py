@@ -7,6 +7,7 @@ Loopback bypass affects only this host-token layer; admin and user checks still 
 
 import hashlib
 import hmac
+import json
 import secrets
 from urllib.parse import unquote
 
@@ -23,6 +24,10 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+_NO_TOKEN = (
+    "This KohakuTerrarium asks for its host token: enter it on the page, or send it in the "
+    "header X-KT-Host-Token. Whoever runs the server has it."
+)
 _LOOPBACK_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "::1", "localhost"})
 
 # Clients need capabilities before they can authenticate, and orchestrator probes
@@ -279,7 +284,8 @@ def _constant_time_match(supplied: str, expected: str) -> bool:
 async def _reject(scope: Scope, send: Send) -> None:
     """Send the auth-failure response.  HTTP → 401; WS → close 4401."""
     if scope["type"] == "http":
-        body = b'{"error":"unauthorized","detail":"host token required"}'
+        said = {"error": "unauthorized", "detail": _NO_TOKEN}
+        body = json.dumps(said).encode("ascii")
         headers = [
             (b"content-type", b"application/json"),
             (b"content-length", str(len(body)).encode("ascii")),

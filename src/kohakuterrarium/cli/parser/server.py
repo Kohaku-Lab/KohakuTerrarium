@@ -167,10 +167,18 @@ def add_tunnel_subparser(serve_sub: Any) -> None:
         default="",
         help="its address, for example https://kt.example.com: adds a link and QR code",
     )
-    actions.add_parser(
+    allow = actions.add_parser(
         "allow-public", help="Let your own tunnel or proxy reach KT without a login"
     )
-    actions.add_parser("refuse-public", help="Undo allow-public")
+    refuse = actions.add_parser("refuse-public", help="Undo allow-public")
+    for one in (allow, refuse):
+        one.add_argument(
+            "name",
+            nargs="?",
+            default="",
+            help="for the desktop app: the address of your proxy, for example "
+            "my-pc.tail1234.ts.net",
+        )
     remove = actions.add_parser("remove", help="Remove a paired device")
     remove.add_argument("device", help="its id, as shown by status")
 

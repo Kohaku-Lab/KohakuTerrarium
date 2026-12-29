@@ -246,10 +246,16 @@ KT 自己會檢查每個請求。用自己網域時，還可以讓 Cloudflare �
 2. 到 [dash.cloudflare.com](https://dash.cloudflare.com) 打開 **Zero Trust**。第一次要取團隊名稱並選方案；免費方案也會要你填付款資料，但不收費。
 3. **Access controls → Applications → Create new application → Self-hosted and private → Add public hostname**，選 KT 的網址。
 4. 加一條規則，動作選 **Allow**，對象選 **Emails**，填你自己的信箱。
-5. 也要給 agent 用的話，再打開這個應用程式：**Edit → Destinations → Manage public paths**，加入 `/agents/*` 和 `/.well-known/*`。這些路徑只由 KT 檢查；有數字的那個頁面仍在登入後面。
+5. 也要給 agent 用的話，再打開這個應用程式：**Edit → Destinations → Manage public paths**，加入 `/agents/*` 和 `/.well-known/*`，用 `kt-link` 的 agent 還要加上 `/api/link/*`。這些路徑只由 KT 檢查；有數字的那個頁面仍在登入後面。
 
 ## 自己架的 tunnel
 
 沒設登入時，KT 拒絕經由 tunnel（例如你自己跑的 `cloudflared` 或 `ngrok`）或公開網域名稱來的請求。這不能代替登入：要讓別人連得到，請先設登入，不然知道網址的人就能用你的電腦。見[來自網際網路的請求](authentication.md#來自網際網路的請求)。
 
-如果你的 tunnel 或 proxy 本來就會檢查誰能進來，請在這種請求被拒絕後，到電腦上的「設定」→ **手機與遠端**按**我已自行保護**。沒有螢幕的伺服器用 `kt serve tunnel allow-public`。按**改回拒絕**復原。
+如果你的 tunnel 或 proxy 本來就會檢查誰能進來，請在這種請求被拒絕後，到電腦上的「設定」→ **手機與遠端**按**我已自行保護**。沒有螢幕的伺服器用 `kt serve tunnel allow-public`。按**改回拒絕**復原。桌面版只放行剛才被拒絕的那一個網址，列在同一個地方，按旁邊的**移除**就收回。
+
+用 Tailscale 時，在 KT 所在的電腦上：
+
+1. 執行 `tailscale serve --bg 8001`。它會印出像 `https://my-pc.tail1234.ts.net` 這樣的網址；`8001` 是 KT 顯示的網址裡的連接埠。
+2. 在另一台裝置打開那個網址。用 `kt serve` 跑的 KT 馬上能用。
+3. 桌面版第一次會拒絕，並說明原因：到電腦上的「設定」→ **手機與遠端**按**我已自行保護**。之後它會回應這個網址，你的 Tailscale 網路裡連得到這台電腦的每台裝置都能用 KT。

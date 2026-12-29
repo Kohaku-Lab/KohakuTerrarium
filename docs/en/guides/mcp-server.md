@@ -690,12 +690,12 @@ Creatures use KT headless I/O while keeping named outputs and triggers. Terrariu
 
 ### Embedding the ASGI app
 
-`api.mcp_tools.create_app(config, secret=..., port=..., public_origin=...)` returns an ASGI app in one of two modes:
+`api.mcp_tools.create_app(config, secret=...)` returns an ASGI app in one of two modes:
 
 - **Registered workspace mode**: pass a global tool configuration without `workspace` (`GlobalToolsConfig`) and `registry=WorkspaceRegistry(...)`, optionally with `base_dir`. It behaves like `kt mcp-serve`: it provides the `workspaces` tool, and the other tools require `workspace_id`.
 - **Fixed workspace mode**: pass an `MCPToolsConfig` bound to a `workspace`, without `registry` or `base_dir`. It serves that single directory, provides no `workspaces` tool, and its tools do not accept `workspace_id`.
 
-Run its lifespan and **disable host access logs**. All requests, including discovery, require the exact secret path, or the path `/mcp` with the secret in the header `KT-MCP-Secret`. The SDK sees a redacted path and enforces allowed Host/Origin values. Do not mount an unguarded copy, and do not publish the Studio management API alongside it.
+Run its lifespan and **disable host access logs**. All requests, including discovery, require the exact secret path, or the path `/mcp` with the secret in the header `KT-MCP-Secret`. The secret is what lets a client in, under whatever host name it comes. The SDK sees a redacted path. Do not mount an unguarded copy, and do not publish the Studio management API alongside it.
 
 ## See also
 

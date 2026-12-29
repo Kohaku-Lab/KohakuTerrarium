@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from starlette.datastructures import Headers
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kohakuterrarium.api.remote_access.entrance.gate import EntranceGate
@@ -24,6 +24,10 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
+_NO_PAGE = (
+    "Here a computer joins a KohakuTerrarium with the command that Settings > Machines "
+    "shows, and no page of a browser does."
+)
 _HEADERS = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
 
 
@@ -59,7 +63,7 @@ class MachinesDoor:
             return self._inner
         # A page in a browser says where it is from; a machine is no page.
         if "origin" in headers:
-            return Response(status_code=403)
+            return PlainTextResponse(_NO_PAGE, 403)
         if scope["type"] == "http" and scope["method"] != "POST":
             return Response(status_code=405)
         return mine
