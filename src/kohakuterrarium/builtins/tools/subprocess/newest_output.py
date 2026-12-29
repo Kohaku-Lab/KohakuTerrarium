@@ -13,12 +13,20 @@ from kohakuterrarium.utils.process.command_output import OutputDecoder
 
 if sys.platform == "win32":
     import msvcrt
+elif sys.platform == "darwin":
+    import fcntl
 
 KEPT_BYTES = 256_000
 FILE_BYTES = 4_000_000
 
 # Orders to a file system of Windows: leave out empty parts, and empty this part.
 _SET_SPARSE, _SET_ZERO = 0x900C4, 0x980C8
+# Of fallocate on Linux: the file stays as long, and this part of it takes no space.
+_KEEP_SIZE, _PUNCH_HOLE = 0x01, 0x02
+# The order of macOS to give the space of a part back.
+_F_PUNCHHOLE = 99
+# Space is given back in whole parts of this size; the blocks of file systems fit in.
+_WHOLE = 65_536
 
 
 class NewestText:
@@ -52,8 +60,8 @@ class NewestOutput:
     back each time that is much.
 
     ``read`` takes in what is new; a program left behind by the command may write until
-    ``close``. Elsewhere than on Windows what is written in the moment the file is
-    emptied is lost.
+    ``close``. On a file system that cannot give back the space of a part (not Windows),
+    what is written in the moment the file is emptied is lost.
     """
 
     def __init__(self) -> None:
@@ -68,7 +76,7 @@ class NewestOutput:
             self.writer = os.open(name, os.O_WRONLY | os.O_APPEND)
             os.unlink(name)
         self._at = 0
-        # Up to here the file is empty (Windows).
+        # Up to here the file takes no space.
         self._freed = 0
         self._decoder = OutputDecoder()
         self.text = NewestText()
@@ -98,16 +106,21 @@ class NewestOutput:
         return bool(skipped)
 
     def _free(self) -> bytes:
-        """Empty what was read; what the command wrote until this moment."""
+        """Give back the space of what was read; what was written meanwhile and would be
+        lost with it."""
         # Programs of Git write nothing to a file they may only append to, so on
         # Windows the place where the next one writes has to stay.
         if sys.platform == "win32":
             _order(self._file, _SET_ZERO, struct.pack("=qq", self._freed, self._at))
             self._freed = self._at
             return b""
+        end = self._at - self._at % _WHOLE
+        if _punch(self._file.fileno(), self._freed, end - self._freed):
+            self._freed = end
+            return b""
         late = self._file.read(KEPT_BYTES)
         self._file.truncate(0)
-        self._at = 0
+        self._at = self._freed = 0
         return late
 
     def since(self, after: int | None) -> tuple[int, str]:
@@ -117,6 +130,27 @@ class NewestOutput:
     def close(self) -> None:
         """Let go of the file; the kept text stays."""
         self._file.close()
+
+
+def _punch(number: int, start: int, length: int) -> bool:
+    """Linux and macOS: give back the space of a part of an open file, which stays as
+    long; whether the file system can."""
+    if sys.platform == "darwin":
+        about = struct.pack("=IIqq", 0, 0, start, length)
+        try:
+            fcntl.fcntl(number, _F_PUNCHHOLE, about)
+        except OSError:
+            return False
+        return True
+    if sys.platform not in ("linux", "android"):
+        return False
+    libc = ctypes.CDLL(None)
+    # Where a plain offset has 32 bits, the other name takes 64.
+    punch = getattr(libc, "fallocate64", None) or getattr(libc, "fallocate", None)
+    if punch is None:
+        return False
+    punch.argtypes = (ctypes.c_int, ctypes.c_int, ctypes.c_int64, ctypes.c_int64)
+    return punch(number, _KEEP_SIZE | _PUNCH_HOLE, start, length) == 0
 
 
 def _order(file: Any, order: int, about: bytes = b"") -> None:
