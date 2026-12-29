@@ -20,6 +20,7 @@ import { onMounted, onUnmounted } from "vue"
 
 import SplitTreeNode from "@/design/split/SplitTreeNode.vue"
 import TabGroup from "@/features/shell/tabs/strip/TabGroup.vue"
+import { useCloseKey } from "@/platform/keyboard/keys/closeKey"
 import { useTabsStore } from "@/state/tabs/tabs"
 
 const tabs = useTabsStore()
@@ -99,6 +100,15 @@ function cycleFocus(dir) {
   const next = (idx + dir + order.length) % order.length
   tabs.setFocusedGroup(order[next])
 }
+
+// Like the × of the active tab, which the Lab does not have. With nothing but the Lab the
+// key is the system's: on a Mac it closes the window.
+useCloseKey(() => {
+  if (tabs.tabs.length <= 1 && tabs.groupCount <= 1) return false
+  const tab = tabs.groupActiveTab(tabs.focusedGroupId)
+  if (tab) tabs.closeTab(tab.id)
+  else tabs.removeTabGroup(tabs.focusedGroupId)
+})
 
 // Capture phase: runs before the global shortcut handler, which skips keys
 // that were already claimed.

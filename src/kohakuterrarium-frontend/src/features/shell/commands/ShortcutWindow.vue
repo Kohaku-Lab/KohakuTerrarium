@@ -20,7 +20,9 @@
 import { computed } from "vue"
 
 import LaterDialog from "@/design/dialog/LaterDialog.vue"
+import { useShellKind } from "@/platform/device/useShellKind"
 import { MOD_KEY } from "@/platform/keyboard/keyNames"
+import { inOwnWindow } from "@/platform/keyboard/keys/closeKey"
 import { useSendKey } from "@/platform/keyboard/send/useSendKey"
 import { usePaletteStore } from "@/state/palette/palette"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -36,6 +38,10 @@ const { choice } = useSendKey()
 
 const mod = MOD_KEY
 
+const { compact } = useShellKind()
+/** The touch shell has no tabs. */
+const closesTabs = computed(() => inOwnWindow() && !compact.value)
+
 /** The commands of the palette that have a key: those of the session on screen, and those of extensions. */
 const commandGroups = computed(() => {
   const rows = (prefix) => palette.commands.filter((c) => c.shortcut && c.id.startsWith(prefix)).map((c) => ({ desc: c.label, keys: c.shortcut.split("+").map((key) => (key === "Ctrl" || key === "Meta" ? mod : key)) }))
@@ -48,13 +54,7 @@ const commandGroups = computed(() => {
 const groups = computed(() => [
   {
     label: t("shortcuts.global"),
-    rows: [
-      { desc: t("shortcuts.palette"), keys: [mod, "K"] },
-      { desc: t("shortcuts.help"), keys: ["?"] },
-      { desc: t("shortcuts.region"), keys: ["F6"] },
-      { desc: t("shortcuts.rename"), keys: ["F2"] },
-      { desc: t("shortcuts.letGo"), keys: ["Ctrl", "Alt"] },
-    ],
+    rows: [{ desc: t("shortcuts.palette"), keys: [mod, "K"] }, { desc: t("shortcuts.help"), keys: ["?"] }, ...(closesTabs.value ? [{ desc: t("shell.tab.closeTab"), keys: [mod, "W"] }] : []), { desc: t("shortcuts.region"), keys: ["F6"] }, { desc: t("shortcuts.rename"), keys: ["F2"] }, { desc: t("shortcuts.letGo"), keys: ["Ctrl", "Alt"] }],
   },
   ...commandGroups.value,
   {
