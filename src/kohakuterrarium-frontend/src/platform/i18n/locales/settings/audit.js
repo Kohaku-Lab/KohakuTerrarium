@@ -164,7 +164,7 @@ export default {
       "在 {address}，電腦要有通行碼才進得來。之後生物可以在上面跑，帶著它們的對話和需要的模型登入資料。現在別的電腦上有 {creatures} 隻生物；關掉後它們會在那邊繼續。",
     "audit.reach.machines_afar.title": "配對過的電腦可以從別的網路加入",
     "audit.reach.machines_afar.meaning":
-      "在 {address}，只有這裡允許過、有鑰匙的電腦進得來；從那裡打不開 KT 的網頁。已配對：{machines} 台。生物可以在那些電腦上跑，帶著它們的對話和需要的模型登入。",
+      "在 {address}，只有這裡允許過的電腦進得來；從那裡打不開 KT 的網頁。已配對：{machines} 台。生物可以在那些電腦上跑，帶著它們的對話和需要的模型登入。",
     "audit.lab.unencrypted.title": "沒加密就連上的電腦",
     "audit.lab.unencrypted.meaning":
       "同一個網路裡的其他人看得到傳的內容：實驗室 token、對話和模型登入資料。走 VPN 就沒關係。",
@@ -255,7 +255,7 @@ export default {
       "在 {address}，机器要有通行码才进得来。之后生物可以在那里运行，带着它们的对话和需要的模型登录。别的机器上现在有 {creatures} 只生物；关掉后它们会在那边继续。",
     "audit.reach.machines_afar.title": "配对过的电脑可以从别的网络加入",
     "audit.reach.machines_afar.meaning":
-      "在 {address}，只有这里允许过、有钥匙的电脑进得来；从那里打不开 KT 的网页。已配对：{machines} 台。生物可以在那些电脑上运行，带着它们的对话和需要的模型登录。",
+      "在 {address}，只有这里允许过、拿着密钥的电脑进得来；从那里打不开 KT 的网页。已配对 {machines} 台。生物可以在那些电脑上运行，带着它们的对话和需要的模型登录。",
     "audit.lab.unencrypted.title": "没有加密就连上的机器",
     "audit.lab.unencrypted.meaning":
       "途经网络上的其他人能读到传输的内容：实验室的 Token、对话和模型的登录信息。在 VPN 里则没有影响。",

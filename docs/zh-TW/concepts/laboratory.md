@@ -83,6 +83,31 @@ Studio 仍然只呼叫單一的 `TerrariumService` Protocol。在這個 Protocol
 
 `machines/node/host.py:HostNode` 持有屬於一個主機的一切：引擎、service、已連線的 worker，以及它們對話的副本。沒有帳號的伺服器只有一個。啟用[使用者帳號](../guides/authentication.md#第-4-層使用者帳號)時每個帳號有自己的，彼此不共用任何東西。設定 → **電腦** 的開關和 `--mode lab-host` 為所有帳號的 worker 開啟同一個位址；worker 出示的 token 決定它加入哪一個主機。
 
+### 兩種放行方式
+
+worker 連上來時出示下面兩樣之一：
+
+- **通行碼**，一個帳號的所有 worker 共用。知道它的人就能加入，所以只有實驗室的連接埠接受它，也就是在使用者自己的網路裡。
+- **自己的金鑰**，來自[配對](../guides/laboratory.md#讓別的網路的電腦加入)。worker 產生一對 Ed25519 金鑰，私鑰留在它資料夾的 `joined.json`，主機把公鑰跟帳號一起存在 `remote-access/machines.json`。拿到那個檔案的副本也進不來。
+
+配對走 HTTPS：worker 傳配對碼、自己的名稱和公鑰，兩邊顯示一個數字，主機這邊有人按了允許，worker 就拿到配對 id 和主機的公鑰。
+
+兩把金鑰本身都不會傳出去。每次連線時，兩邊各簽一封信，裡面有位址和雙方各出的一個隨機數：
+
+```
+worker                                      host
+  HELLO  pairing id, number of the worker  ->
+  <-  prove: number and signature of the host
+  (is it the host this worker was paired with?)
+  proof: signature of the worker           ->
+                                            (is the pairing known, does the key fit?)
+  <-  WELCOME, or REJECT "removed"
+```
+
+主機先簽。位址換了的 worker 因此在簽任何東西之前，就知道回應的是同一台主機；撿到 tunnel 舊位址的陌生人學不到能用的東西。把信原封不動轉給真的主機也沒用：主機簽的是自己的位址，跟 worker 去的那個不一樣。worker 被經過驗證的主機告知已移除後，就不再詢問，等新的配對。
+
+配對過的 worker 從 `api/remote_access` 的入口進來，路徑是 `/pair-machine/line`。那個入口只回應它們的三個路徑，其他一律拒絕。
+
 ## 為什麼用 WebSocket
 
 Lab 的傳輸層是純粹的 WebSocket（生產環境用 `wss://`），不是 gRPC、不是原始 TCP、也不是 QUIC。三個原因：
