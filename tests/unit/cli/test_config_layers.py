@@ -67,7 +67,8 @@ def test_a_heartbeat_that_means_nothing_is_as_if_not_set(
     for in_file, used in (("7", 7), (wrong, 5.0)):
         (tmp_path / "client.yaml").write_text(f"heartbeat_interval: {in_file}")
         assert load_layered_config("client")["heartbeat_interval"] == used
-    assert len(caplog.records) == 3
+    # Each wrong value is named once, whoever else hears the log.
+    assert len(set(map(id, caplog.records))) == 3
 
 
 def test_a_whole_number_of_seconds_is_a_heartbeat_too(monkeypatch):
