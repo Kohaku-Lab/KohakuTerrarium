@@ -40,7 +40,8 @@ chat/
   `split_text(begun=)` does not cut before its end. The next entry of the outbox that
   begins with it completes it; else the end of the turn does.
 - In an app where a person has another id in every place (`ids_differ`), `Link.place_code`
-  links a place, or lets one more person be heard there; it is good for one use.
+  links a place, or lets one more person be heard there; it is good for one use. Who links
+  a place with it is the owner there (`Place.owner_id`); who is only let in is not.
 - An emoji stands in a text by its name. `symbols/` holds each picture once, as it came
   and small for a model; who uses the door decides whether the model has it already. The
   names told to a creature are chosen again only when the app has others.
@@ -51,5 +52,7 @@ chat/
   `studio/gems/places/deeds.py` checks what is asked for against it.
 - A reaction without a message named goes to the last one the creature has read, which
   need not be the last that arrived.
+- Who writes in a place and is not heard there is shown where the place is set
+  (`Wire.passers_by`), as long as KT runs; those who spoke to the bot are kept the longest.
 - A reaction to a message of the bot waits in its place for the next message.
 - The token is in the key store under `Link.token_name`, and nowhere else.

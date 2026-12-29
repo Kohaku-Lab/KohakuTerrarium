@@ -209,6 +209,11 @@ function _driveTurnMessage(data, id, timestamp) {
   }
 }
 
+/** Whether `data` tells of another model than `known`, and has no name for it: the known name is gone then. */
+function _losesModelName(known, data) {
+  return !!data.model && !data.llm_name && !!known?.model && known.model !== data.model
+}
+
 function _newRequestId() {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID()
   return `branch_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`
@@ -2988,7 +2993,8 @@ const _chatStoreOptions = {
       const info = (tab && state.modelByTab[tab]) || {}
       return {
         model: info.model || state.sessionInfo.model || "",
-        llmName: info.llmName || state.sessionInfo.llmName || "",
+        // The name that the session has is that of another model.
+        llmName: info.llmName || (info.model ? "" : state.sessionInfo.llmName) || "",
         configName: info.configName || state.sessionInfo.configName || "",
         configRef: info.configRef || state.sessionInfo.configRef || "",
         maxContext: info.maxContext || state.sessionInfo.maxContext || 0,
@@ -4825,9 +4831,11 @@ const _chatStoreOptions = {
         if (tab && data.token_usage)
           this._applyCreatureUsage(tab, data.token_usage, data.context_tokens)
         if (tab && Object.keys(info).length) {
-          this.modelByTab[tab] = { ...(this.modelByTab[tab] || {}), ...info }
-          if (tab === this._rootSourceName && this.tabs.includes("root")) {
-            this.modelByTab["root"] = { ...(this.modelByTab["root"] || {}), ...info }
+          const isRoot = tab === this._rootSourceName && this.tabs.includes("root")
+          for (const key of isRoot ? [tab, "root"] : [tab]) {
+            const known = this.modelByTab[key]
+            const unnamed = _losesModelName(known, data) ? { llmName: "" } : {}
+            this.modelByTab[key] = { ...known, ...unnamed, ...info }
           }
         }
         // Capability flags ride the same frame (older servers omit them,
@@ -4843,6 +4851,7 @@ const _chatStoreOptions = {
         const isPrimary =
           !tab || tab === this.tabs[0] || (this.tabs[0] === "root" && tab === this._rootSourceName)
         if (isPrimary) {
+          if (_losesModelName(this.sessionInfo, data)) this.sessionInfo.llmName = ""
           if (data.model) this.sessionInfo.model = data.model
           if (data.llm_name) this.sessionInfo.llmName = data.llm_name
           if (data.agent_name) this.sessionInfo.agentName = data.agent_name

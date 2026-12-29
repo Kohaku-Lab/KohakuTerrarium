@@ -257,6 +257,10 @@ from winget or the Homebrew cask is the setup or `.dmg` of the release and updat
 Limits on Linux: the system-wide summon shortcut is unavailable under Wayland; close-to-tray
 needs a desktop that shows tray icons (GNOME needs the AppIndicator extension). Windows-only
 features (window material, notification buttons, Explorer verbs, recent sessions) are absent.
+Wayland tells a program neither where the pointer nor where its windows are, and takes no place and no
+"always on top" from it. So the page draws its own menus on Linux (`context_menu::supported`), the desktop puts a
+session window or the creatures window where it wants, the creatures window can lie under others, and the desktop
+pet stays inside the app window (`overlay::pointer_supported`).
 
 ## Signing
 

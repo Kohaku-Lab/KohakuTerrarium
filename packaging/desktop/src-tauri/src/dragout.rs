@@ -1,7 +1,11 @@
 //! Dragging files out of the app window onto the desktop or into another application.
 
 use std::path::PathBuf;
+#[cfg(target_os = "linux")]
+use std::{cell::RefCell, rc::Rc};
 
+#[cfg(target_os = "linux")]
+use gtk::{gdk, gdk_pixbuf::Pixbuf, prelude::*};
 use serde_json::Value;
 use tauri::WebviewWindow;
 
@@ -44,18 +48,46 @@ pub fn start_file_drag(window: WebviewWindow, args: Args) -> bool {
         .is_ok()
 }
 
+/// `files` as the addresses a file manager takes.
+#[cfg(target_os = "linux")]
+fn addresses(files: &[PathBuf]) -> Vec<String> {
+    files
+        .iter()
+        .filter_map(|file| url::Url::from_file_path(file).ok())
+        .map(String::from)
+        .collect()
+}
+
+/// The target asks for the files only after they were dropped on it, so the window
+/// answers until GTK says that the drag has ended.
 #[cfg(target_os = "linux")]
 fn begin(window: &WebviewWindow, files: Vec<PathBuf>) {
-    let Ok(gtk_window) = window.gtk_window() else {
+    let Ok(source) = window.gtk_window() else {
         return;
     };
-    let _ = drag::start_drag(
-        &gtk_window,
-        drag::DragItem::Files(files),
-        drag::Image::Raw(PREVIEW_ICON.to_vec()),
-        |_result, _position| {},
-        drag::Options::default(),
-    );
+    let targets = gtk::TargetList::new(&[]);
+    targets.add_uri_targets(0);
+    let Some(drag) =
+        source.drag_begin_with_coordinates(&targets, gdk::DragAction::COPY, 1, None, -1, -1)
+    else {
+        return;
+    };
+    if let Ok(icon) = Pixbuf::from_read(std::io::Cursor::new(PREVIEW_ICON)) {
+        drag.drag_set_icon_pixbuf(&icon, 0, 0);
+    }
+    let addresses = addresses(&files);
+    let answers = source.connect_drag_data_get(move |_, _, data, _, _| {
+        let addresses: Vec<&str> = addresses.iter().map(String::as_str).collect();
+        data.set_uris(&addresses);
+    });
+    let handlers = Rc::new(RefCell::new(vec![answers]));
+    let ended = handlers.clone();
+    let end = source.connect_drag_end(move |source, _| {
+        for handler in ended.take() {
+            source.disconnect(handler);
+        }
+    });
+    handlers.borrow_mut().push(end);
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -101,6 +133,13 @@ mod tests {
         assert!(files_of(&json!({})).is_empty());
         assert!(files_of(&Value::Null).is_empty());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_dragged_file_has_an_escaped_address() {
+        let files = [PathBuf::from("/tmp/a b#1 琥.txt")];
+        assert_eq!(addresses(&files), ["file:///tmp/a%20b%231%20%E7%90%A5.txt"]);
     }
 
     #[test]

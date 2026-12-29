@@ -39,7 +39,6 @@ url = "2"
 sysinfo = { version = "0.40.1", default-features = false, features = ["system"] }
 zip = { version = "9.2.0", default-features = false, features = ["deflate"] }
 keepawake = "0.6.1"
-drag = "2"
 open = "5"
 semver = "1"
 
@@ -52,6 +51,9 @@ lto = true
 opt-level = "s"
 panic = "abort"
 strip = true
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+drag = "2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 glib = "0.18"

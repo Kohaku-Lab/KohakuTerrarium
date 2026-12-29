@@ -428,6 +428,11 @@ function _onContextMenu(ev) {
   _endDrag()
 }
 
+/** WebKit starts a selection from a pressed tab, though no text of the tab can be selected. */
+function _onSelectStart(ev) {
+  ev.preventDefault()
+}
+
 function _listenWindow() {
   if (_watching || typeof window === "undefined") return
   _watching = true
@@ -437,6 +442,7 @@ function _listenWindow() {
   window.addEventListener("keydown", _onKeyDown, true)
   window.addEventListener("blur", _onWindowBlur)
   window.addEventListener("contextmenu", _onContextMenu, true)
+  window.addEventListener("selectstart", _onSelectStart, true)
 }
 
 function _unlistenWindow() {
@@ -448,6 +454,7 @@ function _unlistenWindow() {
   window.removeEventListener("keydown", _onKeyDown, true)
   window.removeEventListener("blur", _onWindowBlur)
   window.removeEventListener("contextmenu", _onContextMenu, true)
+  window.removeEventListener("selectstart", _onSelectStart, true)
 }
 
 export function useSplitDrag() {

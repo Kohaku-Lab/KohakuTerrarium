@@ -88,8 +88,11 @@ describe("a tab dragged over its group's content", () => {
     const tab = wrapper.find('[data-tab-id="code-editor:a"]').element
     stubTab(tab)
     const tint = () => wrapper.find(".bg-iolite\\/25").exists()
+    const selects = () =>
+      document.body.dispatchEvent(new Event("selectstart", { bubbles: true, cancelable: true }))
 
     tab.dispatchEvent(pointerEvent("pointerdown", 10, 10))
+    expect(selects()).toBe(false)
     move(30, 10)
     move(950, 300)
     await wrapper.vm.$nextTick()
@@ -101,6 +104,7 @@ describe("a tab dragged over its group's content", () => {
     expect(tint()).toBe(false)
     expect(useSplitDrag().dragging.value).toBe(null)
     expect(document.documentElement.classList.contains("kt-tab-dragging")).toBe(false)
+    expect(selects()).toBe(true)
   })
 
   it("clears the tint after the drop and splits the group at the edge", async () => {

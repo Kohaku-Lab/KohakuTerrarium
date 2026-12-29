@@ -1,8 +1,10 @@
 import { flushPromises, mount } from "@vue/test-utils"
+import { ElSwitch } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { nextTick, provide, defineComponent, h } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import OverlaysSettings from "@/ext/overlay/OverlaysSettings.vue"
 import OverlayLayer from "@/ext/overlay/OverlayLayer.vue"
 import { desktopContextConnected } from "@/ext/host/work/desktopContext"
 import OverlayWindowApp from "@/ext/overlay/OverlayWindowApp.vue"
@@ -201,6 +203,8 @@ describe("native overlay windows", () => {
     const invoke = tauri()
     declare({ windowReady: true, contentPlacement: true, clickThrough: true })
     const viewport = viewportContent(KEY)
+    const settings = mount(OverlaysSettings, { global: { components: { ElSwitch } } })
+    const offered = () => settings.find('[data-test="overlay-window-switch"]').exists()
     await refreshOverlayCapabilities()
     viewport.surface.ready()
     expect(invoke.mock.calls.some(([name]) => name === "open_overlay_window")).toBe(false)
@@ -217,7 +221,10 @@ describe("native overlay windows", () => {
     await refreshOverlayCapabilities()
     expect(invoke.mock.calls.some(([name]) => name === "open_overlay_window")).toBe(false)
     expect(windowActive(KEY)).toBe(false)
+    expect(offered()).toBe(false)
     await refreshOverlayCapabilities()
+    expect(offered()).toBe(true)
+    settings.unmount()
     syncOverlayWindows()
     await flushPromises()
     const request = invoke.mock.calls.find(([name]) => name === "open_overlay_window")[1].args[0]

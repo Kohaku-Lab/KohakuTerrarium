@@ -26,6 +26,12 @@ pub enum Row {
     },
 }
 
+/// Whether a menu opens where the pointer is. GTK asks the root window for that place, and
+/// Wayland has none.
+pub fn supported() -> bool {
+    !cfg!(target_os = "linux")
+}
+
 /// The rows of a page-supplied `{ items: [...] }`: invalid and repeated rows are dropped, and
 /// separators never lead, trail or repeat.
 pub fn rows_of(spec: &Value) -> Vec<Row> {

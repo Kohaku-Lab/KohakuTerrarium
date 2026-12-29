@@ -71,8 +71,9 @@ class Wire:
     ) -> None:
         self.link = link
         self.deliveries: dict[str, Delivery] = {}
-        # Who wrote in a place and is not heard there; only while KT runs.
-        self.passers_by: dict[str, dict[str, str]] = {}
+        # Who wrote in a place and is not heard there, by id: the name, and whether it
+        # was to the bot; only while KT runs.
+        self.passers_by: dict[str, dict[str, tuple[str, bool]]] = {}
         self._record = record
         self._outbox = outbox
         self._inbox = inbox
@@ -169,7 +170,7 @@ class Wire:
         if self._place(place_id) is not None:
             return
         place = await self._new_place(
-            place_id, {self.link.owner_id: self.link.owner_name}
+            place_id, self.link.owner_id, self.link.owner_name
         )
         try:
             before = await self.app.history(place_id, "")
@@ -283,7 +284,7 @@ class Wire:
                 return
             is_owner = message.author_id == self.link.owner_id
             name = self.link.owner_name if is_owner else message.author
-            place = await self._new_place(message.place, {message.author_id: name})
+            place = await self._new_place(message.place, message.author_id, name)
         delivery = self.deliveries[place.key]
         self._known.append(known_as)
         delivery.newest = message.id
@@ -385,8 +386,8 @@ class Wire:
         if changed:
             self._record.save()
 
-    async def _new_place(self, place_id: str, people: dict[str, str]) -> Place:
-        """Link the place where the owner, one of ``people``, spoke to the bot; what it
+    async def _new_place(self, place_id: str, owner_id: str, name: str) -> Place:
+        """Link the place where the owner, there ``owner_id``, spoke to the bot; what it
         is can be changed."""
         info = await self.app.describe(place_id)
         taken = {place.address for place in self._record.places}
@@ -403,7 +404,8 @@ class Wire:
             address=address,
             where=info.where,
             kind=MINE if info.alone else GROUP,
-            people=people,
+            people={owner_id: name},
+            owner_id=owner_id if self.app.ids_differ else "",
             sent=self._outbox.last_seq,
         )
         self._record.places.append(place)
@@ -435,10 +437,11 @@ class Wire:
 
     def _passed_by(self, place: Place, message: ChatMessage) -> None:
         people = self.passers_by.setdefault(place.key, {})
-        people.pop(message.author_id, None)
-        people[message.author_id] = message.author
+        _name, spoke = people.pop(message.author_id, ("", False))
+        people[message.author_id] = message.author, spoke or message.to_bot
         while len(people) > PASSERS_BY:
-            del people[next(iter(people))]
+            others = (one for one, (_, spoke) in people.items() if not spoke)
+            del people[next(others, next(iter(people)))]
 
     async def _load(self, message: ChatMessage, file: ChatFile) -> dict[str, Any]:
         """Store a file at once, as its address may not hold for long."""
