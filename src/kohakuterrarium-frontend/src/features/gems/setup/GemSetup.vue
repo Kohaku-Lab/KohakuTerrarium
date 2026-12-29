@@ -44,8 +44,8 @@
       <div class="max-w-xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center gap-2">
         <button v-if="step" type="button" :class="QUIET" data-test="gem-back" @click="step -= 1">{{ t("common.back") }}</button>
         <span class="flex-1 max-md:order-first max-md:basis-full kt-text-caption text-warm-600 dark:text-warm-400"
-          >{{ t("gems.setup.startHint") }}<template v-if="bringsMemory"> {{ t("gems.setup.startInstalls") }}</template></span
-        >
+          >{{ t("gems.setup.startHint") }}<template v-if="bringsMemory"> <WholeWords :text="t('gems.setup.startInstalls')" /></template
+        ></span>
         <span class="flex-1 md:hidden" />
         <template v-if="step < STEPS - 1">
           <button type="button" :class="QUIET" :disabled="!canStart" data-test="gem-start-now" @click="start">{{ t("gems.setup.startNow") }}</button>
@@ -64,6 +64,7 @@ import { ElMessage } from "element-plus"
 import { useDensity } from "@/platform/device/useDensity"
 import { gemsAPI } from "@/state/gems/api"
 import LoadingLine from "@/design/LoadingLine.vue"
+import WholeWords from "@/design/WholeWords"
 import GemFace from "@/features/gems/face/GemFace.vue"
 import { canSend, emptyDraft } from "@/features/gems/model/draft"
 import MemoryPart from "@/features/gems/setup/MemoryPart.vue"
