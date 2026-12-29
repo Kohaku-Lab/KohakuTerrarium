@@ -342,6 +342,7 @@ Dict 欄位：`{type, module?, class?, options?, ...型別專屬 key}`。
 | `module` | str |（無）| 給 `custom` (例如 `./custom/tools/my_tool.py`) 或 `package` 用。 |
 | `class` | str |（無）| `custom`/`package` 要使用的類別。在 Python 裡，這個欄位叫 `class_name`。 |
 | `doc_mode` | str | 生物的 `tool_doc_mode` | `brief`、`standard` 或 `full`，只用於這個工具。 |
+| `guidance` | str | 工具自己的說明 | 提示詞在 `## Tool guidance` 裡怎麼說這個工具；空字串就不寫。 |
 | `doc` | str | — | 沒有作用。舊 config 寫了它會載入並給出警告。要替工具寫自己的文件，放在生物資料夾的 `prompts/tools/<name>.md`。 |
 | `options` | dict | `{}` | 工具專屬選項。對內建工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 與 `notify_controller_on_background_complete` 這類頂層 key 會對映到 `ToolConfig`；`working_dir` 是 `bash` 與 `python` 指令執行的資料夾：相對路徑以生物的工作資料夾為準，`~` 與變數會展開，指到的不是資料夾時生物不會載入，並說明原因；`background_after`（預設 60 秒，0 = 關閉）是沒給 `timeout` 的 `bash` 或 `python` 轉到背景的時間；`timeout` 預設 60 秒，`max_output` 是生物拿到的回答最多多少位元組，0 為全部：預設 98304（約 25,000 token；每位元組 token 較多的文字，如中文或數字，會更早截斷），`bash` 與 `python` 預設 32768，給出開頭與結尾，截斷時回答裡會寫明存有全部內容的檔案；其餘的 key 留在 `config.extra`。 |
 

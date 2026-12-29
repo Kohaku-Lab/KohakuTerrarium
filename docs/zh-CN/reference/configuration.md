@@ -350,6 +350,7 @@ dict 字段：`{type, module?, class?, options?, ...类型专属的 key}`。
 | `module` | str | （无） | `custom`（如 `./custom/tools/my_tool.py`）或 `package` 用。 |
 | `class` | str | （无） | `custom`／`package` 要实例化的类。YAML 里的 key 是 `class`，存到 dataclass 属性 `class_name`。 |
 | `doc_mode` | str | 生物的 `tool_doc_mode` | `brief`、`standard` 或 `full`，只对这个工具生效。 |
+| `guidance` | str | 工具自己的说明 | 提示词在 `## Tool guidance` 里怎么说这个工具；空字符串就不写。 |
 | `doc` | str | — | 不起作用。旧配置里写了它仍能加载，但会给警告。想给工具写自己的文档，放到生物文件夹的 `prompts/tools/<name>.md`。 |
 | `options` | dict | `{}` | 工具专属选项。内置工具的顶层 key（如 `timeout`、`background_after`、`max_output`、`working_dir`、`env`、`notify_controller_on_background_complete`）会映射到 `ToolConfig`；`working_dir` 是 `bash` 和 `python` 执行命令的文件夹：相对路径以生物的工作目录为基准，`~` 和变量会展开，指到的不是文件夹时生物加载失败并给出提示；`background_after`（默认 60 秒，0 = 关闭）是没给 `timeout` 的 `bash` 或 `python` 过多久转到后台；`timeout` 默认 60 秒；`max_output` 是生物最多拿到多少字节的回答，0 表示全部：默认 98304（约 25,000 Token；每字节 Token 更多的文字，比如中文或数字，会更早截断），`bash` 和 `python` 是 32768，给开头和结尾两部分；被截断时回答里写明存着全文的文件；其余 key 留在 `config.extra`。 |
 

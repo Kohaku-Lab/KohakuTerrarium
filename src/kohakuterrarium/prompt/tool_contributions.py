@@ -30,6 +30,12 @@ def _resolve_bucket(tool: BaseTool) -> str:
     return raw
 
 
+def _guidance_of(tool: BaseTool) -> str | None:
+    """What the config of the creature says of the tool, else what the tool says."""
+    own = tool.config.extra.get("guidance")
+    return tool.prompt_contribution() if own is None else str(own)
+
+
 def collect_tool_contributions(
     registry: Registry | None,
     names: Iterable[str] | None = None,
@@ -54,7 +60,7 @@ def collect_tool_contributions(
             continue
 
         try:
-            contribution = tool.prompt_contribution()
+            contribution = _guidance_of(tool)
         except Exception as exc:  # pragma: no cover - isolate tool extensions
             logger.warning(
                 "prompt_contribution raised — skipping",

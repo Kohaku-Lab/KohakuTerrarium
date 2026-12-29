@@ -5,7 +5,7 @@
       <el-input v-model="draft.purpose" type="textarea" :autosize="{ minRows: 2, maxRows: 8 }" data-test="gem-purpose" />
     </label>
     <div class="flex flex-wrap gap-1.5">
-      <button v-for="wish in wishes" :key="wish.id" type="button" class="kt-v2-b min-h-8 max-md:min-h-10 px-2.5 py-1 rounded-md border kt-text-body text-left" :class="wish.said ? '!border-iolite bg-iolite/6 text-warm-800 dark:text-warm-100' : 'text-warm-700 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800/40'" :aria-pressed="wish.said" :data-test="`gem-wish-${wish.id}`" @click="toggle(wish)">{{ wish.text }}</button>
+      <button v-for="wish in wishes" :key="wish.id" type="button" class="kt-v2-card kt-v2-b min-h-8 max-md:min-h-10 px-2.5 py-1 rounded-md border kt-text-body text-left" :class="wish.said ? '!border-iolite !bg-iolite/6 text-warm-800 dark:text-warm-100' : 'text-warm-700 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800/40'" :aria-pressed="wish.said" :data-test="`gem-wish-${wish.id}`" @click="toggle(wish)">{{ wish.text }}</button>
     </div>
     <span :class="HINT">{{ t("gems.setup.purposeHint") }}</span>
   </div>

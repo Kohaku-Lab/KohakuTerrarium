@@ -5,7 +5,10 @@
       <SettingsRow :title="t('gems.setup.browser')" :hint="t('gems.setup.browserHint')" inline>
         <el-switch v-model="draft.settings.browser" :aria-label="t('gems.setup.browser')" data-test="gem-browser" />
       </SettingsRow>
-      <SettingsRow v-if="places.length" :title="t('gems.setup.computer')" :hint="t('gems.setup.computerHint')" :status="shared" inline>
+    </SettingsGroup>
+    <BrowserGroup v-if="mayChange && draft.settings.browser" of-one :node="HERE" />
+    <SettingsGroup v-if="places.length">
+      <SettingsRow :title="t('gems.setup.computer')" :hint="t('gems.setup.computerHint')" :status="shared" inline>
         <el-switch :model-value="!!chosen" :aria-label="t('gems.setup.computer')" data-test="gem-computer" @change="draft.settings.computer = $event ? best.id : ''" />
       </SettingsRow>
       <SettingsRow v-if="chosen && places.length > 1" :title="t('gems.setup.computerWhere')">
@@ -16,7 +19,6 @@
       <PlaceRow v-if="chosen" plain first :place="chosen" :busy="busy" @set-up="setUp(chosen)" @control="(name, value) => run(() => computerAPI.control(HERE, chosen.id, name, value))" />
     </SettingsGroup>
     <p v-if="error && mayChange" class="m-0 kt-text-body text-coral-shadow dark:text-coral-light break-words" role="alert">{{ error }}</p>
-    <BrowserGroup v-if="mayChange && draft.settings.browser" of-one :node="HERE" />
     <LicenceDialog v-if="asking" :licences="asking.licences" @accept="acceptLicences" @close="asking = null" />
   </div>
 </template>
