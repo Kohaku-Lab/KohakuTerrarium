@@ -1024,6 +1024,7 @@ export default {
   "deepLink.install.failed": "無法安裝這個套件。",
   "desktop.backend.restarting": "正在重新啟動後端…",
   "desktop.backend.failed": "後端已停止。",
+  "desktop.backend.failedMain": "要重新啟動或看 log，請到主視窗。",
   "settings.desktop.restoreTitle": "重新開啟對話視窗",
   "settings.desktop.restoreHint": "結束時還開著的對話視窗，下次啟動時會恢復。",
   "shell.tab.closeOthers": "關閉其他分頁",

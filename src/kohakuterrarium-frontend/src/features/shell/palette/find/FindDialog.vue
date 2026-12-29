@@ -3,7 +3,7 @@
     <template #header>
       <div class="flex items-center gap-2">
         <span class="i-carbon-search shrink-0 text-warm-500" />
-        <input ref="inputEl" v-model="palette.query" class="kt-find-input flex-1 min-w-0 bg-transparent border-none outline-none kt-text-body text-warm-800 dark:text-warm-100 placeholder:text-warm-500" type="text" enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="kt-find-list" :aria-activedescendant="shown[highlighted] && `kt-find-${highlighted}`" :aria-label="t('palette.placeholder')" :placeholder="t('palette.placeholder')" data-test="palette-input" @keydown="onKey" />
+        <input ref="inputEl" v-model="palette.query" class="kt-find-input flex-1 min-w-0 bg-transparent border-none outline-none kt-text-body text-warm-800 dark:text-warm-100 placeholder:text-warm-500" type="text" enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="kt-find-list" :aria-activedescendant="shown[highlighted] && `kt-find-${highlighted}`" :aria-label="t('palette.placeholder')" :placeholder="t('palette.placeholder')" data-test="palette-input" @focus="emit('fieldFocused')" @keydown="onKey" />
         <button type="button" class="kt-find-close shrink-0 w-7 h-7 flex items-center justify-center rounded-md text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800" :title="t('common.close')" :aria-label="t('common.close')" data-test="palette-close" @click="open = false"><span class="i-carbon-close kt-text-emphasis" /></button>
       </div>
     </template>
@@ -50,6 +50,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/settingsTexts"
 
 /** The one search of the shell: sessions, pearls, Gems, pages, settings and commands under one field, chosen by touch, pointer or keyboard. */
+const emit = defineEmits(["fieldFocused"])
 registerBuiltinSettingsSections()
 const palette = usePaletteStore()
 const { t } = useI18n()
