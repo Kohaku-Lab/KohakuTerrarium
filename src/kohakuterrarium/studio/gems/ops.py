@@ -85,7 +85,7 @@ async def create(
 async def change(
     host: GemHost, *, gem_id: str, values: dict[str, Any]
 ) -> dict[str, Any]:
-    return view.whole(host.change(gem_id, values))
+    return view.whole(await host.change(gem_id, values))
 
 
 @hosts.op("remove")

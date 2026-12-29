@@ -21,6 +21,7 @@ from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.vault.apart.program import is_corruption
 from kohakuterrarium.session.vault.lenient import is_damage
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.gems.host.choice import GemModel
 from kohakuterrarium.studio.gems.host.desk import Desk
 from kohakuterrarium.studio.gems.record.model import Gem, keeper_of
 from kohakuterrarium.studio.gems.record.refusals import NO_GEM
@@ -90,6 +91,7 @@ class GemSession:
         clock: Any,
         loading: asyncio.Semaphore,
         wakes_at: Callable[[], float],
+        save: Callable[[], None],
     ):
         self._service = service
         self._engine = as_engine(service)
@@ -107,6 +109,9 @@ class GemSession:
         # What starts or loads its session now, and whether the Gem goes away.
         self._coming: asyncio.Future[None] | None = None
         self._leaving = False
+        self.model = desk.model = GemModel(
+            self._engine, gem, self._loaded_creature, self._kind, save
+        )
 
     @property
     def id(self) -> str:
@@ -124,6 +129,10 @@ class GemSession:
         """The creature of the Gem while its session is loaded."""
         return self._engine._creatures.get(self._gem.state.creature_id)
 
+    def _loaded_creature(self) -> Any:
+        """Its creature, None too while its session is only coming."""
+        return self.creature if self._coming is None else None
+
     async def ready(self) -> Any:
         """The creature, running, with the tools and words of the Gem.
 
@@ -138,6 +147,7 @@ class GemSession:
             if creature.agent.paused:
                 creature.agent.resume()
             self.dress()
+            await self.model.follow()
             await self._name(creature)
             await self._equip(creature.agent)
             self._desk.places.look()
@@ -214,6 +224,7 @@ class GemSession:
         async with self._lock:
             session_id = self.id
             if session_id:
+                await self.model.follow()
                 await self._name(self.creature)
                 if self._desk.agent is self.creature.agent:
                     self._desk.rooms.open()
@@ -313,7 +324,7 @@ class GemSession:
         session = await lifecycle.start_creature(
             self._service,
             config_path=kind,
-            llm=self._gem.model or None,
+            llm=self.model.starts(),
             pwd=await asyncio.to_thread(self._folder),
             name=self._gem.name,
             watched=False,

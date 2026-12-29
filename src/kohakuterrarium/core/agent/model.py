@@ -15,6 +15,7 @@ from kohakuterrarium.bootstrap.llm import (
 from kohakuterrarium.core.agent.model_name import find_model_name, known_nameless
 from kohakuterrarium.core.recovery.budget import attach_recovery_hooks
 from kohakuterrarium.core.agent.history.selection import (
+    forget_model_selection,
     load_model_selection,
     persist_key_choice,
     persist_model_selection,
@@ -171,14 +172,37 @@ class AgentModelMixin:
             )
         new_llm = create_llm_from_profile_name(profile_name, **stated)
         identifier = profile_to_identifier(profile)
-        self._llm_selector = profile_name
+        # The canonical name of the pick, not the raw user input: a bare alias may
+        # become ambiguous until a resume restores it.
+        self._llm_selector = profile_to_identifier(picked)
         self._adopt_llm(new_llm, identifier)
-        # Persist the canonical name of the pick (not the raw user input) so a
-        # resume can restore it — a bare alias the user typed may become
-        # ambiguous later, while ``provider/name[@variations]`` round-trips
-        # safely. Best-effort: persist_model_selection swallows failures
-        # (a detached agent has no store and simply skips).
-        persist_model_selection(self, profile_to_identifier(picked))
+        persist_model_selection(self, self._llm_selector)
+        self._announce_llm(identifier)
+        return identifier
+
+    def chosen_model(self) -> str:
+        """The model somebody picked for this creature, "" while it follows its config or
+        the default model."""
+        return self._llm_selector or picked_model(self.config) or ""
+
+    def use_own_model(self, named: str = "") -> str:
+        """Take back what was picked: ``named``, the model its files name, else the default.
+
+        Returns its canonical name; raises like :meth:`switch_model` and then changes
+        nothing.
+        """
+        config = self.config
+        before = config.llm_profile, config.llm_is_picked, self._llm_spec
+        config.llm_profile, config.llm_is_picked, self._llm_spec = named, False, None
+        try:
+            new_llm = self._resolve_configured_llm()
+        except Exception:
+            config.llm_profile, config.llm_is_picked, self._llm_spec = before
+            raise
+        self._llm_selector = None
+        self._adopt_llm(new_llm, "")
+        forget_model_selection(self)
+        identifier = self.llm_identifier()
         self._announce_llm(identifier)
         return identifier
 

@@ -46,7 +46,7 @@ def a_month(gem: LivingGem | None, model: str) -> dict[str, Any]:
 def _model_of(gem: LivingGem | None) -> str:
     """The model its creature has by its own config."""
     creature = gem.session.creature if gem is not None else None
-    if creature is None or gem.gem.model:
+    if creature is None or gem.session.model.chosen:
         return ""
     return selector_of(creature.agent.llm)
 

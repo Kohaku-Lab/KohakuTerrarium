@@ -211,7 +211,9 @@ def _gem(here: Any, name: str) -> tuple[Any, Gem]:
     host = letters.house(here.service.engine, "gems")
     if host is None:
         raise NotFoundError("No Gems is set up")
-    return host, host.get(name).gem
+    living = host.get(name)
+    living.session.model.note()
+    return host, living.gem
 
 
 def gem_lines(here: Any, name: str) -> list[str]:
@@ -244,7 +246,8 @@ async def _write_gem(here: Any, given: dict[str, Any]) -> list[Changed]:
         values["settings"] = {**settings, **unset}
     host, gem = _gem(here, which)
     before = _of_gem(gem)
-    host.change(gem.id, {key: "" if v is None else v for key, v in values.items()})
+    given = {key: "" if v is None else v for key, v in values.items()}
+    await host.change(gem.id, given)
     after = _of_gem(gem)
     changes = []
     # A new name comes last: the ways back before it use it.

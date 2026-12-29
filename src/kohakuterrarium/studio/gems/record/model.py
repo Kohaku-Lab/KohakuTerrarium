@@ -21,6 +21,9 @@ class GemState:
     # be made of; and what was wrong with them.
     files_seen: str = ""
     files_fault: str = ""
+    # Whether its session is yet to take ``Gem.model``, chosen when that could not be;
+    # None in a file from before a choice reached the session.
+    model_waits: bool | None = None
     last_wake: float | None = None
     last_end: float | None = None
     # Times up to here belong to a wake that has happened.
@@ -77,6 +80,8 @@ class Gem:
     id: str
     name: str
     creature: str = ""
+    # What a new session starts with, "" for that of its creature or the default one.
+    # A session that is loaded has its own: see ``host/choice.py``.
     model: str = ""
     # The id of its picture; see ``kohakuterrarium.looks``.
     look: str = ""

@@ -2,6 +2,7 @@
 
 import asyncio
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,7 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.looks import own_looks, pick
 from kohakuterrarium.looks.made import MadeLooks, looks_folder
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.gems.host.choice import check_model
 from kohakuterrarium.studio.gems.host.gem import LivingGem
 from kohakuterrarium.studio.gems.record.folder import (
     GemFolder,
@@ -183,7 +185,9 @@ class GemHost:
         # Another KT may have made one of this name since.
         await self.tend()
         async with self._lock:
-            self._describe(gem, values)
+            self._described(gem, values)()
+            if gem.model:
+                await check_model(gem.model, starts=True)
             gem.id = self._free_id(gem.name)
             gem.state = GemState(created=self._clock.now())
             folder = GemFolder(self._root / gem.id)
@@ -193,12 +197,22 @@ class GemHost:
             raise ConflictError(ELSEWHERE)
         return living
 
-    def change(self, gem_id: str, values: dict[str, Any]) -> LivingGem:
-        """Change what the user has set; it holds from the next wake on."""
+    async def change(self, gem_id: str, values: dict[str, Any]) -> LivingGem:
+        """Change what the user has set, all of it or nothing.
+
+        It holds from the next wake on, another model from the next turn on.
+        """
         living = self.get(gem_id)
-        living.change(lambda: self._describe(living.gem, values))
-        living.session.dress()
+        rest = {key: value for key, value in values.items() if key != "model"}
+        self._described(living.gem, values)
+        if values.get("model") is not None:
+            await living.session.model.choose(values["model"].strip())
+        self._change(living, rest)
         return living
+
+    def _change(self, living: LivingGem, values: dict[str, Any]) -> None:
+        living.change(self._described(living.gem, values))
+        living.session.dress()
 
     async def remove_look(self, look: str) -> dict[str, str]:
         """Remove a look the user made; each Gems that had it gets one of KT's own.
@@ -210,7 +224,7 @@ class GemHost:
         for living in self.living():
             if living.gem.look == look:
                 other = pick([], self._looks())
-                self.change(living.gem.id, {"look": other})
+                self._change(living, {"look": other})
                 changed[living.gem.id] = other
         return changed
 
@@ -231,8 +245,8 @@ class GemHost:
             await asyncio.to_thread(living.folder.delete)
             self._living.pop(living.gem.id, None)
 
-    def _describe(self, gem: Gem, values: dict[str, Any]) -> None:
-        """Take over what the user says about a Gem, all of it or nothing."""
+    def _described(self, gem: Gem, values: dict[str, Any]) -> Callable[[], None]:
+        """Check what the user says about a Gem; the call that takes it over."""
         about = {key: values[key] for key in ABOUT if values.get(key) is not None}
         for key, value in about.items():
             if key == "looks_after":
@@ -259,14 +273,18 @@ class GemHost:
             self._made.check(about["look"])
         settings = GemSettings.from_dict(gem.settings.to_dict())
         settings.change(values.get("settings") or {})
-        if gem.name and name != gem.name:
-            former = [
-                one for one in gem.state.former_names if one not in (name, gem.name)
-            ]
-            gem.state.former_names = [*former, gem.name]
-        for key, value in about.items():
-            setattr(gem, key, value)
-        gem.settings = settings
+
+        def take_over() -> None:
+            if gem.name and name != gem.name:
+                former = [
+                    one for one in gem.state.former_names if one not in (name, gem.name)
+                ]
+                gem.state.former_names = [*former, gem.name]
+            for key, value in about.items():
+                setattr(gem, key, value)
+            gem.settings = settings
+
+        return take_over
 
     def _has_look(self, look: str) -> bool:
         return look in own_looks() or self._made.has(look)
@@ -275,7 +293,7 @@ class GemHost:
         """Keep the look the user chose for the creature of a Gems as that of the Gems."""
         for living in self.living():
             if living.gem.state.creature_id == creature_id:
-                self.change(living.gem.id, {"look": look})
+                self._change(living, {"look": look})
 
     def _looks(self) -> list[str]:
         return [living.gem.look for living in self._living.values()]

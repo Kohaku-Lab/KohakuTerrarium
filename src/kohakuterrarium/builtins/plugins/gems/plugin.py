@@ -96,6 +96,10 @@ class GemsPlugin(BasePlugin):
             self._context.add_slip(seen, key="seen")
         self._seen = seen
 
+    async def on_turn_end(self, event: Any, interrupted: bool) -> None:
+        if (desk := self.desk()) is not None:
+            await desk.turn_ends()
+
     async def pre_tool_execute(self, args: dict, **kwargs: Any) -> dict | None:
         """A Gem never waits for an answer: what it asks comes back as a message."""
         name = current_tool_name(str(kwargs.get("tool_name") or ""))

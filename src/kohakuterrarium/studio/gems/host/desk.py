@@ -97,6 +97,8 @@ class Desk:
         self._acts: tuple[str, dict[str, str]] = ("", {})
         # Its chat apps; set by the Gem.
         self.places: Any = None
+        # What it runs on; set by its session.
+        self.model: Any = None
         # The channels and creatures of its own session.
         self.rooms = OwnRooms(service, gem.state, self._is_chat, changed)
         # When the user wrote to it last, since KT runs.
@@ -138,6 +140,10 @@ class Desk:
         if self._acts[0] != look:
             self._acts = (look, self._made.acts(look))
         return self._acts[1]
+
+    async def turn_ends(self) -> None:
+        """The next turn runs on the model that was chosen during this one."""
+        await self.model.follow(turn_ends=True)
 
     def user_writes(self) -> None:
         """Whoever writes to it has seen the results that have rung."""
