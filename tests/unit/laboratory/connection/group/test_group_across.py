@@ -232,13 +232,20 @@ async def test_a_creature_of_this_computer_manages_its_team_on_a_worker():
 
 
 async def test_a_message_for_an_absent_machine_waits_and_arrives_in_order(monkeypatch):
+    """Fault: one written after a connection had ended, and before the host's service
+    heard of that, was taken for one to a creature that is gone."""
     monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
     async with two_workers() as (service, engines, _w1, _w2):
         a, b = await team_of_two(service, engines)
         await service.list_creatures()
-        await service.leave()
+        service.wire.cut()
+        await wait_until(lambda: not service._host.client_instance("w1"), timeout=10)
         for text in ("task one", "task two"):
-            answer = json.loads((await send(b, "a", text)).output)
+            if text == "task two":
+                await service.leave()
+            sent = await send(b, "a", text)
+            assert not sent.error, sent.error
+            answer = json.loads(sent.output)
             assert answer["delivered"] is False
             assert answer["held_for"] == "w1"
             assert "is back" in answer["note"]

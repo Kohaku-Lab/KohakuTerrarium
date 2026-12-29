@@ -226,6 +226,11 @@ class GroupHost:
         except (NodeLostError, RequestAbortedError):
             return {"away": machine}
         except KeyError:
+            # Its connection may have ended a moment before the service hears of it.
+            if machine != service.node_id and not service._host.client_instance(
+                machine
+            ):
+                return {"away": machine}
             return {"unknown": f"{creature_id!r} no longer runs on {machine!r}"}
         except RequestEndedError as exc:
             return {"refused": f"machine {machine!r} did not take the message: {exc}"}
