@@ -346,10 +346,12 @@ class TestBootstrapIntegration:
         # always produces a registry) and the
         # default-on ``ui.apps`` plugin's ``canvas``, which the model does
         # not see while no client draws ``kt.app``, and the default-on
-        # ``persistent`` plugin's ``wake_later``, hidden while the mode is off, and
+        # ``persistent`` plugin's ``wake_later``, hidden while the mode is off, the
+        # ``ui.view`` plugin's ``adjust_view``, hidden without a window to change, and
         # the tools of the ``browser`` and ``computer`` plugins, hidden until the user
         # opens them.
         assert sorted(agent.registry.list_tools()) == [
+            "adjust_view",
             "browser_act",
             "browser_eval",
             "browser_navigate",
@@ -915,6 +917,7 @@ class TestBootstrapIntegration:
             "memory",
             "read",
             "skill",
+            "adjust_view",
             "browser_act",
             "browser_eval",
             "browser_navigate",

@@ -57,7 +57,7 @@ def _window(agent: Any, chosen: Any) -> tuple[dict[str, Any] | None, str]:
     return None, which_window([text for _, text in found])
 
 
-@register_builtin(ADJUST_VIEW)
+@register_builtin("adjust_view")
 class AdjustViewTool(BaseTool):
     """Show the user something in the window they wrote in, at once."""
 
