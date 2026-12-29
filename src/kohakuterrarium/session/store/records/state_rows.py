@@ -11,7 +11,7 @@ from kohakuterrarium.session.store.events.counters import (
     EXACT_EVENT_ID_KEY,
     MAX_EVENT_ID_KEY,
 )
-from kohakuterrarium.session.store.events.digest_store import is_digest_key
+from kohakuterrarium.session.store.events.digests.store import is_digest_key
 from kohakuterrarium.session.store.events.left import LEFT_PREFIX
 from kohakuterrarium.session.store.records.conversation.snapshot import CHECKPOINT_STATE
 from kohakuterrarium.session.store.records.pearls import PEARLS_BY_OTHERS_KEY

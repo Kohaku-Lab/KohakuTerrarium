@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.packages.resolve import is_package_ref, resolve_package_path
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.file.atomic import read_all
 
 if TYPE_CHECKING:
     from ruamel.yaml.comments import CommentedMap
@@ -52,7 +53,7 @@ def wiring_entry(
 def detect_config_var(py_path: Path) -> str | None:
     """The first module-level name bound to a ``SubAgentConfig(...)`` call."""
     try:
-        return config_var_of(py_path.read_text(encoding="utf-8"))
+        return config_var_of(read_all(py_path, encoding="utf-8"))
     except OSError:
         return None
 

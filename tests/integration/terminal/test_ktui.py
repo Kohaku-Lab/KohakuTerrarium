@@ -2846,8 +2846,10 @@ class TestKtuiWorkflow:
             with monkeypatch.context() as plain:
                 plain.setenv("NO_COLOR", "1")
                 shell.refresh()
-                await _until(lambda: "◯ root" in "\n".join(app.screen()), "the marks")
-                assert "● helper" in "\n".join(app.screen()), "stopped"
+                await _until(
+                    lambda: all(one in screen() for one in ("◯ root", "● helper")),
+                    "the marks, and helper stopped",
+                )
             app.inject({"resize": (100, 30)})
             await _until(lambda: "creatures" in "\n".join(app.screen()), "the rail")
             await _type(app, "/start")

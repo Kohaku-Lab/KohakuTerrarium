@@ -21,7 +21,10 @@ from kohakuterrarium.studio.editors.workspace.manifest import (
     save_sidecar_doc,
     write_codegen_sidecars,
 )
-from kohakuterrarium.utils.file.atomic import write_user_text
+from kohakuterrarium.utils.file.atomic import (
+    read_all,
+    write_user_text,
+)
 
 
 def _singular(kind: str) -> str:
@@ -114,7 +117,7 @@ def view_module(
 
     ``NotPythonError`` or ``RoundTripError`` say why the other view cannot show it.
     """
-    on_disk = path.read_text(encoding="utf-8") if path is not None else None
+    on_disk = read_all(path, encoding="utf-8") if path is not None else None
     source = rendered_source(kind, name, data, on_disk, declared)
     check_python(source)
     form = data.get("form") or {}
@@ -143,7 +146,7 @@ def save_module(
     """
     name = sanitize_name(name)
     path = existing_path or fallback_path
-    on_disk = path.read_text(encoding="utf-8") if path.exists() else None
+    on_disk = read_all(path, encoding="utf-8") if path.exists() else None
     source = rendered_source(kind, name, data, on_disk, declared)
     write_user_text(path, source)
     write_codegen_sidecars(get_codegen(kind), data.get("form") or {}, path)

@@ -13,7 +13,7 @@ from kohakuterrarium.session.store.events.digest import (
     VERSION,
     EventDigest,
 )
-from kohakuterrarium.session.store.events.digest_shared import SharedDigests
+from kohakuterrarium.session.store.events.digests.shared import SharedDigests
 from kohakuterrarium.session.store.events.paths import share_branch_paths
 from kohakuterrarium.session.store.events.seq_index import EventSeqIndex
 from kohakuterrarium.session.store.events.tally import TurnTally, usage_among

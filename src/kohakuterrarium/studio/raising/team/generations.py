@@ -37,7 +37,10 @@ from kohakuterrarium.studio.raising.team.recipe import (
     recipe_file,
     talk_of,
 )
-from kohakuterrarium.utils.file.atomic import remove_file
+from kohakuterrarium.utils.file.atomic import (
+    read_all,
+    remove_file,
+)
 
 # The folder of the recipe, in the names of the files.
 OWN = "terrarium/"
@@ -367,7 +370,7 @@ def _whole(home: str, folder: Path) -> dict[str, Path]:
 
 def _digest(file: Path) -> str:
     try:
-        return hashlib.sha256(file.read_bytes()).hexdigest()
+        return hashlib.sha256(read_all(file)).hexdigest()
     except OSError:
         return "-"
 

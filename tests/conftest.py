@@ -79,6 +79,8 @@ os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
 from tests.helpers import real_config_guard  # noqa: E402
 
 _popen_init = subprocess.Popen.__init__
+# A test may say that it runs on another system.
+_ON_WINDOWS = sys.platform == "win32"
 
 
 def _popen_init_apart(self, *args, **kwargs):
@@ -86,7 +88,7 @@ def _popen_init_apart(self, *args, **kwargs):
     kwargs["env"] = real_config_guard.child_environment(
         kwargs.get("env"), _SESSION_CONFIG_DIR
     )
-    if sys.platform == "win32":
+    if _ON_WINDOWS:
         # A detached parent has no console, so every console child (xdist workers,
         # import-contract probes, git) would open its own window.
         flags = kwargs.get("creationflags", 0)

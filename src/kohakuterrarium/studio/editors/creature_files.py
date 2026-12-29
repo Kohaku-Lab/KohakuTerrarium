@@ -4,6 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.file.walk import ALWAYS_SKIP_NAMES
 
 # What lies in the folder of a creature and is no part of it.
@@ -30,7 +31,7 @@ def state_of_files(folder: Path) -> str:
     for path in own_files(folder):
         told.update(path.relative_to(folder).as_posix().encode())
         try:
-            told.update(b"\0" + hashlib.sha256(path.read_bytes()).digest())
+            told.update(b"\0" + hashlib.sha256(read_all(path)).digest())
         except OSError:
             told.update(b"\0-")
     return told.hexdigest()[:16]

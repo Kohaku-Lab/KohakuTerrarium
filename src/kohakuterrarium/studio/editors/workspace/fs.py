@@ -48,6 +48,7 @@ from kohakuterrarium.studio.editors.workspace.manifest import (
 from kohakuterrarium.studio.editors.workspace.package import make_package
 from kohakuterrarium.studio.editors.yaml.creature import load_creature_file
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.wording.language import other_languages
 from kohakuterrarium.utils.logging import get_logger
 
@@ -304,7 +305,7 @@ class LocalWorkspace:
         folder = self.creatures_dir / sanitize_name(name)
         if (config := find_config_file(folder)) is None:
             return ""
-        return creatures_crud.state_of(config.read_bytes(), _collect_prompts(folder))
+        return creatures_crud.state_of(read_all(config), _collect_prompts(folder))
 
     def save_creature(self, name: str, body: dict) -> dict:
         creatures_crud.save_creature(
@@ -337,7 +338,7 @@ class LocalWorkspace:
         target = ensure_in_root(creature_dir, rel)
         if not target.exists():
             raise FileNotFoundError(str(target))
-        return target.read_text(encoding="utf-8")
+        return read_all(target, encoding="utf-8")
 
     def write_prompt(self, creature: str, rel: str, body: str) -> None:
         creatures_crud.write_prompt(self.creatures_dir, creature, rel, body)
@@ -370,7 +371,7 @@ class LocalWorkspace:
             raise FileNotFoundError(f"{kind}/{name}")
 
         schema = read_sidecar_schema(path) if kind == "plugins" else None
-        source = path.read_text(encoding="utf-8")
+        source = read_all(path, encoding="utf-8")
         return {
             **modules_crud.read_module(kind, source, schema, self._class(kind, name)),
             "kind": kind,
@@ -477,7 +478,7 @@ class LocalWorkspace:
         if was_here and declared not in _class_names(path):
             new = (data.get("form") or {}).get("class_name")
             self._keep_class(
-                kind, name, class_of_module(path.read_text("utf-8"), kind, new)
+                kind, name, class_of_module(read_all(path, encoding="utf-8"), kind, new)
             )
         return self.load_module(kind, name)
 
@@ -541,7 +542,7 @@ def _made_of(team: Path, members: list[dict]) -> list[str]:
 
 
 def _class_names(path: Path) -> set[str]:
-    return loadable_names(path.read_text(encoding="utf-8"))
+    return loadable_names(read_all(path, encoding="utf-8"))
 
 
 def find_config_file(creature_dir: Path) -> Path | None:
@@ -561,7 +562,7 @@ def _collect_prompts(creature_dir: Path) -> dict[str, str]:
         if p.is_file() and p.suffix.lower() in (".md", ".txt"):
             rel = p.relative_to(creature_dir).as_posix()
             try:
-                prompts[rel] = p.read_text(encoding="utf-8")
+                prompts[rel] = read_all(p, encoding="utf-8")
             except Exception:
                 continue
     return prompts

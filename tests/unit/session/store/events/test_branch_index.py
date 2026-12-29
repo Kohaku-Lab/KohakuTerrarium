@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-import kohakuterrarium.session.store.events.digest_store as digest_store
+import kohakuterrarium.session.store.events.digests.store as digest_store
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.branch_index import BranchIndex
 

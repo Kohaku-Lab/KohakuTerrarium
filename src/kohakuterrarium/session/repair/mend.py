@@ -38,7 +38,7 @@ from kohakuterrarium.session.repair.mark import (
 from kohakuterrarium.session.repair.note import add_file_note
 from kohakuterrarium.session.repair.salvage import salvage
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.events.digest_store import is_digest_key
+from kohakuterrarium.session.store.events.digests.store import is_digest_key
 from kohakuterrarium.session.store.events.seq_index import event_seq
 from kohakuterrarium.session.store.lifecycle.lock import (
     acquire_writer_lock,

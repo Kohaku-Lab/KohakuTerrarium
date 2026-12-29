@@ -21,6 +21,7 @@ from kohakuterrarium.studio.editors.workspace.wiring import (
     module_target,
 )
 from kohakuterrarium.studio.editors.yaml.creature import load_creature_file
+from kohakuterrarium.utils.file.atomic import read_all
 
 # What the page calls a part, and the list of the config with its entry.
 KINDS = {
@@ -43,7 +44,7 @@ class Code:
     class_name: str = ""
 
     def text(self) -> str:
-        return self.path.read_text(encoding="utf-8")
+        return read_all(self.path, encoding="utf-8")
 
 
 @dataclass(frozen=True)

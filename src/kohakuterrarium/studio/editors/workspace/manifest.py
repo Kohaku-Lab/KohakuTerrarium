@@ -32,7 +32,10 @@ from kohakuterrarium.studio.editors.yaml.manifest import (
     load_manifest,
     save_manifest,
 )
-from kohakuterrarium.utils.file.atomic import write_user_text
+from kohakuterrarium.utils.file.atomic import (
+    read_all,
+    write_user_text,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -125,7 +128,7 @@ def file_description(file: Path, kind: str, class_name: str | None = None) -> st
     """What the code in ``file``, a module of ``kind``, says it is for, else ""."""
     if file.suffix != ".py" or not file.is_file():
         return ""
-    source = file.read_text(encoding="utf-8", errors="replace")
+    source = read_all(file).decode("utf-8", "replace").replace("\r\n", "\n")
     return module_description(source, class_of_module(source, kind, class_name) or "")
 
 
@@ -161,7 +164,7 @@ def _unwritten_prompt(folder: Path) -> str:
     file = folder / "prompts" / "system.md"
     if not file.is_file():
         return ""
-    prompt = file.read_text(encoding="utf-8", errors="replace")
+    prompt = read_all(file).decode("utf-8", "replace").replace("\r\n", "\n")
     return prompt if is_untouched(prompt) else ""
 
 
@@ -214,7 +217,7 @@ def load_sidecar_doc(py_path: Path, root_path: Path) -> dict:
     offer creation without treating absence as an error.
     """
     sidecar = py_path.with_suffix(".md")
-    content = sidecar.read_text(encoding="utf-8") if sidecar.exists() else ""
+    content = read_all(sidecar, encoding="utf-8") if sidecar.exists() else ""
     return {
         "content": content,
         "path": str(sidecar.relative_to(root_path)).replace("\\", "/"),
@@ -238,7 +241,7 @@ def read_sidecar_schema(py_path: Path) -> list | None:
     if not sidecar.is_file():
         return None
     try:
-        data = json.loads(sidecar.read_text(encoding="utf-8"))
+        data = json.loads(read_all(sidecar, encoding="utf-8"))
     except (OSError, ValueError):
         return None
     return data if isinstance(data, list) else None
@@ -517,6 +520,6 @@ def detect_class_name(py_path: Path, kind: str) -> str | None:
     if kind == "subagents":
         return None
     try:
-        return class_of_module(py_path.read_text(encoding="utf-8"), kind)
+        return class_of_module(read_all(py_path, encoding="utf-8"), kind)
     except (OSError, UnicodeDecodeError):
         return None

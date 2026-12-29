@@ -21,6 +21,7 @@ from kohakuterrarium.studio.editors.yaml.creature import (
     save_creature_merged,
 )
 from kohakuterrarium.utils.file.atomic import (
+    read_all,
     read_json,
     remove_file,
     write_json,
@@ -232,7 +233,7 @@ class Generations:
         made = self.files(after) if after is not None else {}
         for path in paths:
             if path in before:
-                write_user_file(self.place(path), before[path].read_bytes())
+                write_user_file(self.place(path), read_all(before[path]))
             elif path in now and _same(made.get(path), now[path]):
                 self._remove(now[path])
 
@@ -260,7 +261,7 @@ class Generations:
                 self._remove(file)
         for path, file in before.items():
             if not _same(file, now.get(path)):
-                write_user_file(self.place(path), file.read_bytes())
+                write_user_file(self.place(path), read_all(file))
 
     def copy_to(self, key: str, place: Path) -> Path:
         """A creature of its own in ``place`` that is what this one was in ``key``."""
@@ -297,7 +298,7 @@ def _same(one: Path | None, other: Path | None) -> bool:
         return False
     if one.stat().st_size != other.stat().st_size:
         return False
-    return one.read_bytes() == other.read_bytes()
+    return read_all(one) == read_all(other)
 
 
 def _name(folder: Path) -> str:
@@ -312,7 +313,7 @@ def _text(file: Path | None) -> str | None:
     if file is None:
         return None
     try:
-        return file.read_text(encoding="utf-8")
+        return read_all(file, encoding="utf-8")
     except UnicodeDecodeError:
         return f"({file.stat().st_size} bytes)"
 

@@ -21,6 +21,7 @@ from kohakuterrarium.studio.editors.yaml.creature import (
     load_creature_file,
     save_creature_file,
 )
+from kohakuterrarium.utils.file.atomic import read_all
 
 _IDENTITY_FIELD = {"tools": "tool_name", "plugins": "name", "subagents": "name"}
 
@@ -94,7 +95,7 @@ def loads_as_copy(ws: Any, kind: str, name: str) -> bool:
     """
     path = _module_file(ws, kind, name)
     try:
-        source = path.read_text(encoding="utf-8")
+        source = read_all(path, encoding="utf-8")
         tree = ast.parse(source)
     except (OSError, SyntaxError, ValueError):
         return True

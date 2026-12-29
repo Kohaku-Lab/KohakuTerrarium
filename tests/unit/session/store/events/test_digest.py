@@ -8,7 +8,7 @@ import pytest
 from kohakuvault import KVault
 
 import kohakuterrarium.session.store.events.digest as digest_mod
-import kohakuterrarium.session.store.events.digest_store as digest_store
+import kohakuterrarium.session.store.events.digests.store as digest_store
 from kohakuterrarium.core.compact.branch import compute_replaced_range
 from kohakuterrarium.session.conversation.message_history import (
     indexed_live_path,
@@ -21,7 +21,7 @@ from kohakuterrarium.session.history.replay import (
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.digest import STUB_FLAG, EventDigest
-from kohakuterrarium.session.store.events.digest_store import digest_key
+from kohakuterrarium.session.store.events.digests.store import digest_key
 
 
 def _turn(store, turn, branch, path, *, user=True, extra=2):

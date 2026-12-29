@@ -90,22 +90,25 @@ class NewestOutput:
         new = self._file.read(max(0, size - self._at))
         self._at += len(new)
         if self._at - self._freed >= FILE_BYTES:
-            self._free()
+            new += self._free()
         text = self._decoder.decode(new, ended)
         if skipped:
             text = text[text.find("\n") + 1 :]
         self.text.add(text)
         return bool(skipped)
 
-    def _free(self) -> None:
+    def _free(self) -> bytes:
+        """Empty what was read; what the command wrote until this moment."""
         # Programs of Git write nothing to a file they may only append to, so on
         # Windows the place where the next one writes has to stay.
         if sys.platform == "win32":
             _order(self._file, _SET_ZERO, struct.pack("=qq", self._freed, self._at))
             self._freed = self._at
-        else:
-            self._file.truncate(0)
-            self._at = 0
+            return b""
+        late = self._file.read(KEPT_BYTES)
+        self._file.truncate(0)
+        self._at = 0
+        return late
 
     def since(self, after: int | None) -> tuple[int, str]:
         """As :meth:`NewestText.since` has it."""

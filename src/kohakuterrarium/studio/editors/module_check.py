@@ -16,6 +16,7 @@ from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import BaseTool
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.studio.editors.workspace.wiring import module_wiring
+from kohakuterrarium.utils.file.atomic import read_all
 
 BASE_TYPES: dict[str, type] = {
     "tools": BaseTool,
@@ -39,7 +40,7 @@ def check_module(ws: Any, kind: str, name: str) -> dict:
     info = module_wiring(ws, kind, name)
     path = ws._find_module_file(kind, name).resolve()
     try:
-        compile(path.read_text(encoding="utf-8"), str(path), "exec")
+        compile(read_all(path, encoding="utf-8"), str(path), "exec")
     except SyntaxError as e:
         return _fail("syntax_error", str(e.msg), e.lineno)
 

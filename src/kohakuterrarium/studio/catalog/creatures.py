@@ -9,6 +9,7 @@ from kohakuterrarium.studio.editors.utils_paths import (
     ensure_in_root,
     sanitize_name,
 )
+from kohakuterrarium.utils.file.atomic import read_all
 
 
 def list_creatures(ws) -> list[dict]:
@@ -30,7 +31,7 @@ def read_prompt(ws, creature: str, rel: str) -> str:
     target = ensure_in_root(creature_dir, rel)
     if not target.exists():
         raise FileNotFoundError(str(target))
-    return target.read_text(encoding="utf-8")
+    return read_all(target, encoding="utf-8")
 
 
 # Consumers can handle path-safety failures without depending on editor internals.

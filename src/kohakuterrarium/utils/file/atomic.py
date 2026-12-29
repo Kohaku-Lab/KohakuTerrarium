@@ -134,7 +134,7 @@ def write_user_file(path: Path, data: bytes) -> None:
 
 def write_user_text(path: Path, text: str) -> None:
     """:func:`write_user_file` for a text, with the line ends that the file has."""
-    crlf = path.is_file() and b"\r\n" in path.read_bytes()
+    crlf = path.is_file() and b"\r\n" in read_all(path)
     text = text.replace("\r\n", "\n")
     write_user_file(path, (text.replace("\n", "\r\n") if crlf else text).encode())
 

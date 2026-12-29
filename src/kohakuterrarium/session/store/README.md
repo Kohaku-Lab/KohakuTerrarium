@@ -41,8 +41,9 @@ store/
 │   ├── key_index.py     rebuildable event-id locators
 │   ├── seq_index.py     rebuildable sequence-ordered key lists (range and reverse reads)
 │   ├── digest.py        EventDigest             payload-free lineage, job, summary and pearl index
-│   ├── digest_store.py  EventDigestMixin        digest load, persistence, sequence reads
-│   ├── digest_shared.py                         digests of read-only files, shared by their readers
+│   ├── digests/
+│   │   ├── store.py     EventDigestMixin        digest load, persistence, sequence reads
+│   │   └── shared.py                            digests of read-only files, shared by their readers
 │   ├── paths.py         sharing of equal branch paths across one read
 │   ├── former_names.py  current_type            event types under their present names
 │   ├── path_codec.py    BranchPathCodec         branch paths stored once as lineage nodes
@@ -315,7 +316,7 @@ saved is read from the log too.
 
 The size of a session does not count for this:
 
-- `older/light.py` reads the log without its long texts, but for the part that the
+- `session/conversation/older/light.py` reads the log without its long texts, but for the part that the
   conversation has. Whoever reads a text that was left out raises `WholeLogNeededError`
   (`events/light.py`), and then the whole log is read. About 2 KB of memory stay for each
   event.

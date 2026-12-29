@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from kohakuterrarium.session.store.events.digest_store import (
+from kohakuterrarium.session.store.events.digests.store import (
     digest_key,
     is_digest_key,
 )

@@ -32,6 +32,7 @@ from kohakuterrarium.studio.editors.yaml.manifest import (
     save_manifest,
 )
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.atomic import read_all
 
 comes_from = deferred("kohakuterrarium.packages.installed.record:comes_from")
 install_package_op = deferred(
@@ -203,7 +204,7 @@ def _loaded(file: Path) -> Any:
 
 def _tree(file: Path) -> ast.AST:
     try:
-        return ast.parse(file.read_text("utf-8"))
+        return ast.parse(read_all(file, encoding="utf-8"))
     except (SyntaxError, ValueError):
         return ast.Module([], [])
 
@@ -265,7 +266,7 @@ def _write(taken: _Taken, root: Path, name: str, sources: dict[str, str]) -> Non
         if changed:
             save_manifest(target, config)
         elif file.suffix in _TEXT:
-            source = file.read_bytes().decode("utf-8", errors="surrogateescape")
+            source = read_all(file).decode("utf-8", errors="surrogateescape")
             new = taken.rewritten(source, name)
             target.write_bytes(new.encode("utf-8", errors="surrogateescape"))
         else:
