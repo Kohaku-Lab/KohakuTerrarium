@@ -54,7 +54,7 @@ tags:
 | 设置 Gems 并和它聊天 | 侧边栏的 **Gems** | `/gems` | `kt gems` |
 | 接入 Claude Code、Codex、agy 或别的 Agent | Agent 列表里的 **+** → **Claude Code、Codex、agy…** | `/invite`、关系图页上按 `i` | `kt link add`、`kt link invite`、`kt link list`、`kt link remove` |
 | 找包、安装包 | **资源库** → **浏览**、**从来源安装** | `/setup` 安装推荐的那些 | `kt marketplace search`、`kt install` |
-| 看装了哪些 | **资源库** → **已安装** | 设置 → **包** | `kt list`、`kt info` |
+| 看装了哪些 | **资源库** → **已安装** | 设置 → **扩展包** | `kt list`、`kt info` |
 | 更新、卸载 | **资源库** → **已安装** | | `kt update`、`kt uninstall` |
 | 改包里的文件 | **资源库** → **已安装** → 铅笔按钮 | | `kt edit` |
 | 看各个包带来的工具、插件和模型 | **资源库** → **模块** | `ctrl+k` | `kt extension list`、`kt extension info` |

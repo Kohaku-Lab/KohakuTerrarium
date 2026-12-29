@@ -53,7 +53,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Forget the sign-in kept on this computer for the server at --url": (
         "忘記這台電腦為 --url 的伺服器記住的登入",
-        "忘记这台电脑为 --url 的服务器记住的登录",
+        "清除本机为 --url 服务器保存的登录信息",
         "--url のサーバー用にこのコンピューターに保存したログインを消す",
         "--url 서버용으로 이 컴퓨터에 남겨 둔 로그인을 지우기",
         "Die auf diesem Computer gemerkte Anmeldung beim Server unter --url vergessen",
@@ -109,7 +109,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "print the result as JSON for programs": (
         "以 JSON 輸出結果，給程式讀",
-        "以 JSON 输出结果，给程序读",
+        "以 JSON 格式输出结果，便于程序读取",
         "結果を JSON で出力（プログラム向け）",
         "결과를 JSON으로 출력(프로그램용)",
         "das Ergebnis als JSON ausgeben, für Programme",
@@ -131,7 +131,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     # kt doctor, kt login
     "Also check this package, creature or recipe: a folder, or @package/creatures/name": (
         "也檢查這個套件、生物或配方：資料夾，或 @套件/creatures/名稱",
-        "也检查这个包、生物或配方：文件夹，或 @包/creatures/名称",
+        "一并检查指定的扩展包、生物或配方：文件夹，或 @扩展包/creatures/名称",
         "このパッケージ、クリーチャー、レシピも確認：フォルダー、または @パッケージ/creatures/名前",
         "이 패키지, 크리처, 레시피도 점검: 폴더 또는 @패키지/creatures/이름",
         "Auch dieses Paket, diese Kreatur oder dieses Rezept prüfen: ein Ordner oder @paket/creatures/name",
@@ -139,21 +139,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     # kt validate
     "Check a package before you share it: one line for each fault": (
         "分享套件之前先檢查：每個錯誤一行",
-        "分享包之前先检查：每个错误一行",
+        "分享扩展包前先做检查：每条错误占一行",
         "公開する前にパッケージを確認：問題 1 件につき 1 行",
         "공유하기 전에 패키지를 점검: 문제마다 한 줄",
         "Ein Paket prüfen, bevor du es teilst: eine Zeile je Fehler",
     ),
     "Check a package, a creature or a recipe without a model. It need not be installed, and its code is imported. Each fault is one line, file:line: what is wrong. The exit code is 0 without faults, else 1.": (
         "不用模型就能檢查套件、生物或配方。不必先安裝；它的程式碼會被載入。每個錯誤一行：檔案:行號: 哪裡不對。沒有錯誤時 exit code 是 0，否則是 1。",
-        "不用模型就能检查包、生物或配方。不必先安装；它的代码会被加载。每个错误一行：文件:行号: 哪里不对。没有错误时退出码是 0，否则是 1。",
+        "无需模型即可检查扩展包、生物或配方。无需预先安装，其代码会被导入检查。每条错误占一行（文件:行号: 错误原因）。无错误时退出码为 0，否则为 1。",
         "モデルなしでパッケージ、クリーチャー、レシピを確認します。インストールは不要で、コードは読み込まれます。問題は 1 件 1 行で、ファイル:行: 内容 と表示します。終了コードは問題がなければ 0、あれば 1 です。",
         "모델 없이 패키지, 크리처, 레시피를 점검합니다. 설치하지 않아도 되며, 코드는 불러옵니다. 문제마다 한 줄로 파일:줄: 내용을 보여 줍니다. 문제가 없으면 종료 코드가 0, 있으면 1입니다.",
         "Prüft ein Paket, eine Kreatur oder ein Rezept ohne Modell. Es muss nicht installiert sein; sein Code wird geladen. Jeder Fehler ist eine Zeile, Datei:Zeile: was nicht stimmt. Der Exit-Code ist 0 ohne Fehler, sonst 1.",
     ),
     "A folder, or @package/creatures/name (default: this folder)": (
         "資料夾，或 @套件/creatures/名稱（預設：目前的資料夾）",
-        "文件夹，或 @包/creatures/名称（默认：当前文件夹）",
+        "文件夹，或 @扩展包/creatures/名称（默认：当前文件夹）",
         "フォルダー、または @パッケージ/creatures/名前（既定：今のフォルダー）",
         "폴더 또는 @패키지/creatures/이름(기본값: 현재 폴더)",
         "Ein Ordner oder @paket/creatures/name (Standard: dieser Ordner)",
@@ -181,7 +181,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Codex: sign in with a code on any device instead of this computer's browser": (
         "Codex：不用這台電腦的瀏覽器，改用代碼在任何裝置上登入",
-        "Codex：不用这台电脑的浏览器，改用验证码在任何设备上登录",
+        "Codex：不使用本机浏览器，改用验证码在任意设备上登录",
         "Codex：このコンピューターのブラウザーの代わりに、どのデバイスからでもコードでログイン",
         "Codex: 이 컴퓨터의 브라우저 대신 아무 기기에서나 코드로 로그인",
         "Codex: mit einem Code auf einem beliebigen Gerät anmelden statt im Browser dieses Computers",
@@ -196,7 +196,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "A creature folder, or @package/creatures/name": (
         "生物的資料夾，或 @套件/creatures/名稱",
-        "生物的文件夹，或 @包/creatures/名称",
+        "生物文件夹，或 @扩展包/creatures/名称",
         "クリーチャーのフォルダー、または @パッケージ/creatures/名前",
         "크리처 폴더 또는 @패키지/creatures/이름",
         "Der Ordner einer Kreatur oder @paket/creatures/name",
@@ -217,28 +217,28 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Use this name for the package": (
         "套件用這個名稱",
-        "给包用这个名称",
+        "为扩展包指定此名称",
         "パッケージをこの名前にする",
         "패키지를 이 이름으로 부름",
         "Das Paket so nennen",
     ),
     "Leave out the Python packages it needs": (
         "不安裝它需要的 Python 套件",
-        "不安装它需要的 Python 包",
+        "跳过安装所需的 Python 依赖包",
         "必要な Python パッケージを入れない",
         "필요한 Python 패키지를 설치하지 않음",
         "Die benötigten Python-Pakete weglassen",
     ),
     "Name of the package": (
         "套件的名稱",
-        "包的名称",
+        "扩展包名称",
         "パッケージの名前",
         "패키지 이름",
         "Name des Pakets",
     ),
     "Update all that came from git": (
         "更新所有從 git 安裝的套件",
-        "更新所有从 git 安装的包",
+        "更新所有通过 git 安装的扩展包",
         "git から入れたものをすべて更新",
         "git에서 설치한 것을 모두 업데이트",
         "Alle aktualisieren, die aus git kommen",

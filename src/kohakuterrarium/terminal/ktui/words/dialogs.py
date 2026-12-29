@@ -237,7 +237,7 @@ WORDS = {
     ),
     "connect Claude Code, Codex, agy …: in this team, in this session, or managing KT; who is here": (
         "接上 Claude Code、Codex、agy…：進這個團隊、進這段對話，或讓它管整個 KT；看現在有誰",
-        "连接 Claude Code、Codex、agy…：在这个团队、加入这个对话或管理 KT；看谁在",
+        "连接 Claude Code、Codex、agy…：加入团队、加入当前对话或管理 KT；查看谁在",
         "Claude Code、Codex、agy などをつなぐ：このチーム、このセッション、または KT の管理。誰がいるか",
         "Claude Code, Codex, agy 등 연결: 이 팀, 이 세션, 또는 KT 관리. 누가 있는지",
         "Claude Code, Codex, agy … verbinden: in diesem Team, in dieser Sitzung oder als Verwalter; wer da ist",
@@ -396,7 +396,7 @@ WORDS = {
     ),
     "start something new": (
         "啟動新的",
-        "启动新的",
+        "开始新的",
         "新しく始める",
         "새로 시작",
         "etwas Neues starten",
@@ -752,7 +752,7 @@ WORDS = {
     ),
     "Copy takes the rest of the text too: how the agent gets the program, and how it hears you.": (
         "複製時會連後面的說明一起帶走：agent 要怎麼裝這個程式、怎麼收到你的話。",
-        "复制时也会带上其余的文字：Agent 怎么取得程序、怎么听到你说话。",
+        "复制时会一并带上后续说明：Agent 如何获取程序、如何接收你的消息。",
         "コピーには残りの文も入ります。プログラムの入手方法と、あなたの声の届き方です。",
         "복사하면 나머지 글도 함께 들어갑니다. 프로그램을 받는 방법과 당신의 말을 듣는 방법입니다.",
         "Kopieren nimmt auch den restlichen Text mit: wie der Agent das Programm bekommt und wie er dich hört.",
@@ -791,7 +791,7 @@ WORDS = {
     ),
     "reading what was said · sessions left: {n}": (
         "正在翻以前聊過的內容 · 還剩 {n} 段對話",
-        "正在读过去说过的话 · 还有 {n} 个对话",
+        "正在读取历史对话内容 · 剩余 {n} 个对话",
         "これまでの発言を読み込み中 · 残り {n} セッション",
         "지금까지 한 말을 읽는 중 · 세션 {n}개 남음",
         "liest das Gesagte · verbleibende Sitzungen: {n}",
@@ -919,7 +919,7 @@ WORDS = {
     ),
     "Its creatures' desktops: {desks}.": (
         "它的生物用過的桌面：{desks} 個。",
-        "它的生物的桌面：{desks} 个。",
+        "它的生物用过的桌面：{desks} 个。",
         "クリーチャーのデスクトップ：{desks} 件。",
         "크리처의 데스크톱: {desks}개.",
         "Desktops ihrer Kreaturen: {desks}.",
@@ -975,7 +975,7 @@ WORDS = {
     ),
     "It is saved. To resume it:": (
         "紀錄有存著。要接著做：",
-        "它已经保存。要继续：",
+        "对话已保存。要继续：",
         "保存されています。再開するには：",
         "저장되어 있습니다. 재개하려면:",
         "Sie ist gespeichert. Zum Fortsetzen:",
@@ -1167,14 +1167,14 @@ WORDS = {
     ),
     "Nothing to start yet: no creature or terrarium is installed.": (
         "還沒有東西可以啟動：一個生物或生態瓶都沒裝。",
-        "还没有可以启动的：没有安装生物或生态瓶。",
+        "还没有可启动的内容：尚未安装任何生物或生态瓶。",
         "まだ始められるものがありません。クリーチャーもテラリウムもインストールされていません。",
         "아직 시작할 것이 없습니다. 설치된 크리처나 테라리움이 없습니다.",
         "Noch nichts zu starten: keine Kreatur und kein Terrarium installiert.",
     ),
     "{package} brings ready ones; without it you start with a plain creature.": (
         "{package} 裡有現成的；不裝的話，就從一隻基本款生物開始。",
-        "{package} 有现成的；不安装的话，会从一只基本的生物开始。",
+        "{package} 里有现成的生物；不安装的话，将从一只基础生物开始。",
         "{package} にはすぐ使えるものがあります。なければ基本のクリーチャーで始めます。",
         "{package}에는 준비된 것이 있습니다. 없으면 기본 크리처로 시작합니다.",
         "{package} bringt fertige mit; ohne beginnst du mit einer einfachen Kreatur.",
@@ -1195,14 +1195,14 @@ WORDS = {
     ),
     "You start with a plain creature for now.": (
         "那就先從一隻基本款生物開始。",
-        "先从一只基本的生物开始。",
+        "先从一只基础生物开始。",
         "ひとまず基本のクリーチャーで始めます。",
         "우선 기본 크리처로 시작합니다.",
         "Du beginnst vorerst mit einer einfachen Kreatur.",
     ),
     "There is still nothing to start; `kt list` shows what is installed.": (
         "還是沒有東西可以啟動；`kt list` 可以看裝了什麼。",
-        "还是没有可以启动的；`kt list` 会列出已安装的。",
+        "仍然没有可启动的内容；运行 `kt list` 可查看已安装项。",
         "まだ始められるものがありません。`kt list` でインストール済みのものを確認できます。",
         "아직 시작할 것이 없습니다. `kt list`로 설치된 것을 볼 수 있습니다.",
         "Es gibt noch nichts zu starten; `kt list` zeigt, was installiert ist.",

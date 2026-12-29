@@ -41,7 +41,7 @@ export default {
     "reference.fixSaid": "把这里改好。",
     "reference.explain": "解释",
     "reference.explainSaid": "解释一下这里。",
-    "reference.sendsNow": "按下就发送",
+    "reference.sendsNow": "点击即发送",
     "reference.placeholder": "发消息，用 @ 加文件…",
     "reference.pick": "文件和成员",
     "reference.justChanged": "刚改过",
@@ -52,7 +52,7 @@ export default {
     "reference.changed": "这几行后来改过了，你问的时候是：",
     "reference.viewing": "正在看",
     "reference.viewingHint": "有变动时，会跟着下一条消息告诉生物。",
-    "reference.leaveOut": "不要告诉生物这个文件",
+    "reference.leaveOut": "不向生物提及这个文件",
   },
   ja: {
     "reference.fix": "修正",

@@ -101,7 +101,7 @@ WORDS = {
     ),
     "No Gems yet. Set one up: {command}": (
         "還沒有 Gems。設定一隻：{command}",
-        "还没有 Gems。设置一只：{command}",
+        "还没有 Gems。创建一只：{command}",
         "まだ Gems がいません。迎えるには: {command}",
         "아직 Gems가 없습니다. 하나 만드세요: {command}",
         "Noch kein Gems. Richte eines ein: {command}",

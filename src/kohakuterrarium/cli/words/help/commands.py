@@ -98,7 +98,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Show creature info": (
         "顯示一隻生物的資料",
-        "显示一只生物的资料",
+        "显示生物详情",
         "クリーチャーの情報を表示",
         "크리처 정보 표시",
         "Angaben zu einer Kreatur zeigen",
@@ -119,7 +119,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Validate your setup (config dir, packages, model, creature)": (
         "檢查設定是否正常（設定資料夾、套件、模型、生物）",
-        "检查设置是否正常（配置文件夹、包、模型、生物）",
+        "检查环境与配置是否正常（配置目录、扩展包、模型、生物）",
         "設定を確認（設定フォルダー、パッケージ、モデル、クリーチャー）",
         "설정 점검(설정 폴더, 패키지, 모델, 크리처)",
         "Die Einrichtung prüfen (Konfigurationsordner, Pakete, Modell, Kreatur)",
@@ -133,7 +133,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Forget the sign-in kept on this computer for the server at --url": (
         "忘記這台電腦為 --url 的伺服器記住的登入",
-        "忘记这台电脑为 --url 的服务器记住的登录",
+        "清除本机为 --url 服务器保存的登录信息",
         "--url のサーバー用にこのコンピューターに保存したログインを消す",
         "이 컴퓨터에 저장된 --url 서버의 로그인 정보 지우기",
         "Die auf diesem Computer gemerkte Anmeldung beim Server unter --url vergessen",
@@ -147,21 +147,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Install a creature/terrarium package": (
         "安裝含有生物或生態瓶的套件",
-        "安装含有生物或生态瓶的包",
+        "安装包含生物或生态瓶的扩展包",
         "クリーチャーやテラリウムのパッケージをインストール",
         "크리처나 테라리움 패키지 설치",
         "Ein Paket mit Kreaturen oder Terrarien installieren",
     ),
     "Remove an installed package (KT itself: kt self-uninstall)": (
         "移除已安裝的套件（移除 KT 本身：kt self-uninstall）",
-        "移除已安装的包（卸载 KT 本身：kt self-uninstall）",
+        "卸载已安装的扩展包（卸载 KT 本身：kt self-uninstall）",
         "インストール済みのパッケージを削除（KT 自体は kt self-uninstall）",
         "설치된 패키지 제거(KT 자체는 kt self-uninstall)",
         "Ein installiertes Paket entfernen (KT selbst: kt self-uninstall)",
     ),
     "Update installed package repositories": (
         "更新已安裝的套件",
-        "更新已安装的包",
+        "更新已安装的扩展包",
         "インストール済みのパッケージを更新",
         "설치된 패키지 업데이트",
         "Installierte Pakete aktualisieren",
@@ -217,7 +217,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Manage package extension modules": (
         "管理套件提供的擴充模組",
-        "管理包提供的扩展模块",
+        "管理扩展包提供的模块",
         "パッケージの拡張モジュールを管理",
         "패키지의 확장 모듈 관리",
         "Erweiterungen aus Paketen verwalten",
@@ -231,7 +231,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Start an MCP server once": (
         "把 MCP 伺服器啟動一次試試",
-        "把 MCP 服务器启动一次试试",
+        "试运行一次 MCP 服务器",
         "MCP サーバーを一度起動して試す",
         "MCP 서버를 한 번 시작해 보기",
         "Einen MCP-Server einmal starten",

@@ -236,7 +236,7 @@ export default {
       "它们能执行命令，实际上能读到这台电脑上的所有内容。受限的账号只能接触你指定的文件夹。",
     "audit.accounts.unsaved_logins.title": "磁盘满了：{count} 个登录没有保存",
     "audit.accounts.unsaved_logins.meaning":
-      "它们在 KohakuTerrarium 停止前都有效，之后这些人要重新登录。清出一些空间，它们就会自动保存。",
+      "它们在 KohakuTerrarium 停止前都有效，之后这些人要重新登录。腾出一些空间，它们就会自动保存。",
     "audit.level.note": "只是让你知道",
     "audit.level.chosen": "依照你的设置",
     "audit.reach.page_refused.title": "已拒绝：网站 {page} 的请求（{count} 个）",
@@ -274,10 +274,10 @@ export default {
     "audit.creatures.free.meaning": "它们会直接修改文件、执行命令，不会先问你。",
     "audit.approvals.remembered.title": "你设为始终允许的工具",
     "audit.approvals.remembered.meaning": "在这些对话里，使用这个工具时不会再问你。",
-    "audit.packages.full_access.title": "安装的包能做 KohakuTerrarium 能做的所有事",
+    "audit.packages.full_access.title": "已安装的扩展包能做 KohakuTerrarium 能做的所有事",
     "audit.packages.full_access.meaning":
       "它们的代码没有限制，也能用到你的密钥和文件。只留下你信任的。",
-    "audit.packages.untried.title": "还没用这个版本试过的包",
+    "audit.packages.untried.title": "尚未在此版本测试过的扩展包",
     "audit.packages.untried.meaning":
       "作者还没有用这个版本的 KohakuTerrarium 试过，可能照样能用；用起来不对劲时，先更新它。",
     "audit.sandbox.commands.title": "这台电脑上，沙箱限制不了命令",

@@ -24,14 +24,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "A creature folder, a recipe folder, or @package/creatures/name": (
         "生物的資料夾、生態瓶的資料夾，或 @套件/creatures/名稱",
-        "生物的文件夹、生态瓶的文件夹，或 @包/creatures/名称",
+        "生物文件夹、配方文件夹，或 @扩展包/creatures/名称",
         "クリーチャーのフォルダー、レシピのフォルダー、または @パッケージ/creatures/名前",
         "크리처 폴더, 테라리움 폴더 또는 @패키지/creatures/이름",
         "Ordner einer Kreatur oder eines Terrariums, oder @paket/creatures/name",
     ),
     "A creature folder, a recipe folder, or @package/creatures/name; without it you choose from a list": (
         "生物的資料夾、生態瓶的資料夾，或 @套件/creatures/名稱；不寫就從清單選",
-        "生物的文件夹、生态瓶的文件夹，或 @包/creatures/名称；不写就从列表选",
+        "生物文件夹、配方文件夹，或 @扩展包/creatures/名称；留空则从列表中选择",
         "クリーチャーのフォルダー、レシピのフォルダー、または @パッケージ/creatures/名前。省略すると一覧から選びます",
         "크리처 폴더, 테라리움 폴더 또는 @패키지/creatures/이름. 생략하면 목록에서 고릅니다",
         "Ordner einer Kreatur oder eines Terrariums, oder @paket/creatures/name; ohne Angabe wählst du aus einer Liste",
@@ -94,7 +94,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "With --at, also use the tools of packages that do not say where they work. They run on this computer": (
         "搭配 --at：也使用套件裡沒有說明在哪裡工作的工具。它們在這台電腦上執行",
-        "搭配 --at：也使用包里没有说明在哪里工作的工具。它们在这台电脑上运行",
+        "配合 --at：同时启用扩展包中未声明运行位置的工具（这些工具将在本机运行）",
         "--at と一緒に：作業する場所を示していないパッケージのツールも使います。このコンピューターで動きます",
         "--at과 함께: 작업하는 곳을 밝히지 않은 패키지의 도구도 씁니다. 이 컴퓨터에서 실행됩니다",
         "Mit --at: auch die Werkzeuge von Paketen verwenden, die nicht sagen, wo sie arbeiten. Sie laufen auf diesem Computer",
@@ -122,7 +122,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Print the answer of the task as JSON: with its exit code, error, session, model, questions, tools, tokens and seconds.": (
         "把回答印成 JSON，附上 exit code、錯誤、紀錄、模型、問題、工具、token 和秒數。",
-        "把任务的回答打印成 JSON，附上退出码、错误、对话、模型、问题、工具、Token 和秒数。",
+        "以 JSON 格式输出任务回答，包含退出码、错误、对话、模型、问题、工具、Token 与耗时。",
         "タスクの答えを JSON で出力します。終了コード、エラー、セッション、モデル、質問、ツール、トークン、秒数も含みます。",
         "작업의 답을 JSON으로 출력합니다. 종료 코드, 오류, 세션, 모델, 질문, 도구, 토큰, 초도 담깁니다.",
         "Die Antwort der Aufgabe als JSON ausgeben: mit Exit-Code, Fehler, Sitzung, Modell, Fragen, Werkzeugen, Tokens und Sekunden.",
@@ -185,7 +185,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Also use what only the file of a session from elsewhere names: programs, code, addresses and folders; from then on it is used": (
         "也使用只有外來紀錄檔提到的東西：程式、程式碼、位址和資料夾；之後都會使用",
-        "只有外来对话的文件提到的东西也一起使用：程序、代码、地址和文件夹；之后都会使用",
+        "同时启用外来对话记录中引用的程序、代码、地址与文件夹，并在后续继续生效",
         "ほかから来たセッションのファイルだけが挙げているもの（プログラム、コード、アドレス、フォルダー）も使います。その後も使い続けます",
         "다른 곳에서 온 세션의 파일에만 적힌 프로그램, 코드, 주소, 폴더도 사용합니다. 이후에도 계속 사용합니다",
         "Auch verwenden, was nur die Datei einer Sitzung von woanders nennt: Programme, Code, Adressen und Ordner; ab dann wird es verwendet",

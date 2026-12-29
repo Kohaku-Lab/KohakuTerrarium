@@ -74,7 +74,7 @@ WORDS = {
     ),
     "needs you in other sessions": (
         "其他對話在等你",
-        "其他对话需要你",
+        "其他对话在等你",
         "ほかのセッションであなたの番",
         "다른 세션에서 응답 필요",
         "braucht dich in anderen Sitzungen",
@@ -96,7 +96,7 @@ WORDS = {
     ),
     "/studio has the rest of the making": (
         "剩下的製作步驟在 /studio",
-        "其余的制作在 /studio",
+        "其余制作步骤在 /studio",
         "作成の続きは /studio で",
         "나머지 제작은 /studio 에서",
         "alles Weitere dazu in /studio",

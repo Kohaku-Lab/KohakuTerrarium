@@ -35,10 +35,10 @@ export default {
     "asking.failed": "沒有改成：{error}",
   },
   "zh-CN": {
-    "asking.short": "更改东西前",
+    "asking.short": "改东西前",
     "asking.first": "先问我",
     "asking.ahead": "直接做",
-    "asking.title": "{name} 要更改东西之前",
+    "asking.title": "{name} 要改东西之前",
     "asking.ask": "先问我",
     "asking.askHint": "运行命令或改东西之前，等你回答。",
     "asking.free": "直接做",
@@ -49,7 +49,7 @@ export default {
     "asking.whoseHere": "在这个对话里选的",
     "asking.whoseSettings": "照设置",
     "asking.whoseStart": "从启动时就这样，和现在的设置不同",
-    "asking.failed": "没有改成：{error}",
+    "asking.failed": "未能更改：{error}",
   },
   ja: {
     "asking.short": "変更の前",

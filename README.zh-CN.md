@@ -27,9 +27,9 @@
   <a href="README.zh.md">繁體中文</a>
 </p>
 
-KohakuTerrarium（KT）让 AI Agent 在你的电脑、服务器或手机上干活，单干、组队都行。每个 Agent 是一只**生物**：一个模型，配上自己的工具、记忆、子代理和触发器。生物之间共用频道，能创建帮手，干着活还能并进别的团队；你在浏览器、终端、VS Code 或应用里看着，随时插手。
+KohakuTerrarium（KT）让 AI Agent 在你的电脑、服务器或手机上干活，单干、组队都行。每个 Agent 都是一只**生物**：一个模型，配上自己的工具、记忆、子代理和触发器。生物之间共用频道、创建帮手，做到一半还能并进别的团队；你在浏览器、终端、VS Code 或应用里看着它们，随时插手。
 
-KT 同时是个框架：生物身上的每个部件、它一轮里的每一步都能换，改配置文件、写 Python，或者直接说一句你想要什么。
+KT 同时也是框架：生物的每个部件、每一轮的每一步都能替换——改配置文件、写 Python，或者直接说出你想要什么。
 
 1.0 做得出来，2.0 跑得起来，3.0 养得起来：[3.0 有什么新东西](https://terrarium.kohaku-lab.org/zh-CN/whats-new/3.0)。
 
@@ -45,16 +45,16 @@ curl -fsSL https://terrarium.kohaku-lab.org/install.sh | sh
 irm https://terrarium.kohaku-lab.org/install.ps1 | iex
 ```
 
-安装脚本会带你连上一个模型（API 密钥、订阅，或者你本机上跑的），然后打开第一个对话。之后：
+安装脚本会带你接入一个模型（API 密钥、订阅，或本机运行的模型），并打开第一个对话。之后：
 
 ```bash
 kt                # 在终端里用
-kt serve start    # 在浏览器里用：会打印网址
+kt serve start    # 在浏览器里用：会输出网址
 ```
 
-更想要一个自带窗口的应用？下载[桌面应用](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest)，Windows、macOS、Linux 都有。另外还有 [Docker 镜像](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/deployment-docker)和 [Android 应用](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/use-from-outside#android-app)。也提供 [apt、dnf 和 Homebrew](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/package-managers) 的安装包。
+想要自带独立窗口的应用？下载[桌面应用](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest)，支持 Windows、macOS 和 Linux。此外还有 [Docker 镜像](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/deployment-docker)和 [Android 应用](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/use-from-outside#android-app)，也可通过 [apt、dnf 和 Homebrew](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/package-managers) 安装。
 
-装进你自己的 Python 环境，需要 3.10 以上（3.12 到 3.14 测过）：
+装进你自己的 Python 环境，需要 3.10 及以上版本（已在 3.12 至 3.14 上测试）：
 
 ```bash
 pip install "kohakuterrarium[ktui]"
@@ -62,9 +62,9 @@ kt setup                  # 连接一个模型
 kt install @kt-biome      # 现成的生物和团队，下文会用到
 ```
 
-## 生物干到一半，你也能插手
+## 哪个界面都能随时插手
 
-**工作区。** 选中几行按 `Ctrl+I`，直接问，或让它改。点绿色行的行首，看这一处谁改的、原来是什么，只撤这一处。SSH 服务器和容器里的文件也在这里开。
+**工作区。** 选中几行按 `Ctrl+I`，直接提问或让它修改。点绿色行边，查看是谁改的、原本写着什么，只撤销这一处。SSH 服务器和容器里的文件也能直接在这里打开。
 
 <p>
 <picture>
@@ -75,7 +75,7 @@ kt install @kt-biome      # 现成的生物和团队，下文会用到
 </picture>
 </p>
 
-**关系图**：从生物的圆点拉出来是频道，从菱形拉出来是把它的回答交过去，当场生效。用频道线连到另一个对话，两个就合成一个。**检查器**：时间线上看哪个调用慢，**费用**页看哪几轮最贵，两个分支能对比。
+**关系图。** 从生物的圆点拉线是建频道，从菱形拉线是把它的回答交给下一只，当场生效。把频道线连到另一个对话，两边就合二为一。**检查器。** 时间线看哪次调用慢，**费用**页看哪几轮最贵，两个分支还能并排对比。
 
 <p>
 <picture>
@@ -92,14 +92,14 @@ kt install @kt-biome      # 现成的生物和团队，下文会用到
 </picture>
 </p>
 
-**Studio**：拿同一个问题问一只生物的两个世代，留下答得好的；以前的每一代都还在。**频道**：用 `@` 点到的马上读，其他的晚点攒着一起读，一条消息不会把所有生物都叫起来。
+**Studio。** 拿同一个问题考一只生物的新旧两代，留下答得更好的；以前每一版都还在。**频道。** 用 `@` 点名的马上读，其余成员稍后攒着一起读，一条消息不会把整队生物都叫醒。
 
 <p>
 <picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/page/studio-tall-dark-zh-CN.webp">
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="images/readme/page/studio-tall-light-zh-CN.webp">
   <source media="(prefers-color-scheme: dark)" srcset="images/readme/page/studio-wide-dark-zh-CN.webp">
-  <img src="images/readme/page/studio-wide-light-zh-CN.webp" width="410" alt="Studio：一只生物和叫醒它的东西、它是谁、由什么组成；旁边是刚改过一句话的饲育员">
+  <img src="images/readme/page/studio-wide-light-zh-CN.webp" width="410" alt="Studio：一只生物的唤醒条件、性格设定与组件构成；旁边是刚改好一句话的饲育员">
 </picture>
 <picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/page/channel-tall-dark-zh-CN.webp">
@@ -109,7 +109,7 @@ kt install @kt-biome      # 现成的生物和团队，下文会用到
 </picture>
 </p>
 
-**终端**：生物在服务器或容器里干活，shell 就开在那边，你敲什么它看不到。**ktui**：SSH 登上去敲 `kt`，按 `F2` 打开等你回答的问题。
+**终端。** 生物在服务器或容器里干活，shell 就直接开在那边；你敲的命令它看不到。**ktui。** SSH 登录上去敲 `kt` 就能用，按 `F2` 打开正等你回答的事项。
 
 <p>
 <picture>
@@ -132,26 +132,26 @@ kt install @kt-biome      # 现成的生物和团队，下文会用到
 
 ### 网页
 
-- **[工作区](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/workspace)**：文件树、Monaco（VS Code 的编辑器）、左右对比差异。选中几行按 `Ctrl+I`，就能提问、让它修、让它解释。
-- [**关系图**](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/graph)有四种视图：网络、流向、谁创建了谁、频道表。全是实时的，也都能动手改。
-- [**终端**](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/terminal-in-the-page)开在生物的文件夹里，文件夹在服务器或容器上也一样。
-- [**检查器**](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/inspector)看正在跑的和存下的对话：时间线、聊天记录、每轮费用、搜索、两个对话对比，导出成 Markdown、HTML 或 JSONL。
-- **[调试](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/inspector#调试)**：每个事件的 JSON、实时日志，还有模型实际拿到的那份系统提示词。
-- **[画布](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/canvas)**：生物做的网页、文档、代码、图片和视频，带版本。在上面点一处，说要怎么改。
-- **[等你决定](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/proposals)**：所有对话里的提问、授权和做完的活，汇在一张清单上。点“是”之前可以在某一行批注，或者拿掉其中一部分。
-- **[想看什么直接说](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/conversation#让生物打开给你看)**：“把关系图放到旁边”，生物就在你的窗口里打开。
+- **[工作区](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/workspace)**：文件树、Monaco（VS Code 的编辑器）、左右并排差异对比。选中几行按 `Ctrl+I`，就能提问、让它修改或解释。
+- [**关系图**](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/graph)有四种视图：网络、流向、谁创建了谁，以及“谁听得到谁”的频道表。四种都是实时的，也都能直接编辑。
+- [**终端**](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/terminal-in-the-page)直接开在生物的工作目录里，目录在服务器或容器上也一样。
+- [**检查器**](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/inspector)查看运行中和已保存的对话：时间线、聊天记录、每轮费用、搜索、两段对话对比，支持导出为 Markdown、HTML 或 JSONL。
+- **[调试](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/inspector#调试)**：每个事件的 JSON、实时日志，以及模型实际收到的系统提示词。
+- **[画布](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/canvas)**：生物生成的网页、文档、代码、图片和视频，保留各个版本。点上面某一处，直接说要怎么改。
+- **[等你决定](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/proposals)**：所有对话里的提问、审批和完工成果汇总在同一张清单里。点“是”之前，可以在某一行写批注，或剔除其中一部分。
+- **[想看什么直接说](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/conversation#让生物打开给你看)**：“把关系图放到旁边”，生物就会在你的窗口里打开。
 
 <details>
-<summary><b>网页上还有</b>：回答里画图表、什么都能搜、语音、标签页分屏</summary>
+<summary><b>网页上还有</b>：回答内嵌图表、全局搜索、语音、标签页分屏</summary>
 
-- [回答里能画 46 种组件](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/chat-widgets)：可排序表格、九种图表、示意图、表单、测验、计时器、画廊。你选了什么，生物收得到。
-- [聊天室式的频道](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/channel-rooms)，有引用、`@名字`、搜索和决定清单。
-- [两个聊天并排](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/conversation#两个聊天并排)，[标签页](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/interface#标签页)想分几屏分几屏，对话还能单开窗口。
-- [`Ctrl+K`](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/interface#搜索和命令ctrlk) 按聊过的内容找对话，设置、命令、生物做过的东西也一起搜。
-- `/btw` 顺便问一句：它清楚前面聊了什么，正事照常进行。
-- [语音](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/voice)：哪个输入框都能开口说，用本机的模型（Qwen3-ASR、Breeze ASR 25、Whisper）或在线服务，回答也能朗读。
-- Token 和[费用](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/cost)，按回答、生物、对话、模型、日期看。
-- 19 套手绘的生物形象、[贴纸](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/stickers)、深浅两套主题、六种语言。
+- [回答内嵌 46 种交互组件](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/chat-widgets)：可排序表格、九种图表、示意图、表单、测验、计时器、图库。你的选择会直接传回给生物。
+- [聊天室式的频道](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/channel-rooms)：支持引用、`@名字`、搜索和决定清单。
+- [两个聊天并排](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/conversation#两个聊天并排)，[标签页](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/interface#标签页)想分几栏就分几栏，每个对话也能单独开窗口。
+- [`Ctrl+K`](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/interface#搜索和命令ctrlk) 按聊过的内容找对话，设置、命令和生物做过的所有东西也一起搜。
+- `/btw` 顺便问一句：它清楚前面聊了什么，主对话不受打扰。
+- [语音](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/voice)：任何输入框都能直接说话，可用本机模型（Qwen3-ASR、Breeze ASR 25、Whisper）或在线服务，回答也能朗读出来。
+- Token 和[费用](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/cost)按单条回答、生物、对话、模型和日期分别统计。
+- 19 款手绘生物形象、[贴纸](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/stickers)、深浅色主题、六种语言。
 
 </details>
 
@@ -161,20 +161,20 @@ kt install @kt-biome      # 现成的生物和团队，下文会用到
 - **命令**：`bash`、zsh、fish、PowerShell 和 Python，在本机跑，[也能走 SSH 上服务器或进容器跑](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/work-elsewhere)。跑得久的转到后台，结果自己回来。
 - **网络**：搜索、把网页读成 Markdown，还有一个[记得住登录状态的浏览器](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/browser)。
 - **[它自己的屏幕](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/computer-use)**：Linux 桌面、后台运行的 Windows 或 Mac 程序、Android 手机。你实时看着，想接手鼠标就接手。
-- **画图和视频**：GPT Image、Nano Banana、Grok Imagine。
-- **[`ask`](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/proposals)**：提问、选项、交成果都是一张卡片。你点“是”，执行的就是卡片上写的那几条命令。
-- **[MCP](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/mcp)** 服务器，支持 stdio、HTTP、SSE，可以给一只生物、一个项目或所有人用。
-- [**技能**](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/creatures#提示词里放多少工具说明)写在 `SKILL.md` 里，`.claude/skills` 和 `.agents/skills` 里现成的也认。
+- **图片与视频生成**：GPT Image、Nano Banana、Grok Imagine。
+- **[`ask`](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/proposals)**：提问、选项、交成果都是一张卡片。你点“是”，执行的就是卡片上列出的那几条命令。
+- **[MCP](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/mcp)** 服务器，支持 stdio、HTTP、SSE，可分配给单只生物、单个项目或全局使用。
+- [**技能**](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/creatures#提示词里放多少工具说明)写在 `SKILL.md` 里，`.claude/skills` 和 `.agents/skills` 里的现成技能也能直接识别。
 
 [全部内置工具、子代理和命令](https://terrarium.kohaku-lab.org/zh-CN/docs/reference/builtins)
 
 ### 插件和子代理
 
-- **[改东西前先问](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/asking-before-changes)**：这次允许、本对话都允许，或以后不再问；可以针对一只生物，也可以全局。
-- **[沙箱](https://terrarium.kohaku-lab.org/zh-CN/docs/reference/builtin-plugins)**：生物能碰哪些文件、主机和命令。在 macOS（Seatbelt）和 Linux（Landlock）上，它的命令由内核管着。
-- **[上限](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/cost#在上限停下来)**：按美元、调用次数或秒数，这只生物连同它创建的所有生物一起算。
-- [**子代理**](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/sub-agents)负责探路、挑刺、做总结，或带着整段对话分出去干。项目可以用 Markdown 文件带上自己的子代理。
-- **[自己写](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/plugins)**：每次模型调用、工具调用、子代理都能改、能拦、能旁观；还能带上工具、命令和提示词。
+- **[改东西前先问](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/asking-before-changes)**：仅允许一次、本对话允许，或以后不再询问；可按单只生物设置，也可全局生效。
+- **[沙箱](https://terrarium.kohaku-lab.org/zh-CN/docs/reference/builtin-plugins)**：限定生物能访问哪些文件、主机和命令。在 macOS（Seatbelt）和 Linux（Landlock）上由内核层直接限制它运行的命令。
+- **[上限](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/cost#在上限停下来)**：按美元、调用次数或秒数设限，这只生物连同它创建的全部帮手合并计算。
+- **[子代理](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/sub-agents)**：负责探路、挑刺、做总结，或带着整段对话分出去处理支线。项目可以用 Markdown 文件自带子代理。
+- **[自定义插件](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/plugins)**：每次模型调用、工具调用和子代理运行都能改写、拦截或旁观；还能注入工具、命令和提示词。
 
 ### 模型
 
@@ -197,29 +197,29 @@ kt install @kt-biome      # 现成的生物和团队，下文会用到
 ### 团队
 
 - **[频道](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/terrariums)**：里面的都收得到。被点名的马上读，其他的晚点读，闲聊吵不醒人。
-- **交接线**：把每次做完的回答交给下一只生物。
-- **创建帮手**：生物自己拉帮手、派活、让它离开。团队最多长到多大，你说了算。
-- **[分成两只](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/become-two)**：带着它知道的一切分出一个双胞胎，在自己的 Git 分支上干，学到的东西再带回来。
-- **配方**：一个 YAML 文件就是一支团队，正在跑的团队也能导出成配方。
+- **交接线**：把每轮完成的回答自动交给下一只生物。
+- **创建帮手**：生物自己创建帮手、派活、完成后解散。团队最多能长到多大，由你决定。
+- **[分化](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/become-two)**：带着已有的全部记忆分出一只分身，在独立的 Git 分支上干活，完成后把经验收回。
+- **配方**：一个 YAML 文件定义一支团队，正在运行的团队也能直接导出为配方。
 
 ### 你不在也干活
 
-- **[`/goal`](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/goal)**：一轮接一轮，干到目标达成。**`/persistent`**：没有终点的活，下次几点醒它自己定。
-- **[定时](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/creatures#触发器)**：`/triggers daily 09:00 on mon,thu check the backups`。
+- **[`/goal`](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/goal)**：一轮接一轮，直到目标达成。**`/persistent`**：没有终点的长期任务，下次几点唤醒由它自己设定。
+- **[定时器与日程](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/creatures#触发器)**：`/triggers daily 09:00 on mon,thu check the backups`。
 - **[Gems](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/gems)**：替你照看整个 KT 的生物，每天至少醒一次，通过 KT、Discord、Telegram 或 QQ 给你发消息。
 - **[脚本和 CI](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/scripts)**：`kt run … --task "…" --json` 返回回答、退出码和费用。
 
 ### 其他 Agent
 
-- **[Claude Code 和 Google Antigravity](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/connect-agents)** 可以当团队里的生物。
-- **[Claude Code、Codex，或任何能跑 shell 的 Agent](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/symbionts)** 都能从自己的窗口进组做客：粘一段文字，它就在频道里了。
-- **[KT 当 MCP 服务器](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/mcp-server)**：ChatGPT、Claude 等可以在你选的文件夹里干活。
+- **[Claude Code 和 Google Antigravity](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/connect-agents)** 可以直接当团队里的生物。
+- **[Claude Code、Codex，或任何能跑 shell 的 Agent](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/symbionts)** 都能从自己的窗口作为共生者加入：粘贴一段文字，它就在频道里了。
+- **[KT 当 MCP 服务器](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/mcp-server)**：ChatGPT、Claude 等可以在你指定的文件夹里干活。
 
 ### 做出来，分享出去
 
-- **[Studio](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/raising-creatures)**：说出你的需求，边设计边试，还能拿同一个问题比两个世代。
-- **[包](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/packages)**：生物、团队、工具、插件、技能、模型、聊天软件、页面都能打包，从市场、Git、文件夹或 zip 文件安装。
-- **[kt-biome](https://github.com/Kohaku-Lab/kt-biome)** 是官方包：软件工程师、研究员、通用助手、三支团队、长期记忆和聊天软件接入。
+- **[Studio](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/raising-creatures)**：说出你的需求，边设计边试用，还能拿同一个问题对比新旧两代。
+- **[扩展包](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/packages)**：生物、团队、工具、插件、技能、模型、聊天软件和页面都能打包，从市场、Git、文件夹或 zip 文件安装。
+- **[kt-biome](https://github.com/Kohaku-Lab/kt-biome)**（官方扩展包）：内置软件工程师、研究员、通用助手、三支团队、长期记忆和聊天软件接入。
 
 ## 它是怎么搭起来的
 
@@ -262,7 +262,7 @@ kt install @kt-biome      # 现成的生物和团队，下文会用到
 
 ### 实验室
 
-在别的电脑上粘一行命令让它加入，一支团队就铺到所有机器上：跑训练的生物住在带显卡的那台，写东西的住在你的笔记本上。各用各机器的文件和命令，在同一张关系图里看得到。哪台离线了，发给它的消息先等着。[实验室](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/laboratory)
+在别的电脑上粘贴一行命令让它加入，一支团队就能铺到所有机器上：跑训练的生物住在带显卡的那台，写东西的住在你的笔记本上。各用各机器的文件和命令，在同一张关系图里看得到全部。哪台离线了，发给它的消息先等着。[实验室](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/laboratory)
 
 ### 内核 Karyo
 
@@ -344,7 +344,7 @@ print(trace.value, trace.tokens)
 | `.until(done)` | 一直重复到 `done` 认可 |
 | `.trace(x)` | 结果附带过程记录和每一步的 Token |
 
-另外还有：[在 Python 里处理事件、对话和配方](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/programmatic-usage)、统一继承 `KTError` 的异常、[写测试用的](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/programmatic-usage#测试你的集成)脚本化模型和假时钟，以及 `kt validate`：检查一个包，报出文件和行号。[带代码的示例](examples/)
+另外还有：[在 Python 里处理事件、对话和配方](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/programmatic-usage)、统一继承 `KTError` 的异常、[写测试用的](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/programmatic-usage#测试你的集成)脚本化模型和假时钟，以及 `kt validate`：检查整个扩展包，报出文件和行号。[带代码的示例](examples/)
 
 ## 想要什么，写什么
 
@@ -356,8 +356,8 @@ print(trace.value, trace.tokens)
 | 换个东西叫醒它 | 一个触发器 | [第一个触发器](https://terrarium.kohaku-lab.org/zh-CN/docs/tutorials/first-trigger) |
 | 分工固定的团队 | 一个 `terrarium.yaml` | [第一支团队](https://terrarium.kohaku-lab.org/zh-CN/docs/tutorials/first-terrarium) |
 | 新的输入输出方式、子代理 | 各写一个类 | [自定义模块](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/custom-modules) |
-| 接别的聊天软件或语音服务 | 包里的一个类 | [聊天应用](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/custom-modules#聊天应用) |
-| 网页上加标签页、面板、图表、按钮 | 包里的一个 JavaScript 模块 | [UI 扩展](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/ui-extensions) |
+| 接别的聊天软件或语音服务 | 扩展包里的一个类 | [聊天应用](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/custom-modules#聊天应用) |
+| 网页上加标签页、面板、图表、按钮 | 扩展包里的一个 JavaScript 模块 | [UI 扩展](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/ui-extensions) |
 | 把别的 Agent 程序当生物用 | 一个子类，实现一个方法 | [外部生物](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/external-creatures) |
 | 网站背后放一只生物 | FastAPI 应用里的几行代码 | [放进你的服务](https://karyo.kohaku-lab.org/zh-CN/terrarium#serve) |
 | 用别的语言调 KT | 请求它的 API | [HTTP 和 WebSocket](https://terrarium.kohaku-lab.org/zh-CN/docs/reference/http) |
@@ -377,7 +377,7 @@ print(trace.value, trace.tokens)
 | 让它在哪干 | 怎么弄 |
 |---|---|
 | **服务器或容器上** | `kt run @kt-biome/creatures/swe --at me@server:/srv/app`：[命令和文件都在那边](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/work-elsewhere)，KT 和密钥留在本机 |
-| **你的其他电脑上** | [实验室](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/laboratory)：每台粘一行命令 |
+| **你的其他电脑上** | [实验室](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/laboratory)：每台粘贴一行命令 |
 | **常驻，自己用** | `kt serve start`，再加 `kt serve at-login on` |
 | **常驻，多人用** | [Docker](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/deployment-docker) 或 [systemd](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/deployment-systemd)，前面挂[你自己的域名](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/deployment-reverse-proxy) |
 
@@ -390,7 +390,7 @@ docker run -d -p 127.0.0.1:8001:8001 -v kt-home:/home/kt/.kohakuterrarium ghcr.i
 ## 接下来
 
 - [快速开始](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/getting-started)、[几堂短课](https://terrarium.kohaku-lab.org/zh-CN/docs/tutorials/start-here)、[现成可试的团队](https://terrarium.kohaku-lab.org/zh-CN/examples)
-- [内部原理](https://terrarium.kohaku-lab.org/zh-CN/docs/concepts)，以及[按包读源码](src/kohakuterrarium/README.md)
+- [内部原理](https://terrarium.kohaku-lab.org/zh-CN/docs/concepts)，以及[按模块读源码](src/kohakuterrarium/README.md)
 - [参与贡献](CONTRIBUTING.md)，或到 [Discord](https://discord.gg/xWYrkyvJ2s)、QQ 群 `1097666427` 找我们聊
 
 [KohakuTerrarium License 1.0](LICENSE)，以 Apache-2.0 为基础：基于它做的作品，名称里要保留“Kohaku”或“Terrarium”，并在看得见的地方注明来源。[Kohaku Lab](https://kohaku-lab.org) 出品。

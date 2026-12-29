@@ -33,7 +33,7 @@ export default {
     "behaviour.restart": "重新启动",
     "files.where": "文件位置",
     "files.where.sessions": "对话记录",
-    "files.where.packages": "包",
+    "files.where.packages": "扩展包",
     "files.where.logs": "日志",
     "files.where.home": "设置与其他所有文件",
     "files.settings": "配置文件",

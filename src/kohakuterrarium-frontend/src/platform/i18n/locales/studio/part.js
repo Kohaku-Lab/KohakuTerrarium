@@ -54,7 +54,7 @@ export default {
     "part.tool.unknown": "它没有说",
     "part.try.more": "还有 {n} 项可以不填",
     "part.try.whole": "给它的东西，用 JSON 写",
-    "part.try.unsaved": "你刚改的没有存成，所以没有跑。",
+    "part.try.unsaved": "刚才的修改未能保存，因此没有运行。",
     "part.whole": "全部看",
     "part.subagent.when": "什么时候派它",
     "part.subagent.usual": "子代理共用的模型",

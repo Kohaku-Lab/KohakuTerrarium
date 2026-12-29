@@ -155,7 +155,7 @@ export default {
     "voiceModel.pause.medium": "中",
     "voiceModel.pause.long": "长",
     "voiceModel.model": "语音输入用的模型",
-    "voiceModel.usual": "用现有的第一个",
+    "voiceModel.usual": "自动选第一个可用的",
     "voiceModel.nothing": "还没有",
     "voiceModel.here": "在这台电脑上",
     "voiceModel.hereHint":
@@ -187,14 +187,14 @@ export default {
     "voiceModel.remove": "移除 {model}",
     "voiceModel.words": "自定义词汇",
     "voiceModel.wordsHint":
-      "需要照原样写出的名称和术语，一行一个，或用逗号分隔。生物、项目、分支和包的名称已经带上了。",
+      "需要原样保留的名称和术语，每行一个或用逗号分隔。生物、项目、分支和扩展包的名称会自动带上。",
     "voiceModel.language": "你说的语言",
     "voiceModel.languageHint": "中间夹英文没关系。",
     "voiceModel.languageUsual": "跟随页面语言（{language}）",
     "voiceModel.languageAny": "每次自动识别",
     "voiceModel.read": "朗读回答",
     "voiceModel.readHint":
-      "代码、表格和路径只说明是什么，不逐字念。按任意键、点停止，或者你开口说话，它就停下来。",
+      "代码、表格和路径只会简述类型，不逐字朗读。按任意键、点“停止朗读”或你一开口说话，朗读就会停下。",
     "voiceModel.read.never": "从不",
     "voiceModel.read.spoken": "我用语音时",
     "voiceModel.read.always": "总是",

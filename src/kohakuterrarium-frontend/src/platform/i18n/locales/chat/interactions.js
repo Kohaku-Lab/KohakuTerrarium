@@ -14,7 +14,7 @@ export default {
     "interaction.timedOut": "timed out",
   },
   "zh-CN": {
-    "interaction.scrollAll": "滚动以查看完整内容",
+    "interaction.scrollAll": "向下滚动查看完整内容",
     "interaction.runsIn": "在 {path} 执行",
     "interaction.cut": "内容太长，这里只显示开头的部分。",
     "interaction.whenBack": "{machine} 回来后才能使用",

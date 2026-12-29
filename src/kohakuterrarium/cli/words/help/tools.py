@@ -17,7 +17,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Say when a new terminal starts another kt than this one": (
         "新開的終端機會啟動另一個 kt 時告訴你",
-        "新开的终端会启动另一个 kt 时告诉你",
+        "若新开终端会启动另一个 kt，则发出提示",
         "新しいターミナルで別の kt が起動する場合に知らせる",
         "새 터미널에서 다른 kt가 시작되면 알려 주기",
         "Melden, wenn ein neues Terminal ein anderes kt startet",
@@ -150,7 +150,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Print status JSON without credentials": (
         "用 JSON 印出狀態，不含金鑰",
-        "用 JSON 打印状态，不含密钥",
+        "以 JSON 格式输出状态（不含凭据）",
         "状態を JSON で表示（鍵は含みません）",
         "상태를 JSON으로 표시(비밀 값 제외)",
         "Den Zustand als JSON ausgeben, ohne Geheimnisse",
@@ -171,7 +171,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "@package/creatures/name or @package/terrariums/name": (
         "@套件/creatures/名稱 或 @套件/terrariums/名稱",
-        "@包/creatures/名称 或 @包/terrariums/名称",
+        "@扩展包/creatures/名称 或 @扩展包/terrariums/名称",
         "@パッケージ/creatures/名前 または @パッケージ/terrariums/名前",
         "@패키지/creatures/이름 또는 @패키지/terrariums/이름",
         "@Paket/creatures/Name oder @Paket/terrariums/Name",
@@ -318,28 +318,28 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "List all installed extension modules": (
         "列出套件帶來的所有模組",
-        "列出包带来的所有模块",
+        "列出扩展包提供的所有模块",
         "パッケージが持つモジュールの一覧",
         "패키지가 가져온 모듈 목록",
         "Alle Module aus installierten Paketen auflisten",
     ),
     "Show details of a specific package": (
         "顯示一個套件的內容",
-        "显示一个包的内容",
+        "显示指定扩展包的详情",
         "パッケージの内容を表示",
         "패키지의 내용 보기",
         "Ein Paket im Einzelnen zeigen",
     ),
     "Make a small package that works, to change into your own": (
         "建立一個能用的小套件，再改成你自己的",
-        "建立一个能用的小包，再改成你自己的",
+        "创建一个可直接运行的最小扩展包模板，方便改造成你自己的扩展包",
         "すぐ動く小さなパッケージを作る。自分のものに変えていけます",
         "바로 동작하는 작은 패키지 만들기. 자기 것으로 바꿔 가세요",
         "Ein kleines Paket anlegen, das läuft und das du zu deinem machst",
     ),
     "Package name": (
         "套件名稱",
-        "包名称",
+        "扩展包名称",
         "パッケージ名",
         "패키지 이름",
         "Name des Pakets",
@@ -395,14 +395,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Search packages across configured sources": (
         "在所有來源裡找套件",
-        "在所有来源里找包",
+        "在所有来源中搜索扩展包",
         "すべての配布元でパッケージを探す",
         "모든 출처에서 패키지 찾기",
         "In allen Quellen nach Paketen suchen",
     ),
     "Show full detail for a marketplace entry": (
         "顯示市集裡一個套件的詳細內容",
-        "显示市场里一个包的详细内容",
+        "显示市场中某个扩展包的详情",
         "マーケットのパッケージの詳細を表示",
         "마켓 패키지의 자세한 내용 보기",
         "Ein Paket aus dem Marktplatz im Einzelnen zeigen",
@@ -451,7 +451,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Emit machine-readable JSON": (
         "用 JSON 輸出，給程式讀",
-        "用 JSON 输出，给程序读",
+        "以 JSON 格式输出，便于程序读取",
         "プログラム向けに JSON で出力",
         "프로그램용 JSON으로 출력",
         "Als JSON für Programme ausgeben",
@@ -465,7 +465,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Clear local MCP OAuth credentials": (
         "忘記這台電腦上的 MCP 登入",
-        "忘记这台电脑上的 MCP 登录",
+        "清除本机保存的 MCP 登录凭据",
         "このコンピューターの MCP ログインを消す",
         "이 컴퓨터의 MCP 로그인 지우기",
         "Die MCP-Anmeldung auf diesem Computer vergessen",
@@ -507,7 +507,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Emit the service DTO JSON": (
         "用 JSON 輸出，給程式讀",
-        "用 JSON 输出，给程序读",
+        "以 JSON 格式输出，便于程序读取",
         "プログラム向けに JSON で出力",
         "프로그램용 JSON으로 출력",
         "Als JSON für Programme ausgeben",
@@ -570,7 +570,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Print the path of a config file": (
         "印出一個設定檔的路徑",
-        "打印一个配置文件的路径",
+        "输出指定配置文件的路径",
         "設定ファイルのパスを表示",
         "설정 파일의 경로 표시",
         "Den Pfad einer Konfigurationsdatei ausgeben",
@@ -626,7 +626,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "How long conversations are summarized": (
         "長對話怎麼做摘要",
-        "很长的上下文怎么做摘要",
+        "长对话如何生成摘要",
         "長い会話の要約のしかた",
         "긴 대화를 요약하는 방식",
         "Wie lange Gespräche zusammengefasst werden",
@@ -640,7 +640,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Set the model, or from where on idle conversations are summarized": (
         "設定模型，或閒置的對話從多大起做摘要",
-        "设置模型，或闲置对话的上下文从多大起做摘要",
+        "设置摘要模型，或设置对话闲置时达到多少 Token 开始生成摘要",
         "モデル、または待機中の会話をどの大きさから要約するかを設定",
         "모델, 또는 대기 중인 대화를 어느 크기부터 요약할지 설정",
         "Das Modell setzen, oder ab wann ruhende Gespräche zusammengefasst werden",
@@ -859,7 +859,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Its name among several keys: add it, or change the one of the name": (
         "有好幾把金鑰時的名稱：新增一把，或更換這個名稱的那把",
-        "有多个密钥时的名称：新增一个，或更换这个名称的那个",
+        "配置多个密钥时的名称：新增密钥，或替换同名密钥",
         "複数のキーがあるときの名前：追加するか、その名前のキーを変更",
         "키가 여러 개일 때의 이름: 새로 추가하거나 그 이름의 키를 변경",
         "Sein Name unter mehreren Schlüsseln: hinzufügen oder den mit dem Namen ändern",
@@ -1097,7 +1097,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Also remove sessions, settings, keys and packages (all of %(folder)s).": (
         "連紀錄、設定、金鑰和套件也一起刪（整個 %(folder)s）。",
-        "连对话记录、设置、密钥和包也一起删（整个 %(folder)s）。",
+        "一并删除对话记录、设置、密钥与扩展包（整个 %(folder)s）。",
         "セッション、設定、キー、パッケージも削除します（%(folder)s のすべて）。",
         "세션, 설정, 키, 패키지도 지웁니다(%(folder)s 전체).",
         "Auch Sitzungen, Einstellungen, Schlüssel und Pakete entfernen (alles in %(folder)s).",

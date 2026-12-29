@@ -185,7 +185,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The update did not work: {reason}": (
         "更新沒有成功：{reason}",
-        "更新没有成功：{reason}",
+        "更新失败：{reason}",
         "更新できませんでした：{reason}",
         "업데이트하지 못했습니다: {reason}",
         "Die Aktualisierung hat nicht geklappt: {reason}",
@@ -206,14 +206,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "No package is installed.": (
         "沒有安裝任何套件。",
-        "没有安装任何包。",
+        "尚未安装任何扩展包。",
         "パッケージは入っていません。",
         "설치된 패키지가 없습니다.",
         "Es ist kein Paket installiert.",
     ),
     "No package here brings modules of its own.": (
         "這裡的套件都沒有自己的模組。",
-        "这里的包都没有自己的模块。",
+        "已安装的扩展包都没有自带模块。",
         "独自のモジュールを持つパッケージはありません。",
         "자체 모듈이 있는 패키지가 없습니다.",
         "Kein Paket hier bringt eigene Module mit.",

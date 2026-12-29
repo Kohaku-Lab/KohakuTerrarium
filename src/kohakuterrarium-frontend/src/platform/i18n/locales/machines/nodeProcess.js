@@ -148,7 +148,7 @@ export default {
     "node.stopped": "运行生物的进程总是退出，现在停下来等你处理。对话都已保存。",
     "node.stoppedUntil": "运行生物的进程总是退出，所以先停下，{time} 再试一次。对话都已保存。",
     "node.start": "重新启动",
-    "node.diskFull": "磁盘满了。原有的内容都能看，但清出空间之前无法保存新的内容。",
+    "node.diskFull": "磁盘已满。原有内容仍可查看，但腾出空间前无法保存新内容。",
     "node.restarting": "运行生物的进程退出了，正在重新启动。",
     "node.busy": "有一步很长的操作占住了所有生物，做完才会继续。",
     "node.hangs":
@@ -174,7 +174,7 @@ export default {
     "node.crashed.line": "运行生物的进程退出时中断",
     "node.crashed.told": "{target}：运行生物的进程退出时被打断了，要继续吗？",
     "node.crashed.toldMany": "运行生物的进程退出时有 {n} 个对话被打断了，要继续吗？",
-    "chat.row.processEnded": "运行生物的进程中途退出了。你按了“继续”，生物从中断的地方接着做。",
+    "chat.row.processEnded": "运行生物的进程中途退出了。你点了“继续”，生物从中断处接着做。",
     "settings.node.title": "生物在哪里运行",
     "settings.node.hint":
       "放在自己的进程里时，生物崩溃或卡住不会影响这个页面：它们会自己回来，中断的那一轮会等你决定。",

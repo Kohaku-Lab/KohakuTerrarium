@@ -117,7 +117,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     # skill-settings.yaml
     "Invalid skill-settings.yaml: {why}": (
         "無法解讀 skill-settings.yaml：{why}",
-        "无法解读 skill-settings.yaml：{why}",
+        "无法解析 skill-settings.yaml：{why}",
         "skill-settings.yaml を読み取れません：{why}",
         "skill-settings.yaml을 읽을 수 없습니다: {why}",
         "skill-settings.yaml ist nicht lesbar: {why}",

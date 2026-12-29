@@ -136,7 +136,7 @@ export default {
     "connect.own.address": "供应商的文档把它叫做 base URL 或 endpoint，大多以 /v1 结尾。",
     "connect.own.api":
       "保持原样就好，除非供应商有说明是哪一种。有些供应商的 OpenAI 和 Anthropic 网址不同。",
-    "connect.own.key": "粘贴供应商页面上的密钥。自己的服务器通常不需要：直接按“{send}”。",
+    "connect.own.key": "粘贴供应商页面上的密钥。自己的服务器通常不需要：直接点“{send}”。",
     "connect.program.keep": "KT 会从厂商那里下载 {program}，装在这部手机上。需要几分钟。",
     "connect.program.keepSignIn": "接下来 {program} 会让你登录，之后 KT 会自己继续。",
   },

@@ -50,14 +50,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     ELSEWHERE: (
         "這份紀錄是從別處來的。下面這些只有它的檔案提到，KT 都沒有用：",
-        "这个对话来自别处。只有它的文件提到的东西，KT 都没有使用：",
+        "这段对话来自别处。以下仅在该记录文件中声明的项，KT 暂未启用：",
         "このセッションはほかの場所から来たものです。そのファイルだけが挙げているものを KT は使っていません：",
         "이 세션은 다른 곳에서 왔습니다. 그 파일에만 적힌 것은 KT가 쓰지 않았습니다:",
         "Diese Sitzung kommt von woanders. KT hat weggelassen, was nur ihre Datei nennt:",
     ),
     ALL: (
         "要在這段對話裡全部啟用嗎？",
-        "从现在起，在这个对话里全部使用吗？",
+        "要从现在起在这段对话里全部启用吗？",
         "これからこのセッションですべて使いますか？",
         "이제부터 이 세션에서 모두 사용할까요?",
         "Ab jetzt alles davon in dieser Sitzung verwenden?",
@@ -197,7 +197,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "asks before fewer changes": (
         "有些改動不再先問",
-        "要先问你的改动变少了",
+        "减少操作前的询问范围",
         "確認する変更を減らす",
         "묻는 변경을 줄임",
         "fragt vor weniger Änderungen nach",

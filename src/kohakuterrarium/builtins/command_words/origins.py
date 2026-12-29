@@ -14,7 +14,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "package:{name}": (
         "套件 {name}",
-        "包 {name}",
+        "扩展包 {name}",
         "パッケージ {name}",
         "패키지 {name}",
         "Paket {name}",

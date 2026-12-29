@@ -517,7 +517,7 @@ WORDS = {
     "◯ interrupted": ("◯ 已中斷", "◯ 已中断", "◯ 中断", "◯ 중단됨", "◯ unterbrochen"),
     "⟳ drive turn": (
         "⟳ Drive 觸發",
-        "⟳ Drive 的一轮",
+        "⟳ Drive 触发",
         "⟳ ドライブのターン",
         "⟳ 드라이브 턴",
         "⟳ Runde des Drive",
@@ -603,7 +603,7 @@ WORDS = {
     ),
     "KT was removed from this computer · the one open here can fail": (
         "KT 已從這台電腦移除 · 開著的這個可能會出錯",
-        "KT 已从这台电脑卸载 · 这里开着的这一个可能出错",
+        "KT 已从这台电脑卸载 · 当前开着的这个可能会出错",
         "KT はこのコンピューターから削除されました · 開いている KT は正しく動かないことがあります",
         "KT가 이 컴퓨터에서 제거되었습니다 · 열려 있는 KT는 제대로 작동하지 않을 수 있습니다",
         "KT wurde von diesem Computer entfernt · das offene KT kann fehlschlagen",
@@ -744,14 +744,14 @@ WORDS = {
     ),
     "the team is just coming back: the message arrives with it": (
         "團隊還在恢復中，恢復好訊息就會送到",
-        "团队正在恢复：好了消息就会送到",
+        "团队正在恢复，完成后消息就会送达",
         "チームを再開しているところです：済むとメッセージが届きます",
         "팀을 다시 불러오는 중: 끝나면 메시지가 전달됩니다",
         "das Team kommt gerade zurück: die Nachricht kommt mit ihm an",
     ),
     "not delivered to {where}: nobody there hears this channel": (
         "沒有送到 {where}：那裡沒有誰收聽這個頻道",
-        "没有送到 {where}：那里没有谁收听这个频道",
+        "未送达 {where}：那边没有生物收听这个频道",
         "{where} には届けていません：このチャンネルを受信する相手がいません",
         "{where}에 전달되지 않음: 그곳에는 이 채널을 듣는 크리처가 없습니다",
         "nicht an {where} zugestellt: dort hört niemand diesen Kanal",
@@ -1187,7 +1187,7 @@ WORDS = {
     ),
     "reply not taken ({status})": (
         "回答沒有被接受（{status}）",
-        "回答没有被接受（{status}）",
+        "回答未被接受（{status}）",
         "回答は受け付けられませんでした（{status}）",
         "답변이 받아들여지지 않음({status})",
         "Antwort nicht angenommen ({status})",
@@ -1401,7 +1401,7 @@ WORDS = {
     "later": ("稍後", "稍后", "あとで", "나중에", "später"),
     "Show all of it in the conversation": (
         "在對話裡顯示全部",
-        "在聊天里显示全部",
+        "在对话中显示全部",
         "会話にすべて表示",
         "대화에 전체 표시",
         "Alles im Gespräch zeigen",
@@ -1921,14 +1921,14 @@ WORDS = {
     ),
     "nobody has anything left to read here": (
         "這裡沒有誰還有沒讀的訊息",
-        "这里没有谁还有没读的消息",
+        "这里没有生物还有未读消息",
         "ここで未読のあるクリーチャーはいません",
         "여기에 읽을 것이 남은 크리처가 없습니다",
         "hier hat niemand mehr etwas zu lesen",
     ),
     "have those read this channel now who would later": (
         "讓原本要晚點讀的生物現在就讀這個頻道",
-        "让稍后才读这个频道的生物现在就读",
+        "让原本稍后才读此频道的生物立即读取",
         "あとで読むクリーチャーに、このチャンネルを今すぐ読ませる",
         "나중에 읽을 크리처가 이 채널을 지금 읽게 하기",
         "wer diesen Kanal später läse, liest ihn jetzt",

@@ -524,13 +524,13 @@ export default {
     "chat.fileNote.pictureLeftOutBy":
       "{service} 拒绝了 {count} 张图片，所以子代理 {agent} 跳过它们，继续做下去。",
     "chat.fileNote.pictureLeftOutSide":
-      "{service} 拒绝了 {count} 张图片，所以“顺便问一下”跳过它们，继续做下去。",
+      "{service} 拒绝了 {count} 张图片，所以“顺便问”跳过它们，继续进行。",
     "chat.fileNote.recordingLeftOut":
       "{service} 拒绝了 {count} 段录音或视频，所以生物跳过它们，继续做下去。",
     "chat.fileNote.recordingLeftOutBy":
       "{service} 拒绝了 {count} 段录音或视频，所以子代理 {agent} 跳过它们，继续做下去。",
     "chat.fileNote.recordingLeftOutSide":
-      "{service} 拒绝了 {count} 段录音或视频，所以“顺便问一下”跳过它们，继续做下去。",
+      "{service} 拒绝了 {count} 段录音或视频，所以“顺便问”跳过它们，继续进行。",
     "chat.fileNote.key.limited": "{service} 对密钥“{key}”限流，所以它先休息一下。",
     "chat.fileNote.key.limitedUntil": "{service} 对密钥“{key}”限流到 {time}。",
     "chat.fileNote.key.spent": "{service} 的密钥“{key}”额度已用完。",
@@ -546,9 +546,9 @@ export default {
     "chat.fileNote.requestCut":
       "刚才的请求大约有 {size} Token，而 {program} 只给 {model} {room}。多出来的部分它不说一声就省略，所以模型没有读到全部。",
     "chat.fileNote.longMessage":
-      "这条消息大约有 {size} Token，对 {model} 的 {room} Token 上下文来说一次太多了。生物会拿到开头、结尾，以及存有全文的文件位置，可以分段读。",
+      "这条消息约有 {size} Token，对 {model} 的 {room} Token 上下文来说一次太多了。生物会先收到开头、结尾以及存有全文的文件路径，方便分段读取。",
     "chat.fileNote.callsAsText":
-      "{model} 在它运行的地方不接受工具调用，所以 KT 让它用文字写出调用。效果比不上能直接调用工具的模型。",
+      "{model} 在当前服务上不接受工具调用，KT 改为让它以文本写出调用，效果不如直接支持工具调用的模型。",
     "chat.fileNote.notInBranchWere":
       "这个分支里没有 {names}。那时它们在团队里，但原来的对话没记下它们是怎么配置的。",
     "chat.fileNote.notInBranchMaybe":
@@ -561,11 +561,11 @@ export default {
       "工作目录 {folder} 不见了。恢复它或换一个之前，这只生物的文件操作和命令都会失败。",
     "chat.fileNote.mcpMissing": "这只生物现在没有 MCP 服务器“{server}”可用。",
     "chat.fileNote.keyMissingFile":
-      "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：把它写进 {file}，再重新打开这个对话。",
+      "这只生物现在缺少 {key}（它所在的机器上未设置）：请将它写入 {file}，再重新打开这个对话。",
     "chat.fileNote.keyMissingCommand":
-      "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：在那边用“{command}”填入，再重新打开这个对话。",
+      "这只生物现在缺少 {key}（它所在的机器上未设置）：请在那边运行“{command}”填入，再重新打开这个对话。",
     "chat.fileNote.keyMissingOptions":
-      "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：在“{options}”的选项里再填一次。",
+      "这只生物现在缺少 {key}（它所在的机器上未设置）：请到“{options}”的选项里重新填写。",
     "chat.fileNote.pluginFailed": "插件“{plugin}”在 {hook} 出错，所以没有起作用。",
     "chat.fileNote.guardFailed": "插件“{plugin}”出错，在它恢复正常或被关掉之前，调用都会被拒绝。",
     "chat.fileNote.callUnchecked":

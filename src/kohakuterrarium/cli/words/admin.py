@@ -17,7 +17,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "config.toml has values that KT cannot write back: a value above the first section, or a section inside another.": (
         "config.toml 裡有 KT 無法照原樣寫回去的值：寫在第一個區段前面的值，或區段裡的區段。",
-        "config.toml 里有 KT 无法照原样写回去的值：写在第一个段前面的值，或段里面的段。",
+        "config.toml 里有 KT 无法原样写回的配置项：写在第一个小节前的值，或嵌套在其他小节里的小节。",
         "config.toml に KT が書き戻せない値があります：最初のセクションより前にある値、またはセクションの中のセクションです。",
         "config.toml에 KT가 그대로 다시 쓸 수 없는 값이 있습니다: 첫 섹션보다 앞에 있는 값, 또는 섹션 안의 섹션입니다.",
         "config.toml enthält Werte, die KT nicht zurückschreiben kann: einen Wert vor dem ersten Abschnitt oder einen Abschnitt in einem anderen.",
@@ -31,7 +31,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Put them into a section of their own, then run this again.": (
         "把它們放進自己的區段，再執行一次。",
-        "把它们放进自己的段，再运行一次。",
+        "请把它们放到各自独立的小节中，再重新运行。",
         "それぞれをセクションに入れてから、もう一度実行してください。",
         "각각을 섹션 안에 넣은 뒤 다시 실행하세요.",
         "Setze sie in einen eigenen Abschnitt und führe das hier noch einmal aus.",
@@ -52,7 +52,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Written to {path}": (
         "寫在 {path}",
-        "写在 {path}",
+        "已写入 {path}",
         "書き込み先：{path}",
         "저장 위치: {path}",
         "Steht in {path}",
@@ -73,7 +73,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "host_token is not set. Set one with: {command}": (
         "沒有設定 host_token。用這個設定：{command}",
-        "没有设置 host_token。用这个设置：{command}",
+        "尚未设置 host_token。设置命令：{command}",
         "host_token が設定されていません。設定するには：{command}",
         "host_token이 설정되지 않았습니다. 설정하려면: {command}",
         "host_token ist nicht gesetzt. Setze es mit: {command}",
@@ -136,7 +136,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "This is the only active administrator. Make another account one first: {command}": (
         "這是唯一還啟用的管理員。請先讓另一個帳號當管理員：{command}",
-        "这是唯一还启用的管理员。请先让另一个账号当管理员：{command}",
+        "这是当前唯一启用的管理员。请先将另一个账号设为管理员：{command}",
         "これは有効な唯一の管理者です。先に別のアカウントを管理者にしてください：{command}",
         "활성 상태인 유일한 관리자입니다. 먼저 다른 계정을 관리자로 만드세요: {command}",
         "Das ist der einzige aktive Administrator. Mache zuerst ein anderes Konto dazu: {command}",
@@ -157,7 +157,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "This has no effect while the account is an administrator.": (
         "只要這個帳號還是管理員，這就沒有作用。",
-        "只要这个账号还是管理员，这就没有作用。",
+        "只要该账号仍是管理员，此设置就不会生效。",
         "アカウントが管理者である間は効果がありません。",
         "계정이 관리자인 동안에는 효과가 없습니다.",
         "Solange das Konto Administrator ist, hat das keine Wirkung.",
@@ -171,14 +171,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Signed out on one device.": (
         "已在一台裝置上登出。",
-        "已在一台设备上登出。",
+        "已在一台设备上退出登录。",
         "1 台のデバイスでログアウトしました。",
         "기기 1대에서 로그아웃했습니다.",
         "Auf einem Gerät abgemeldet.",
     ),
     "Signed out on {count} devices.": (
         "已在 {count} 台裝置上登出。",
-        "已在 {count} 台设备上登出。",
+        "已在 {count} 台设备上退出登录。",
         "{count} 台のデバイスでログアウトしました。",
         "기기 {count}대에서 로그아웃했습니다.",
         "Auf {count} Geräten abgemeldet.",
@@ -206,7 +206,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "This deletes the account {name} and signs it out everywhere. Type its name to go on: ": (
         "這會刪除帳號 {name}，並在所有地方登出。要繼續，請輸入它的名稱：",
-        "这会删除账号 {name}，并在所有地方登出。要继续，请输入它的名称：",
+        "这会删除账号 {name}，并在所有设备上退出登录。要继续，请输入该账号名称：",
         "アカウント {name} を削除し、すべての場所でログアウトします。続けるには名前を入力してください：",
         "계정 {name}을(를) 삭제하고 모든 곳에서 로그아웃합니다. 계속하려면 이름을 입력하세요: ",
         "Das löscht das Konto {name} und meldet es überall ab. Gib zum Fortfahren seinen Namen ein: ",
@@ -234,7 +234,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "valid until": (
         "有效到",
-        "有效到",
+        "有效期至",
         "有効期限",
         "유효 기간",
         "gültig bis",
@@ -255,7 +255,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "There is no unused invitation.": (
         "沒有還沒用過的邀請。",
-        "没有还没用过的邀请。",
+        "没有未使用的邀请。",
         "未使用の招待はありません。",
         "사용하지 않은 초대가 없습니다.",
         "Es gibt keine unbenutzte Einladung.",
@@ -339,7 +339,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "{count} are open in a KT that runs now. Stop it, then run this again to move the rest.": (
         "有 {count} 個正由在跑的 KT 開著。先停掉它，再執行一次把剩下的搬過去。",
-        "有 {count} 个正由运行中的 KT 开着。请先停止它，再运行一次，把剩下的搬过去。",
+        "有 {count} 项正被运行中的 KT 占用。请先停止 KT，再重新运行以迁移其余内容。",
         "{count} 件が動作中の KT で開かれています。止めてからもう一度実行すると、残りを移します。",
         "{count}개가 실행 중인 KT에서 열려 있습니다. KT를 멈춘 뒤 다시 실행하면 나머지를 옮깁니다.",
         "{count} sind in einem laufenden KT offen. Beende es und führe das noch einmal aus, um den Rest umzuziehen.",

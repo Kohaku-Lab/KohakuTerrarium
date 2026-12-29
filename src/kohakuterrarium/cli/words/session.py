@@ -34,7 +34,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Reading what was said in the sessions, once. Left: {count}": (
         "正在讀以前聊過的內容，只要做這一次。還有 {count} 段",
-        "正在读对话里说过的话，只需要一次。还有 {count} 个",
+        "正在读取历史对话内容（仅需一次），剩余 {count} 个",
         "セッションでの発言を読み込んでいます（初回のみ）。残り {count} 件",
         "세션에서 한 말을 읽는 중입니다(처음 한 번만). {count}개 남음",
         "Das in den Sitzungen Gesagte wird einmal gelesen. Verbleibend: {count}",
@@ -348,7 +348,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "This KT belongs to the desktop app: open KohakuTerrarium itself for a window, or use `kt web` in the browser.": (
         "這個 KT 屬於桌面 app：要視窗的話直接開 KohakuTerrarium，或用 `kt web` 在瀏覽器裡用。",
-        "这个 KT 属于桌面应用：要有窗口，请直接打开 KohakuTerrarium，或用 `kt web` 在浏览器里使用。",
+        "当前 KT 属于桌面应用：如需窗口界面，请直接打开 KohakuTerrarium，或改用 `kt web` 在浏览器中使用。",
         "この KT はデスクトップアプリのものです。ウィンドウで使うには KohakuTerrarium を開くか、`kt web` でブラウザーから使ってください。",
         "이 KT는 데스크톱 앱에 속합니다. 창으로 쓰려면 KohakuTerrarium을 직접 열거나 `kt web`으로 브라우저에서 사용하세요.",
         "Dieses KT gehört zur Desktop-App: Öffne für ein Fenster KohakuTerrarium selbst oder nutze `kt web` im Browser.",
@@ -377,7 +377,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "You sign in to {name} through its package {package}; KT keeps no key for it.": (
         "{name} 由它的套件 {package} 負責登入；KT 不儲存它的金鑰。",
-        "{name} 由它的包 {package} 负责登录；KT 不保存它的密钥。",
+        "{name} 通过扩展包 {package} 登录；KT 不保存其密钥。",
         "{name} のログインはパッケージ {package} が行います。KT はキーを保存しません。",
         "{name} 로그인은 {package} 패키지가 맡습니다. KT는 키를 저장하지 않습니다.",
         "Die Anmeldung bei {name} übernimmt sein Paket {package}; KT speichert dafür keinen Schlüssel.",

@@ -116,7 +116,7 @@ export default {
     "admin.invitations.newTitle": "已创建邀请：请立即复制链接",
     "admin.invitations.linkHint": "把这条链接发给对方，打开后就能取名字、设密码。只显示一次。",
     "admin.invitations.onlyHere":
-      "你现在用的网址只有这台电脑能打开。改用 KT 的网络地址打开这一页，才会得到别人能用的链接。",
+      "当前访问地址只有这台电脑自己能打开。请改用 KT 的网络地址打开此页，这样生成的链接别人才能用。",
     "admin.invitations.closed": "这台服务器只让管理员创建账号，所以邀请链接无法使用。",
     "admin.invitations.letIn": "让链接可用",
     "admin.invitations.copyLink": "复制链接",

@@ -354,7 +354,7 @@ WORDS = {
     ),
     "restore this one": (
         "還原這一版",
-        "还原这一版",
+        "恢复这一版",
         "この版に戻す",
         "이 버전으로 되돌리기",
         "diese wiederherstellen",
@@ -375,7 +375,7 @@ WORDS = {
     ),
     "Restored": (
         "已還原",
-        "已还原",
+        "已恢复",
         "元に戻しました",
         "되돌렸습니다",
         "Wiederhergestellt",
@@ -690,7 +690,7 @@ WORDS = {
     ),
     "Its files cannot be read.": (
         "讀不了它的檔案。",
-        "读不了它的文件。",
+        "无法读取它的文件。",
         "ファイルを読めません。",
         "파일을 읽을 수 없습니다.",
         "Ihre Dateien sind nicht lesbar.",
@@ -809,7 +809,7 @@ WORDS = {
     ),
     "⟳ drive turn · {kind} {id}": (
         "⟳ Drive 觸發 · {kind} {id}",
-        "⟳ Drive 的一轮 · {kind} {id}",
+        "⟳ Drive 触发 · {kind} {id}",
         "⟳ ドライブのターン · {kind} {id}",
         "⟳ 드라이브 턴 · {kind} {id}",
         "⟳ Runde des Drive · {kind} {id}",
@@ -1180,7 +1180,7 @@ WORDS = {
     ),
     "Restored an earlier version": (
         "還原較早的一版",
-        "还原较早的一版",
+        "恢复较早的一版",
         "以前の版を復元",
         "이전 버전 복원",
         "Frühere Version zurückgeholt",
@@ -1299,7 +1299,7 @@ WORDS = {
     ),
     "Generated media": (
         "產生的圖片和影片",
-        "生成媒体",
+        "生成的图片与视频",
         "生成したメディア",
         "생성한 미디어",
         "Erzeugte Medien",
@@ -1320,7 +1320,7 @@ WORDS = {
     ),
     "Old files of upgraded sessions": (
         "升級後的舊紀錄檔",
-        "升级过的对话的旧文件",
+        "升级后留下的旧对话文件",
         "アップグレードしたセッションの古いファイル",
         "업그레이드한 세션의 옛 파일",
         "Alte Dateien aktualisierter Sitzungen",
@@ -1383,7 +1383,7 @@ WORDS = {
     ),
     "Packages with creatures, tools and plugins": (
         "裡面有生物、工具和外掛的套件",
-        "带来生物、工具和插件的包",
+        "提供生物、工具和插件的扩展包",
         "クリーチャー、ツール、プラグインのパッケージ",
         "크리처, 도구, 플러그인이 든 패키지",
         "Pakete mit Kreaturen, Werkzeugen und Plugins",
@@ -1537,7 +1537,7 @@ WORDS = {
     ),
     "Tools of my packages: {names}": (
         "我的套件裡的工具：{names}",
-        "我的包里的工具：{names}",
+        "我的扩展包里的工具：{names}",
         "パッケージのツール：{names}",
         "내 패키지의 도구: {names}",
         "Werkzeuge meiner Pakete: {names}",
@@ -1600,7 +1600,7 @@ WORDS = {
     ),
     "making the container; the first time its image is loaded, which takes minutes": (
         "正在做容器；第一次要下載映像檔，需要幾分鐘",
-        "正在做容器；第一次要下载镜像，需要几分钟",
+        "正在创建容器；首次使用需下载镜像，大约需要几分钟",
         "コンテナーを作っています。最初はイメージの取得に数分かかります",
         "컨테이너를 만드는 중입니다. 처음에는 이미지를 받느라 몇 분 걸립니다",
         "der Container wird angelegt; beim ersten Mal wird das Image geladen, das dauert Minuten",
@@ -1621,7 +1621,7 @@ WORDS = {
     ),
     "Tools of packages stay off there: {names}. /at lets them run on this computer.": (
         "套件的工具在那邊不開：{names}。用 /at 可以讓它們在這台電腦上執行。",
-        "包里的工具在那边不开：{names}。用 /at 可以让它们在这台电脑上运行。",
+        "扩展包里的工具不在那边启用：{names}。用 /at 可让它们在本机运行。",
         "パッケージのツールはそこではオフです：{names}。/at でこのコンピューターで動かせます。",
         "패키지의 도구는 그곳에서 꺼져 있습니다: {names}. /at으로 이 컴퓨터에서 실행할 수 있습니다.",
         "Werkzeuge aus Paketen bleiben dort aus: {names}. Mit /at laufen sie auf diesem Computer.",

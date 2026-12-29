@@ -87,7 +87,7 @@ export default {
     "pictureModel.creatureDecides": "让生物决定",
     "pictureModel.noneOfThem": "不发",
     "pictureModel.remove": "移除 {model}",
-    "pictureModel.failed": "没有改成：{error}",
+    "pictureModel.failed": "未能更改：{error}",
     "pictureModel.add": "添加其他模型",
     "pictureModel.addHint": "列表里没有的模型，或你自己的服务，从这里添加。",
     "pictureModel.addIt": "添加",

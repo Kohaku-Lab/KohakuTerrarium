@@ -169,7 +169,7 @@ export default {
       "超过模型已知的上下文窗口（{size}）。仍可切换，但供应商可能拒绝过长的请求。",
     "switcher.contextWindow": "模型的上下文窗口：{size}。",
     "switcher.contextHint": "现在是模型的默认值；填一个长度，就能为这个对话单独设置。",
-    "switcher.contextHintNew": "模型的默认值；输入长度，让新的生物用别的值开始。",
+    "switcher.contextHintNew": "当前为模型默认值；填入长度后，新创建的生物将默认使用该长度。",
     "switcher.alsoForNew": "新的生物也用它",
     "switcher.savedForNew": "新的生物会用 {model}",
     "switcher.forNewAlready": "新的生物本来就会用 {model}。想换的话，先选别的模型，再勾这一项。",

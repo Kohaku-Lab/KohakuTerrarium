@@ -3,7 +3,7 @@
 WORDS: dict[str, tuple[str, ...]] = {
     "Other computers can open KohakuTerrarium without a login": (
         "沒有登入，別的電腦也能打開 KohakuTerrarium",
-        "没有登录，别的电脑也能打开 KohakuTerrarium",
+        "其他电脑无需登录即可打开 KohakuTerrarium",
         "ログインなしで、ほかのコンピューターから KohakuTerrarium を開けます",
         "로그인 없이 다른 컴퓨터에서 KohakuTerrarium을 열 수 있습니다",
         "Andere Computer können KohakuTerrarium ohne Anmeldung öffnen",
@@ -17,7 +17,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "A tunnel is open: this computer can be reached from the internet": (
         "tunnel 開著：網際網路上連得到這台電腦",
-        "隧道开着：从互联网能连到这台电脑",
+        "隧道已开启：可从公网访问这台电脑",
         "トンネルが開いています：インターネットからこのコンピューターに届きます",
         "터널이 열려 있습니다: 인터넷에서 이 컴퓨터에 접근할 수 있습니다",
         "Ein Tunnel ist offen: Dieser Computer ist aus dem Internet erreichbar",
@@ -136,7 +136,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Requests from this computer are answered without it, also those from a website open in a browser here. Other computers need the token.": (
         "從這台電腦來的請求不用 token 就會回應，在這裡的瀏覽器開著的網站也一樣。別台電腦才需要 token。",
-        "从这台电脑发出的请求不用 Token 就会得到响应，在这里浏览器里开着的网站发的请求也一样。别的电脑需要 Token。",
+        "本机发出的请求无需 Token 即可获得响应，本机浏览器中打开的其他网站也不例外。其他电脑仍需 Token。",
         "このコンピューターからのリクエストには、ここのブラウザーで開いているサイトのものも含めて、トークンなしで応答します。ほかのコンピューターにはトークンが必要です。",
         "이 컴퓨터에서 온 요청에는 토큰 없이 응답하며, 여기 브라우저에 열린 웹사이트의 요청도 마찬가지입니다. 다른 컴퓨터에는 토큰이 필요합니다.",
         "Anfragen von diesem Computer werden ohne Token beantwortet, auch die einer Website, die hier in einem Browser offen ist. Andere Computer brauchen das Token.",
@@ -185,7 +185,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Machines connected without encryption": (
         "有電腦不加密就連上",
-        "没有加密就连上的机器",
+        "未加密连接的机器",
         "暗号化なしで接続しているマシン",
         "암호화 없이 연결된 컴퓨터",
         "Ohne Verschlüsselung verbundene Maschinen",
@@ -213,7 +213,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Running creatures that change things without asking": (
         "正在跑、改東西前不先問的生物",
-        "正在运行的这些生物不先问就会改动东西",
+        "修改内容前无需询问的运行中生物",
         "実行中のクリーチャーのうち、確認せずに変更するもの",
         "묻지 않고 바꾸는 실행 중인 크리처",
         "Laufende Kreaturen, die ohne Rückfrage ändern",
@@ -241,7 +241,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Installed packages can do everything KohakuTerrarium can": (
         "安裝的套件能做 KohakuTerrarium 能做的所有事",
-        "已安装的包能做 KohakuTerrarium 能做的所有事",
+        "已安装的扩展包拥有与 KohakuTerrarium 相同的全部权限",
         "インストール済みパッケージは KohakuTerrarium と同じことがすべてできます",
         "설치된 패키지는 KohakuTerrarium이 할 수 있는 모든 일을 할 수 있습니다",
         "Installierte Pakete können alles, was KohakuTerrarium kann",
@@ -255,21 +255,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Packages not tried with this version": (
         "沒試過這個版本的套件",
-        "没试过这个版本的包",
+        "尚未在此版本测试过的扩展包",
         "このバージョンで試されていないパッケージ",
         "이 버전에서 시험하지 않은 패키지",
         "Pakete, die mit dieser Version nicht erprobt sind",
     ),
     "Their authors have not tried them with this KohakuTerrarium. They may work all the same; look for an update when something is wrong.": (
         "作者還沒拿這版 KohakuTerrarium 試過，多半照樣能用；出問題時先看看有沒有更新。",
-        "作者还没有用这个版本的 KohakuTerrarium 试过，可能照样能用；用起来有问题时，先看看有没有更新。",
+        "扩展包作者尚未在当前版本的 KohakuTerrarium 上测试过，可能仍可正常使用；若遇到问题，请先检查是否有更新。",
         "作者がこの KohakuTerrarium でまだ試していません。そのまま動くこともあります。おかしいときは、まず更新してください。",
         "만든 사람이 이 KohakuTerrarium에서 아직 시험하지 않았습니다. 그대로 잘 될 수도 있습니다. 이상하면 먼저 업데이트하세요.",
         "Ihre Autoren haben sie mit diesem KohakuTerrarium noch nicht erprobt. Vielleicht laufen sie trotzdem; wenn etwas nicht stimmt, suche zuerst nach einem Update.",
     ),
     "The sandbox does not hold back commands on this computer": (
         "沙盒在這台電腦上管不住指令",
-        "这台电脑上，沙箱限制不了命令",
+        "当前电脑上的沙箱无法限制命令",
         "このコンピューターでは、サンドボックスがコマンドを制限できません",
         "이 컴퓨터에서는 샌드박스가 명령을 제한하지 못합니다",
         "Die Sandbox hält auf diesem Computer keine Befehle zurück",
@@ -311,7 +311,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Settings files that KohakuTerrarium could not fully read": (
         "KohakuTerrarium 沒能完整讀懂的設定檔",
-        "KohakuTerrarium 没能完整读懂的设置文件",
+        "KohakuTerrarium 未能完整解析的配置文件",
         "KohakuTerrarium が完全には読めなかった設定ファイル",
         "KohakuTerrarium이 다 읽지 못한 설정 파일",
         "Einstellungsdateien, die KohakuTerrarium nicht ganz lesen konnte",
@@ -332,7 +332,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "They work until KohakuTerrarium stops; after that these people log in again. Free some space, then they are saved by themselves.": (
         "它們在 KohakuTerrarium 停止前都有效，之後這些人要重新登入。清出一些空間，它們就會自動存下來。",
-        "它们在 KohakuTerrarium 停止前都有效，之后这些人要重新登录。清出一些空间，它们就会自动保存。",
+        "这些登录状态在 KohakuTerrarium 停止前依然有效，停止后需重新登录。腾出磁盘空间后会自动保存。",
         "KohakuTerrarium を止めるまでは有効ですが、その後は再ログインが必要です。空き容量を作ると、自動で保存されます。",
         "KohakuTerrarium이 멈출 때까지는 유효하지만, 그 뒤에는 다시 로그인해야 합니다. 공간을 비우면 자동으로 저장됩니다.",
         "Sie gelten, bis KohakuTerrarium beendet wird; danach melden sich diese Personen neu an. Schaffe Platz, dann werden sie von selbst gespeichert.",

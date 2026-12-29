@@ -105,7 +105,7 @@ export default {
       "没有开始时间、也不用等别的事的 Drive，会直接开始。关闭后它会一直等到有人让它继续。",
     "driveSettings.kind.goal": "目标",
     "driveSettings.kind.generic": "其他任务",
-    "driveSettings.twice": "有不止一个包提供这个种类，移除其中一个才能使用。",
+    "driveSettings.twice": "有不止一个扩展包提供这个种类，移除其中一个才能使用。",
     "driveSettings.loadFailed": "无法在这台机器上加载：{error}",
   },
   ja: {

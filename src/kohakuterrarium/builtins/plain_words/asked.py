@@ -24,7 +24,7 @@ WORDS = {
     ),
     "To undo: {how}": (
         "要復原：{how}",
-        "要还原：{how}",
+        "要撤销：{how}",
         "元に戻すには：{how}",
         "되돌리려면: {how}",
         "Rückgängig: {how}",
@@ -41,14 +41,14 @@ WORDS = {
     "no": ("不要", "不要", "いいえ", "아니요", "nein"),
     "After a yes, without asking again:": (
         "同意後直接做，不再問：",
-        "你同意后直接执行，不再问：",
+        "同意后直接执行，不再询问：",
         "「はい」の後、確認なしで実行：",
         "‘예’ 이후 다시 묻지 않고 실행:",
         "Nach einem Ja, ohne nochmals zu fragen:",
     ),
     "After a yes, in its own program:": (
         "同意後在它自己的程式裡做：",
-        "你同意后，在它自己的程序里执行：",
+        "同意后在它自己的程序里执行：",
         "「はい」の後、自分のプログラムで実行：",
         "‘예’ 이후 자기 프로그램에서 실행:",
         "Nach einem Ja, in seinem eigenen Programm:",

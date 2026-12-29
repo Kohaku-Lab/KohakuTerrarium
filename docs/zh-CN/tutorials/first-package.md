@@ -289,11 +289,11 @@ __pycache__/
 
 | 你看到的 | 是怎么回事 |
 |---|---|
-| `没有“reserve”这个内置工具；包 shopkit 有这个工具 …` | 少写了 `type: package` |
+| `没有“reserve”这个内置工具；扩展包 shopkit 中有同名工具 …` | 少写了 `type: package` |
 | `` … 里的 `reserve` 不是工具；`class` 要写 … `` | 清单里的 `class` 指到了别的东西，比如一个没加 `@kohakuterrarium.tool` 的函数 |
-| `已安装的包都没有“reserv”这个工具；你是不是要写 reserve？` | 配置里的名字和清单里的对不上 |
+| `已安装的扩展包中都没有“reserv”这个工具；你是不是要写 reserve？` | 配置里的名字和清单里的对不上 |
 | `… 里没有 Python 模块 shopkit.tool` | 清单里的 `module` 和文件夹对不上 |
-| `shopkit.tools.reserve 需要 Python 模块 rapidfuzz，但没有安装 …` | 缺一个库，见下文 |
+| `shopkit.tools.reserve 需要 Python 模块 rapidfuzz，但尚未安装 …` | 缺一个库，见下文 |
 | `` 插件“order_limit”有个方法 `pre_tool_exec`，但 KT 没有这个 hook … `` | hook 的名字写错了 |
 | `插件“order_limit”在 pre_tool_execute 出错，所以没有起作用：…` | 你的 hook 抛出了 `PluginBlockError` 以外的异常。那次调用照常执行，相当于没经过它 |
 | `` ReserveTool._execute 的 `output` 是 coroutine；少了一个 `await` `` | 工具里漏了一个 `await` |

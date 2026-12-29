@@ -61,7 +61,7 @@ export default {
     "sessionDelete.several.desks": "同时删除其中生物的桌面（{n} 个）",
     "sessionDelete.several.shared":
       "保留下来的对话可能还会显示其中一些图片和视频，那些文件留在磁盘上。",
-    "sessionDelete.several.pearls": "里面的 {n} 颗珍珠会一起删除。开出去的分支保留自己的珍珠。",
+    "sessionDelete.several.pearls": "里面的 {n} 颗珍珠会一并删除。分支出去的对话会保留各自的珍珠。",
     "sessionDelete.several.machine": "{machine} 上的副本也会删除。",
     "sessionDelete.several.machineAway": "{machine} 离线：那边的副本会在它回来后删除。",
     "sessionDelete.several.machineWaits": "{machine} 上的副本会在它下次连接时删除",

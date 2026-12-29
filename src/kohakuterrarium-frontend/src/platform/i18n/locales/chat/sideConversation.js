@@ -14,9 +14,9 @@ export default {
     "btw.reopen": "重新開啟：",
   },
   "zh-CN": {
-    "btw.title": "顺便问一下",
+    "btw.title": "顺便问",
     "btw.from": "来自 {name} · 当时的上下文",
-    "btw.about": "这是单独的顺便问。关闭窗口不会停止它，也不会把回答送回原来的聊天。",
+    "btw.about": "这是一段独立的“顺便问”对话。关闭窗口不会将它停止，也不会把回答发回原对话。",
     "btw.reopen": "重新打开：",
   },
   ja: {

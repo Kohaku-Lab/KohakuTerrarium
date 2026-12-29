@@ -3,21 +3,21 @@
 WORDS: dict[str, tuple[str, ...]] = {
     "There are {count} Drive graphs in this session; choose one with --graph: {names}": (
         "這份紀錄有 {count} 張圖（graph）有 Drive；用 --graph 選一張：{names}",
-        "这个对话里有 {count} 个带 Drive 的团队；请用 --graph 选一个：{names}",
+        "这个对话里有 {count} 张关系图；请用 --graph 指定一张：{names}",
         "このセッションにはグラフが {count} 個あります。--graph で選んでください：{names}",
         "이 세션에는 그래프가 {count}개 있습니다. --graph로 고르세요: {names}",
         "Diese Sitzung hat {count} Graphen; wähle einen mit --graph: {names}",
     ),
     "There is no graph {name}. There are: {names}": (
         "沒有 {name} 這張圖。有的是：{names}",
-        "没有团队 {name}。现有的：{names}",
+        "没有关系图 {name}。现有的：{names}",
         "グラフ {name} はありません。あるもの：{names}",
         "그래프 {name}이(가) 없습니다. 있는 것: {names}",
         "Einen Graphen {name} gibt es nicht. Es gibt: {names}",
     ),
     "This session has no graph.": (
         "這份紀錄沒有圖（graph）。",
-        "这个对话里没有团队。",
+        "这个对话里没有关系图。",
         "このセッションにはグラフがありません。",
         "이 세션에는 그래프가 없습니다.",
         "Diese Sitzung hat keinen Graphen.",
@@ -157,14 +157,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "It was changed meanwhile: {reason}. Look at it again, then repeat this.": (
         "它剛好被改過：{reason}。重新看一次再做。",
-        "它在这段时间被改过了：{reason}。请重新查看，再做一次。",
+        "它在此期间已被修改：{reason}。请重新查看后再试。",
         "その間に変更されました：{reason}。もう一度確認してからやり直してください。",
         "그사이에 바뀌었습니다: {reason}. 다시 확인한 뒤 되풀이하세요.",
         "Er wurde inzwischen geändert: {reason}. Sieh ihn dir noch einmal an und wiederhole das.",
     ),
     "This is not allowed: {reason}": (
         "不行：{reason}",
-        "这不被允许：{reason}",
+        "不允许此操作：{reason}",
         "許可されていません：{reason}",
         "허용되지 않습니다: {reason}",
         "Das ist nicht erlaubt: {reason}",

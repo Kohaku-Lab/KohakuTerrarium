@@ -36,8 +36,8 @@ export default {
     "keys.spentUntil": "额度已用完，{time} 恢复",
     "keys.wrong": "服务不接受",
     "keys.asSettings": "按设置中的顺序",
-    "keys.asCreature": "按这个生物原本的设置",
-    "keys.failed": "没有改成：{error}",
+    "keys.asCreature": "按这只生物原本的设置",
+    "keys.failed": "未能更改：{error}",
   },
   ja: {
     "keys.key": "キー",

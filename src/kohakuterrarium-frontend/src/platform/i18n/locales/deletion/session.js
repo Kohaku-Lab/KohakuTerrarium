@@ -58,7 +58,8 @@ export default {
     "sessionDelete.desksLeft": "对话已删除，但有桌面没删掉，仍列在设置里",
     "sessionDelete.filesStay": "不勾选的话，它们会留在磁盘上。",
     "sessionDelete.shared": "别的对话可能还会显示它的图片和视频，所以这些文件留在磁盘上。",
-    "sessionDelete.pearls": ({ n }) => `它的 ${n} 颗珍珠会一起删除。开出去的分支保留自己的珍珠。`,
+    "sessionDelete.pearls": ({ n }) =>
+      `它的 ${n} 颗珍珠会一并删除。分支出去的对话会保留各自的珍珠。`,
     "sessionDelete.unsaved": "你在 {titles} 写的内容还没保存，也会一并删除。",
     "sessionDelete.machine": "{machine} 上的副本也会删除。",
     "sessionDelete.machineNow": "{machines} 上的部分现在就会删除。",

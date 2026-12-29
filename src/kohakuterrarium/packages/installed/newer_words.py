@@ -27,7 +27,7 @@ WORDS: Table = {
     ),
     NEWER_ONES: (
         "套件有較新的版本：{names}。全部更新：{command}",
-        "包有较新的版本：{names}。全部更新：{command}",
+        "以下扩展包有新版本：{names}。全部更新：{command}",
         "パッケージの新しいバージョンがあります: {names}。すべて更新: {command}",
         "패키지의 새 버전이 있습니다: {names}. 모두 업데이트: {command}",
         "Für deine Pakete gibt es neuere Versionen: {names}. Alle aktualisieren: {command}",

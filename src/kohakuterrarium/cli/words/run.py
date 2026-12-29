@@ -162,7 +162,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Standard input was empty. The creature is asked what is piped in, or --task.": (
         "標準輸入是空的。要交給生物的事，用 pipe 傳進來，或寫在 --task。",
-        "标准输入是空的。用管道传进来的内容，或 --task 的内容，就是要交给生物的事。",
+        "标准输入为空。请通过管道传入内容，或使用 --task 指定任务。",
         "標準入力は空でした。パイプで渡した内容か --task の内容が、クリーチャーへの依頼になります。",
         "표준 입력이 비어 있었습니다. 크리처에게 맡길 일을 파이프나 --task의 값으로 주세요.",
         "Die Standardeingabe war leer. Gefragt wird die Kreatur, was durch die Pipe kommt oder in --task steht.",
@@ -205,7 +205,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Restoring creatures": (
         "正在還原生物",
-        "正在还原生物",
+        "正在恢复生物",
         "クリーチャーを復元しています",
         "크리처를 복원하는 중",
         "Kreaturen werden wiederhergestellt",
@@ -255,7 +255,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Path not found in package {name}: {path}": (
         "套件 {name} 裡沒有 {path}",
-        "包 {name} 里没有 {path}",
+        "扩展包 {name} 里没有 {path}",
         "パッケージ {name} に {path} がありません",
         "패키지 {name}에 {path}이(가) 없습니다",
         "Im Paket {name} gibt es {path} nicht",
@@ -292,14 +292,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     # a team in a terminal without an interface
     "Nothing starts this team by itself. Talk to it with: {command}": (
         "這個團隊不會自己開始。跟團隊說話：{command}",
-        "这个团队不会自己开始。用它和团队聊天：{command}",
+        "这个团队不会自行启动。与团队对话：{command}",
         "このチームは自分では動き始めません。これで話しかけられます: {command}",
         "이 팀은 스스로 시작하지 않습니다. 대화하려면: {command}",
         "Dieses Team beginnt nicht von selbst. Damit mit ihm sprechen: {command}",
     ),
     "You are talking to {name} (/exit to leave). See the whole team with: {command}": (
         "你正在跟 {name} 說話（/exit 離開）。看整個團隊：{command}",
-        "你正在和 {name} 聊天（/exit 离开）。用它看整个团队：{command}",
+        "你正在与 {name} 对话（/exit 离开）。查看整个团队：{command}",
         "{name} と話しています（/exit で終了）。チーム全体はこれで見られます: {command}",
         "{name}과(와) 대화 중입니다(/exit로 나가기). 팀 전체를 보려면: {command}",
         "Du sprichst mit {name} (/exit zum Verlassen). Das ganze Team zeigt: {command}",

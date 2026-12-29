@@ -17,14 +17,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The disk is full, so {path} could not be written. Free some space.": (
         "磁碟滿了，所以沒辦法寫入 {path}。請清出一些空間。",
-        "磁盘满了，所以没办法写入 {path}。请清出一些空间。",
+        "磁盘已满，无法写入 {path}。请腾出一些空间。",
         "ディスクがいっぱいのため、{path} に書き込めませんでした。空きを作ってください。",
         "디스크가 가득 차서 {path}에 쓰지 못했습니다. 공간을 비워 주세요.",
         "Der Datenträger ist voll, darum konnte {path} nicht geschrieben werden. Schaffe etwas Platz.",
     ),
     "The disk is full, so nothing can be saved. Free some space.": (
         "磁碟滿了，所以什麼都沒辦法儲存。請清出一些空間。",
-        "磁盘满了，所以什么都没办法保存。请清出一些空间。",
+        "磁盘已满，无法保存任何内容。请腾出一些空间。",
         "ディスクがいっぱいのため、何も保存できません。空きを作ってください。",
         "디스크가 가득 차서 아무것도 저장할 수 없습니다. 공간을 비워 주세요.",
         "Der Datenträger ist voll, darum kann nichts gespeichert werden. Bitte Platz schaffen.",
@@ -38,7 +38,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Another program is using {path}, such as an antivirus or OneDrive. It can be used once that program lets go of it.": (
         "別的程式正在使用 {path}，例如防毒軟體或 OneDrive。等它放開後就能使用。",
-        "别的程序正在使用 {path}，例如杀毒软件或 OneDrive。等它放开后就能使用。",
+        "其他程序（如杀毒软件或 OneDrive）正在占用 {path}。等它释放后即可使用。",
         "ほかのプログラム（ウイルス対策ソフトや OneDrive など）が {path} を使っています。そのプログラムが手放せば使えます。",
         "백신이나 OneDrive 같은 다른 프로그램이 {path}을(를) 사용 중입니다. 그 프로그램이 사용을 끝내면 쓸 수 있습니다.",
         "Ein anderes Programm benutzt {path}, etwa ein Virenscanner oder OneDrive. Sobald es die Datei loslässt, geht es wieder.",
@@ -59,7 +59,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "{path} cannot be reached, because {drive} is not there.": (
         "找不到 {drive}，所以沒辦法使用 {path}。",
-        "找不到 {drive}，所以没办法使用 {path}。",
+        "找不到 {drive}，无法访问 {path}。",
         "{drive} が見つからないため、{path} を使えません。",
         "{drive}이(가) 없어서 {path}을(를) 쓸 수 없습니다.",
         "{path} ist nicht erreichbar, weil {drive} nicht da ist.",
@@ -80,21 +80,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "{path} is not there. It was moved or deleted, or the drive it is on is not connected.": (
         "找不到 {path}。它可能被移動或刪除了，或是所在的磁碟沒有接上。",
-        "找不到 {path}。它可能被移动或删除了，或是所在的磁盘没有接上。",
+        "找不到 {path}。它可能已被移动或删除，或所在的磁盘未连接。",
         "{path} が見つかりません。移動または削除されたか、保存先のドライブがつながっていません。",
         "{path}을(를) 찾을 수 없습니다. 옮겨졌거나 지워졌거나, 파일이 있는 드라이브가 연결되어 있지 않습니다.",
         "{path} ist nicht da. Die Datei wurde verschoben oder gelöscht, oder ihr Laufwerk ist nicht angeschlossen.",
     ),
     "{path} is only in the cloud and could not be fetched. Look whether OneDrive, or the program that syncs this folder, is running and online.": (
         "{path} 只在雲端，沒辦法取回。請看看 OneDrive 或同步這個資料夾的程式是否在執行、有沒有連上網路。",
-        "{path} 只在云端，没办法取回。请看看 OneDrive 或同步这个文件夹的程序是否在运行、有没有连上网络。",
+        "{path} 仅保存在云端，无法取回。请检查 OneDrive 或同步该文件夹的程序是否正在运行且已联网。",
         "{path} はクラウドにだけあり、取得できませんでした。OneDrive など、このフォルダーを同期するプログラムが動いていて、オンラインか確かめてください。",
         "{path}은(는) 클라우드에만 있어 가져오지 못했습니다. OneDrive처럼 이 폴더를 동기화하는 프로그램이 실행 중이고 온라인인지 확인하세요.",
         "{path} liegt nur in der Cloud und konnte nicht geholt werden. Prüfe, ob OneDrive oder das Programm, das diesen Ordner abgleicht, läuft und online ist.",
     ),
     "The name of {path} is too long for this disk. Choose a shorter one.": (
         "{path} 的名稱對這個磁碟來說太長了。請換一個短一點的。",
-        "{path} 的名称对这个磁盘来说太长了。请换一个短一点的。",
+        "{path} 的名称超出当前磁盘的长度限制。请换个短一点的名称。",
         "{path} の名前はこのディスクには長すぎます。短い名前にしてください。",
         "{path}의 이름이 이 디스크에는 너무 깁니다. 더 짧은 이름을 쓰세요.",
         "Der Name von {path} ist für diesen Datenträger zu lang. Wähle einen kürzeren.",
@@ -129,7 +129,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Cannot read {path}. Check the YAML and file permissions.": (
         "讀不了 {path}。請檢查它的 YAML 和檔案權限。",
-        "读不了 {path}。请检查它的 YAML 和文件权限。",
+        "无法读取 {path}。请检查 YAML 格式与文件权限。",
         "{path} を読めません。YAML とファイルの権限を確かめてください。",
         "{path}을(를) 읽을 수 없습니다. YAML과 파일 권한을 확인하세요.",
         "{path} ist nicht lesbar. Prüfe das YAML und die Dateirechte.",

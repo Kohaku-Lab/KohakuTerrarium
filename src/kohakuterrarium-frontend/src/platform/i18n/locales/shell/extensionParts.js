@@ -31,12 +31,12 @@ export default {
   "zh-CN": {
     "extensions.madeForOther":
       "{pkg} {version} 是为另一个版本的 KohakuTerrarium 做的。更新之前，这里显示的内容和操作可能不正确。",
-    "extensions.inBrowser": "{name} 是你安装的包的页面，要在浏览器里打开。",
-    "extensions.inApp": "{name} 是你安装的包的页面，要在桌面应用的窗口里打开。",
-    "extensions.openBrowser": "在浏览器打开",
+    "extensions.inBrowser": "{name} 来自你安装的扩展包，需在浏览器中打开。",
+    "extensions.inApp": "{name} 来自你安装的扩展包，需在桌面应用窗口中打开。",
+    "extensions.openBrowser": "在浏览器中打开",
     "extensions.partFailed": "{name}（{pkg}）出错",
     "extensions.partLoading": "正在加载 {name}…",
-    "extensions.notRegistered": "包已加载，但没有注册“{id}”。",
+    "extensions.notRegistered": "扩展包已加载，但未注册“{id}”。",
     "overlays.petNotClosed": "上一个桌宠无法关闭。请重试以完成切换。",
     "overlays.petUnsupported": "这个版本的应用不能把桌宠放在桌面上，改为显示在窗口里。",
   },

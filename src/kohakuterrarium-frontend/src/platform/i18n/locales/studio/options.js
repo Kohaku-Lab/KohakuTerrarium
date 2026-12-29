@@ -199,7 +199,7 @@ export default {
     "more.keep.short": "留下的轮数",
     "more.idle.label": "没人说话时就先写摘要，从这么多 Token 起",
     "more.idle.short": "闲置时起始的 Token 数",
-    "more.window.label": "当作它的模型只装得下这么多 token",
+    "more.window.label": "当作它的模型只装得下这么多 Token",
     "more.window.about": "留空就按模型真正的大小。",
     "more.window.short": "模型装得下",
     "more.provider.label": "它怎么搜索这次和以前的对话",
@@ -228,7 +228,8 @@ export default {
     "more.messages.about": "0 是全部。",
     "more.messages.short": "看得到的消息",
     "more.base.label": "它以哪只生物为基础",
-    "more.base.about": "那一只有的它都有，这里改的再加上去。写文件夹，或 @包/creatures/名称。",
+    "more.base.about":
+      "那一只有的它都有，这里的修改会叠加在上面。填文件夹路径，或 @扩展包/creatures/名称。",
     "more.base.short": "基础",
     "more.version.label": "这是它的第几版",
     "more.version.about": "给你分享的对象看的。",

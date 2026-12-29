@@ -61,14 +61,14 @@ WORDS = {
     ),
     "as in Settings": (
         "照「設定」",
-        "按设置里的",
+        "跟随“设置”",
         "設定のとおり",
         "설정대로",
         "wie in den Einstellungen",
     ),
     "the one you are signed in to": (
         "用你已經登入的服務",
-        "用你已经登录的服务",
+        "使用已登录的服务",
         "サインイン済みのサービス",
         "로그인된 서비스",
         "der Dienst, bei dem du angemeldet bist",
@@ -89,14 +89,14 @@ WORDS = {
     ),
     "No service that draws is signed in or has a key.": (
         "還沒有登入任何會畫圖的服務，也沒有設定金鑰。",
-        "还没有登录任何会画图的服务，也没有设置密钥。",
+        "尚未登录任何支持绘图的供应商，也未配置对应密钥。",
         "画像を描けるサービスにサインインしておらず、キーもありません。",
         "이미지를 그리는 서비스에 로그인하지 않았고 키도 없습니다.",
         "Bei keinem Dienst, der zeichnet, besteht eine Anmeldung oder ein Schlüssel.",
     ),
     "Say how many: /model pictures last 0-16, creature or default": (
         "請說要幾張：/model pictures last 0-16、creature 或 default",
-        "请说要几张：/model pictures last 0-16、creature 或 default",
+        "请指定张数：/model pictures last 0-16、creature 或 default",
         "枚数を指定してください：/model pictures last 0-16、creature、default",
         "몇 장인지 적으세요: /model pictures last 0-16, creature 또는 default",
         "Sag, wie viele: /model pictures last 0-16, creature oder default",

@@ -292,7 +292,7 @@ export default {
     "machine.notBackOn": "{name}（{machine}）没能恢复",
     "machine.triesAgain": "{time} 会再试一次",
     "machine.changeBack": "恢复运行后才能更改",
-    "machine.countAway": "{n} 个离线",
+    "machine.countAway": "{n} 台离线",
     "machine.keptAsOf": "截至 {time} 的内容，{machine} 离线。",
     "machine.keptThere": "这些消息在 {machine} 上，它回来后就会显示。",
     "machine.keptUnread": "“{name}”的消息在它的记录文件里，等它恢复才看得到。",

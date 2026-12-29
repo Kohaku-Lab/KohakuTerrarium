@@ -99,7 +99,7 @@ KEEP_LINES = "Put their export lines into {file}."
 WORDS: dict[str, tuple[str, ...]] = {
     NO_RELEASE: (
         "這裡安裝的 KohakuTerrarium 無法執行。請從 {site} 重新安裝；紀錄、設定和套件都會保留。",
-        "这里安装的 KohakuTerrarium 无法运行。请从 {site} 重新安装；对话记录、设置和包都会保留。",
+        "当前安装的 KohakuTerrarium 无法运行。请从 {site} 重新安装；对话记录、设置和扩展包都会保留。",
         "ここに入っている KohakuTerrarium は起動できません。{site} から"
         "入れ直してください。セッション、設定、パッケージは残ります。",
         "여기에 설치된 KohakuTerrarium을 실행할 수 없습니다. {site}에서 다시 "
@@ -265,7 +265,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     DISK_FULL: (
         "磁碟已滿。KohakuTerrarium 在 {folder} 需要更多空間；請先清出一些空間，再試一次。",
-        "磁盘已满。KohakuTerrarium 在 {folder} 需要更多空间；请先清出一些空间，再试一次。",
+        "磁盘已满。KohakuTerrarium 在 {folder} 需要更多空间；请先腾出一些空间，再试一次。",
         "ディスクがいっぱいです。KohakuTerrarium は {folder} にもっと空きが必要です。"
         "空きを作ってから、もう一度試してください。",
         "디스크가 가득 찼습니다. KohakuTerrarium은 {folder}에 공간이 더 필요합니다. "
@@ -406,7 +406,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     KEEP_SETTINGS: (
         "KT 需要這個終端機裡的這些設定，新開的終端機也要有：{names}",
-        "KT 在新的终端里也需要这个终端的这些设置：{names}",
+        "新开的终端也需要当前终端里的这些设置，KT 才能使用：{names}",
         "KT は、このターミナルの次の設定を新しいターミナルでも必要とします: {names}",
         "KT는 새 터미널에서도 이 터미널의 다음 설정이 필요합니다: {names}",
         "KT braucht diese Einstellungen dieses Terminals auch in neuen: {names}",

@@ -8,9 +8,9 @@ tags:
 
 # 各语言的用词
 
-网页、ktui、斜杠命令和 `kt` 有英文、繁体中文、简体中文、日文、韩文和德文。同一个东西在每种语言里只有一个名字。用下面这些词；给新东西起了名字，就加一行。
+网页、ktui、斜杠命令和 `kt` 支持英文、繁体中文、简体中文、日文、韩文和德文。同一个概念在每种语言里固定用一个词。请使用下表中的用词；给新概念定了译名，就在表里补一行。
 
-日文、韩文和德文还没有母语者看过。母语者的改正比这一页更算数：照着改表。
+日文、韩文和德文尚未经母语者审校。母语者的修正优先于本页：采纳后一并更新下表。
 
 ## 文字在哪里
 
@@ -25,7 +25,7 @@ tags:
 | 工具调用失败时 KT 说的话（网页和终端） | `src/kohakuterrarium/builtins/tool_words/` |
 | 启动器、一行命令的安装程序 | `src/kohakuterrarium/launcher/trouble/words.py` |
 | `kt` 和它的帮助 | `src/kohakuterrarium/cli/words/`, `terminal/select/words.py`, `hosting/installs/words.py`, `studio/gems/words/`, `core/config/words/` |
-| 各个界面关于对话或包都要说的话 | `src/kohakuterrarium/session/occupancy/open_words.py`, `packages/installed/newer_words.py` |
+| 各个界面关于对话或扩展包共用的提示 | `src/kohakuterrarium/session/occupancy/open_words.py`, `packages/installed/newer_words.py` |
 | VS Code 扩展 | `extensions/vscode/l10n/`, `extensions/vscode/package.nls*.json` |
 
 Python 这边用英文原句当翻译的键：改了英文句子，要把用到它的地方一起改。
@@ -34,9 +34,9 @@ Python 这边用英文原句当翻译的键：改了英文句子，要把用到�
 
 - `Gems` 不翻译，也没有单数形式。`KT`、`KohakuTerrarium` 和 `Studio` 保持原样。
 - 按钮是动词或名词，不加句号；句子要加。
-- `{大括号}` 里的名字什么都可能是。句子要写得放进任何名字都通。
-- 手机上一个标签页大约放得下 8 个拉丁字母或 5 个中日韩文字；一个按钮放得下 20 个或 10 个。
-- 正文里提到按钮，照按钮上写的写。
+- `{大括号}` 里的名称可能是任何内容；造句时要保证代入任何名称都通顺。
+- 手机上一个标签页大约放得下 8 个拉丁字母或 5 个中日韩文字；一个按钮大约放得下 20 个拉丁字母或 10 个中日韩文字。
+- 正文里提到按钮时，与按钮上的文字保持一致。
 
 ## 繁体中文和简体中文
 
@@ -47,7 +47,7 @@ zh-TW 的词以台湾程序员对这个东西的叫法为准；他们说英文�
 | 英文 | zh-TW | zh-CN |
 | --- | --- | --- |
 | creature, team | 生物、團隊 | 生物、团队 |
-| session | 對話; what is stored: 紀錄, 紀錄檔 | 对话（硬盘上的：记录） |
+| session | 對話；存下來的：紀錄、紀錄檔 | 对话（硬盘上的：记录、对话记录） |
 | Pearl | 珍珠 | 珍珠 |
 | Drive | Drive | Drive |
 | Symbiont, outside agent | 共生者、外面的 agent | 共生者、外部 Agent |
@@ -58,7 +58,7 @@ zh-TW 的词以台湾程序员对这个东西的叫法为准；他们说英文�
 | to become two, bud, to give back | 分化、芽體、收回 | 分化、芽体、收回 |
 | branch of a conversation | 分支 | 分支 |
 | turn | 輪 | 轮 |
-| to resume a session | 接著做 (the button: 繼續) | 继续 |
+| to resume a session | 接著做（按鈕：繼續） | 继续 |
 | to come back by itself, to recover | 恢復 | 恢复 |
 | to pin, to hide | 釘選、隱藏 | 置顶、隐藏 |
 | decision (in a channel) | 決定 | 决定 |
@@ -68,6 +68,7 @@ zh-TW 的词以台湾程序员对这个东西的叫法为准；他们说英文�
 | machine, worker | 電腦、worker | 机器、worker |
 | away | 離線 | 离线 |
 | library, marketplace | 資源庫、市集 | 资源库、市场 |
+| package | 套件 | 扩展包 |
 | tunnel | tunnel | 隧道 |
 | token (access) | token | Token |
 | key (of a provider) | 金鑰 | 密钥 |
@@ -91,7 +92,7 @@ zh-TW 的词以台湾程序员对这个东西的叫法为准；他们说英文�
 | channel, wire, graph, node | チャンネル、回答の引き渡し、グラフ、ノード |
 | to spawn, spawned by | 生成、生成元 |
 | to connect | 接続 |
-| branch, fork | 分岐 (a Git branch: ブランチ) |
+| branch, fork | 分岐（Git 分支：ブランチ） |
 | provider, key | プロバイダー、キー |
 | machine, this computer, device | マシン、このコンピューター、デバイス |
 | to sign in, to sign out | ログイン、ログアウト |
@@ -121,7 +122,7 @@ zh-TW 的词以台湾程序员对这个东西的叫法为准；他们说英文�
 | Pearl, Drive, Symbiont | 진주, 드라이브, 공생체 |
 | channel, wire, graph, node | 채널, 답 넘기기, 그래프, 노드 |
 | to spawn | 생성 |
-| branch, fork | 분기 (a Git branch: 브랜치) |
+| branch, fork | 분기（Git 分支：브랜치） |
 | provider, key | 제공자, 키 |
 | machine, this computer | 컴퓨터, 이 컴퓨터 |
 | device, phone | 기기, 휴대폰 |

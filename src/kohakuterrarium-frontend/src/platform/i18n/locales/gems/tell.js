@@ -209,7 +209,7 @@ export default {
     "gems.chat.state.connecting": "连接中",
     "gems.chat.state.problem": "没有连上",
     "gems.chat.refused.app_missing":
-      "提供这个聊天软件（{app}）的包已经不在了。请到资源库重新安装。",
+      "已安装的扩展包里已经没有提供这个聊天软件（{app}）的了。请到资源库重新安装。",
     "gems.chat.refused.no_connection": "连不上（{error}）。KT 会自己再试。",
     "gems.chat.refused.token_gone": "密钥库里已经没有这个 Token，请重新粘贴。",
     "gems.chat.refused.no_answer":

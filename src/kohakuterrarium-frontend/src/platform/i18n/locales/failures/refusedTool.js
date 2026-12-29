@@ -77,7 +77,7 @@ export default {
     "chat.refusedTool.limit": "之后会恢复，你也可以在账号里提高上限。",
     "chat.refusedTool.wait": "过一会儿再试。",
     "chat.refusedTool.unreached":
-      "检查这台电脑的网络连接。如果这个网络要经过网络代理，把 HTTPS_PROXY 设成网络代理的地址，再重新启动 KT。",
+      "请检查这台电脑的网络连接。如果当前网络需要走网络代理，请将 HTTPS_PROXY 设为代理地址后重启 KT。",
     "chat.refusedTool.untrusted":
       "这个网络可能把证书换成了自己的。向管理网络的人要证书文件，加到系统的证书里，或把 SSL_CERT_FILE 设成它的路径，再重新启动 KT。",
     "chat.refusedTool.proxy": "检查网络代理的地址，或请管理网络的人放行这个连接。",
@@ -94,7 +94,7 @@ export default {
     "chat.refusedTool.choose": "也可以在 {tool} 的选项里换一个服务。",
     "chat.refusedTool.mcpCommand": "到 MCP 设置检查它的命令。",
     "chat.refusedTool.mcpStarting":
-      "第一次启动时可能还在下载。过一会儿再试，或到 MCP 设置给它更多秒数。",
+      "首次启动可能还在下载依赖。请稍后再试，或在 MCP 设置里调大连接超时时间。",
     "chat.refusedTool.mcpAddress": "确认它正在运行，并到 MCP 设置检查它的地址。",
     "chat.refusedTool.mcpSignIn": "到 MCP 设置填入有效的 Token。",
     "chat.refusedTool.reason": "原因：{said}",

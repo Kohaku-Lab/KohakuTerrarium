@@ -214,7 +214,7 @@ export default {
     "raise.habit.ui.view": "你說想看什麼，它就在你的畫面上打開。",
   },
   "zh-CN": {
-    "raise.start.intoProject": "{name} 是已安装的包。在这里养的生物会放进你自己的项目。",
+    "raise.start.intoProject": "{name} 是已安装的扩展包。在这里养的生物会放进你自己的项目。",
     "raise.start.title": "它要做什么？",
     "raise.start.example": "每天早上看我的邮件，告诉我哪些要回。",
     "raise.start.begin": "养一只",
@@ -283,7 +283,7 @@ export default {
     "raise.wakes.addTimer": "让它定时醒来",
     "raise.wakes.canSet": "它可以自己设定的",
     "raise.wakes.channel": "频道 {name} 有消息时",
-    "raise.wakes.setsTimer": "它可以自己设计时器。",
+    "raise.wakes.setsTimer": "它可以自己设定定时器。",
     "raise.wakes.setsSchedule": "它可以自己排时间。",
     "raise.wakes.setsHappening": "它可以等手机上发生某件事。",
     "raise.wakes.watches": "它可以收听频道。",

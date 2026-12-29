@@ -40,7 +40,7 @@ export default {
   'term.pip.p': ['Only Python 3.12 and newer is tested. This is also the way for an Intel Mac, and for using KohakuTerrarium [from your own code](/docs/guides/programmatic-usage).', '只有 Python 3.12 以上經過測試。Intel Mac，或想[從自己的程式裡用](/docs/guides/programmatic-usage) KohakuTerrarium，也走這條路。', '只有 Python 3.12 以上经过测试。Intel Mac，或想[在自己的程序里用](/docs/guides/programmatic-usage) KohakuTerrarium，也走这条路。'],
   'pkg.h': ['With {names}', '用 {names}', '用 {names}'],
   'pkg.or': [' or ', ' 或 ', ' 或 '],
-  'pkg.first': ['Once, so that your system knows our packages:', '先做一次，讓系統認得我們的套件：', '先做一次，让系统认得我们的包：'],
+  'pkg.first': ['Once, so that your system knows our packages:', '先做一次，讓系統認得我們的套件：', '先做一次，让系统认得我们的安装包：'],
   'pkg.then': ['Then install it:', '再安裝：', '再安装：'],
   'pkg.updates': [
     'Once you have added our source, updates to KT come with your system’s own updates.',

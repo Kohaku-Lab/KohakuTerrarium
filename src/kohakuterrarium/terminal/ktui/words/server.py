@@ -11,7 +11,7 @@ ANSWERS: dict[str, tuple[str, ...]] = {
     ),
     "You sign in to {name} through its package {package}; KT keeps no key for it.": (
         "{name} 由它的套件 {package} 負責登入；KT 不儲存它的金鑰。",
-        "{name} 由它的包 {package} 负责登录；KT 不保存它的密钥。",
+        "{name} 由它的扩展包 {package} 负责登录；KT 不保存它的密钥。",
         "{name} のログインはパッケージ {package} が行います。KT はキーを保存しません。",
         "{name} 로그인은 {package} 패키지가 맡습니다. KT는 키를 저장하지 않습니다.",
         "Die Anmeldung bei {name} übernimmt sein Paket {package}; KT speichert dafür keinen Schlüssel.",
@@ -32,7 +32,7 @@ ANSWERS: dict[str, tuple[str, ...]] = {
     ),
     "the server does not know this command any more": (
         "伺服器已經不知道這個指令了",
-        "服务器已经不知道这个命令了",
+        "服务器上已没有这条命令的记录",
         "サーバーはこのコマンドをもう把握していません",
         "서버가 이 명령을 더 이상 알지 못합니다",
         "der Server kennt diesen Befehl nicht mehr",
@@ -85,7 +85,7 @@ ANSWERS: dict[str, tuple[str, ...]] = {
     ),
     "What was stopped is still ending. Try again in a moment.": (
         "剛停掉的東西還在收尾，稍後再試。",
-        "刚停止的工作还在结束。稍后再试一次。",
+        "刚停止的任务正在收尾，请稍后再试。",
         "停止した処理がまだ終わっていません。少し待ってからもう一度試してください。",
         "멈춘 작업이 아직 끝나는 중입니다. 잠시 뒤 다시 시도하세요.",
         "Was angehalten wurde, endet noch. Versuche es gleich noch einmal.",
