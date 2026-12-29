@@ -285,7 +285,7 @@ class Diary(BasePlugin):
 |---|---|---|
 | `on_agent_start` | `async on_agent_start() -> None` | `agent.start()` 完成。 |
 | `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` 已经结束了正在跑的那一轮（它的 `on_turn_end` 先发生）和后台子代理。接着是 `on_unload`。 |
-| `on_event` | `async on_event(event: TriggerEvent) -> None` | 任何事件注入控制器。 |
+| `on_event` | `async on_event(event: TriggerEvent) -> None` | 任何事件注入控制器。 没有人说新的话时，比如 Gems 自己到点醒来，`event.context["routine"]` 为真。 |
 | `on_turn_end` | `async on_turn_end(event: TriggerEvent, interrupted: bool) -> None` | `event` 开启的那一轮结束了，`processing_end` 还没发出。用户中途打断时 `interrupted` 为 true。 |
 | `on_interrupt` | `async on_interrupt() -> None` | 用户打断 Agent。 |
 | `on_session_attach` | `async on_session_attach() -> None` | 事件循环运行中接上了 session store（引擎可能在 `start()` 之后才接）。 |

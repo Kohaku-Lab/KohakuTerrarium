@@ -283,7 +283,7 @@ callback 只是通知。除了表格寫明的以外，回傳值會被忽略。
 |---|---|---|
 | `on_agent_start` | `async on_agent_start() -> None` | `agent.start()` 完成。 |
 | `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` 已經結束正在進行的輪（它的 `on_turn_end` 在此之前）和背景 sub-agent。接著是 `on_unload`。 |
-| `on_event` | `async on_event(event: TriggerEvent) -> None` | 任何事件被注入控制器。 |
+| `on_event` | `async on_event(event: TriggerEvent) -> None` | 任何事件被注入控制器。 沒有人說新的話時，例如 Gems 自己到點醒來，`event.context["routine"]` 為真。 |
 | `on_turn_end` | `async on_turn_end(event: TriggerEvent, interrupted: bool) -> None` | `event` 開始的輪次已結束，在送出 `processing_end` 之前。使用者提前中斷時 `interrupted` 為 true。 |
 | `on_interrupt` | `async on_interrupt() -> None` | 使用者中斷 agent。 |
 | `on_session_attach` | `async on_session_attach() -> None` | 事件迴圈執行期間接上對話儲存（引擎可能在 `start()` 之後才接上）。 |

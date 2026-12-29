@@ -596,7 +596,15 @@ class LivingGem:
                 pictures = symbol_parts(creature.agent, symbols)
                 ways = self.places.ways(news)
                 report = await run_turn(
-                    creature, store, text, reasons, pictures, ways, self._called, now
+                    creature,
+                    store,
+                    text,
+                    reasons,
+                    pictures,
+                    ways,
+                    self._called,
+                    now,
+                    routine=not news,
                 )
                 if report.commands and not (report.changed or self.desk.did):
                     places = self.gem.looks_after

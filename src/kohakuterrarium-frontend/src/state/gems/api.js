@@ -17,6 +17,7 @@ export const gemsAPI = {
   options: () => data(api.get("/gems/options")),
   /** `{measured, rhythms: {day: {tokens, usd}}}`: about what a month uses with `model`, of a
       new one without `gem`; `usd` is null where it is not paid by use. */
+  memoryModel: (params) => data(api.get("/gems/options/memory-model", { params })),
   month: (params) => data(api.get("/gems/options/month", { params })),
   get: (id) => data(api.get(one(id))),
   /** Its day follows the clock of this device. */

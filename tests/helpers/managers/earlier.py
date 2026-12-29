@@ -18,11 +18,16 @@ class Keeps(BasePlugin):
     def __init__(self, options=None, **kwargs):
         super().__init__()
         self.on_for = []
+        # Whether each event it heard of was mere routine.
+        self.heard = []
         self.set_options({**kwargs, **(options or {})})
 
     @classmethod
     def option_schema(cls):
         return {"identity": {"type": "string", "default": "auto"}}
+
+    async def on_event(self, event):
+        self.heard.append(bool(event.context.get("routine")))
 
     async def on_load(self, context):
         self.on_for.append(self.get_options()["identity"])

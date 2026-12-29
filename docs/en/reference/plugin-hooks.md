@@ -402,7 +402,7 @@ A callback only notifies. Its return value is ignored except where the table say
 |---|---|---|
 | `on_agent_start` | `async on_agent_start() -> None` | `agent.start()` completed. |
 | `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` has ended the running turn (its `on_turn_end` came before) and the background sub-agents. `on_unload` follows. |
-| `on_event` | `async on_event(event: TriggerEvent) -> None` | Any event is injected into the controller. |
+| `on_event` | `async on_event(event: TriggerEvent) -> None` | Any event is injected into the controller. `event.context["routine"]` is true when nobody says anything new with it, as when a Gems wakes at a time of its own. |
 | `on_turn_end` | `async on_turn_end(event: TriggerEvent, interrupted: bool) -> None` | The turn `event` opened has finished, before `processing_end` is emitted. `interrupted` is true when the user cut it short. |
 | `on_interrupt` | `async on_interrupt() -> None` | The user interrupts the agent. |
 | `on_session_attach` | `async on_session_attach() -> None` | A session store is attached while the event loop runs (the engine may attach one after `start()`). |

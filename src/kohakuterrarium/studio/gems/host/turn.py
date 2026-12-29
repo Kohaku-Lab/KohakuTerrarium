@@ -6,7 +6,7 @@ from itertools import takewhile
 from typing import Any
 
 from kohakuterrarium.core.compact.shown import COMPACTION_ENDS
-from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
+from kohakuterrarium.core.events import ROUTINE, EventNotice, EventType, TriggerEvent
 from kohakuterrarium.core.incoming.ways import ALONG
 from kohakuterrarium.llm.cost import cost_fields
 from kohakuterrarium.llm.message import TextPart, content_part_from_dict
@@ -72,6 +72,8 @@ async def run_turn(
     ways: list[dict[str, Any]],
     called: asyncio.Event,
     began: float,
+    *,
+    routine: bool = False,
 ) -> TurnReport:
     """Give ``text`` to the creature as an event of a timer and wait for its turn.
 
@@ -79,6 +81,7 @@ async def run_turn(
     until ``called`` is set because something else wants the creature. ``pictures``
     are parts of a message that belong to it, ``ways`` those of the letters in it.
     ``began`` is ``started`` of its entry in the diary, by which a page joins the two.
+    ``routine``: nobody has said anything new to it.
     """
     report, used = TurnReport(), []
 
@@ -109,7 +112,7 @@ async def run_turn(
             if pictures
             else text
         ),
-        context={"trigger": "gem", ALONG: ways},
+        context={"trigger": "gem", ALONG: ways, ROUTINE: routine},
     )
     event.notice = EventNotice(
         "trigger_fired",

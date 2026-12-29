@@ -48,6 +48,7 @@ export function fakeGemsAPI() {
         { id: "steady", slots: ["09:00", "21:00"] },
       ],
     })),
+    memoryModel: vi.fn(async () => ({ model: "openai/gpt-6-luna", why: "small" })),
     month: vi.fn(async () => ({
       measured: false,
       rhythms: Object.fromEntries(

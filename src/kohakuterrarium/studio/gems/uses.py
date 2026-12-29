@@ -6,11 +6,15 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.llm.cost import selector_of
+from kohakuterrarium.llm.profiles.background import small_preset
 from kohakuterrarium.llm.profiles.resolve import get_default_model
+from kohakuterrarium.llm.profiles.types import ModelIdentity
 from kohakuterrarium.session.files import normalize_session_stem
+from kohakuterrarium.studio.gems.host import earlier
 from kohakuterrarium.studio.gems.host.gem import LivingGem
 from kohakuterrarium.studio.gems.rhythm import month
 from kohakuterrarium.studio.identity.llm.prices import model_price
+from kohakuterrarium.studio.identity.llm.profiles import get_preset_definition
 from kohakuterrarium.studio.usage.recorded import Used
 from kohakuterrarium.studio.usage.spent import Session, Sum, spent
 
@@ -41,6 +45,26 @@ def a_month(gem: LivingGem | None, model: str) -> dict[str, Any]:
         "measured": rhythms is not None,
         "rhythms": rhythms or month.guessed(price),
     }
+
+
+def beside(gem: LivingGem | None, model: str) -> dict[str, Any]:
+    """The ``model`` that remembers earlier things beside one that works with ``model``,
+    empty for the one it has (blocks). ``why``: ``chosen`` by the user, a ``small`` one
+    of the same service, or its ``own`` for want of that.
+    """
+    if gem is not None and (chosen := earlier.model_of(gem.session.creature)):
+        return {"model": chosen, "why": "chosen"}
+    model = model or _model_of(gem) or get_default_model()
+    provider, _, name = model.partition("@")[0].partition("/")
+    preset = get_preset_definition(name, provider) if name else None
+    if preset is None:
+        return {"model": model, "why": "own"}
+    own = ModelIdentity(provider=provider, preset=name, model=preset.model)
+    small = small_preset(own)
+    is_other = small not in ("", f"{provider}/{name}")
+    if is_other:
+        return {"model": small, "why": "small"}
+    return {"model": model, "why": "own"}
 
 
 def _model_of(gem: LivingGem | None) -> str:
@@ -86,4 +110,4 @@ def _dollars(
     return used.costs["cost_usd"] - used.costs["covered_usd"]
 
 
-__all__ = ["a_month", "its_own"]
+__all__ = ["a_month", "beside", "its_own"]

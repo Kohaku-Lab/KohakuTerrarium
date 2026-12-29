@@ -98,6 +98,9 @@ class TriggerEvent:
         return ", ".join(parts) + ")"
 
 
+# In the context of an event with which nobody says anything new: it is time to look at
+# things. A plugin that spends something on what was said can leave it out.
+ROUTINE = "routine"
 # In the context of a channel message: it waits and opens no turn when it arrives.
 LATER = "later"
 # As its value: also no time that passes opens one for it, only what else happens.

@@ -1009,7 +1009,7 @@ kt gems [--json] {list | new | show | open | wake | rest | diary | work | connec
 | Subcommand | Form | Notes |
 |---|---|---|
 | `list` | `list` | All Gems and when each wakes next. The default. |
-| `new` | `new [name] [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady] [--remember]` | Set one up; it wakes at once. Without a name it gets that of a gem. It sees the whole KT; `--folder` names a folder to pay special attention to and can be given several times. `--remember` has it remember earlier things: KT installs kt-biome for that, and it uses tokens of its own at every wake. |
+| `new` | `new [name] [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady] [--remember]` | Set one up; it wakes at once. Without a name it gets that of a gem. It sees the whole KT; `--folder` names a folder to pay special attention to and can be given several times. `--remember` has it remember earlier things: KT installs kt-biome for that, and it uses tokens of its own whenever something new reaches it. |
 | `show` | `show <name>` | Its state and every setting. |
 | `open` | `open <name>` | Talk to it in the terminal UI. |
 | `wake` | `wake <name>` | Wake it now, also out of a rest. |

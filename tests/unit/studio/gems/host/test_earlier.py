@@ -37,6 +37,14 @@ async def test_it_begins_when_its_package_comes_and_is_its_own(
     # It never was on for the memory that a creature has in one project.
     assert on and plugin.on_for == [own] and own.startswith("ruby-")
 
+    # It is told which wakes bring nothing that anybody said.
+    await wakes()
+    who = {"session": "s", "creature": "Friend", "path": ""}
+    news = {"kind": "message", "wake": True, "title": "", "text": "It is raining."}
+    ruby.hear(who | news)
+    await life.pass_time(60)
+    assert plugin.heard == [True, False]
+
     # The same after a restart, and only once.
     await life.end()
     await life.begin()

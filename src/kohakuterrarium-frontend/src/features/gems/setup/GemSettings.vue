@@ -2,7 +2,7 @@
   <div class="max-w-xl flex flex-col gap-7" data-test="gem-settings">
     <WhoPart v-model:draft="draft" />
     <WishPart v-model:draft="draft" />
-    <MemoryPart v-model:draft="draft" :memory="choices.memory" />
+    <MemoryPart v-model:draft="draft" :memory="choices.memory" :gem="gem.id" />
     <ScreensPart v-model:draft="draft" />
     <ModelPart v-model:draft="draft" :models="choices.models" :standard="choices.standard" :known="known.standard" />
     <BasePart v-model:draft="draft" :creatures="choices.creatures" />
