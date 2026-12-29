@@ -18,8 +18,8 @@ final class KeptProof {
     private static final int TRIES = 3;
 
     private final LongSupplier clock;
-    // Goes up with every change of the network.
-    private final AtomicInteger network = new AtomicInteger();
+    // Goes up each time that nothing of before counts any more.
+    private final AtomicInteger begun = new AtomicInteger();
     private String address = "";
     private boolean proven;
     private int provenOn;
@@ -29,18 +29,19 @@ final class KeptProof {
         this.clock = clock;
     }
 
-    void networkChanged() {
-        network.incrementAndGet();
+    /** In another network, or for a code that the user reads: a running question is asked again. */
+    void beginsAnew() {
+        begun.incrementAndGet();
     }
 
     /** Whether ``asked`` is proven; ``ask`` finds it out, and whoever comes meanwhile waits. */
     synchronized boolean holds(String asked, BooleanSupplier ask) {
-        boolean kept = asked.equals(address) && provenOn == network.get();
+        boolean kept = asked.equals(address) && provenOn == begun.get();
         if (kept && clock.getAsLong() < until) return proven;
         for (int tried = 0; tried < TRIES; tried++) {
-            int on = network.get();
+            int on = begun.get();
             boolean answer = ask.getAsBoolean();
-            if (on != network.get()) continue;
+            if (on != begun.get()) continue;
             address = asked;
             provenOn = on;
             proven = answer;

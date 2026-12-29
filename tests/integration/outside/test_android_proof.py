@@ -23,14 +23,20 @@ from tests.helpers.network.kt.tunnel import Way
 from tests.helpers.scripts import ROOT
 
 JAVA = ROOT / "packaging/android/template/app/src/main/java/org/kohaku/terrarium"
-# Asks the address by a secret, as one that gave a proof before ("known") or not ("new").
+# Asks the address by a secret, as one that gave a proof before ("known") or not ("new");
+# "paired" gets the secret in its cookies while the address is asked by the one of before.
 ASKED = """package org.kohaku.terrarium;
+
+import java.util.*;
 
 public class Asked {
     public static void main(String[] one) {
         String kept = one[3].equals("known") ? "proves " + one[0] : "";
         Addresses all = new Addresses(one[0], kept);
-        Proof.Result answer = Proof.ask(one[0], one[1], one[2]);
+        Iterator<String> cookies = List.of("kt_device=" + one[1] + ".of-before",
+            "a=b; kt_device=" + one[1] + "." + one[2]).iterator();
+        Proof.Result answer = one[3].equals("paired")
+            ? Proof.ask(one[0], cookies::next) : Proof.ask(one[0], one[1], one[2]);
         System.out.print(answer + " " + all.trusts(one[0], answer) + " " + all.mayShow(one[0]));
     }
 }
@@ -55,12 +61,14 @@ public class Kept {
         step("http://a");
         now += KeptProof.KEEP_MS; step("http://a");
         good = false; step("http://a");
-        proof.networkChanged(); step("http://a");
+        proof.beginsAnew(); step("http://a");
         step("http://a");
+        good = true; proof.beginsAnew(); step("http://a");
+        good = false; proof.beginsAnew(); step("http://a");
         good = true; now += KeptProof.AGAIN_MS; step("http://a");
         step("http://b");
-        proof.networkChanged();
-        boolean late = proof.holds("http://b", () -> { asked++; proof.networkChanged(); return true; });
+        proof.beginsAnew();
+        boolean late = proof.holds("http://b", () -> { asked++; proof.beginsAnew(); return true; });
         System.out.print(late);
     }
 }
@@ -83,14 +91,15 @@ def built(tmp_path_factory):
     return folder
 
 
-def test_a_page_asks_once_for_its_parts_and_again_in_another_network(built):
-    """A hundred parts, one question; again after some seconds and after every change of
-    the network; a proof from before such a change is worth nothing."""
+def test_a_page_asks_once_for_its_parts_and_again_where_it_begins_anew(built):
+    """A hundred parts, one question; again after some seconds, and at once in another
+    network or for a code the user reads, whatever the answer of before was; an answer
+    that was on its way then is worth nothing."""
     command = ["java", "-cp", built, "org.kohaku.terrarium.Kept"]
     asked = subprocess.run(
         command, capture_output=True, text=True, check=True, timeout=120
     )
-    assert asked.stdout == "1+ 2+ 2+ 3- 3- 4+ 5+ false"
+    assert asked.stdout == "1+ 2+ 2+ 3- 3- 4+ 5- 6+ 7+ false"
 
 
 class Other(socketserver.ThreadingTCPServer):
@@ -164,6 +173,7 @@ async def test_an_address_proves_that_it_is_the_computer(built, tmp_path, monkey
             await phone.post("/pair/elsewhere", json={"ticket": ticket})
             secret = next(iter(phone.cookies.values())).partition(".")[2]
         assert await app_asks(at_home, secret) == PROVEN
+        assert await app_asks(at_home, secret, "paired") == PROVEN
         assert (await app_asks(at_home, "of-another-device")).startswith("WRONG false")
 
         async with httpx.AsyncClient(base_url=at_home, trust_env=False) as listener:

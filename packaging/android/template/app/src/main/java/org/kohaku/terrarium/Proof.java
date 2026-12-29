@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -31,6 +32,8 @@ final class Proof {
     private static final int LONGEST = 8_192;
     // The id of a device, as this app and KohakuTerrarium write it.
     private static final Pattern ID = Pattern.compile("[\\w-]{1,100}");
+    // The login of this app at an address without TLS.
+    private static final Pattern LOGIN = Pattern.compile("(?:^|;\\s*)kt_device=([^.;]+)\\.([^;]+)");
     private static final Pattern ANSWER = Pattern.compile("\\b[0-9a-f]{64}\\b");
 
     private Proof() {}
@@ -38,6 +41,29 @@ final class Proof {
     /** Whether ``address`` has to prove itself; one with TLS has a certificate. */
     static boolean isNeeded(String address) {
         return !address.startsWith("https://");
+    }
+
+    /**
+     * Ask ``address`` for its proof by the login that ``cookies`` have; again when that became
+     * another one meanwhile, as at a pairing.  Blocks.
+     */
+    static Result ask(String address, Supplier<String> cookies) {
+        String before = loginOf(cookies);
+        Result answer = askBy(address, before);
+        String now = loginOf(cookies);
+        return now.equals(before) ? answer : askBy(address, now);
+    }
+
+    private static String loginOf(Supplier<String> cookies) {
+        String all = cookies.get();
+        Matcher login = LOGIN.matcher(all == null ? "" : all);
+        return login.find() ? login.group(1) + "." + login.group(2) : "";
+    }
+
+    private static Result askBy(String address, String login) {
+        int dot = login.indexOf('.');
+        if (dot < 0) return Result.WRONG;
+        return ask(address, login.substring(0, dot), login.substring(dot + 1));
     }
 
     /** Ask ``address`` for its proof to ``device``, by the ``secret`` both know; blocks. */

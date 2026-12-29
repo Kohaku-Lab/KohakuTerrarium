@@ -33,15 +33,11 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 final class Kt {
     static final String PHONE = "phone";
     // Where an address takes the ticket that another one of the same computer gave.
     private static final String ENTER = "pair/elsewhere";
-    // The login of this app at an address without TLS.
-    private static final Pattern LOGIN = Pattern.compile("(?:^|;\\s*)kt_device=([^.;]+)\\.([^;]+)");
     // A tunnel says so while its computer is away.
     private static final int TUNNEL_DOWN = 530;
     private static final String NGROK_DOWN = "Ngrok-Error-Code";
@@ -205,10 +201,8 @@ final class Kt {
     /** ``PROVEN`` for ``kt``, ``WRONG`` for an answer without its proof, or ``SILENT``; blocks. */
     static Proof.Result prove(Context context, String kt, String origin) {
         if (!Proof.isNeeded(origin)) return Proof.Result.PROVEN;
-        String cookies = CookieManager.getInstance().getCookie(origin);
-        Matcher login = LOGIN.matcher(cookies == null ? "" : cookies);
-        Proof.Result answer = login.find()
-            ? Proof.ask(origin, login.group(1), login.group(2)) : Proof.Result.WRONG;
+        Proof.Result answer =
+            Proof.ask(origin, () -> CookieManager.getInstance().getCookie(origin));
         return Reach.trusts(context, kt, origin, answer) ? Proof.Result.PROVEN : answer;
     }
 

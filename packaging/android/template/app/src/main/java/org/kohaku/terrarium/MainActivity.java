@@ -149,17 +149,17 @@ public class MainActivity extends Activity {
         new ConnectivityManager.NetworkCallback() {
             @Override
             public void onAvailable(Network network) {
-                pageProof.networkChanged();
+                pageProof.beginsAnew();
             }
 
             @Override
             public void onLost(Network network) {
-                pageProof.networkChanged();
+                pageProof.beginsAnew();
             }
 
             @Override
             public void onLinkPropertiesChanged(Network network, LinkProperties now) {
-                pageProof.networkChanged();
+                pageProof.beginsAnew();
             }
         };
     private final Runnable computerLate = () -> loseComputer("no page in time");
@@ -174,7 +174,7 @@ public class MainActivity extends Activity {
     // The page that comes next is of another KohakuTerrarium: Back does not lead to this one.
     private boolean pageMoves = false;
     // Goes up with each search for the computer and each page of it: an older search is over.
-    private int reaching = 0;
+    private volatile int reaching = 0;
     // An address of the computer is being looked for: nothing of it loads yet.
     private boolean searching = false;
     // When the host on the page wrote its port file; 0 for none.
@@ -363,9 +363,13 @@ public class MainActivity extends Activity {
                     WebResourceResponse given = Given.answer(MainActivity.this, asked);
                     if (given != null) return given;
                 }
+                if (KNOWN_PATH.equals(asked.getPath())) return null;
                 String address = Places.originOf(asked.toString());
-                if (isProven(address) || KNOWN_PATH.equals(asked.getPath())) return null;
-                if (request.isForMainFrame()) mainHandler.post(() -> pageNotProven(address));
+                final int mine = reaching;
+                if (isProven(address)) return null;
+                if (request.isForMainFrame()) {
+                    mainHandler.post(() -> pageNotProven(address, mine));
+                }
                 // The page takes this for a computer that does not answer.
                 Map<String, String> headers = new HashMap<>();
                 headers.put("Cache-Control", "no-store");
@@ -451,8 +455,9 @@ public class MainActivity extends Activity {
     }
 
     /** The page did not load: go on at another address, or say why there is none. */
-    private void pageNotProven(String address) {
-        if (destroyed || searching || !places.isAtComputer() || isLeft(address)) return;
+    private void pageNotProven(String address, int asked) {
+        if (destroyed || asked != reaching || searching || !places.isAtComputer()
+            || isLeft(address)) return;
         if (Reach.mayShow(this, address)) loseComputer("no proof in time");
         else reachComputer();
     }
@@ -500,7 +505,7 @@ public class MainActivity extends Activity {
                 final boolean down = KohakuHostService.hostDown;
                 final boolean late = System.currentTimeMillis() > longFrom;
                 mainHandler.post(() -> {
-                    if (destroyed || statusView == null) return;
+                    if (destroyed || statusView == null || places.isAtComputer()) return;
                     statusView.setText(
                         lostNote + words(down ? "host_down" : late ? "host_late" : "host_starting")
                     );
@@ -602,6 +607,7 @@ public class MainActivity extends Activity {
         probeHandler.removeCallbacksAndMessages(null);
         if (address.contains(CODE)) {
             Reach.pairsAnew(this, places.computer());
+            pageProof.beginsAnew();
             places.use(places.computer());
             loadComputer(address);
         } else {
@@ -714,6 +720,8 @@ public class MainActivity extends Activity {
             changeOver(target.getQueryParameter("address"), target.getQueryParameter("path"));
         } else if (asked && places.isPhone(page)) {
             if ("computer".equals(target.getHost())) {
+                // The page of the phone asks once: it stays until that of the computer comes.
+                if (places.isAtComputer()) return true;
                 openComputer(target.getQueryParameter("url"), target.getQueryParameter("name"));
             } else if ("share".equals(target.getHost())) {
                 share(target.getQueryParameter("text"));
