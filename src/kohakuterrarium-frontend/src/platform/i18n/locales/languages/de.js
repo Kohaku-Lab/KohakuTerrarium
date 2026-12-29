@@ -888,6 +888,7 @@ export default {
   "chat.moreActions": "Weitere Aktionen",
   "chat.toolBatchHeader": ({ count }) =>
     `${count} ${count === 1 ? "Werkzeugaufruf" : "Werkzeugaufrufe"}`,
+  "chat.toolBatchThoughts": ({ count }) => `${count} ${count === 1 ? "Gedanke" : "Gedanken"}`,
   "chat.toolBatchExpand": "Werkzeugaufrufe ausklappen",
   "chat.toolBatchCollapse": "Werkzeugaufrufe einklappen",
   "chat.contextTitle": "Kontext: {current} / {limit}",

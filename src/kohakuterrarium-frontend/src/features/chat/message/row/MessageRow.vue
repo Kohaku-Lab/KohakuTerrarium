@@ -164,9 +164,8 @@
   </div>
 
   <!-- Assistant message (parts-based: ordered text + tools + images).
-       Runs of ≥3 consecutive non-subagent tool calls collapse into a
-       single ToolCallBatch accordion (default collapsed). Sub-agent
-       parts, text, and images break the run — the batch identity is
+       A run of non-subagent tool calls and thoughts collapses into a single
+       ToolCallBatch accordion (default collapsed). Sub-agent parts, text, and images break the run — the batch identity is
        keyed on the first tool's id so streaming new tools into an
        in-progress batch doesn't reshuffle ``expandedTools`` state. -->
   <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="kt-conversation-row kt-answer-width max-w-[90%] group relative" :class="{ 'has-actions': hasActions, 'room-row--flash': flashing }" @pointerenter="showActions" @focusin="showActions" v-on="talk ? { click: onBubbleTap } : {}">
@@ -442,7 +441,7 @@ const steps = computed(() => (folded.value ? partsOf(props.message.parts || []).
 function renderFolded(part, calls) {
   if (part.type === "reasoning") return expandedTools.steps ? null : h("span", { hidden: true })
   const line = calls.includes(steps.value[0]) ? h(talk.Steps, { calls: steps.value, open: !!expandedTools.steps, onToggle: () => toggleTool("steps") }) : null
-  return h("div", { class: "flex flex-col gap-1.5" }, [line, expandedTools.steps ? renderPart(part) : h(CallMedia, { tools: calls })])
+  return h("div", { class: "flex flex-col gap-1.5" }, [line, expandedTools.steps ? renderPart(part, true) : h(CallMedia, { tools: calls })])
 }
 
 function renderSharedAssistantPart(part) {
@@ -453,22 +452,21 @@ function renderSharedAssistantPart(part) {
   return h("div", { class: "contents" }, [...cards.map((card) => h(ScreenCard, { key: `screen_${card.id}`, place: card.place, kept: card.kept })), content])
 }
 
-function renderPart(part) {
+/** `opens`: a run of calls is open until the user closes it. */
+function renderPart(part, opens = false) {
   if (part.type === "tool") return renderSharedTool(part)
   if (part.type === "tool-batch") {
-    const isOpen = isBatchOpen(
-      expandedTools,
-      part.id,
-      part.tools.map((tool) => tool.id),
-    )
+    const isOpen = (opens && expandedTools[part.id] === undefined) || isBatchOpen(expandedTools, part.id, part.keys)
     return h(ToolCallBatch, {
       tools: part.tools,
+      parts: part.parts,
+      keys: part.keys,
       expanded: isOpen,
       toolExpanded: expandedTools,
       onToggle: () => (expandedTools[part.id] = !isOpen),
-      onToolToggle: (id) => {
+      onToolToggle: (key, open) => {
         expandedTools[part.id] = true
-        toggleTool(id)
+        expandedTools[key] = open
       },
     })
   }
