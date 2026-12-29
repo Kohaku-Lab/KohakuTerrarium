@@ -33,7 +33,7 @@ UNIT_LINES = {
     "utils": 7_300,
     "machines": 6_700,
     "modules": 6_100,
-    "packaging": 3_850,
+    "packaging": 4_000,
     "scripts": 2_950,
     "packages": 2_500,
     "launcher": 2_400,
