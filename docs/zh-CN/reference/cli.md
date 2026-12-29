@@ -672,6 +672,7 @@ kt login [<provider>] [--device-auth] [--home-dir PATH]
 ```
 
 - 没设 `base_url` 的 `codex` 后端：在这台电脑的浏览器里用 ChatGPT 登录，完成后回调到 `127.0.0.1` 的 1455 或 1457 端口。通过 SSH、没有桌面环境，或两个端口都被占用时，打印一个网址和一个验证码，你可以在任何设备上输入；`--device-auth` 则直接走验证码方式。Token 存在 `~/.kohakuterrarium/codex-auth.json`。设了 `base_url`（自定义的 OpenAI Responses 端点）时，改为让你输入 API 密钥。
+- `kt login grok-subscription` 显示登录指引，以 `1` 退出。用 `grok login` 登录，确认 `grok models` 显示 grok.com 后，运行 `kt setup --source grok-cli` 授权 KT 使用这次登录。这个后端无法使用 cursor.com 的登录。如果已在 OpenCode 登录 xAI，运行 `kt setup --source opencode`。
 - 用 API 密钥的后端：提示你输入（打码），保存到 `~/.kohakuterrarium/api_keys.yaml`。
 - 靠自己的包来登录的供应商，命令会指出是哪个包；KT 不保存它的密钥。
 - 不给供应商时列出所有供应商名称，以 `2` 退出。

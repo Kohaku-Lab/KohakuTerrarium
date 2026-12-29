@@ -532,6 +532,10 @@ def test_grok_with_the_login_of_its_command_until_that_cannot_renew_it(
         return client.get(f"{SETTINGS}/grok-usage").json()
 
     grok.signs_in("first")
+    auth = grok.home / "auth.json"
+    logins = json.loads(auth.read_text(encoding="utf-8"))
+    both = {"cursor::session": {"key": "cursor"}, **logins}
+    auth.write_text(json.dumps(both), encoding="utf-8")
     grok.good = {"first"}
     assert client.get(f"{SETTINGS}/grok-status").json()["authenticated"] is False
     assert usage()["status"] == "not_logged_in"

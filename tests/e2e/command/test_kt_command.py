@@ -184,6 +184,12 @@ def test_a_package_is_found_used_and_removed(helpers, said, kt):
 
 
 def test_the_terminal_holds_what_a_person_needs(installed, said, kt):
+    keys = kt.home / "kt" / "api_keys.yaml"
+    before = keys.read_bytes()
+    for command in (("login",), ("config", "login")):
+        said(*command, "grok-subscription", lines="unused-key\n", ends=1)
+        assert keys.read_bytes() == before
+
     # The terminal holds what a person needs; the log is there when it is asked for.
     task = (
         "run",

@@ -857,6 +857,10 @@ kt login [<provider>] [--device-auth] [--home-dir PATH]
   code directly. Tokens are stored at `~/.kohakuterrarium/codex-auth.json`.
   With a `base_url` set (custom OpenAI-Responses endpoint), it prompts for an
   API key instead.
+- `kt login grok-subscription` prints instructions and exits with `1`. Sign in with
+  `grok login`. When `grok models` shows grok.com, run `kt setup --source grok-cli`
+  to let KT use that login. A cursor.com session cannot authenticate this backend.
+  If you use xAI through OpenCode, run `kt setup --source opencode`.
 - For API-key backends: prompts (masked) and saves to
   `~/.kohakuterrarium/api_keys.yaml`.
 - A provider that signs in through its own package is named with that package; KT keeps no
