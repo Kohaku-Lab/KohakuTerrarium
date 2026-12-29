@@ -197,9 +197,9 @@ async def test_the_home_network_opens_again_until_somebody_closes_it(
     (tmp_path / "home.json").write_text('{"port": 0}')
     network = ["127.0.0.1"]
 
-    def server():
+    def server(timing=QUICK):
         home = HomeWay(tmp_path, lambda: network[0] if network else None)
-        return remote_of(_Way(), more=[home])
+        return remote_of(_Way(), timing, more=[home])
 
     async def comes_in():
         async with httpx.AsyncClient(base_url=address, trust_env=False) as phone:
@@ -211,10 +211,9 @@ async def test_the_home_network_opens_again_until_somebody_closes_it(
     await _until(remote, "open")
     address, cookie = await _pair(remote)
     assert await comes_in()
-    # A temporary address in between changes nothing.
+    # A temporary address in between changes nothing, as long as nobody closes it.
     await remote.open("fake")
     await _until(remote, "open")
-    await remote.close()
     await remote.shut_down()
 
     remote = server()
@@ -241,8 +240,25 @@ async def test_the_home_network_opens_again_until_somebody_closes_it(
     await beside.open("home")
     assert (await _until(beside, "open"))["address"] != address
     await beside.shut_down()
-    await remote.close()
     await remote.shut_down()
+    remote = server()
+    await remote.reopen()
+    assert (await _until(remote, "open"))["address"] == address
+
+    # Closed is closed: for a server that waits for the address, and for every start.
+    beside = server(Timing(again=0.5))
+    await beside.reopen()
+    await _until(beside, "waiting")
+    await remote.close()
+    assert (await _until(beside, "closed", "open"))["state"] == "closed"
+    assert beside.status()["reason"] is None
+    await remote.open("home")
+    await _until(remote, "open")
+    await remote.open("fake")
+    await _until(remote, "open")
+    await remote.close()
+    for closed in (remote, beside):
+        await closed.shut_down()
     remote = server()
     await remote.reopen()
     assert not remote.is_open

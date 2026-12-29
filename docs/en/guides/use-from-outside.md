@@ -200,9 +200,9 @@ on a network you trust. If the phone does not reach the computer, check that the
 the computer lets Python accept connections on private networks.
 
 Once opened, it opens again by itself whenever KT starts, until you press **Close**, and paired devices
-stay paired. Without a network it waits for one, and it opens in whichever network
-the computer is in then: close it before you take a laptop to one you do not trust. A temporary address you open in between changes nothing
-of this: the home network is there again after the next start.
+stay paired. Without a network it waits for one, and it opens in whichever network the computer is in
+then: close it before you take a laptop to one you do not trust. Opening a temporary address in between
+does not end that. **Close** does, whichever address is open.
 
 **Temporary Cloudflare address** works from anywhere and needs no account. In a terminal:
 `kt serve tunnel --way cloudflare-quick`.

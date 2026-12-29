@@ -208,17 +208,12 @@ class RemoteAccess:
                     self._note_change()
 
     async def close(self, audience: Audience | None = None) -> None:
-        """Close for the user's devices, or for ``audience``; it stays closed.
-
-        After a temporary address, the one that was open before it opens at the next start.
-        """
+        """Close for the user's devices, or for ``audience``; nothing opens by itself."""
         await self._to_its_end(self._close(audience or self._phones))
 
     async def _close(self, audience: Audience) -> None:
         async with self._lock:
-            way = self._ways.get(audience.way) if audience.way else None
-            if way is None or way.reopens:
-                audience.remembered.forget()
+            audience.remembered.forget()
             await self._leave(audience)
             audience.use(None)
             self._note_change()

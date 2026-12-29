@@ -160,15 +160,16 @@ class Opening:
         way = self.way
         lock = way_lock(self._folder, way)
         looking = asyncio.create_task(self._look_for_another())
-        pause = self._timing.again
+        pause, waited = self._timing.again, False
         try:
             while True:
                 self.reason = await self._run(lock)
                 logger.info("Use from outside closed", way=way.id, reason=self.reason)
                 if self.reason not in PASSING or not self._kept:
-                    ends = (audience.closed() for audience in self.audiences)
-                    # Closing it meanwhile must not cut this off.
-                    await asyncio.shield(asyncio.gather(*ends, return_exceptions=True))
+                    if waited and self.reason == "open_elsewhere":
+                        # Closed at the server that has it, before that let go.
+                        self.reason = None
+                    await self._end()
                     return
                 pause = self._timing.again if self._welcomed else pause
                 self._welcomed = []
@@ -178,6 +179,12 @@ class Opening:
                 self._set_state("waiting")
                 with suppress(asyncio.TimeoutError):
                     await asyncio.wait_for(self._now.wait(), pause)
+                if not self._kept and not any(a.asked for a in self.audiences):
+                    # Somebody closed it at another server of the folder.
+                    self.reason, self.detail = None, ""
+                    await self._end()
+                    return
+                waited = True
                 pause = min(pause * 2, self._timing.longest_again)
                 self.reason, self.detail = None, ""
                 self._set_state("opening")
@@ -186,6 +193,11 @@ class Opening:
             if lock is not None:
                 lock.release()
             self._set_state("closed")
+
+    async def _end(self) -> None:
+        """It does not open again by itself; closing it meanwhile must not cut this off."""
+        ends = (audience.closed() for audience in self.audiences)
+        await asyncio.shield(asyncio.gather(*ends, return_exceptions=True))
 
     async def _look_for_another(self) -> None:
         """Say so when another program starts or stops having the address open."""
@@ -206,7 +218,7 @@ class Opening:
 
     async def _run(self, lock: FileLock | None) -> str:
         """Open the way once; returns why it closed."""
-        way, reason = self.way, "failed"
+        way, reason, beside = self.way, "failed", False
         listener: Listener | None = None
         self._line = None
         entrance = self._entrance(self)
@@ -214,8 +226,9 @@ class Opening:
         self._let_in()
         try:
             if lock is not None:
-                self._take(lock)
-            listener = new_listener(self._hearing(entrance), *way.listen_at())
+                beside = not self._take(lock)
+            host, port = way.listen_at()
+            listener = new_listener(self._hearing(entrance), host, port, beside)
             await listener.start()
             self._line = await way.connect(listener)
             reason = await self._watch(gate, listener, self._line)
@@ -237,14 +250,16 @@ class Opening:
                 self.origin = None
         return reason
 
-    def _take(self, lock: FileLock) -> None:
-        """Keep other servers from the address. Without a setup it is this computer's own:
-        who opens it by hand gets it on another port beside theirs."""
+    def _take(self, lock: FileLock) -> bool:
+        """Keep other servers from the address; False when one has it and this one opens
+        beside it. That needs a port of its own, which an address without a setup has,
+        and somebody who opens it by hand."""
         try:
             lock.acquire()
         except FileLockBusy:
             if self.way.setup is not None or not self._by_hand:
                 raise
+        return lock.held
 
     async def _say_goodbye(self, audiences: list[Audience], code: int) -> None:
         """Tell the open pages, while the tunnel still leads to them, whether to wait."""

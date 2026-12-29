@@ -6,7 +6,8 @@ the user's own devices, allowed once by QR code and number, get all of KT; agent
 ChatGPT, allowed once by a number or let in by a key, get tools and nothing of KT; machines of
 another network, allowed once by code and number, get a line of the laboratory and nothing else.
 Closed by default. A restart opens what was opened and not closed since (`Way.reopens`): the home
-network and the fixed addresses. A temporary address in between does not change that.
+network and the fixed addresses. Opening a temporary address in between does not
+change that; closing does, whichever is open.
 
 ```
 device  --> address --> entrance (own port) --> machines' door --> agents' door --> gate --> the app object
