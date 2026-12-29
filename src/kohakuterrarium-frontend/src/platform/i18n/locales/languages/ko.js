@@ -1433,6 +1433,7 @@ export default {
   "deepLink.install.failed": "패키지를 설치하지 못했습니다.",
   "desktop.backend.restarting": "백엔드를 다시 시작하는 중…",
   "desktop.backend.failed": "백엔드가 중지되었습니다.",
+  "desktop.backend.failedMain": "다시 시작과 로그는 메인 창에 있습니다.",
   "settings.desktop.restoreTitle": "세션 창 다시 열기",
   "settings.desktop.restoreHint":
     "종료할 때 열려 있던 세션 창을 다음에 앱을 시작할 때 다시 엽니다.",

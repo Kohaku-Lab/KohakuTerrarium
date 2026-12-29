@@ -1241,6 +1241,7 @@ export default {
   "deepLink.install.failed": "Das Paket konnte nicht installiert werden.",
   "desktop.backend.restarting": "Backend wird neu gestartet…",
   "desktop.backend.failed": "Das Backend wurde beendet.",
+  "desktop.backend.failedMain": "Neustart und Protokolle sind im Hauptfenster.",
   "settings.desktop.restoreTitle": "Sitzungsfenster wieder öffnen",
   "settings.desktop.restoreHint":
     "Sitzungsfenster, die beim Beenden offen waren, kommen beim nächsten Start der App zurück.",
