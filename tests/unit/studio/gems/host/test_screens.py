@@ -34,6 +34,7 @@ async def test_a_gem_has_what_its_user_set_for_it_and_nobody_else_does(
     assert "a browser and a computer of your own" in ruby.desk.prompt()
     await life.host.change("ruby", {"settings": {"browser": False}})
     assert _has(own) == {COMPUTER}
+    assert own.agent.plugins.get_plugin("browser").standing() == "off"
 
     await life.end()
     await life.begin()

@@ -342,7 +342,12 @@ async def _folders(desk: Desk, values: Values) -> Values | None:
 async def _computer(desk: Desk, values: Values) -> Values | None:
     """None of its own, or one of the places that are ready here."""
     now = values["settings"]["computer"]
-    found = (await desk.shell.kt.get("/api/settings/computer"))["known"]
+    try:
+        found = (await desk.shell.kt.get("/api/settings/computer"))["known"]
+    except RemoteError as exc:
+        # Only who may change this computer reads what it has.
+        desk.shell.kt.refused(exc, "not saved: {why}")
+        return None
     ready = [one["id"] for one in found if one["status"] == "ready"]
     rows = [
         {"label": _place(one) if one else say("none"), "value": one or NONE}

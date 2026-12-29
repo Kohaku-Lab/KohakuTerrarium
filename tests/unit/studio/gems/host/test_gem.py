@@ -18,6 +18,7 @@ from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.session.pearls.read import list_pearls
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.gems.host import session as gem_session
+from kohakuterrarium.studio.gems.host.desk import Desk
 from kohakuterrarium.studio.gems.rhythm.plan import GIVEN
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.manage import letters
@@ -41,7 +42,7 @@ from kohakuterrarium.utils.limits import Limits
 from kohakuterrarium.utils.saved_sessions import any_saved_session
 from kohakuterrarium.utils.wording.language import prefer
 
-from tests.helpers.managers.gem_life import DAY, HOUR, call
+from tests.helpers.managers.gem_life import DAY, HOUR, IN_ITS_PROMPT, call
 from tests.helpers.waiting import wait_until
 from tests.unit._fakes.package_backend import (
     install_harness_package,
@@ -544,6 +545,24 @@ async def test_a_wake_is_quiet_when_it_did_and_said_nothing(life, ruby):
         await life.pass_time(60)
     told = [(wake["nothing"], bool(wake["said"])) for wake in life.wakes()]
     assert told == [(False, False), (False, False), (True, False), (False, True)]
+
+
+async def test_one_of_an_earlier_kt_goes_on_with_the_prompt_of_now(life, monkeypatch):
+    """In the place of the old one, which told it another life."""
+    kind = {"name": "Opal", "creature": str(life.folder / "jewel")}
+    with monkeypatch.context() as earlier:
+        earlier.setattr(Desk, "prompt", lambda desk: f"{IN_ITS_PROMPT}: a labourer")
+        opal = await life.host.create(kind)
+        await life.settled()
+        assert "a labourer" in life.minds.prompts[-1]
+        opal.gem.state.prompt_form = 1
+        await life.end()
+    await life.begin()
+    opal = life.host.get("opal")
+    opal.wake_now()
+    await life.settled()
+    assert "a labourer" not in life.minds.given
+    assert opal.desk.prompt() in life.minds.prompts[-1]
 
 
 async def test_it_is_told_the_language_of_the_page_of_its_user(life, ruby):
