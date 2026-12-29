@@ -176,9 +176,29 @@ def test_the_app_leads_to_the_computer_and_back(tmp_path, browser):
         where, wanted = app.goes()
         assert where == "computer"
 
-        # The page of the computer pairs the phone and says whose it is.
+        # Nobody answers there: a button leads back to where all begins, in the app alone.
         app.computer = computer
         app.show(wanted["url"])
+        app.page.get_by_text(outside("request")["number"]).wait_for()
+        _looks(app.page, "pairing-waits")
+        app.page.get_by_role("link", name="Back to this phone").tap()
+        assert app.goes() == ("phone", {})
+        app.show(computer)
+        app.page.get_by_text("Scan the code on the computer").wait_for()
+        app.page.get_by_role("link", name="Back to this phone").tap()
+        assert app.goes() == ("phone", {})
+        elsewhere = monitor.new_page()
+        elsewhere.goto(computer)
+        elsewhere.get_by_text("Scan the code on the computer").wait_for()
+        assert elsewhere.get_by_role("link").count() == 0
+        elsewhere.close()
+        app.show(here.url)
+        app.part("setup-place-computer").wait_for()
+
+        # The page of the computer pairs the phone and says whose it is.
+        there.post(f"{OUTSIDE}/code", {})
+        code = outside("code")
+        app.show(code["link"])
         request = outside("request")
         app.page.get_by_text(request["number"]).wait_for()
         there.post(f"{OUTSIDE}/requests/{request['id']}", {"allow": True})
