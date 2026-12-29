@@ -9,6 +9,7 @@ from kohakuterrarium.builtins.tools.ask.spec import (
     files_of,
     left_out,
     question_event,
+    shown_as,
     title_of,
 )
 from kohakuterrarium.builtins.tools.registry import register_builtin
@@ -126,6 +127,8 @@ class AskTool(BaseTool):
             return await self._wait(router, event, args.get("timeout_s"))
         await router.emit(event)
         said = f"Asked, id {spec['question_id']}. The answer comes as a message."
+        if remark := shown_as(args, spec):
+            said += f" {remark}"
         if not has_interactive_responder(router):
             said += " Nobody is here now; the question waits in the session."
         asked = {

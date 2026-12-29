@@ -83,9 +83,9 @@ tags:
 
 ### Web
 
-**`web_fetch`**：將 URL 擷取為 Markdown。預設 `backend: auto` 依序嘗試頁面本身 → 空的瀏覽器（頁面不用瀏覽器時文字太少，而且有瀏覽器可用）→ Jina → 整頁內容（含選單）；`backend: deepseek` 使用直連 Fetch，`fallback: auto` 明確允許暫時故障後回退。
+**`web_fetch`**：將 URL 擷取為 Markdown。預設 `backend: auto` 依序嘗試頁面本身 → 空的瀏覽器（頁面不用瀏覽器時文字太少，而且有瀏覽器可用）→ Jina → 整頁內容（含選單）；`backend: deepseek` 使用直連 Fetch，`fallback: auto` 明確允許暫時故障後回退。連結保留完整網址，`links: true` 再列出內文以外的連結，例如選單裡的。PDF 和 `read` 讀到的一樣，一次 20 頁。
 
-- 參數：`url`、`max_length`（1–100000，預設 100000）。
+- 參數：`url`、`max_length`（1–100000，預設 100000）、`offset`（從第幾個字元開始，PDF 則是第幾頁）、`links`。
 
 **`web_search`**：預設 DuckDuckGo，可選 `codex`、`deepseek_api`（直連 Search）和 `deepseek`（舊 Responses，僅 Pro）。DeepSeek Key 透過 `kt config key set deepseek` 設定。`fallback: duckduckgo` 僅處理暫時故障。後端獨立於生物主模型。直連結果保留來源 URL，不標記為模型驗證過的引用。
 

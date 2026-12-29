@@ -44,14 +44,20 @@ class NotReadError(KTError, RuntimeError):
 
 @dataclass(frozen=True)
 class Answer:
-    """What a server answered: its text, and the kind of text."""
+    """What a server answered: its text, the kind of text, and from which address."""
 
     text: str
     kind: str
+    url: str = ""
+    data: bytes = b""
 
     @property
     def is_html(self) -> bool:
         return self.kind in HTML_TYPES
+
+    @property
+    def is_pdf(self) -> bool:
+        return self.kind == "application/pdf" or self.data.startswith(b"%PDF-")
 
     @property
     def is_text(self) -> bool:
@@ -70,7 +76,9 @@ async def ask(url: str, context: Any = None) -> Answer:
     """
     response = await _get(url, hands=hands_of(context))
     kind = response.headers.get("content-type", "").split(";")[0].strip().lower()
-    return Answer(response.text, kind)
+    is_pdf = kind == "application/pdf" or response.content.startswith(b"%PDF-")
+    text = "" if is_pdf else response.text
+    return Answer(text, kind, str(response.url), response.content)
 
 
 async def by_browser(url: str, context: Any) -> PageText:
@@ -87,7 +95,7 @@ async def by_browser(url: str, context: Any) -> PageText:
         raise
     if page.status is not None and page.status >= 400:
         raise NotReadError(f"HTTP {page.status}")
-    return page_text(page.html, page.text)
+    return page_text(page.html, page.text, page.url or url)
 
 
 def is_private(url: str) -> bool:

@@ -153,6 +153,8 @@ class TestGemsIntegration:
         assert first["cost"]["unpriced_tokens"] == spent > 0
         assert "keep the project tidy" in minds.prompts[0]
         assert "gem/ruby" in minds.prompts[0]
+        # What every Gems can do, also one made of a creature of the user.
+        assert "`matter-with-an-authority`" in minds.prompts[0]
         assert str(life.ruby.folder.path / "changes") in minds.prompts[0]
         assert "Monday, 2027-01-04 08:00" in minds.read[0]
         ruby = life.ruby
@@ -281,6 +283,7 @@ class TestGemsIntegration:
         assert life.ruby.session.id, "its session is loaded, so one can write to it"
         await life.pass_time(6 * 60)
         assert life.wakes()[-1]["outcome"] == "done"
+        assert "`matter-with-an-authority`" in minds.prompts[-1]
         assert "the user woke you" in minds.read[-1]
         assert life.ruby.gem.state.session_path == own_file
         assert _file_in_use(life) == f"{own_file}-v{FORMAT_VERSION}"

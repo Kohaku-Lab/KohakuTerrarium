@@ -175,7 +175,9 @@ creature, a channel or you), `kt_change` (interrupt, stop, end, rename, hide, mo
 model, set the times at which a creature wakes by itself, switch a tool, plugin or sub-agent of a running creature, add creatures, channels and wires), `kt_set` (change a setting you asked for),
 `kt_point` (show you in the page where to press) and `kt_work` (its list and its
 next time).
-Besides them it has the tools of the creature it is made from.
+Besides them it has the tools of the creature it is made from, and a skill for matters with an
+authority: expense claims, applications, returns, renewals. It looks up the rules in force, takes your last
+accepted one as the example, fills in copies of the forms, and tells you what only you can do.
 
 When other [machines](laboratory.md) have joined, it can start a session on one of them:
 "run the tests on gpu-box, in /srv/app". The folder is one of that machine. The package

@@ -594,7 +594,7 @@ workspace catalog and toggles use `default` without creature-specific entries.
 
 | Source | User (home) | Project (working directory) |
 | --- | --- | --- |
-| `kt` | `.kohakuterrarium/skills` | `.kt/skills` |
+| `kt` | `skills` in the KT folder: `~/.kohakuterrarium`, and the one `KT_CONFIG_DIR` names | `.kt/skills` |
 | `claude` | `.claude/skills` | `.claude/skills` |
 | `agents` | `.agents/skills` | `.agents/skills` |
 
