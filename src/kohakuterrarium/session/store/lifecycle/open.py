@@ -59,6 +59,14 @@ async def finish_owned(work: Coroutine[Any, Any, _T]) -> _T:
         raise
 
 
+async def close_owned(store: SessionStore) -> None:
+    """Close a store off-loop, also for a caller that is cancelled meanwhile.
+
+    A thread that was not free yet would else never do it, and the file stay open.
+    """
+    await finish_owned(asyncio.to_thread(store.close, update_status=False))
+
+
 async def open_owned_store(
     opener: Callable[..., SessionStore], /, *args: Any, **kwargs: Any
 ) -> SessionStore:
@@ -117,6 +125,6 @@ async def copied_beside(store: SessionStore) -> AsyncIterator[SessionStore]:
         try:
             yield beside
         finally:
-            await finish_owned(asyncio.to_thread(beside.close, update_status=False))
+            await close_owned(beside)
     finally:
         await finish_owned(asyncio.to_thread(discard, copy))

@@ -27,6 +27,7 @@ from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.open import close_owned
 from kohakuterrarium.studio.persistence.given_names import give_name
 from kohakuterrarium.studio.persistence.live import (
     Elsewhere,
@@ -131,7 +132,7 @@ async def _edit_saved(
         await reindex(store)
         return record
     finally:
-        await asyncio.to_thread(store.close, update_status=False)
+        await close_owned(store)
 
 
 @router.put("/{session_name}/summary/text")
