@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest"
 
 import { draftKeyFor } from "@/features/chat/composer/drafts"
 import { useInstancesStore } from "@/state/sessions/instances"
-import { followJoinedTabs } from "@/features/shell/tabs/kinds/session/followJoinedTabs"
+import { followJoinedTabs } from "@/features/session/tab/followJoinedTabs"
 import { registerTabKind } from "@/state/tabs/tabKindRegistry"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { sessionAPI } from "@/platform/api/api"
@@ -32,7 +32,7 @@ async function read(...sessions) {
 const targets = () => tabs.tabs.map(({ target }) => target)
 
 // It is loaded when first needed.
-beforeAll(() => import("@/features/shell/tabs/kinds/session/followJoined"), 30_000)
+beforeAll(() => import("@/features/session/tab/followJoined"), 30_000)
 
 beforeEach(async () => {
   localStorage.clear()

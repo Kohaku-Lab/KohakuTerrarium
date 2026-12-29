@@ -95,6 +95,7 @@ function renderMessage(message, context) {
     tabId: tabKey.value,
   })
   const drawn = props.draw(row, message, context)
+  if (drawn.props?.hidden) return drawn
   const details = message._historyDetails || []
   // An answer has its box from the start: what comes below it at the end draws nothing of it anew.
   if (!details.length && !Array.isArray(drawn) && message.role !== "assistant") return drawn

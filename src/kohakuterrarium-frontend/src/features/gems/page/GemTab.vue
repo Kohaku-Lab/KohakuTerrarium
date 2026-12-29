@@ -1,6 +1,6 @@
 <template>
   <GemSetup v-if="!id" @made="made" />
-  <GemPage v-else :key="id" :id="id" @gone="tabs.closeTab(tab.id)" />
+  <GemPage v-else :id="id" :key="id" :tab="tab" @gone="tabs.closeTab(tab.id)" />
 </template>
 
 <script setup>

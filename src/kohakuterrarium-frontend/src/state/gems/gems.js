@@ -3,6 +3,7 @@
 import { defineStore } from "pinia"
 
 import { gemsAPI } from "@/state/gems/api"
+import { giveSessionHomes } from "@/state/tabs/sessionHome"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 
@@ -10,6 +11,13 @@ const LOOK_MS = 15000
 
 /** In `beginChat`: the setup of a new Gem begins with a chat app chosen. */
 export const NEW_GEM = "new"
+
+/** The conversation with a Gems stands on its page; that with another creature of its session does not. */
+giveSessionHomes((target, conversation) => {
+  const gem = useGemsStore().gems.find((one) => one.session_id && one.session_id === target)
+  if (!gem || (conversation && !["root", gem.name].includes(conversation))) return null
+  return { kind: "gem", id: `gem:${gem.id}`, name: gem.name }
+})
 
 let watchers = 0
 let interval = null

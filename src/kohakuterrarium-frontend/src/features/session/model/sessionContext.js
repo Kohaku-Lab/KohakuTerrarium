@@ -31,6 +31,8 @@
  *   closes the sheets, `backSheet()` and `closeSide()` go back one, and the
  *   Chat tab clears them all. Nothing of it is remembered.
  * - `refresh()`: reloads the shown instance after a mutation.
+ * - `sole`: the key of the only conversation shown, where the page around it is about one
+ *   creature, else "". What such a page has no room for, `elsewhere(way, args)` opens.
  * - `focused`: whether the shell takes keyboard shortcuts such as Esc.
  * - `viewing`: the file open beside the chat, which messages tell of (see
  *   `files/reference/viewing.js`), with what a creature may show here in another
@@ -85,10 +87,14 @@ export function createSessionV2({
   refresh = null,
   phone = ref(false),
   stop = () => {},
+  sole = ref(""),
+  elsewhere = null,
 }) {
   const tabKey = () => `kt.v2.tab.${instanceId.value}`
   const stored = readLocalPref(tabKey())
-  const chosen = ref(SESSION_TABS.some((s) => s.id === stored) ? stored : "chat")
+  const chosen = ref(!elsewhere && SESSION_TABS.some((s) => s.id === stored) ? stored : "chat")
+  /** Whether `way` leads out of this page, which opens it there. */
+  const leaves = (way, ...args) => !!elsewhere && !phone.value && (elsewhere(way, args), true)
   const over = createLayers()
   const tab = computed(() => (phone.value ? over.tab.value : chosen.value))
   const floating = ref(null)
@@ -170,6 +176,7 @@ export function createSessionV2({
       else over.openTab(id)
       return
     }
+    if (id !== "chat" && leaves("setTab", id)) return
     chosen.value = id
     if (remembers) writeLocalPref(tabKey(), id)
   }
@@ -194,6 +201,7 @@ export function createSessionV2({
     instanceId,
     chat,
     focused,
+    sole,
     phone,
     layers: over.layers,
     sessionId,
@@ -314,7 +322,10 @@ export function createSessionV2({
     showOnce,
     arrangement,
     arrange,
-    showConversation: (tabKey) => chat.openTab(tabKey),
+    showConversation(tabKey) {
+      if (elsewhere && tabKey !== sole.value) elsewhere("showConversation", [tabKey])
+      else chat.openTab(tabKey)
+    },
     leaveConversation(tabKey) {
       if (chat.secondTab === tabKey) chat.closeSecondTab()
       if (chat.activeTab !== tabKey) return
@@ -324,6 +335,7 @@ export function createSessionV2({
     },
     stop,
     openSettings(section) {
+      if (leaves("openSettings", section)) return
       settingsSection.value = section
       settingsRequest.value += 1
       if (phone.value) markDirectOpen()
@@ -358,6 +370,7 @@ export function createSessionV2({
     addKind,
     addChannel,
     openAdd(kind = "creature", { channel = "" } = {}) {
+      if (leaves("openAdd", kind, { channel })) return
       addChannel.value = channel
       addKind.value = kind
     },

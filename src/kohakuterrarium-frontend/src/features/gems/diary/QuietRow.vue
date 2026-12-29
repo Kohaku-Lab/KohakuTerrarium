@@ -1,8 +1,9 @@
 <template>
   <div class="min-w-0">
-    <button type="button" class="kt-tap-around w-full flex items-start gap-1 text-left kt-text-body leading-[1.3125rem] text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :aria-expanded="open" data-test="diary-quiet-more" @click="open = !open">
+    <button type="button" class="kt-tap-around max-w-full flex items-start gap-1.5 text-left kt-text-caption leading-[1.1875rem] text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :aria-expanded="open" data-test="diary-quiet-more" @click="open = !open">
+      <time v-if="!many" class="shrink-0 tabular-nums">{{ clockTime(row.quiet[0].started) }}</time>
       <span class="min-w-0 break-words" :class="open && !many ? 'whitespace-pre-line' : 'line-clamp-2'">{{ many ? quietText(row, t) : open ? plainText(words(row.quiet[0])) : plainLine(words(row.quiet[0])) }}</span>
-      <span :class="open ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" class="mt-1 shrink-0 kt-text-body" />
+      <span :class="open ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" class="mt-[0.2em] shrink-0" />
     </button>
     <template v-if="open && !many">
       <p class="m-0 kt-text-caption text-warm-600 dark:text-warm-400">{{ reasons(row.quiet[0]) }}</p>

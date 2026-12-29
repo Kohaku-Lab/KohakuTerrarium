@@ -44,6 +44,7 @@ import { attachAPI } from "@/platform/api/api"
 import { resumeWithImageChoices } from "@/state/resume/resumeImages"
 import { resumedTabMeta } from "@/state/tabs/resumedTab"
 import { isSessionName } from "@/state/sessions/names/sessionName"
+import { homeOfSession } from "@/state/tabs/sessionHome"
 import { setAppMode } from "@/state/tabs/useAppMode"
 import { parseTabId } from "@/state/tabs/tabsUrl"
 import {
@@ -743,10 +744,17 @@ export const useTabsStore = defineStore("tabs", {
 
     /**
      * Open a surface tab for a running target. `chat` leads to the chat itself, whatever
-     * page of the session its tab shows, and to the conversation `meta.initialTab`.
+     * page of the session its tab shows, and to the conversation `meta.initialTab`. A session
+     * with a page of its own opens there, unless the `whole` session is asked for.
      */
-    async openSurface(target, surface, { then = null, ...meta } = {}) {
+    async openSurface(target, surface, { then = null, whole = false, ...meta } = {}) {
       if (surface === "chat") {
+        const home = whole ? null : homeOfSession(target, meta.initialTab)
+        if (home) {
+          this.openTab(home)
+          this.wantedChats[target] = { conversation: "", then, home: true }
+          return
+        }
         const id = `attach:${target}`
         this.openTab({ kind: "attach", id, target, ...meta })
         if (meta.initialTab) this.byId[id].initialTab = meta.initialTab
