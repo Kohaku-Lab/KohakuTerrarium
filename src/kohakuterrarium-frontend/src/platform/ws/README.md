@@ -29,6 +29,8 @@ host and the login; everything else is one of these:
   socket. `socketWatch.js` finds out that it is dead.
 - **`serverSilent.js`** is the one place that says whether the server answers. Who loses a socket doubts it
   (`doubtServer`); when it answers, `linkChecks` lets every socket try or prove itself.
+  One that answers but does not let this page in any more, because KT was started again, counts as silent, and
+  `pageShutOut` says so.
 - **The server was restarted, or is another version**: the feed fires `SERVER_BACK`, and `pageVersion` looks whether
   the page is still the one that is served.
 - **Hidden pages** ask for nothing, but for what they show outside themselves: what waits for the user, which the feed

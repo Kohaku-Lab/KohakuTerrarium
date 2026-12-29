@@ -5,15 +5,16 @@ import { useSharedT } from "@/platform/i18n/sharedT"
 
 /**
  * Reloading the page on request: at once when nothing is lost, otherwise after
- * a second press. `losing` names what is lost while that question is open.
+ * a second press. `losing` names what is lost while that question is open. `leave` is
+ * another way to load it than the browser's.
  */
-export function useReload() {
+export function useReload(leave) {
   const t = useSharedT()
   const losing = ref("")
 
   function reload() {
     const kinds = losing.value ? [] : unsavedKinds()
-    if (!kinds.length) return reloadAnyway()
+    if (!kinds.length) return reloadAnyway(leave)
     losing.value = kinds.map((kind) => t(`update.unsaved.${kind}`)).join(", ")
   }
 

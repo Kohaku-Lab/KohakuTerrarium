@@ -281,6 +281,14 @@ export function restartBackend() {
   return callBoolean("restart_backend")
 }
 
+/**
+ * Load the window anew once its server was started again and does not know this page: `kt app`
+ * is let in by the server that runs now, the installed app starts its own once more.
+ */
+export function openPageAgain() {
+  return callBoolean(hostKind() === KIND_TAURI ? "restart_backend" : "open_page_again")
+}
+
 /** Show the backend log in the file manager. */
 export function openLogs() {
   return callBoolean("open_logs")

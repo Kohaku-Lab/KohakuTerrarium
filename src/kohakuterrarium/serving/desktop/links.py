@@ -4,11 +4,13 @@ The embedded webview has no back button and, on some platforms, loads a new-wind
 request into the app's own view. The frontend therefore hands external links to
 ``open_external`` and shows backend files in-app; if a page still escapes,
 :class:`AppLinks` brings the window back to the app, opening a foreign page in
-the system browser first.
+the system browser first. A page that the server lets in no more, because KT was started
+again, asks for :meth:`AppLinks.open_page_again`.
 """
 
 from urllib.parse import urlsplit
 
+from kohakuterrarium.serving.running_page import page_address
 from kohakuterrarium.utils.browser_page import shown_in_browser
 from kohakuterrarium.utils.logging import get_logger
 
@@ -63,11 +65,20 @@ class AppLinks:
         self._home: str | None = None
 
     def attach(self) -> None:
-        self._window.expose(open_external)
+        self._window.expose(open_external, self.open_page_again)
         self._window.events.loaded += self._on_loaded
 
     def set_home(self, url: str) -> None:
         self._home = url
+
+    def open_page_again(self) -> bool:
+        """Load the page of the KT that runs at the app's address now; whether it let us in."""
+        port = urlsplit(self._home or "").port
+        page = page_address(port) if port else ""
+        if not page:
+            return False
+        self._window.load_url(page)
+        return True
 
     def _on_loaded(self) -> None:
         try:

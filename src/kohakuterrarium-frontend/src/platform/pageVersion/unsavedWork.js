@@ -104,8 +104,8 @@ export function watchTyping() {
   }
 }
 
-/** Reload although work is lost, without the browser asking again. */
-export function reloadAnyway() {
+/** Reload, or `leave` the page another way, although work is lost, without the browser asking again. */
+export function reloadAnyway(leave = reloadPage) {
   window.addEventListener("beforeunload", (event) => event.stopImmediatePropagation(), true)
-  reloadPage()
+  return leave()
 }

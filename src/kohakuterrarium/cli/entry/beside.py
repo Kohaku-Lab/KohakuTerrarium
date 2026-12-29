@@ -5,9 +5,10 @@ import time
 from typing import Any
 
 from kohakuterrarium.cli.words import say
-from kohakuterrarium.hosting.desktop_launch import PAGE_PATH, home_url, launch_url
+from kohakuterrarium.hosting.desktop_launch import home_url
 from kohakuterrarium.hosting.installs.version import get_package_version
 from kohakuterrarium.llm.sign_in.browser import has_browser
+from kohakuterrarium.serving.running_page import page_address
 from kohakuterrarium.utils.browser_page import shown_in_browser
 from kohakuterrarium.utils.config_dir import START_LOCK, server_run_dir, with_home
 from kohakuterrarium.utils.deferred import deferred, deferred_module
@@ -44,7 +45,7 @@ def opened_running(args: argparse.Namespace) -> bool:
         starting = not _is_first()
         running = sorted(ports(), key=lambda port: (port != _USUAL_PORT, port))
         for port in running:
-            if port not in pages and (page := _page(port)) is not None:
+            if port not in pages and (page := page_address(port)) is not None:
                 pages[port] = page
             if page := pages.get(port):
                 if _first is not None:
@@ -77,25 +78,6 @@ def _is_first() -> bool:
     except OSError as exc:
         logger.debug("no look at other starts", error=str(exc))
         return True
-
-
-def _page(port: int) -> str | None:
-    """The address that opens the page of the KT at ``port``, "" when it has none; None
-    while it is silent."""
-    try:
-        with _ask(home_url(port)) as http:
-            answer = http.get("/")
-            shown = answer.headers.get("content-type", "").startswith("text/html")
-            if not (answer.is_success and shown):
-                return ""
-            if not http.auth.headers:
-                return home_url(port)
-            given = http.post(PAGE_PATH)
-            return launch_url(port, given.raise_for_status().json()["token"])
-    except httpx.TransportError:
-        return None
-    except (httpx.HTTPError, KeyError, ValueError):
-        return ""
 
 
 def _tell(port: int, page: str) -> None:

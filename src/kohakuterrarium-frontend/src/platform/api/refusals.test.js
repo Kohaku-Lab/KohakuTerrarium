@@ -25,13 +25,16 @@ it("a removed device goes to the pairing page, but not for another host's answer
   expect(toPairing.go).toHaveBeenCalledOnce()
 })
 
-it("a page that shows the server's words gets readable ones", async () => {
+it.each([
+  ["foreign_page", 403, "The request came from another page and was refused."],
+  ["app_window_only", 401, "KT was started again and does not know this page any more."],
+])("a page that shows the server's words gets readable ones: %s", async (code, status, words) => {
   const adapter = async (config) => {
-    const { response } = refusal("foreign_page")
-    throw Object.assign(new Error("403"), { config, response: { ...response, status: 403 } })
+    const { response } = refusal(code)
+    throw Object.assign(new Error(`${status}`), { config, response: { ...response, status } })
   }
   const error = await api.post("/settings/keys", {}, { adapter }).catch((err) => err)
-  expect(error.response.data.detail).toBe("The request came from another page and was refused.")
+  expect(error.response.data.detail).toBe(words)
 })
 
 it("who is asked to log in sees a sentence behind the login", async () => {

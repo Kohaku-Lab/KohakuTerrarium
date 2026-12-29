@@ -15,7 +15,8 @@ async function ask(url, headers = {}, patience = TIMEOUT_MS, stop = new AbortCon
     const answer = await fetch(url, { headers, signal: stop.signal, cache: "no-store" })
     if (GATEWAY_ERRORS.includes(answer.status)) return null
     const body = await answer.json().catch(() => null)
-    return { ok: answer.ok, status: answer.status, body }
+    const wants = answer.headers?.get("x-auth-required") || ""
+    return { ok: answer.ok, status: answer.status, body, wants }
   } catch {
     return null
   } finally {
@@ -26,15 +27,18 @@ async function ask(url, headers = {}, patience = TIMEOUT_MS, stop = new AbortCon
 /** The browser may put a request on a connection that is dead, so another one goes out after this. */
 export const AGAIN_MS = 1200
 
-/** Whether a KT server answers there within `patience` ms, whatever it says; an empty `url` is the page's own server. */
-export function isReachable(url = "", patience = TIMEOUT_MS) {
+/**
+ * What a KT server answers there within `patience` ms: `{ wants }`, the login it asks this
+ * page for or "", and null without an answer. An empty `url` is the page's own server.
+ */
+export function sayHello(url = "", patience = TIMEOUT_MS) {
   const until = Date.now() + patience
   const waiting = new Set()
   return new Promise((resolve) => {
     let next = null
-    function end(answers) {
+    function end(answer) {
       clearTimeout(next)
-      resolve(answers)
+      resolve(answer)
       for (const stop of waiting) stop.abort()
     }
     async function begin() {
@@ -45,12 +49,14 @@ export function isReachable(url = "", patience = TIMEOUT_MS) {
       next = setTimeout(begin, AGAIN_MS)
       const answer = await ask(`${url}/api/auth/capabilities`, {}, left, stop)
       waiting.delete(stop)
-      if (answer) end(true)
-      else if (!waiting.size) end(false)
+      if (answer || !waiting.size) end(answer)
     }
     void begin()
   })
 }
+
+/** Whether a KT server answers there, whatever it says. */
+export const isReachable = async (url, patience) => Boolean(await sayHello(url, patience))
 
 const wantsAccount = (answer) => answer?.body?.detail?.error === "auth_required"
 

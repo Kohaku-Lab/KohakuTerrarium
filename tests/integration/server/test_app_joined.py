@@ -19,6 +19,7 @@ import time
 import webbrowser
 from argparse import Namespace
 from http.server import BaseHTTPRequestHandler
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -26,7 +27,8 @@ import websockets
 
 from kohakuterrarium.cli.entry import beside
 from kohakuterrarium.errors import SessionLockedError
-from kohakuterrarium.hosting.desktop_launch import LAUNCH_ENV
+from kohakuterrarium.hosting.desktop_launch import LAUNCH_ENV, home_url
+from kohakuterrarium.serving.desktop.links import AppLinks
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terminal.ktui.remote.servers import running_everywhere
 from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
@@ -255,11 +257,19 @@ class TestAppJoinedIntegration:
                 assert "<html" in browser.get(pages[0]).text
                 assert browser.get(app.http.base_url.join("/api/sessions")).is_success
             assert app.http.get(pages[0]).status_code == 401
+            # So does a window of `kt app` whose own KT ended and that finds this one there.
+            links = AppLinks(SimpleNamespace(load_url=pages.append))
+            assert not links.open_page_again()
+            links.set_home(home_url(port))
+            assert links.open_page_again()
+            with httpx.Client(trust_env=False, follow_redirects=True) as stale:
+                assert "<html" in stale.get(pages[-1]).text
             assert app.http.post("/api/desktop/page").status_code == 401
             # The pass is not the way of the window, which still comes in once.
             assert app.http.get("/?kt_launch=launch").status_code == 302
         finally:
             app.end()
+        assert not links.open_page_again()
 
         # The next start knows neither the pass nor a login that was not given.
         (config / "config.toml").write_text(

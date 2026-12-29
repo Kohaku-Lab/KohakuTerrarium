@@ -283,6 +283,10 @@ window alone holds, and refuses every request without it, including requests fro
 web pages in your browser. Requests whose `Host` or `Origin` is not the local
 address are refused too. `kt serve` and `kt web` are unchanged.
 
+When KT was started again behind a page that is still open, it does not know that page any more, and
+an amber line over the page says so. In the window of the app, **Reload** in that line opens it anew. In
+a browser, run `kt web`: the page goes on by itself then. Drafts and messages that were not sent yet stay.
+
 Another program of yours, such as the [VS Code extension](vscode.md), gets in with a key
 file in the KT folder that only your account may read. It signs a request for this one
 server, which works once and within half a minute, and gets a pass that ends with the
