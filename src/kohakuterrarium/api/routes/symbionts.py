@@ -33,9 +33,13 @@ class SayBody(BaseModel):
 
 
 class InvitationBody(BaseModel):
-    """Where the agent reaches this server; by default where the request came to."""
+    """Where the agent reaches this server; by default where the request came to.
+
+    ``chosen`` says that the user named ``at`` for this agent.
+    """
 
     at: str = ""
+    chosen: bool = False
 
 
 class ReadBody(BaseModel):
@@ -85,12 +89,13 @@ async def invite_symbiont(
     user: User | None = Depends(get_optional_user),
 ) -> dict[str, Any]:
     """Create a one-time code, shown only in this answer; ``text`` is for the agent."""
+    body = body or InvitationBody()
     code, link = await asyncio.to_thread(
         lambda: LinkKeys().invite(privileged=True, user_id=user.id if user else None)
     )
     return {
         "code": code,
-        **for_the_agent(request, code, body and body.at),
+        **for_the_agent(request, code, body.at, body.chosen),
         "guest_id": link.guest_id,
         "expires_at": link.expires_at,
         "whole_kt": True,

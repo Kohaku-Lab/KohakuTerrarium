@@ -46,6 +46,8 @@ _WINDOW_ONLY = (
     "Settings > Phone and remote in the app. An agent such as Claude Code comes in with an "
     "invitation and kt-link."
 )
+# Bytes that a WebSocket may give as the reason of a close.
+_LONGEST_REASON = 123
 _NOT_SIGNED = "This request to join is not signed for this KohakuTerrarium, or too old."
 
 
@@ -213,6 +215,12 @@ class LaunchTokenMiddleware:
     async def _refuse(
         self, scope: Scope, receive: Receive, send: Send, message: str
     ) -> None:
+        if scope["type"] == "websocket":
+            # The server answers a close before the handshake with 403, by which the
+            # VS Code extension knows that it has to join again.
+            reason = message.encode("utf-8")[:_LONGEST_REASON].decode("utf-8", "ignore")
+            await send({"type": "websocket.close", "code": 4401, "reason": reason})
+            return
         wanted = {"X-Auth-Required": "launch"}
         answer = refusal(scope, "app_window_only", message, 401, wanted)
         await answer(scope, receive, send)

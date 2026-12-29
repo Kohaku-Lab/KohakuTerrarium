@@ -6,7 +6,8 @@ import pytest
 from starlette.applications import Starlette
 from starlette.responses import PlainTextResponse
 from starlette.routing import Route, WebSocketRoute
-from starlette.testclient import TestClient, WebSocketDenialResponse
+from starlette.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from kohakuterrarium.api.auth.gates.launch_token import (
     COOKIE_NAME,
@@ -56,10 +57,12 @@ def test_nothing_but_the_probe_answers_without_the_cookie():
         assert refused.status_code == 401 and "set-cookie" not in refused.headers
         # The VS Code extension joins again when it reads this.
         assert refused.headers["x-auth-required"] == "launch"
-    with pytest.raises(WebSocketDenialResponse) as denied:
+    # A close before the handshake is a 403, by which the VS Code extension joins again.
+    with pytest.raises(WebSocketDisconnect) as closed:
         with client.websocket_connect(WS_URL):
             pass
-    assert denied.value.status_code == 401
+    assert closed.value.code == 4401 and "kt web" in closed.value.reason
+    assert len(closed.value.reason.encode()) <= 123
 
 
 def test_the_token_becomes_a_cookie_once_and_leaves_the_address():
