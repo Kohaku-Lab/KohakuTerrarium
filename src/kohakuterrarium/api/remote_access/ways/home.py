@@ -42,7 +42,7 @@ class HomeWay:
     serves = ("devices",)
     experimental = False
     temporary = False
-    reopens = False
+    reopens = True
     download = None
     setup = None
 

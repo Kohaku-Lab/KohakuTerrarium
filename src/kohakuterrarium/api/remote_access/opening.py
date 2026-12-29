@@ -42,10 +42,12 @@ class Timing:
 
 
 # What may be over soon: the network comes back, or another server lets go.
-_PASSING = frozenset(
+PASSING = frozenset(
     {
         "entrance_stopped",
+        "network_changed",
         "ngrok_refused",
+        "no_network",
         "open_elsewhere",
         "openai_unreachable",
         "tunnel_client_silent",
@@ -99,6 +101,9 @@ class Opening:
         self.gate: EntranceGate | None = None
         self._line: Line | None = None
         self._running: asyncio.Task[None] | None = None
+        # Whether somebody pressed Open, and whether it opens again after its end.
+        self._by_hand = False
+        self._comes_back = True
         # Set to try a lost address again at once.
         self._now = asyncio.Event()
 
@@ -117,6 +122,7 @@ class Opening:
         return any(a.remembered.get() == self.way.id for a in self.audiences)
 
     def start(self) -> None:
+        self._by_hand = any(audience.asked for audience in self.audiences)
         self.reason, self.detail = None, ""
         self._set_state("opening")
         self._running = asyncio.create_task(self._hold())
@@ -138,7 +144,9 @@ class Opening:
         await self._say_goodbye([audience], ADDRESS_CLOSED)
         await audience.gone(self._lost_place())
 
-    async def stop(self) -> None:
+    async def stop(self, *, comes_back: bool) -> None:
+        """End it; the open pages wait for it when it ``comes_back`` by itself."""
+        self._comes_back = comes_back
         if self._running is not None:
             self._running.cancel()
             await asyncio.gather(self._running, return_exceptions=True)
@@ -157,7 +165,7 @@ class Opening:
             while True:
                 self.reason = await self._run(lock)
                 logger.info("Use from outside closed", way=way.id, reason=self.reason)
-                if self.reason not in _PASSING or not self._kept:
+                if self.reason not in PASSING or not self._kept:
                     ends = (audience.closed() for audience in self.audiences)
                     # Closing it meanwhile must not cut this off.
                     await asyncio.shield(asyncio.gather(*ends, return_exceptions=True))
@@ -206,7 +214,7 @@ class Opening:
         self._let_in()
         try:
             if lock is not None:
-                lock.acquire()
+                self._take(lock)
             listener = new_listener(self._hearing(entrance), *way.listen_at())
             await listener.start()
             self._line = await way.connect(listener)
@@ -221,12 +229,22 @@ class Opening:
         finally:
             gate.closing = True
             try:
-                code = ENTRANCE_CLOSED if way.reopens and self._kept else ADDRESS_CLOSED
+                again = self._comes_back and way.reopens and self._kept
+                code = ENTRANCE_CLOSED if again else ADDRESS_CLOSED
                 await self._say_goodbye(self.audiences, code)
             finally:
                 await self._shut(listener)
                 self.origin = None
         return reason
+
+    def _take(self, lock: FileLock) -> None:
+        """Keep other servers from the address. Without a setup it is this computer's own:
+        who opens it by hand gets it on another port beside theirs."""
+        try:
+            lock.acquire()
+        except FileLockBusy:
+            if self.way.setup is not None or not self._by_hand:
+                raise
 
     async def _say_goodbye(self, audiences: list[Audience], code: int) -> None:
         """Tell the open pages, while the tunnel still leads to them, whether to wait."""
@@ -332,4 +350,4 @@ async def _either(ended: asyncio.Task[str], news: Coroutine[Any, Any, Any]) -> N
         waiting.cancel()
 
 
-__all__ = ["Entrance", "Opening", "Timing", "way_lock"]
+__all__ = ["Entrance", "Opening", "PASSING", "Timing", "way_lock"]

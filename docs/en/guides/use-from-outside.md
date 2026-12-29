@@ -21,8 +21,8 @@ changes and give it new work, at home or on the way. The creatures, files and ke
   phone itself, without a computer.
 - **An agent such as ChatGPT or Claude** can [work in your folders](#let-an-agent-use-this-computer).
 
-The address is closed until you open it. After a restart of KT, a [fixed address](#the-ways-in) that
-was open opens again by itself. To let creatures run on a second computer too, see
+The address is closed until you open it. What you opened, the home network or a [fixed address](#the-ways-in),
+opens again by itself after every restart of KT, until you close it. To let creatures run on a second computer too, see
 [Several computers](laboratory.md).
 
 ## Where to set it
@@ -198,6 +198,11 @@ of devices in the folder `push` of the [config folder](settings.md).
 encrypted: somebody else on that network could read along and copy the pairing. Use it only
 on a network you trust. If the phone does not reach the computer, check that the firewall of
 the computer lets Python accept connections on private networks.
+
+Once opened, it opens again by itself whenever KT starts, until you press **Close**, and paired devices
+stay paired. Without a network it waits for one, and it opens in whichever network
+the computer is in then: close it before you take a laptop to one you do not trust. A temporary address you open in between changes nothing
+of this: the home network is there again after the next start.
 
 **Temporary Cloudflare address** works from anywhere and needs no account. In a terminal:
 `kt serve tunnel --way cloudflare-quick`.
