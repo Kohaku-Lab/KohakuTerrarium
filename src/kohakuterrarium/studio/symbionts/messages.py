@@ -94,7 +94,11 @@ def _words(entry: dict[str, Any], name: str) -> tuple[str, str, str]:
             return USER, name, text
         case "question":
             spec = entry["spec"]
-            return name, USER, f"asks {spec['question_id']}: {in_full(spec)}"
+            return (
+                name,
+                USER,
+                f"asks {spec['question_id']}: {in_full(spec, every_call=True)}",
+            )
         case "closed":
             asked, _number = split_version_id(entry["question"])
             said = f": {text}" if text else ""

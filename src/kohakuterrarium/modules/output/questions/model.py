@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.questions.calls import SHELL
 
 # Every version is a widget of its own; its id is the question's and a number.
 _VERSION_ID = re.compile(r"(q_[0-9a-f]{6})-(\d+)")
@@ -205,8 +206,23 @@ def _plain(sentence: str, **values: Any) -> str:
     return sentence.format(**values) if values else sentence
 
 
-def as_text(spec: dict[str, Any], say: Callable[..., str] = _plain) -> str:
-    """The whole question for a client that draws only text; ``say`` translates."""
+def calls_to_read(spec: dict[str, Any]) -> list[dict[str, Any]]:
+    """The calls of a yes that the user reads on the card: every command, and the calls of
+    other tools when no sentence says what the yes does."""
+    calls = spec.get("then") or []
+    if not spec.get("yes"):
+        return list(calls)
+    return [one for one in calls if one.get("tool", SHELL) == SHELL]
+
+
+def as_text(
+    spec: dict[str, Any],
+    say: Callable[..., str] = _plain,
+    *,
+    every_call: bool = False,
+) -> str:
+    """The question for a client that draws only text; ``say`` translates. With
+    ``every_call`` also the calls that its sentence of the yes stands for."""
     parts = [spec["title"]]
     if spec.get("text"):
         parts += ["", spec["text"]]
@@ -218,13 +234,13 @@ def as_text(spec: dict[str, Any], say: Callable[..., str] = _plain) -> str:
         parts.append(say("To undo: {how}", how=spec["undo"]))
     if spec.get("until"):
         parts.append(say("Until: {when}", when=spec["until"]))
-    if spec.get("then"):
+    if calls := (spec.get("then") if every_call else calls_to_read(spec)):
         again = "After a yes, without asking again:"
         after = "After a yes, in its own program:" if spec.get("outside") else again
-        parts += [say(after), *_indented(spec["then"])]
-        if spec.get("at"):
-            place = f"{spec['at']}:{spec.get('at_folder', '')}"
-            parts.append(say("It runs on {place}", place=place))
+        parts += [say(after), *_indented(calls)]
+    if spec.get("then") and spec.get("at"):
+        place = f"{spec['at']}:{spec.get('at_folder', '')}"
+        parts.append(say("It runs on {place}", place=place))
     if spec.get("ran"):
         lines = ran_lines(spec, say("failed"))
         parts += [say("It ran:"), *(f"  {one}" for one in lines)]
@@ -259,9 +275,14 @@ def without_orders(said: str) -> str:
     return said.replace(order, "", 1)
 
 
-def in_full(spec: dict[str, Any], say: Callable[..., str] = _plain) -> str:
+def in_full(
+    spec: dict[str, Any],
+    say: Callable[..., str] = _plain,
+    *,
+    every_call: bool = False,
+) -> str:
     """The question with its numbered options, for a place that has no buttons."""
-    lines = [as_text(spec, say)]
+    lines = [as_text(spec, say, every_call=every_call)]
     for option in spec.get("options") or ():
         lines.append(_option_line(option))
         lines += [f"   {_shown_line(one)}" for one in option.get("show") or ()]
@@ -337,6 +358,7 @@ __all__ = [
     "answer_message",
     "as_card",
     "as_text",
+    "calls_to_read",
     "how_to_answer",
     "in_full",
     "is_proposal",

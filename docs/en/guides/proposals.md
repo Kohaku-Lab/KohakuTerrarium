@@ -87,7 +87,7 @@ The plain terminal has no buttons: there the card says which words to type, and 
 An agent from outside KT, a [symbiont](symbionts.md), runs the commands on its card itself, in its own
 program.
 Commands stand on the card as they are. Calls of other tools are behind **Details**, because the card already says in
-a sentence what your yes does; without such a sentence they stand open.
+a sentence what your yes does; without such a sentence they stand open. The plain terminal leaves out the calls behind **Details**.
 
 ## Who else may answer
 
