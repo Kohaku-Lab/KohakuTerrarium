@@ -538,7 +538,6 @@ export default {
   "status.runningJobs": "실행 중인 작업",
   "status.channels": "채널",
   "status.compactAt": "{value}에서 압축",
-  "status.selectModel": "모델 선택",
 
   "status.value.running": "실행 중",
   "status.value.idle": "대기 중",

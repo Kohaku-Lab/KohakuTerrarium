@@ -69,7 +69,6 @@ export default {
     "status.compaction.messages": ({ n }) => `${n} message${n === 1 ? "" : "s"}`,
     "status.copyId": "Copy the session id",
     "status.copied": "Copied",
-    "status.selectModel": "Select model",
   },
   "zh-TW": {
     "status.session": "對話",
@@ -140,7 +139,6 @@ export default {
     "status.compaction.messages": "{n} 則訊息",
     "status.copyId": "複製對話 ID",
     "status.copied": "已複製",
-    "status.selectModel": "選擇模型",
   },
   "zh-CN": {
     "status.session": "对话",
@@ -211,7 +209,6 @@ export default {
     "status.compaction.messages": "{n} 条消息",
     "status.copyId": "复制 Session ID",
     "status.copied": "已复制",
-    "status.selectModel": "选择模型",
   },
   ja: {
     "status.session": "セッション",
@@ -282,7 +279,6 @@ export default {
     "status.compaction.messages": "メッセージ {n} 件",
     "status.copyId": "セッション ID をコピー",
     "status.copied": "コピーしました",
-    "status.selectModel": "モデルを選択",
   },
   ko: {
     "status.session": "세션",
@@ -353,7 +349,6 @@ export default {
     "status.compaction.messages": "메시지 {n}개",
     "status.copyId": "세션 ID 복사",
     "status.copied": "복사됨",
-    "status.selectModel": "모델 선택",
   },
   de: {
     "status.session": "Sitzung",
@@ -425,6 +420,5 @@ export default {
     "status.compaction.messages": ({ n }) => `${n} ${n === 1 ? "Nachricht" : "Nachrichten"}`,
     "status.copyId": "Sitzungs-ID kopieren",
     "status.copied": "Kopiert",
-    "status.selectModel": "Modell wählen",
   },
 }

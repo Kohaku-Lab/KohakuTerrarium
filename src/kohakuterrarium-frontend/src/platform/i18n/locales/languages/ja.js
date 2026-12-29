@@ -551,7 +551,6 @@ export default {
   "status.runningJobs": "実行中のジョブ",
   "status.channels": "チャンネル",
   "status.compactAt": "{value} で圧縮",
-  "status.selectModel": "モデルを選択",
 
   "status.value.running": "実行中",
   "status.value.idle": "待機中",

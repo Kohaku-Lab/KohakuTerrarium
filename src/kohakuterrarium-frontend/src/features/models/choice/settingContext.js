@@ -8,8 +8,17 @@ import { getRuntimeScope } from "@/platform/scope/runtimeScope"
  * Let the usual model picker choose the model of a setting: `value` is the selector it has,
  * `save(selector)` keeps another, and `none` is what the picker reads without one. Answers
  * a function that opens the picker. With `context` the length of the context is chosen too.
+ * For a creature that runs, `creature` is {access, live}: which models it may have
+ * (`accessOf`) and {maxContext, contextWindow} of the one it has.
  */
-export function useSettingPicker({ value, save, disabled = false, none = "", context = false }) {
+export function useSettingPicker({
+  value,
+  save,
+  disabled = false,
+  none = "",
+  context = false,
+  creature = null,
+}) {
   let open = () => {}
   provideModelSwitcherContext({
     instance: computed(() => (toValue(disabled) ? null : { id: "setting" })),
@@ -18,6 +27,9 @@ export function useSettingPicker({ value, save, disabled = false, none = "", con
     selectedTarget: computed(() => "setting"),
     currentModel: computed(() => toValue(value)),
     noModel: computed(() => toValue(none)),
+    currentMaxContext: () => toValue(creature)?.live?.maxContext,
+    currentContextWindow: () => toValue(creature)?.live?.contextWindow,
+    modelAccess: () => toValue(creature)?.access,
     selectTarget: () => {},
     switchModel: ({ selector }) => save(selector),
     inventory: useModelInventory(),
@@ -27,6 +39,7 @@ export function useSettingPicker({ value, save, disabled = false, none = "", con
       return () => (open = () => {})
     },
     setting: true,
+    forNewOnes: !toValue(creature),
     noContext: !context,
   })
   return () => open()
