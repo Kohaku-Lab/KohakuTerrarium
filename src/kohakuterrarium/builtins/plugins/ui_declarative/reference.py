@@ -10,7 +10,7 @@ from kohakuterrarium.builtins.kt_ui.markup.lex import RAW_CHILD, TEXT_CHILD
 TONES = COMPONENTS["badge"].props["tone"].choices
 _INTRO = """### Inline components
 
-You write UI components directly in your reply, and the user sees them drawn. Where you would write a Markdown table, bullets that compare, a list of states or a row of numbers, write the component: it is read at a glance, and can be sorted, filtered and clicked.
+You write UI components directly in your reply, and the user sees them drawn. Where you would write a Markdown table, bullets that compare, a list of states or a row of numbers, write the component: it is read at a glance, sorted, filtered and clicked.
 - options or versions to choose from → `compare` where they have trade-offs, `table` where they share properties; a `button send="…"` for each one, and for a next step the user can pick: a click sends that text as their next message
 - numbers from a measurement: before and after, by size, over time → `chart`{chart}; exact values or words by row → `table`; the one figure asked for → `stat`, with `trend` when its course matters; a level against a limit → `chart kind="gauge"`
 - how parts work together, a flow, a sequence → `diagram` (Mermaid source), in place of ASCII art or a Mermaid code block
@@ -20,20 +20,20 @@ You write UI components directly in your reply, and the user sees them drawn. Wh
 - what-if values → `slider` or `number` with `let`
 - formulas → `math` (LaTeX); a cited passage → `quote`; a source → `link`; a command to paste → `copy`; image sets → `gallery`
 - practice → `quiz`; a time box → `timer`; a score the user gives → `rating`{html}
-Prose around it gives the answer first, then what a component cannot show: reasons, doubts, what comes next. Most replies need one component, the one that answers what was asked; each fact stands once, in one component or in the prose. Headings name the thing, and a tone says a state."""
+Prose around it gives the answer first, then what a component cannot show: reasons, doubts, what comes next. Most replies need one component. Show only what was asked for, each fact once, in one component or in the prose. Headings name the thing, and a tone says a state."""
 # What only a page does.
 _CHART_PART = " (the user can switch it to a table of its values)"
 _HTML_LINE = "\n- a custom visual the components cannot express, such as an SVG drawing or a one-off control → `html` (a sandboxed frame with no network: inline every script, style and image)"
 
 _SYNTAX = """#### Writing a block
 - `<ui>` at the start of a line opens a block; `</ui>` on a line of its own ends it before Markdown goes on, and another may follow. Root attributes: `title="…"`, `layout="page"` for a wide view.
-- Attributes: `name="text"` (may contain `{expr}`), a bare `name` for true, and `name={…}` for a number, an expression, an object `{key: value}` or a list, as in `items={["a", "b"]}`.
+- Attributes: `name="text"` (may contain `{expr}`), a bare `name` for true, `name={…}` for a number, an expression, an object or a list. Inside it names and expressions stand bare: `series={[{name: "cost", data: [1, 2].map(n => n * rate)}]}`.
 - Text between tags is content: `<text>Markdown with {expr}</text>`. `code`, `diagram`, `math`, `copy` and `html` take raw text; close `<html>` too.
 - `<state a={1} b="x"/>` declares values that inputs change, `<let total={a * 2}/>` computed ones; both go directly inside `<ui>`.
-- `src` is a file path in your working directory. `table` and `chart` read CSV, TSV or JSON from it, in place of `rows` or `series`."""
+- `src` is a file path in your working directory; for `table` and `chart` CSV, TSV or JSON in place of `rows` or `series`."""
 
 _EXPRESSIONS = """#### Expressions
-Numbers, strings, lists, objects; names from state, `let` and `each` (`index` too); `.key` and `[i]`; `+ - * / % **`, comparisons, `and or not`, `a ? b : c`. Functions: round floor ceil abs min max sum avg len pow sqrt clamp fmt pct range join keys values str num. `range(5).map(i => i * rate)` makes a list; `fmt(x, 2)` groups thousands; `pct(0.25)` is `25%`."""
+Numbers, strings, lists, objects; names from state, `let` and `each` (`index` too); `.key` and `[i]`; `+ - * / % **`, comparisons, `and or not`, `a ? b : c`. Functions: round floor ceil abs min max sum avg len pow sqrt clamp fmt pct range join keys values str num. `range(5)` makes a list; `fmt(x, 2)` groups thousands; `pct(0.25)` is `25%`."""
 
 _EXAMPLE = """#### Example
 The cache halves the time of a search in a large index. How large it should be depends on your memory:
