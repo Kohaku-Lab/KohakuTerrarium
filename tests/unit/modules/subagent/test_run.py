@@ -55,7 +55,7 @@ async def test_calls_of_one_answer_run_together_and_are_answered_in_order(fmt):
     async def look(at: str) -> str:
         """Look; the first one ends after the second."""
         if at == "a":
-            await asyncio.wait_for(first_may_end.wait(), 5)
+            await asyncio.wait_for(first_may_end.wait(), 30)
         first_may_end.set()
         return f"seen {at}"
 

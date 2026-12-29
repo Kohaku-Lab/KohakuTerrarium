@@ -86,7 +86,7 @@ def event(is_set: bool) -> asyncio.Event:
 )
 async def test_how_the_wait_ends(page, navigated, reason, moved, calls):
     result = await asyncio.wait_for(
-        settle(page, event(navigated), grace=0.001, cap=0.3), 5
+        settle(page, event(navigated), grace=0.001, cap=0.3), 30
     )
     assert (result.reason, result.navigated) == (reason, moved)
     assert " ".join(page.calls).startswith(calls.strip())

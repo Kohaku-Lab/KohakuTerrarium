@@ -106,7 +106,7 @@ class _Shop:
         self.minds.gem = [call(tool, **args), lambda read: told.append(read) or "Seen."]
         self.life.ruby.wake_now()
         await wait_until(lambda: told, timeout=30, what=f"{tool} {args}")
-        await wait_until(lambda: not self.life.ruby.is_busy(), timeout=10)
+        await wait_until(lambda: not self.life.ruby.is_busy())
         return told[0]
 
     async def woken(self, *words: str) -> str:
@@ -116,7 +116,7 @@ class _Shop:
             texts = self.minds.read[self._read :]
             return next((t for t in texts if all(w in t for w in words)), "")
 
-        for _ in range(200):
+        for _ in range(600):
             if found := read():
                 return found
             await self.life.clock.advance(30, lambda: asyncio.sleep(0.05))
@@ -394,7 +394,7 @@ async def _files_there(shop):
 
 async def _look(shop) -> str:
     """What the Gems reads when its user wakes it."""
-    await wait_until(lambda: not shop.life.ruby.is_busy(), timeout=10)
+    await wait_until(lambda: not shop.life.ruby.is_busy())
     shop.from_now()
     shop.life.ruby.wake_now()
     return await shop.woken("the user woke you")

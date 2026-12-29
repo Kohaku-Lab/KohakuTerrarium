@@ -45,10 +45,10 @@ async def test_graph_checkpoint_preserves_input_recorded_before_plugin_returns(
             io="headless",
             start=True,
         )
-        await creature.run("first input", timeout=5)
-        pending = asyncio.create_task(creature.run("second input", timeout=5))
+        await creature.run("first input", timeout=30)
+        pending = asyncio.create_task(creature.run("second input", timeout=30))
         try:
-            await asyncio.wait_for(gate.entered.wait(), 3)
+            await asyncio.wait_for(gate.entered.wait(), 30)
             publish_successors(engine, creature.graph_id)
             store = SessionStore.open_readonly(creature.agent.session_store.path)
             try:

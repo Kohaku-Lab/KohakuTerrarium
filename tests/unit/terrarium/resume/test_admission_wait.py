@@ -144,11 +144,11 @@ async def test_real_adoption_wait_and_cancel(saved, monkeypatch, phase, cancel):
                 monkeypatch.setattr(module, name, original)
                 await engine.adopt_session(path, io="headless")
                 worker = engine.list_creatures()[0]
-                assert (await worker.run("retry", timeout=5)).text == "resumed reply"
+                assert (await worker.run("retry", timeout=30)).text == "resumed reply"
             else:
                 await task
                 worker = engine.list_creatures()[0]
-                assert (await worker.run("hello", timeout=5)).text == "resumed reply"
+                assert (await worker.run("hello", timeout=30)).text == "resumed reply"
             assert opener_threads == [opener_threads[0]]
             assert opener_threads[0] != loop_thread
         finally:

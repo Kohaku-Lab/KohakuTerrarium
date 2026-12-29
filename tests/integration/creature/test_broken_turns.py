@@ -596,7 +596,7 @@ async def test_a_native_call_that_is_stopped_alone_is_answered_once(
         still = await service.list_jobs(creature.creature_id)
         assert [one["job_id"] for one in still] == [job["job_id"]]
         release.set()
-        await wait_until(lambda: not agent.executor.get_running_jobs(), timeout=10)
+        await wait_until(lambda: not agent.executor.get_running_jobs())
         assert (await agent.run("and now", timeout=20)).text == "Nothing new."
         logged = str(agent.session_store.get_events("alice"))
     (answer,) = _check_strictly(llm.call_log[-1]).values()
@@ -755,7 +755,7 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         feed = llm.feed("first")
         turn = asyncio.create_task(agent.run("first", raise_on_error=False))
         feed.put_nowait("Half an answer")
-        await wait_until(lambda: "Half an answer" in "".join(output.shown), timeout=10)
+        await wait_until(lambda: "Half an answer" in "".join(output.shown))
         agent.interrupt()
         assert (await turn).status == "interrupted"
         await answered("second")
@@ -816,10 +816,8 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         assert not any("results arrive automatically" in text for _, text in told())
         requests = len(llm.call_log)
         release.set()
-        await wait_until(lambda: not agent.executor.get_running_jobs(), timeout=10)
-        await wait_until(
-            lambda: not agent.subagent_manager.get_running_jobs(), timeout=10
-        )
+        await wait_until(lambda: not agent.executor.get_running_jobs())
+        await wait_until(lambda: not agent.subagent_manager.get_running_jobs())
         assert agent.executor.job_store.get_result(alone).output == "at last"
         await agent.wait_until_settled()
         assert len(llm.call_log) == requests
@@ -858,7 +856,7 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         await stopped_in_a_deaf_tool("tenth")
         held = send(agent.run("held up", raise_on_error=False))
         await asyncio.sleep(0)
-        await wait_until(lambda: agent.has_pending_mid_turn_inputs, timeout=10)
+        await wait_until(lambda: agent.has_pending_mid_turn_inputs)
         agent.interrupt()
         assert (await asyncio.wait_for(held, 10)).status == "interrupted"
 
@@ -867,7 +865,7 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         output.breaks_at = "start"
         tick = send(agent.inject_event(TriggerEvent(EventType.TIMER, "tick")))
         await asyncio.sleep(0)
-        await wait_until(lambda: agent.has_pending_mid_turn_inputs, timeout=10)
+        await wait_until(lambda: agent.has_pending_mid_turn_inputs)
         tock = send(agent.inject_event(TriggerEvent(EventType.TIMER, "tock")))
         await asyncio.wait_for(asyncio.gather(tick, tock), 10)
         release.set()

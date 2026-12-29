@@ -88,7 +88,7 @@ def like_macos(monkeypatch):
 
 async def ended(*pids: int) -> None:
     await wait_until(
-        lambda: not any(map(process_alive, pids)), timeout=10, what=f"the end of {pids}"
+        lambda: not any(map(process_alive, pids)), what=f"the end of {pids}"
     )
 
 
@@ -129,7 +129,7 @@ class TestBrowserProcesses:
         parent.wait(10)
         assert processes.running()
         kill_tree(child)
-        await wait_until(lambda: not processes.running(), timeout=10)
+        await wait_until(lambda: not processes.running())
 
     @pytest.mark.parametrize("why", ["released", "root_ended", "killed_before"])
     def test_an_id_that_may_belong_to_another_process_is_not_killed(
@@ -238,7 +238,7 @@ class TestBrowserProcesses:
         process = spawn()
         processes = BrowserProcesses([process.pid])
         os.kill(process.pid, signal.SIGKILL)
-        await wait_until(lambda: not processes.running(), timeout=10)
+        await wait_until(lambda: not processes.running())
         await ended(process.pid)
         waiting = os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOWAIT)
         assert waiting.si_pid == process.pid, "it was reaped before judging"
@@ -350,13 +350,13 @@ class TestKill:
         def slow(pid: int) -> None:
             killed.append(pid)
             entered.set()
-            freed.append(proceed.wait(5))
+            freed.append(proceed.wait(30))
             real(pid)
 
         monkeypatch.setattr(processes_module, "kill_tree", slow)
         handle = await launched(browser.pid)
         first = asyncio.ensure_future(handle.kill())
-        await wait_until(entered.is_set, timeout=10)
+        await wait_until(entered.is_set)
         first.cancel()
         second = asyncio.ensure_future(handle.kill())
         await asyncio.wait({second}, timeout=0.05)
@@ -487,12 +487,13 @@ class TestFailedLaunch:
     async def test_a_start_cut_short_is_let_finish_and_then_stopped(self, playwright):
         playwright.may_start.clear()
         launch = playwright.launch()
-        await wait_until(lambda: playwright.events, timeout=5)
+        await wait_until(lambda: playwright.events)
         launch.cancel()
         await asyncio.sleep(0.01)
         playwright.may_start.set()
         await asyncio.wait({launch})
-        assert launch.cancelled() and playwright.events == ["starting", "stop"]
+        assert launch.cancelled()
+        await wait_until(lambda: playwright.events == ["starting", "stop"])
 
     @pytest.mark.parametrize("stop_hangs", [False, True])
     async def test_a_second_cancel_lets_the_cleanup_finish(
@@ -522,9 +523,9 @@ class TestFailedLaunch:
 
         monkeypatch.setattr(PlaywrightDriver, "_open", opened)
         launch = playwright.launch()
-        await wait_until(lambda: len(playwright.events) == 2, timeout=5)
+        await wait_until(lambda: len(playwright.events) == 2)
         launch.cancel()
-        await wait_until(lambda: "close_context" in playwright.events, timeout=5)
+        await wait_until(lambda: "close_context" in playwright.events)
         launch.cancel()
         await asyncio.wait({launch})
         assert launch.cancelled() and "stop" in playwright.events

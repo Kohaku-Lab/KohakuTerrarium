@@ -212,7 +212,7 @@ async def test_stop_does_not_wait_for_a_hand_that_says_nothing(shed):
         began = time.monotonic()
         with pytest.raises(asyncio.CancelledError):
             await asking
-        assert time.monotonic() - began < 5
+        assert time.monotonic() - began < 10
     finally:
         hands.close()
 

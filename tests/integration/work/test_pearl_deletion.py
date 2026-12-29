@@ -768,9 +768,7 @@ async def test_a_session_that_stops_while_its_pearl_is_deleted_loses_it_too(
         if before == "closed":
             await stopping
         gone_everywhere = [{"# Kept"}] * 2
-        await wait_until(
-            lambda: [texts(folder), texts(copy)] == gone_everywhere, timeout=10
-        )
+        await wait_until(lambda: [texts(folder), texts(copy)] == gone_everywhere)
         await same_records(one.sessions / "mirror" / path.name, path)
         with closing(SessionStore.open_readonly(path)) as saved:
             deleted = [

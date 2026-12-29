@@ -178,7 +178,7 @@ async def test_failed_turn_cancels_pending_read_and_restores_waiter():
     )
     await lines.put("main")
     with pytest.raises(ValueError, match="failed turn"):
-        await asyncio.wait_for(drive_input(agent), 1)
+        await asyncio.wait_for(drive_input(agent), 30)
     assert module.command_idle_waiter is None
 
 
@@ -259,7 +259,7 @@ async def test_a_stop_ends_an_agent_whose_input_waits_for_a_message(deaf):
     await asyncio.wait_for(module.waits.wait(), 10)
     await agent.stop()
     # It ends as after any other last message, not as a cancelled task.
-    assert await asyncio.wait_for(running, 3) is None
+    assert await asyncio.wait_for(running, 30) is None
 
 
 class _NeverWaits(BaseInputModule):

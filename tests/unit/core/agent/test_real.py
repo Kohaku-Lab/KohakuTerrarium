@@ -182,7 +182,7 @@ async def test_an_event_that_is_waited_for_is_rejected_while_paused(make_agent):
             context={"correlation_id": "d1"},
             stackable=False,
         )
-        assert (await agent.run_event(event, timeout=5)).status == "rejected"
+        assert (await agent.run_event(event, timeout=30)).status == "rejected"
         assert not agent.has_pending_mid_turn_inputs
         assert agent.llm.call_count == 0
 
@@ -247,7 +247,7 @@ class TestTurnInputIds:
             agent.inject_input("first", source="web", pending_id="web-1")
         )
         try:
-            await asyncio.wait_for(tool.started.wait(), timeout=5)
+            await asyncio.wait_for(tool.started.wait(), timeout=30)
             folded = await agent.inject_input(
                 "second", source="web", pending_id="web-2"
             )
@@ -262,7 +262,7 @@ class TestTurnInputIds:
             assert not agent.edit_pending("web-1", "too late")
             assert not agent.cancel_pending("web-1")
             release.set()
-            assert await asyncio.wait_for(turn, timeout=5) is True
+            assert await asyncio.wait_for(turn, timeout=30) is True
             assert tool.seen == [("web-1",), ("web-1", "web-2")]
             assert agent.turn_input_ids == ()
         finally:
@@ -279,7 +279,7 @@ class TestTurnInputIds:
         event.context["pending_id"] = "web-1"
         request = asyncio.create_task(agent.run_event(event))
         try:
-            await asyncio.wait_for(tool.started.wait(), timeout=5)
+            await asyncio.wait_for(tool.started.wait(), timeout=30)
             request.cancel()
             await asyncio.gather(request, return_exceptions=True)
             assert tool.seen == [("web-1",), ()]

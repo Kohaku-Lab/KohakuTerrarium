@@ -156,7 +156,7 @@ async def test_the_card_shows_one_way_and_closes_once_signed_in(monkeypatch, bro
     offered = [action["id"] for action in shell.asked[0].actions]
     assert offered == (["copy", "code", "cancel"] if browser else ["copy", "cancel"])
     login.result.set_result({"status": "ok"})
-    assert await asyncio.wait_for(task, 5)
+    assert await asyncio.wait_for(task, 30)
     assert shell.said == [("codex: signed in", "success")]
 
 
@@ -168,7 +168,7 @@ async def test_copying_the_address_keeps_the_card(monkeypatch):
         return "copy"
 
     shell = _Shell(copy(), None)
-    assert not await asyncio.wait_for(shell.sign_in.provider("codex"), 5)
+    assert not await asyncio.wait_for(shell.sign_in.provider("codex"), 30)
     assert shell.copied == ["https://auth.example/authorize?x=1"]
     assert len(shell.asked) == 2
 
@@ -192,7 +192,7 @@ async def test_a_code_can_take_the_place_of_the_browser(monkeypatch):
 async def test_a_failed_sign_in_says_why(monkeypatch):
     login, shell = _Login(monkeypatch), _Shell()
     login.result.set_exception(RuntimeError("no network"))
-    assert not await asyncio.wait_for(shell.sign_in.provider("codex"), 5)
+    assert not await asyncio.wait_for(shell.sign_in.provider("codex"), 30)
     assert shell.said == [("codex: not signed in · no network", "error")]
 
 

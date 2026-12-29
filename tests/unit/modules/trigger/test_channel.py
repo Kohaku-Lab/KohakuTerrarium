@@ -42,7 +42,7 @@ async def test_a_waiting_listener_wakes_and_then_takes_the_whole_backlog():
     await asyncio.sleep(0)
     for text in ("first", "second", "third"):
         await channel.send(ChannelMessage(sender="peer", content=text))
-    event = await asyncio.wait_for(waiting, 5)
+    event = await asyncio.wait_for(waiting, 30)
     assert (event.type, event.content) == (EventType.CHANNEL_MESSAGE, "first")
     assert (event.context["sender"], event.context["channel"]) == ("peer", "inbox")
     assert [e.content for e in trigger.drain_ready()] == ["second", "third"]

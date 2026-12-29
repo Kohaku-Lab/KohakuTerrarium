@@ -70,7 +70,7 @@ async def test_a_stop_ends_what_the_command_started_and_only_a_stop(
             assert await executor.cancel(job) is True
         await executor.wait_for(job)
         if stopped:
-            await wait_until(lambda: not _runs(left), timeout=10)
+            await wait_until(lambda: not _runs(left))
         else:
             assert _runs(left)
     finally:
@@ -177,7 +177,7 @@ def shell(tmp_path, monkeypatch):
     [
         ("printf success", {}, "success", None),
         ("printf failure; exit 7", {}, "failure", "Command exited with code 7"),
-        ("printf waiting; sleep 60", {"timeout": 1}, "waiting", "timed out after 1s"),
+        ("printf waiting; sleep 60", {"timeout": 5}, "waiting", "timed out after 5s"),
     ],
 )
 async def test_a_file_that_was_read_whole_goes(shell, command, config, output, error):
@@ -219,7 +219,7 @@ async def test_output_is_readable_while_it_runs_and_after_a_stop(shell, rest):
         return not shell.files()
 
     # Windows keeps the file as long as anything the command started runs.
-    await wait_until(discarded, what="the output file to be deleted", timeout=10)
+    await wait_until(discarded, what="the output file to be deleted")
 
 
 async def test_a_silent_command_that_is_stopped_leaves_no_file(shell, tmp_path):

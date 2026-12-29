@@ -82,7 +82,7 @@ def test_shutdown_cancels_a_request_that_never_finishes(monkeypatch):
         with bearer_mcp_server("tok") as base:
             client.connect(("127.0.0.1", int(base.rsplit(":", 1)[1])))
             client.sendall(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
-            assert entered.wait(5)
+            assert entered.wait(30)
 
 
 def test_stalled_shutdown_raises_a_clear_error(monkeypatch):

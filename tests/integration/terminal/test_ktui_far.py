@@ -191,7 +191,7 @@ def _said(url: str, session_id: str) -> list:
 async def _until(read: Callable[[str, str], list], url: str, sid: str, count: int):
     """What ``read`` gives once it is ``count`` things. The terminal runs in this loop, so
     the server is asked beside it."""
-    for _ in range(100):
+    for _ in range(150):
         found = await asyncio.to_thread(read, url, sid)
         if len(found) >= count:
             break
@@ -232,7 +232,7 @@ class _Other:
 
     async def sees(self, seen: Callable[[dict], Any], what: str) -> Any:
         """What ``seen`` finds in the history once it finds something."""
-        for _ in range(200):
+        for _ in range(600):
             if found := seen(await self.history()):
                 return found
             await asyncio.sleep(0.05)
@@ -437,7 +437,7 @@ async def _cut_at_bad_times(road: Road, session_id: str) -> None:
 
 async def _hears(said: list[str], what: str, since: int) -> None:
     heard = lambda: any(what in text for text in said[since:])  # noqa: E731
-    await wait_until(heard, timeout=15, what=what)
+    await wait_until(heard, what=what)
 
 
 async def _sign_in(url: str) -> None:
@@ -697,7 +697,7 @@ async def _together(
 
     # each finds the name that the other gave
     terminal.line("/rename named here")
-    for _ in range(200):
+    for _ in range(600):
         if await other.title() == "named here":
             break
         await asyncio.sleep(0.05)

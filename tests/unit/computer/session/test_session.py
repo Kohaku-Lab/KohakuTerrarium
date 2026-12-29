@@ -112,7 +112,7 @@ async def test_the_user_stops_a_list_and_the_next_call_waits(place, session):
     await asyncio.sleep(0.05)
     assert not looking.done()
     session.control.give_back()
-    assert (await asyncio.wait_for(looking, 5)).size == (400, 300)
+    assert (await asyncio.wait_for(looking, 30)).size == (400, 300)
 
 
 @pytest.mark.parametrize(
@@ -233,7 +233,7 @@ async def test_a_long_list_keeps_a_shared_place():
 
     place.desktop.on["click"] = long
     working = asyncio.create_task(alice.do(CLICK))
-    await asyncio.wait_for(started.wait(), 5)
+    await asyncio.wait_for(started.wait(), 30)
     now[0] = KEPT_S * 3
     with pytest.raises(PlaceBusyError, match="alice for 15 min, and at work now"):
         await bob.look()

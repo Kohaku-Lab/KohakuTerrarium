@@ -66,7 +66,7 @@ class TestRunTraceAttach:
     async def test_a_session_that_does_not_run_is_refused(self, tmp_path):
         async with _live_session(tmp_path) as (service, _sid, _store):
             ws, task = await _watch(service, "ghost", frames=5)
-            await asyncio.wait_for(task, 5)
+            await asyncio.wait_for(task, 30)
         assert (ws.sent[0]["type"], ws.sent[0]["reason"]) == ("error", "not_live")
         assert ws.close_code == 1011
 
@@ -96,7 +96,7 @@ class TestRunTraceAttach:
             # The client that left is noticed at the next event, and unsubscribed.
             ws.frames = 0
             store.append_event("alice", "note", {"n": 4})
-            await asyncio.wait_for(task, 5)
+            await asyncio.wait_for(task, 30)
             assert len(store._event_subscribers) == before
 
     @pytest.mark.parametrize("error", [WebSocketDisconnect, RuntimeError])
@@ -107,7 +107,7 @@ class TestRunTraceAttach:
             before = len(store._event_subscribers)
             ws = _Client(0, error)
             await asyncio.wait_for(
-                trace_mod.run_trace_attach(ws, service, sid, None), 5
+                trace_mod.run_trace_attach(ws, service, sid, None), 30
             )
             assert len(store._event_subscribers) == before
 
@@ -126,4 +126,4 @@ class TestRunTraceAttach:
             ws, task = await _watch(service, name)
             assert ws.sent[0]["type"] == "subscribed"
             store.append_event("alice", "note", {})
-            await asyncio.wait_for(task, 5)
+            await asyncio.wait_for(task, 30)

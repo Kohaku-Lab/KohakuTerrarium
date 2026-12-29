@@ -54,7 +54,6 @@ async def test_the_side_panel_is_about_the_creature_in_view():
                     line in words(screen.app.query_one("#session-panel"))
                     for line in lines
                 ),
-                timeout=10,
                 what=lines,
             )
 
@@ -98,7 +97,6 @@ async def test_the_commands_offered_are_those_of_the_creature_in_view():
             await screen.pilot.press("/", "z")
             await wait_until(
                 lambda: words(screen.app.query_one("#quick-status")).strip() == hint,
-                timeout=10,
                 what=hint,
             )
 
@@ -120,7 +118,7 @@ async def test_open_questions_end_with_the_terminal():
         chosen = asyncio.create_task(session.show_selection_modal("Pick", options))
         await screen.pilot.pause()
         await screen.pilot.press("enter")
-        assert await asyncio.wait_for(chosen, 5) == "one"
+        assert await asyncio.wait_for(chosen, 30) == "one"
 
         open_still = [
             asyncio.create_task(session.show_selection_modal("Pick", options)),
@@ -128,5 +126,5 @@ async def test_open_questions_end_with_the_terminal():
         ]
         await screen.pilot.pause()
         session.stop()
-        answers = await asyncio.wait_for(asyncio.gather(*open_still), 5)
+        answers = await asyncio.wait_for(asyncio.gather(*open_still), 30)
         assert answers == [None, False]

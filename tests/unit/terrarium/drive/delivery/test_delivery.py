@@ -371,7 +371,7 @@ class TestRepoCloseRace:
             await manager.create_drive(creature_request(), actor=WORKER, graph_id="g1")
             await manager.start()
             # A round is now in flight, blocked inside the sink's deliver().
-            await asyncio.wait_for(sink.in_deliver.wait(), timeout=5)
+            await asyncio.wait_for(sink.in_deliver.wait(), timeout=30)
             repo.close_blocking()  # companion closer shuts the executor
             sink.gate.set()  # the in-flight round resumes -> repo call on a dead repo
             await manager.stop()  # must not raise
@@ -405,7 +405,7 @@ class TestRepoCloseRace:
                 creature_request(), actor=WORKER, graph_id="g1"
             )
             await manager.start()
-            await asyncio.wait_for(sink.in_deliver.wait(), timeout=5)
+            await asyncio.wait_for(sink.in_deliver.wait(), timeout=30)
             # Open the gate concurrently so the awaited stop() drains the round.
             opener = asyncio.ensure_future(_set_soon(sink.gate))
             await manager.stop()

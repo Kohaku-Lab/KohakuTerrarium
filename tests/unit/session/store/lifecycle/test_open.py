@@ -42,7 +42,7 @@ async def test_open_error_after_cancellation_keeps_cancelled_outcome():
 
     def opener():
         entered.set()
-        assert release.wait(5)
+        assert release.wait(30)
         raise OSError("cannot open")
 
     task = asyncio.create_task(open_owned_store(opener))
@@ -70,13 +70,13 @@ async def test_repeated_cancellation_waits_for_off_loop_close(tmp_path, monkeypa
         store.init_meta("s", "agent", "config", str(tmp_path), ["ag"])
         stores.append(store)
         entered.set()
-        assert opened.wait(5)
+        assert opened.wait(30)
         return store
 
     def gated_close(self, **kwargs):
         close_threads.append(threading.get_ident())
         closing.set()
-        assert release_close.wait(5)
+        assert release_close.wait(30)
         original(self, **kwargs)
 
     monkeypatch.setattr(SessionStore, "close", gated_close)

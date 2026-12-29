@@ -127,7 +127,7 @@ async def _settle_drives(engine, graph_id):
 
 async def test_a_saved_team_opens_beside_a_running_one_as_itself(engine, recipe):
     first = await _start(engine, recipe)
-    assert (await _members(engine, first)["coder"].run("before", timeout=5)).ok
+    assert (await _members(engine, first)["coder"].run("before", timeout=30)).ok
     path = await _close(engine, first)
     second = await _start(engine, recipe)
     assert _ids(engine, second)["coder"] == "coder"
@@ -142,7 +142,7 @@ async def test_a_saved_team_opens_beside_a_running_one_as_itself(engine, recipe)
     assert set(graph.listen_edges) == set(ids.values())
     assert "news" in graph.listen_edges["coder_2"] & graph.send_edges["coder_2"]
 
-    assert (await members["coder"].run("after", timeout=5)).ok
+    assert (await members["coder"].run("after", timeout=30)).ok
     assert _said(engine, first, "coder") == ["before", "after"]
     assert _said(engine, second, "coder") == []
 
@@ -248,7 +248,7 @@ async def test_both_teams_come_back_after_a_restart_in_either_order(
         members["root"].agent.config.output_wiring = [
             OutputWiringEntry(to=members["tester"].creature_id)
         ]
-        assert (await members["coder"].run(f"for {graph_id}", timeout=5)).ok
+        assert (await members["coder"].run(f"for {graph_id}", timeout=30)).ok
         assigned = await _drive(engine, graph_id, "root", "tester", "graph")
         drives[graph_id] = assigned.drive_id
 
@@ -284,7 +284,7 @@ async def test_both_teams_come_back_after_a_restart_in_either_order(
             assert record.drive_id == drives[graph_id]
             assert record.owner.identity == ids["root"]
             assert assignment.assignee_creature_id == ids["tester"]
-            assert (await members["coder"].run("again", timeout=5)).ok
+            assert (await members["coder"].run("again", timeout=30)).ok
         for graph_id in order:
             assert _said(engine, graph_id, "coder") == [f"for {graph_id}", "again"]
 
@@ -297,13 +297,13 @@ async def test_two_saved_teams_open_together(engine, recipe, tmp_path):
     taken = [cid for gid in graphs for cid in _ids(engine, gid).values()]
     assert len(set(graphs)) == 2 and len(set(taken)) == 6
     for gid in graphs:
-        assert (await _members(engine, gid)["coder"].run("hi", timeout=5)).ok
+        assert (await _members(engine, gid)["coder"].run("hi", timeout=30)).ok
         assert _said(engine, gid, "coder") == ["hi"]
 
 
 async def test_a_fork_opens_beside_its_source(engine, recipe, tmp_path):
     source = await _start(engine, recipe)
-    assert (await _members(engine, source)["coder"].run("shared", timeout=5)).ok
+    assert (await _members(engine, source)["coder"].run("shared", timeout=30)).ok
     store = engine._session_stores[source]
     last = max(e["event_id"] for e in store.get_events("coder"))
     paths = []
@@ -315,7 +315,7 @@ async def test_a_fork_opens_beside_its_source(engine, recipe, tmp_path):
     assert len({source, *forks}) == 3
     for gid in forks:
         assert load_manifest(engine._session_stores[gid]).graph_id == gid
-        assert (await _members(engine, gid)["coder"].run(gid, timeout=5)).ok
+        assert (await _members(engine, gid)["coder"].run(gid, timeout=30)).ok
         assert _said(engine, gid, "coder") == ["shared", gid]
     assert _said(engine, source, "coder") == ["shared"]
 

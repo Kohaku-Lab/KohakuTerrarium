@@ -24,10 +24,10 @@ def test_a_second_writer_waits_for_the_first(tmp_path):
             pass
         # Leaving the inner block keeps the lock.
         thread.start()
-        entered.wait(5)
+        entered.wait(30)
         thread.join(0.1)
         order.append("first")
-    thread.join(5)
+    thread.join(30)
     assert order == ["first", "second"]
 
 

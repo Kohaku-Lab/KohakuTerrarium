@@ -25,7 +25,7 @@ async def agent(tmp_path):
             pwd=str(tmp_path),
             start=True,
         )
-        await creature.run("hello", timeout=8)
+        await creature.run("hello", timeout=30)
         await creature.agent.regenerate_last_response()
         await creature.agent._session_output.drain()
         yield creature.agent
@@ -94,7 +94,7 @@ async def test_an_invalid_target_changes_nothing(agent):
 async def test_alternatives_below_an_older_branch_can_be_listed_and_selected(agent):
     context = UserCommandContext(agent=agent)
     await BranchCommand().execute("1 1", context)
-    await agent.run("more", timeout=8)
+    await agent.run("more", timeout=30)
     await agent.regenerate_last_response()
     await BranchCommand().execute("latest", context)
     assert _contents(agent) == ["hello", "second"]

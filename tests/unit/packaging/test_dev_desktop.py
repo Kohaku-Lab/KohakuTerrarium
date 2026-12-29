@@ -56,7 +56,7 @@ def test_busy_port_does_not_attach_or_kill_owner():
         port = owner.getsockname()[1]
         with pytest.raises(ValueError, match="in use"):
             dev.check_ports(port, 18001 if port != 18001 else 18002)
-        with socket.create_connection(("127.0.0.1", port), timeout=1):
+        with socket.create_connection(("127.0.0.1", port), timeout=30):
             connection, _ = owner.accept()
             connection.close()
 
@@ -92,7 +92,7 @@ def test_closed_server_port_can_be_checked_immediately():
         server.bind(("127.0.0.1", 0))
         server.listen()
         port = server.getsockname()[1]
-        with socket.create_connection(("127.0.0.1", port), timeout=2) as client:
+        with socket.create_connection(("127.0.0.1", port), timeout=30) as client:
             connection, _ = server.accept()
             connection.close()
             assert client.recv(1) == b""

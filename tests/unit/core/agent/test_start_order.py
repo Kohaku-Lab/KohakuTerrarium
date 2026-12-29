@@ -45,7 +45,7 @@ async def test_event_queued_before_start_waits_for_plugins_to_load(tmp_path):
 
     await agent.start()
     try:
-        for _ in range(1000):
+        for _ in range(3000):
             if "llm" in log:
                 break
             await asyncio.sleep(0.01)
@@ -82,7 +82,7 @@ async def test_the_model_is_prepared_beside_the_event_loop_before_anyone_asks(
     llm = _LateClient()
     agent = await _started(tmp_path, llm)
     try:
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(30):
             while not llm.prepared_in:
                 await asyncio.sleep(0.01)
     finally:

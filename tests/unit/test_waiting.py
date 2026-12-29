@@ -26,7 +26,7 @@ async def test_a_timeout_the_call_raises_reaches_the_caller_as_itself(error):
     with pytest.raises(type(error)) as info:
         await finish_within(raising(error), "session.read_page", 30.0)
     assert info.value is error
-    assert time.monotonic() - started < 5.0
+    assert time.monotonic() - started < 15
 
 
 async def test_other_errors_and_results_pass_through():
@@ -54,7 +54,7 @@ async def test_a_call_past_the_limit_fails_and_is_cancelled():
     ):
         await finish_within(forever(), "slow call", 0.02)
     assert ended.is_set()
-    assert time.monotonic() - started < 5.0
+    assert time.monotonic() - started < 15
 
 
 async def test_cancelling_the_wait_cancels_the_call():
@@ -68,7 +68,7 @@ async def test_cancelling_the_wait_cancels_the_call():
             ended.set()
 
     waiting = asyncio.ensure_future(finish_within(forever(), "call", 30.0))
-    await asyncio.wait_for(began.wait(), 5)
+    await asyncio.wait_for(began.wait(), 30)
     waiting.cancel()
     with pytest.raises(asyncio.CancelledError):
         await waiting

@@ -18,7 +18,7 @@ def _saved(store):
 
 
 def _settle(store):
-    store.submit(lambda: None).result(timeout=5)
+    store.submit(lambda: None).result(timeout=30)
 
 
 @pytest.fixture
@@ -32,7 +32,7 @@ def store(tmp_path):
 def release(store):
     """Keeps the writer of ``store`` busy until it is set."""
     release = threading.Event()
-    store.submit(lambda: release.wait(5))
+    store.submit(lambda: release.wait(30))
     yield release
     release.set()
 

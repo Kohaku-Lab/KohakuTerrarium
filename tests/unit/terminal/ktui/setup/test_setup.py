@@ -165,7 +165,7 @@ async def test_held_messages_go_out_once_the_offer_ends(
         shell.agent.llm = object()
     else:
         shell.asked.put_nowait(mod.LATER)
-    await asyncio.wait_for(task, 5)
+    await asyncio.wait_for(task, 30)
     assert shell.sent == ["<one>", "<two>"] and not shell.view.queued_count
     assert shell.kept == list(kept)
     assert await _on_disk(store) == kept, "until a turn had them"
@@ -291,7 +291,7 @@ async def test_a_package_that_cannot_be_fetched_leaves_the_other_ways(
     monkeypatch.setattr(mod, "resolve_package_path", lambda ref: tmp_path)
     shell = begin.here(".", "ready", "retry", "other_way", "own")
     shell.fetching = "Fetching kt-biome..."
-    await asyncio.wait_for(mod.Setup(shell)._choose_start(), 5)
+    await asyncio.wait_for(mod.Setup(shell)._choose_start(), 30)
     assert tried == ["ready", "ready", "own"]
     titles = [panel.title for panel in shell.panels]
     failed = "kt-biome could not be installed"
@@ -424,7 +424,7 @@ async def test_what_else_was_asked_for_is_finished_or_left_before_the_beginning(
     shell = begin.here("other", "claude-code", "", "ready", "start")
     task = asyncio.create_task(mod.Setup(shell).first_run())
     shell.asked.put_nowait(CODEX.id)
-    await asyncio.wait_for(task, 5)
+    await asyncio.wait_for(task, 30)
     assert finished == ["claude-code"] and begin.prepared == ["ready"]
     assert shell.left and shell.next_creature == "@kt-biome/creatures/ready"
 
@@ -461,7 +461,7 @@ async def test_a_creature_of_its_own_starts_in_a_new_session(view, monkeypatch, 
     setup, task = await _offered(shell)
     setup.hold(shell, "one")
     shell.asked.put_nowait(CODEX.id)
-    await asyncio.wait_for(task, 5)
+    await asyncio.wait_for(task, 30)
     assert shell.next_creature == "@kt-claude-code/creatures/claude" and shell.left
     assert shell.sent == [] and shell.draft == "one"
     assert await _on_disk(store) == {}, "it goes along to the new session"
@@ -481,7 +481,7 @@ async def test_the_demo_opens_in_the_practice_folder(view, monkeypatch, path):
     shell = _Shell()
     _, task = await _offered(shell)
     shell.asked.put_nowait(mod.LESSONS if path == "list" else CODEX.id)
-    await asyncio.wait_for(task, 5)
+    await asyncio.wait_for(task, 30)
     assert shell.left and shell.next_folder == str(practice_folder())
     assert shell.next_creature.endswith("guide")
     assert state.load().lesson == "creature"
@@ -598,7 +598,7 @@ async def test_a_page_that_comes_back_by_itself_can_give_way_to_a_code(monkeypat
     monkeypatch.setattr(attempt_mod, "has_browser", lambda: True)
     shell, attempt = Shell("code"), Coming()
     shell.open_url = opened.append
-    event = await asyncio.wait_for(AttemptCard(shell, attempt, "en").run(), 5)
+    event = await asyncio.wait_for(AttemptCard(shell, attempt, "en").run(), 30)
     assert event == BY_CODE and attempt.stopped and opened == ["https://x"]
 
 
@@ -620,11 +620,11 @@ async def test_a_pasted_code_ends_the_sign_in_and_esc_stops_it(monkeypatch):
 
     # Enter alone does not end it: the address is copied once more.
     shell, attempt = Shell("", " code "), _Attempt()
-    event = await asyncio.wait_for(AttemptCard(shell, attempt, "en").run(), 5)
+    event = await asyncio.wait_for(AttemptCard(shell, attempt, "en").run(), 30)
     assert event == {"type": "done", "code": "code"} and attempt.stopped
     assert "Open https://x" in shell.panels[0].question
     assert shell.copied == "https://x"
 
     shell, attempt = Shell(None), _Attempt()
-    assert await asyncio.wait_for(AttemptCard(shell, attempt, "en").run(), 5) is None
+    assert await asyncio.wait_for(AttemptCard(shell, attempt, "en").run(), 30) is None
     assert attempt.stopped and attempt.code.cancelled()

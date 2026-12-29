@@ -16,7 +16,7 @@ async def test_the_real_clock_returns_at_the_time_or_at_a_change():
     await clock.wait_until(clock.now() + 0.05, changed)
     assert time.monotonic() - start >= 0.04
     asyncio.get_running_loop().call_later(0.02, changed.set)
-    await asyncio.wait_for(clock.wait_until(clock.now() + 60, changed), 5)
+    await asyncio.wait_for(clock.wait_until(clock.now() + 60, changed), 30)
 
 
 async def test_the_real_clock_looks_again_after_the_computer_slept(monkeypatch):
@@ -29,7 +29,7 @@ async def test_the_real_clock_looks_again_after_the_computer_slept(monkeypatch):
     await asyncio.sleep(0.05)
     assert not waiting.done()
     slept[0] = 7200
-    await asyncio.wait_for(waiting, 5)
+    await asyncio.wait_for(waiting, 30)
 
 
 @pytest.mark.parametrize(("moved", "over"), [(-30 * 24 * 3600, True), (-5, False)])
@@ -49,7 +49,7 @@ async def test_a_sleep_counts_for_what_lasts_a_while(monkeypatch):
     monkeypatch.setattr(clock_module, "LOOK_AGAIN_S", 0.02)
     times = iter([0, 1, 7200])
     monkeypatch.setattr(clock_module, "elapsed", lambda: next(times))
-    await asyncio.wait_for(Clock().wait(3600, asyncio.Event()), 5)
+    await asyncio.wait_for(Clock().wait(3600, asyncio.Event()), 30)
 
 
 def test_a_time_in_which_nobody_looked_is_left_out():

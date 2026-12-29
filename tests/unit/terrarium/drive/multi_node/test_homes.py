@@ -82,7 +82,7 @@ class TestResolveDriveHome:
                 asked.append(self.node_id)
                 if len(asked) == 2:
                     both.set()
-                await asyncio.wait_for(both.wait(), 5)
+                await asyncio.wait_for(both.wait(), 30)
                 return await super().get_drive(drive_id, actor=actor)
 
         svc = _FakeService()

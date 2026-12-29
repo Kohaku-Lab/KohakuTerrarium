@@ -400,7 +400,7 @@ async def test_a_pearl_of_a_closed_session_is_changed_on_the_machine_that_has_it
             ]
             return b"# While it is closed" in [file.read_bytes() for file in files]
 
-        await wait_until(has_come, timeout=10)
+        await wait_until(has_come)
         await one.leave()
         shown = (await http.get(at)).json()
         assert (shown["away"], shown["machine"]) == (True, "w1")

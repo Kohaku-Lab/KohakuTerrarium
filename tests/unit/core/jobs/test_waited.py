@@ -30,7 +30,7 @@ async def test_a_job_that_goes_on_ends_the_wait(moved):
     await asyncio.sleep(0)
     if moved == "during the wait":
         assert job.promote()
-    assert await asyncio.wait_for(waiter, 5) == PromotionResult("j1")
+    assert await asyncio.wait_for(waiter, 30) == PromotionResult("j1")
     assert job.promoted and not job.task.done()
     assert not job.promote()
     release.set()

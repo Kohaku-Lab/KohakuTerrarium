@@ -33,7 +33,7 @@ async def _discard_after_reattach(monkeypatch, engine, graph_id: str, attached):
     monkeypatch.setattr(discard_module, "run_admitted_mutation", paused)
     task = asyncio.create_task(discard_module.discard_recipe_graph(engine, graph_id))
     try:
-        await asyncio.wait_for(entered.wait(), 5)
+        await asyncio.wait_for(entered.wait(), 30)
         engine._session_stores["reattached"] = attached
         release.set()
         await task

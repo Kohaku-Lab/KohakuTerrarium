@@ -27,7 +27,7 @@ class Desk:
         pieces = queue.Queue()
         pieces.put(TENTH)
         source = SimpleNamespace(pieces=pieces, closed=False)
-        source.read = lambda: pieces.get(timeout=5)
+        source.read = lambda: pieces.get(timeout=30)
         source.close = lambda: setattr(source, "closed", True)
         self.sources.append(source)
         return source
@@ -48,13 +48,13 @@ async def test_two_recordings_overlap_and_each_has_its_own_length(monkeypatch):
     long, short = [await HandRecording.begin(desk, some) for some in (0.3, 0.15)]
     first, second = desk.sources
     second.pieces.put(TENTH)
-    assert await asyncio.wait_for(_over(short), 5)
+    assert await asyncio.wait_for(_over(short), 30)
     assert await long.left() == pytest.approx(0.2)
     heard = await short.end()
     assert _sound(heard) == (TENTH * 2)[: round(0.15 * RATE) * FRAME_BYTES]
     first.pieces.put(TENTH)
     first.pieces.put(TENTH)
-    assert await asyncio.wait_for(_over(long), 5)
+    assert await asyncio.wait_for(_over(long), 30)
     assert _sound(await long.end()) == TENTH * 3
     assert first.closed and second.closed
 

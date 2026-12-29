@@ -41,7 +41,7 @@ def test_what_the_process_left_behind_ends_when_it_is_killed(job):
         if job == "none":
             assert left.is_running()
         else:
-            wait_until_sync(lambda: not left.is_running(), timeout=10)
+            wait_until_sync(lambda: not left.is_running())
     finally:
         parent.stdout.close()
         if left.is_running():

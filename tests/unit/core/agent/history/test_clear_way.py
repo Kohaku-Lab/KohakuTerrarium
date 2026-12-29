@@ -303,7 +303,7 @@ async def test_a_job_of_an_earlier_turn_outlives_a_change_behind_it(tmp_path):
         await turns.settle()
         assert not job.stopped.is_set() and len(agent.model_calls) == 1
         job.release.set()
-        await wait_until(lambda: turns.llm.call_count == 4, timeout=10)
+        await wait_until(lambda: turns.llm.call_count == 4)
         await turns.settle()
         events = list(store.get_events(agent.config.name))
         # A later process reads its end once, and one answer to each call.

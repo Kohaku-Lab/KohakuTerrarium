@@ -74,7 +74,7 @@ def dialog(monkeypatch, tmp_path):
         await wait_until(lambda: f"Delete {name}?" in "\n".join(app.screen()))
         shown = "\n".join(app.screen())
         app.inject(*({"key": key} for key in keys), {"key": "enter"})
-        await asyncio.wait_for(task, 5)
+        await asyncio.wait_for(task, 30)
         return shown
 
     yield run
@@ -166,7 +166,7 @@ async def test_what_can_be_started_stands_under_a_name_that_says_so(monkeypatch)
     groups = [row for row in shown.splitlines() if "│ start something new" in row]
     assert len(groups) == 1 and "kt-biome · " in shown
     app.inject({"key": "esc"})
-    assert await asyncio.wait_for(task, 5) is None
+    assert await asyncio.wait_for(task, 30) is None
 
 
 KEYS = {"enter", "left", "right", "esc", "ctrl+c", "down", "backspace"}

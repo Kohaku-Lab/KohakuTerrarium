@@ -191,7 +191,7 @@ async def test_the_gate_ends_a_running_wait(desktop):
             raise StepStopped("the user took over the screen")
 
     report = await asyncio.wait_for(
-        go(desktop, {"do": "wait", "until": {"file": "/none"}}, KEY, gate=gate), 5
+        go(desktop, {"do": "wait", "until": {"file": "/none"}}, KEY, gate=gate), 30
     )
     assert report.stopped == "the user took over the screen"
     assert desktop.kinds() == []
@@ -212,7 +212,7 @@ async def test_a_recording_does_not_outlive_its_list(desktop, ends):
     desktop.on["click"] = end
     listen = {"do": "listen", "seconds": 0.1}
     task = asyncio.create_task(go(desktop, listen, CLICK))
-    await asyncio.wait_for(there.wait(), 5)
+    await asyncio.wait_for(there.wait(), 30)
     if ends == "cancelled":
         task.cancel()
     with pytest.raises((asyncio.CancelledError, ScreenLostError)):
@@ -232,7 +232,7 @@ async def test_the_gate_ends_the_wait_for_a_recording(desktop):
 
     listen = {"do": "listen", "seconds": 3000}
     desktop.plays = lambda seconds: desk_sound(0.1)
-    report = await asyncio.wait_for(go(desktop, listen, KEY, gate=gate), 5)
+    report = await asyncio.wait_for(go(desktop, listen, KEY, gate=gate), 30)
     assert report.stopped == "the user took over the screen"
     ((where, heard),) = report.sounds
     assert where == "1" and heard.seconds == pytest.approx(0.1)

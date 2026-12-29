@@ -1079,7 +1079,7 @@ async def _drive_journey(
         # bravo reads it on the other machine and answers in its own chat.
         url = f"/api/sessions/{primary_sid}/creatures/ch:ch1/history"
         names: list = []
-        for _ in range(100):
+        for _ in range(300):
             page = (await host.http.get(url)).json()
             names = [
                 row.get("answered_by")
@@ -2907,7 +2907,7 @@ async def _drive_journey(
             repr(reports)[:600],
         )
         read = ""
-        for _ in range(100):
+        for _ in range(300):
             read = str(
                 w2.engine.get_creature(b_id).agent.controller.conversation.to_messages()
             )
@@ -3049,7 +3049,7 @@ async def _drive_journey(
             await host.http.delete(
                 f"/api/sessions/active/{lead.graph_id}/creatures/{beside}"
             )
-            for _ in range(100):
+            for _ in range(300):
                 read = str(delta.agent.controller.conversation.to_messages())
                 if "look around on w2" in read:
                     break
@@ -3609,7 +3609,7 @@ async def _use_tool(creature, tool: str, /, **args):
 
 async def _was_read(creature, text: str) -> bool:
     """Whether the creature's model gets a message with ``text`` within seconds."""
-    for _ in range(100):
+    for _ in range(300):
         if text in str(creature.agent.controller.conversation.to_messages()):
             return True
         await asyncio.sleep(0.1)

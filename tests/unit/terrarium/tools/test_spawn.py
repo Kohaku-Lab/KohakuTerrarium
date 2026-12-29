@@ -57,7 +57,7 @@ async def test_a_child_runs_below_its_creator_and_gets_the_task(tmp_path):
                 messages = child.agent.controller.conversation.get_messages()
                 return any("do the thing" in str(one.content) for one in messages)
 
-            await wait_until(heard, timeout=10)
+            await wait_until(heard)
         assert set(engine.get_graph(lead.graph_id).channels) == channels
 
 

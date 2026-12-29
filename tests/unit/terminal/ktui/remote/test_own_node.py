@@ -69,7 +69,7 @@ async def test_a_terminal_opens_while_the_creatures_do_not_answer(monkeypatch):
         base_url=session.base_url, transport=httpx.MockTransport(answer)
     )
     try:
-        await asyncio.wait_for(session.open(), 5)
+        await asyncio.wait_for(session.open(), 30)
         assert list(session.creatures) == ["c"]
     finally:
         await session.close()

@@ -117,7 +117,7 @@ async def test_a_channel_tab_takes_what_is_typed_and_shows_it_once() -> None:
         await pilot.pause()
         assert app.get_active_tab_name() == "#talk"
         await pilot.press("h", "i", "enter")
-        text = await asyncio.wait_for(session.get_input(), 5)
+        text = await asyncio.wait_for(session.get_input(), 30)
         await _send_to_channel_tab(session, environment, "#talk", text)
         await pilot.pause()
         pane = app.query_one(f"#chat-{_safe_id('#talk')}", VerticalScroll)

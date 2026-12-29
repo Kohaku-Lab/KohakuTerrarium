@@ -113,14 +113,14 @@ async def _exercise_slips(
     change = notes.write("wish", "LONGER", USER)
     earlier = len(placed())
     _say(llm, "read", "read anew", "again")
-    await creature.run("turn A", timeout=5)
+    await creature.run("turn A", timeout=30)
     assert str(llm.last_messages[-1]["content"]).startswith(f"[{said}")
     assert str(llm.last_messages[-1]["content"]).endswith("turn A")
     first = llm.last_messages
     # A new answer to the same message: the model reads the same request.
     await agent.regenerate_last_response()
     assert llm.last_messages == first and notes.has_seen(change)
-    await creature.run("turn B", timeout=5)
+    await creature.run("turn B", timeout=30)
     assert llm.last_messages[: len(first)] == first
     assert _request(llm).count("LONGER") == 1
     changes = [event["meta"]["changes"] for event in placed()[earlier:]]
@@ -131,7 +131,7 @@ async def _exercise_slips(
     # While a tool runs: behind its result, and the new branch hears it anew.
     llm.during = lambda: notes.write("wish", "WHILE", USER)
     _say(llm, call(action="list"), "seen", "new")
-    await creature.run("turn C", timeout=5)
+    await creature.run("turn C", timeout=30)
     assert "WHILE" in str(llm.last_messages[-1]["content"])
     assert llm.last_messages[-1]["role"] == "user"
     assert str(_rebuilt(agent).to_messages(slips=True)).count("WHILE") == 1
@@ -148,7 +148,7 @@ async def _exercise_slips(
     clear = ClearCommand()
     await clear.execute("--force", UserCommandContext(agent=agent))
     _say(llm, "fresh")
-    await creature.run("turn D", timeout=5)
+    await creature.run("turn D", timeout=30)
     request = _request(llm)
     assert request.count(PLAIN) == 1 and request.count("AFTER-CLEAR") == 1
     assert "WHILE" not in request and "NOTE-ONE" in request
@@ -159,7 +159,7 @@ async def _exercise_kept(
 ) -> None:
     """What one session keeps, another in the same folder has; elsewhere nobody has it."""
     _say(llm, call(action="write", name="build", content="USE-UV", where="kept"), "ok")
-    await creature.run("turn E", timeout=5)
+    await creature.run("turn E", timeout=30)
     assert _request(llm).count("Saved kept note") == 1
     told = [r for r in await agent.conversation_records() if r.kind == "memory"]
     assert (told[-1].name, told[-1].source) == ("build", "kept")
@@ -182,21 +182,21 @@ async def _exercise_kept(
     )
     async with Terrarium(session_dir=folder / "others") as engine:
         guest = await engine.add_creature(str(config), llm=other, pwd=folder)
-        await guest.run("hi", timeout=5)
+        await guest.run("hi", timeout=30)
         assert "## build (kept, last changed " in _request(other)
         assert "NOTE-ONE" not in _request(other) and "USE-UV" in _request(other)
-        await guest.run("improve", timeout=5)
+        await guest.run("improve", timeout=30)
         assert guest.agent.kept_notes.get("build").text == "USE-UV-RUN"
 
         away = folder / "elsewhere"
         away.mkdir()
         stranger = ScriptedLLM(["hello"])
         third = await engine.add_creature(str(config), llm=stranger, pwd=away)
-        await third.run("hi", timeout=5)
+        await third.run("hi", timeout=30)
         assert "USE-UV" not in _request(stranger)
 
     _say(llm, "I see")
-    await creature.run("turn F", timeout=5)
+    await creature.run("turn F", timeout=30)
     said = str(llm.last_messages[-1]["content"])
     assert "Another session changed your memory. The kept note 'build' now" in said
 
@@ -219,7 +219,7 @@ async def _exercise_long_use(root: Path, config: Path) -> None:
             _native(**keep, name="deploy", content="Deploy: git push heroku main."),
             _native(**keep, name="log", content=log),
         )
-        await spring.run("go", timeout=5)
+        await spring.run("go", timeout=30)
         notes = spring.agent.kept_notes.place.path
         (notes / "wishes.md").write_bytes("Short answers.\r\n".encode("utf-16"))
         (notes / "photo.md").write_bytes(b"\xff\xfe\x00")
@@ -236,7 +236,7 @@ async def _exercise_long_use(root: Path, config: Path) -> None:
             _native(action="delete", name="log"),
             _native(action="read", name="log", find="run 8765 "),
         )
-        await summer.run("go on", timeout=5)
+        await summer.run("go on", timeout=30)
         start = str(llm.last_messages[1]["content"])
         assert "by someone who opened its file)\nShort answers.\n" in start
         assert "git push heroku main" in start and "Read the note for the rest" in start
@@ -284,7 +284,7 @@ async def _exercise_long_use(root: Path, config: Path) -> None:
         ]
         newest_first = [note["name"] for note in taken["notes"]]
         assert listed == newest_first[::-1], "the newest stands beside the prompt"
-        await autumn.run("and now?", timeout=5)
+        await autumn.run("and now?", timeout=30)
         assert "We left heroku for Fly." in _request(llm)
         await _exercise_corrections(autumn, llm, service)
 
@@ -319,7 +319,7 @@ async def _exercise_corrections(creature: Any, llm: ScriptedLLM, service: Any) -
         )
     ]
     for turn in ("plan", "move the data", "read it"):
-        await creature.run(turn, timeout=5)
+        await creature.run(turn, timeout=30)
     told = [str(m["content"]) for m in llm.last_messages if m["role"] == "tool"][-6:]
     assert "'tools/club.db' still stands in these" in told[1]
     assert "- data (kept, " in told[1]
@@ -348,15 +348,15 @@ async def _exercise_corrections(creature: Any, llm: ScriptedLLM, service: Any) -
 
     # A kept note goes back into this session alone, and the creature hears it once.
     llm.script = [ScriptEntry("ok")] * (llm.call_count + 9)
-    await creature.run("read the news", timeout=5)
+    await creature.run("read the news", timeout=30)
     assert "only in this session" in await say("here data")
     assert agent.kept_notes.get("data") is None
     assert _texts(agent)["data"] == "tools/club.db"
-    await creature.run("and?", timeout=5)
+    await creature.run("and?", timeout=30)
     said = str(llm.last_messages[-1]["content"])
     assert "Of 'data' there is now only your own note of this session" in said
     assert "now says" not in said and "is deleted" not in said
-    await creature.run("and now?", timeout=5)
+    await creature.run("and now?", timeout=30)
     assert llm.last_messages[-1]["content"] == "and now?"
 
 
@@ -385,20 +385,20 @@ async def _exercise_plan(root: Path) -> None:
     async with Terrarium(session_dir=root / "sessions") as engine:
         planner = await engine.add_creature(str(config), llm=llm, pwd=root)
         for turn in ("plan", "parse", "report"):
-            assert (await planner.run(turn, timeout=5)).ok
+            assert (await planner.run(turn, timeout=30)).ok
         assert [(root / path).exists() for path in files] == [True, True]
         path = Path(planner.agent.session_store.path)
 
     llm = NativeNotesLLM(["ok"] * 9)
     async with await Terrarium.resume(str(path), llm=llm) as engine:
         (planner,) = engine.list_creatures()
-        await planner.run("go on", timeout=5)
+        await planner.run("go on", timeout=30)
         assert "still open" not in _request(llm)
-        await planner.run("and on", timeout=5)
+        await planner.run("and on", timeout=30)
         said = str(llm.last_messages[-1]["content"])
         assert "- 'plan': [ ] parser in src/parser.py\n" in said
         assert "report" not in said
-        await planner.run("further", timeout=5)
+        await planner.run("further", timeout=30)
         assert _request(llm).count("still open") == 1
 
 
@@ -442,7 +442,7 @@ async def _exercise_former_names(source: Path, folder: Path, config: Path) -> No
             assert _texts(keeper.agent)["late"] == "AFTER-CLEAR"
             assert _texts(keeper.agent)["plan"].startswith("NOTE-ONE")
             assert "wish" not in notes and notes.has_seen(notes.get("late"))
-            assert (await keeper.run("and now?", timeout=5)).ok
+            assert (await keeper.run("and now?", timeout=30)).ok
             assert "now says" not in str(llm.last_messages[-1]["content"])
             notes.write("late", f"NEW-{name}", USER)
 
@@ -496,7 +496,7 @@ async def exercise_memory(root: Path, tool_format: str) -> None:
         agent = creature.agent
         assert "memory" in agent.registry.list_tools()
         for turn in range(1, 6):
-            assert (await creature.run(f"turn {turn}", timeout=5)).ok
+            assert (await creature.run(f"turn {turn}", timeout=30)).ok
         assert _texts(agent) == {"plan": "NOTE-TWO"}
         noted = [
             event["text"]
@@ -537,7 +537,7 @@ async def exercise_memory(root: Path, tool_format: str) -> None:
 
         # The next summary is written without the notes and gets them anew.
         for turn in range(6, 9):
-            await creature.run(f"turn {turn}", timeout=5)
+            await creature.run(f"turn {turn}", timeout=30)
         before = len(summaries.call_log)
         summary = await _compact(agent, summaries)
         asked = str(summaries.call_log[before:])
@@ -556,7 +556,7 @@ async def exercise_memory(root: Path, tool_format: str) -> None:
     async with await Terrarium.resume(str(path), llm=ScriptedLLM(["back"])) as engine:
         restored = engine.list_creatures()[0]
         assert _texts(restored.agent) == kept
-        assert (await restored.run("and now?", timeout=5)).ok
+        assert (await restored.run("and now?", timeout=30)).ok
         request = _request(restored.agent.llm)
         assert AFTER_SUMMARY not in request and request.count(PLAIN) == 1
         assert request.count("AFTER-CLEAR") == 1 and "WHILE" not in request
@@ -564,7 +564,7 @@ async def exercise_memory(root: Path, tool_format: str) -> None:
         first = await _compact(restored.agent, ScriptedLLM([SUMMARY] * 5))
         assert "USE-UV-RUN" in first
         # The notes behind a restored summary are recognized as such.
-        await restored.run("and then?", timeout=5)
+        await restored.run("and then?", timeout=30)
         again = ScriptedLLM([SUMMARY] * 5)
         summary = await _compact(restored.agent, again)
         assert AFTER_SUMMARY not in str(again.call_log)

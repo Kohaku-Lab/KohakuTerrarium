@@ -24,7 +24,7 @@ async def test_the_old_copy_ends_and_what_it_did_alone_is_a_branch(
         )
         sid = started.session_id
         there = one.engine.get_creature(started.creatures[0]["creature_id"])
-        assert (await there.run("hello", timeout=5)).ok
+        assert (await there.run("hello", timeout=30)).ok
         held = there.agent.session_store.get_events("ann")
         mirror = one.service.mirror.store_for
         await wait_until(lambda: len(mirror(sid).get_events("ann")) == len(held))
@@ -33,15 +33,15 @@ async def test_the_old_copy_ends_and_what_it_did_alone_is_a_branch(
         here = await resume_session(one.service, path)
         assert here.session_id == sid
         taken = one.node.engine.get_creature(here.creatures[0]["creature_id"])
-        assert (await taken.run("here", timeout=5)).ok
+        assert (await taken.run("here", timeout=30)).ok
         if alone:
-            assert (await there.run("alone", timeout=5)).ok
+            assert (await there.run("alone", timeout=30)).ok
         await one.restart_host()
         if runs:
             await resume_session(one.service, path)
         await one.come_back()
-        await wait_until(lambda: not one.engine.list_graphs(), timeout=10)
-        await wait_until(lambda: not one.service._retiring, timeout=10)
+        await wait_until(lambda: not one.engine.list_graphs())
+        await wait_until(lambda: not one.service._retiring)
 
         def notes():
             return [e for e in mirror(sid).get_events("ann") if e["type"] == FILE_NOTE]

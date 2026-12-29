@@ -164,7 +164,7 @@ async def test_an_installed_worker_joins_and_an_uninstalled_one_leaves(
         finally:
             assert await asyncio.to_thread(_service, "uninstall", "--name", "gpu") == 0
         await wait_until(lambda: "gpu" not in host.connected_nodes(), timeout=20)
-        await wait_until(lambda: start.running() == 0, timeout=10)
+        await wait_until(lambda: start.running() == 0)
         assert installed() == []
 
 

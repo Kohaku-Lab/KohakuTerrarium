@@ -70,7 +70,7 @@ async def test_a_talk_reads_line_by_line(keyboard, capsys):
     assert capsys.readouterr().out == "\nIt is noon.\nmoss> "
 
     keyboard.typed.put("hello\n")
-    event = await asyncio.wait_for(reading, 5)
+    event = await asyncio.wait_for(reading, 30)
     assert event.content == "hello"
     await _answer(out, "Good day.")
     assert capsys.readouterr().out == "Good day.\n"
@@ -79,7 +79,7 @@ async def test_a_talk_reads_line_by_line(keyboard, capsys):
     await _settled()
     assert capsys.readouterr().out == "moss> "
     keyboard.typed.put("")
-    assert await asyncio.wait_for(reading, 5) is None
+    assert await asyncio.wait_for(reading, 30) is None
     await module.stop()
     assert capsys.readouterr().out == "\n", "what follows has a line of its own"
     await _answer(out, "Still here.")
@@ -92,7 +92,7 @@ async def test_no_prompt_follows_the_line_that_leaves(keyboard, capsys):
     reading = asyncio.create_task(module.get_input())
     await _settled()
     keyboard.typed.put("bye\n")
-    assert await asyncio.wait_for(reading, 5) is None
+    assert await asyncio.wait_for(reading, 30) is None
     idle.set()
     await _settled()
     await module.stop()

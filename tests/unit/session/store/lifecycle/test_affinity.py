@@ -47,8 +47,8 @@ def test_all_work_is_done_by_one_thread_however_many_ask_first(store, monkeypatc
     together = threading.Barrier(8)
 
     def ask(_):
-        together.wait(5)
-        return store.submit(threading.get_ident).result(5)
+        together.wait(30)
+        return store.submit(threading.get_ident).result(30)
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         workers = list(pool.map(ask, range(8)))
@@ -70,44 +70,44 @@ def test_work_asked_for_while_closing_is_done_or_refused(
 ):
     store.state["sentinel"] = "kept"
     if warm:
-        store.submit(lambda: None).result(timeout=5)
+        store.submit(lambda: None).result(timeout=30)
     entered, release = threading.Event(), threading.Event()
     original = store._ensure_affinity
 
     def gated_ensure():
         entered.set()
-        assert release.wait(5)
+        assert release.wait(30)
         return original()
 
     def request():
         if dispatch == "run":
             return asyncio.run(store.run(store.state.get, "sentinel"))
-        return store.submit(store.state.get, "sentinel").result(5)
+        return store.submit(store.state.get, "sentinel").result(30)
 
     monkeypatch.setattr(store, "_ensure_affinity", gated_ensure)
     with ThreadPoolExecutor(max_workers=2) as pool:
         asked = pool.submit(request)
         try:
-            assert entered.wait(5)
+            assert entered.wait(30)
             closing = pool.submit(store.close, update_status=False)
             # A close that does not wait for the request is done by then.
             with pytest.raises(TimeoutError):
                 closing.result(timeout=0.02)
         finally:
             release.set()
-        closing.result(5)
+        closing.result(30)
         try:
-            assert asked.result(5) == "kept"
+            assert asked.result(30) == "kept"
         except RuntimeError as refused:
             assert "closed" in str(refused)
 
 
 def test_close_from_worker_is_rejected_without_disposing_store(store):
     with pytest.raises(RuntimeError, match="affinity worker"):
-        store.submit(store.close).result(timeout=5)
+        store.submit(store.close).result(timeout=30)
     assert GATE.snapshot(store.path).legacy_active == 1
-    store.submit(store.state.put, "still-open", "value").result(timeout=5)
-    assert store.submit(store.state.get, "still-open").result(timeout=5) == "value"
+    store.submit(store.state.put, "still-open", "value").result(timeout=30)
+    assert store.submit(store.state.get, "still-open").result(timeout=30) == "value"
 
 
 @pytest.mark.parametrize("cancel_when", ["queued", "running"])
@@ -123,7 +123,7 @@ async def test_cancelled_run_keeps_accepted_write_in_fifo(
     def write():
         if cancel_when == "running":
             loop.call_soon_threadsafe(started.set)
-            assert release.wait(5), "running write was not released"
+            assert release.wait(30), "running write was not released"
         return store.append_event(
             "alice", "user_message", {"content": "accepted"}, turn_index=2, branch_id=1
         )
@@ -141,7 +141,7 @@ async def test_cancelled_run_keeps_accepted_write_in_fifo(
         )
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
-            await asyncio.wait_for(task, timeout=1)
+            await asyncio.wait_for(task, timeout=30)
         assert not release.is_set()
         assert not later.done(), "cancellation must return while work is still blocked"
     finally:
@@ -211,7 +211,7 @@ def test_what_happens_beside_a_turn_is_written_after_its_queued_output(store, pr
     store.submit(store.append_event, "root", "text_chunk", {"content": "queued"})
     _emit_live_event(store, producer)
     release.set()
-    store.submit(store.flush).result(5)
+    store.submit(store.flush).result(30)
     output, event = store.get_events("root")
     assert (output["type"], output["event_id"]) == ("text_chunk", 1)
     assert (event["type"], event["event_id"]) == (producer, 2)

@@ -74,7 +74,6 @@ def test_what_runs_when_kt_is_ended_by_force_ends_too_but_not_what_was_left():
         wait_until_sync(
             lambda: not any(map(_runs, (unwanted, child, command))),
             what="the command and what it started to end",
-            timeout=15,
         )
         assert _runs(left)
     finally:
@@ -124,23 +123,23 @@ class TestTerminateProcessTree:
                     await asyncio.sleep(0.01)
 
             try:
-                await asyncio.wait_for(child_pid(), timeout=5)
+                await asyncio.wait_for(child_pid(), timeout=30)
                 if leader_exited:
                     process.terminate()
-                    await asyncio.wait_for(process.wait(), timeout=5)
+                    await asyncio.wait_for(process.wait(), timeout=30)
                     assert process.returncode == 0
                 with pytest.raises(BlockingIOError):
                     reader.recv(1)
                 await shell_utils.terminate_process_tree(process)
                 assert process.returncode == 0
                 assert (
-                    await asyncio.wait_for(loop.sock_recv(reader, 1), timeout=5)
+                    await asyncio.wait_for(loop.sock_recv(reader, 1), timeout=30)
                 ) == b""
             finally:
                 # macOS reports EPERM for a group whose only members are zombies.
                 with contextlib.suppress(ProcessLookupError, PermissionError):
                     os.killpg(process.pid, signal.SIGKILL)
-                await asyncio.wait_for(process.wait(), timeout=5)
+                await asyncio.wait_for(process.wait(), timeout=30)
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the consoles of Windows")

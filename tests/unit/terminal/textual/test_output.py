@@ -31,7 +31,6 @@ async def test_the_tabs_say_who_works_who_is_ready_and_who_asks():
             await wait_until(
                 lambda: (screen.app.title, label("alice"), label("bob"))
                 == (f"KohakuTerrarium - {title}", alice, bob),
-                timeout=10,
                 what=title,
             )
             status = words(screen.app.query_one("#quick-status"))
@@ -56,7 +55,6 @@ async def test_the_tabs_say_who_works_who_is_ready_and_who_asks():
         await wait_until(
             lambda: (screen.app.title, label("bob"))
             == ("KohakuTerrarium - input required", "! bob"),
-            timeout=10,
             what="the question of bob",
         )
         # looking at it is not an answer
@@ -157,9 +155,7 @@ async def test_history_and_live_tools_show_all_arguments_but_not_the_content():
         assert "<ui" not in text and "SECRET" not in text
 
         screen.tell("", "tool_start", "[live] x", job_id="job-1", args=ARGS)
-        await wait_until(
-            lambda: screen.chat().count(shown) == 2, timeout=10, what="the live tool"
-        )
+        await wait_until(lambda: screen.chat().count(shown) == 2, what="the live tool")
         assert "SECRET" not in screen.chat()
 
 
@@ -197,13 +193,12 @@ async def test_an_answer_being_written_and_when_it_is_whole():
         await wait_until(
             lambda: not screen.app.query(StreamingText)
             and len(screen.app.query("MarkdownFence #code-content")) == 2,
-            timeout=10,
             what="the whole answer",
         )
         widget, fence = screen.app.query(MarkdownFence)
         assert "Each: 40" in widget.query_one("#code-content", Label).render().plain
         assert LONG in fence.query_one("#code-content", Label).render().plain
-        await wait_until(lambda: fence.max_scroll_x > 0, timeout=10, what="its width")
+        await wait_until(lambda: fence.max_scroll_x > 0, what="its width")
         assert fence.horizontal_scrollbar.region.height == 1
 
 

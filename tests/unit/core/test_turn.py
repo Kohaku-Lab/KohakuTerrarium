@@ -146,7 +146,7 @@ class TestAttach:
         async with AgentEventStream(agent) as stream:
             await agent.run("hi")
             await agent.stop()
-            async with asyncio.timeout(5):
+            async with asyncio.timeout(30):
                 seen = [ev async for ev in stream]
             assert "last words" in "".join(
                 ev.text for ev in seen if isinstance(ev, TextChunk)

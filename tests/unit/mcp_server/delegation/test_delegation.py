@@ -121,7 +121,7 @@ async def test_a_subagent_job_ends_when_its_provider_is_released(
     async with runtime_of("subagent", model) as runtime:
         submitted = await runtime.delegation.submit("worker", "task")
         job = submitted["job_id"]
-        await asyncio.wait_for(model.closing.wait(), 5)
+        await asyncio.wait_for(model.closing.wait(), 30)
         status = runtime.job(job)
         assert status["state"] == "running"
         assert status["metadata"]["session_id"] == submitted["session_id"]
@@ -303,13 +303,13 @@ async def test_a_second_close_goes_on_when_the_first_one_fails(runtime_of):
         model.closing.clear()
         closes = [asyncio.create_task(close(submitted["session_id"])) for _ in "ab"]
         try:
-            await asyncio.wait_for(model.closing.wait(), 5)
+            await asyncio.wait_for(model.closing.wait(), 30)
             model.release = second
             model.closing.clear()
             first.set()
             with pytest.raises(RuntimeError, match="cleanup failed"):
                 await closes[0]
-            await asyncio.wait_for(model.closing.wait(), 5)
+            await asyncio.wait_for(model.closing.wait(), 30)
             assert _session(runtime)["state"] == "busy"
         finally:
             model.fail = False
@@ -388,7 +388,7 @@ async def test_startup_cancellation_reaches_hook_and_joins_cleanup(
                 await asyncio.sleep(0.05)
             assert not any(task.done() for task in controls)
             held.release_cleanup.touch()
-            await asyncio.wait_for(asyncio.gather(*controls), 5)
+            await asyncio.wait_for(asyncio.gather(*controls), 30)
             assert held.unloaded.exists() and model.closed
             assert model.call_count == 0
             assert runtime.job(job)["state"] == "cancelled"

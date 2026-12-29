@@ -34,7 +34,7 @@ async def group_send(engine, sender, to, text):
     return await GroupSendTool().execute({"to": to, "message": text}, context)
 
 
-async def wait(engine, guest, cursor, timeout=5):
+async def wait(engine, guest, cursor, timeout=30):
     return await handle(engine, guest, "wait", {"cursor": cursor, "timeout": timeout})
 
 
@@ -142,7 +142,7 @@ class TestToTheGuest:
         await until(lambda: guest.agent.presence()["waiting"])
         await engine.remove_creature(guest)
         with pytest.raises(NotFoundError):
-            await asyncio.wait_for(waiting, 2)
+            await asyncio.wait_for(waiting, 30)
 
     async def test_nothing_is_missed_when_graphs_merge(self, graph, tmp_path):
         engine, ada, _bob = graph

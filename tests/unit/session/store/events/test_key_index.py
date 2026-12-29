@@ -46,17 +46,17 @@ def test_append_during_cold_scan_does_not_publish_stale_index(store, watch):
 
     def pause(keys):
         entered.set()
-        assert release.wait(5)
+        assert release.wait(30)
 
     watch(store).after_read = pause
     with ThreadPoolExecutor(max_workers=1) as executor:
         reading = executor.submit(store.get_event_by_id, "a", event_id)
         try:
-            assert entered.wait(5)
+            assert entered.wait(30)
             _, appended = store.append_event("a", "text", {"content": "next"})
         finally:
             release.set()
-        assert reading.result(timeout=5)["content"] == "first"
+        assert reading.result(timeout=30)["content"] == "first"
     assert store.get_event_by_id("a", appended)["content"] == "next"
 
 

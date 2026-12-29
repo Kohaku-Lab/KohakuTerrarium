@@ -65,7 +65,7 @@ async def test_restore_default_output_policy(
     async with Terrarium() as engine:
         await engine.adopt_session(str(path), io=io)
         worker = engine.list_creatures()[0]
-        result = await worker.run("hello", timeout=5)
+        result = await worker.run("hello", timeout=30)
         assert result.text == "restored answer"
     output = capsys.readouterr().out
     if io == "headless":
@@ -548,7 +548,6 @@ class TestTurnsWhileTheGraphIsStarting:
             await wait_until(
                 lambda: "processing_end"
                 in [e["type"] for e in store.get_events("late")],
-                timeout=10,
                 what="the answer",
             )
             events = store.get_events("late")

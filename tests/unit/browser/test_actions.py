@@ -498,7 +498,7 @@ class TestRunBatch:
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
-        await wait_until(lambda: ended, timeout=5)
+        await wait_until(lambda: ended)
 
     async def test_a_blocked_landing_fails_that_action_and_stops(self, ctx):
         ctx.blocked_after[2] = "it led to c.test, which the policy blocked"
@@ -518,7 +518,7 @@ class TestTimeLimits:
 
         ctx.page.hover = hang
         statuses, report = await finish_within(
-            run([CLICK, HOVER, CLICK], ctx, hung_s=0.1), "the batch", 5
+            run([CLICK, HOVER, CLICK], ctx, hung_s=0.1), "the batch", 30
         )
         assert statuses == [DONE, FAILED, SKIPPED] and len(ctx.page.calls) == 1
         assert report.outcomes[1].reason == "it hung: it had not ended after 0.1 s"

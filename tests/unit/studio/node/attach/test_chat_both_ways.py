@@ -170,7 +170,7 @@ def _outputs(node):
 
 
 async def _outputs_are(node, expected):
-    async with asyncio.timeout(5):
+    async with asyncio.timeout(30):
         while _outputs(node) != expected:
             await asyncio.sleep(0.01)
 

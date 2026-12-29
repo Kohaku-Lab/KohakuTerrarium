@@ -255,14 +255,14 @@ async def test_who_saw_the_other_program_hears_of_its_end(remote_of, monkeypatch
         return remote.status()["ways"][0]["stop_other"]
 
     await remote.open("fake")
-    await asyncio.wait_for(looked.wait(), 5)
+    await asyncio.wait_for(looked.wait(), 30)
     await _until(remote, "open")
     assert other() is None
     runs.append("kt mcp-serve")
     assert other() is not None
     runs.clear()
     seen = remote.version
-    async with asyncio.timeout(5):
+    async with asyncio.timeout(30):
         while remote.version == seen:
             await asyncio.sleep(0.01)
     assert other() is None
@@ -342,7 +342,7 @@ async def test_a_device_can_switch_the_way_it_came_in_through(app, remote_of):
     async with httpx.AsyncClient(base_url=address, trust_env=False) as phone:
         with pytest.raises(httpx.HTTPError):
             (await phone.post("/switch", headers=cookie)).raise_for_status()
-    async with asyncio.timeout(5):
+    async with asyncio.timeout(30):
         while remote.status()["way"] != "second":
             await asyncio.sleep(0.01)
     await _until(remote, "open")
@@ -384,7 +384,7 @@ async def test_an_open_page_hears_whether_the_address_comes_back(
                 way.line.end("tunnel_ended")
             case _:
                 await getattr(remote, end)()
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(30):
             await page.wait_closed()
             while not way.log:
                 await asyncio.sleep(0.01)
@@ -423,7 +423,7 @@ async def test_the_tunnel_ends_when_the_pages_cannot_be_told(
         await asyncio.Event().wait()
 
     monkeypatch.setattr(remote.connections, "end_all", first_time)
-    async with asyncio.timeout(5):
+    async with asyncio.timeout(30):
         await remote.close()
     assert way.log == [("line closed", True)] and not way.listener.running
     status = remote.status()

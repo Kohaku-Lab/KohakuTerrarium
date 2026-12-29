@@ -115,7 +115,7 @@ async def test_a_waiting_user_comes_before_the_next_fast_read(gate, path, worker
         assert not user.done()
     finally:
         fast.finish(source_released=True)
-    lease = user.result(timeout=5)
+    lease = user.result(timeout=30)
     assert refusal(gate, path) == REASON_LEGACY_ENROLLED
     lease.finish(source_released=True)
     assert gate.snapshot(path) == FREE
@@ -130,7 +130,7 @@ async def test_who_waits_for_one_file_blocks_no_other(
 
     def slow_log(*_, **__):
         logging_now.set()
-        go_on.wait(5)
+        go_on.wait(30)
 
     if while_it == "logs":
         monkeypatch.setattr(gate_module.logger, "debug", slow_log)
@@ -141,12 +141,12 @@ async def test_who_waits_for_one_file_blocks_no_other(
         if while_it == "logs":
             assert await asyncio.to_thread(logging_now.wait, 5)
         other = workers.submit(gate.acquire_legacy, tmp_path / "other", "open")
-        other.result(timeout=5).finish(source_released=True)
+        other.result(timeout=30).finish(source_released=True)
         assert not user.done()
     finally:
         go_on.set()
         fast.finish(source_released=True)
-    user.result(timeout=5).finish(source_released=True)
+    user.result(timeout=30).finish(source_released=True)
 
 
 async def test_a_long_wait_is_logged_with_its_time(path, workers, monkeypatch, caplog):
@@ -159,7 +159,7 @@ async def test_a_long_wait_is_logged_with_its_time(path, workers, monkeypatch, c
         await wait_until(lambda: caplog.records, what="a log line")
     finally:
         fast.finish(source_released=True)
-    user.result(timeout=5).finish(source_released=True)
+    user.result(timeout=30).finish(source_released=True)
     assert caplog.records[0].operation == "open"
     assert caplog.records[0].elapsed > 0
 
@@ -202,7 +202,7 @@ async def test_who_waits_for_such_a_fast_read_is_told(gate, path, workers):
     finally:
         fast.finish(source_released=False)
     with pytest.raises(ResourceReleaseError):
-        user.result(timeout=5)
+        user.result(timeout=30)
     assert gate.snapshot(path) == OccupancySnapshot(new_uncertain=True, registered=True)
 
 
@@ -217,7 +217,7 @@ async def test_a_cancelled_request_keeps_the_file_until_its_thread_ends(gate, pa
     def use():
         lease = gate.acquire_legacy(path, "open")
         entered.set()
-        go_on.wait(5)
+        go_on.wait(30)
         lease.finish(source_released=True)
 
     task = asyncio.create_task(asyncio.to_thread(use))

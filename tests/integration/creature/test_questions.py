@@ -143,17 +143,14 @@ class _Talk:
         def found():
             return next((q for q in self.questions() if title in q.text), None)
 
-        return await wait_until(found, timeout=15, what=f"the question {title!r}")
+        return await wait_until(found, what=f"the question {title!r}")
 
     async def hears(self, text: str) -> None:
-        await wait_until(
-            lambda: text in self.heard(), timeout=15, what=f"{text!r} in the chat"
-        )
+        await wait_until(lambda: text in self.heard(), what=f"{text!r} in the chat")
 
     async def rests(self) -> None:
         await wait_until(
             lambda: self.ada.turn_status()["state"] not in ("running", "waiting"),
-            timeout=15,
             what="rest",
         )
 
@@ -353,7 +350,7 @@ async def test_only_a_pressed_yes_lets_the_listed_calls_run_once(tmp_path):
     assert "- b.txt: leave this out" in talk.heard()
     # The same call again, and another one, are asked about as always.
     for path in (here, elsewhere):
-        await wait_until(lambda: question_of(talk.ada), timeout=15, what="an approval")
+        await wait_until(lambda: question_of(talk.ada), what="an approval")
         approval = question_of(talk.ada)
         assert approval.is_approval and path.name in approval.detail + approval.text
         if path is here:
@@ -391,7 +388,7 @@ async def test_a_yes_holds_after_a_restart_and_not_for_who_gets_the_session(tmp_
     # KT was started again: the listed call runs, once, and only that one.
     await talk.restart(_write(first, "one"), _write(first, "two"), "Both written.")
     turn = talk.say("now")
-    await wait_until(lambda: question_of(talk.ada), timeout=15, what="an approval")
+    await wait_until(lambda: question_of(talk.ada), what="an approval")
     assert first.read_text() == "one"
     talk.press(question_of(talk.ada).id, "allow_session")
     await turn
@@ -417,7 +414,7 @@ async def test_a_yes_holds_after_a_restart_and_not_for_who_gets_the_session(tmp_
         await talk.restart(_write(second, "one"), "Refused.", path=str(path))
         turn = talk.say("the second one")
         assert (await _asking(talk))["whose"] != "here"
-        await wait_until(lambda: question_of(talk.ada), timeout=15, what="an approval")
+        await wait_until(lambda: question_of(talk.ada), what="an approval")
         assert not second.exists()
         talk.press(question_of(talk.ada).id, "deny")
         await turn
@@ -440,9 +437,9 @@ async def test_a_message_beside_an_approval_leaves_the_call_waiting(tmp_path):
     )
     talk.ada.agent.output_router.note_answer()
     turn = talk.say("write it")
-    await wait_until(lambda: question_of(talk.ada), timeout=15, what="an approval")
+    await wait_until(lambda: question_of(talk.ada), what="an approval")
     (job,) = talk.ada.agent.executor.job_store.get_running_jobs()
-    await wait_until(lambda: job.waiting_for == "user", timeout=15)
+    await wait_until(lambda: job.waiting_for == "user")
     await talk.say("what is going on?")
     # The creature reads what the call waits for.
     await talk.hears("waits for the user")

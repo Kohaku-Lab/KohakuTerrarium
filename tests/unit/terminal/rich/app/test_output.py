@@ -125,9 +125,9 @@ async def test_a_command_beside_the_work_leaves_the_turn_alone(terminal):
     app = terminal.app
     app._handle_submit("think long")
     turn = app._pending_task
-    await wait_until(lambda: terminal.agent.is_processing, timeout=10)
+    await wait_until(lambda: terminal.agent.is_processing)
     app._handle_submit("/by-the-way why?")
-    await wait_until(lambda: "beside: why?" in terminal.lines()[-1], timeout=10)
+    await wait_until(lambda: "beside: why?" in terminal.lines()[-1])
     assert "btw · Is it?" in terminal.lines()[-1]
     assert HOSTILE in terminal.lines()[-1]
     assert terminal.agent.is_processing and not turn.done()
@@ -153,7 +153,7 @@ async def test_a_widget_is_a_card_whose_buttons_change_it(terminal):
 async def test_a_question_answered_elsewhere_goes_away(terminal):
     question = OutputEvent(type="confirm", id="q", interactive=True)
     asked = asyncio.create_task(terminal.router.emit_and_wait(question))
-    await wait_until(lambda: terminal.app.bus_overlay.visible, timeout=10)
+    await wait_until(lambda: terminal.app.bus_overlay.visible)
     assert terminal.router.submit_reply(UIReply(event_id="q", action_id="yes"))
     await asked
     assert terminal.app.bus_overlay.visible is False

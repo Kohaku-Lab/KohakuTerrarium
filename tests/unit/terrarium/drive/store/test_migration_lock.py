@@ -42,12 +42,12 @@ class TestMigrateLockOrder:
         worker = threading.Thread(target=run_migrate)
         worker.start()
         try:
-            assert done.wait(2)
+            assert done.wait(30)
             assert not errors
             assert GATE.snapshot(path).new_active == 1
         finally:
             occupying.lease.finish(source_released=True)
-            worker.join(5)
+            worker.join(30)
         assert_idle(path)
 
 

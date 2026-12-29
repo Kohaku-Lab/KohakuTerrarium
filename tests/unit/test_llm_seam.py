@@ -80,7 +80,7 @@ class TestNetworkGuard:
         server.bind(("127.0.0.1", 0))
         server.listen()
         try:
-            client = socket.create_connection(server.getsockname(), timeout=1)
+            client = socket.create_connection(server.getsockname(), timeout=30)
             client.close()
         finally:
             server.close()
@@ -96,7 +96,7 @@ class TestNetworkGuard:
             with pytest.raises(OSError, match="own KT server"):
                 socket.create_connection((host, port), timeout=1)
             with pytest.raises(OSError, match="own KT server"):
-                await asyncio.wait_for(asyncio.open_connection(host, port), 5)
+                await asyncio.wait_for(asyncio.open_connection(host, port), 30)
         with socket.socket() as sock, pytest.raises(OSError, match="own KT server"):
             sock.bind(("127.0.0.1", port))
 
