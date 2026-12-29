@@ -150,7 +150,8 @@ class Lines:
 
     A row that was taken away stands empty in the table, and its number is not used again.
     Rows between :meth:`begin` and :meth:`finish` may be committed one after the other:
-    none of them counts for a reader before the last is there.
+    none of them counts for a reader before the last is there. The rows of a creature
+    have one writer at a time: where it is attached, the thread of its store.
     """
 
     _prefix = PREFIX

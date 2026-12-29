@@ -139,6 +139,8 @@ class SavedConversation:
 
     Each part is worked out when first asked for and kept, so that checking a
     session and restoring it share one read. ``count`` hears how far that is.
+    A conversation without rows gets them here, so a store that a creature writes to is
+    read on its own thread (``store.run``).
     """
 
     def __init__(
