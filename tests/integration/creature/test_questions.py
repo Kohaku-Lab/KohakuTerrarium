@@ -506,11 +506,15 @@ async def test_work_on_a_branch_goes_in_after_one_yes(tmp_path):
         _ask(**look, then=[{"tool": "bash", "args": into[1]}]),
         _ask(**look, then=[{"tool": "bsh", "args": {"command": into[1]}}]),
         _ask(**look, then=[{"tool": "bash", "args": {"command": "ls"}, "cwd": "/"}]),
-        # The id is a name of its own, and the tool stands before the command.
+        # The id is a name of its own, and the tool stands before the command, once
+        # as Claude Code calls it.
         _ask(
             **look,
             id="lamp",
-            then=[f"bash {into[0]}", {"name": "bash", "arguments": in_json}],
+            then=[
+                f"mcp__kt__bash {json.dumps({'command': into[0]})}",
+                {"name": "bash", "arguments": in_json},
+            ],
         ),
         "Handed in.",
         # A step into the folder it runs in anyway changes nothing.
