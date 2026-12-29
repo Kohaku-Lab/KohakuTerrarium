@@ -80,6 +80,15 @@ describe("PopoutApp", () => {
     expect(chat.wsStatus).toBe("closed")
   })
 
+  it("closes with Ctrl+W and hands its session back, as with the button of the window", async () => {
+    const invoke = vi.fn(async () => true)
+    window.__TAURI_INTERNALS__ = { invoke }
+    const wrapper = mountApp()
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "w", ctrlKey: true }))
+    expect(invoke).toHaveBeenCalledWith("popout_return", { args: [true] })
+    wrapper.unmount()
+  })
+
   it("has no top bar, draggable handle or channel of its own", async () => {
     const invoke = vi.fn(async () => true)
     window.__TAURI_INTERNALS__ = { invoke }

@@ -96,10 +96,15 @@ conversation, this model is asked from the text until the creature starts anew.
 
 ### The one while idle
 
-`core/compact/idle/` begins the same compaction with another aim. Three things differ:
+`core/compact/idle/` begins the same compaction with another aim. Four things differ:
 
-- **The request.** It is only ever asked from the cache: when that fails, the text does not
-  go out in its place.
+- **The moment.** `moment.py` counts back from the end of the cache: time for two tries at a
+  request of that size, 15 s between them and 15 s to spare. One try takes a second for each
+  8,000 tokens, or as long as the model took to begin its last answer, whichever is longer.
+  It is at least 60 s and at most a fifth of the life of the cache. For 20k, 200k and 800k
+  tokens that is 60, 60 and 60 s in a cache of five minutes, 60, 80 and 230 s in one of an hour.
+- **The request.** It is only ever asked from the cache. After a passing failure it is asked once
+  more, if the cache is still there then; the text does not go out in its place.
 - **The size.** It goes down to half of the tokens from which on the setting applies, and
   the summary takes at most a sixteenth of the conversation: both are paid for. Where the
   prompt, the tools and the summary alone take that much, a quarter of the setting is kept

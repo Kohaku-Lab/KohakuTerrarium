@@ -113,7 +113,7 @@ def test_a_window_that_left_the_app_comes_back(
     window = _Window(current, history)
     app = links.AppLinks(window)
     app.attach()
-    assert window.exposed == [links.open_external]
+    assert links.open_external in window.exposed
     app.set_home(HOME)
     (loaded,) = window.events.loaded
     loaded()

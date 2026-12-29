@@ -4,7 +4,8 @@ import { getActivePinia } from "pinia"
 import { ref } from "vue"
 
 import { useHostsStore } from "@/platform/hosts/hosts"
-import { isReachable } from "@/platform/hosts/probe"
+import { sayHello } from "@/platform/hosts/probe"
+import { inEditor } from "@/platform/desktop/vscode/editor"
 
 /** A server that only lost one socket is back before this. */
 export const FIRST_LOOK_MS = 1500
@@ -13,6 +14,8 @@ export const NEXT_LOOK_MS = 5000
 const ANSWER_MS = 5000
 
 export const serverSilent = ref(false)
+/** It answers, but was started again and lets this page in no more: nothing reaches it, as when it is silent. */
+export const pageShutOut = ref(false)
 /** Goes up when the way to the server may be another one than before: each open socket shows that it still works. */
 export const linkChecks = ref(0)
 
@@ -45,7 +48,7 @@ export function doubtServer({ now = false } = {}) {
 export function restServer() {
   clearTimeout(timer)
   timer = null
-  serverSilent.value = false
+  serverSilent.value = pageShutOut.value = false
 }
 
 /** It answered. */
@@ -65,10 +68,13 @@ export function lookAgain() {
 async function look() {
   const mine = timer
   const begun = Date.now()
-  const answers = await isReachable(useHostsStore().activeHost?.url, ANSWER_MS)
+  const hosts = useHostsStore()
+  const answer = await sayHello(hosts.activeHost?.url, ANSWER_MS)
   if (mine !== timer) return
   // A slow network may bring other things first.
-  if (answers || heardAt > begun) return trustServer()
+  const shutOut = answer?.wants === "launch" && hosts.isSameOrigin && !inEditor()
+  if (!shutOut && (answer || heardAt > begun)) return trustServer()
+  pageShutOut.value = shutOut
   serverSilent.value = true
   timer = setTimeout(look, Math.max(0, begun + NEXT_LOOK_MS - Date.now()))
 }

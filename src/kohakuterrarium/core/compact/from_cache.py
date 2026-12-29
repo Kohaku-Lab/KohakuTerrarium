@@ -5,7 +5,7 @@ the provider reads all but the end of it from its cache.
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from typing import Any
 
 from kohakuterrarium.core.compact.text import (
@@ -21,7 +21,11 @@ from kohakuterrarium.errors import LLMError
 from kohakuterrarium.llm.base import fork_llm
 from kohakuterrarium.llm.cache_lifetime import MINUTE
 from kohakuterrarium.llm.cost import cached_in, selector_of
-from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
+from kohakuterrarium.llm.recovery.errors import (
+    ErrorClass,
+    classify_openai_error,
+    retry_after,
+)
 from kohakuterrarium.llm.room import room_of
 
 # An answer this many times as long as asked for is no summary.
@@ -33,12 +37,14 @@ _MISSED = 2
 _PASSING = frozenset({ErrorClass.RATE_LIMIT, ErrorClass.SERVER, ErrorClass.TRANSIENT})
 # With less time than this left the request may come when the cache is gone.
 LATEST_S = 15.0
+# The pause before the one repeated try, where the service names none.
+AGAIN_S = 15.0
 # How long a cache counts as there whose provider names no time.
 _UNPROMISED_S = 5 * MINUTE
 
 
-def seconds_left(host: Any, unpromised: float = 0.0) -> float | None:
-    """For how long the conversation of the controller ``host`` is still cached.
+def cache_lasts(host: Any, unpromised: float = 0.0) -> float | None:
+    """How long the provider of the controller ``host`` keeps a request in its cache.
 
     None when nobody knows; ``unpromised`` is the time to count where the provider
     names none.
@@ -48,8 +54,14 @@ def seconds_left(host: Any, unpromised: float = 0.0) -> float | None:
     lasts = promise() if callable(promise) else None
     if lasts is None and callable(longest := getattr(llm, "cache_lifetime", None)):
         lasts = min(unpromised, longest())
+    return lasts or None
+
+
+def seconds_left(host: Any, unpromised: float = 0.0) -> float | None:
+    """For how long the conversation of ``host`` is still cached, as ``cache_lasts``."""
+    lasts = cache_lasts(host, unpromised)
     sent_at = getattr(host, "sent_at", None)
-    if not lasts or sent_at is None or llm is not host.sent_to:
+    if lasts is None or sent_at is None or host.llm is not host.sent_to:
         return None
     return sent_at + lasts - host.elapsed()
 
@@ -70,6 +82,12 @@ class _NoSummary(LLMError):
     """The model answered, but not with a summary."""
 
 
+def _passes(exc: Exception) -> bool:
+    """Whether the same request may succeed a little later."""
+    is_summary_at_fault = isinstance(exc, _NoSummary)
+    return not is_summary_at_fault and classify_openai_error(exc) in _PASSING
+
+
 class FromCache:
     """One such request of the controller ``host``: made, sent and judged.
 
@@ -77,6 +95,7 @@ class FromCache:
     should find in the cache and ``too_late`` says whether they are gone. ``pays`` is
     whether it is cheaper than none. ``unfit`` gets the model when it wrote no summary
     this way or not from its cache. With ``alone`` nothing takes its place then.
+    ``pause`` waits before a repeated try; without it there is none.
     """
 
     def __init__(
@@ -89,6 +108,7 @@ class FromCache:
         *,
         pays: bool = True,
         alone: bool = False,
+        pause: Callable[[float], Awaitable[None]] | None = None,
     ) -> None:
         self.alone = alone
         self._host = host
@@ -97,19 +117,31 @@ class FromCache:
         self._too_late = too_late
         self._unfit = unfit
         self._pays = pays
+        self._pause = pause
 
     def sibling(self) -> Any:
         """The model of the conversation, for a request of its own to the same cache."""
         llm = fork_llm(self._host.llm, same_cache=True)
         stop = getattr(llm, "stop_retrying", None)
         if not self.shares(llm) and callable(stop):
-            # A try after a pause would come when the cache is gone.
+            # A repeated try is asked for here, which knows when the cache is gone.
             stop()
         return llm
 
     def shares(self, llm: Any) -> bool:
         """Whether ``llm`` is the model of the conversation itself."""
         return llm is self._host.llm
+
+    async def may_ask_again(self, exc: Exception) -> bool:
+        """Whether another try after ``exc`` still finds the cache; waits until it is due."""
+        left = seconds_left(self._host)
+        if self._pause is None or not self._pays or left is None or not _passes(exc):
+            return False
+        pause = retry_after(exc) or AGAIN_S
+        if left - pause < LATEST_S:
+            return False
+        await self._pause(pause)
+        return not self._too_late()
 
     async def answer(self, llm: Any, most: int) -> AsyncIterator[str]:
         """Stream the answer of ``llm``, a sibling; raises LLMError when it is no
@@ -129,8 +161,7 @@ class FromCache:
                     raise _NoSummary("its answer is too long for a summary")
             self._check(llm, said)
         except Exception as exc:
-            passing = classify_openai_error(exc) in _PASSING
-            if isinstance(exc, _NoSummary) or not passing:
+            if not _passes(exc):
                 self._unfit.add(selector_of(llm))
             raise
         if self._missed(getattr(llm, "last_usage", None) or {}):
@@ -191,8 +222,10 @@ async def cheaper_from_cache(
 
 
 __all__ = [
+    "AGAIN_S",
     "FromCache",
     "LATEST_S",
+    "cache_lasts",
     "cached_now",
     "cheaper_from_cache",
     "seconds_left",
