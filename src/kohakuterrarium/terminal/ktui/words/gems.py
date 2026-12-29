@@ -450,8 +450,8 @@ WORDS = {
         "Noch nichts.",
     ),
     "It is awake for the first time and looks around.": (
-        "它第一次醒來，正在到處看看。",
-        "它第一次醒来，正在到处看看。",
+        "它第一次醒來，正在看一圈。",
+        "它第一次醒来，正在看一圈。",
         "はじめて起きて、見回っています。",
         "처음 일어나 둘러보고 있습니다.",
         "Es ist zum ersten Mal wach und sieht sich um.",
