@@ -69,6 +69,20 @@ class Results:
                 return True
         return False
 
+    def as_deeds(self, since: float) -> list[dict[str, Any]]:
+        """What the user was told and asked from then on, as the diary notes it."""
+        return [
+            {
+                "do": "asked" if one.get("question") else "told",
+                "result": one["id"],
+                "text": one["text"],
+                "at": one["at"],
+                **({"files": one["files"]} if one["files"] else {}),
+            }
+            for one in self._results
+            if one["at"] >= since
+        ]
+
     def opened(self, result_id: str, *, now: float) -> dict[str, Any]:
         """The user has seen this result."""
         for result in self._results:
