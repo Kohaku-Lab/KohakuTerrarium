@@ -12,9 +12,9 @@ from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.link.door import OpenSession, find_among_open
+from kohakuterrarium.api.link.invitation import for_the_agent
 from kohakuterrarium.api.link.keys import Link, LinkKeys
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.link.lines import invitation_text
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
@@ -26,11 +26,13 @@ _NOT_RUNNING = {"code": "not_running", "message": "This session is not running."
 class InvitationPayload(BaseModel):
     """What the invited agent is in the session, and where it reaches this server.
 
-    Without ``at`` it is the address the request came to.
+    Without ``at`` it is the address the request came to. ``chosen`` says that the user
+    named ``at`` for this agent, so that no other address is offered.
     """
 
     privileged: bool = False
     at: str = ""
+    chosen: bool = False
 
 
 def _links_of(
@@ -73,7 +75,7 @@ async def invite_guest(
     )
     return {
         "code": code,
-        "text": invitation_text(code, payload.at or str(request.base_url)),
+        **for_the_agent(request, code, payload.at, payload.chosen),
         "guest_id": link.guest_id,
         "privileged": link.privileged,
         "expires_at": link.expires_at,

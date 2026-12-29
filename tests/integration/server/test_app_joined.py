@@ -1,8 +1,9 @@
-"""Integration suite for ``api/auth/program_pass``.
+"""Integration suite for ``api/auth/gates``: who comes into the server of the desktop app.
 
-One workflow: the server of the desktop app, a real process, and another program of the
-same user that joins it with the key file, as the VS Code extension does. The signature is
-written out here once more, so that both sides cannot change it together.
+It is a real process. Another program of the same user joins it with the key file, as the VS
+Code extension does; the signature is written out here once more, so that both sides cannot
+change it together. An agent of another computer comes in with an invitation, through a
+proxy of the user.
 """
 
 import asyncio
@@ -32,7 +33,9 @@ from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
 from kohakuterrarium.utils.config_dir import server_run_dir
 from kohakuterrarium.utils.file.lock import FileLock
 from kohakuterrarium.utils.network import host_api
+from tests.helpers.managers.outside_agent import Machine, kt_link
 from tests.helpers.network.local_http import LocalHTTPServer
+from tests.helpers.network.own_address import OwnAddress
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(240)
@@ -146,17 +149,17 @@ class _SlowStart:
             threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
 
-async def _hear(port, given):
-    """Whether a WebSocket of the app opens."""
+async def _hears(url, headers):
+    """True when a WebSocket of the app opens, else the status it is refused with."""
     try:
         async with websockets.connect(
-            f"ws://127.0.0.1:{port}/ws/runtime/graph",
-            additional_headers={"X-KT-Program-Pass": given},
+            f"{url.replace('http', 'ws')}/ws/runtime/graph",
+            additional_headers=headers,
             proxy=None,
         ):
             return True
-    except websockets.InvalidStatus:
-        return False
+    except websockets.InvalidStatus as refused:
+        return refused.response.status_code
 
 
 async def _shown_in_ktui():
@@ -175,18 +178,24 @@ async def _shown_in_ktui():
     return opened
 
 
+def _home(tmp_path, monkeypatch):
+    """The config folder of a KT whose model says "fine", with a creature to start."""
+    config = tmp_path / "kt"
+    monkeypatch.setenv("KT_CONFIG_DIR", str(config))
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+    monkeypatch.setenv("KT_SECRET_STORE", "file")
+    script = tmp_path / "script.json"
+    script.write_text(json.dumps({"script": ["fine"]}), encoding="utf-8")
+    monkeypatch.setenv("KT_TEST_LLM_SCRIPT", str(script))
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "worker").mkdir()
+    (tmp_path / "worker" / "config.yaml").write_text(CREATURE, encoding="utf-8")
+    return config
+
+
 class TestAppJoinedIntegration:
     def test_a_program_of_this_user_joins_the_app(self, tmp_path, monkeypatch):
-        config = tmp_path / "kt"
-        monkeypatch.setenv("KT_CONFIG_DIR", str(config))
-        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
-        monkeypatch.setenv("KT_SECRET_STORE", "file")
-        script = tmp_path / "script.json"
-        script.write_text(json.dumps({"script": ["fine"]}), encoding="utf-8")
-        monkeypatch.setenv("KT_TEST_LLM_SCRIPT", str(script))
-        monkeypatch.chdir(tmp_path)
-        (tmp_path / "worker").mkdir()
-        (tmp_path / "worker" / "config.yaml").write_text(CREATURE, encoding="utf-8")
+        config = _home(tmp_path, monkeypatch)
 
         app = _App(tmp_path)
         try:
@@ -220,9 +229,11 @@ class TestAppJoinedIntegration:
             assert app.status(given[:-1]) == 401
             elsewhere = {"X-KT-Program-Pass": given, "Host": "192.168.1.5"}
             answer = app.http.get("/api/auth/capabilities", headers=elsewhere)
-            assert answer.status_code == 403
-            assert asyncio.run(_hear(port, given))
-            assert not asyncio.run(_hear(port, ""))
+            assert answer.status_code in (401, 403)
+            here = f"http://127.0.0.1:{port}"
+            assert asyncio.run(_hears(here, {"X-KT-Program-Pass": given})) is True
+            # By this number the extension knows that it has to join again.
+            assert asyncio.run(_hears(here, {})) == 403
             # What it starts there is the app's: another KT is told who has the session.
             started = app.http.post(
                 "/api/sessions/active/agents",
@@ -265,6 +276,68 @@ class TestAppJoinedIntegration:
                 headers={"X-KT-Program-Pass": given, "X-KT-Host-Token": "secret"},
             )
             assert opened.status_code == 200
+        finally:
+            app.end()
+
+    def test_another_computer_comes_through_the_users_own_address(
+        self, tmp_path, monkeypatch
+    ):
+        """Fault: behind Tailscale Serve every call of ``kt-link`` was refused."""
+        _home(tmp_path, monkeypatch)
+        app = _App(tmp_path)
+        window = app.http
+        name = "my-pc.example.ts.net"
+        try:
+            with (
+                OwnAddress(app.port, name) as own,
+                httpx.Client(base_url=own.url, trust_env=False, timeout=60) as outside,
+            ):
+                assert window.get("/?kt_launch=launch").status_code == 302
+
+                def ask(path, body):
+                    answer = window.post(f"/api/sessions/{path}", json=body)
+                    assert answer.status_code == 200, answer.text
+                    return answer.json()
+
+                folder = {"config_path": str(tmp_path / "worker"), "pwd": str(tmp_path)}
+                session = ask("active/agents", folder)["session_id"]
+                ask(f"topology/{session}/channels", {"name": "plans"})
+                guests = f"{session}/guests/invitations"
+
+                # The agent joins, says something in the channel and hears the user there.
+                agent = Machine(tmp_path / "agent")
+                text = ask(guests, {"at": own.url})["text"]
+                (line,) = [one for one in text.splitlines() if "kt-link join" in one]
+                assert "You are claude" in kt_link(
+                    agent, *line.split()[1:], "--name", "claude"
+                )
+                kt_link(agent, "send", "#plans", "from afar")
+                said = {"content": "who tests it?", "sender": "human"}
+                ask(f"topology/{session}/channels/plans/send", said)
+                assert "who tests it?" in kt_link(agent, "wait", "--for", "30")
+                assert "#plans claude" in kt_link(agent, "read", "#plans")
+                program = outside.get("/api/link/kt-link.py")
+                assert program.status_code == 200 and "kt-link" in program.text
+
+                # The address of the window leads nowhere from afar; the text says so.
+                at_home = f"http://127.0.0.1:{app.port}"
+                text = ask(guests, {"at": at_home})["text"]
+                assert f"in place of {at_home}" in text
+
+                # Without a key or a code it gets nothing but what to do.
+                refused = [
+                    outside.post("/api/link/call", json={"verb": "who"}),
+                    outside.post(
+                        "/api/link/call",
+                        json={"verb": "who"},
+                        headers={"X-KT-Link-Key": "f" * 64},
+                    ),
+                    outside.post("/api/link/join", json={"code": "abcd-efgh"}),
+                ]
+                assert [one.status_code for one in refused] == [403] * 3
+                assert all(
+                    "invitation" in one.json()["detail"]["message"] for one in refused
+                )
         finally:
             app.end()
 

@@ -16,12 +16,9 @@ from kohakuterrarium.api.auth.db import (
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.gates.launch_token import (
-    LaunchGate,
-    LaunchTokenMiddleware,
-)
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.link.keys import LinkKeys
+from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.terrarium import (
     LocalTerrariumService,
@@ -31,6 +28,10 @@ from kohakuterrarium.terrarium import (
 from kohakuterrarium.utils.limits import current_limits
 
 from tests.helpers.network.one_loop_client import one_loop_client
+
+LOCAL = "http://127.0.0.1:8001"
+LAN = "http://192.168.1.5:8001"
+OPEN = "https://kt.example.com"
 
 
 def _config(name, folder):
@@ -90,6 +91,42 @@ def call(client, key, verb, **body):
 
 
 class TestInvitation:
+    @pytest.mark.parametrize(
+        "at, open_at, named",
+        [
+            (LOCAL, None, "ask me for the address"),
+            (
+                LOCAL,
+                "http://192.168.1.5:8010",
+                "write http://192.168.1.5:8010 in place",
+            ),
+            # One with encryption goes before one without.
+            (LAN, OPEN, f"write {OPEN} in place of {LAN}."),
+            (LAN, "http://192.168.1.5:8010", None),
+            ("https://my-pc.example.ts.net", OPEN, None),
+        ],
+    )
+    def test_the_text_says_what_an_agent_on_another_computer_does(
+        self, server, monkeypatch, at, open_at, named
+    ):
+        client, _engine, _run, session = server
+        monkeypatch.setattr(RemoteAccess, "open_at", open_at)
+        manager = client.post("/api/symbionts/invitations", json={"at": at}).json()
+        for made in (invite(client, session("ada"), at=at), manager):
+            text = made["text"]
+            assert f"--at {at}\n" in text
+            assert ("another computer than KT" in text) == (named is not None)
+            assert named is None or named in text
+            assert made["there"] == (open_at if named else None)
+
+    def test_an_address_the_user_named_for_the_agent_stands_alone(
+        self, server, monkeypatch
+    ):
+        client, _engine, _run, session = server
+        monkeypatch.setattr(RemoteAccess, "open_at", OPEN)
+        made = invite(client, session("ada"), at=LAN, chosen=True)
+        assert OPEN not in made["text"] and made["there"] is None
+
     def test_the_session_lists_codes_then_guests(self, server):
         client, _engine, _run, session = server
         sid = session("ada")
@@ -369,24 +406,22 @@ class TestGates:
         assert client.get("/api/sessions/active").status_code == 401
         assert join(client, made["code"]).status_code == 200
 
-    async def test_the_desktop_window_token_does_not_stop_a_guest(self):
-        passed = []
-
-        async def app(scope, receive, send):
-            passed.append(scope["path"])
-
-        async def send(message):
-            pass
-
-        gate = LaunchTokenMiddleware(app, LaunchGate("token"))
-        for path in ("/api/link/join", "/api/link/call", "/api/link/x", "/api/setup"):
-            scope = {
-                "type": "http",
-                "method": "POST",
-                "path": path,
-                "headers": [(b"host", b"127.0.0.1:8001")],
-            }
-            await gate(scope, None, send)
-        foreign = [(b"host", b"127.0.0.1:8001"), (b"origin", b"https://evil.example")]
-        await gate({**scope, "path": "/api/link/join", "headers": foreign}, None, send)
-        assert passed == ["/api/link/join", "/api/link/call"]
+    @pytest.mark.parametrize(
+        "headers",
+        [
+            {"Host": "kt.example.com"},
+            {"Host": "my-pc.example.ts.net", "X-Forwarded-For": "100.101.102.103"},
+            {"Host": "127.0.0.1:8001", "CF-Connecting-IP": "203.0.113.7"},
+            {"Origin": "https://agents.example.com"},
+        ],
+    )
+    def test_no_address_stops_a_guest(self, server, headers):
+        client, _engine, _run, session = server
+        made = invite(client, session("ada"))
+        client.headers.update(headers)
+        assert client.get("/api/link/kt-link.py").status_code == 200
+        joined = join(client, made["code"])
+        assert joined.status_code == 200, joined.text
+        assert call(client, joined.json()["key"], "who").status_code == 200
+        wrong = call(client, "f" * 64, "who")
+        assert wrong.status_code == 403 and "invitation" in wrong.text

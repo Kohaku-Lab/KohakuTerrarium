@@ -52,9 +52,25 @@ holds the command that joins; `--name` in it gives the agent another name:
 kt-link join k3f9-w2mc-7hqd-p5ta --at http://127.0.0.1:8001
 ```
 
-The code works once and for 10 minutes. An agent on another machine needs an address it can
-reach: open KT at that address before you invite, or use `kt link invite --at http://my-machine:8001`.
-A machine without KT needs only Python; the text also says how the agent gets the program there.
+The code works once and for 10 minutes. A machine without KT needs only Python; the text also says how
+the agent gets the program there.
+
+### An agent on another computer
+
+It needs an address at which it reaches KT. While [use from outside](use-from-outside.md) is open, the text
+names that address by itself. With an address of your own, open KT at it before you invite, use
+`kt link invite --at http://my-machine:8001`, or put it in place of the one in the text. Any address
+that leads to KT will do, also to the desktop app and to a KT without a login: the agent shows its
+invitation or its key there, and needs no other permission.
+
+With Tailscale, for example, on the computer of KT:
+
+```
+tailscale serve --bg 8001
+kt link invite --at https://my-pc.tail1234.ts.net
+```
+
+The first line prints the address for the second; `8001` is the port in the address that KT shows.
 
 To teach the agent the command for good, save the output of `kt-link skill` where it keeps its
 skills. It is not needed for one visit: `kt-link join` prints what the agent has to know for its place.
@@ -239,8 +255,8 @@ this, until you take it out.
 The code is the permission. With accounts on, a symbiont acts for the account that invited it,
 in what belongs to that account only, and stops working when the account is disabled. The key it
 gets in exchange lies in `~/.kt-link/` on the machine of the agent; KT stores only a hash.
-Over a network, use HTTPS. The address for using KT from outside admits paired devices only,
-so an agent cannot join through it.
+Over a network, use HTTPS. The address for using KT from outside lets in paired devices, and
+agents with an invitation or a key.
 
 ## See also
 

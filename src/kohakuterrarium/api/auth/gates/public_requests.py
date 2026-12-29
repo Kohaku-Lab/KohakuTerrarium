@@ -20,9 +20,10 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kohakuterrarium.api.auth.config_write import write_auth_section
 from kohakuterrarium.api.auth.gates.entrance_mark import device_of
+from kohakuterrarium.api.auth.gates.link_paths import LINK_PATHS
 from kohakuterrarium.utils.config_dir import for_strangers
 
-_UNGATED_PATHS = frozenset({"/healthz", "/readyz"})
+_UNGATED_PATHS = frozenset({"/healthz", "/readyz", *LINK_PATHS})
 # Headers that only a public tunnel or content network adds.
 _TUNNEL_HEADERS = (
     "cf-connecting-ip",
@@ -116,11 +117,18 @@ def _public_name(scope: Scope) -> str:
     return next((host_name(p) for p in parts if is_public_name(p)), "")[:_MAX_NAME]
 
 
-def refusal(scope: Scope, error: str, message: str) -> Response:
-    """A 403 with its reason: plain text for a person, JSON for a program."""
+def refusal(
+    scope: Scope,
+    error: str,
+    message: str,
+    status: int = 403,
+    headers: dict[str, str] | None = None,
+) -> Response:
+    """A refusal with its reason: plain text for a person, JSON for a program."""
     if "text/html" in Headers(scope=scope).get("accept", ""):
-        return PlainTextResponse(message, 403)
-    return JSONResponse({"detail": {"error": error, "message": message}}, 403)
+        return PlainTextResponse(message, status, headers)
+    said = {"detail": {"error": error, "message": message}}
+    return JSONResponse(said, status, headers)
 
 
 class PublicRequests:

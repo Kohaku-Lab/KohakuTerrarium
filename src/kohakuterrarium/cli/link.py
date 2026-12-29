@@ -84,13 +84,13 @@ def _session(url: str, wanted: str) -> str:
 
 
 def _invite(url: str, args: argparse.Namespace) -> None:
-    at = args.at or url
+    at = {"at": args.at or url, "chosen": bool(args.at)}
     if args.kt:
-        made = _request(url, "POST", "symbionts/invitations", json={"at": at})
+        made = _request(url, "POST", "symbionts/invitations", json=at)
         _give(made, say("manages the whole KT"), args)
         return
     path = f"sessions/{_session(url, args.session)}/guests/invitations"
-    body = {"privileged": args.privileged, "at": at}
+    body = {"privileged": args.privileged, **at}
     made = _request(url, "POST", path, json=body)
     _give(made, say("privileged") if made["privileged"] else say("normal"), args)
 
@@ -100,7 +100,7 @@ def _give(made: dict[str, Any], kind: str, args: argparse.Namespace) -> None:
     print(say(paste))
     print(say("({kind}, works once, within 10 minutes):", kind=kind) + "\n")
     print(textwrap.indent(made["text"], "  "))
-    if not args.at:
+    if not args.at and not made.get("there"):
         print(say("For an agent on another machine: --at http://ADDRESS:PORT"))
 
 

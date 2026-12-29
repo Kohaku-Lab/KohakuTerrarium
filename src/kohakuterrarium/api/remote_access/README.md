@@ -45,8 +45,10 @@ machine --> address --> entrance (own port) --> machines' door --> pairing, or i
   computer, so everybody looks local. KT sees a paired device as *not* local.
 - A paired device reaches every route. Allowing a new device is the one thing its route keeps
   for the computer.
-- Without a paired device every answer is 401 and the app is not called. Only the one at
-  `/healthz`, which says nothing but that, can be read by a page of another address.
+- Without a paired device every answer is 401 and the app is not called, but for the three paths
+  of `kt-link` (`auth/gates/link_paths.py`), where KT looks at the invitation or key of an agent
+  itself. Only the answer at `/healthz`, which says nothing but that, can be read by a page of
+  another address.
 - When an address closes, the open pages hear it before the tunnel ends: 1001 when it opens
   again by itself, 4410 when somebody has to open it. From then on the gate answers 503.
 - KT never asks its own address whether it works: a proxy, a name service or a router can keep
@@ -67,8 +69,8 @@ machine --> address --> entrance (own port) --> machines' door --> pairing, or i
   An existing DNS entry at Cloudflare is never replaced.
 - The mark of a paired device is a key of the ASGI scope that only the gate sets. No header,
   cookie or query of a request to KT's own port is read as one.
-- A page of another website gets nothing of a KT without a login but the two pairing steps and
-  `/healthz`. Its code is shown at the KT first; without one, no request of a website leads to
+- A page of another website gets nothing of a KT without a login but the two pairing steps,
+  `/healthz` and what `kt-link` calls. Its code is shown at the KT first; without one, no request of a website leads to
   a question. The check stands just inside CORS, so the page can read why it was refused, and
   CORS itself allows no credentials.
 - A page's key counts only from the origin it was given to, and only as `X-KT-Page-Key`; its

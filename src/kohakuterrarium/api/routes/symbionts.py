@@ -16,13 +16,13 @@ from kohakuterrarium.api.auth.dependencies import (
     get_optional_user,
     refuse_anonymous,
 )
+from kohakuterrarium.api.link.invitation import for_the_agent
 from kohakuterrarium.api.link.keys import Link, LinkKeys
 from kohakuterrarium.api.managers.answers import AnswerBody
 from kohakuterrarium.api.managers.keeper import AccountManagers
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.symbionts.keeper import symbionts_of
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.link.lines import invitation_text
 from kohakuterrarium.studio.attach.workspace.source import file_here
 
 router = Router()
@@ -33,9 +33,13 @@ class SayBody(BaseModel):
 
 
 class InvitationBody(BaseModel):
-    """Where the agent reaches this server; by default where the request came to."""
+    """Where the agent reaches this server; by default where the request came to.
+
+    ``chosen`` says that the user named ``at`` for this agent.
+    """
 
     at: str = ""
+    chosen: bool = False
 
 
 class ReadBody(BaseModel):
@@ -85,12 +89,13 @@ async def invite_symbiont(
     user: User | None = Depends(get_optional_user),
 ) -> dict[str, Any]:
     """Create a one-time code, shown only in this answer; ``text`` is for the agent."""
+    body = body or InvitationBody()
     code, link = await asyncio.to_thread(
         lambda: LinkKeys().invite(privileged=True, user_id=user.id if user else None)
     )
     return {
         "code": code,
-        "text": invitation_text(code, (body and body.at) or str(request.base_url)),
+        **for_the_agent(request, code, body.at, body.chosen),
         "guest_id": link.guest_id,
         "expires_at": link.expires_at,
         "whole_kt": True,

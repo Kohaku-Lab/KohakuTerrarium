@@ -10,6 +10,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field, ValidationError
 
 from kohakuterrarium.api.link.door import GuestRefusedError, call, join
+from kohakuterrarium.api.remote_access.pairing.body import read_at_most
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.link.one_file import one_file
@@ -19,9 +20,11 @@ router = Router()
 _Payload = TypeVar("_Payload", bound=BaseModel)
 
 
-# Nobody has shown a code or key before these bytes are read.
+# Nobody has shown a code before these bytes are read.
 _MAX_JOIN = 16 * 1024
 _MAX_CALL = 16 * 1024 * 1024
+# The files of a call may take long on a slow line, but something has to come.
+_CALL_SILENCE = 30
 
 
 class JoinPayload(BaseModel):
@@ -38,16 +41,25 @@ class CallPayload(BaseModel):
     body: dict[str, Any] = Field(default_factory=dict)
 
 
-async def _read(request: Request, model: type[_Payload], limit: int) -> _Payload:
-    """The body as ``model``; a longer one than ``limit`` is not read to its end."""
-    parts, size = [], 0
-    async for part in request.stream():
+async def _body_of_call(request: Request) -> bytes:
+    """The body; one that is too long or stops coming is not read to its end."""
+    parts, size, stream = [], 0, request.stream()
+    while True:
+        try:
+            part = await asyncio.wait_for(anext(stream, None), _CALL_SILENCE)
+        except asyncio.TimeoutError as exc:
+            raise HTTPException(408, "The rest of this request did not come.") from exc
+        if part is None:
+            return b"".join(parts)
         size += len(part)
-        if size > limit:
+        if size > _MAX_CALL:
             raise HTTPException(413, "This request is too large.")
         parts.append(part)
+
+
+def _parsed(body: bytes, model: type[_Payload]) -> _Payload:
     try:
-        return model.model_validate_json(b"".join(parts))
+        return model.model_validate_json(body)
     except ValidationError as exc:
         raise HTTPException(422, "This request cannot be read.") from exc
 
@@ -83,7 +95,10 @@ def _refused(error: GuestRefusedError) -> HTTPException:
 
 @router.post("/join")
 async def join_session(request: Request) -> dict[str, Any]:
-    payload = await _read(request, JoinPayload, _MAX_JOIN)
+    body = await read_at_most(request, _MAX_JOIN)
+    if body is None:
+        raise HTTPException(413, "This request is too large, or comes too slowly.")
+    payload = _parsed(body, JoinPayload)
     try:
         return await join(request, payload.code, payload.name)
     except GuestRefusedError as exc:
@@ -97,7 +112,7 @@ async def guest_call(
     waits, name = asyncio.Event(), uuid4().hex
 
     async def read() -> tuple[str, dict[str, Any]]:
-        payload = await _read(request, CallPayload, _MAX_CALL)
+        payload = _parsed(await _body_of_call(request), CallPayload)
         if payload.verb != "wait":
             return payload.verb, payload.body
         waits.set()
