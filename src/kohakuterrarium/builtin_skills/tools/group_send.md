@@ -18,7 +18,8 @@ Delivers a one-shot message to a single creature.
 
 ## Behavior
 
-- No other creature sees it. It starts a turn of one that is idle.
+- No other creature sees it. It starts a turn of one that is idle; what comes while it
+  works is read together.
 - `held_for` or `team_comes_back` in the result: the receiver is away, and gets it when it
   is back. Do not send it again.
 - Also reaches the names that `group_status` lists outside the group.

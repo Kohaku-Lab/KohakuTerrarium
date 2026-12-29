@@ -25,8 +25,8 @@ Publishes onto a named group channel.
 - Those you name with `@name`, whom you answer with `reply_to`, or the only listener
   there is, read it at once; `@all` is everyone. The others read it later, with what
   else is said.
-- Use `decision` when a question of the group is settled: one message that is clear by
-  itself. The user finds it on the list of decisions.
+- A discussion ends when one of you says what was decided, with `decision`: one message
+  that is clear by itself. The user finds it on the list of decisions.
 - `held_for` in the result: it waits for a machine that is away. Do not send it again.
 
 ## Reference

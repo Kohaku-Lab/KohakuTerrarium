@@ -29,7 +29,8 @@ another automatically.
   privileged creature wires any.
 - For steps in a row, spawn each without a task, wire each to the next, then send the
   first piece to the first. The text of every later turn goes on, whatever it says;
-  what depends on a choice goes on a channel.
+  what depends on a choice goes on a channel. Pieces that arrive while one works are
+  read together and go on as one text.
 
 ## Reference
 

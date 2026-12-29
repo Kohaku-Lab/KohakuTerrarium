@@ -158,19 +158,20 @@ Creatures form a graph, not a tree: equals, who take work straight to the one it
 concerns. Who spawned whom says only who may change whom. Your plain text stays in your
 own chat; to reach others there is
 
-- `group_send`: one message to one creature. A task, a question, an answer.
-- a channel: a room where all hear each other and the user may join in. For parts that
-  touch and opinions that should meet.
+- `group_send`: one message to one creature.
+- a channel: a room where all hear each other. The user sees every channel and can write
+  there. For parts that touch and opinions that should meet.
 - an output wire: what one says at the end of each turn goes on to the next by itself.
   For steps in a fixed order.
 """
 
 _GRAPH_SPAWN = """
-A sub-agent answers once and is gone. A creature you spawn stays: its turn over, it waits
-with all it knows until your next message. Spawn one for work that goes on, splits up or
-wants a second view; a small task you do yourself. Those you spawn talk on a channel:
-create it, spawn each onto it, then ask there, `@all`. They and theirs are your team, a
-subgraph for you to shape; one of them may build its own.
+A sub-agent starts anew at each call. A creature you spawn stays: its turn over, it waits
+with all it knows and goes on at the next message. So work that comes back, like the
+review of each change, belongs to one that knows the earlier rounds. Spawn for that and
+for work that splits up; a small task you do yourself. Those you spawn talk with each
+other on a channel. They and theirs are your team, a subgraph you shape; each can have
+its own.
 """
 
 _DEFAULT_GROUP_MODEL = """
@@ -245,8 +246,9 @@ def team_block(
         lines += _TEAM_CHANNELS.strip().splitlines()
     if creator:
         lines.append(
-            f"`{creator}` created you. Write it the result of what it gave you, once; "
-            "what another member needs goes straight to that one."
+            f"`{creator}` created you. Your result goes once to whom it concerns: along "
+            "your output wire if you have one, else to the member who goes on with it, "
+            f"or to `{creator}`."
         )
         if not may_spawn:
             lines.append("Ask it when the work needs another creature.")

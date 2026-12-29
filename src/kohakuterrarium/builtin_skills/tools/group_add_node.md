@@ -25,9 +25,9 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 
 ## Behavior
 
-- It works while you go on or end your turn. It writes you the result of `task`, which
-  starts your next turn; you also hear when it fails, ends silently or is cut by a
-  restart. Say in `task` who else its work concerns.
+- It works while you go on or end your turn. How `task` ended you hear once, in a turn of
+  your own, whoever gets the result; also when it fails or is cut by a restart. Say in
+  `task` who gets the result, if not you.
 - It takes your plugin policies, such as approval, and is never privileged.
 - When a team or the group is full, remove a member nobody needs, or ask your creator
   or the user for more.
