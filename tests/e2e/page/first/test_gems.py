@@ -171,7 +171,7 @@ def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
 
 def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
     """One press and they write. Its wake and its question stand in the same stream, the other
-    creatures of its session do not, and "Only what it did" leaves out the talk."""
+    creatures of its session do not, and the diary leaves out the talk."""
     train = {"title": "Which train?", "options": [{"name": "7:20"}, {"name": "8:50"}]}
     for name in ("ruby", "mina"):
         (tmp_path / name).mkdir()
@@ -234,15 +234,16 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
         assert "7:20" in answered.inner_text()
         wait_until_sync(lambda: not server.get(ruby)["questions"], what="the answer")
 
-        part("gem-only").click()
+        part("gem-menu").click()
+        part("gem-diary-only").click()
         part("gem-diary").get_by_text("I looked at the trains.").wait_for()
         assert not said.is_visible()
-        part("gem-only").click()
+        part("gem-back-to-chat").click()
         said.wait_for()
 
         # A link to its session leads to the same page, which offers the whole session.
         page.goto(f"{server.url}/?open=session/{session}")
-        part("gem-more").click()
+        part("gem-menu").click()
         part("gem-whole").click()
         part("gem-page").wait_for(state="hidden")
         page.get_by_text("Mina").first.wait_for()

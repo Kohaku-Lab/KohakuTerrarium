@@ -68,8 +68,8 @@
   <div v-else-if="message.role === 'user'" class="ml-auto group relative" :class="[editing ? 'w-[min(760px,92%)] max-w-[92%]' : 'kt-conversation-row max-w-[80%]', { 'has-actions': hasActions, 'room-row--flash': flashing }]" @pointerenter="showActions" @focusin="showActions">
     <MessageDecorators position="header" :message="messageInfo" />
     <div class="kt-conversation-user-bubble" :class="{ 'opacity-70': message.queued, 'user-message-editing': editing, 'is-sticker': sticker }" @click="onBubbleTap">
-      <div v-if="!sticker || message.queued" class="kt-text-caption text-warm-500 mb-1 flex items-center gap-1.5">
-        <span v-if="!sticker">{{ askerOf(message, t) }}</span>
+      <div v-if="named || message.queued" class="kt-text-caption text-warm-500 mb-1 flex items-center gap-1.5">
+        <span v-if="named">{{ askerOf(message, t) }}</span>
         <span v-if="message.queued" class="px-1.5 py-0.5 rounded kt-text-micro font-medium bg-amber/15 text-amber-shadow dark:text-amber-light leading-none">{{ t("chat.row.queued") }}</span>
       </div>
       <AnsweredQuote v-if="quote && !editing" class="mb-1.5" :quote="quote" :tab="messageTab || ''" :jumps="!!goToAnswered" @jump="goToAnswered" />
@@ -169,7 +169,7 @@
        parts, text, and images break the run — the batch identity is
        keyed on the first tool's id so streaming new tools into an
        in-progress batch doesn't reshuffle ``expandedTools`` state. -->
-  <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="kt-conversation-row kt-answer-width max-w-[90%] group relative" :class="{ 'has-actions': hasActions, 'room-row--flash': flashing }" @pointerenter="showActions" @focusin="showActions">
+  <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="kt-conversation-row kt-answer-width max-w-[90%] group relative" :class="{ 'has-actions': hasActions, 'room-row--flash': flashing }" @pointerenter="showActions" @focusin="showActions" v-on="talk ? { click: onBubbleTap } : {}">
     <div v-if="message.role === 'error'" class="kt-conversation-banner overflow-hidden" :class="message.stopped ? 'is-stopped' : 'is-error'">
       <NoModelRow v-if="noModel !== null" :reason="noModel" :machine="chat.machineOfTab?.(messageTab) || ''" />
       <RefusedRow v-else-if="refused" :message="message" />
@@ -199,8 +199,9 @@
       <p v-for="line in outputWaits" :key="line" class="m-0 pt-1 kt-text-caption text-warm-500" data-test="output-waits">{{ line }}</p>
       <MessageDecorators position="footer" :message="messageInfo" />
     </template>
+    <button v-if="talk && hasActions" type="button" class="chat-msg-ask sr-only" :aria-label="t('said.message')" :aria-expanded="actionsAsked" @click="actionsAsked = !actionsAsked" />
     <!-- Hover actions -->
-    <div v-if="hasActions && actionsShown" class="absolute -bottom-5 left-2 flex gap-1 items-center hover-only-action chat-msg-actions chat-msg-actions--left">
+    <div v-if="hasActions && actionsShown" class="absolute -bottom-5 left-2 flex gap-1 items-center hover-only-action chat-msg-actions chat-msg-actions--left" :class="{ 'is-quiet': talk && !actionsAsked && !hasAssistantBranches }">
       <!-- Branch navigator on the assistant bubble: shown only when
            the current user-content group has more than one regen
            alternative. Edit-only branching does NOT light this up —
@@ -295,6 +296,8 @@ import CommandResultMessage from "@/features/chat/message/CommandResultMessage.v
 import { systemText } from "@/features/chat/message/folderMoved"
 import ConversationMessage from "./ConversationMessage.js"
 import InboundMessages from "./InboundMessages.vue"
+import { useTalk } from "@/features/chat/message/talk"
+import CallMedia from "@/features/chat/tools/CallMedia.vue"
 import ToolCallBatch from "@/features/chat/tools/ToolCallBatch.vue"
 import { isBatchOpen } from "@/features/chat/tools/chatToolGrouping"
 import { useJoinedCalls } from "@/features/chat/tools/joinedCalls"
@@ -384,7 +387,7 @@ const props = defineProps({
 const stickers = useStickers()
 const sticker = computed(() => !editing.value && isSticker(stickers, own.value))
 
-const { rows: callRows, opened: expandedTools } = useJoinedCalls(() => props.message)
+const { partsOf, rows: callRows, opened: expandedTools } = useJoinedCalls(() => props.message)
 const inbound = computed(() => (props.message.role === "inbound_group" ? props.message.messages : [props.message]).map(inboundOf).filter(Boolean))
 const triggerText = computed(() => around(t, "chat.row.triggeredBy"))
 
@@ -432,9 +435,19 @@ function renderSharedTool(tool) {
   })
 }
 
+const callsOf = (part) => (part.type === "tool" ? [part] : part.type === "tool-batch" ? part.tools : [])
+const steps = computed(() => (folded.value ? partsOf(props.message.parts || []).filter((part) => part?.type === "tool") : []))
+
+/** Calls of an answer that reads like talking: one line of words at the first of them, which opens to all. */
+function renderFolded(part, calls) {
+  if (part.type === "reasoning") return expandedTools.steps ? null : h("span", { hidden: true })
+  const line = calls.includes(steps.value[0]) ? h(talk.Steps, { calls: steps.value, open: !!expandedTools.steps, onToggle: () => toggleTool("steps") }) : null
+  return h("div", { class: "flex flex-col gap-1.5" }, [line, expandedTools.steps ? renderPart(part) : h(CallMedia, { tools: calls })])
+}
+
 function renderSharedAssistantPart(part) {
-  const calls = part.type === "tool" ? [part] : part.type === "tool-batch" ? part.tools : []
-  const content = renderPart(part)
+  const calls = callsOf(part)
+  const content = folded.value && (calls.length || part.type === "reasoning") ? renderFolded(part, calls) : renderPart(part)
   const cards = calls.length ? screensHere.value.filter((card) => calls.some((call) => call.id === card.id)) : []
   if (!cards.length) return content
   return h("div", { class: "contents" }, [...cards.map((card) => h(ScreenCard, { key: `screen_${card.id}`, place: card.place, kept: card.kept })), content])
@@ -487,6 +500,10 @@ const hasCanvas = hostActions?.canvas !== false && Boolean(useCodePin())
 const messageTab = computed(() => props.tabId || chat.activeTab)
 provide("messageTab", messageTab)
 const screenLink = useScreenLink()
+const talk = useTalk()
+/** Whether the calls of this answer are one line of words. */
+const folded = computed(() => !!talk?.folds(props.message))
+const named = computed(() => !sticker.value && (!talk || !!props.message.writtenBy))
 const screensHere = computed(() =>
   screenLink && props.message.parts
     ? callRows.value.flatMap((row) =>

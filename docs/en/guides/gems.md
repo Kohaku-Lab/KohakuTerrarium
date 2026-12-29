@@ -50,11 +50,11 @@ Android lets the app run. One that wakes every day belongs on a computer; the ap
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Set up a Gems | The **Gems** row of the sidebar → **Set up** | `/gems` → **Set up a Gems** | `kt gems new [name] --for "<what>"` |
-| See what it did, and its list | Its row: the conversation, **Only what it did**; the list stands beside it, on a phone behind its button at the top | `/gems` → the Gems → **Diary**, **Its list** | `kt gems diary <name>`, `kt gems work <name>` |
+| See what it did, and its list | Its row → its picture at the top → **Diary**; the list stands beside the conversation, on a phone behind its button at the top | `/gems` → the Gems → **Diary**, **Its list** | `kt gems diary <name>`, `kt gems work <name>` |
 | Talk to it | Its row, then write | `/gems` → the Gems → **Talk** | `kt gems open <name>` |
-| See what it used in the last days | Its row → the menu at the top right: with the sessions it started | `/usage`, for all sessions | `kt usage` for all sessions |
+| See what it used in the last days | Its row → its picture at the top: with the sessions it started | `/usage`, for all sessions | `kt usage` for all sessions |
 | See about what it uses in a month | Its row → **Settings**, below the rhythms | `/gems` → the Gems → **Settings** → **Rhythm** | `kt gems show <name>` |
-| Wake it, or let it rest for today | Its row → **Wake now**, **Rest today** | `/gems` → the Gems → **Wake now**, **Rest today** | `kt gems wake <name>`, `kt gems rest <name>` |
+| Wake it, or let it rest for today | Its row → its picture at the top → **Wake now**, **Rest today** | `/gems` → the Gems → **Wake now**, **Rest today** | `kt gems wake <name>`, `kt gems rest <name>` |
 | Change picture, model, rhythm, times or quiet hours | Its row → **Settings** | `/gems` → the Gems → **Settings** | `kt gems set <name> <key>=<value>` |
 | Reach it from a chat app | Its row → **Settings** → **Chat apps** | `/gems` → the Gems → **Chat apps** | `kt gems connect <name>`, `kt gems chat <name>` |
 | Remove it | Its row → **Settings** → **Remove …** | `/gems` → the Gems → **Let it go** | `kt gems remove <name>` |
@@ -74,12 +74,15 @@ A press on its row opens the conversation with it, and you can write at once. It
 messages, each with its time and why it woke, and with what it has to tell you. Wakes that found nothing are one
 line of their day. What came while you were away stands below a line **New messages**. Its questions are answered
 where they stand, and the browser or screen it works on is shown there live: press it to see it large, take over
-and give it back.
+and give it back. What it did for an answer is one line above it, which opens to each step.
 
-- **Only what it did** leaves out the conversation and shows its diary alone.
-- Work that it gave to other sessions or creatures is one line at the end, which leads there.
-- The menu at the top right has **Open as an ordinary session**: the same conversation with its creatures,
-  channels, files and side views.
+The menu of its picture at the top has:
+
+- **Diary**: its diary alone, without the conversation. **Back to the conversation** stands at its end.
+- **Wake now** and **Rest today**, and what it used in the last days.
+- **Open as an ordinary session**: the same conversation with its creatures, channels, files and side views.
+
+Work that it gave to other sessions or creatures is one line at the end of the conversation, which leads there.
 
 It wakes at once after its setup, and you see it work. Its first diary entry
 says what it found and what comes next. What you write into its list, it begins within a

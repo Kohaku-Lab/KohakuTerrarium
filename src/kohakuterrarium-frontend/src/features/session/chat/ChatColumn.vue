@@ -90,6 +90,7 @@ import { useMoreAllowed } from "@/features/chat/column/useMoreAllowed"
 import { useTranscriptForm } from "@/features/chat/column/transcriptForm"
 import { AFTER_LIMIT } from "@/features/chat/message/refused/messageError"
 import { useSpeaker } from "@/features/chat/message/speaker"
+import { useTalk } from "@/features/chat/message/talk"
 import { AFTER_REFUSAL } from "@/features/chat/message/refused/refusal"
 import ChatTranscript from "@/features/chat/column/ChatTranscript.vue"
 import ConversationError from "@/features/chat/column/ConversationError.vue"
@@ -210,7 +211,8 @@ const conversation = useConversation({ chat, tabKey, instanceId, positions: colu
 const { viewport, empty } = conversation
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
 const speaker = useSpeaker()
-const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: composerFiles(chat, () => tabKey.value), filesOf: (tab) => composerFiles(chat, () => tab), movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), writeTo: () => speaker?.value.writeTo || (onPhone.value && creature.value && ctx.instance.value.creatures.length > 1 ? it("guests.placeholder", { name: creature.value.name }) : ""), toldAs: () => speaker?.value.toldAs ?? "session.say", onSent: () => viewport.followAfterSend() })
+const talk = useTalk()
+const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: composerFiles(chat, () => tabKey.value), filesOf: (tab) => composerFiles(chat, () => tab), movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), writeTo: () => talk?.writeTo() || speaker?.value.writeTo || (onPhone.value && creature.value && ctx.instance.value.creatures.length > 1 ? it("guests.placeholder", { name: creature.value.name }) : ""), toldAs: () => speaker?.value.toldAs ?? "session.say", onSent: () => viewport.followAfterSend() })
 room.useViewport(viewport)
 if (!props.second && !props.tab) useFirstMessage({ chat, tabKey, composer })
 watch([viewport.processing, tabKey], ([works, tab], [worked, before]) => worked && !works && tab === before && did(speaker?.value.answeredAs || ""))
@@ -261,6 +263,7 @@ const processingLabel = computed(() => {
   if (silence.line.value) return silence.line.value
   const writing = toolArgsProgressLabel(toolArgs.value, it)
   if (writing) return writing
+  if (streaming.value && talk) return talk.doing(viewport.messages.value)
   if (streaming.value && n) return it("chat.processingStreamingBg", { n })
   if (streaming.value && quiet.value) return it("chat.processingStreamingFor", { n: quiet.value })
   if (streaming.value) return it("chat.processingStreaming")

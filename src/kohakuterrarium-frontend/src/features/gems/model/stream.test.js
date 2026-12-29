@@ -37,7 +37,7 @@ function shown(rows, entries, options) {
 }
 
 describe("wakes that found nothing", () => {
-  const LINE = "Looked around 2 times, nothing worth doing."
+  const LINE = "Woke 2 times, nothing to do."
 
   it("take one line for a day, where the last of them was", () => {
     const work = entry(23, 12)
@@ -51,10 +51,10 @@ describe("wakes that found nothing", () => {
     const work = entry(20, 9)
     const entries = [quiet(19, 9), work, quiet(20, 21), quiet(21, 9), quiet(22, 9), quiet(23, 9)]
     expect(shown([], entries)).toEqual([
-      ["Saturday", "Looked around, nothing worth doing."],
+      ["Saturday", "Woke, nothing to do."],
       ["Sunday", work.seq],
-      ["", "Looked around, nothing worth doing."],
-      ["Monday – today", "Looked around 3 times, nothing worth doing."],
+      ["", "Woke, nothing to do."],
+      ["Monday – today", "Woke 3 times, nothing to do."],
     ])
   })
 

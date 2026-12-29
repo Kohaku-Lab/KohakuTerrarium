@@ -51,6 +51,17 @@ async function open() {
   await flushPromises()
 }
 const part = (name) => wrapper.find(`[data-test="${name}"]`)
+const inMenu = (name) => document.querySelector(`.el-dropdown-menu [data-test=${name}]`)
+/** Open the menu of its picture; the row `name` of it. */
+async function menu(name) {
+  if (!inMenu(name)) await part("gem-menu").trigger("click")
+  await vi.waitFor(() => expect(inMenu(name)).toBeTruthy())
+  return inMenu(name)
+}
+async function choose(name) {
+  ;(await menu(name)).click()
+  await flushPromises()
+}
 
 beforeEach(() => {
   localStorage.clear()
@@ -74,13 +85,13 @@ it("says that it lives in another KT, and shows it once it came here", async () 
   expect(part("gem-notes").text()).toBe(
     "This Gems lives in another KT that runs on this computer. Look there.",
   )
-  expect(part("gem-wake").exists()).toBe(false)
+  expect(part("gem-menu").attributes("disabled")).toBeDefined()
   gems.list = vi.fn(async () => [gemRow({ id: "ruby" })])
   gems.get = here
   await useGemsStore().load()
   await flushPromises()
   await flushPromises()
-  expect(part("gem-wake").exists()).toBe(true)
+  expect(part("gem-menu").attributes("disabled")).toBeUndefined()
 })
 
 it("says what it used in the last days", async () => {
@@ -93,9 +104,7 @@ it("says what it used in the last days", async () => {
     unpriced_tokens: 0,
   }))
   await open()
-  await part("gem-more").trigger("click")
-  const used = () => document.querySelector("[data-test=gem-used]")?.textContent
-  await vi.waitFor(() => expect(used()).toMatch(/7.*1\.2M.*\$1\.50/))
+  expect((await menu("gem-used")).textContent).toMatch(/7.*1\.2M.*\$1\.50/)
 })
 
 it("shows the diary: results first seen now, quiet wakes as one line, sessions to open", async () => {
@@ -126,7 +135,7 @@ it("shows the diary: results first seen now, quiet wakes as one line, sessions t
   expect(part("diary-told").text()).toContain("run git merge gem/ruby.")
   expect(gems.opened).toHaveBeenCalledWith("ruby", "r1")
   expect(wrapper.findAll('[data-test="diary-quiet"]')).toHaveLength(1)
-  expect(part("diary-quiet").text()).toContain("Looked around 2 times")
+  expect(part("diary-quiet").text()).toContain("Woke 2 times")
   await part("diary-quiet-more").trigger("click")
   expect(part("diary-quiet").text()).toContain("All tests are green.")
   await part("diary-more").trigger("click")
@@ -165,8 +174,7 @@ it("leads from what waits for the user, below the diary, to its card", async () 
     },
   ]
   await open()
-  await part("gem-only").trigger("click")
-  await flushPromises()
+  await choose("gem-diary-only")
   expect(part("gem-asks").text()).toContain("Merge it?")
   expect(part("gem-asks").text()).not.toContain("Not hers")
   const opened = vi.spyOn(useTabsStore(), "openSurface").mockResolvedValue()
@@ -221,16 +229,14 @@ it("wakes, rests and says so", async () => {
   expect(part("gem-state").text()).toMatch(/^Wakes .* Time to look around$/)
   expect(part("gem-work").text()).toContain("within a minute")
   gems.get.mockResolvedValue(gemRow({ state: "working" }))
-  await part("gem-wake").trigger("click")
-  await flushPromises()
+  await choose("gem-wake")
   expect(gems.wake).toHaveBeenCalledWith("ruby")
   expect(part("gem-state").text()).toBe("Working")
   gems.get.mockResolvedValue(gemRow({ state: "resting" }))
-  await part("gem-rest").trigger("click")
-  await flushPromises()
+  await choose("gem-rest")
   expect(part("gem-state").text()).toMatch(/^Rests until/)
   expect(part("gem-work").text()).not.toContain("within a minute")
-  await part("gem-end-rest").trigger("click")
+  await choose("gem-end-rest")
   expect(gems.rest).toHaveBeenLastCalledWith("ruby", { end: true })
 })
 
@@ -277,8 +283,7 @@ it("says in the words of the page what stopped a wake, and that KT does not answ
   expect(part("diary-wake").text()).toContain("連不上它的模型 · Connection refused")
   const silent = Object.assign(new Error("Network Error"), { code: "ERR_NETWORK" })
   gems.wake.mockRejectedValue(silent)
-  await part("gem-wake").trigger("click")
-  await flushPromises()
+  await choose("gem-wake")
   expect(wrapper.find('[role="alert"]').text()).toContain("KT 沒有回應")
   useLocaleStore().setLocale("en")
 })
@@ -289,13 +294,12 @@ it("says that it sleeps while the process of the creatures is stopped", async ()
   for (const one of ["get", "diary", "work", "results"]) gems[one].mockRejectedValue(why)
   const at = new Date(2026, 0, 5, 14, 20).getTime() / 1000
   useNodeProcessStore().status = { separate: true, state: "stopped", next_try: at }
-  await part("gem-wake").trigger("click")
-  await flushPromises()
+  await choose("gem-wake")
   expect(part("gem-state").text()).toContain("tries again at 14:20")
   expect(part("gem-state").text()).not.toContain("Next")
   expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   for (const one of ["gem-wake", "gem-rest"])
-    expect(part(one).attributes("disabled"), one).toBeDefined()
+    expect((await menu(one)).getAttribute("aria-disabled"), one).toBe("true")
 })
 
 it("tells of an entry that comes back only when, and of one for once that it waits", async () => {

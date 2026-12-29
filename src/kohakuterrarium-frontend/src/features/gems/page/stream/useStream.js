@@ -1,7 +1,7 @@
 /**
  * The form of the conversation on the page of a Gems (`transcriptForm.js`): the rows of a wake
  * are folded under what its diary says of it, those of other creatures under one line, days and
- * what is new are marked. While a wake runs its steps stand open.
+ * what is new are marked. While a wake runs its words stand as they come.
  */
 
 import { computed, h, ref, shallowRef, toRaw, watch } from "vue"
@@ -34,12 +34,15 @@ const factsOf = (message) => ({
   inbound: !!inboundOf(message),
   // A question or an approval, which is answered where it stands.
   asks: !!message.uiEventType,
+  // What it made for the user.
+  made: ["pearl", "widget"].includes(message.role),
   message: toRaw(message),
 })
 
 /**
  * `entries` are those of the diary, oldest first, `fresh` the ids of results not seen before,
- * `End` stands below the newest row, `on` has `open(session)` and `file(path)`.
+ * `End` stands below the newest row, `on` has `open(session)` and `file(path)`. `folds(message)`
+ * tells whether the calls of a message are one line of words.
  */
 export function useStream({ entries, fresh, End, on, t, locale }) {
   const view = shallowRef(null)
@@ -58,7 +61,7 @@ export function useStream({ entries, fresh, End, on, t, locale }) {
   const isFresh = (item) => !!item.entry?.did?.some((one) => fresh.value.has(one.result))
   const firstFresh = computed(() => items.value.find(isFresh) || null)
 
-  /** `[heads, hides]` of an item: what stands above its rows, and whether a row of it is left out. */
+  /** `[heads, hides, whole]` of an item: what stands above its rows, whether a row of it is left out, and whether their calls stand as in every chat. */
   function formOf(item, isLast) {
     if (item.kind === "talk") return [[], (row) => row.inbound]
     if (item.kind === "quiet")
@@ -88,13 +91,15 @@ export function useStream({ entries, fresh, End, on, t, locale }) {
           props: { entry: item.entry, at: item.at, why, open: open || runs, steps, asks },
         },
       ],
-      (row) => row === own[0] || !(steps || row.asks),
+      (row) => row === own[0] || !(steps || row.asks || row.made),
+      open && !!item.entry,
     ]
   }
 
-  /** `{forms, tail}`: the form of each message, and the heads below the last one. */
+  /** `{forms, tail, whole}`: the form of each message, the heads below the last one, and the messages that show their calls. */
   const drawn = computed(() => {
     const forms = new Map()
+    const wholes = new Set()
     let heads = []
     let before = null
     items.value.forEach((item, index) => {
@@ -103,11 +108,12 @@ export function useStream({ entries, fresh, End, on, t, locale }) {
       if (day) heads.push({ is: "day", key: `day:${item.at}`, of: [day], props: { day } })
       if (item === firstFresh.value)
         heads.push({ is: "fresh", key: "fresh", of: [], props: { fresh: true } })
-      const [own, hides] = formOf(item, index === items.value.length - 1)
+      const [own, hides, whole] = formOf(item, index === items.value.length - 1)
       heads.push(...own)
       for (const turn of item.turns || [item.turn].filter(Boolean))
         for (const row of turn.rows) {
           const hidden = hides(row)
+          if (whole) wholes.add(row.message)
           // A line over rows of several days stands where the newest of them begins.
           const carries = heads.length && row === (item.turns || [item.turn])[0].rows[0]
           if (!carries) {
@@ -118,7 +124,7 @@ export function useStream({ entries, fresh, End, on, t, locale }) {
           heads = []
         }
     })
-    return { forms, tail: heads }
+    return { forms, tail: heads, wholes }
   })
 
   const same = (one, other) =>
@@ -174,5 +180,6 @@ export function useStream({ entries, fresh, End, on, t, locale }) {
   /** When the oldest message that is loaded was written, in seconds since 1970; 0 without one. */
   const since = computed(() => rows.value.find((row) => row.at)?.at || 0)
   const beside = computed(() => !!view.value?.beside())
-  return { make, since, beside, focus: () => view.value?.focus() }
+  const folds = (message) => !drawn.value.wholes.has(toRaw(message))
+  return { make, since, beside, folds, focus: () => view.value?.focus() }
 }

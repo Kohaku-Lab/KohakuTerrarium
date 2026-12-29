@@ -33,7 +33,7 @@ function described(modules) {
 }
 const graph = (modules) => viewStages(...described(modules))
 
-const ATTACH = "C:\\app\\src\\features\\shell\\tabs\\kinds\\session\\AttachTab.vue"
+const ATTACH = "C:\\app\\src\\features\\session\\tab\\AttachTab.vue"
 const NAMES = {
   Attach: ATTACH,
   Touch: "/app/src/features/shell/touch/touchScreen.js",
