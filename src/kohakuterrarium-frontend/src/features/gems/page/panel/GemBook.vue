@@ -6,19 +6,19 @@
     <p v-if="removed" class="m-0 my-1 kt-text-caption text-warm-600 dark:text-warm-400" role="status">
       {{ t("gems.book.removed") }} <button type="button" class="kt-tap-around text-iolite dark:text-iolite-light hover:underline" data-test="book-undo" @click="undo">{{ t("gems.book.undo") }}</button>
     </p>
-    <details v-for="(page, at) in filled" :key="page.id" class="kt-v2-line border-b last:border-b-0" :open="at === 0" :data-test="`book-page-${page.id}`">
+    <details v-for="(page, at) in filled" :key="page.id" class="kt-v2-line border-b last:border-b-0" :open="opened[page.id] ?? at === 0" @toggle="opened[page.id] = $event.currentTarget.open" :data-test="`book-page-${page.id}`">
       <FoldSummary class="py-2 kt-text-body font-medium"
-        >{{ page.title }}<span class="ml-1.5 kt-text-caption font-normal text-warm-500">{{ page.lines.length }}</span></FoldSummary
+        >{{ page.id === "portrait" ? t("gems.book.portrait") : page.title }}<span class="ml-1.5 kt-text-caption font-normal text-warm-500">{{ page.lines.length }}</span></FoldSummary
       >
       <ul class="m-0 p-0 pb-1 list-none">
-        <BookLine v-for="line in page.lines" :key="line.id" :line="line" :home="home" :write="write" @remove="remove" @open="$emit('open', $event)" />
+        <BookLine v-for="line in page.lines" :key="line.id" :line="line" :home="home" :write="(...change) => write(page, ...change)" :gone="line === held?.line" @editing="edited($event, page, line)" @remove="remove" @open="$emit('open', $event)" />
       </ul>
     </details>
   </section>
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, reactive, ref, shallowRef } from "vue"
 
 import FoldSummary from "@/design/FoldSummary.vue"
 import BookLine from "@/features/gems/page/panel/BookLine.vue"
@@ -35,9 +35,24 @@ defineEmits(["open"])
 
 const { t } = useI18n()
 const { pages, there, error, act } = useBook()
-const filled = computed(() => pages.value.filter((page) => page.lines.length))
-
-const write = (line, text, was) => act(bookAPI.change(line.id, { text, was }))
+const pagesNow = computed(() => pages.value.filter((page) => page.lines.length))
+// The line that the user changes now, with its page and the place of both: it stays there when somebody takes it out.
+const held = shallowRef(null)
+function edited(now, { id, title }, line) {
+  const at = pagesNow.value.findIndex((page) => page.id === id)
+  held.value = now ? { page: { id, title }, at, line, place: pagesNow.value[at].lines.indexOf(line) } : null
+}
+const isThere = ({ id }) => pages.value.some((page) => page.lines.some((line) => line.id === id))
+const filled = computed(() => {
+  if (!held.value || isThere(held.value.line)) return pagesNow.value
+  const { page, at, line, place } = held.value
+  const own = pagesNow.value.find((one) => one.id === page.id)
+  if (!own) return pagesNow.value.toSpliced(at, 0, { ...page, lines: [line] })
+  return pagesNow.value.map((one) => (one === own ? { ...one, lines: one.lines.toSpliced(place, 0, line) } : one))
+})
+// Which pages the user opened or closed; the first one is open by itself.
+const opened = reactive({})
+const write = (page, line, text, was) => act(isThere(line) ? bookAPI.change(line.id, { text, was }) : bookAPI.add({ page: page.id, text }))
 const removed = ref("")
 async function remove(line) {
   if (await act(bookAPI.remove(line.id))) removed.value = line.id
