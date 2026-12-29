@@ -930,7 +930,7 @@ kt serve tunnel [--way <way>] [--machines] [--home-dir PATH] [status | close | r
 | `page [<address>]` | 印出代碼，讓另一個 KT 的網頁使用這個 KT，並詢問是否允許。加上那個網頁的網址時，還會印出已填好代碼的連結。只用於沒有登入的 KT。 |
 | `allow-public`、`refuse-public` | KT 沒有登入時，放行經由 tunnel 或公開網域名稱來的請求，因為你自己的 tunnel 或 proxy 會檢查誰能進來；以及改回拒絕。 |
 | `--way` | 裝置如何連到這台電腦。`home`：家中網路。`cloudflare-quick`：透過 Cloudflare 的臨時網址（實驗功能），電腦上沒有 `cloudflared` 時會下載它。`cloudflare-fixed`：Cloudflare 上你自己網域的名稱。`ngrok`：你的 ngrok 帳號的網址。後兩種第一次使用時會詢問設定。 |
-| `--machines` | 開啟或關閉給別的網路的電腦用的入口（讓生物在那些電腦上執行），而不是給裝置用的：印出一台電腦要用的 `kt join` 指令，並詢問是否允許。 |
+| `--machines` | 開啟或關閉給別的網路的電腦用的入口（讓生物在那些電腦上執行）：印出一台電腦要用的 `kt join` 指令，並詢問是否允許。 |
 | `--home-dir` | 伺服器以 `--home-dir` 啟動時，它的設定資料夾。 |
 
 ---
