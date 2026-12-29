@@ -515,6 +515,42 @@ it("saves quiet hours and notices with the settings", async () => {
   })
 })
 
+it("keeps what is changed in the settings and not saved, also over a change from elsewhere", async () => {
+  const settings = async () => {
+    await part("gem-view-settings").trigger("click")
+    await flushPromises()
+  }
+  await open()
+  await settings()
+  expect(part("gem-unsaved").exists()).toBe(false)
+  await part("gem-quiet_from").setValue("23:30")
+  await settings()
+  expect(part("gem-unsaved").exists()).toBe(true)
+  expect(part("gem-view-settings").attributes("title")).toBe("Settings · unsaved")
+  // Its page is closed, and another device calls it Red and lets it be quiet for longer.
+  wrapper.unmount()
+  const row = gemRow({ name: "Red" })
+  Object.assign(row.settings, { quiet_from: "21:00", quiet_to: "09:00" })
+  gems.get.mockResolvedValue(row)
+  await open()
+  await settings()
+  const shown = () =>
+    ["gem-name", "gem-quiet_from", "gem-quiet_to"].map((one) => part(one).element.value)
+  expect(shown()).toEqual(["Red", "23:30", "09:00"])
+  gems.change = vi.fn(async (id, values) => {
+    gems.get.mockResolvedValue({ ...row, ...values })
+    return { ...row, ...values, id }
+  })
+  await part("gem-save").trigger("click")
+  await flushPromises()
+  expect(part("gem-changed").exists()).toBe(false)
+  await part("gem-name").setValue("Blue")
+  await part("gem-discard").trigger("click")
+  expect(shown()).toEqual(["Red", "23:30", "09:00"])
+  await settings()
+  expect(part("gem-unsaved").exists()).toBe(false)
+})
+
 it("offers the time of this device to a Gems with another clock", async () => {
   const offset = -new Date().getTimezoneOffset()
   const here = Intl.DateTimeFormat().resolvedOptions().timeZone
