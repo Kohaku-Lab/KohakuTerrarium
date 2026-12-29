@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest"
 
 import { ChatComposer } from "@kohakuterrarium/chat-ui"
 
-import { fitPicture } from "../message/pictureFit.js"
+import { fitPicture } from "@/features/chat/message/given/pictureFit.js"
 
-vi.mock("../message/pictureFit.js", async (original) => ({
+vi.mock("@/features/chat/message/given/pictureFit.js", async (original) => ({
   ...(await original()),
   fitPicture: vi.fn(),
 }))

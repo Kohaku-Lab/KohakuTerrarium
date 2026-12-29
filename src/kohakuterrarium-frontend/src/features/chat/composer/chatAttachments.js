@@ -1,6 +1,6 @@
 import { snapshotContent } from "../message/contentSnapshot.js"
 import { formatBytes } from "../../../design/format/bytes.js"
-import { fitPicture } from "../message/pictureFit.js"
+import { fitPicture } from "@/features/chat/message/given/pictureFit.js"
 
 // What one message carries itself; files beyond it are saved in the working folder.
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024

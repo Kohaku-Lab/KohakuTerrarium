@@ -40,7 +40,7 @@
 import { computed } from "vue"
 
 import { MediaImage } from "@/features/markdown/media/MediaPreview.js"
-import GivenFile from "@/features/chat/message/GivenFile.vue"
+import GivenFile from "@/features/chat/message/given/GivenFile.vue"
 import WaitingLine from "@/features/chat/tools/WaitingLine.vue"
 import { builtinToolBody } from "@/features/chat/tools/bodies/builtinToolBodies"
 import { creatureNameFor } from "@/state/sessions/members/creatureKeys"

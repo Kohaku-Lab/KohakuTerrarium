@@ -14,8 +14,11 @@ const { errorSpy } = vi.hoisted(() => ({
 vi.mock("element-plus", () => ({
   ElMessage: { error: errorSpy },
 }))
-vi.mock("./pictureFit.js", async (original) => ({ ...(await original()), fitPicture: vi.fn() }))
-import { fitPicture } from "./pictureFit.js"
+vi.mock("./given/pictureFit.js", async (original) => ({
+  ...(await original()),
+  fitPicture: vi.fn(),
+}))
+import { fitPicture } from "./given/pictureFit.js"
 import { useMessageRowActions } from "./useMessageRowActions"
 import { translate } from "../../../platform/i18n/i18n"
 import { provideMessageEditDrafts } from "./row/messageEditDrafts"

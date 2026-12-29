@@ -34,7 +34,7 @@ import { isThought, summarizeBatch } from "./chatToolGrouping.js"
 import { useI18n } from "../../../platform/i18n/i18n"
 import CallMedia from "./CallMedia.vue"
 import ToolCallBlock from "./ToolCallBlock.vue"
-import ReasoningPart from "../message/ReasoningPart.js"
+import ReasoningPart from "@/features/chat/message/thoughts/ReasoningPart.js"
 
 const { t } = useI18n()
 

@@ -12,7 +12,7 @@
 import { computed } from "vue"
 
 import { MediaImage } from "@/features/markdown/media/MediaPreview"
-import GivenFile from "@/features/chat/message/GivenFile.vue"
+import GivenFile from "@/features/chat/message/given/GivenFile.vue"
 import AssistantText from "@/features/chat/message/row/AssistantText.vue"
 import { blockChoices } from "@/features/chat/room/blockChoices"
 import { useRoom } from "@/features/chat/room/room"

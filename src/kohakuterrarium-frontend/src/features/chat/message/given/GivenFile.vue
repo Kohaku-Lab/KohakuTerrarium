@@ -18,7 +18,7 @@ import { computed } from "vue"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
 import { useFileLinks } from "@/features/markdown/fileLinks"
 import { useMediaResource } from "@/features/markdown/media/mediaResolver.js"
-import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
+import VideoFilePreview from "@/features/chat/message/given/VideoFilePreview.vue"
 
 /** A file of a message: a video or sound to play, any other by its name, to save when the session has it and to open when it is in the workspace. */
 const props = defineProps({ file: { type: Object, required: true } })
