@@ -2,8 +2,6 @@
 
 <p align="center"><b>A team of creatures, in one terrarium</b></p>
 
-<p align="center">The one line and the downloads give you 3.0.0rc1, a candidate to try before the release. pip gives you 2.2.7: <a href="https://github.com/Kohaku-Lab/KohakuTerrarium/blob/v2.2.7/README.md">its README</a>.</p>
-
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/spawn-tall-dark-en.webp">
   <source media="(prefers-reduced-motion: reduce) and (max-width: 600px) and (prefers-color-scheme: light)" srcset="images/readme/spawn-tall-light-en.webp">
@@ -54,7 +52,7 @@ kt                # in the terminal
 kt serve start    # in the browser: prints the address
 ```
 
-Prefer an app with a window of its own? Take the [desktop app](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest) for Windows, macOS and Linux. There are also [Docker images](https://terrarium.kohaku-lab.org/en/docs/guides/deployment-docker) and an [Android app](https://terrarium.kohaku-lab.org/en/docs/guides/use-from-outside#the-android-app).
+Prefer an app with a window of its own? Take the [desktop app](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest) for Windows, macOS and Linux. There are also [Docker images](https://terrarium.kohaku-lab.org/en/docs/guides/deployment-docker) and an [Android app](https://terrarium.kohaku-lab.org/en/docs/guides/use-from-outside#the-android-app). There are packages for [apt, dnf and Homebrew](https://terrarium.kohaku-lab.org/en/docs/guides/package-managers) too.
 
 In your own Python environment, 3.10 or newer (tested on 3.12 to 3.14):
 
@@ -141,6 +139,7 @@ The short list. [Everything, line by line](https://terrarium.kohaku-lab.org/en/d
 - **[Debug](https://terrarium.kohaku-lab.org/en/docs/guides/inspector#debug)**: every event as JSON, live logs, and the system prompt exactly as the model gets it.
 - **[Canvas](https://terrarium.kohaku-lab.org/en/docs/guides/canvas)**: pages, documents, code, pictures and videos that creatures make, with versions. Click a place on it and say what should change.
 - **[For you to decide](https://terrarium.kohaku-lab.org/en/docs/guides/proposals)**: every question, approval and finished piece of work of all sessions in one list. Write a remark on a line or leave a part out before you say yes.
+- **[Say what you want to see](https://terrarium.kohaku-lab.org/en/docs/guides/conversation#let-the-creature-show-it)**: "put the graph beside this", and the creature opens it in your window.
 
 <details>
 <summary><b>More of the page</b>: charts in answers, search in everything, voice, split tabs</summary>
@@ -182,6 +181,7 @@ The short list. [Everything, line by line](https://terrarium.kohaku-lab.org/en/d
 - **By subscription**: ChatGPT, Grok, Claude Code, Google Antigravity, Kimi Code, GLM Coding Plan, OpenCode Go.
 - **By key**: OpenAI, Anthropic, Google Gemini, OpenRouter, DeepSeek, Qwen, Kimi, Z.ai, MiniMax, Xiaomi MiMo, xAI, Mistral AI, Groq and more; or any address that speaks the OpenAI, Responses or Anthropic format.
 - **On your own computer**: Ollama, LM Studio, vLLM, llama.cpp, SGLang, MLX LM and four others. KT finds the ones that run.
+- **[Several keys for one provider](https://terrarium.kohaku-lab.org/en/docs/guides/models-and-keys#several-keys-for-one-provider)**: when one is used up or limited, KT goes on with the next.
 - **62 models are set up** with their options and context sizes; the lists of the providers have the rest. Change the model in the middle of a conversation.
 - **When a service does not answer**, the creature waits and asks again by itself. You see the wait, and can switch to another model.
 

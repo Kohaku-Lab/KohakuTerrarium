@@ -2,8 +2,6 @@
 
 <p align="center"><b>一個生態瓶，養一整隊生物</b></p>
 
-<p align="center">一行指令和下載裝到的是候選版 3.0.0rc1，正式發布前先給大家試用。用 pip 裝到的是 2.2.7：<a href="https://github.com/Kohaku-Lab/KohakuTerrarium/blob/v2.2.7/README.zh.md">它的 README</a>。</p>
-
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/spawn-tall-dark-zh.webp">
   <source media="(prefers-reduced-motion: reduce) and (max-width: 600px) and (prefers-color-scheme: light)" srcset="images/readme/spawn-tall-light-zh.webp">
@@ -54,7 +52,7 @@ kt                # 在終端機裡
 kt serve start    # 在瀏覽器裡：會印出網址
 ```
 
-想要一個有自己視窗的程式？[桌面應用程式](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest)支援 Windows、macOS 和 Linux。另外還有 [Docker 映像](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/deployment-docker)和 [Android App](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/use-from-outside#android-app)。
+想要一個有自己視窗的程式？[桌面應用程式](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest)支援 Windows、macOS 和 Linux。另外還有 [Docker 映像](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/deployment-docker)和 [Android App](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/use-from-outside#android-app)。也可以用 [apt、dnf 和 Homebrew](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/package-managers) 安裝。
 
 要裝進自己的 Python 環境，需要 3.10 以上（3.12 到 3.14 有跑測試）：
 
@@ -141,6 +139,7 @@ kt install @kt-biome      # 現成的生物和團隊，下面會用到
 - **[除錯](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/inspector#除錯)**：每個事件的 JSON、即時 log，還有模型實際收到的那份系統提示詞。
 - **[畫布](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/canvas)**：生物做的網頁、文件、程式碼、圖片和影片，每一版都留著。點上面某個地方，說要怎麼改。
 - **[等你決定](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/proposals)**：所有對話裡的提問、要你同意的事和做好的成果，全在同一張清單。按「是」之前，可以在某一行寫意見，或拿掉一部分。
+- **[想看什麼直接說](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/conversation#叫生物打開給你看)**：「把關係圖放到旁邊」，生物就在你的視窗裡打開。
 
 <details>
 <summary><b>網頁介面還有</b>：回答裡的圖表、全域搜尋、語音、分割分頁</summary>
@@ -182,6 +181,7 @@ kt install @kt-biome      # 現成的生物和團隊，下面會用到
 - **用訂閱**：ChatGPT、Grok、Claude Code、Google Antigravity、Kimi Code、GLM Coding Plan、OpenCode Go。
 - **用金鑰**：OpenAI、Anthropic、Google Gemini、OpenRouter、DeepSeek、Qwen、Kimi、Z.ai、MiniMax、Xiaomi MiMo、xAI、Mistral AI、Groq 等等，或任何吃 OpenAI、Responses、Anthropic 格式的網址。
 - **跑在自己電腦上**：Ollama、LM Studio、vLLM、llama.cpp、SGLang、MLX LM 和另外四種，有開著的 KT 自己找得到。
+- **[一家供應商用好幾把金鑰](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/models-and-keys#一家供應商用好幾把金鑰)**：哪一把用完或被限流，KT 就改用下一把。
 - **62 個模型已經設好**參數和 context 大小，其他的從供應商的清單挑。聊到一半也能換模型。
 - **模型服務沒回應時**，生物自己等、自己重試。畫面上看得到它在等，也能換一個模型。
 
