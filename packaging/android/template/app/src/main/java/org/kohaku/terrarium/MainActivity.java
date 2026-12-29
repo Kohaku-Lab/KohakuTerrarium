@@ -119,6 +119,8 @@ public class MainActivity extends Activity {
     // Marks an answer the app gave a page itself, and what an address says to everybody.
     private static final String FROM_APP = "X-KT-App";
     private static final String KNOWN_PATH = "/healthz";
+    // What a computer answers a device that is not paired with it.
+    private static final int STRANGER = 401;
     private static final int HOST_BOOT_POLL_MS = 250;
     // From here on the page says that it takes longer, and asks less often.
     private static final int HOST_BOOT_LONG_MS = 30_000;
@@ -366,10 +368,9 @@ public class MainActivity extends Activity {
                 String address = Places.originOf(asked.toString());
                 final int mine = reaching;
                 if (isProven(address)) return null;
-                if (request.isForMainFrame()) {
-                    mainHandler.post(() -> pageNotProven(address, mine));
-                }
                 // The page takes this for a computer that does not answer.
+                if (!request.isForMainFrame()) return Unreached.answer();
+                mainHandler.post(() -> pageNotProven(address, mine));
                 Map<String, String> headers = new HashMap<>();
                 headers.put("Cache-Control", "no-store");
                 headers.put(FROM_APP, "not proven");
@@ -415,6 +416,12 @@ public class MainActivity extends Activity {
                 WebView view, WebResourceRequest request, WebResourceResponse answer
             ) {
                 super.onReceivedHttpError(view, request, answer);
+                if (request.isForMainFrame() && answer.getStatusCode() == STRANGER
+                    && asksToPair(request.getUrl().toString())) {
+                    pageProof.beginsAnew();
+                    reachComputer();
+                    return;
+                }
                 Map<String, String> headers = answer.getResponseHeaders();
                 boolean own = headers != null && headers.containsKey(FROM_APP);
                 // A tunnel answers so while its computer is away.
@@ -471,6 +478,15 @@ public class MainActivity extends Activity {
         String computer = Reach.ownerOf(getApplicationContext(), address);
         return computer.isEmpty() || pageProof.holds(address, () ->
             Kt.isTheOne(getApplicationContext(), computer, address, byCode.proofMs()));
+    }
+
+    /**
+     * Whether the page of ``address`` asks a phone to pair that was paired there: a code typed
+     * into it would not get there without a proof, so the app says what is the matter.
+     */
+    private boolean asksToPair(String address) {
+        return places.isAtComputer() && !searching && places.isOwn(address)
+            && !Reach.mayShow(this, Places.originOf(address));
     }
 
     /** Whether ``address`` is one of a computer that the app is not at any more. */

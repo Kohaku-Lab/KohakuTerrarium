@@ -177,10 +177,10 @@ open. The phone was paired at home, once, and has a mobile network too.
 | Open the app in the Wi-Fi of the computer, wait a minute, switch the Wi-Fi of the phone off | "KT does not answer", and within half a minute the same conversation again, without a code or a question |
 | Switch the Wi-Fi on, swipe KT away and open it again | The page comes at once |
 | On the mobile network, swipe KT away and open it again | The page of the computer within about five seconds |
-| Write something and do not send it, switch the network again | The text stays; the bar at the top has **Go on at another address**, and it leads there |
+| Write something and do not send it, switch the network again | The text stays; the bar at the top has **Go on at another address**, which stays there until you tap it, and leads there |
 | On the mobile network, answer a question on its notification while the app is closed | The creature has the answer |
 | At the computer, look at the paired devices | One row for this phone |
-| At the computer, remove this phone, then open the app at home | "This phone may not be paired with" the computer "any more", with **Scan the QR code** and **Try again** |
+| At the computer, remove this phone, once while the app shows the computer at home and once before you open the app there | "This phone may not be paired with" the computer "any more", with **Scan the QR code** and **Try again** |
 | Scan the code of the home network; once with a phone paired at home, once with one paired at the temporary address | The page that pairs opens, and the phone is let in |
 | Close the temporary address, open it again, open the app at home, wait a minute, switch the Wi-Fi off | The same as the first line, at the new address |
 
