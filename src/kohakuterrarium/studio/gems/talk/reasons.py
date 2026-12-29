@@ -11,6 +11,7 @@ from kohakuterrarium.utils.refusal import told_apart
 
 ASKED = "the user woke you"
 CHAT = "somebody wrote to you in a chat, see below"
+ROOM = "your user calls you into a chat room, see below"
 LETTER = "a creature wrote to you, see below"
 WROTE = "a creature wrote to you meanwhile"
 # The kind of news that tells it who asked in a group and has seen no answer.
@@ -51,6 +52,7 @@ _WHY = {
     plan.GIVEN: "given",
     ASKED: "asked",
     CHAT: "chat",
+    ROOM: "room",
     LETTER: "letter",
     WROTE: "letter",
     TALKED: "talk",
@@ -82,15 +84,19 @@ def is_letter(entry: dict[str, Any]) -> bool:
     return entry["kind"] == "message" and not entry.get("place")
 
 
+def _written(entry: dict[str, Any]) -> str:
+    if entry.get("by_user"):
+        return ROOM
+    return LETTER if is_letter(entry) else CHAT
+
+
 def heard(news: Iterable[dict[str, Any]]) -> list[str]:
     """The reasons that ``news`` gives: who wrote, and what became of which sessions."""
     news = list(news)
     written = {
-        is_letter(entry) for entry in news if entry["kind"] in ("message", UNANSWERED)
+        _written(entry) for entry in news if entry["kind"] in ("message", UNANSWERED)
     }
-    reasons = [
-        text for text, letter in ((LETTER, True), (CHAT, False)) if letter in written
-    ]
+    reasons = [text for text in (ROOM, LETTER, CHAT) if text in written]
     kinds = [_ALSO.get(entry["kind"], entry["kind"]) for entry in news]
     for kind, words in _SESSIONS.items():
         entries = [one for one, its in zip(news, kinds, strict=True) if its == kind]
@@ -157,6 +163,7 @@ __all__ = [
     "LETTER",
     "OF_ITS_DAY",
     "OUTSIDE",
+    "ROOM",
     "TALKED",
     "TOO_LONG",
     "UNANSWERED",

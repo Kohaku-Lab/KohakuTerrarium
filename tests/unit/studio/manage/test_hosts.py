@@ -1,6 +1,7 @@
 """Unit tests for ``studio/manage/hosts.py``."""
 
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 
@@ -9,6 +10,8 @@ from kohakuterrarium.studio.manage.hosts import Hosts
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.file.scope import FolderScope
+
+_ONE_THERE = {"answer": None, "living": 1, "asks": [], "calls": []}
 
 
 class _Host:
@@ -19,7 +22,11 @@ class _Host:
         self.made.append(self)
 
     def living(self):
-        return ["one"] if "tend" in self.steps else []
+        return self.everyone()
+
+    def everyone(self):
+        there = SimpleNamespace(calls=lambda: [])
+        return [there] if "tend" in self.steps else []
 
     def asks(self):
         return []
@@ -61,9 +68,7 @@ async def test_every_engine_has_one_host_which_is_made_when_asked(services, tmp_
     account = _account(tmp_path)
     one, two = services
     asked = [one.node_call("trial.tend", {"account": account}) for _ in range(3)]
-    assert (
-        await asyncio.gather(*asked) == [{"answer": None, "living": 1, "asks": []}] * 3
-    )
+    assert await asyncio.gather(*asked) == [_ONE_THERE] * 3
     (host,) = _Host.made
     assert host.steps == ["start", "tend", "tend", "tend"]
     await two.node_call("trial.tend", {"account": account})

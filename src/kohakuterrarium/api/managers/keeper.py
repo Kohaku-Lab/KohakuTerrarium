@@ -10,7 +10,8 @@ import contextlib
 from pathlib import Path
 from typing import Any
 
-from fastapi import HTTPException
+from fastapi import Depends, HTTPException
+from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.accounts.first_admin import (
     active_users,
@@ -19,6 +20,7 @@ from kohakuterrarium.api.auth.accounts.first_admin import (
 from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.accounts.users import get_user_by_id
 from kohakuterrarium.api.auth.db import connection
+from kohakuterrarium.api.auth.dependencies import get_optional_user
 from kohakuterrarium.api.auth.host_paths import HostPaths, user_paths
 from kohakuterrarium.api.auth.nodes.scopes import AccountShutError, _user_session_dir
 from kohakuterrarium.api.caller.account_folder import account_folder
@@ -51,6 +53,10 @@ class AccountManagers:
         """Run the operation ``name`` of their :class:`studio.manage.hosts.Hosts`."""
         return await self._keeper.ask(self._user, name, **args)
 
+    def has_saved(self) -> bool:
+        """Whether the account has any (requires blocking)."""
+        return self._keeper._needed_by(self._user)
+
     def session_dirs(self) -> list[Path]:
         """Where the sessions of the account are, the present place first."""
         return self._keeper.session_dirs(self._user)
@@ -72,8 +78,9 @@ class Keeper:
         # The service whose node was asked last, and how many managers are there.
         self._asked: dict[str, Any] = {}
         self._living: dict[str, int] = {}
-        # What those of each account asked the user when they were last heard of.
-        self._asks: dict[str, list[str]] = {}
+        # What those of each account asked the user, and how their calls into rooms
+        # stood, when they were last heard of.
+        self._told: dict[str, list[list[Any]]] = {}
         self._task: asyncio.Task | None = None
         self._has_looked = False
         self._look = asyncio.Event()
@@ -134,8 +141,9 @@ class Keeper:
             service, f"{self.KIND}.{operation}", account=account, **args
         )
         self._living[name] = found["living"]
-        if found["asks"] != self._asks.get(name, []):
-            self._asks[name] = found["asks"]
+        told = [found["asks"], found["calls"]]
+        if told != self._told.get(name, [[], []]):
+            self._told[name] = told
             tell_asked(service)
         return found["answer"]
 
@@ -154,7 +162,7 @@ class Keeper:
         ``closed``.
         """
         self._living.pop(name, None)
-        self._asks.pop(name, None)
+        self._told.pop(name, None)
         service = self._asked.pop(name, None)
         if service is None or (directory_of(service) is not None and not closed):
             return
@@ -275,4 +283,16 @@ def _name(user: User | None) -> str:
     return SHARED if user is None else str(user.id)
 
 
-__all__ = ["AccountManagers", "Keeper"]
+async def managers_of(
+    conn_info: HTTPConnection, user: User | None = Depends(get_optional_user)
+) -> list[AccountManagers]:
+    """Dependency: the managers of the caller's account, of every kind it has."""
+    state = conn_info.app.state
+    keepers = (state.gem_keeper, state.symbiont_keeper)
+    if user is None and any(one._isolated for one in keepers):
+        return []
+    found = [one.of(user) for one in keepers]
+    return [one for one in found if await asyncio.to_thread(one.has_saved)]
+
+
+__all__ = ["AccountManagers", "Keeper", "managers_of"]

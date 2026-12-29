@@ -98,9 +98,12 @@ class OwnRooms:
         return f"{self._word()}/{to}" if self._taken(to) else to
 
     def has(self, address: str) -> bool:
-        """Whether there still is a channel of this address."""
+        """Whether there still is a channel of this address; what became of one of
+        another session is told when it is written to."""
         creature = self._creature
         name = self._named(address) if creature is not None else ""
+        if name == address and "/#" in address:
+            return True
         graph = self._engine._topology.graphs.get(getattr(creature, "graph_id", ""))
         return name.startswith("#") and graph is not None and name[1:] in graph.channels
 

@@ -27,7 +27,8 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.session.store.records.rooms import DECISION
 from kohakuterrarium.session.unread_mail import until_kept
-from kohakuterrarium.terrarium.attention.stamp import misnamed
+from kohakuterrarium.terrarium.attention.outside import is_outside
+from kohakuterrarium.terrarium.attention.stamp import misnamed, not_heard_outside
 from kohakuterrarium.terrarium.channels.channels import send_and_confirm
 from kohakuterrarium.terrarium.graph.ownership import channel_users
 from kohakuterrarium.terrarium.spawn.answer import HAS_RESULT, note_answer
@@ -306,7 +307,11 @@ class SendChannelTool(BaseTool):
             "channel": channel_name,
             **sent.to_dict(),
         }
-        if unmet := misnamed(gctx.engine, graph.graph_id, channel_name, message):
+        unmet = misnamed(gctx.engine, graph.graph_id, channel_name, message)
+        quote = msg.quote or {}
+        if not unmet and is_outside(quote.get("sender_id")):
+            unmet = not_heard_outside(quote["sender"])
+        if unmet:
             result["not_named"] = unmet
         if sent.held_for:
             result["note"] = (

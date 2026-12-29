@@ -6,6 +6,7 @@ topology bookkeeping. Channel variants in :mod:`core.channel` are private to
 sub-agent communication.
 """
 
+from collections.abc import Mapping
 from typing import Any
 
 from kohakuterrarium.studio.sessions.handles import channel_row
@@ -133,8 +134,13 @@ async def send_to_channel(
     *,
     message_id: str = "",
     reply_to: str | None = None,
+    sender_id: str | None = None,
+    outside: Mapping[str, str] | None = None,
 ) -> SentToChannel:
-    """Send a message to a session channel; the answer names the machines without it."""
+    """Send a message to a session channel; the answer names the machines without it.
+
+    ``sender_id`` and ``outside`` are those of the service.
+    """
     return await service.send_channel_message(
         session_id,
         channel,
@@ -142,6 +148,8 @@ async def send_to_channel(
         sender=sender,
         message_id=message_id,
         reply_to=reply_to,
+        sender_id=sender_id,
+        outside=outside,
     )
 
 

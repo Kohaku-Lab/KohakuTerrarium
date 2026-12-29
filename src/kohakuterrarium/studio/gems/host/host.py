@@ -152,6 +152,10 @@ class GemHost:
     def living(self) -> list[LivingGem]:
         return list(self._living.values())
 
+    def everyone(self) -> list[LivingGem]:
+        """The same: one is there whenever KT is."""
+        return self.living()
+
     def asks(self) -> list[str]:
         """None: a Gems asks in its session."""
         return []

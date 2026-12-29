@@ -13,6 +13,7 @@ from typing import Any
 from kohakuterrarium.studio.gems.host.host import GemHost
 from kohakuterrarium.studio.gems.talk.reasons import TALKED
 from kohakuterrarium.studio.manage.caller import Reach
+from kohakuterrarium.studio.manage.hosts import OF_ROOMS
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live.restore import restore_live_sessions
@@ -108,7 +109,8 @@ class Minds:
 
     @staticmethod
     def _worker(last: str) -> str:
-        if "[direct from" not in last and "call the gem" not in last:
+        told = ("[direct from", "call the gem", "shout for the gem")
+        if not any(words in last for words in told):
             return "I went on." if "Question timed out" in last else "All done."
         if "ask first" in last:
             return call("ask", title="Blue or red?", wait=True)
@@ -119,6 +121,8 @@ class Minds:
             return call("ask", title="Take the fix?", yes="It goes to the shop.")
         if "hand it in" in last:
             return call("ask", title="Take it in?")
+        if "shout for the gem" in last:
+            return call("send_channel", "@Ruby come here", channel="team")
         if "call the gem" in last:
             return call("group_send", to="Ruby", message="please help me")
         return "Work finished: 42."
@@ -295,6 +299,10 @@ class Life:
         )
         (creature,) = self.members(session.session_id)
         return creature
+
+    async def ask(self, name: str, /, **args: Any) -> Any:
+        """What a server asks of the Gems for the rooms of all sessions."""
+        return await OF_ROOMS[name](self.host, **args)
 
     def file_of(self, creature: Any) -> str:
         """The name of a creature's session, running or saved."""

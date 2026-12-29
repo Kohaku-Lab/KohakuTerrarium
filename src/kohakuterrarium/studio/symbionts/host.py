@@ -93,6 +93,10 @@ class SymbiontHost:
         """Those who are here and can be written to."""
         return [one for one in self._seated.values() if one.is_here]
 
+    def everyone(self) -> list[LivingSymbiont]:
+        """Those with a key; one that is away reads when it is back."""
+        return self.seated()
+
     def asks(self) -> list[str]:
         seated = self._seated.values()
         return [entry["id"] for one in seated for entry in one.questions.open()]

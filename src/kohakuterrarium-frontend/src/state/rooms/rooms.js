@@ -25,6 +25,8 @@ export const useRoomsStore = defineStore("rooms", {
   }),
   getters: {
     stateOf: (state) => (session, room) => state.sessions[session]?.[room] || null,
+    /** Whom the user can call from outside a team into its rooms, the same in all: `{ id, name, look }`. */
+    outside: (state) => Object.values(state.sessions).flatMap(Object.values)[0]?.callable || [],
     decisionsOf: (state) => (session, room) => state.decided[keyOf(session, room)] || [],
     /** How many messages in all rooms of a session the user has not seen. */
     newIn: (state) => (session) =>

@@ -17,6 +17,7 @@ from kohakuterrarium.studio.manage.letters import LETTER_CHARS
 from kohakuterrarium.studio.manage.look import creature_state, cut
 from kohakuterrarium.studio.manage.manage import Manage
 from kohakuterrarium.studio.manage.point.seen import looked_at
+from kohakuterrarium.studio.manage.record.calls import SILENT, Calls
 from kohakuterrarium.studio.manage.send import speak, waits_for
 from kohakuterrarium.studio.manage.targets import saved_file
 from kohakuterrarium.studio.manage.views import Member, meant, sessions
@@ -128,8 +129,17 @@ class LivingSymbiont:
     # Who it is
 
     @property
+    def id(self) -> str:
+        return self.symbiont.id
+
+    @property
     def name(self) -> str:
         return self.symbiont.name
+
+    @property
+    def look(self) -> str:
+        """None: KT draws the agents from outside by their name."""
+        return ""
 
     @property
     def is_waiting(self) -> bool:
@@ -170,7 +180,13 @@ class LivingSymbiont:
             self._answered.remove(key)
             self.save()
             return
-        self._add(entry)
+        calls = Calls(self.symbiont.state.called_into)
+        if calls.has(entry.get("message", "")):
+            return
+        kept = self._add(entry)
+        if kept.get("message"):
+            calls.add(kept)
+            self.save()
         if entry["kind"] == "stopped":
             for item in self.folder.work.open():
                 if item.session_path == entry["path"]:
@@ -181,6 +197,24 @@ class LivingSymbiont:
                         state="stopped_by_user",
                     )
         self._announce()
+
+    def calls(self) -> list[dict[str, Any]]:
+        """What became of the messages that called it into a room."""
+        calls = Calls(self.symbiont.state.called_into)
+        if self.is_waiting:
+            # It listens again, so what it was handed before is done.
+            for one in calls.open():
+                if self._is_heard(one["seq"]):
+                    one["end"] = SILENT
+        return calls.told(self._of_call)
+
+    def _of_call(self, call: dict[str, Any]) -> dict[str, Any]:
+        if not self.is_here:
+            return {"state": "away"}
+        return {"state": "works" if self._is_heard(call["seq"]) else "waits"}
+
+    def _is_heard(self, seq: int) -> bool:
+        return seq <= self.symbiont.state.heard
 
     async def user_says(self, text: str) -> dict[str, Any]:
         """Words of the user from its page, with the session they looked at before."""
@@ -465,6 +499,9 @@ class LivingSymbiont:
 
     def _note(self, outcome: Outcome) -> None:
         """Record what an operation changed; a change of a session in its words."""
+        if room := outcome.room:
+            calls = Calls(self.symbiont.state.called_into)
+            calls.answered(room["room"], room["held_for"], self._is_heard)
         if not outcome.did:
             return
         did = dict(outcome.did)

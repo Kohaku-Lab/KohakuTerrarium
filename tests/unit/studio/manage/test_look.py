@@ -110,7 +110,7 @@ async def test_a_channel_is_read_and_one_of_its_messages_answered(desk):
     assert (await desk("kt_look", at=place, last=1)).text == second
 
     sent = await desk("kt_send", to=place, text="I do", reply_to=f"#{found[1]}")
-    assert sent.text == f"Sent to #plans in {session}."
+    assert sent.text.startswith(f"Sent to #plans in {session}.")
     last = (await desk("kt_look", at=place, last=1)).text
     assert last.endswith('(answers Ruby: "who takes part 1?"): I do')
     lost = await desk("kt_send", to=place, text="hm", reply_to="ffffff")

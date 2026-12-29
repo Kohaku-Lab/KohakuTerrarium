@@ -30,6 +30,19 @@ it("lists names that begin with the word first, then those that wrote last", () 
   expect(mentionable([...members, { name: "all" }], rows, "al")).toHaveLength(1)
 })
 
+it("lists who can be called from outside the team below the members and everyone", () => {
+  const members = ["ann", "rufus"].map((name) => ({ name }))
+  const outside = [{ name: "Ruby", id: "outside:gem:ruby", look: "ruby" }]
+  const list = (word, who = members) => mentionable(who, [], word, outside)
+  expect(list("").map((one) => one.name)).toEqual(["ann", "rufus", "all", "Ruby"])
+  expect(list("ru").map((one) => [one.name, !!one.outside])).toEqual([
+    ["rufus", false],
+    ["Ruby", true],
+  ])
+  expect(list("ub", members.slice(0, 1)).map((one) => one.name)).toEqual(["Ruby"])
+  expect(list("ann").map((one) => one.name)).toEqual(["ann"])
+})
+
 it("writes the name with one space after it and the caret behind", () => {
   expect(withPicked("hi @te there", 3, 6, "@tester")).toEqual({
     text: "hi @tester there",

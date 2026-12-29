@@ -30,7 +30,7 @@ DTOs vs live objects:
 """
 
 import uuid
-from collections.abc import AsyncIterator, Collection
+from collections.abc import AsyncIterator, Collection, Mapping
 from contextlib import aclosing, suppress
 from typing import Any, Protocol, runtime_checkable
 
@@ -40,6 +40,8 @@ from kohakuterrarium.core.jobs.job import in_background, running_jobs
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.terrarium.attention.hearers import tell_listeners
+from kohakuterrarium.terrarium.attention.outside import OUTSIDE
+from kohakuterrarium.terrarium.attention.stamp import OPEN
 from kohakuterrarium.terrarium.creature.status_read import status_read
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.drive.service.service import DriveServiceMixin
@@ -298,11 +300,15 @@ class TerrariumService(
         sender: str = "human",
         message_id: str = "",
         reply_to: str | None = None,
+        sender_id: str | None = None,
+        outside: Mapping[str, str] | None = None,
     ) -> SentToChannel:
         """Send a message into a channel; the answer names the machines without it.
 
         ``message_id`` is the id it shall have: one that comes again counts once.
-        ``reply_to`` is the id of the message it answers.
+        ``reply_to`` is the id of the message it answers. ``sender_id`` is that of a
+        sender from outside the graph, and ``outside`` has whom of those a message of
+        the user calls, name by id (:mod:`kohakuterrarium.terrarium.attention.outside`).
 
         Routes to the graph's home node so lab-host mode can deliver to
         a worker-hosted channel.  Raises ``KeyError`` when the graph is
@@ -834,6 +840,8 @@ class LocalTerrariumService(
         sender: str = "human",
         message_id: str = "",
         reply_to: str | None = None,
+        sender_id: str | None = None,
+        outside: Mapping[str, str] | None = None,
     ) -> SentToChannel:
         # Local-mode imports kept module-level (ChannelMessage); avoid
         # in-function imports per CLAUDE.md.
@@ -847,7 +855,13 @@ class LocalTerrariumService(
         if message_id and any(m.message_id == message_id for m in ch.history):
             sent = SentToChannel(message_id)
         else:
-            msg = _ChannelMessage(sender=sender, content=content, reply_to=reply_to)
+            msg = _ChannelMessage(
+                sender=sender,
+                content=content,
+                reply_to=reply_to,
+                sender_id=sender_id,
+                attention={OUTSIDE: dict(outside), OPEN: True} if outside else None,
+            )
             if message_id:
                 msg.message_id = message_id
             sent = await send_and_confirm(ch, msg)

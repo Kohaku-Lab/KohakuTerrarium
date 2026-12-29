@@ -23,6 +23,15 @@ export const messageId = (row) => row?.message_id || row?.id || ""
 /** Whether the user wrote it: only creatures have a sender id. */
 export const isMine = (row) => row?.sender === "human" && !row.senderId
 
+/**
+ * The tab of a sender from outside every session, `outside:gem:<id>` or
+ * `outside:symbiont:<id>`; null for a creature.
+ */
+export function pageOfOutside(senderId, name) {
+  const [, kind, id] = /^outside:(gem|symbiont):(.+)$/.exec(senderId || "") || []
+  return kind ? { kind, id: `${kind}:${id}`, name } : null
+}
+
 /** Whether a creature speaks to the user in `row`: with `@human`, or by answering a message of theirs. */
 export const speaksToYou = (row, names = []) =>
   !isMine(row) &&

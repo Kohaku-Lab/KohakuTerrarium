@@ -19,6 +19,7 @@ from kohakuterrarium.terminal.ktui.format import said_at
 from kohakuterrarium.terminal.ktui.keys.stack import CHAT
 from kohakuterrarium.terminal.ktui.models.called import model_name
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
+from kohakuterrarium.terminal.ktui.room.called import call_lines
 from kohakuterrarium.terminal.ktui.room.lines import (
     HUMAN,
     by_user,
@@ -178,7 +179,8 @@ class ChannelView:
         # who reads a message later, under the messages where that is said, and inline in
         # a row of its own
         self._later: Readers = {}
-        # message id -> the machines that have not got it yet
+        # message id -> what it waits for: machines that have not got it yet, and what
+        # became of it for those it calls from outside the team
         self._held: dict[str, list[str]] = {}
         self._later_row: Node | None = None
         # the message that the next one answers
@@ -457,9 +459,12 @@ class ChannelView:
                     self._draw_again(message_id)
 
     def _show_held(self) -> None:
-        """Say under the messages which machines have not got them yet."""
+        """Say under the messages which machines have not got them yet, and what those
+        do whom one calls from outside the team."""
         state = self.shell.chrome.rooms.states.get(self.name) or {}
-        before, self._held = self._held, state.get("waits_for") or {}
+        before, self._held = self._held, call_lines(state)
+        for message_id, machines in (state.get("waits_for") or {}).items():
+            self._held.setdefault(message_id, []).append(_waits_for(machines))
         if self._held == before:
             return
         with self.shell.app.batch():
@@ -530,8 +535,8 @@ class ChannelView:
         later = self._later.get(str(row.get("message_id") or ""))
         if later:
             said.append(Text(later_line(later), tone="faint"))
-        if held := self._held.get(str(row.get("message_id") or "")):
-            said.append(Text(_waits_for(held), tone="faint"))
+        for line in self._held.get(str(row.get("message_id") or ""), ()):
+            said.append(Text(line, tone="faint"))
         tone = "warning" if to_user(row) else None
         title = None if mine else " · ".join(filter(None, (called(row), when)))
         return Cell(

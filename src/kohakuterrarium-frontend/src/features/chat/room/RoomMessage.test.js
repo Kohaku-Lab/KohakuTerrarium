@@ -8,6 +8,7 @@ import RoomMessage from "./RoomMessage.vue"
 import { facePlace } from "@/features/chat/room/phone/faces"
 import { useRoom } from "@/features/chat/room/room"
 import { useRoomsStore } from "@/state/rooms/rooms"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { roomsAPI } from "@/state/rooms/roomsApi"
 import { mountInRoom, row } from "@/features/session/testing/roomHost"
 
@@ -51,6 +52,40 @@ describe("a message of a channel", () => {
     useRoomsStore().sessions = { g1: { tasks: { new: 0 } } }
     await flushPromises()
     expect(has(wrapper, "room-waits")).toBe(false)
+  })
+
+  it("says what became of a call to somebody outside the team, until the answer stands there", async () => {
+    const ruby = { id: "outside:gem:ruby", name: "Ruby", look: "ruby" }
+    const { wrapper } = show(row("m1", "human", "@Ruby when?"))
+    const stands = async (called) => {
+      useRoomsStore().sessions = {
+        g1: { tasks: { new: 0, callable: [ruby], called: called ? [called] : [] } },
+      }
+      await flushPromises()
+      const line = wrapper.find("[data-test=room-call]")
+      return line.exists() ? line.text() : ""
+    }
+    const call = { message: "m1", id: ruby.id, name: "Ruby" }
+    expect(await stands({ ...call, message: "m0", state: "works" })).toBe("")
+    const said = new Set()
+    for (const state of ["waits", "works", "silent", "stopped", "away"])
+      said.add(await stands({ ...call, state }))
+    const at = Date.now() / 1000
+    const trouble = { kind: "other", text: "no credit" }
+    said.add(await stands({ ...call, state: "failed", trouble, at }))
+    expect([...said].at(-1)).toContain("no credit")
+    said.add(await stands({ ...call, state: "held", machines: ["laptop"] }))
+    expect([...said].at(-1)).toContain("laptop")
+    expect(said.size).toBe(7)
+    expect([...said].every((line) => line.startsWith("Ruby ") && !line.includes("{"))).toBe(true)
+    // Somebody took it, also where no creature listens.
+    expect(has(wrapper, "room-unheard")).toBe(false)
+    expect(await stands(null)).toBe("")
+
+    // Its name leads to its own page.
+    const answer = show(row("m2", "Ruby", "On Friday.", { senderId: ruby.id })).wrapper
+    await answer.get("[data-test=room-sender]").trigger("click")
+    expect(useTabsStore().tabs).toContainEqual(expect.objectContaining({ id: "gem:ruby" }))
   })
 
   it("renders Markdown and pictures, and never the raw time", async () => {

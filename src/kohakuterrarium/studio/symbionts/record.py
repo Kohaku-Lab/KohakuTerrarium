@@ -25,6 +25,8 @@ class SymbiontState:
     read: int = 0
     # The last entry the Symbiont was given.
     heard: int = 0
+    # In which rooms the user called it: :mod:`kohakuterrarium.studio.manage.record.calls`.
+    called_into: list[dict[str, Any]] = field(default_factory=list)
     # It lives in no session of KT.
     session_path: str = ""
     follows: dict[str, str] = field(default_factory=dict)

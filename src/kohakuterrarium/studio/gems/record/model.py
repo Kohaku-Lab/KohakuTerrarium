@@ -55,6 +55,8 @@ class GemState:
     # Letters from groups in which somebody spoke to it and has seen nothing of it since:
     # {"seq", "place", "asked_by", "asked"}.
     asked: list[dict[str, Any]] = field(default_factory=list)
+    # In which rooms the user called it: :mod:`kohakuterrarium.studio.manage.record.calls`.
+    called_into: list[dict[str, Any]] = field(default_factory=list)
     # When the last finished wake began that was told what changed in KT until then.
     looked_at: float | None = None
     # Machines that could not be asked then, and since when nothing is known of them.

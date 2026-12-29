@@ -122,7 +122,7 @@ def carry_later(
             rows[event["pending_id"]] = {
                 "id": event["pending_id"],
                 "text": render_content_text(event.get("content")),
-                LATER: True,
+                LATER: event[LATER],
                 "channel": event.get("channel") or "",
                 "message_id": event.get("message_id") or "",
                 "sender": event.get("from") or "",

@@ -214,3 +214,25 @@ def test_other_text_with_a_path_in_it_stays_text(pictures, tmp_path):
     ):
         assert dropped_images("", written) == ([], written)
     assert dropped_images(f"{one}", f"{one}!") == ([], f"{one}!")
+
+
+def test_after_an_at_stands_who_can_be_called_from_outside_the_team(tmp_path):
+    offered = []
+    screen = Screen(tmp_path)
+    screen.composer = SimpleNamespace(
+        update=lambda suggestions: offered.append([one["value"] for one in suggestions])
+    )
+    screen.multi, team = False, {"callable": [{"name": "Ruby"}, {"name": "Opal"}]}
+    # A creature of the session has the name of one of them, and is meant.
+    opal = SimpleNamespace(creature=SimpleNamespace(name="Opal"))
+    screen.entries = {"opal": opal}
+    screen.chrome = SimpleNamespace(
+        channel=SimpleNamespace(name="team"),
+        rooms=SimpleNamespace(states={"team": team}),
+    )
+    helper = attach.ComposerHelper(screen)
+    for query in ("", "ru", "x"):
+        helper.handle_change({"complete": {"query": query}})
+    screen.chrome.channel = None
+    helper.handle_change({"complete": {"query": "ru"}})
+    assert offered == [["Ruby"], ["Ruby"], [], []]

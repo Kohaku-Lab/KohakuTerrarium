@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuterrarium.core.events import LATER, EventType, TriggerEvent
+from kohakuterrarium.core.events import LATER, WITH_NEXT, EventType, TriggerEvent
 from kohakuterrarium.core.incoming.inbox import EventEnvelope, EventInbox
 from kohakuterrarium.utils.logging import get_logger
 
@@ -98,9 +98,11 @@ class ReadsLater:
         self._inbox.put(env)
 
     def waiting(self) -> dict[str, list[EventEnvelope]]:
-        """What waits by channel, oldest first."""
+        """What waits by channel, oldest first, without what only another turn takes."""
         found: dict[str, list[EventEnvelope]] = {}
         for env in self._inbox.aside:
+            if (env.event.context or {}).get(LATER) == WITH_NEXT:
+                continue
             if is_later(env.event):
                 found.setdefault(_channel(env.event), []).append(env)
         return found

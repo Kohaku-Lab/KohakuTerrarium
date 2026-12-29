@@ -22,6 +22,7 @@ from kohakuterrarium.hosting.at_login.server import ServerStart
 from kohakuterrarium.hosting.ending import REQUESTS_SECONDS
 from kohakuterrarium.hosting.running_server import RunningServer
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
+from kohakuterrarium.studio.manage.rooms import manager_id
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.persistence.session_index import close_session_index
@@ -200,6 +201,30 @@ class TestSymbionts:
             assert f"in commands: {here}\n" in running
             said = await kt_link("read", "--last", "1")
             assert f"Ruby -> {here}: second has joined {here}." in said
+
+            # The user calls it into the room of that team, and it answers there.
+            await life.service.add_channel(mine.graph_id, "team")
+            sessions, room = f"{server.url}/api/sessions", (mine.graph_id, "team")
+
+            async def called() -> list[str]:
+                async with httpx.AsyncClient(timeout=30) as http:
+                    rooms = (await http.get(f"{sessions}/rooms")).json()
+                state = rooms[room[0]][room[1]]
+                assert [one["name"] for one in state["callable"]] == ["Ruby"]
+                return [one["state"] for one in state["called"]]
+
+            async with httpx.AsyncClient(timeout=30) as http:
+                url = f"{sessions}/topology/{room[0]}/channels/{room[1]}/send"
+                sent = await http.post(url, json={"content": "@Ruby is it done?"})
+            assert sent.status_code == 200, sent.text
+            assert await called() == ["waits"]
+            said = await kt_link("wait", "--for", "30")
+            assert f'"{here}/#team"' in said and "@Ruby is it done?" in said
+            assert await called() == ["works"]
+            await kt_link("send", f"{here}/#team", "It is done.")
+            assert await called() == []
+            rows = await life.service.channel_history(*room)
+            assert rows[-1]["sender_id"] == manager_id("symbionts", row["id"])
             await kt_link("call", "kt_work", json.dumps({"what": "x", "session": here}))
             (item,) = await page("GET", f"/{row['id']}/work")
             assert (item["id"], item["session"]) == ("g1", here)

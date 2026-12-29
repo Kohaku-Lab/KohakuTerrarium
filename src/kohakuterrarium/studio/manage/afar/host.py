@@ -418,11 +418,18 @@ class ManagedAfar:
         channel: str,
         text: str,
         sender: str,
+        sender_id: str,
         reply_to: str | None,
     ) -> dict[str, Any]:
         """Send to a channel; ``held_for`` names the machines that get it later."""
         sent = await topology.send_to_channel(
-            self._service, session_id, channel, text, sender=sender, reply_to=reply_to
+            self._service,
+            session_id,
+            channel,
+            text,
+            sender=sender,
+            sender_id=sender_id,
+            reply_to=reply_to,
         )
         return {"message_id": sent.message_id, "held_for": list(sent.held_for)}
 

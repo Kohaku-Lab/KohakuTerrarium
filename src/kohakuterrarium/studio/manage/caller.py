@@ -55,11 +55,16 @@ class Reach:
 
 @dataclass(frozen=True)
 class Outcome:
-    """The words a tool returns; ``did`` is what the call changed, for a diary."""
+    """The words a tool returns; ``did`` is what the call changed, for a diary.
+
+    ``room`` tells of words sent to a channel: the ``room`` as ``kt_send`` takes it, and
+    the machines ``held_for`` that get them later.
+    """
 
     text: str
     failed: bool = False
     did: dict[str, Any] | None = field(default=None)
+    room: dict[str, Any] | None = field(default=None)
 
 
 @dataclass(frozen=True)

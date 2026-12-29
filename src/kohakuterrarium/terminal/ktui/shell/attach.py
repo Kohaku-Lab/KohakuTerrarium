@@ -33,6 +33,7 @@ from kohakuterrarium.terminal.ktui.dropped import dropped_images
 from kohakuterrarium.terminal.ktui.format import size_text
 from kohakuterrarium.terminal.ktui.notices import EDIT, tell_about
 from kohakuterrarium.terminal.ktui.remote.files import files_of
+from kohakuterrarium.terminal.ktui.room.called import outsiders
 from kohakuterrarium.terminal.ktui.shell.named import (
     completions,
     file_words,
@@ -333,6 +334,11 @@ class ComposerHelper:
             if shell.chrome.channel is not None and EVERYBODY.startswith(query.lower()):
                 detail = say("everyone reads it at once")
                 items.append({"label": EVERYBODY, "value": EVERYBODY, "detail": detail})
+        if shell.chrome.channel is not None and "/" not in query:
+            detail = say("from outside the team")
+            for name in outsiders(shell, shell.chrome.channel.name):
+                if name.lower().startswith(query.lower()):
+                    items.append({"label": name, "value": name, "detail": detail})
         there = files_of(shell.focused.agent)
         word = f"{ask.get('trigger') or '@'}{query}"
         if there is not None:

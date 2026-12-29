@@ -52,6 +52,7 @@ from kohakuterrarium.api.caller.session_folders import (
 from kohakuterrarium.api.deps import get_node, get_service
 from kohakuterrarium.api.given.inbox import given_to
 from kohakuterrarium.api.push.pages import OpenPage
+from kohakuterrarium.api.managers.keeper import managers_of
 from kohakuterrarium.api.routes.gems.gems import get_gems
 from kohakuterrarium.api.routes.identity.audit import audit_of
 from kohakuterrarium.api.routes.machines.nodes import node_rows, nodes_service
@@ -100,9 +101,9 @@ from kohakuterrarium.session.run_state import STOP_CRASH, STOP_ELSEWHERE
 from kohakuterrarium.studio.attach.held_inputs import held_now
 from kohakuterrarium.studio.identity.changed import settings_stamp
 from kohakuterrarium.studio.identity.ui_prefs import load_prefs, set_everywhere
+from kohakuterrarium.studio.manage.calling import rooms
 from kohakuterrarium.studio.node.sessions.news import SessionNews
 from kohakuterrarium.studio.persistence.projects import session_marks
-from kohakuterrarium.studio.sessions.rooms import rooms_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.look import Look, one_look
@@ -243,7 +244,8 @@ async def _held(caller: Caller, _: str) -> Any:
 
 
 async def _rooms(caller: Caller, _: str) -> Any:
-    return await rooms_of(caller.service())
+    managers = await managers_of(caller.websocket, caller.user)
+    return await rooms(caller.service(), managers)
 
 
 async def _drives(caller: Caller, session_id: str) -> Any:

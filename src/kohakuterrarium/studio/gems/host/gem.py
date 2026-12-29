@@ -3,6 +3,7 @@
 import asyncio
 import time
 from dataclasses import asdict, replace
+from datetime import datetime
 from typing import Any, Callable
 
 import kohakuterrarium.session.run_state as run_state
@@ -21,8 +22,10 @@ from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.rhythm.plan import (
     FIRST,
     GIVEN,
+    RETRY,
     WEEK,
     Cause,
+    causes,
     due,
     next_morning,
     next_wake,
@@ -34,11 +37,14 @@ from kohakuterrarium.studio.gems.talk.reasons import (
     CUT,
     OF_ITS_DAY,
     OUTSIDE,
+    ROOM,
     TALKED,
     TOO_LONG,
+    UNANSWERED,
     WROTE,
     heard,
     is_letter,
+    trouble,
 )
 from kohakuterrarium.studio.gems.talk.wake_text import shorter, wake_text
 from kohakuterrarium.studio.gems.talk.ways import ANSWERS
@@ -47,6 +53,7 @@ from kohakuterrarium.studio.manage.change.change import interrupt
 from kohakuterrarium.studio.manage.clock import clock_of
 from kohakuterrarium.studio.manage.look import member_line
 from kohakuterrarium.studio.manage.manage import Manage
+from kohakuterrarium.studio.manage.record.calls import SILENT, STOPPED, Calls
 from kohakuterrarium.studio.manage.record.work import WorkItem
 from kohakuterrarium.studio.manage.views import Member, SessionView, sessions
 from kohakuterrarium.studio.manage.watch.watcher import SHORTEST_PAUSE_S, Watcher
@@ -208,17 +215,49 @@ class LivingGem:
         if self.is_busy():
             return now
         self._note_talk(cost)
+        stopped = self._was_stopped()
+        for entry in self.places.unanswered(stopped=stopped):
+            self.hear(entry)
+        self._end_calls(STOPPED if stopped else SILENT)
         if state.rest_until is not None and not self._asked:
             if now < state.rest_until:
-                return min(*times, state.rest_until)
-        for entry in self.places.unanswered(stopped=self._was_stopped()):
-            self.hear(entry)
+                at = self._called_at(now)
+                if at <= now:
+                    self._answer_call(now)
+                return min(*times, at, state.rest_until)
         cause = next_wake(self.gem, self.folder.work, now)
         if self._asked or cause.at <= now or self._has_news():
             self._begin_wake(now, cause)
             self.places.at_work()
             return min(*times, now + self.gem.settings.longest_turn_hours * HOUR_S)
         return min(*times, cause.at)
+
+    def _called_at(self, now: float) -> float:
+        """When it wakes out of a rest, for its user who called it into a room."""
+        if any(entry.get("by_user") for entry in self._waking()):
+            return now
+        state = self.gem.state
+        if ROOM in state.unfinished and self._calls():
+            awake = replace(self.gem, state=replace(state, rest_until=None))
+            for cause in causes(awake, self.folder.work, now):
+                if cause.reason == RETRY:
+                    return cause.at
+        return float("inf")
+
+    def _calls(self) -> list[dict[str, Any]]:
+        """The news no finished wake has told it with which its user calls it."""
+        news = self._news(self.gem.state.news_seen)
+        return [entry for entry in news if entry.get("by_user")]
+
+    def _end_calls(self, end: str) -> None:
+        """Close the calls it has read and is not going to answer any more."""
+        state = self.gem.state
+        news = self._news(state.news_seen)
+        told_again = {one["place"] for one in news if one["kind"] == UNANSWERED}
+        for one in Calls(state.called_into).open():
+            if asked.is_read(state, one["seq"]) and one["room"] not in told_again:
+                one["end"] = end
+                self.save()
 
     def _past(self) -> list[float]:
         """The times it has stored of what has happened."""
@@ -408,7 +447,8 @@ class LivingGem:
             self._just_handed.append(letter["seq"])
         if letters:
             if state.open_wake is not None:
-                state.open_wake["reasons"].append(WROTE)
+                by_user = all(letter.get("by_user") for letter in letters)
+                state.open_wake["reasons"].append(ROOM if by_user else WROTE)
             await until_kept(creature.agent)
             self.save()
 
@@ -462,20 +502,47 @@ class LivingGem:
         state.last_wake, state.used_until = now, now + merge
         state.news_tried, state.happened = self.folder.news.last_seq, []
         state.open_wake = {"at": now, "reasons": reasons}
-        self._asked, self._too_long = False, False
+        self._asked = False
+        news = self._news(state.news_seen)
+        self._start_wake(now, reasons, since, news, self.folder.news.last_seq)
+
+    def _answer_call(self, now: float) -> None:
+        """Wake for a call of its user alone; the rest and all other news go on."""
+        state, calls = self.gem.state, self._calls()
+        state.news_handed += [entry["seq"] for entry in calls]
+        state.open_wake = {"at": now, "reasons": [ROOM]}
+        self._start_wake(now, [ROOM], None, calls, state.news_seen)
+
+    def _start_wake(
+        self,
+        now: float,
+        reasons: list[str],
+        since: float | None,
+        news: list[dict[str, Any]],
+        told: int,
+    ) -> None:
+        """Start the turn that tells ``news``; after it all up to ``told`` is known."""
+        self._too_long = self._stopped = False
         self._busy_since = self._clock.elapsed()
         self._waited_before = self._waited_s()
-        self._stopped = False
         self._called.clear()
         self.save()
         self._wake_task = asyncio.create_task(
-            self._wake(now, reasons, since), name=f"gem_wake_{self.gem.id}"
+            self._wake(now, reasons, since, news, told),
+            name=f"gem_wake_{self.gem.id}",
         )
         self._wake_task.add_done_callback(lambda _done: self._changed.set())
 
-    async def _wake(self, now: float, reasons: list[str], since: float | None) -> None:
-        state, told, kept = self.gem.state, self.folder.news.last_seq, []
-        news, began = self._news(state.news_seen), time.time()
+    async def _wake(
+        self,
+        now: float,
+        reasons: list[str],
+        since: float | None,
+        news: list[dict[str, Any]],
+        told: int,
+    ) -> None:
+        state, kept, began = self.gem.state, [], time.time()
+        looks = False
         self.desk.wrote = {e["path"] for e in news if is_letter(e)}
         replaced, shortened, around = "", 0, Around()
         try:
@@ -506,6 +573,7 @@ class LivingGem:
                 unopened=self.folder.results.unopened(),
                 around=(around.runs, around.sessions),
                 language=await self.desk.language(),
+                rests_until=state.rest_until,
             )
             if replaced:
                 text += f"\n\nYour earlier conversation is lost: {replaced}."
@@ -515,6 +583,8 @@ class LivingGem:
             if self._stopped:
                 # Its creature has read nothing, so the next wake tells the same.
                 report, told, kept = TurnReport("interrupted"), state.news_seen, reasons
+                state.news_tried = max([state.news_tried, *state.news_handed])
+                state.news_handed = []
             else:
                 symbols = [one for e in news for one in e.get("symbols") or []]
                 pictures = symbol_parts(creature.agent, symbols)
@@ -640,6 +710,14 @@ class LivingGem:
     def creature_id(self) -> str:
         return self.gem.state.creature_id
 
+    @property
+    def id(self) -> str:
+        return self.gem.id
+
+    @property
+    def look(self) -> str:
+        return self.gem.look
+
     def now(self) -> float:
         return self._clock.now()
 
@@ -663,11 +741,15 @@ class LivingGem:
 
     def hear(self, entry: dict[str, Any]) -> None:
         """Keep one piece of news; it may wake the Gem in the next round."""
-        due = {}
+        calls, due = Calls(self.gem.state.called_into), {}
+        if calls.has(entry.get("message", "")):
+            return
         if entry.get("manager"):
             due["due"] = self._held_until(entry["creature"])
         kept = self.folder.news.append({"at": self._clock.now(), **entry, **due})
         asked.note(self.gem.state, kept)
+        if kept.get("message"):
+            calls.add(kept)
         if entry["kind"] == "stopped":
             for item in self.folder.work.open():
                 if item.session_path == entry["path"]:
@@ -679,6 +761,29 @@ class LivingGem:
                     )
         self.save()
         self._changed.set()
+
+    def calls(self) -> list[dict[str, Any]]:
+        """What became of the messages that called it into a room."""
+        return Calls(self.gem.state.called_into).told(self._of_call)
+
+    def _of_call(self, call: dict[str, Any]) -> dict[str, Any]:
+        state, creature = self.gem.state, self.session.creature
+        if not asked.is_given(state, call["seq"]):
+            return {"state": "waits"}
+        if self.is_busy() or asked.is_read(state, call["seq"]):
+            wait = creature.agent.outage.told() if creature is not None else None
+            if wait is None:
+                return {"state": "works"}
+            again = datetime.fromisoformat(wait["at"]).timestamp()
+            return {"state": "model", "at": again}
+        now = self._clock.now()
+        resting = state.rest_until is not None and state.rest_until > now
+        at = (
+            min(self._called_at(now), state.rest_until) if resting else self._wakes_at()
+        )
+        if state.failures:
+            return {"state": "failed", "trouble": trouble(state.error), "at": at}
+        return {"state": "later", "at": at}
 
     def happened(self, happening: Happening) -> bool:
         """Take in what happened outside KT; whether it wakes it, now or after its rest."""

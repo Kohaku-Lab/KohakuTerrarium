@@ -20,9 +20,11 @@ from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Post, Reach
 from kohakuterrarium.studio.manage.change.subject import Subject
 from kohakuterrarium.studio.manage.point.point import beside_a_link
+from kohakuterrarium.studio.manage.rooms import manager_id
 from kohakuterrarium.studio.manage.targets import Target, Targets
 from kohakuterrarium.studio.manage.views import Member, SessionView, sessions
 from kohakuterrarium.studio.sessions import topology
+from kohakuterrarium.terrarium.attention.named import EVERYBODY, names_in
 from kohakuterrarium.terrarium.service.direct import (
     Question,
     answer_question,
@@ -36,6 +38,9 @@ from kohakuterrarium.utils.page_links import page_address
 logger = get_logger(__name__)
 
 WOKEN = "You are woken when the session ends its turn, fails or asks something."
+READ_LATER = (
+    "The creatures there read it with their next turn; @name has one read it now."
+)
 WAITING = page_address("waiting")
 
 
@@ -106,11 +111,19 @@ async def send(
         lives = letters.manager_of(as_engine(service), target.member.id)
         if written := _to_manager(service, caller, lives, text):
             return written
-    hears = book.follow(view, always=False)
     did = {"do": "wrote", "session": view.word, "title": view.title, "text": text}
     if target.channel:
-        said = await _say(service, caller, target, text, answers)
-        return Outcome(said, did=did)
+        said, held_for = await _say(service, caller, target, text, answers)
+        if reads := _named_in(view, text):
+            hears = book.follow(view, always=False)
+            if not held_for:
+                said += f" It is read now by {', '.join(reads)}."
+                said += f" {WOKEN}" * hears
+        elif not held_for:
+            said += f" {READ_LATER}"
+        room = {"room": f"{view.word}/#{target.channel}", "held_for": held_for}
+        return Outcome(said, did=did, room=room)
+    hears = book.follow(view, always=False)
     member = target.member
     said = await speak(service, caller, view, member, text)
     who = f"{member.name} in {view.word}"
@@ -131,6 +144,14 @@ async def send(
             f"{who} {'reads it during its current turn' if said.busy else 'has it'}."
         )
     return Outcome(f"{answer} {WOKEN}" if hears else answer, did=did)
+
+
+def _named_in(view: SessionView, text: str) -> list[str]:
+    """The creatures of a session that a message to one of its channels names."""
+    called, _others = names_in(text, [one.name for one in view.members])
+    if EVERYBODY in called:
+        return [one.name for one in view.members]
+    return sorted(called)
 
 
 def _to_manager(service: Any, caller: Caller, name: str, text: str) -> Outcome | None:
@@ -225,9 +246,10 @@ async def answer_there(
 
 async def _say(
     service: Any, caller: Caller, target: Target, text: str, answers: str
-) -> str:
-    """Send to a channel; what the caller is told."""
+) -> tuple[str, list[str]]:
+    """Send to a channel; what the caller is told, and the machines that get it later."""
     view, channel = target.view, target.channel
+    sender_id = manager_id(caller.kind, caller.id)
     if view.far:
         engine = as_engine(service)
         sent = await link.ask(
@@ -237,6 +259,7 @@ async def _say(
             channel=channel,
             text=text,
             sender=caller.name,
+            sender_id=sender_id,
             reply_to=answers or None,
         )
         message_id, held_for = sent["message_id"], sent["held_for"]
@@ -247,16 +270,18 @@ async def _say(
             channel,
             text,
             sender=caller.name,
+            sender_id=sender_id,
             reply_to=answers or None,
         )
         message_id, held_for = sent.message_id, sent.held_for
     said = f"Sent to #{channel} in {view.word}."
     if held_for:
         machines = " and ".join(held_for)
-        return f"{said} {machines} is away now and gets it once it is back."
+        said += f" {machines} is away now and gets it once it is back."
+        return said, list(held_for)
     if answers and not await _quotes(service, target, message_id):
         said += f" It quotes nothing: there is no message #{answers}."
-    return said
+    return said, []
 
 
 async def _quotes(service: Any, target: Target, message_id: str) -> bool:

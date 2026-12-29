@@ -61,6 +61,7 @@ import { canBecomeTwo } from "@/features/budding/asked"
 import { becomeTwoIn } from "@/features/budding/becomeTwo"
 import { askForLook, hasLook } from "@/features/looks/choose/asked"
 import { provideLookByName } from "@/features/looks/figure/lookByName"
+import { useRoomsStore } from "@/state/rooms/rooms"
 import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
@@ -369,7 +370,10 @@ export function createSessionV2({
 export function provideSessionV2(ctx) {
   provide(KEY, ctx)
   const creatures = () => ctx.instance.value?.creatures || []
-  provideLookByName((name) => creatures().find((one) => one.name === name)?.look || "")
+  const rooms = useRoomsStore()
+  provideLookByName(
+    (name) => [...creatures(), ...rooms.outside].find((one) => one.name === name)?.look || "",
+  )
   return ctx
 }
 

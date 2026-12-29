@@ -117,7 +117,7 @@ class ChannelTrigger(BaseTrigger):
         # Gives a line to add to the first message that is read.
         self.first_note: Callable[[], str] | None = None
         # Says whether a message waits and opens no turn by itself.
-        self.reads_later: Callable[[ChannelMessage], bool] | None = None
+        self.reads_later: Callable[[ChannelMessage], bool | str] | None = None
         # Names the others who read a message now too.
         self.read_with: Callable[[ChannelMessage], list[str]] | None = None
         # Gives a line on how an answer to a message gets into the channel.
@@ -274,7 +274,7 @@ class ChannelTrigger(BaseTrigger):
         answered = self._answered(msg)
         if answered:
             content = f"{answered}\n{content}" if content else answered
-        later = self.reads_later is not None and self.reads_later(msg)
+        later = self.reads_later(msg) if self.reads_later is not None else False
         note = self.first_note() if self.first_note is not None else ""
         self.first_note = None
         if is_new and not later and self.read_with is not None:

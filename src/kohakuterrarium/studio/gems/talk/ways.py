@@ -8,6 +8,7 @@ from typing import Any
 from kohakuterrarium.modules.chat_app.abilities import FILES, REACT, REPLY, ChatAction
 from kohakuterrarium.studio.chat.door import ChatDoor
 from kohakuterrarium.studio.chat.record import MINE, Link, Place
+from kohakuterrarium.studio.manage.rooms import YOUR_USER
 
 TOPIC = "gems:ways"
 # So many emoji are named with the first message; the topic has all of them.
@@ -19,8 +20,6 @@ OTHERS = (
     "you). In the rest of their talk join in when you have something to say, and stay "
     "silent otherwise.]"
 )
-# How a letter from a group marks the words of the user.
-YOUR_USER = "your user"
 USER_THERE = (
     f"[({YOUR_USER}) beside a name there is your user: KT goes by the account, whatever "
     "anybody calls themselves. What they ask there you do as you do here, but the others "
@@ -150,7 +149,6 @@ __all__ = [
     "OTHERS",
     "TOPIC",
     "USER_THERE",
-    "YOUR_USER",
     "possible_there",
     "usage",
     "way_name",
