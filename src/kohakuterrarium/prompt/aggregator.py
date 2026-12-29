@@ -35,6 +35,7 @@ from kohakuterrarium.prompt.framework_hints import (
     execution_model,
     get_framework_hint,
     is_default_hint,
+    system_line,
     working_folder_line,
 )
 from kohakuterrarium.modules.plugin.base import PluginContext as RuntimePluginContext
@@ -333,6 +334,22 @@ def prompt_sections(
         if how:
             parts.append(Section("presentation", how))
 
+    # What holds for every call stands before the tools that rely on it.
+    if include_hints:
+        execution = _build_execution_model(
+            registry,
+            tool_format,
+            overrides=framework_hint_overrides,
+            visibility=visibility,
+            background_jobs=background_jobs,
+        )
+        if execution:
+            parts.append(Section("execution", execution))
+
+        untrusted = _build_untrusted_content(framework_hint_overrides)
+        if untrusted:
+            parts.append(Section("untrusted", untrusted))
+
     is_native = tool_format == "native"
 
     if registry and include_tools and "{{ tools }}" not in base_prompt:
@@ -369,10 +386,6 @@ def prompt_sections(
             parts.append(Section("skills", skill_index))
 
     if include_hints:
-        untrusted = _build_untrusted_content(framework_hint_overrides)
-        if untrusted:
-            parts.append(Section("untrusted", untrusted))
-
         if not is_native:
             syntax = _build_call_syntax(
                 registry,
@@ -389,23 +402,17 @@ def prompt_sections(
             if output_hints:
                 parts.append(Section("output", output_hints))
 
-        execution = _build_execution_model(
-            registry,
-            tool_format,
-            overrides=framework_hint_overrides,
-            visibility=visibility,
-            background_jobs=background_jobs,
-        )
-        if execution:
-            parts.append(Section("execution", execution))
-
-        if (
-            working_folder
-            and not names_folder(rendered_base, working_folder)
-            and works_in_folder(registry, visible_tool_names(registry, visibility))
+        if working_folder and works_in_folder(
+            registry, visible_tool_names(registry, visibility)
         ):
-            line = working_folder_line(working_folder)
-            parts.append(Section("folder", line, same_as=""))
+            lines = []
+            if not names_folder(rendered_base, working_folder):
+                lines.append(working_folder_line(working_folder))
+            # The part about another place names the system there.
+            if not place:
+                lines.append(system_line())
+            if lines:
+                parts.append(Section("folder", " ".join(lines), same_as=""))
 
     if place:
         parts.append(Section("place", place))

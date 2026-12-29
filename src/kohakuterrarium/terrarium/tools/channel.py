@@ -54,9 +54,9 @@ class GroupChannelTool(GroupTool):
     @property
     def description(self) -> str:
         return (
-            "Create, change, delete, join, leave or read channels. Use it to set up "
-            "broadcast routes or read earlier messages. Not for output wires - use "
-            "group_wire."
+            "Create, change, delete, join, leave or read channels. Use it to open a "
+            "room where several talk, or to read what was said. Not for output wires - "
+            "use group_wire."
         )
 
     def get_parameters_schema(self) -> dict:
