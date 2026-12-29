@@ -406,8 +406,9 @@ async def test_random_sessions_go_on_with_what_the_model_had(tmp_path, seed):
                     pass
         else:
             goes_on = op == "cut" or _busy(agent)
-            had = agent.controller.conversation.get_messages()
             await _close(agent, store)
+            # A turn that a result began may have ended during the close.
+            had = agent.controller.conversation.get_messages()
             if op == "cut":
                 _cut_off_a_turn(path)
             agent, store = await _open(path)

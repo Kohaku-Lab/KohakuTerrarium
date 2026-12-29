@@ -78,7 +78,10 @@ async def test_only_a_server_without_a_connection_or_other_work_just_waits(code,
     try:
         line = await asyncio.wait_for(process.stdout.readline(), 30)
         assert line.strip() == b"ready"
-        assert await asyncio.to_thread(only_waits, process) is waits
+        # The program beside the server may still be on its way when that one is ready.
+        async with asyncio.timeout(20):
+            while await asyncio.to_thread(only_waits, process) is not waits:
+                await asyncio.sleep(0.05)
     finally:
         await terminate_process_tree(process)
     assert not only_waits(process)
