@@ -1,8 +1,8 @@
 <template>
   <div ref="backdropEl" class="kt-tap fixed inset-0 z-[60]" @click.stop="$emit('close')" @contextmenu.prevent.stop="$emit('close')">
-    <div ref="menuEl" role="menu" :aria-label="tab.label || tab.id" class="absolute box-border max-w-[calc(100%-8px)] max-h-[calc(100%-8px)] overflow-auto w-48 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 kt-text-body" @click.stop @contextmenu.prevent.stop>
+    <div ref="menuEl" role="menu" :aria-label="name" class="absolute box-border max-w-[calc(100%-8px)] max-h-[calc(100%-8px)] overflow-auto w-52 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 kt-text-body" @click.stop @contextmenu.prevent.stop>
       <div class="px-3 py-1 text-warm-400 truncate kt-text-micro border-b border-warm-200 dark:border-warm-700 mb-1">
-        {{ tab.id }}
+        {{ name }}
       </div>
 
       <button role="menuitem" class="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-warm-200/60 dark:hover:bg-warm-800" @click="emitAndClose('refresh')"><span class="i-carbon-renew text-iolite" /> {{ t("shell.tab.refresh") }}</button>
@@ -39,6 +39,7 @@ const { t } = useI18n()
 
 const props = defineProps({
   tab: { type: Object, required: true },
+  name: { type: String, default: "" },
   position: { type: Object, default: () => ({ x: 0, y: 0 }) },
   /** Index of ``tab`` within ``useTabsStore().tabs`` — drives the
    *  left/right enable/disable. Computed by the parent. */

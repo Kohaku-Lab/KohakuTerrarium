@@ -159,7 +159,10 @@ describe("RailItem endConversation", () => {
   })
 
   it("confirms through ElMessageBox when chosen from the desktop native menu", async () => {
-    window.__TAURI_INTERNALS__ = { invoke: vi.fn(async () => true) }
+    const shell = { surface: "desktop", protocol: 1, platform: "windows", contextMenus: true }
+    window.__TAURI_INTERNALS__ = {
+      invoke: vi.fn(async (name) => name !== "get_desktop_capabilities" || shell),
+    }
     const confirm = vi.spyOn(ElMessageBox, "confirm").mockResolvedValue("confirm")
 
     wrapper = mount(RailItem, { props: { instance: liveInstance } })
