@@ -43,7 +43,7 @@ describe("public Chat UI entry", () => {
     ]
 
     expect(DEFAULT_TOOL_BATCH_THRESHOLD).toBe(3)
-    expect(computeRenderGroups(tools)).toEqual([{ type: "tool-batch", tools, id: "batch_a" }])
+    expect(computeRenderGroups(tools)).toMatchObject([{ type: "tool-batch", tools, id: "batch_a" }])
     expect(summarizeBatch(tools)).toEqual({
       counts: { done: 2, running: 1, error: 0, interrupted: 0, other: 0 },
       names: [

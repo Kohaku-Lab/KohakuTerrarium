@@ -91,7 +91,55 @@ it.each([
     [["1", "a", "b"], ["ui-b"], ["2", "c"]],
   ],
   [
-    "not over words, a thought or a helper",
+    "over the thoughts between them, also those at the end of a row",
+    [
+      row("1", [a, thought]),
+      asked("a"),
+      row("2", [thought, b, thought]),
+      asked("b"),
+      row("3", [c, thought, words("Done.")]),
+    ],
+    [
+      ["1", "a+b+c"],
+      ["3", "Thinkinghm", "Done."],
+    ],
+  ],
+  [
+    "with the thought at the end of all, or before a helper",
+    [
+      row("1", [thought, a]),
+      asked("a"),
+      row("2", [b, thought, helper]),
+      asked("b"),
+      row("3", [c]),
+      asked("c"),
+      row("4", [thought, call("d"), thought]),
+    ],
+    [
+      ["1", "a+b"],
+      ["2", "s"],
+      ["3", "c+d"],
+    ],
+  ],
+  [
+    "without it while the answer is being written",
+    [row("1", [a, b]), asked("b"), { ...row("2", [c, thought]), _streaming: true }],
+    [
+      ["1", "a+b+c"],
+      ["2", "Thinkinghm"],
+    ],
+  ],
+  [
+    "a thought before words stays in its row",
+    [row("1", [a, b]), asked("b"), row("2", [c, thought]), asked("c"), row("3", [words("Done.")])],
+    [
+      ["1", "a+b+c"],
+      ["2", "Thinkinghm"],
+      ["3", "Done."],
+    ],
+  ],
+  [
+    "not over words or a helper",
     [
       row("1", [a, words("Now b.")]),
       asked("a"),
@@ -104,8 +152,7 @@ it.each([
     [
       ["1", "a", "Now b."],
       ["2", "b", "s"],
-      ["3", "c"],
-      ["4", "Thinkinghm", "d"],
+      ["3", "c+d"],
     ],
   ],
   [

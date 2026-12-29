@@ -94,19 +94,12 @@
 }
 
 .kt-conversation-reasoning {
-  padding: 0.25rem 0.5rem;
-  border: 1px solid color-mix(in srgb, var(--kt-conversation-accent-tint) 20%, transparent);
-  border-radius: 0.5rem;
-  background: color-mix(in srgb, var(--kt-conversation-accent-tint) 5%, transparent);
-}
-
-.dark .kt-conversation-reasoning {
-  border-color: color-mix(in srgb, var(--kt-conversation-accent-tint) 25%, transparent);
-  background: color-mix(in srgb, var(--kt-conversation-accent-tint) 10%, transparent);
+  /* Its words begin where those of a call beside it do. */
+  padding: 0.25rem calc(0.75rem + 1px);
 }
 
 .kt-conversation-reasoning summary {
-  color: var(--kt-conversation-accent);
+  color: var(--kt-conversation-muted);
   cursor: pointer;
   font-size: var(--kt-fs-caption);
 }

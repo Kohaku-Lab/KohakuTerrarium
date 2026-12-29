@@ -150,7 +150,7 @@ describe("ConversationMessage", () => {
 
     const callsAfterMount = computeRenderGroupsSpy.mock.calls.length
     expect(callsAfterMount).toBeGreaterThanOrEqual(1)
-    expect(computeRenderGroupsSpy).toHaveBeenLastCalledWith(parts)
+    expect(computeRenderGroupsSpy).toHaveBeenLastCalledWith(parts, expect.anything())
 
     await wrapper.setProps({ bare: true })
 
@@ -160,7 +160,7 @@ describe("ConversationMessage", () => {
     await wrapper.setProps({ message: { ...message, parts: nextParts } })
 
     expect(computeRenderGroupsSpy).toHaveBeenCalledTimes(callsAfterMount + 1)
-    expect(computeRenderGroupsSpy).toHaveBeenLastCalledWith(nextParts)
+    expect(computeRenderGroupsSpy).toHaveBeenLastCalledWith(nextParts, expect.anything())
   })
 
   it("rejects unsafe image URLs and preserves clear-message counts", () => {
