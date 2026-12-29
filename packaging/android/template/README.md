@@ -36,8 +36,10 @@ Briefcase-generated tree between ``briefcase create android`` and
   the computer before the app uses its login there; ``KeptProof.java``
   keeps that for some seconds for the page on the screen.
   ``Computers.java`` keeps what is known of an address in step where
-  it stands under two computers.  ``Addresses``, ``Computers``,
-  ``Proof`` and ``KeptProof`` use nothing of Android, and
+  it stands under two computers.  ``ByCode.java`` is what is different
+  while the app goes to a computer whose code the user reads.
+  ``Addresses``, ``Computers``, ``Proof``, ``KeptProof`` and ``ByCode``
+  use nothing of Android, and
   ``tests/integration/outside/test_android_proof.py`` and
   ``tests/unit/packaging/test_android_addresses.py`` run them on a
   computer with a JDK.

@@ -152,7 +152,7 @@ final class Reach {
     private static boolean knowsUs(
         Context context, String computer, String address, AtomicBoolean unpaired
     ) {
-        Proof.Result met = Kt.prove(context, computer, address);
+        Proof.Result met = Kt.prove(context, computer, address, Proof.WAIT_MS);
         if (met == Proof.Result.WRONG) unpaired.set(true);
         if (met != Proof.Result.PROVEN) return false;
         try {

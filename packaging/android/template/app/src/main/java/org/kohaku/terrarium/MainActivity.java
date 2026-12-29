@@ -116,8 +116,6 @@ public class MainActivity extends Activity {
     private static final String LICENCES = "sandbox/bin/licences.json";
     // How long a computer may take to begin its page.
     private static final int COMPUTER_MS = 12_000;
-    // A new pairing goes to the very address its code was read at.
-    private static final String CODE = "#pair=";
     // Marks an answer the app gave a page itself, and what an address says to everybody.
     private static final String FROM_APP = "X-KT-App";
     private static final String KNOWN_PATH = "/healthz";
@@ -145,6 +143,7 @@ public class MainActivity extends Activity {
     private String phoneShow = "";
     // That of the address the page of a computer comes from.
     private final KeptProof pageProof = new KeptProof(SystemClock::elapsedRealtime);
+    private final ByCode byCode = new ByCode();
     private final ConnectivityManager.NetworkCallback networks =
         new ConnectivityManager.NetworkCallback() {
             @Override
@@ -392,6 +391,7 @@ public class MainActivity extends Activity {
                 // The page of before is not what the user waits for.
                 if (destroyed || !places.isAtComputer() || searching || isLeft(url)) return;
                 mainHandler.removeCallbacks(computerLate);
+                byCode.shows(url);
                 places.movedTo(url);
                 showPage();
             }
@@ -470,7 +470,7 @@ public class MainActivity extends Activity {
         if (!Proof.isNeeded(address)) return true;
         String computer = Reach.ownerOf(getApplicationContext(), address);
         return computer.isEmpty() || pageProof.holds(address, () ->
-            Kt.isTheOne(getApplicationContext(), computer, address));
+            Kt.isTheOne(getApplicationContext(), computer, address, byCode.proofMs()));
     }
 
     /** Whether ``address`` is one of a computer that the app is not at any more. */
@@ -605,7 +605,7 @@ public class MainActivity extends Activity {
     private void openComputer(String address, String name) {
         if (destroyed || webView == null || !places.goToComputer(address, name)) return;
         probeHandler.removeCallbacksAndMessages(null);
-        if (address.contains(CODE)) {
+        if (ByCode.isIn(address)) {
             Reach.pairsAnew(this, places.computer());
             pageProof.beginsAnew();
             places.use(places.computer());
@@ -668,7 +668,8 @@ public class MainActivity extends Activity {
         shownHost = 0;
         showStatus(words("computer_connecting", places.computerName()));
         mainHandler.removeCallbacks(computerLate);
-        mainHandler.postDelayed(computerLate, COMPUTER_MS);
+        byCode.loads(address);
+        mainHandler.postDelayed(computerLate, byCode.pageMs(COMPUTER_MS));
         pageMoves = true;
         // The login page of a tunnel may count on the white of a browser.
         webView.setBackgroundColor(Color.WHITE);
@@ -720,9 +721,10 @@ public class MainActivity extends Activity {
             changeOver(target.getQueryParameter("address"), target.getQueryParameter("path"));
         } else if (asked && places.isPhone(page)) {
             if ("computer".equals(target.getHost())) {
-                // The page of the phone asks once: it stays until that of the computer comes.
-                if (places.isAtComputer()) return true;
-                openComputer(target.getQueryParameter("url"), target.getQueryParameter("name"));
+                String to = target.getQueryParameter("url");
+                if (ByCode.goes(to, places.isAtComputer())) {
+                    openComputer(to, target.getQueryParameter("name"));
+                }
             } else if ("share".equals(target.getHost())) {
                 share(target.getQueryParameter("text"));
             } else if ("paste".equals(target.getHost())) {

@@ -36,7 +36,8 @@ public class Asked {
         Iterator<String> cookies = List.of("kt_device=" + one[1] + ".of-before",
             "a=b; kt_device=" + one[1] + "." + one[2]).iterator();
         Proof.Result answer = one[3].equals("paired")
-            ? Proof.ask(one[0], cookies::next) : Proof.ask(one[0], one[1], one[2]);
+            ? Proof.ask(one[0], cookies::next, 60_000)
+            : Proof.ask(one[0], one[1], one[2], 60_000);
         System.out.print(answer + " " + all.trusts(one[0], answer) + " " + all.mayShow(one[0]));
     }
 }
@@ -73,6 +74,25 @@ public class Kept {
     }
 }
 """
+# What the app does with the requests of a page, and how long it waits.
+CODED = """package org.kohaku.terrarium;
+
+public class Coded {
+    public static void main(String[] one) {
+        ByCode way = new ByCode();
+        for (String step : one) {
+            String[] said = step.split(" ");
+            switch (said[0]) {
+                case "loads": way.loads(said[1]); break;
+                case "shows": way.shows(said[1]); break;
+                default: System.out.print(ByCode.goes(said[1], said[0].equals("underway")) + " ");
+                    continue;
+            }
+            System.out.print(way.proofMs() + "/" + way.pageMs(12_000) + " ");
+        }
+    }
+}
+"""
 
 
 @pytest.fixture(scope="module")
@@ -84,8 +104,11 @@ def built(tmp_path_factory):
     folder = tmp_path_factory.mktemp("java")
     (folder / "Asked.java").write_text(ASKED, encoding="utf-8")
     (folder / "Kept.java").write_text(KEPT, encoding="utf-8")
-    files = [JAVA / f"{name}.java" for name in ("Addresses", "Proof", "KeptProof")]
-    files += [folder / "Asked.java", folder / "Kept.java"]
+    files = [
+        JAVA / f"{name}.java" for name in ("Addresses", "ByCode", "Proof", "KeptProof")
+    ]
+    (folder / "Coded.java").write_text(CODED, encoding="utf-8")
+    files += [folder / f"{name}.java" for name in ("Asked", "Kept", "Coded")]
     command = ["javac", "-encoding", "UTF-8", "-d", folder, *files]
     subprocess.run(command, check=True, timeout=120)
     return folder
@@ -100,6 +123,28 @@ def test_a_page_asks_once_for_its_parts_and_again_where_it_begins_anew(built):
         command, capture_output=True, text=True, check=True, timeout=120
     )
     assert asked.stdout == "1+ 2+ 2+ 3- 3- 4+ 5- 6+ 7+ false"
+
+
+def test_a_code_the_user_reads_always_leads_on_and_gives_the_computer_time(built):
+    """On its way to a computer the app goes to no other one by itself, but always to one
+    whose code is read; until its page is there that one has longer for its proof."""
+    steps = {
+        "underway http://a": "false",
+        "underway http://b/#pair=x": "true",
+        "resting http://a": "true",
+        "loads http://a": "2500/12000",
+        "loads http://b/#pair=x": "8000/20000",
+        "shows http://b/#pair=x": "8000/20000",
+        "shows http://b/": "2500/12000",
+    }
+    asked = subprocess.run(
+        ["java", "-cp", built, "org.kohaku.terrarium.Coded", *steps],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=120,
+    )
+    assert asked.stdout.split() == list(steps.values())
 
 
 class Other(socketserver.ThreadingTCPServer):

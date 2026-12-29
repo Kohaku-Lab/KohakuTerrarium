@@ -25,7 +25,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import { useLayer } from "@/design/dom/useLayer"
 import { HINT, LINK, PRIMARY, SECONDARY } from "@/features/accounts/hosts/fields/styles"
 import { answersSomewhere } from "@/features/accounts/hosts/places/otherAddress"
-import { lostComputer, stayOnPhone } from "@/features/accounts/hosts/places/useAppPlace"
+import { leadsOn, lostComputer, stayOnPhone } from "@/features/accounts/hosts/places/useAppPlace"
 import { openComputer } from "@/platform/device/phoneApp"
 import { shownAddress } from "@/platform/hosts/address"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -42,9 +42,9 @@ const openList = (page) => window.dispatchEvent(new CustomEvent("kt-open-host-pi
 let timer = 0
 let here = true
 async function look() {
-  const back = !document.hidden && (await answersSomewhere(lostComputer.value.url))
+  const back = !document.hidden && !leadsOn.value && (await answersSomewhere(lostComputer.value.url))
   if (!here) return
-  if (back) openComputer(lostComputer.value)
+  if (back && !leadsOn.value) openComputer(lostComputer.value)
   else timer = setTimeout(look, RETRY_MS)
 }
 onMounted(() => (timer = setTimeout(look, RETRY_MS)))

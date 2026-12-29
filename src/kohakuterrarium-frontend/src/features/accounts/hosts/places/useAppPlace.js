@@ -16,6 +16,9 @@ import { useHostsStore } from "@/platform/hosts/hosts"
 /** The computer this phone wanted to show and could not, as `{ url, name, unpaired }`; null for none. */
 export const lostComputer = ref(null)
 
+/** Whether the user has read or typed where the app is to go: nothing else moves it then. */
+export const leadsOn = ref(false)
+
 /** What leads on while this address does not, as `{ go, text }` with the key of its words; null for none. */
 export const wayOn = shallowRef(null)
 

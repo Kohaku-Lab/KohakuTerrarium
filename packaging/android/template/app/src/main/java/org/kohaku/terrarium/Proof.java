@@ -28,7 +28,7 @@ final class Proof {
     enum Result { PROVEN, SILENT, WRONG }
 
     private static final String PATH = "/pair/proof";
-    private static final int WAIT_MS = 2_500;
+    static final int WAIT_MS = 2_500;
     private static final int LONGEST = 8_192;
     // The id of a device, as this app and KohakuTerrarium write it.
     private static final Pattern ID = Pattern.compile("[\\w-]{1,100}");
@@ -45,13 +45,13 @@ final class Proof {
 
     /**
      * Ask ``address`` for its proof by the login that ``cookies`` have; again when that became
-     * another one meanwhile, as at a pairing.  Blocks.
+     * another one meanwhile, as at a pairing.  Blocks, each time up to ``waitMs``.
      */
-    static Result ask(String address, Supplier<String> cookies) {
+    static Result ask(String address, Supplier<String> cookies, int waitMs) {
         String before = loginOf(cookies);
-        Result answer = askBy(address, before);
+        Result answer = askBy(address, before, waitMs);
         String now = loginOf(cookies);
-        return now.equals(before) ? answer : askBy(address, now);
+        return now.equals(before) ? answer : askBy(address, now, waitMs);
     }
 
     private static String loginOf(Supplier<String> cookies) {
@@ -60,14 +60,14 @@ final class Proof {
         return login.find() ? login.group(1) + "." + login.group(2) : "";
     }
 
-    private static Result askBy(String address, String login) {
+    private static Result askBy(String address, String login, int waitMs) {
         int dot = login.indexOf('.');
         if (dot < 0) return Result.WRONG;
-        return ask(address, login.substring(0, dot), login.substring(dot + 1));
+        return ask(address, login.substring(0, dot), login.substring(dot + 1), waitMs);
     }
 
     /** Ask ``address`` for its proof to ``device``, by the ``secret`` both know; blocks. */
-    static Result ask(String address, String device, String secret) {
+    static Result ask(String address, String device, String secret, int waitMs) {
         if (!ID.matcher(device).matches()) return Result.WRONG;
         byte[] random = new byte[32];
         new SecureRandom().nextBytes(random);
@@ -75,7 +75,7 @@ final class Proof {
         String said;
         try {
             said = post(address + PATH,
-                "{\"device\":\"" + device + "\",\"number\":\"" + number + "\"}");
+                "{\"device\":\"" + device + "\",\"number\":\"" + number + "\"}", waitMs);
         } catch (IOException e) {
             return Result.SILENT;
         }
@@ -102,10 +102,10 @@ final class Proof {
         }
     }
 
-    private static String post(String address, String body) throws IOException {
+    private static String post(String address, String body, int waitMs) throws IOException {
         HttpURLConnection asked = (HttpURLConnection) new URL(address).openConnection();
-        asked.setConnectTimeout(WAIT_MS);
-        asked.setReadTimeout(WAIT_MS);
+        asked.setConnectTimeout(waitMs);
+        asked.setReadTimeout(waitMs);
         asked.setInstanceFollowRedirects(false);
         asked.setRequestMethod("POST");
         asked.setDoOutput(true);

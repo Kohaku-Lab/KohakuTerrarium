@@ -195,21 +195,27 @@ final class Kt {
 
     /** Whether ``origin`` is ``kt``; blocks where that has to be asked. */
     static boolean isTheOne(Context context, String kt, String origin) {
-        return prove(context, kt, origin) == Proof.Result.PROVEN;
+        return isTheOne(context, kt, origin, Proof.WAIT_MS);
+    }
+
+    static boolean isTheOne(Context context, String kt, String origin, int waitMs) {
+        return prove(context, kt, origin, waitMs) == Proof.Result.PROVEN;
     }
 
     /** ``PROVEN`` for ``kt``, ``WRONG`` for an answer without its proof, or ``SILENT``; blocks. */
-    static Proof.Result prove(Context context, String kt, String origin) {
+    static Proof.Result prove(Context context, String kt, String origin, int waitMs) {
         if (!Proof.isNeeded(origin)) return Proof.Result.PROVEN;
-        Proof.Result answer =
-            Proof.ask(origin, () -> CookieManager.getInstance().getCookie(origin));
+        Proof.Result answer = Proof.ask(
+            origin, () -> CookieManager.getInstance().getCookie(origin), waitMs
+        );
         return Reach.trusts(context, kt, origin, answer) ? Proof.Result.PROVEN : answer;
     }
 
     /** Bring ``ticket`` to ``origin`` and keep the login it gives for it; whether it did. */
     static boolean enter(String origin, String device, String ticket)
             throws IOException, JSONException {
-        if (Proof.isNeeded(origin) && Proof.ask(origin, device, ticket) != Proof.Result.PROVEN) {
+        if (Proof.isNeeded(origin)
+            && Proof.ask(origin, device, ticket, Proof.WAIT_MS) != Proof.Result.PROVEN) {
             return false;
         }
         JSONObject body = new JSONObject().put("ticket", ticket);
