@@ -61,21 +61,27 @@ tools:
 | --- | --- | --- |
 | 1 | 生物的基礎提示詞 | 一律 |
 | 2 | `## Presenting your answer` | 有外掛透過 `presentation_contribution()` 回傳內容 |
-| 3 | `## Available Functions` | `tool_format != "native"` |
-| 4 | `## Function Documentation` | 有工具的層級為 `full` |
-| 5 | `## Tool guidance` | 有工具回傳 `prompt_contribution()` |
-| 6 | 外掛貢獻 | 已註冊的外掛回傳內容 |
-| 7 | `## Skills` | skill registry 不是空的 |
-| 8 | `## Working with the group` | 生物與其他生物同在一張圖，或有頻道或 wire |
-| 9 | `## Your place in the group` | 同 8：它的名字、頻道與輸出 wire |
-| 10 | `## Your team` | 生物與其他生物同在一張圖 |
-| 11 | `## Untrusted content` | `include_hints_in_prompt` |
-| 12 | `## Calling functions` | `tool_format != "native"` |
-| 13 | `## Output format` | `include_hints_in_prompt` 且 `tool_format != "native"` |
-| 14 | `## Execution model` | `include_hints_in_prompt`，且有可見的工具或 sub-agent；見下文 |
-| 15 | 工作資料夾，一行 | `include_hints_in_prompt`，有在其中工作的可見工具，且基礎提示詞沒有寫出它 |
+| 3 | `## Execution model` | `include_hints_in_prompt`，且有可見的工具或 sub-agent；見下文 |
+| 4 | `## Untrusted content` | `include_hints_in_prompt` |
+| 5 | `## Available Functions` | `tool_format != "native"` |
+| 6 | `## Function Documentation` | 有工具的層級為 `full` |
+| 7 | `## Tool guidance` | 有工具回傳 `prompt_contribution()` |
+| 8 | 外掛貢獻 | 已註冊的外掛回傳內容 |
+| 9 | `## Skills` | skill registry 不是空的 |
+| 10 | `## Calling functions` | `tool_format != "native"` |
+| 11 | `## Output format` | `include_hints_in_prompt` 且 `tool_format != "native"` |
+| 12 | 工作資料夾與作業系統，一行 | `include_hints_in_prompt`，且有在資料夾裡工作的可見工具；基礎提示詞已寫出資料夾時略去資料夾，工具在別的地點工作時略去作業系統 |
+| 13 | 另一個地點 | 生物的工具在另一台電腦上工作 |
+| 14 | `## The graph` | 生物能呼叫 `group_add_node`，或同 15 |
+| 15 | `## Working with the group` | 生物與其他生物同在一張圖，或有頻道或 wire |
+| 16 | `## Your place in the group` | 同 15：它的名字、頻道與輸出 wire |
+| 17 | `## Your team` | 生物與其他生物同在一張圖 |
 
-第 8 至第 10 區段由 `terrarium/runtime_prompt.py` 產生，放在有標記包圍的區塊裡，並在每次拓樸改變時重新組合，因此不會過時。單獨的生物在這幾段花費零位元組；一接上線，區塊就會出現。這些區段不重複群組工具的描述已經說明的內容；隨每個頻道或 wire 改變的部分自成一個區段，所以告知這種改變時不必重述其餘部分。
+順序由一般到特殊：這隻生物是誰、怎麼回答、每次呼叫都適用什麼、它能做什麼，最後是屬於這段對話的部分。最後這部分每段對話都不同，所以前面的文字保持一樣，供應商的快取用得上。
+
+每件事只在需要的地方說一次：每次呼叫都適用的寫在區段裡，某一種呼叫才需要的寫在工具上，少見的情況寫在 `## Reference` 以下。
+
+第 14 至第 17 區段由 `terrarium/runtime_prompt.py` 產生，放在有標記包圍的區塊裡，並在每次拓樸改變時重新組合，因此不會過時。`## The graph` 說明團隊是什麼（一張成員彼此平等的圖，沒有唯一的上層），以及什麼時候用訊息、頻道或輸出 wire。單獨的生物只要能開別的生物就有這一段，因為它在有團隊之前就要決定要不要組團隊；開不了生物的，單獨時在這幾段花費零位元組。一接上線，另外三段就出現在旁邊。這些區段不重複群組工具的描述已經說明的內容；隨每個頻道或 wire 改變的部分自成一個區段，所以告知這種改變時不必重述其餘部分。
 
 ### 對話進行中的改變
 
@@ -102,11 +108,12 @@ tools:
 
 `prompt/framework_hints.py` 裡有六個標準、可覆寫的區塊：`framework.execution_model`、`framework.call_syntax`、`framework.output_model`、`framework.untrusted_content`、`framework.group_model`、`framework.group_growth`。`kohaku.yaml` 的套件層級 `framework_hints:` 會併在生物層級的 `framework_hint_overrides` 之下；空字串會完全省略該區塊。
 
-覆寫只取代區塊的文字，不取代它的條件：主題存在時區塊才會出現。`## Execution model` 由幾個部分組成，每個部分只在它的主題可見時保留（已扣除外掛可見性、缺少的 renderer 與關掉的工具）：
+覆寫只取代區塊的文字，不取代它的條件：主題存在時區塊才會出現。`framework.group_model` 的一份覆寫同時代表 `## The graph` 和 `## Working with the group`。`## Execution model` 由幾個部分組成，每個部分只在它的主題可見時保留（已扣除外掛可見性、缺少的 renderer 與關掉的工具）：
 
 | 部分 | 保留條件 |
 | --- | --- |
-| 工具結果在下一次呼叫模型時送達；呼叫紀律的那一句 | 一律（只要該區段存在） |
+| 工具結果在下一次呼叫模型時送達 | 一律（只要該區段存在） |
+| 寫呼叫時只寫呼叫本身，旁邊不加別的 | `tool_format != "native"` |
 | sub-agent 預設在背景執行 | 有可見的 sub-agent |
 | 接受 `run_in_background` 的工具 | 有宣告 `supports_background` 的可見工具 |
 | 背景工作只回報一次；說明啟動了什麼，不要輪詢或重複做 | 上面兩者之一 |
