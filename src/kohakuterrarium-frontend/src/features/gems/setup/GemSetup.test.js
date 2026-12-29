@@ -103,21 +103,16 @@ it("starts from the first step with what is filled in already", async () => {
   expect(wrapper.emitted("made")[0][1]).toBe(false)
 })
 
-it("remembers earlier things unless that is taken off, and says what comes with it", async () => {
+it("remembers earlier things only when that is chosen, and says before what comes with it", async () => {
   gems.options.mockResolvedValue({ rhythms: [], memory: "missing" })
   await open()
-  // Who starts at once has not seen the switch.
-  expect(wrapper.find("footer").text()).toContain("kt-biome")
-  await part("gem-next").trigger("click")
-  expect(wrapper.find("footer").text()).not.toContain("kt-biome")
-  const memory = () => part("gem-memory").text()
-  const withPackage = memory()
-  await wrapper.findComponent('[data-test="gem-remembers"]').setValue(false)
-  expect(memory().length).toBeLessThan(withPackage.length)
-  await part("gem-step-1").trigger("click")
-  expect(wrapper.find("footer").text()).not.toContain("kt-biome")
   await part("gem-start-now").trigger("click")
   expect(gems.create.mock.calls[0][0].settings.remembers).toBe(false)
+  await part("gem-next").trigger("click")
+  expect(part("gem-memory").text()).toContain("kt-biome")
+  await wrapper.findComponent('[data-test="gem-remembers"]').setValue(true)
+  await part("gem-start-now").trigger("click")
+  expect(gems.create.mock.calls[1][0].settings.remembers).toBe(true)
 })
 
 it("shows each step from its top", async () => {

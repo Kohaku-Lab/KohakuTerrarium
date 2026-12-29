@@ -23,7 +23,7 @@ const draft = defineModel("draft", { type: Object, required: true })
 const { t } = useI18n()
 const auth = useAuthStore()
 const needs = computed(() => {
-  if (!draft.value.settings.remembers || props.memory === "ready") return ""
+  if (props.memory === "ready") return ""
   if (props.memory === "old") return t("gems.setup.remembersOld")
   return t(auth.mayChangeHost ? "gems.setup.remembersInstalls" : "gems.setup.remembersAdmin")
 })

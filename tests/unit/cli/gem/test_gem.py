@@ -188,10 +188,9 @@ def test_new_set_and_work(server, capsys, tmp_path, monkeypatch):
         "name": "Ruby",
         "purpose": "tidy",
         "looks_after": [str(tmp_path)],
-        "settings": {"remembers": True},
     }
-    assert _run("new", "Jade", "--no-remember") == 0
-    assert asked[-2][2]["settings"] == {"remembers": False}
+    assert _run("new", "Jade", "--remember") == 0
+    assert asked[-2][2]["settings"] == {"remembers": True}
     capsys.readouterr()
     one = {"tokens": 1_600_000, "usd": "0.08"}
     month = {"measured": True, "rhythms": {"day": one}}

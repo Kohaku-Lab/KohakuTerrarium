@@ -4,8 +4,8 @@ lives with one.
 A phone, a KT without a key or a package, a person who comes by a link to a page of KT and
 reads it in their language. They look for "gem" in the search and get to the setup of a
 Gem. It needs a model: they connect their own server, and are back at the setup with the name
-they had typed, and nothing of the way there behind it. The Gem shall remember earlier things, as
-the setup offers it, so the package for that comes by itself and brings the chat app they want
+they had typed, and nothing of the way there behind it. They have the Gem remember earlier
+things, so the package for that comes by itself and brings the chat app they want
 too. They read the steps in their language, are told in it
 that they pasted a wrong token, and connect a bot. The model server, the marketplace and the
 chat app are of the test.
@@ -150,6 +150,7 @@ def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
             assert server.get("/api/gems/options")["memory"] == "missing"
             part("gem-next").tap()
             part("gem-memory").get_by_text("kt-biome").wait_for()
+            part("gem-memory").locator(".el-switch").tap()
             part("gem-next").tap()
             part("gem-wants-chat").tap()
             part("gem-start").tap()

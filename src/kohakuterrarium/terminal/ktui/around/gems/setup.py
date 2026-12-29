@@ -465,14 +465,15 @@ def _quiet_text(_desk: Desk, values: Values) -> str:
 
 def _memory_text(desk: Desk, values: Values) -> str:
     said = say("on" if values["settings"]["remembers"] else "off")
-    needs = _MEMORY_NEEDS.get(desk.memory, "")
-    return f"{said} · {say(needs)}" if needs else said
+    parts = [_MEMORY_USES, _MEMORY_NEEDS.get(desk.memory, "")]
+    return " · ".join([said, *(say(part) for part in parts if part)])
 
 
 def _on(name: str) -> Callable[[Desk, Values], str]:
     return lambda _, values: say("on" if values["settings"][name] else "off")
 
 
+_MEMORY_USES = "uses tokens of its own at every wake"
 # What stands beside the switch while the package for it is not here.
 _MEMORY_NEEDS = {
     "missing": "with the package kt-biome, which KT installs for it",

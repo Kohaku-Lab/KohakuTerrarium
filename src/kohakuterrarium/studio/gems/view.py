@@ -135,7 +135,7 @@ def options(*, everywhere: bool, git: bool, memory: str) -> dict[str, Any]:
         ],
         "own_ideas": list(IDEAS),
         "wake_forms": WAKE_FORMS,
-        "defaults": GemSettings(remembers=True).to_dict(),
+        "defaults": GemSettings().to_dict(),
     }
 
 

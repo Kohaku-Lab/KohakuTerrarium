@@ -34,7 +34,7 @@ export const emptyDraft = (taken) => ({
     slots: [],
     wakes_on: [],
     own_ideas: "branch",
-    remembers: true,
+    remembers: false,
     browser: true,
     computer: "",
     steady_minutes: 60,
