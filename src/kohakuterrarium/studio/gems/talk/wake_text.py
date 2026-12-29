@@ -29,7 +29,7 @@ hello, {language}, in two or three sentences: who you are, and that you are ther
 from now on. When they have told you what they want you for, say how you begin with it.
 Ask how they like to be called and what is on their mind these days. When something above
 shows what they are busy with, mention it by its name, like somebody who noticed and would
-like to help."""
+like to help. What they tell you of themselves goes into the book about them."""
 _FREE_TIME = """
 Nothing has come in, so the time is yours. Look around the place, and think of your user:
 what will they meet today and this week, what would they be glad to find ready or done?
@@ -103,6 +103,7 @@ def wake_text(
     unopened: Sequence[str] = (),
     around: tuple[str, str] = ("", ""),
     others: Sequence[str] = (),
+    book: Sequence[str] = (),
     language: str = "en",
     rests_until: float | None = None,
 ) -> str:
@@ -114,7 +115,8 @@ def wake_text(
     of what its tools returned earlier only the first lines are left. ``around`` is
     what runs, and which sessions have something new since ``looked_at``; ``changed``
     tells the same of the projects, line by line. ``others`` has a line for each other
-    manager with something in hand. ``language`` is the one in which
+    manager with something in hand, ``book`` what the book about the user tells now.
+    ``language`` is the one in which
     KT speaks to the user. ``rests_until`` is the end of a rest that goes on after this
     wake: the user called it into a room.
     """
@@ -151,6 +153,7 @@ def wake_text(
         lines += ["\nSessions with something new since you last looked:", new]
     if others:
         lines += ["\nWhat the others here have in hand:", *others]
+    lines += book
     if unopened:
         lines.append(
             "\nYour user has these results and, as far as KT knows, has not opened them "

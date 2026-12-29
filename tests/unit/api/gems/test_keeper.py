@@ -265,6 +265,42 @@ def test_every_account_has_its_own_gems(accounts, monkeypatch):
         refused = client.post(GEMS, json=body, headers=ben)
         assert refused.status_code == 403
         _until(lambda: client.get(f"{GEMS}/ruby/diary", headers=ann).json()["entries"])
+        _the_book_of_one_is_not_that_of_another(client, ann, ben)
+
+
+def _the_book_of_one_is_not_that_of_another(client, ann, ben):
+    """What the page does with the book about its user; ``was`` guards the newer words."""
+    book = f"{GEMS}/book"
+    assert client.get(book, headers=ann).json() == {"pages": []}
+    new = {"title": "Mum", "text": "Likes orchids"}
+    line = client.post(f"{book}/lines", json=new, headers=ann).json()
+    here = {"page": "portrait", "text": "Call me Ann"}
+    client.post(f"{book}/lines", json=here, headers=ann)
+    pages = client.get(book, headers=ann).json()["pages"]
+    assert [page["id"] for page in pages] == ["portrait", "p1"]
+    assert pages[0]["title"] and pages[1]["lines"] == [line]
+    assert (line["by"], line["from"]) == (None, None)
+    assert client.get(book, headers=ben).json() == {"pages": []}
+
+    one = f"{book}/lines/{line['id']}"
+    said = {"text": "Likes tulips", "was": "Likes orchids"}
+    assert client.patch(one, json=said, headers=ann).json()["earlier"] is True
+    late = client.patch(one, json=said | {"text": "Likes roses"}, headers=ann)
+    assert late.status_code == 409
+    assert late.json()["detail"]["text"] == "Likes tulips"
+    assert client.patch(one, json=said, headers=ben).status_code == 404
+    assert client.patch(one, json={"text": " "}, headers=ann).status_code == 400
+
+    assert client.delete(one, headers=ann).json() == {"id": line["id"]}
+    assert len(client.get(book, headers=ann).json()["pages"]) == 1
+    assert client.delete(one, headers=ann).status_code == 404
+    back = client.post(f"{one}/restore", headers=ann).json()
+    assert back["text"] == "Likes tulips"
+    renamed = client.patch(f"{book}/pages/p1", json={"title": "Mama"}, headers=ann)
+    assert renamed.json() == {"id": "p1", "title": "Mama"}
+    # A Gems that is called like an address gets another one.
+    made = client.post(GEMS, json={"name": "Book"}, headers=ann).json()
+    assert made["id"] == "book-2"
 
 
 def test_the_gem_of_a_limited_account_stays_in_its_folders(accounts):
@@ -296,7 +332,7 @@ def test_the_gem_of_a_limited_account_stays_in_its_folders(accounts):
         assert agent.limits is not None
         offer = client.get(f"{GEMS}/options", headers=cat).json()
         assert offer["everywhere"] is False
-        assert "anywhere on this machine" not in gem.desk.prompt()
+        assert f"keeps their things in: {host._reach.folder}." in gem.desk.prompt()
         assert agent.registry.get_tool("bash") is None
         assert agent.registry.get_tool("kt_look") is not None
         assert host._reach.refuses(str(outside))

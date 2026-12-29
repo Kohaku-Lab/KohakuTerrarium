@@ -11,6 +11,8 @@ if sys.platform == "win32":
 
 # In the registry of Windows, which has the present place of a folder that was moved.
 _SHELL = r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders"
+# Which home the user has that is logged in.
+_LOGIN = "Volatile Environment"
 _WINDOWS = {
     "Documents": "Personal",
     "Downloads": "{374DE290-123F-4565-9164-39C4925E467B}",
@@ -40,18 +42,23 @@ def own_folders() -> list[str]:
 
 
 def _of_windows() -> Mapping[str, str]:
+    """Where they were moved; of a KT that was given another home nothing is."""
     found = {}
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _SHELL) as key:
-            for name, value in _WINDOWS.items():
-                try:
-                    said, _kind = winreg.QueryValueEx(key, value)
-                except OSError:
-                    continue
-                found[name] = os.path.expandvars(str(said))
-    except OSError:
-        pass
+    own = _value(_LOGIN, "USERPROFILE")
+    if own and os.path.normcase(own) != os.path.normcase(str(Path.home())):
+        return found
+    for name, value in _WINDOWS.items():
+        if said := _value(_SHELL, value):
+            found[name] = os.path.expandvars(said)
     return found
+
+
+def _value(place: str, name: str) -> str:
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, place) as key:
+            return str(winreg.QueryValueEx(key, name)[0])
+    except OSError:
+        return ""
 
 
 def _of_xdg(home: Path) -> Mapping[str, str]:

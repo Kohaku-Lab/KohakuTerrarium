@@ -6,7 +6,7 @@ without one, in ``kt run`` or by a user's click, has no tool and no text of it.
 
 from typing import Any
 
-from kohakuterrarium.builtins.plugins.gems.specs import TOOL_NAMES, TOOL_SPECS, TOPICS
+from kohakuterrarium.builtins.plugins.gems.specs import GEM_SPECS, TOOL_NAMES, TOPICS
 from kohakuterrarium.builtins.plugins.gems.tool import GemTool
 from kohakuterrarium.builtins.tools.info import InfoTool
 from kohakuterrarium.core.events import EventType
@@ -51,7 +51,7 @@ class GemsPlugin(BasePlugin):
     def __init__(self, **_options: Any) -> None:
         super().__init__()
         self._context: PluginContext | None = None
-        self._tools = [GemTool(self, spec) for spec in TOOL_SPECS]
+        self._tools = [GemTool(self, spec) for spec in GEM_SPECS]
         # For a creature that has none; it reads the topics of this plugin.
         self._info = InfoTool()
         # What it was told last of the session the user looked at.

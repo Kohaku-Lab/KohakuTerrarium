@@ -15,6 +15,8 @@ gems/
 ├── places/      the chat apps a Gems is reached through: reads its session for the door
 │                of studio/chat, hears for it; asked.py knows who waits in a group,
 │                rooms.py writes to the channels and creatures of its own session
+├── book/        the book about the user, one for all Gems of an account: store.py writes the file,
+│                told.py says it in words, hand.py is one Gems that reads and writes it
 ├── creature/    what a Gems is made of, unless its user chose another
 ├── worker/      the creature of a session it starts without naming one
 ├── skills/      what every Gems knows how to do, whatever creature it is made of
@@ -110,6 +112,13 @@ gems/
   in the folder of an account that is kept to one). The folders in which its user keeps their
   things are those of the computer, wherever they were moved (`utils/platform/own_folders.py`), or
   the folder of the account; they are looked up when its session is made ready.
+- The book about the user (`gems/book.json`) is none of the `memory` notes of a session. Every
+  change reads the file anew under a lock, so that two writers, also of two processes, lose nothing.
+  A line keeps what it said before and is never deleted, only taken out. The portrait and the names
+  of the pages are a section of the system prompt with a source of its own
+  (`Agent.prompt_sources`), so that a change is told as one slip with that heading alone. A wake
+  tells what others wrote since the last one (`GemState.book_seen`), and at its own times the days
+  that come; each such line has one reader, its writer if that one lives (`told.coming`).
 - `host/screens.py` gives its creature the browser and the computer of its settings: the
   plugins `browser` and `computer` take them as `given`, before the settings for every creature. The
   prompt names only what can start here.

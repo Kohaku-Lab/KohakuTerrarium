@@ -10,6 +10,8 @@ from kohakuterrarium.errors import ConflictError, InvalidRequestError
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.studio.chat.apps import chat_apps
 from kohakuterrarium.studio.gems import view
+from kohakuterrarium.studio.gems.book import told
+from kohakuterrarium.studio.gems.book.store import LineChangedError
 from kohakuterrarium.studio.gems.host.gem import LivingGem
 from kohakuterrarium.studio.gems.host.host import GemHost
 from kohakuterrarium.studio.gems.rhythm.times import (
@@ -18,7 +20,9 @@ from kohakuterrarium.studio.gems.rhythm.times import (
     zone_to_keep,
 )
 from kohakuterrarium.studio.gems.uses import a_month, its_own
+from kohakuterrarium.studio.identity.ui_prefs import language_of
 from kohakuterrarium.studio.manage.hosts import Hosts, Operation
+from kohakuterrarium.studio.manage.targets import session_path
 from kohakuterrarium.studio.usage.report import DAYS
 from kohakuterrarium.studio.usage.spent import Sum
 from kohakuterrarium.utils.timing.happenings import Happening
@@ -91,6 +95,69 @@ async def change(
 @hosts.op("remove")
 async def remove(host: GemHost, *, gem_id: str) -> None:
     await host.remove(gem_id)
+
+
+# The book about the user
+
+
+@hosts.op("book")
+async def book(host: GemHost) -> dict[str, Any]:
+    pages = await asyncio.to_thread(host.book.read)
+    language = await asyncio.to_thread(language_of, host.user_id)
+    portrait = told.PORTRAIT_TITLES.get(language, told.PORTRAIT_TITLES["en"])
+    return {"pages": told.view(pages, _names(host), portrait, _live(host))}
+
+
+@hosts.op("add_line")
+async def add_line(host: GemHost, *, page: str, text: str) -> dict[str, Any]:
+    line = await asyncio.to_thread(host.book.add, page, text, now=host.now())
+    return told.line_view(line, _names(host), _live(host))
+
+
+@hosts.op("change_line")
+async def change_line(
+    host: GemHost,
+    *,
+    line_id: str,
+    text: str | None,
+    page: str | None,
+    was: str | None,
+) -> dict[str, Any]:
+    """``{line}``, or ``{newer}`` when it does not say ``was`` any more."""
+    try:
+        line = await asyncio.to_thread(
+            host.book.change, line_id, now=host.now(), text=text, page=page, was=was
+        )
+    except LineChangedError as exc:
+        return {"newer": told.line_view(exc.line, _names(host), _live(host))}
+    return {"line": told.line_view(line, _names(host), _live(host))}
+
+
+@hosts.op("remove_line")
+async def remove_line(host: GemHost, *, line_id: str) -> None:
+    await asyncio.to_thread(host.book.remove, line_id, now=host.now())
+
+
+@hosts.op("restore_line")
+async def restore_line(host: GemHost, *, line_id: str) -> dict[str, Any]:
+    line = await asyncio.to_thread(host.book.restore, line_id)
+    return told.line_view(line, _names(host), _live(host))
+
+
+@hosts.op("rename_page")
+async def rename_page(host: GemHost, *, page_id: str, title: str) -> dict[str, str]:
+    page = await asyncio.to_thread(host.book.rename, page_id, title)
+    return {"id": page.id, "title": page.title}
+
+
+def _names(host: GemHost) -> dict[str, str]:
+    return {one.id: one.name for one in host.living()}
+
+
+def _live(host: GemHost) -> dict[str, str]:
+    """The sessions of the Gems that run now, by their file."""
+    sessions = [one.session.id for one in host.living()]
+    return {session_path(host.service, one): one for one in sessions if one}
 
 
 @hosts.op("remove_look")

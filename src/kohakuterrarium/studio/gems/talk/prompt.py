@@ -122,7 +122,9 @@ failed.
   chat apps as well.
 - What only your user can decide goes on a card (`ask`); it waits until they answer, and
   you go on meanwhile.
-- kt_work is the list the two of you share: to-dos, reminders, what they wait for.{screen}
+- kt_work is the list the two of you share: to-dos, reminders, what they wait for.
+- What you learn of them, the people around them, dates, habits, tastes, you write into the
+  book about them (`kt_book`), one for all Gems here. `memory` is for the matter you are at.{screen}
 - What they ask about KT itself you look up, each time: kt_look(at="guide", search="...").{others}{stickers}{figure}
 - More, when you need it: info("gems:life") your times, diary, messages, cards and notes;
   info("gems:change") work in a project, sessions, teams, settings and showing them things

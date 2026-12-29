@@ -7,9 +7,11 @@ from datetime import datetime
 from typing import Any, Callable
 
 import kohakuterrarium.session.run_state as run_state
+from kohakuterrarium.builtins.plugins.gems.specs import BOOK_TOOL
 from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.gems.book.store import UserBook
 from kohakuterrarium.studio.gems.host.desk import Around, Desk
 from kohakuterrarium.studio.gems.host.session import GemSession, is_lost
 from kohakuterrarium.studio.gems.host.traces import left_behind
@@ -74,7 +76,7 @@ FILES_FAULT = """
 The files of the creature you are made of cannot be used as they are now: {fault}
 You go on as you were before. Tell your user, in words they can act on."""
 # Tools whose results are words of its user or its own notes.
-NOTES = frozenset({"ask", "memory", "kt_work"})
+NOTES = frozenset({"ask", "memory", "kt_work", BOOK_TOOL})
 BUSY_LOOK_S = 5
 STOP_PATIENCE_S = 60
 STOP_LOOK_S = 0.05
@@ -91,6 +93,7 @@ class LivingGem:
         reach: Reach,
         clock: Clock,
         loading: asyncio.Semaphore,
+        book: UserBook,
     ) -> None:
         self.gem = gem
         self.folder = folder
@@ -120,6 +123,7 @@ class LivingGem:
             lambda: self.session.id,
             self._changed.set,
             self._saw,
+            book,
         )
         self.reach = reach
         self.session = GemSession(
@@ -573,6 +577,7 @@ class LivingGem:
                 unopened=self.folder.results.unopened(),
                 around=(around.runs, around.sessions),
                 others=await self.desk.others_in_hand(),
+                book=await self.desk.book.at_wake(looks),
                 language=await self.desk.language(),
                 rests_until=state.rest_until,
             )
@@ -613,6 +618,8 @@ class LivingGem:
             state.failures, state.unfinished, state.error = 0, kept, ""
             if report.outcome == "done" and looks and around.whole:
                 state.looked_at, state.silent = now, around.silent
+            if report.outcome == "done":
+                self.desk.book.has_heard()
             state.news_seen = max(state.news_seen, told)
             state.news_handed = [n for n in state.news_handed if n > state.news_seen]
         state.open_wake, state.last_end = None, self._clock.now()

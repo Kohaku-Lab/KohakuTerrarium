@@ -334,6 +334,11 @@ async def _gems(caller: Caller, _: str) -> Any:
     return await (await get_gems(caller.websocket, caller.user)).ask("list")
 
 
+async def _book(caller: Caller, _: str) -> Any:
+    """What all Gems of the account know of the user."""
+    return await (await get_gems(caller.websocket, caller.user)).ask("book")
+
+
 async def _gem(caller: Caller, gem_id: str) -> Any:
     """What the page of one Gem shows."""
     gems = await get_gems(caller.websocket, caller.user)
@@ -479,6 +484,7 @@ KINDS: dict[str, Kind] = {
     "given": Kind(_given),
     "nodes": Kind(_nodes, beats=4),
     "gems": Kind(_gems, beats=2, news=True, turns=True, of=(RUNS,), by_time=True),
+    "book": Kind(_book, beats=2, turns=True, set=True),
     "gem": Kind(_gem, of_one=True, turns=True),
     "symbionts": Kind(_symbionts, beats=2, turns=True, of=(RUNS, LINKS), by_time=True),
     "symbiont": Kind(_symbiont, of_one=True),

@@ -192,7 +192,7 @@ tags:
 | `POST /api/link/join` |  |  |
 | `GET /api/link/kt-link.py` | The `kt-link` program, for a machine that has no KT. |  |
 | `GET /api/sessions/{session_id}/guests` | The agents that hold a key of this session, here or away, and open codes. |  |
-| `POST /api/sessions/{session_id}/guests/invitations` | Create a one-time code, shown only in this answer; `text` is for the agent. | `{privileged, at}` |
+| `POST /api/sessions/{session_id}/guests/invitations` | Create a one-time code, shown only in this answer; `text` is for the agent. | `{privileged, at, chosen}` |
 | `DELETE /api/sessions/{session_id}/guests/{guest_id}` | Take back an invitation or a key; a guest that is here leaves at once. |  |
 
 ## 已保存的对话
@@ -293,6 +293,12 @@ tags:
 |---|---|---|
 | `GET /api/gems` |  |  |
 | `POST /api/gems` |  | `{name, creature, model, look, purpose, looks_after, settings, page_zone}` |
+| `GET /api/gems/book` | The pages, that of who the user is first; `by` is null for what the user wrote. |  |
+| `POST /api/gems/book/lines` |  | `{text*, page, title}` |
+| `DELETE /api/gems/book/lines/{line_id}` |  |  |
+| `PATCH /api/gems/book/lines/{line_id}` |  | `{text, page, was}` |
+| `POST /api/gems/book/lines/{line_id}/restore` | Put a line back that was taken out. |  |
+| `PATCH /api/gems/book/pages/{page_id}` |  | `{title*}` |
 | `GET /api/gems/options` |  |  |
 | `GET /api/gems/options/month` | By rhythm, about what a month uses: tokens, and money where it is paid by use. | `?model, gem` |
 | `DELETE /api/gems/{gem_id}` |  |  |
@@ -348,7 +354,7 @@ tags:
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/symbionts` |  |  |
-| `POST /api/symbionts/invitations` | Create a one-time code, shown only in this answer; `text` is for the agent. | `{at}` |
+| `POST /api/symbionts/invitations` | Create a one-time code, shown only in this answer; `text` is for the agent. | `{at, chosen}` |
 | `DELETE /api/symbionts/{symbiont_id}` | Take back an invitation or a key; its timeline is kept. |  |
 | `GET /api/symbionts/{symbiont_id}/files/{path}` | The copy of a file it showed with a question. |  |
 | `POST /api/symbionts/{symbiont_id}/messages` | Words of the user; they wake it if it waits, else it reads them later. | `{text*}` |
@@ -723,7 +729,7 @@ tags:
 | `GET /api/lab/joined` | The hosts this computer joined and how each stands, and the number to compare while one is asked. |  |
 | `POST /api/lab/joined` | Bring a code to a host; it starts here once somebody there allows it. | `{address*, code*, name}` |
 | `DELETE /api/lab/joined/asking` | Wait for the answer of a host no more. |  |
-| `DELETE /api/lab/joined/{pairing}` | End the work for a host and forget its pairing here. |  |
+| `DELETE /api/lab/joined/{pairing}` | End the work for a host; without `told` its user has to remove the computer. |  |
 | `PUT /api/lab/joined/{pairing}/address` | Look for a host at its new address, once it proved there that it is the same. | `{address*}` |
 | `POST /api/lab/joined/{pairing}/again` | Come back after the user of the host disconnected this computer, or after the worker ended here. |  |
 | `PUT /api/lab/joined/{pairing}/at-login` | Whether this computer joins again whenever its user logs in. | `{on*}` |

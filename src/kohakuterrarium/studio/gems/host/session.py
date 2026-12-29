@@ -81,6 +81,10 @@ def is_lost(error: BaseException) -> bool:
     return lasting or is_damage(error) or is_corruption(error)
 
 
+# Whose part of the system prompt the book about the user is.
+ABOUT_USER = "the book about the user"
+
+
 class GemSession:
     """Brings the creature of a Gem to life whenever it is needed."""
 
@@ -271,6 +275,8 @@ class GemSession:
             await asyncio.to_thread(mark_live, self._engine, session_id, store)
             if self.creature is not None:
                 self._desk.rooms.close()
+                self.creature.agent.prompt_sources.pop(ABOUT_USER, None)
+                self.creature.agent.set_system_prompt_section(ABOUT_USER, "")
                 self.creature.agent.reads_later.is_resting = None
                 self.creature.agent.reads_later.look()
                 give(self.creature.agent, None)
@@ -456,6 +462,8 @@ class GemSession:
         give(agent, self._gem.settings)
         environment = self._engine._environments[self.id]
         environment.register(DESK_KEY, self._desk)
+        await self._desk.book.look()
+        agent.prompt_sources[ABOUT_USER] = self._desk.book.in_view
         for name, wanted in ((GemsPlugin.name, True), (GATE, False)):
             plugins = agent.plugins
             if plugins.get_plugin(name) and plugins.is_enabled(name) != wanted:
