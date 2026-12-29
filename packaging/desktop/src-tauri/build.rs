@@ -16,6 +16,7 @@ const COMMANDS: &[&str] = &[
     "smoke_ack",
     "check_shell_update",
     "install_shell_update",
+    "keep_shell_update",
     "open_overlay_window",
     "close_overlay_window",
     "overlay_start_drag",
@@ -73,4 +74,13 @@ fn main() {
             .app_manifest(tauri_build::AppManifest::new().commands(COMMANDS)),
     )
     .expect("failed to run tauri-build");
+    // A test that makes an app needs the controls of Windows that `main.rs` gets with its manifest.
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        println!("cargo:rustc-link-arg-tests=/MANIFEST:EMBED");
+        println!(
+            "cargo:rustc-link-arg-tests=/MANIFESTDEPENDENCY:type='win32' \
+             name='Microsoft.Windows.Common-Controls' version='6.0.0.0' \
+             publicKeyToken='6595b64144ccf1df' language='*' processorArchitecture='*'"
+        );
+    }
 }

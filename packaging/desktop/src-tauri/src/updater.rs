@@ -1,6 +1,8 @@
 //! The shell's own updater: the latest stable release by default, the nightly shell manifest when
 //! the nightly channel is chosen. A candidate reads that of the candidates until it is a release.
 
+pub mod ahead;
+
 use semver::Version;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::{Error, Updater, UpdaterExt};

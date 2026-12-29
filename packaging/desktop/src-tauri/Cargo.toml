@@ -43,6 +43,9 @@ drag = "2"
 open = "5"
 semver = "1"
 
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }
+
 [profile.release]
 codegen-units = 1
 lto = true

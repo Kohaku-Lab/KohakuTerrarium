@@ -1,6 +1,6 @@
 <template>
   <SettingsGroup data-place="updates" :title="t('software.updates.title')" data-test="software-update-settings">
-    <SettingsRow :title="t('software.mode.title')">
+    <SettingsRow :title="t('software.mode.title')" :hint="hasDesktopHost() ? t('software.mode.app') : ''">
       <el-select :model-value="update.form.updateMode" size="small" class="!w-56" data-test="update-mode" @change="(value) => update.edit({ updateMode: value })">
         <el-option v-for="mode in UPDATE_MODES" :key="mode" :value="mode" :label="t(`software.mode.${mode}`)" />
       </el-select>
@@ -23,6 +23,7 @@ import Segments from "@/design/choice/Segments.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { UPDATE_CHANNELS, UPDATE_MODES } from "@/features/update/useAppUpdate"
+import { hasDesktopHost } from "@/platform/desktop/hostBridge"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({ update: { type: Object, required: true } })

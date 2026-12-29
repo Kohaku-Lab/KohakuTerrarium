@@ -89,7 +89,6 @@ from kohakuterrarium.machines.answers.terrarium.runtime import (
 from kohakuterrarium.machines.answers.terrarium.session import (
     TerrariumSessionAdapter,
 )
-from kohakuterrarium.packages import bundled
 from kohakuterrarium.packages import locations as _pkg_locations
 from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.session.store import SessionStore
@@ -1600,7 +1599,7 @@ def _the_creatures_of_the_build_are_there(client, tmp_path) -> None:
     pin = {"repository": "https://x.test/b", "version": "v1.0.0", "commit": "ab"}
     (build / "index.json").write_text(json.dumps({"kt-biome": pin}), encoding="utf-8")
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(bundled, "BUNDLE", build)
+        patch.setattr(_pkg_locations, "BUNDLE", build)
         patch.setattr(_pkg_locations, "PACKAGES_DIR", tmp_path / "packages")
         patch.setenv("PATH", str(tmp_path))
         assert client.get("/api/configs/creatures").json() == []

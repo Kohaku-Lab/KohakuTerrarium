@@ -3,6 +3,7 @@
     <div class="flex flex-col gap-6" data-test="software-section">
       <VersionCard :update="update" :diagnostics="diagnostics" />
       <UpdateLine class="kt-v2-card min-h-11 !px-5 tight:!px-3" />
+      <NewerAppLine in-settings />
       <template v-if="auth.mayChangeHost">
         <UpdateSettingsGroup v-if="update.managed.value" :update="update" />
         <DownloadSourcesGroup />
@@ -18,9 +19,11 @@
 </template>
 
 <script setup>
-import { ref } from "vue"
+import { ref, watch } from "vue"
 
+import NewerAppLine from "@/features/update/NewerAppLine.vue"
 import UpdateLine from "@/features/update/UpdateLine.vue"
+import { useNewerAppStore } from "@/features/update/newerApp"
 import SectionShell from "@/design/settings/SectionShell.vue"
 import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
 import AdvancedUpdateGroup from "@/features/settings/software/AdvancedUpdateGroup.vue"
@@ -38,8 +41,15 @@ import { useI18n } from "@/platform/i18n/i18n"
 const { t } = useI18n()
 const auth = useAuthStore()
 const update = useAppUpdate()
+const newer = useNewerAppStore()
 const diagnostics = ref(null)
 const diagnosticsError = ref("")
+
+// Asked for the newest release, the page asks for the newest app around it too.
+watch(
+  () => update.probe.checkedAt,
+  () => void newer.load({ asked: true }),
+)
 
 async function load() {
   try {

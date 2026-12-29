@@ -90,6 +90,7 @@ src/kohakuterrarium-frontend/node_modules/
 src/kohakuterrarium/web_dist/
 src/kohakuterrarium/bundled_packages/
 src/kohakuterrarium/bundled_docs/
+src/kohakuterrarium/shell_version.txt
 
 kt-biome/
 kt-template/

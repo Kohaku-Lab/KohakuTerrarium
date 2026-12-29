@@ -15,6 +15,13 @@ export default {
     "update.unsaved.studio": "changes in Studio",
     "update.unsaved.drives": "drive settings",
     "update.unsaved.form": "text in a form",
+    "update.app.release": "KohakuTerrarium {version} is out.",
+    "update.app.see": "See the update",
+    "update.app.older":
+      "The desktop app is still version {own}, and the KohakuTerrarium in it is {release}. Some repairs come only with a new app.",
+    "update.app.install": "Update and restart",
+    "update.app.download": "Open the download page",
+    "update.app.failed": "The app could not be updated. The newer one is on the download page.",
     "replaced.newer": "KT {version} is installed. Restart KT to use it.",
     "replaced.harmed":
       "An update replaced files of the KT that runs here. Until it is restarted, parts of it can fail.",
@@ -36,6 +43,13 @@ export default {
     "update.unsaved.studio": "Studio 中的變更",
     "update.unsaved.drives": "Drive 設定",
     "update.unsaved.form": "表單中的文字",
+    "update.app.release": "KohakuTerrarium {version} 推出了。",
+    "update.app.see": "查看更新",
+    "update.app.older":
+      "桌面版還是 {own}，裡面的 KohakuTerrarium 已經是 {release}。有些修正要更新桌面版才會有。",
+    "update.app.install": "更新並重新啟動",
+    "update.app.download": "打開下載頁面",
+    "update.app.failed": "桌面版沒有更新成功，新版可以從下載頁面取得。",
     "replaced.newer": "KT {version} 已經裝好了。重新啟動 KT 就能使用。",
     "replaced.harmed": "更新把執行中這個 KT 的檔案換掉了。重新啟動之前，有些功能可能會失敗。",
     "replaced.gone": "KT 已經從這台電腦移除。還在執行的這一個可能會出錯。",
@@ -56,6 +70,13 @@ export default {
     "update.unsaved.studio": "Studio 中的更改",
     "update.unsaved.drives": "Drive 设置",
     "update.unsaved.form": "表单中的文字",
+    "update.app.release": "KohakuTerrarium {version} 发布了。",
+    "update.app.see": "查看更新",
+    "update.app.older":
+      "桌面版还是 {own}，里面的 KohakuTerrarium 已经是 {release}。有些修复要更新桌面版才会有。",
+    "update.app.install": "更新并重启",
+    "update.app.download": "打开下载页面",
+    "update.app.failed": "桌面版没有更新成功，新版可以从下载页面获取。",
     "replaced.newer": "KT {version} 已经装好了，重启 KT 就能用上。",
     "replaced.harmed": "更新替换了这里正在运行的 KT 的文件。重启之前，部分功能可能出错。",
     "replaced.gone": "KT 已经从这台电脑上卸载。这里还在运行的这一份可能出错。",
@@ -76,6 +97,14 @@ export default {
     "update.unsaved.studio": "Studio での変更",
     "update.unsaved.drives": "ドライブの設定",
     "update.unsaved.form": "フォームに入力した文字",
+    "update.app.release": "KohakuTerrarium {version} が公開されました。",
+    "update.app.see": "更新を見る",
+    "update.app.older":
+      "デスクトップアプリはまだ {own} で、中の KohakuTerrarium は {release} です。アプリを更新しないと直らない不具合もあります。",
+    "update.app.install": "更新して再起動",
+    "update.app.download": "ダウンロードページを開く",
+    "update.app.failed":
+      "アプリを更新できませんでした。新しいアプリはダウンロードページにあります。",
     "replaced.newer": "KT {version} がインストールされました。再起動すると使えます。",
     "replaced.harmed":
       "更新により、動作中の KT のファイルが置き換えられました。再起動するまで、一部の機能が動かないことがあります。",
@@ -98,6 +127,13 @@ export default {
     "update.unsaved.studio": "Studio의 변경 사항",
     "update.unsaved.drives": "Drive 설정",
     "update.unsaved.form": "드라이브 설정",
+    "update.app.release": "KohakuTerrarium {version}이(가) 나왔습니다.",
+    "update.app.see": "업데이트 보기",
+    "update.app.older":
+      "데스크톱 앱은 아직 {own}이고, 그 안의 KohakuTerrarium은 {release}입니다. 일부 수정 사항은 앱을 업데이트해야 적용됩니다.",
+    "update.app.install": "업데이트하고 다시 시작",
+    "update.app.download": "다운로드 페이지 열기",
+    "update.app.failed": "앱을 업데이트하지 못했습니다. 새 앱은 다운로드 페이지에 있습니다.",
     "replaced.newer": "KT {version}이(가) 설치되었습니다. 다시 시작하면 사용할 수 있습니다.",
     "replaced.harmed":
       "업데이트로 실행 중인 KT의 파일이 바뀌었습니다. 다시 시작할 때까지 일부 기능이 작동하지 않을 수 있습니다.",
@@ -120,6 +156,14 @@ export default {
     "update.unsaved.studio": "Änderungen in Studio",
     "update.unsaved.drives": "Drive-Einstellungen",
     "update.unsaved.form": "Text in einem Formular",
+    "update.app.release": "KohakuTerrarium {version} ist da.",
+    "update.app.see": "Update ansehen",
+    "update.app.older":
+      "Die Desktop-App ist noch Version {own}, das KohakuTerrarium darin ist {release}. Manche Korrekturen kommen nur mit einer neuen App.",
+    "update.app.install": "Aktualisieren und neu starten",
+    "update.app.download": "Download-Seite öffnen",
+    "update.app.failed":
+      "Die App konnte nicht aktualisiert werden. Die neuere gibt es auf der Download-Seite.",
     "replaced.newer": "KT {version} ist installiert. Starte KT neu, um es zu benutzen.",
     "replaced.harmed":
       "Ein Update hat Dateien des laufenden KT ersetzt. Bis zum Neustart kann manches darin fehlschlagen.",

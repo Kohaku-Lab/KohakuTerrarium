@@ -64,6 +64,19 @@ stable release, and **Install and restart** downloads it, verifies its signature
 against the key built into the app, installs it and restarts. Shell updates are
 rare; most releases only change the runtime.
 
+When the app itself has changed since the one you have, KohakuTerrarium says so on the first page and under
+**Settings → Version and updates**, with a button that updates the app, or that opens the download page where
+the app cannot do it. What else happens follows **Automatic updates**:
+
+| Automatic updates | The desktop app itself |
+|---|---|
+| **Install on launch** | The newer app is fetched while you work, checked, and put in when you next open the app, before any session begins. It waits while another KohakuTerrarium runs from the app, such as the one that starts at login. |
+| **Notify me on launch** | The line with the button |
+| **Never look for one by itself** | Looked for only when you press **Check for updates** |
+
+An app from before 3.0.0 shows the line unless it is to look for nothing by itself, and is updated by its button. An
+app from winget or the Homebrew cask updates itself in the same way.
+
 Every `.deb` and `.rpm` is updated as a whole by [apt or dnf](package-managers.md). The app then shows the
 command instead of installing updates itself.
 

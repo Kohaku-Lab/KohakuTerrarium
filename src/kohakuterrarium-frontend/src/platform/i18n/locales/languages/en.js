@@ -251,6 +251,7 @@ export default {
     `${version} does not know limits to folders: ${count} account${count === 1 ? "" : "s"} could then use all folders and run commands.`,
   "software.updates.title": "Updates",
   "software.mode.title": "Automatic updates",
+  "software.mode.app": "This holds for the desktop app itself too.",
   "software.mode.manual": "Never look for one by itself",
   "software.mode.notify-on-launch": "Notify me on launch",
   "software.mode.auto-on-launch": "Install on launch",
@@ -362,6 +363,8 @@ export default {
   "settings.desktop.updateAvailableManual":
     "Version {version} is available. This install is updated by downloading the new package.",
   "settings.desktop.updateDownload": "Open the releases page",
+  "settings.desktop.updateAhead":
+    "Version {version} is here. It takes over when you next start the app.",
   "settings.desktop.updateFailed": "The update check or installation failed.",
   "settings.prefs.readingSize": "Text size",
   "settings.prefs.readingSize.default": "Default",

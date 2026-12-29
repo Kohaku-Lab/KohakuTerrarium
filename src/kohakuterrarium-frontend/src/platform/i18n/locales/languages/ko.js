@@ -247,6 +247,8 @@ export default {
     "{version} 버전을 사용할 수 있습니다. 이 설치는 새 패키지를 내려받아 업데이트합니다.",
   "settings.desktop.updateDownload": "릴리스 페이지 열기",
 
+  "settings.desktop.updateAhead":
+    "버전 {version}이(가) 준비되었습니다. 다음에 앱을 시작하면 바뀝니다.",
   "settings.desktop.updateFailed": "업데이트 확인 또는 설치에 실패했습니다.",
   "settings.prefs.readingSize": "글자 크기",
   "settings.prefs.readingSize.default": "기본",
@@ -1257,6 +1259,7 @@ export default {
     `${version}에는 폴더를 제한하는 기능이 없습니다. 되돌리면 계정 ${count}개가 모든 폴더를 쓰고 명령을 실행할 수 있게 됩니다.`,
   "software.updates.title": "업데이트",
   "software.mode.title": "자동 업데이트",
+  "software.mode.app": "데스크톱 앱 자체에도 적용됩니다.",
   "software.mode.manual": "자동으로 확인하지 않음",
   "software.mode.notify-on-launch": "시작할 때 알림",
   "software.mode.auto-on-launch": "시작할 때 설치",

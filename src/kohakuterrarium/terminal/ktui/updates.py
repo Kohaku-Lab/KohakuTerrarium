@@ -8,51 +8,12 @@ import asyncio
 from typing import Any
 
 from kohakuterrarium.hosting.installs.replaced import Replaced, running_install
-from kohakuterrarium.launcher import settings as launcher_settings
-from kohakuterrarium.launcher.feeds import FeedError, newest_version
-from kohakuterrarium.launcher.migration import is_launcher_install
-from kohakuterrarium.launcher.package_install import package_install
-from kohakuterrarium.launcher.tree_ops import TreeOpError, read_active_pointer
-from kohakuterrarium.launcher.trouble.managed import update_there
-from kohakuterrarium.launcher.update_runner import newer_than_package
-from kohakuterrarium.launcher.versions import is_newer
+from kohakuterrarium.launcher.newer import newer_release, update_command
 from kohakuterrarium.packages.installed.newer import UPDATE_ALL, keep_looking, to_tell
 from kohakuterrarium.packages.installed.newer_words import NEWER_ONES
 from kohakuterrarium.terminal.ktui.words import say
-from kohakuterrarium.utils.logging import get_logger
-
-logger = get_logger(__name__)
 
 LOOK_SECONDS = 15.0
-
-
-def newer_release() -> str | None:
-    """The newest release's version when it is newer than the one running, or pinned."""
-    package = package_install()
-    if package is None and not is_launcher_install():
-        return None
-    cfg = launcher_settings.load()
-    if cfg.update.mode == "manual":
-        return None
-    try:
-        if package is not None:
-            return newer_than_package(package)
-        newest = newest_version(cfg)
-    except (FeedError, TreeOpError, OSError) as exc:
-        logger.debug("update check failed", error=str(exc))
-        return None
-    active = read_active_pointer()
-    if active is None or newest == active.version:
-        return None
-    return newest if cfg.pinned_version or is_newer(newest, active.version) else None
-
-
-def update_command() -> str:
-    """The command that updates this install, or tells how."""
-    package = package_install()
-    if package is None or not package.has_source:
-        return "kt self-update"
-    return package.update_command() or update_there(package)
 
 
 async def notice(app: Any) -> None:
@@ -107,4 +68,4 @@ async def watch_packages(app: Any) -> None:
     await keep_looking(tell)
 
 
-__all__ = ["newer_release", "notice", "watch_own", "watch_packages"]
+__all__ = ["notice", "watch_own", "watch_packages"]

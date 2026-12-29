@@ -36,6 +36,8 @@ kt run @kt-biome/creatures/swe
 
 `@kt-biome` 這個短寫透過市集解析（見下面）；不想經過市集，`kt install https://github.com/Kohaku-Lab/kt-biome.git` 一樣能用。
 
+打包好的 KohakuTerrarium 會附一份 `kt-biome`。只要你沒改過它，更新 KohakuTerrarium 後第一次啟動時就會換成新版附的那一份；退回舊版時，也會換成舊版讀得懂的。你改過、連結進來或用 Git clone 的會維持原樣，**資源庫**的「已安裝」頁會告訴你有新版，用 `kt update kt-biome` 就能更新。
+
 要做自己的套件時，把 `kt-biome` 當範本看。
 
 ## Manifest：`kohaku.yaml`

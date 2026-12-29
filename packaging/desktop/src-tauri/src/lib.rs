@@ -38,7 +38,7 @@ mod smoke;
 mod summon;
 mod tray;
 mod ui_context;
-mod updater;
+pub mod updater;
 mod window;
 
 use tauri::{Manager, RunEvent};
@@ -151,6 +151,7 @@ pub fn run() {
             commands::smoke_ack,
             commands::check_shell_update,
             commands::install_shell_update,
+            updater::ahead::keep_shell_update,
             overlay::open_overlay_window,
             overlay::close_overlay_window,
             overlay::overlay_start_drag,
@@ -289,6 +290,9 @@ pub fn run() {
         .setup(move |app| {
             if let Ok(directory) = app.path().app_config_dir() {
                 app.state::<ShellSettings>().load(directory);
+            }
+            if !headless {
+                updater::ahead::put_in(app.handle());
             }
             // Python and the page of the shell load side by side.
             backend::start(app.handle().clone());

@@ -248,6 +248,8 @@ export default {
     "Version {version} ist verfügbar. Diese Installation wird durch Herunterladen des neuen Pakets aktualisiert.",
   "settings.desktop.updateDownload": "Download-Seite öffnen",
 
+  "settings.desktop.updateAhead":
+    "Version {version} liegt bereit. Sie übernimmt, wenn du die App das nächste Mal startest.",
   "settings.desktop.updateFailed": "Die Update-Suche oder Installation ist fehlgeschlagen.",
   "settings.prefs.readingSize": "Schriftgröße",
   "settings.prefs.readingSize.default": "Standard",
@@ -1064,6 +1066,7 @@ export default {
     `${version} kennt keine Begrenzung auf Ordner: ${count === 1 ? "1 Konto könnte" : `${count} Konten könnten`} dann alle Ordner benutzen und Befehle ausführen.`,
   "software.updates.title": "Updates",
   "software.mode.title": "Automatische Updates",
+  "software.mode.app": "Das gilt auch für die Desktop-App selbst.",
   "software.mode.manual": "Nicht von selbst suchen",
   "software.mode.notify-on-launch": "Beim Start melden",
   "software.mode.auto-on-launch": "Beim Start installieren",

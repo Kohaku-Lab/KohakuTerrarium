@@ -253,6 +253,7 @@ export default {
     `${version} 不认识限定文件夹的账号：届时会有 ${count} 个账号可以使用所有文件夹并运行命令。`,
   "software.updates.title": "更新",
   "software.mode.title": "自动更新",
+  "software.mode.app": "桌面版本身也按这个设置更新。",
   "software.mode.manual": "不自动检查",
   "software.mode.notify-on-launch": "启动时提醒我",
   "software.mode.auto-on-launch": "启动时自动安装",
@@ -353,6 +354,7 @@ export default {
   "settings.desktop.updateAvailableManual":
     "有可用的新版本 {version}。此安装需要下载新的安装包来更新。",
   "settings.desktop.updateDownload": "打开发布页面",
+  "settings.desktop.updateAhead": "{version} 已经下载好，下次打开桌面版时就会换上。",
   "settings.desktop.updateFailed": "检查或安装更新失败。",
   "settings.prefs.readingSize": "文字大小",
   "settings.prefs.readingSize.default": "默认",
