@@ -6,8 +6,19 @@ import pytest
 
 from kohakuterrarium.cli import session_file
 from kohakuterrarium.cli.resume.there import resume_there
-from kohakuterrarium.cli.session_file import resolve_session, row_of, session_dir
+from kohakuterrarium.cli.session_file import (
+    none_fits,
+    resolve_session,
+    row_of,
+    session_dir,
+)
+from kohakuterrarium.session.given import given_by
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.session_index import (
+    close_session_index,
+    get_session_index_default,
+    sidecar_path_for,
+)
 
 from tests.helpers.sessions.old_sessions import OLD_FORMAT
 
@@ -29,6 +40,7 @@ def saved(monkeypatch, tmp_path):
 
 def _answers(monkeypatch, *said):
     left = list(said)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
     monkeypatch.setattr("builtins.input", lambda prompt="": left.pop(0))
 
 
@@ -44,20 +56,63 @@ def test_the_last_one_is_the_newest_of_both_file_types(saved):
     assert resolve_session(None, last=True) == saved[2]
 
 
-def test_a_server_that_ends_does_not_change_which_session_was_last(
-    monkeypatch, tmp_path
+def _talked_to(path, minute, **meta):
+    """Have the session at ``path`` be one that was last talked to at ``minute``."""
+    store = SessionStore(path)
+    if "session_id" not in store.meta:
+        store.init_meta(path.stem, "agent", "@pkg/creatures/tabby", "", ["cat"])
+    for key, value in {
+        "last_active": f"2026-01-01T00:{minute:02}:00+00:00",
+        **meta,
+    }.items():
+        store.meta[key] = value
+    store.close(update_status=False)
+
+
+@pytest.mark.parametrize(
+    ("index", "since", "last"),
+    [
+        ("none", {}, "s07"),
+        ("current", {}, "s07"),
+        # Sessions the index knows otherwise: talked to again, new, gone.
+        ("current", {"s03": 50}, "s03"),
+        ("current", {"new": 50}, "new"),
+        ("current", {"s07": None}, "s19"),
+        ("unreadable", {}, "s07"),
+        ("unreadable", {"s03": 50}, "s03"),
+    ],
+)
+def test_the_session_talked_to_last_is_found_whatever_the_index_knows(
+    monkeypatch, tmp_path, index, since, last
 ):
+    """A server that ends writes to every file it has open, in any order."""
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
-    names = ["first", "last", "other"]
-    for minute, name in zip((1, 3, 2), names):
-        store = SessionStore(tmp_path / f"{name}.kohakutr")
-        store.init_meta("s", "agent", "@pkg/creatures/tabby", str(tmp_path), ["cat"])
-        store.meta["last_active"] = f"2026-01-01T00:0{minute}:00+00:00"
-        store.close(update_status=False)
-    # It writes to every file it has open, in any order.
-    for age, name in enumerate(names):
-        os.utime(tmp_path / f"{name}.kohakutr", (2e9 + age, 2e9 + age))
-    assert resolve_session(None, last=True).stem == "last"
+    names = [f"s{number:02}" for number in range(20)]
+    for number, name in enumerate(names):
+        _talked_to(tmp_path / f"{name}.kohakutr", 40 if name == "s07" else number)
+    # No conversations of the user, though they come later.
+    _talked_to(tmp_path / "pearl.kohakutr", 58, given=given_by("alex", "pearl"))
+    _talked_to(
+        tmp_path / "trial.kohakutr", 59, started_by={"kind": "studio", "id": "x"}
+    )
+    for age, file in enumerate(sorted(tmp_path.glob("*.kohakutr"))):
+        os.utime(file, (2e9 + age, 2e9 + age))
+    if index != "none":
+        get_session_index_default(tmp_path)
+        close_session_index()
+    if index == "unreadable":
+        sidecar_path_for(tmp_path).write_bytes(b"no index" * 1000)
+    for name, minute in since.items():
+        file = tmp_path / f"{name}.kohakutr"
+        if minute is None:
+            file.unlink()
+            continue
+        _talked_to(file, minute)
+        os.utime(file, (2e9 + 5.5, 2e9 + 5.5))
+    try:
+        assert resolve_session(None, last=True).stem == last
+    finally:
+        close_session_index()
 
 
 def test_a_path_a_name_and_a_part_of_it_find_the_session(saved):
@@ -71,7 +126,8 @@ def test_a_path_a_name_and_a_part_of_it_find_the_session(saved):
 def test_several_matches_are_asked_about(saved, monkeypatch, capsys):
     _answers(monkeypatch, "2", "7")
     assert resolve_session("cat") == saved[0], "the newest is listed first"
-    said = capsys.readouterr().out
+    out, said = capsys.readouterr()
+    assert out == "", "standard output is for what the command reports"
     assert "Several sessions match 'cat'" in said
     assert "2. cat_one  1970-01-01" in said and "tabby" in said
     assert resolve_session("cat") is None
@@ -84,7 +140,7 @@ def test_without_a_name_the_recent_ones_are_listed(saved, monkeypatch, capsys):
     assert resolve_session(None) == saved[2], "enter alone takes the newest"
     assert resolve_session(None) == saved[1]
     assert resolve_session(None) is None
-    said = capsys.readouterr().out
+    said = capsys.readouterr().err
     assert said.index("1. dog") < said.index("3. cat_one")
     assert saved[0].stat().st_mtime == before
 
@@ -108,7 +164,7 @@ def test_a_title_finds_its_session_and_two_of_the_same_are_asked_about(
     assert resolve_session("login") == files["a"]
     _answers(monkeypatch, "2", "", "x")
     assert resolve_session("Shopping") == files["b"]
-    said = capsys.readouterr().out
+    said = capsys.readouterr().err
     assert "1. shopping  graph_c" in said and "2. Shopping  graph_b" in said
     assert "Shopping 2" not in said
     assert resolve_session("shopping") is None and resolve_session("shop") is None
@@ -131,7 +187,31 @@ def test_a_session_without_a_title_is_found_by_what_the_lists_show(
     assert resolve_session("Write a shop…") == files["a"]
     _answers(monkeypatch, "")
     resolve_session(None)
-    assert "Write a shopping list  graph_a" in capsys.readouterr().out
+    assert "Write a shopping list  graph_a" in capsys.readouterr().err
+
+
+def test_a_pearl_that_somebody_gave_is_never_the_session_to_go_on_with(
+    monkeypatch, tmp_path, capsys
+):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    files = {}
+    for minute, name in enumerate(("chat", "pearl_a1234567", "pearl_b1234567")):
+        files[name] = tmp_path / f"{name}.kohakutr"
+        store = SessionStore(files[name])
+        store.init_meta(name, "agent", "", "", ["swe"])
+        store.meta["name"] = f"Quarterly brief {minute}"
+        if minute:
+            store.meta["given"] = given_by("alex", "pearl")
+        store.meta["last_active"] = f"2026-01-01T00:0{minute}:00+00:00"
+        store.close(update_status=False)
+    assert resolve_session(None, last=True, elsewhere=True) == files["chat"]
+    # The one session left of several that are called so is taken without a question.
+    assert resolve_session("Quarterly") == files["chat"]
+    files.pop("chat").unlink()
+    for query in ("Quarterly", "Quarterly brief 1", "pearl_a1234567", "pearl_"):
+        assert resolve_session(query) is None and none_fits(query), query
+    assert resolve_session(None, last=True) is None
+    assert capsys.readouterr().out == ""
 
 
 def test_words_said_in_a_session_find_it_when_no_name_does(saved, tmp_path, capsys):
@@ -153,6 +233,7 @@ def test_no_folder_and_no_answer_mean_no_session(saved, monkeypatch, tmp_path):
     def ended(prompt=""):
         raise EOFError
 
+    _answers(monkeypatch)
     monkeypatch.setattr("builtins.input", ended)
     assert resolve_session(None) is None and resolve_session("cat") is None
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "none"))
@@ -171,7 +252,7 @@ def test_a_converted_session_is_its_new_file_only(saved, tmp_path, monkeypatch, 
     assert resolve_session("fork") == fork
     _answers(monkeypatch, "2")
     assert resolve_session(None) == fork
-    assert "2. cat_one-fork" in capsys.readouterr().out
+    assert "2. cat_one-fork" in capsys.readouterr().err
 
 
 def test_sessions_of_workers_are_listed_with_their_machine_where_they_are_wanted(
@@ -198,7 +279,7 @@ def test_sessions_of_workers_are_listed_with_their_machine_where_they_are_wanted
         os.utime(path, (100 + age, 100 + age))
     _answers(monkeypatch, "2", "2")
     assert resolve_session(None, elsewhere=True) == files["mirror/c_alone"]
-    back, alone, both = capsys.readouterr().out.splitlines()[1:4]
+    back, alone, both = capsys.readouterr().err.splitlines()[1:4]
     assert "d_back" in back and " on " not in back
     assert "c_alone" in alone and alone.endswith("on bay")
     assert "a_near" in both and both.endswith("on desk")

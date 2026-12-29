@@ -1,6 +1,8 @@
 """``kt resume``: which surface opens a saved session, in which folder, with what in it."""
 
 import asyncio
+import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -193,6 +195,26 @@ class TestTheFolderIsGone:
     def test_a_person_leaves(self, session, opened, monkeypatch, person):
         person("")
         assert kt(monkeypatch, session, "--mode", "cli") == 0 and opened() == []
+
+
+def test_the_answer_as_json_stays_alone_when_a_person_is_asked(
+    session, work, opened, person, monkeypatch, capsys, tmp_path
+):
+    """Faults: a question goes into the file of ``--json``, or leaving counts as done."""
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    shutil.copy(session, tmp_path / "s2.kohakutr")
+    moved = work.rename(tmp_path / "moved")
+    task = ("saved question", "--task", "go on", "--json")
+    waiting = person("2", str(moved))
+    assert kt(monkeypatch, *task) == 0
+    out, err = capsys.readouterr()
+    assert waiting == [] and json.loads(out)["exit_code"] == 0
+    assert "saved question" in err and "Number [1-2]" in err and str(work) in err
+    # Whoever leaves has no answer for the script.
+    for said in (("",), ("2", "")):
+        person(*said)
+        assert kt(monkeypatch, *task) == 1
+        assert capsys.readouterr().out == ""
 
 
 def test_a_missing_picture_is_replaced_only_after_a_yes(

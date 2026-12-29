@@ -21,7 +21,7 @@ class Marked:
 def by_marks(files: Iterable[Path], known: CurrentEntries) -> Marked:
     """Sort ``files``, which keep their order otherwise (blocking).
 
-    The sessions of Studio are in neither list.
+    The sessions of Studio and the pearls that somebody gave are in neither list.
     One put away that has a question to the user is seen while it does.
     """
     marks = marks_now(known)

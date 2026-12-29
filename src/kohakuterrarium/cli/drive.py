@@ -17,6 +17,7 @@ import json
 from typing import Any
 
 from kohakuterrarium.builtins.command_words import Say
+from kohakuterrarium.cli.asking import tell
 from kohakuterrarium.cli.session_file import resolve_session
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.words.layout import facts, table
@@ -53,7 +54,7 @@ def drive_cli(args: argparse.Namespace) -> int:
             "kt drive --session <id> {list|show|create|assign|transition|"
             "deliveries|replay}"
         )
-        print(say("Usage: {usage}", usage=usage))
+        tell(say("Usage: {usage}", usage=usage))
         return EXIT_USAGE
     return asyncio.run(_run(args, sub))
 
@@ -63,13 +64,13 @@ async def _run(args: argparse.Namespace, sub: str) -> int:
     path = resolve_session(args.session)
     if path is None:
         unknown = "No session fits '{query}'. All of them: {command}"
-        print(say(unknown, query=args.session, command="kt resume"))
+        tell(say(unknown, query=args.session, command="kt resume"))
         return EXIT_NOT_FOUND
     studio = await Studio.resume(path)
     try:
         return await _dispatch(sub, args, studio.service)
     except DriveError as exc:
-        print(_error_text(exc))
+        tell(_error_text(exc))
         return _exit_for(exc)
     finally:
         await studio.shutdown()
@@ -125,7 +126,7 @@ async def _dispatch(sub: str, args: argparse.Namespace, service: Any) -> int:
             return await _deliveries(args, service)
         case "replay":
             return await _replay(args, service)
-    print(say("There is no command '{name}' here.", name=sub))
+    tell(say("There is no command '{name}' here.", name=sub))
     return EXIT_USAGE
 
 
@@ -156,7 +157,7 @@ async def _show(args: argparse.Namespace, service: Any) -> int:
         service, args.drive_id, actor=_ACTOR, is_privileged=True
     )
     if record is None:
-        print(say("There is no Drive {name}.", name=args.drive_id))
+        tell(say("There is no Drive {name}.", name=args.drive_id))
         return EXIT_NOT_FOUND
     _emit(record, args.json)
     return EXIT_OK
@@ -174,7 +175,7 @@ async def _create(args: argparse.Namespace, service: Any) -> int:
     # graph scope selects a graph (explicit, or the session's sole graph).
     if args.scope == "creature":
         if not args.creature:
-            print(say("{flag} is needed.", flag="--creature"))
+            tell(say("{flag} is needed.", flag="--creature"))
             return EXIT_USAGE
         body["scope_id"] = args.creature
         graph_id = await _creature_graph(service, args.creature)
@@ -184,7 +185,7 @@ async def _create(args: argparse.Namespace, service: Any) -> int:
         try:
             body["spec"] = json.loads(args.spec_json)
         except json.JSONDecodeError as exc:
-            print(f"--spec-json: {say('This is not valid JSON: {reason}', reason=exc)}")
+            tell(f"--spec-json: {say('This is not valid JSON: {reason}', reason=exc)}")
             return EXIT_USAGE
     record = await _drives.create_record(
         service,
@@ -201,7 +202,7 @@ async def _create(args: argparse.Namespace, service: Any) -> int:
 async def _assign(args: argparse.Namespace, service: Any) -> int:
     """Assign a Drive with optimistic revision checking."""
     if args.revision is None:
-        print(_needs_revision(args.drive_id))
+        tell(_needs_revision(args.drive_id))
         return EXIT_USAGE
     # The assignee's graph comes from the creature itself, not an arbitrary pick.
     assignee_graph_id = await _creature_graph(service, args.creature)
@@ -222,7 +223,7 @@ async def _assign(args: argparse.Namespace, service: Any) -> int:
 async def _transition(args: argparse.Namespace, service: Any) -> int:
     """Transition a Drive with optimistic revision checking."""
     if args.revision is None:
-        print(_needs_revision(args.drive_id))
+        tell(_needs_revision(args.drive_id))
         return EXIT_USAGE
     record = await _drives.transition_record(
         service,

@@ -6,6 +6,7 @@ import json
 import logging
 import socket
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -138,6 +139,18 @@ def test_a_wait_that_is_over_names_its_option(creature, kt, model):
     options = ("--no-session", "--task", "go", "--task-background-wait", "0.2")
     code, _out, err = kt(folder, *options)
     assert code == 124 and "--task-background-wait" in err.splitlines()[-1]
+
+
+@pytest.mark.parametrize("limit", ["inf", "1e9", "1e300"])
+def test_a_task_without_an_end_in_sight_is_done_without_a_fault(
+    creature, kt, monkeypatch, limit
+):
+    """Fault: what watches over the time limit dies of a time no timer can wait."""
+    died = []
+    monkeypatch.setattr(threading, "excepthook", died.append)
+    words = ("--no-session", "--task", "say hi", "--task-timeout", limit)
+    assert kt(creature(), *words) == (0, "OK\n", "")
+    assert died == []
 
 
 def test_a_task_in_the_encoding_of_the_system_arrives_whole(

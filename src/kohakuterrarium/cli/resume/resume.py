@@ -19,6 +19,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
+from kohakuterrarium.cli.asking import asked, tell
 from kohakuterrarium.cli.kept_aside import tell_unsaved
 from kohakuterrarium.cli.leaving import Leaving
 from kohakuterrarium.cli.resume.missing_pictures import NotRepaired, ask_about
@@ -190,7 +191,7 @@ def resume_cli(
         if code is not None:
             return code
         path = row.here
-    if not (here or _reads_lines(io_mode) or ktui_unavailable()):
+    if not (here or by_script or ktui_unavailable()):
         if gem := gem_of(path):
             home = "{name} is a Gems: it lives in the KT server, and so its conversation opens there."
             print(say(home, name=gem), file=sys.stderr)
@@ -227,8 +228,8 @@ def resume_cli(
     if resolved_pwd is False:
         if not is_terminal(sys.stdin):
             return 1
-        print(say("Resume cancelled."))
-        return 0
+        tell(say("Resume cancelled."))
+        return int(by_script)
 
     since = time.time()
     try:
@@ -250,7 +251,7 @@ def resume_cli(
         if not by_script:
             return result
     except NotRepaired as exc:
-        return exc.code
+        return exc.code or int(by_script)
     except Exception as exc:
         print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
         return 1
@@ -302,14 +303,14 @@ def _resolve_missing_pwd(path, pwd_override: str | None) -> str | None | Literal
         )
         print(say(gone, path=saved), file=sys.stderr)
         return False
-    print(say("The folder of this session is not on this computer: {path}", path=saved))
+    tell(say("The folder of this session is not on this computer: {path}", path=saved))
     while True:
-        entered = input(say("Go on in which folder? (Enter leaves) ")).strip()
+        entered = asked(say("Go on in which folder? (Enter leaves) "))
         if not entered:
             return False
         if os.path.isdir(entered):
             return entered
-        print(say("This is not a folder: {path}", path=entered))
+        tell(say("This is not a folder: {path}", path=entered))
 
 
 async def _run(

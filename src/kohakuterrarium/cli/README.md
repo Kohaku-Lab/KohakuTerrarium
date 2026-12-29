@@ -15,12 +15,13 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | --------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `__init__.py`    | `main()`: `kt` alone, `--version`, the terminal front doors, and every command of the table                               |
 | `commands.py`    | `COMMANDS` (name, options, handler) and `build_parser()`                                                                 |
-| `parser/`        | The options and help texts of all commands, by topic                                                                     |
+| `parser/`        | The options and help texts of all commands, by topic; `numbers.py` has the kinds of numbers they take                     |
 | `words/`         | What the commands say in the six languages: `say`, `reason` for the errors of others, `help/` for the help texts, `serving/` for the commands that run or reach a server, `layout.py` for tables |
 | `editor.py`      | Opens a file for a command in the editor of the user                                                                     |
 | `run/run.py`         | `kt run`: launch a creature or recipe through the Terrarium engine (rich CLI / TUI modes)                               |
 | `run/piped_input.py` | `kt run` / `kt resume` without a terminal: lines of standard input in, answers out, exit code                             |
-| `questions.py`   | Approvals and other questions on a plain terminal, answered by the next typed line |
+| `run/questions.py` | Approvals and other questions on a plain terminal, answered by the next typed line |
+| `asking.py`      | Questions of a command on standard error, so that standard output has only its report; `NobodyToAsk` ends a command without a terminal with exit code 2 |
 | `task/`          | `--task` of `kt run` / `kt resume`: what is given (`given.py`), the run around the work (`work.py`; the work itself is `terrarium/task/`), work for a session that a running KT has (`there.py`), what is told meanwhile (`news.py`), the answer as text or JSON (`answer.py`) |
 | `first_use.py`   | Before the first command with a new KT home: tells own sessions from brought ones |
 | `stopped.py`     | A run stopped by Ctrl+C, `SIGTERM` or a closing terminal: an orderly end and its exit code |

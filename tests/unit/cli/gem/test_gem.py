@@ -214,6 +214,8 @@ def test_new_set_and_work(server, capsys, tmp_path, monkeypatch):
     assert asked[-1][2]["settings"] == {"wakes_on": rules}
     for wrong in ("nothing", "colour=red", "steady_minutes=often", "app_notices=2") + (
         "wakes_on=charging",
+        "steady_minutes=nan",
+        "slots=inf",
     ):
         assert _run("set", "ruby", wrong) == 1
     assert "colour" in capsys.readouterr().err

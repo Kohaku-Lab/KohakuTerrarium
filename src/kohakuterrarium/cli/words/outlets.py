@@ -288,6 +288,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{text}은(는) 0 이상의 초가 아닙니다",
         "{text} ist keine Zahl von Sekunden ab 0",
     ),
+    "{text} is not a number of seconds above 0": (
+        "{text} 不是大於 0 的秒數",
+        "{text} 不是大于 0 的秒数",
+        "{text} は 0 より大きい秒数ではありません",
+        "{text}은(는) 0보다 큰 초가 아닙니다",
+        "{text} ist keine Zahl von Sekunden über 0",
+    ),
+    "{text} is not a whole number from 1 up": (
+        "{text} 不是 1 以上的整數",
+        "{text} 不是 1 以上的整数",
+        "{text} は 1 以上の整数ではありません",
+        "{text}은(는) 1 이상의 정수가 아닙니다",
+        "{text} ist keine ganze Zahl ab 1",
+    ),
     "There is no creature {name} in this session.": (
         "這份紀錄裡沒有生物 {name}。",
         "这个对话里没有生物 {name}。",
