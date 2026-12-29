@@ -69,6 +69,7 @@ TOLD_ROWS = {
     "enter.title": "display",
     "files.where.": "folders",
     "phoneFolders.row": "folders",
+    "joined.": "machines-joined",
     "joining.": "machines-join",
     "lesson.": "lessons",
     "looks.shown": "pictures",
@@ -146,6 +147,7 @@ ROUTES = {
     "/api/audit/ask": "audit",
     "/api/audit/forget": "audit",
     "/api/lab/clients": "machines",
+    "/api/lab/joined": "machines-joined",
     "/api/lab/joining": "machines-join",
     "/api/lab/pairing-tokens": "machines-join",
     "/api/node/restart": "node",
@@ -154,6 +156,7 @@ ROUTES = {
     "/api/remote-access/close": "ways",
     "/api/remote-access/code": "ways",
     "/api/remote-access/devices": "devices",
+    "/api/remote-access/machines": "machines-afar",
     "/api/remote-access/mine": "ways",
     "/api/remote-access/open": "ways",
     "/api/remote-access/pages": "public-requests",
@@ -328,6 +331,7 @@ async def test_the_list_tells_every_value_and_the_way_to_it(tmp_path):
         "people",
         "machines",
         "machines-join",
+        "machines-afar",
         "agents",
         "ways",
         "devices",
@@ -377,6 +381,11 @@ async def test_what_only_the_server_knows(tmp_path):
                 "names": ["ChatGPT"],
                 "folders": ["/work/site"],
             },
+            "machines": {
+                "state": "open",
+                "address": "https://b.example",
+                "names": ["laptop"],
+            },
         },
         logins=[{"title": "No login", "meaning": "m", "level": "others"}],
     )
@@ -391,6 +400,7 @@ async def test_what_only_the_server_knows(tmp_path):
         "accounts required (2; new ones: invite), host token set, admin token not"
         in (text)
     )
+    assert "open, address https://b.example; paired: laptop" in text
     machines = await show(here, "machines")
     assert "attic: connected, KT 3.0, connection not encrypted" in machines
     assert "(/?open=settings/sites/machines)" in machines
@@ -515,7 +525,7 @@ def test_every_entry_says_whether_a_manager_changes_it():
         *("account", "logins", "subscriptions", "keys", "first-model", "config-files"),
         *("own-providers", "package-providers", "chat-apps", "outside-agents"),
         *("ways", "devices", "agents", "public-requests", "audit"),
-        *("machines", "machines-join", "people"),
+        *("machines", "machines-join", "machines-afar", "machines-joined", "people"),
     }
 
 

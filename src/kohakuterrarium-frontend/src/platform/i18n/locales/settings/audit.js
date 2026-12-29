@@ -71,6 +71,9 @@ export default {
     "audit.reach.machines.title": "Other machines can join at an address on your network",
     "audit.reach.machines.meaning":
       "At {address} a machine gets in only with the pass code. Creatures can then run there, with their conversations and the model logins they need. Creatures on other machines now: {creatures}; they go on there when you switch this off.",
+    "audit.reach.machines_afar.title": "Paired computers can come in from other networks",
+    "audit.reach.machines_afar.meaning":
+      "At {address} a computer gets in only with a key that somebody here allowed; the page of KT is not there. Paired: {machines}. Creatures can run on them, with their conversations and the model logins they need.",
     "audit.lab.unencrypted.title": "Machines connected without encryption",
     "audit.lab.unencrypted.meaning":
       "Others on the network between can read what is sent: the laboratory token, conversations and model logins. This does not matter inside a VPN.",
@@ -159,6 +162,9 @@ export default {
     "audit.reach.machines.title": "別的電腦可以從你網路上的一個網址加入",
     "audit.reach.machines.meaning":
       "在 {address}，電腦要有通行碼才進得來。之後生物可以在上面跑，帶著它們的對話和需要的模型登入資料。現在別的電腦上有 {creatures} 隻生物；關掉後它們會在那邊繼續。",
+    "audit.reach.machines_afar.title": "配對過的電腦可以從別的網路加入",
+    "audit.reach.machines_afar.meaning":
+      "在 {address}，只有這裡允許過、有鑰匙的電腦進得來；從那裡打不開 KT 的網頁。已配對：{machines} 台。生物可以在那些電腦上跑，帶著它們的對話和需要的模型登入。",
     "audit.lab.unencrypted.title": "沒加密就連上的電腦",
     "audit.lab.unencrypted.meaning":
       "同一個網路裡的其他人看得到傳的內容：實驗室 token、對話和模型登入資料。走 VPN 就沒關係。",
@@ -247,6 +253,9 @@ export default {
     "audit.reach.machines.title": "别的机器可以从你网络上的一个地址加入",
     "audit.reach.machines.meaning":
       "在 {address}，机器要有通行码才进得来。之后生物可以在那里运行，带着它们的对话和需要的模型登录。别的机器上现在有 {creatures} 只生物；关掉后它们会在那边继续。",
+    "audit.reach.machines_afar.title": "配对过的电脑可以从别的网络加入",
+    "audit.reach.machines_afar.meaning":
+      "在 {address}，只有这里允许过、有钥匙的电脑进得来；从那里打不开 KT 的网页。已配对：{machines} 台。生物可以在那些电脑上运行，带着它们的对话和需要的模型登录。",
     "audit.lab.unencrypted.title": "没有加密就连上的机器",
     "audit.lab.unencrypted.meaning":
       "途经网络上的其他人能读到传输的内容：实验室的 Token、对话和模型的登录信息。在 VPN 里则没有影响。",
@@ -343,6 +352,10 @@ export default {
     "audit.reach.machines.title": "ほかのマシンが、自分のネットワーク上のアドレスから参加できます",
     "audit.reach.machines.meaning":
       "{address} に入れるのは、パスコードを持つマシンだけです。そこでクリーチャーが、会話と必要なモデルのログイン情報を使って動けるようになります。今ほかのマシンにいるクリーチャー：{creatures}。オフにしてもそこで動き続けます。",
+    "audit.reach.machines_afar.title":
+      "ペアリング済みのコンピューターが、ほかのネットワークから参加できます",
+    "audit.reach.machines_afar.meaning":
+      "{address} に入れるのは、ここで許可された鍵を持つコンピューターだけです。KT のページはそこにはありません。ペアリング済み：{machines} 台。生物は会話と必要なモデルのログイン情報を持ってそこで動けます。",
     "audit.lab.unencrypted.title": "暗号化なしで接続しているマシン",
     "audit.lab.unencrypted.meaning":
       "途中のネットワークにいる人が、ラボのトークン、会話、モデルのログイン情報など、送られる内容を読めます。VPN の中であれば問題ありません。",
@@ -439,6 +452,9 @@ export default {
     "audit.reach.machines.title": "내 네트워크의 주소로 다른 컴퓨터가 참여할 수 있습니다",
     "audit.reach.machines.meaning":
       "{address}에는 통행 코드가 있는 컴퓨터만 들어올 수 있습니다. 그러면 크리처가 대화와 필요한 모델 로그인을 가지고 그곳에서 실행될 수 있습니다. 지금 다른 컴퓨터에 있는 크리처: {creatures}. 꺼도 그곳에서 계속 실행됩니다.",
+    "audit.reach.machines_afar.title": "페어링한 컴퓨터가 다른 네트워크에서 참여할 수 있습니다",
+    "audit.reach.machines_afar.meaning":
+      "{address}에는 여기서 허용된 키를 가진 컴퓨터만 들어올 수 있고, KT의 페이지는 그곳에 없습니다. 페어링됨: {machines}대. 생물은 대화와 필요한 모델 로그인을 가지고 그곳에서 실행될 수 있습니다.",
     "audit.lab.unencrypted.title": "암호화 없이 연결된 컴퓨터",
     "audit.lab.unencrypted.meaning":
       "중간 네트워크에 있는 다른 사람이 랩 토큰, 대화, 모델 로그인 정보 등 전송되는 내용을 읽을 수 있습니다. VPN 안에서는 문제가 되지 않습니다.",
@@ -537,6 +553,9 @@ export default {
       "Andere Maschinen können unter einer Adresse in deinem Netzwerk beitreten",
     "audit.reach.machines.meaning":
       "Unter {address} kommt eine Maschine nur mit dem Zugangscode herein. Kreaturen können dann dort laufen, mit ihren Gesprächen und den Modell-Anmeldungen, die sie brauchen. Kreaturen auf anderen Maschinen jetzt: {creatures}; sie machen dort weiter, wenn du das ausschaltest.",
+    "audit.reach.machines_afar.title": "Gekoppelte Computer können aus anderen Netzen beitreten",
+    "audit.reach.machines_afar.meaning":
+      "Unter {address} kommt ein Computer nur mit einem Schlüssel herein, den jemand hier erlaubt hat; die Seite von KT gibt es dort nicht. Gekoppelt: {machines}. Kreaturen können dort laufen, mit ihren Gesprächen und den Modell-Anmeldungen, die sie brauchen.",
     "audit.lab.unencrypted.title": "Ohne Verschlüsselung verbundene Maschinen",
     "audit.lab.unencrypted.meaning":
       "Andere im Netz dazwischen können mitlesen, was gesendet wird: das Token des Labors, Gespräche und Modell-Anmeldungen. In einem VPN spielt das keine Rolle.",

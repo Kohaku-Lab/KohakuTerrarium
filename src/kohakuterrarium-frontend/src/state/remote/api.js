@@ -24,6 +24,15 @@ export const remoteAgentsAPI = {
   address: async (id) => (await send("get", `${agent(id)}/address`)).address,
 }
 
+/** Machines of other networks that run creatures of this KT; all answer with the status. */
+export const remoteMachinesAPI = {
+  open: (way) => send("post", "/machines/open", { way }),
+  close: () => send("post", "/machines/close"),
+  /** Show a code; `account` is whose machine it will be, that of who allows it without one. */
+  newCode: (account) => send("post", "/machines/code", { account }),
+  remove: (id) => send("delete", `/machines/${encodeURIComponent(id)}`),
+}
+
 /** The caller's own phone, for an account without the rights to manage every device. */
 export const ownPhoneAPI = {
   /** `{ address, here, code, code_voided, request, devices }`; `page` is where the caller is. */

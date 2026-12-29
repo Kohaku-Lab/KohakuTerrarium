@@ -52,7 +52,7 @@ const { t } = useI18n()
 const remote = useRemoteAccessStore()
 
 const code = computed(() => remote.status.code)
-const waiting = computed(() => (remote.status.request?.page ? null : remote.status.request))
+const waiting = computed(() => (remote.status.request?.page || remote.status.request?.machine ? null : remote.status.request))
 /** A device waits for its answer, which this page cannot give. */
 const waitsThere = computed(() => waiting.value && !remote.mayAnswer)
 /** The same where this page can, once the question was put off. */

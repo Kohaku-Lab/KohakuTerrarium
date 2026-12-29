@@ -4,6 +4,7 @@
       <JoinSwitch />
       <AddMachine v-if="joining.address" />
     </template>
+    <AfarPart v-if="remote.status?.machines" />
     <div v-if="hasMachines" data-place="machines" class="flex flex-col gap-2">
       <div class="flex items-center gap-2">
         <h3 class="flex-1 min-w-0 m-0 kt-text-micro text-warm-500">{{ t("cluster.popover.title") }}</h3>
@@ -77,6 +78,7 @@
     </div>
     <p v-else-if="joining.address || !auth.mayChangeHost" class="kt-text-caption text-warm-500" data-test="no-machines">{{ t("joining.none") }}</p>
     <p v-if="!auth.mayChangeHost" class="kt-text-caption text-warm-500" data-test="machines-ask">{{ withContact(t("joining.none.ask")) }}</p>
+    <JoinOther v-if="auth.mayChangeHost" />
   </div>
 </template>
 
@@ -91,6 +93,8 @@ import { addressNote } from "@/features/cluster/addressNote"
 import { clockNote } from "@/features/cluster/clockNote"
 import { machineName } from "@/state/machines/machineName"
 import { machineStatus } from "@/state/machines/machineStatus"
+import AfarPart from "@/features/settings/lab/afar/AfarPart.vue"
+import JoinOther from "@/features/settings/lab/joined/JoinOther.vue"
 import AddMachine from "@/features/settings/lab/joining/AddMachine.vue"
 import { useJoiningStore } from "@/features/settings/lab/joining/joining"
 import JoinSwitch from "@/features/settings/lab/joining/JoinSwitch.vue"
@@ -104,6 +108,7 @@ import { useAuthStore } from "@/platform/hosts/auth"
 import { useDensity } from "@/platform/device/useDensity"
 import { labAPI } from "@/platform/api/api"
 import { useClusterStore } from "@/state/machines/cluster"
+import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
 import { someoneWorks } from "@/features/graph/model/working"
 import { withContact } from "@/platform/hosts/contact"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -111,6 +116,7 @@ import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 const cluster = useClusterStore()
 const joining = useJoiningStore()
+const remote = useRemoteAccessStore()
 const auth = useAuthStore()
 const { t, locale } = useI18n()
 const { isCompact } = useDensity()
