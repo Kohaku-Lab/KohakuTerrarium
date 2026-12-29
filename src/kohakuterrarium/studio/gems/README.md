@@ -17,6 +17,7 @@ gems/
 │                rooms.py writes to the channels and creatures of its own session
 ├── creature/    what a Gems is made of, unless its user chose another
 ├── worker/      the creature of a session it starts without naming one
+├── skills/      what every Gems knows how to do, whatever creature it is made of
 ├── uses.py      what a Gems used, and what a month of each rhythm uses with a model
 └── view.py      what HTTP clients are shown
 ```

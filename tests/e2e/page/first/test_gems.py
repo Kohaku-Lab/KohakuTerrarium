@@ -171,13 +171,7 @@ def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
 
 def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
     """One press and they write. Its wake and its question stand in the same stream, the other
-    creatures of its session do not, and "Only what it did" leaves out the talk. What it
-    noted about them is a page of its own, which they correct."""
-    likes = {
-        "action": "write",
-        "name": "seat",
-        "content": "Likes to sit at the window.",
-    }
+    creatures of its session do not, and the diary leaves out the talk."""
     train = {"title": "Which train?", "options": [{"name": "7:20"}, {"name": "8:50"}]}
     for name in ("ruby", "mina"):
         (tmp_path / name).mkdir()
@@ -190,11 +184,8 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
         tmp_path / "home",
         [
             {"match": "How is the shop", "response": "Two orders came in."},
-            {
-                "match": "first wake-up",
-                "response": "",
-                "calls": [["memory", likes], ["ask", train]],
-            },
+            {"match": "Pack the orders", "response": "Both are packed."},
+            {"match": "first wake-up", "response": "", "calls": [["ask", train]]},
             {"response": "I looked at the trains."},
         ],
     )
@@ -232,7 +223,6 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
         said.wait_for()
 
         part("diary-wake").get_by_text("I looked at the trains.").wait_for()
-        assert part("gem-page").get_by_text("Mina").count() == 0
         option, answered = part("question-option-1"), part("question-end")
 
         def answers():
@@ -244,26 +234,29 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
         assert "7:20" in answered.inner_text()
         wait_until_sync(lambda: not server.get(ruby)["questions"], what="the answer")
 
-        part("gem-only").click()
+        # The creature beside it is spoken to in the page, and not in the talk with Ruby.
+        part("gem-panel-teams").get_by_text("Mina").click()
+        team = part("gem-team")
+        team.locator("[data-test=graph-node-chat] textarea").last.fill(
+            "Pack the orders"
+        )
+        page.keyboard.press("Enter")
+        team.get_by_text("Both are packed.", exact=True).wait_for()
+        page.keyboard.press("Escape")
+        team.wait_for(state="hidden")
+        said.wait_for()
+        assert page.get_by_text("Both are packed.", exact=True).count() == 0
+
+        part("gem-menu").click()
+        part("gem-diary-only").click()
         part("gem-diary").get_by_text("I looked at the trains.").wait_for()
         assert not said.is_visible()
-        part("gem-only").click()
-        said.wait_for()
-
-        part("gem-view-memory").click()
-        part("gem-memory").get_by_text("Likes to sit at the window.").wait_for()
-        assert not said.is_visible()
-        part("memory-add").click()
-        page.keyboard.type("name")
-        part("memory-new").locator("textarea").fill("Call me Robin.")
-        page.keyboard.press("Control+Enter")
-        part("gem-memory").get_by_text("Call me Robin.").wait_for()
-        part("gem-view-memory").click()
+        part("gem-back-to-chat").click()
         said.wait_for()
 
         # A link to its session leads to the same page, which offers the whole session.
         page.goto(f"{server.url}/?open=session/{session}")
-        part("gem-more").click()
+        part("gem-menu").click()
         part("gem-whole").click()
         part("gem-page").wait_for(state="hidden")
         page.get_by_text("Mina").first.wait_for()

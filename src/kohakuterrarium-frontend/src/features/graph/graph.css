@@ -445,24 +445,6 @@ html.dark .kt-graph-chip {
 html.dark .kt-graph-channel-body {
   background: var(--kt-color-warm-900);
 }
-.kt-graph-chat {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.kt-graph-chat > :first-child {
-  flex: 1;
-  min-height: 0;
-}
-.kt-graph-chat-note {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
-  font-size: var(--kt-fs-caption);
-  text-align: center;
-  color: var(--kt-color-warm-500);
-}
 .kt-graph-size {
   position: absolute;
   right: 0;

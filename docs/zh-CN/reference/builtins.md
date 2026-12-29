@@ -83,9 +83,9 @@ tags:
 
 ### Web
 
-**`web_fetch`**：抓取一个 URL，转成 Markdown。默认的 `backend: auto` 依次尝试：直接请求页面 → 空白浏览器（页面不用浏览器时文字太少，而且机器上有浏览器）→ Jina → 页面里的全部内容（连菜单一起）。想直连 DeepSeek Fetch API，选 `backend: deepseek`。`fallback: auto` 表示只在临时故障后改走提取链。内容最多 100000 个字符。
+**`web_fetch`**：抓取一个 URL，转成 Markdown。默认的 `backend: auto` 依次尝试：直接请求页面 → 空白浏览器（页面不用浏览器时文字太少，而且机器上有浏览器）→ Jina → 页面里的全部内容（连菜单一起）。想直连 DeepSeek Fetch API，选 `backend: deepseek`。`fallback: auto` 表示只在临时故障后改走提取链。内容最多 100000 个字符。链接保留完整网址，`links: true` 再列出正文以外的链接，比如菜单里的。PDF 和 `read` 读到的一样，一次 20 页。
 
-- 参数：`url`、`max_length`（1–100000）。
+- 参数：`url`、`max_length`（1–100000）、`offset`（从第几个字符开始，PDF 则是第几页）、`links`。
 
 **`web_search`**：默认用 DuckDuckGo；也可以选 `codex`、`deepseek_api`（直连 Search）和 `deepseek`（旧的 Responses 接口，只支持 Pro）。DeepSeek 密钥用 `kt config key set deepseek` 配置。`fallback: duckduckgo` 只在临时故障后允许回退。搜索结果保留来源 URL，但它们不是模型核实过的引用。搜索用什么后端，和生物当前用什么模型无关。
 

@@ -448,7 +448,13 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             },
             "offset": {
                 "type": "integer",
-                "description": "Character to start at, to go on in a long page",
+                "description": (
+                    "Character to start at, to go on in a long page; of a PDF the page"
+                ),
+            },
+            "links": {
+                "type": "boolean",
+                "description": "Also list the links outside the text, as in menus",
             },
         },
         "required": ["url"],

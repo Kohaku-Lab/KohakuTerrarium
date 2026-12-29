@@ -652,6 +652,7 @@ export default {
   "chat.attachImage": "Attach image",
   "chat.moreActions": "More actions",
   "chat.toolBatchHeader": ({ count }) => `${count} tool call${count === 1 ? "" : "s"}`,
+  "chat.toolBatchThoughts": ({ count }) => `${count} thought${count === 1 ? "" : "s"}`,
   "chat.toolBatchExpand": "Expand tool calls",
   "chat.toolBatchCollapse": "Collapse tool calls",
   "chat.contextTitle": "Context: {current} / {limit}",

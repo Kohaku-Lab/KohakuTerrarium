@@ -470,7 +470,7 @@ skill_discovery:
 
 | 来源 | 用户（home） | 项目（工作目录） |
 | --- | --- | --- |
-| `kt` | `.kohakuterrarium/skills` | `.kt/skills` |
+| `kt` | KT 文件夹里的 `skills`：`~/.kohakuterrarium`，还有 `KT_CONFIG_DIR` 指定的那个 | `.kt/skills` |
 | `claude` | `.claude/skills` | `.claude/skills` |
 | `agents` | `.agents/skills` | `.agents/skills` |
 

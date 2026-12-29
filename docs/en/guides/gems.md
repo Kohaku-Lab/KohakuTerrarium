@@ -50,11 +50,11 @@ Android lets the app run. One that wakes every day belongs on a computer; the ap
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Set up a Gems | The **Gems** row of the sidebar → **Set up** | `/gems` → **Set up a Gems** | `kt gems new [name] --for "<what>"` |
-| See what it did, and its list | Its row: the conversation, **Only what it did**; the list stands beside it, on a phone behind its button at the top | `/gems` → the Gems → **Diary**, **Its list** | `kt gems diary <name>`, `kt gems work <name>` |
+| See what it did, and its list | Its row → its picture at the top → **Diary**; the list stands in the column beside the conversation, on a phone behind the button at the top | `/gems` → the Gems → **Diary**, **List** | `kt gems diary <name>`, `kt gems work <name>` |
 | Talk to it | Its row, then write | `/gems` → the Gems → **Talk** | `kt gems open <name>` |
-| See what it used in the last days | Its row → the menu at the top right: with the sessions it started | `/usage`, for all sessions | `kt usage` for all sessions |
+| See what it used in the last days | Its row → its picture at the top: with the sessions it started | `/usage`, for all sessions | `kt usage` for all sessions |
 | See about what it uses in a month | Its row → **Settings**, below the rhythms | `/gems` → the Gems → **Settings** → **Rhythm** | `kt gems show <name>` |
-| Wake it, or let it rest for today | Its row → **Wake now**, **Rest today** | `/gems` → the Gems → **Wake now**, **Rest today** | `kt gems wake <name>`, `kt gems rest <name>` |
+| Wake it, or let it rest for today | Its row → its picture at the top → **Wake now**, **Rest today** | `/gems` → the Gems → **Wake now**, **Rest today** | `kt gems wake <name>`, `kt gems rest <name>` |
 | Change picture, model, rhythm, times or quiet hours | Its row → **Settings** | `/gems` → the Gems → **Settings** | `kt gems set <name> <key>=<value>` |
 | Reach it from a chat app | Its row → **Settings** → **Chat apps** | `/gems` → the Gems → **Chat apps** | `kt gems connect <name>`, `kt gems chat <name>` |
 | Remove it | Its row → **Settings** → **Remove …** | `/gems` → the Gems → **Let it go** | `kt gems remove <name>` |
@@ -79,12 +79,23 @@ A press on its row opens the conversation with it, and you can write at once. It
 messages, each with its time and why it woke, and with what it has to tell you. Those that found nothing are one
 line of their day. What came while you were away stands below a line **New messages**. Its questions are answered
 where they stand, and the browser or screen it works on is shown there live: press it to see it large, take over
-and give it back.
+and give it back. What it did for an answer is one line above it, which opens to each step.
 
-- **Only what it did** leaves out the conversation and shows its diary alone.
-- Work that it gave to other sessions or creatures is one line at the end, which leads there.
-- The menu at the top right has **Open as an ordinary session**: the same conversation with its creatures,
-  channels, files and side views.
+The column beside the conversation has what you share; on a phone it is behind the button at the top, which
+also says how many decisions wait for you:
+
+- **For you to decide**: what waits for you in any session. Only you answer it, never the Gems.
+- **At work for you**: the teams it began and the creatures of its own session, each with its state. The same row
+  stands at the end of the conversation. A press opens the team over the right side of the page: choose a creature
+  or a channel, read along, answer and write. Esc or a press beside closes it, and **Open as a session** shows the
+  whole session with its graph.
+- **List**: what it has to do, from you and from itself.
+
+The menu of its picture at the top has:
+
+- **Diary**: its diary alone, without the conversation. **Back to the conversation** stands at its end.
+- **Wake now** and **Rest today**, and what it used in the last days.
+- **Open as an ordinary session**: the same conversation with its creatures, channels, files and side views.
 
 It wakes at once after its setup, and you see it work. It says hello, tells
 you who it is, and asks how you like to be called. What you write into its list, it begins within a
@@ -169,7 +180,9 @@ creature, a channel or you), `kt_change` (interrupt, stop, end, rename, hide, mo
 model, set the times at which a creature wakes by itself, switch a tool, plugin or sub-agent of a running creature, add creatures, channels and wires), `kt_set` (change a setting you asked for),
 `kt_point` (show you in the page where to press) and `kt_work` (its list and its
 next time).
-Besides them it has the tools of the creature it is made from.
+Besides them it has the tools of the creature it is made from, and a skill for matters with an
+authority: expense claims, applications, returns, renewals. It looks up the rules in force, takes your last
+accepted one as the example, fills in copies of the forms, and tells you what only you can do.
 
 When other [machines](laboratory.md) have joined, it can start a session on one of them:
 "run the tests on gpu-box, in /srv/app". The folder is one of that machine. The package

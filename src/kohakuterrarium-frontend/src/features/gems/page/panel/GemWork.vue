@@ -17,7 +17,7 @@
     </ul>
     <p v-if="!open.length" class="m-0 py-3 kt-text-body text-warm-600 dark:text-warm-400">{{ t(soon ? "gems.work.emptySoon" : "gems.work.empty") }}</p>
     <details v-if="done.length" class="mt-2 kt-text-caption text-warm-600 dark:text-warm-400">
-      <summary class="cursor-pointer py-1">{{ t("gems.work.done", { n: done.length }) }}</summary>
+      <FoldSummary class="py-1">{{ t("gems.work.done", { n: done.length }) }}</FoldSummary>
       <ul class="m-0 p-0 list-none">
         <li v-for="item in done" :key="item.id" class="py-1 flex items-start gap-2">
           <span class="mt-[2px] shrink-0" :class="item.state === 'done' ? 'i-carbon-checkmark text-sage-ink' : 'i-carbon-close text-warm-500'" /><span class="min-w-0 break-words">{{ item.what }}</span>
@@ -30,6 +30,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import FoldSummary from "@/design/FoldSummary.vue"
 import { timeText } from "@/features/triggers/timeText"
 import { ruleText } from "@/state/gems/times"
 import { useLocaleStore } from "@/platform/i18n/locale"
