@@ -151,6 +151,7 @@ is for looking things up; [the same list by area, with pictures](https://terrari
 - **Save this team…** in the menu of a session keeps a team, and **New session** offers it from then on.
 - **Let other machines join** in Settings → Machines is one switch. **Copy command** still gives the line for the other
   computer, where KT has to be installed.
+- **A computer in another network** joins without an open port or a VPN: Settings → Machines → **From another network** → **Open** shows a line for the other computer, both show the same number, and one press lets it in. Each has a key of its own and can be removed alone. Cloudflare or ngrok carries the connection and can read it. After a restart of KT, the temporary Cloudflare address (experimental) is a new one, which you give the other computer once. [Guide](../../../docs/en/guides/laboratory.md#let-a-computer-of-another-network-join)
 - **Disconnect** now keeps a machine away, also after a restart, until you press **Connect again** or join again on that machine. Before, it
   was back within a moment. A machine that is away can be taken off the list; its sessions stay.
   [Guide](../../../docs/en/guides/laboratory.md#disconnect-a-machine)
@@ -369,7 +370,7 @@ The composition algebra has lists (`.each`), rounds (`.until`), the first answer
 - `kt validate` checks a package without a model and names each fault with file and line.
 - In a config, a tool or trigger can now be given by its name alone too, like a sub-agent or plugin: `tools: [canvas]`. `class` also takes
   a function with `@kohakuterrarium.tool`.
-- The HTTP API has 792 routes and 17 WebSockets, before 389 and 11. All routes of 2.2 still work, except two that listed the marketplace.
+- The HTTP API has 803 routes and 17 WebSockets, before 389 and 11. All routes of 2.2 still work, except two that listed the marketplace.
   [Routes](../../../docs/en/reference/http-routes.md)
 - A project can bring its own sub-agents, one text file each in `.kt/subagents`; every creature that works there has them.
   [Guide](../../../docs/en/guides/sub-agents.md#sub-agents-of-a-project)
@@ -676,6 +677,7 @@ or change another session.
 - Lists and History stay quick while long conversations run, and a command on a long one no longer holds up the others.
 - A creature that only waits for work in the background is shown as waiting.
 - Chinese, Japanese and Korean in code and in terminals stand in a proper font.
+- Where Claude models wrote a Markdown table, they now more often answer with a chart, a table or a small calculator that you use right in the chat.
 
 **Phone and outside**
 
@@ -688,6 +690,7 @@ or change another session.
 - With a VPN or a proxy on, other devices are still given the address of your real network.
 - A temporary address takes up to a minute to open and says so. Pairing goes on also when this computer itself cannot
   reach the address that your phone reaches.
+- Once you open KT to your home network in Settings → Phone and remote, it opens there again whenever KT starts, until you close it.
 
 **Creatures, teams and machines**
 
@@ -713,6 +716,9 @@ or change another session.
 - `kt run --task` waits for a test that has a server of its own. Before, it could take the test for an idle server and end it.
 - A session or creature that you removed on a slow machine leaves the lists here too.
 - On Windows, creatures know how a script starts a program without a console window opening on your desktop.
+- [A computer in another network](#teams-and-machines) joins with one line and a number that you compare.
+- A creature knows, before it starts another one, that this one stays and keeps what it learned, and whether a message, a channel or output wiring fits best.
+- A message to a member of the team on a computer that has just come back arrives.
 
 **Installation and packages**
 
@@ -729,6 +735,7 @@ or change another session.
 - Models of Claude Code also load when the desktop app is older than the KT in it.
 - When you set up the Linux desktop in WSL and WSL is missing, KT says so and how to install it.
 - An older KT that still runs beside the new one no longer breaks the lists. What was broken that way is repaired at the next start.
+- After you go back to an older version, KT says that a restart is due. When a desktop app from before 3.0.0 is set to **Install on launch** and would put the newer version in again, a button changes that.
 
 **Also repaired**
 
@@ -759,7 +766,7 @@ To those who sent changes:
 
 To those whose reports and wishes are done in 3.0:
 
-- @SLAPaper for #188, #673, #711, #715, #717, #747, #748, #769, #776, #799, #801, #803, #804, #840 and #841
+- @SLAPaper for #188, #673, #711, #715, #717, #747, #748, #769, #776, #799, #801, #803, #804, #840, #841 and #859
 - @172908710 for #761, #817, #818, #821, #822, #823, #824, #826, #827, #838, #842, #843, #844, #845, #846, #847, #848, #849, #855 and #857
 - @leafmoone for #777, #778, #779, #780 and #781
 - @cyber-meow for #516, #618, #728, #820, #839 and #851
