@@ -66,12 +66,17 @@ class KinAcrossMachines:
         """Something is left to do on machines that are connected."""
         self._again.now()
 
+    def is_behind(self) -> bool:
+        """Whether a connected machine has a child to hand over, or was not told of a
+        change."""
+        return bool(self._orphans or self._untold())
+
     def follow(self) -> None:
         """Take in the last lists; machines are told of a change in the background."""
         there, away = self._there(), self._away()
         self._returned.compare()
         due = is_due(self._service) or self._returned.is_due()
-        if due:
+        if due or self._again.is_left():
             self._again.later()
         if len(there) + len(away) < 2 and not self._told and not due:
             return
@@ -87,8 +92,10 @@ class KinAcrossMachines:
             {one.graph_id for one in listed}
             - {one.graph_id for one in listed if one.creature_id in late}
         )
-        behind = self._untold() or self._orphans or due
-        if behind and (self._telling is None or self._telling.done()):
+        if not (due or self.is_behind()):
+            return
+        self._again.later()
+        if self._telling is None or self._telling.done():
             self._telling = asyncio.create_task(self._tell())
 
     def removed(

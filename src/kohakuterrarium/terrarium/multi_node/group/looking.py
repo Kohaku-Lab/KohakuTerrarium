@@ -61,7 +61,7 @@ class LooksAgain:
             except asyncio.TimeoutError:
                 wait = min(wait * 2, SELDOM_SECONDS)
             self._news.clear()
-            if not self._is_left():
+            if not self.is_left():
                 return
             try:
                 await self._service.list_creatures()
@@ -69,17 +69,17 @@ class LooksAgain:
             except Exception as exc:  # noqa: BLE001 - it looks again later
                 logger.info("creatures not listed", error=str(exc))
 
-    def _is_left(self) -> bool:
+    def is_left(self) -> bool:
         """Whether a connected machine has something to do, or may have."""
         service, record = self._service, record_of(self._service)
         noted = [note for notes in record.notes for note in notes.everything()]
-        if noted:
+        if noted or record.heirs:
             known = record.listed - set(service.unanswered_nodes())
             if not known.issuperset(service.connected_nodes()):
                 return True
             if any(is_being_resumed(service, note.graph_id) for note in noted):
                 return True
-        return is_due(service)
+        return is_due(service) or service.group.kin.is_behind()
 
 
 __all__ = ["LooksAgain"]
