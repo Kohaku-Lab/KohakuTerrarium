@@ -120,6 +120,8 @@ class ChannelTrigger(BaseTrigger):
         self.reads_later: Callable[[ChannelMessage], bool] | None = None
         # Names the others who read a message now too.
         self.read_with: Callable[[ChannelMessage], list[str]] | None = None
+        # Gives a line on how an answer to a message gets into the channel.
+        self.hint: Callable[[ChannelMessage], str] | None = None
 
     async def _on_start(self) -> None:
         """Resolve registry on start."""
@@ -277,6 +279,8 @@ class ChannelTrigger(BaseTrigger):
         self.first_note = None
         if is_new and not later and self.read_with is not None:
             note = "\n".join(filter(None, [read_now_too(self.read_with(msg)), note]))
+        if not later and self.hint is not None:
+            note = "\n".join(filter(None, [note, self.hint(msg)]))
         if note:
             content = f"{content}\n{note}" if content else note
         event_prompt = self._render_prompt(msg, content)

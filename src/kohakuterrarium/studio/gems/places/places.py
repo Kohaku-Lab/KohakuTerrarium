@@ -20,7 +20,11 @@ from kohakuterrarium.studio.chat.conversation import (
 )
 from kohakuterrarium.studio.chat.door import ChatDoor, Held
 from kohakuterrarium.studio.chat.record import MINE, Heard, Link, Place
-from kohakuterrarium.studio.gems.places.asked import answered, take_unanswered
+from kohakuterrarium.studio.gems.places.asked import (
+    ASKED_CHARS,
+    answered,
+    take_unanswered,
+)
 from kohakuterrarium.studio.gems.places.deeds import carry_out
 from kohakuterrarium.studio.gems.places.pictures import symbol_parts
 from kohakuterrarium.studio.gems.rhythm.times import local, zone_of
@@ -48,8 +52,6 @@ LATE_S = 300
 LOOK_AGAIN_S = 3600
 AGAIN = "!again"
 _NO_MARKS = str.maketrans("()（）", "[][]")
-# So much of what somebody said to it is told again when it did not answer.
-ASKED_CHARS = 200
 # How often a place gets more of an answer that is being written.
 WRITES_EVERY_S = 0.6
 # Events after which the conversation is read on.
@@ -467,9 +469,14 @@ class GemPlaces:
         A turn that the user ``stopped`` is not followed by any.
         """
         news = take_unanswered(self._gem.gem.state)
-        found = [(entry, self.door.find(entry["place"])) for entry in news]
-        groups = [entry for entry, place in found if place and place.kind != MINE]
-        return [] if stopped else groups
+        return [] if stopped else [one for one in news if self._is_group(one)]
+
+    def _is_group(self, entry: dict[str, Any]) -> bool:
+        """Whether a piece of news is of a place that is there and has others in it."""
+        if entry["room"]:
+            return self._gem.desk.rooms.has(entry["place"])
+        place = self.door.find(entry["place"])
+        return place is not None and place.kind != MINE
 
     def at_work(self) -> None:
         """The Gem reads its letters now; who asked it something sees that."""

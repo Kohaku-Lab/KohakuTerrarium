@@ -13,7 +13,8 @@ gems/
 ├── host/        host (all Gems of one engine), gem (one life: the loop and its wakes),
 │                session, turn, desk (its tools' other side)
 ├── places/      the chat apps a Gems is reached through: reads its session for the door
-│                of studio/chat, hears for it; asked.py knows who waits in a group
+│                of studio/chat, hears for it; asked.py knows who waits in a group,
+│                rooms.py writes to the channels and creatures of its own session
 ├── creature/    the default creature of a Gems and of the sessions it starts
 ├── uses.py      what a Gems used, and what a month of each rhythm uses with a model
 └── view.py      what HTTP clients are shown
@@ -47,6 +48,12 @@ gems/
 - Two managers write to each other by letters (`studio/manage/letters.py:write`), never into
   the session of the other one: a letter waits for the end of a rest or of a wake, and `LivingGem` holds
   each further one of an exchange back twice as long (`GemState.letters_from`, `letters_to`).
+- In its own session, where the user may have put creatures and channels, a Gems writes
+  with `kt_send` too: `#name` or the name of a creature (`places/rooms.py`), under its own
+  name and id, as `send_channel` and `group_send` do it. The gems plugin hides those, so
+  `Creature.own_ways` has the words that its group section and what it reads there name
+  instead. A turn that answered such a message in its own conversation (`answered` of
+  `processing_complete`) is followed by one telling, as for a group.
 - In a letter from a group `(your user)` stands beside the name of the owner of the bot. Only
   the id counts (`ChatRecord.owner_in`); what people write or are called can bring no such mark
   to the beginning of a line (`GemPlaces._line`). The rule for it is `talk/ways.py:USER_THERE`.

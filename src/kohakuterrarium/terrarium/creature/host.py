@@ -52,6 +52,7 @@ from kohakuterrarium.modules.output.router.turn import TurnObserver, utc_now
 from kohakuterrarium.session.history.inbound import CRASHED, RESTARTED
 from kohakuterrarium.session.own.resuming import sifted_config
 from kohakuterrarium.terrarium.attention.earlier import Joining
+from kohakuterrarium.terrarium.attention.own_ways import OwnWays
 from kohakuterrarium.terrarium.child_model import names_own_model
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.channels.channels import restore_listen_triggers
@@ -189,6 +190,8 @@ class Creature:
     # When it stopped listening to a channel, and what is known of one it will join.
     left_channels: dict[str, float] = field(default_factory=dict, repr=False)
     joining: dict[str, Joining] = field(default_factory=dict, repr=False)
+    # How it reaches its group when that is not by the tools of a group.
+    own_ways: OwnWays | None = field(default=None, repr=False)
     # Tools given to it as objects; no config or session holds them.
     given_tools: tuple[Any, ...] = ()
     # What it is a bud of (``terrarium.budding``); None for a creature that is none.

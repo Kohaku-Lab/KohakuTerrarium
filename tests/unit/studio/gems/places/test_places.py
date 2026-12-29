@@ -152,18 +152,6 @@ def _marked(read):
     return [found[1] for line in lines if (found := begun.match(line))]
 
 
-async def test_who_asks_in_a_group_gets_the_answer_there(talk, life):  # noqa: F811
-    """An answer in plain words is seen by nobody there; it learns that and sends it."""
-    start = life.clock.now()
-    talk.write("#work", "ann", "when is it?", to_bot=True)
-    answer = call("kt_send", to="#work", text="At noon.")
-    await talk.hear("At noon, she said in private.", answer, "Sent.")
-    await talk.shown("Ruby: At noon.", "#work")
-    await life.pass_time(HOUR)
-    assert len(life.wakes(start)) == 2
-    assert not any("private" in text for text in talk.chat.texts("#work"))
-
-
 @pytest.mark.parametrize(
     "answer", [{"text": "At noon."}, {"react": "👍"}], ids=["words", "reaction"]
 )

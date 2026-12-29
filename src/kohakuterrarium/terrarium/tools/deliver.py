@@ -56,12 +56,15 @@ def deliver_direct(
     ``reply`` collects the text ``target`` answers with, and the target is told so.
     ``other_machine`` marks a source that does not run here; ``ways`` are those of the
     message (:mod:`kohakuterrarium.core.incoming.ways`). ``hint`` stands after the
-    message for ``target`` alone.
+    message for ``target`` alone; one with ways of its own is told how to answer a creature.
     """
     sender = f"{source.name}, an agent outside KT" if is_guest(source) else source.name
     prompt = f"[direct from {sender}] {message}"
     if reply is not None:
         prompt += f"\n[Your written answer is sent back to {source.name}.]"
+    own = getattr(target, "own_ways", None)
+    if not hint and own is not None and reply is None and hasattr(source, "agent"):
+        hint = own.answers(source.name)
     if hint:
         prompt += f"\n[{hint}]"
     event = create_creature_output_event(
