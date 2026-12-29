@@ -162,6 +162,8 @@ class HostEngine:
         self.unlisted = NamedMachines()
         # Those that joined with the pass code that is good now.
         self.knows_code = NamedMachines()
+        # Every name that a machine had here, with the machine that had it last.
+        self.names = NamedMachines()
         self._membership = Membership(
             heartbeat_timeout_seconds=config.heartbeat_timeout_seconds
         )
@@ -649,11 +651,24 @@ class HostEngine:
     ) -> None:
         """Let a client join whose token, or whose ``pairing``, was checked, or refuse
         its name."""
-        if not pairing and not self.knows_code.holds(hello.client_name, hello.machine):
-            self.knows_code.add(hello.client_name, hello.machine)
+        if not pairing:
+            self.note_code(hello)
         if not await self._may_join(conn, hello):
             return
         await self._let_in(conn, hello, pairing)
+
+    def note_code(self, hello: HelloPayload) -> None:
+        """Know that this machine has the pass code."""
+        # By its id where it has one: two of the same name are two.
+        known = hello.machine or hello.client_name
+        if known not in self.knows_code.since():
+            self.knows_code.add(known, hello.machine)
+
+    def code_changed(self) -> None:
+        """There is a new pass code, which only the machines that are here get to know."""
+        self.knows_code.keep_only(
+            {one.machine or n for n, one in self._clients.items() if not one.pairing}
+        )
 
     async def accept_own_node(self, conn: Connection, hello: HelloPayload) -> None:
         """Let the node process of this computer in, whose token was checked.
@@ -739,6 +754,7 @@ class HostEngine:
     ) -> None:
         """Send the Welcome and register the client."""
         client_id = hello.client_name
+        conn.trust()
         welcome = WelcomePayload(
             protocol_version=LAB_PROTOCOL_VERSION,
             framework_version=self._framework_version,
@@ -775,6 +791,8 @@ class HostEngine:
         self._clients[client.client_id] = client
         self._newer.pop(client_id, None)
         self.unlisted.remove(client_id)
+        if client_id != HOST_NODE_ID and self.names.had_by(client_id) != hello.machine:
+            self.names.add(client_id, hello.machine)
         if client_id == HOST_NODE_ID:
             self._own_node_joined.set()
         is_new = client_id != HOST_NODE_ID and self._membership.join(

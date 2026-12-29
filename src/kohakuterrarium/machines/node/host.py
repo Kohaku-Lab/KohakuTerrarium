@@ -221,6 +221,7 @@ class HostNode:
         self.laboratory.parted.keep_on(self._shelf.line("parted"))
         self.laboratory.unlisted.keep_on(self._shelf.line("unlisted"))
         self.laboratory.knows_code.keep_on(self._shelf.line("pass-code"))
+        self.laboratory.names.keep_on(self._shelf.line("names"))
         self.record.renamed_channels.keep_on(self._shelf.line("renames"))
         self.record.deleted_channels.keep_on(self._shelf.line("channels"))
         self.record.removed_creatures.keep_on(self._shelf.line("creatures"))

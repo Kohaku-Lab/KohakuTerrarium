@@ -7,12 +7,16 @@ from starlette.types import Receive, Scope, Send
 
 from kohakuterrarium.hosting.page_socket import SOCKET
 from kohakuterrarium.laboratory._internal.transport.base import ConnectionClosed
-from kohakuterrarium.laboratory._internal.transport.ws import SILENCE_SECONDS
+from kohakuterrarium.laboratory._internal.transport.ws import (
+    LAB_WS_MAX_SIZE,
+    MOST_OF_A_STRANGER,
+    SILENCE_SECONDS,
+    limit_messages,
+)
 from kohakuterrarium.utils.timing.clock import awake
 
 _GOODBYE_SECONDS = 2.0
-# What somebody who did not prove a pairing yet may send in all.
-MOST_OF_A_STRANGER = 64 * 1024
+_TRY_LATER = 1013
 
 
 class LineConnection:
@@ -25,7 +29,8 @@ class LineConnection:
         self._socket = socket() if socket is not None else None
         if self._socket is not None:
             self._socket.is_line = True
-            self._socket.most = MOST_OF_A_STRANGER
+            self._bound(MOST_OF_A_STRANGER)
+        self._is_trusted = False
         self._receive = receive
         self._send = send
         self._heard_at = awake()
@@ -43,8 +48,18 @@ class LineConnection:
 
     def trust(self) -> None:
         """The machine proved its pairing: it may send whole sessions."""
+        self._is_trusted = True
         if self._socket is not None:
-            self._socket.most = None
+            self._bound(None)
+
+    def _bound(self, most: int | None) -> None:
+        self._socket.most = most
+        limit_messages(self._socket.conn, most or LAB_WS_MAX_SIZE)
+
+    async def turn_away(self) -> None:
+        """Say before it is accepted that there is no room now."""
+        self._closed.set()
+        await self._send({"type": "websocket.close", "code": _TRY_LATER})
 
     async def accept(self) -> None:
         await self._send({"type": "websocket.accept"})
@@ -66,7 +81,10 @@ class LineConnection:
             self._closed.set()
             raise ConnectionClosed("line: the machine left")
         self._heard_at = awake()
-        return message.get("bytes") or (message.get("text") or "").encode("utf-8")
+        data = message.get("bytes") or (message.get("text") or "").encode("utf-8")
+        if not self._is_trusted and len(data) > MOST_OF_A_STRANGER:
+            raise ConnectionClosed("line: too long for somebody unknown")
+        return data
 
     async def _next_message(self):
         while True:

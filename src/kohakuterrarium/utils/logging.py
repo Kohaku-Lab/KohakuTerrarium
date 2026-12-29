@@ -128,10 +128,21 @@ _RECORD_FIELDS = frozenset(logging.makeLogRecord({}).__dict__) | {
 }
 
 
+# Signs that would begin another line, or change what a terminal shows.
+_CONTROLS = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+
+
+def _in_one_line(text: str) -> str:
+    return _CONTROLS.sub(lambda sign: repr(sign.group())[1:-1], text)
+
+
 def extra_fields(record: logging.LogRecord) -> str:
-    """What was logged beside the message, as `` [name=value, ...]``, or nothing."""
+    """What was logged beside the message, as `` [name=value, ...]``, or nothing.
+
+    A value stays in its line, so that none can look like a line of its own.
+    """
     extras = [
-        _mask_tokens(f"{key}={value}")
+        _in_one_line(_mask_tokens(f"{key}={value}"))
         for key, value in record.__dict__.items()
         if key not in _RECORD_FIELDS
     ]

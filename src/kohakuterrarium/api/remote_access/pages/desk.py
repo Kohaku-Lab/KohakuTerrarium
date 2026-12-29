@@ -8,7 +8,6 @@ from collections import Counter
 from typing import Any
 
 from kohakuterrarium.api.remote_access.pairing.desk import (
-    MAX_WRONG_CODES,
     PairingDesk,
     PairingRequest,
 )
@@ -16,6 +15,8 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# It ends the tries of that website only, never the code.
+_MAX_WRONG_CODES = 5
 _MAX_WEBSITES = 1000
 _MAX_NAME = 253
 
@@ -33,7 +34,7 @@ class PageDesk(PairingDesk):
 
     def claim(self, value: str, agent: str, page: str = "") -> PairingRequest | None:
         """Use the code up for a page; a website with too many wrong ones gets no more."""
-        if self._wrong[page] >= MAX_WRONG_CODES:
+        if self._wrong[page] >= _MAX_WRONG_CODES:
             return None
         return super().claim(value, agent, page)
 

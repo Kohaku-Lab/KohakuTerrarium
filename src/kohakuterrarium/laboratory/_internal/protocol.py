@@ -64,6 +64,10 @@ class ProtocolError(ValueError):
     """Raised when an envelope or handshake payload violates the protocol."""
 
 
+class BadNameError(ProtocolError):
+    """Raised for a Hello under a name that no machine can have."""
+
+
 class OtherHostError(Exception):
     """What answers at the address is not the host this machine was paired with."""
 
@@ -135,6 +139,45 @@ def _numbers(version: str) -> tuple[int, ...]:
     return tuple(int(part) for part in version.split("."))
 
 
+LONGEST_NAME = 128
+"""How many signs the name of a worker may have."""
+
+# The same for the other texts of a Hello, and how many capabilities it may name.
+_LONGEST = {
+    "protocol_version": 32,
+    "framework_version": 64,
+    "token": 4096,
+    "instance": 128,
+    "machine": 128,
+    "pairing": 64,
+    "nonce": 128,
+}
+_MOST_CAPABILITIES = 64
+
+
+def _text_in(data: dict[str, Any], key: str) -> str:
+    """One text of a Hello, empty when it says nothing. No error repeats what it was."""
+    value = data.get(key)
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise ProtocolError(f"Hello.{key} must be a string")
+    if len(value) > _LONGEST[key] or not value.isprintable():
+        raise ProtocolError(f"Hello.{key} is too long or has signs that no text has")
+    return value
+
+
+def _name_in(data: dict[str, Any]) -> str:
+    name = data["client_name"]
+    if not isinstance(name, str):
+        raise ProtocolError("Hello.client_name must be a string")
+    if len(name) > LONGEST_NAME or not name.isprintable():
+        raise BadNameError(
+            f"the name of a worker has at most {LONGEST_NAME} signs, all in one line"
+        )
+    return name
+
+
 @dataclass(frozen=True)
 class HelloPayload:
     """Client → host handshake payload.
@@ -194,7 +237,8 @@ class HelloPayload:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "HelloPayload":
-        """Parse from a dict; raises ProtocolError on missing/wrong-type fields."""
+        """Parse from a dict; raises :class:`ProtocolError` for a field that is missing,
+        too long or of another type."""
         required = (
             "protocol_version",
             "framework_version",
@@ -204,31 +248,34 @@ class HelloPayload:
         missing = [k for k in required if k not in data]
         if missing:
             raise ProtocolError(f"Hello missing required fields: {missing}")
+        name = _name_in(data)
         for key in required:
             if not isinstance(data[key], str):
-                raise ProtocolError(
-                    f"Hello.{key} must be a string, got " f"{type(data[key]).__name__}"
-                )
+                raise ProtocolError(f"Hello.{key} must be a string")
         capabilities_raw = data.get("capabilities", [])
         if not isinstance(capabilities_raw, list):
             raise ProtocolError(
                 f"Hello.capabilities must be a list, got "
                 f"{type(capabilities_raw).__name__}"
             )
-        capabilities = tuple(str(c) for c in capabilities_raw)
+        if len(capabilities_raw) > _MOST_CAPABILITIES or not all(
+            isinstance(one, str) and len(one) <= LONGEST_NAME and one.isprintable()
+            for one in capabilities_raw
+        ):
+            raise ProtocolError("Hello.capabilities must be a few short words")
         return cls(
-            protocol_version=data["protocol_version"],
-            framework_version=data["framework_version"],
-            client_name=data["client_name"],
-            token=data["token"],
-            capabilities=capabilities,
-            instance=str(data.get("instance") or ""),
+            protocol_version=_text_in(data, "protocol_version"),
+            framework_version=_text_in(data, "framework_version"),
+            client_name=name,
+            token=_text_in(data, "token"),
+            capabilities=tuple(capabilities_raw),
+            instance=_text_in(data, "instance"),
             private=None if data.get("private") is None else bool(data["private"]),
-            machine=str(data.get("machine") or ""),
+            machine=_text_in(data, "machine"),
             now=_time_in(data),
             again=data.get("again") is True,
-            pairing=str(data.get("pairing") or ""),
-            nonce=str(data.get("nonce") or ""),
+            pairing=_text_in(data, "pairing"),
+            nonce=_text_in(data, "nonce"),
         )
 
 
@@ -460,9 +507,11 @@ def _parse_payload(env: Envelope, cls):
 
 
 __all__ = [
+    "BadNameError",
     "HOST_NODE_ID",
     "HelloPayload",
     "LAB_PROTOCOL_VERSION",
+    "LONGEST_NAME",
     "MESSAGE_IDS_SINCE",
     "SHARED_PATHS_SINCE",
     "OtherHostError",

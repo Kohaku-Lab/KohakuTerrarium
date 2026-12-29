@@ -100,3 +100,33 @@ async def test_a_blocked_name_is_refused_until_it_is_let_in_again(host):
     assert host.alive_clients() == set()
     host.unblock_client("w1")
     assert (await _knocks(_hello("w1"))).kind is EnvelopeKind.WELCOME
+
+
+@pytest.mark.parametrize("name", ["a" * 129, "two\nlines", "\x1b[2J", "  ", "_host"])
+async def test_a_name_no_machine_can_have_is_refused_with_the_reason(host, name):
+    assert parse_reject(await _knocks(_hello(name))).reason == "invalid_name"
+    assert host.alive_clients() == set()
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        {"protocol_version": "1" * 5000},
+        {"framework_version": "3\n"},
+        {"token": "t" * 5000},
+        {"instance": "i" * 129},
+        {"machine": ["m"]},
+        {"pairing": "p" * 65, "nonce": "n"},
+        {"capabilities": ("c",) * 65},
+        {"capabilities": ("c" * 129,)},
+    ],
+    ids=lambda said: next(iter(said)),
+)
+async def test_a_hello_is_short_and_what_is_wrong_with_it_not_repeated(
+    host, said, caplog
+):
+    fields = {"framework_version": "3.0", "client_name": "w1", "token": "t"}
+    hello = HelloPayload(**{"protocol_version": "1.0", **fields, **said})
+    with pytest.raises(ConnectionClosed):
+        await _knocks(build_hello(hello).encode())
+    assert len(caplog.text) < 1000 and host.alive_clients() == set()

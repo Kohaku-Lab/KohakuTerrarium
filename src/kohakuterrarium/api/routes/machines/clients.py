@@ -249,7 +249,7 @@ async def rotate_pairing_token(
     if service is not None and lasts:
         paired = service.host.paired_clients().values()
         shown = service.host.alive_clients() - set(paired)
-        service.host.knows_code.keep_only(shown)
+        service.host.code_changed()
         await at_login.renew_token(service, token, shown)
     return RotateResult(
         token=token,

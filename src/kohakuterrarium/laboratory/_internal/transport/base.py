@@ -45,6 +45,10 @@ class Connection(Protocol):
         """Whether nobody between the ends can read it: encrypted, or on one computer."""
         ...
 
+    def trust(self) -> None:
+        """The peer said who it is: from now on it may send as much as it likes."""
+        ...
+
     async def send_frame(self, data: bytes) -> None:
         """Send one frame.
 

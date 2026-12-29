@@ -42,6 +42,9 @@ class LoopbackConnection:
     def heard_at(self) -> float:
         return self._heard_at
 
+    def trust(self) -> None:
+        """Only processes of this computer come here, which were never limited."""
+
     async def send_frame(self, data: bytes) -> None:
         if self._closed or self._writer.is_closing():
             raise ConnectionClosed("the connection is closed")

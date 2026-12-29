@@ -53,6 +53,9 @@ class InProcConnection:
     def is_private(self) -> bool:
         return True
 
+    def trust(self) -> None:
+        """Both ends are this process, which was never limited."""
+
     async def send_frame(self, data: bytes) -> None:
         if self._closed:
             raise ConnectionClosed(f"{self._name}: local side closed")
