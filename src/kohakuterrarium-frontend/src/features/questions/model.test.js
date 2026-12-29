@@ -5,6 +5,7 @@ import {
   allShown,
   answerIn,
   answeredByTyping,
+  callsAfterYes,
   endOf,
   formerOf,
   versionsOf,
@@ -25,6 +26,18 @@ it("takes in what managers say to it beside the calls that were made", () => {
   patchQuestion(message, { state: { done: [0] } })
   patchQuestion(message, { state: { said: [{ by: "Ruby", text: "wait" }] } })
   expect(message.payload).toMatchObject({ done: [0], said: [{ by: "Ruby", text: "wait" }] })
+})
+
+it("folds the calls of tools that the sentence of the yes stands for, never a command", () => {
+  const [command, press] = [{ tool: "bash", shown: "git merge x" }, { tool: "browser_act" }]
+  const split = (spec) =>
+    Object.values(callsAfterYes(spec)).map((calls) => calls.map((call) => call.at))
+  expect(split({ yes: "I press it", then: [press, command] })).toEqual([[1], [0]])
+  // Nothing else says what a yes does then.
+  expect(split({ then: [press, command] })).toEqual([[0, 1], []])
+  // Cards of an older KT do not name the tool.
+  expect(split({ yes: "Merge it", then: [{ shown: "git merge x" }] })).toEqual([[0], []])
+  expect(split({ yes: "Merge it" })).toEqual([[], []])
 })
 
 describe("words typed in the chat", () => {

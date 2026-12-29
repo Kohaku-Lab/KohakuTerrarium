@@ -5,11 +5,11 @@
     <p v-if="spec.yes" class="m-0 kt-text-body" data-test="question-yes-means">
       <span class="kt-question-quiet">{{ t("question.yesMeans") }}</span> {{ spec.yes }}
     </p>
-    <div v-if="spec.then?.length" data-test="question-then">
-      <p class="m-0 mb-1 flex flex-wrap items-center gap-1.5 kt-text-caption kt-question-quiet">{{ t(spec.outside ? "question.thenOutside" : "question.then") }}<SiteChip v-if="spec.at || machine" :node-id="spec.at ? placeNode('', spec.at) : machine" always-show data-test="question-machine" /></p>
-      <pre class="kt-question-calls"><span v-for="(call, i) in spec.then" :key="i" class="kt-question-call" :class="done.includes(i) ? 'is-done' : ''"><i v-if="done.includes(i)" class="i-carbon-checkmark text-sage" role="img" :aria-label="t('question.ran')" />{{ call.shown }}</span></pre>
-      <p v-if="folder" class="m-0 mt-1 kt-text-caption kt-question-quiet break-words" data-test="question-folder">{{ t("interaction.runsIn", { path: folder }) }}</p>
-    </div>
+    <CallsAfterYes v-if="after.open.length" :spec="spec" :calls="after.open" :machine="machine" data-test="question-then" />
+    <details v-if="after.folded.length" data-test="question-details">
+      <FoldSummary class="kt-text-caption">{{ t("question.details") }}</FoldSummary>
+      <CallsAfterYes class="mt-1" :spec="spec" :calls="after.folded" :machine="machine" />
+    </details>
     <details v-if="spec.ran?.length" :open="full" data-test="question-ran">
       <summary class="kt-text-caption kt-question-quiet cursor-pointer">
         {{ t("question.itRan", { n: spec.ran.length }) }}<span v-if="failed" class="text-amber-shadow dark:text-amber-light" data-test="question-ran-failed"> · {{ t("question.someFailed", { n: failed }) }}</span>
@@ -28,51 +28,23 @@
 <script setup>
 import { computed } from "vue"
 
-import SiteChip from "@/features/cluster/SiteChip.vue"
+import FoldSummary from "@/design/FoldSummary.vue"
 import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
-import { placeNode } from "@/platform/api/placeNode"
+import CallsAfterYes from "@/features/questions/CallsAfterYes.vue"
+import { callsAfterYes } from "@/features/questions/model"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** What a question says: its text, the slot for what to look at, what a yes does and where, what was run, how to undo it and what managers said to it. `machine`: the one its creature runs on when that is not the server. */
+/** What a question says: its text, the slot for what to look at, what a yes does, what was run, how to undo it and what managers said to it. `machine`: the one its creature runs on when that is not the server. */
 const props = defineProps({ spec: { type: Object, required: true }, full: { type: Boolean, default: false }, machine: { type: String, default: "" } })
 const { t } = useI18n()
-const done = computed(() => props.spec.done || [])
-const folder = computed(() => props.spec.at_folder || (props.spec.then || []).find((call) => call.cwd)?.cwd || "")
+const after = computed(() => callsAfterYes(props.spec))
 const failed = computed(() => (props.spec.ran_worked || []).filter((one) => one === false).length)
 </script>
 
 <style scoped>
-.kt-question-quiet {
-  color: var(--kg-muted);
-}
 .kt-question-said {
   padding-left: 0.625rem;
   border-left: 2px solid rgba(160, 160, 160, 0.4);
   overflow-wrap: anywhere;
-}
-.kt-question-calls {
-  margin: 0;
-  padding: 0.375rem 0.625rem;
-  border-radius: 0.375rem;
-  background: rgba(160, 160, 160, 0.12);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--kt-fs-caption);
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.kt-question-call {
-  display: block;
-}
-.kt-question-call + .kt-question-call {
-  margin-top: 0.375rem;
-}
-.kt-question-call > i {
-  display: inline-block;
-  margin-right: 0.375rem;
-  vertical-align: -0.125em;
-}
-.kt-question-call.is-done {
-  color: var(--kg-muted);
 }
 </style>
