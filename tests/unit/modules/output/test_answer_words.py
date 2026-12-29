@@ -21,3 +21,25 @@ def test_the_page_knows_every_order_that_follows_a_yes(order):
     said = f"{model.YES}{order}\nand my own words"
     assert model.without_orders(said) == "yes\nand my own words"
     assert said[re.match(PRESSED, said).end() :] == "\nand my own words"
+
+
+@pytest.mark.parametrize(
+    ("tool", "yes", "is_read"),
+    [
+        ("browser_act", "I press “Confirm”.", False),
+        ("browser_act", "", True),
+        ("bash", "I merge it.", True),
+    ],
+)
+def test_a_sentence_stands_for_the_calls_of_tools_but_never_for_a_command(
+    tool, yes, is_read
+):
+    spec = {
+        "title": "Book it?",
+        "yes": yes,
+        "then": [{"tool": tool, "shown": "THE CALL"}],
+    }
+    told = model.in_full(spec)
+    assert ("THE CALL" in told) is ("After a yes" in told) is is_read
+    # Who manages KT for the user reads all of it.
+    assert "THE CALL" in model.in_full(spec, every_call=True)

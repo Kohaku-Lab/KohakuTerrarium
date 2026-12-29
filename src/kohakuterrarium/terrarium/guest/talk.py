@@ -79,7 +79,7 @@ async def ask_user(guest: "Creature", body: dict[str, Any]) -> dict[str, Any]:
 
     async def put(question: OutputEvent) -> None:
         spec = question.payload
-        asks = f"asks {spec['question_id']}: {in_full(spec)}"
+        asks = f"asks {spec['question_id']}: {in_full(spec, every_call=True)}"
         _record(guest, guests.TO_USER, asks)
         await agent.put_question(question)
 
