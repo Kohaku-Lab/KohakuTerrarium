@@ -27,18 +27,21 @@ logger = get_logger(__name__)
 
 _BACKGROUND_ARG = {
     "type": "boolean",
-    "description": "Default false.",
+    "description": "Run without waiting; the result arrives in a later turn.",
 }
 
 # For a tool whose background call first shows how it started.
 _BESIDE_ARG = {
     "type": "boolean",
-    "description": "For a server or long work: go on once it has started.",
+    "description": (
+        "For a server or long work: go on once it has started; "
+        "the result arrives when it ends."
+    ),
 }
 
 _SUBAGENT_BACKGROUND_ARG = {
     "type": "boolean",
-    "description": "Default true.",
+    "description": "Default true. Set false to wait for the result before continuing.",
 }
 
 # What a tool that describes no arguments is offered with.

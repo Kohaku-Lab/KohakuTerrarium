@@ -30,6 +30,7 @@ Manages channels, who listens or sends on them, and reads what was said.
   add the others.
 - Creatures outside your team join by themselves: tell them the name. You may take
   them off a channel your team made; they are told.
+- You change or delete a channel your team made or that only your team uses.
 - A new listener gets what is unanswered too; `read` shows all.
 - Cutting the group in two is refused, unless you are privileged.
 

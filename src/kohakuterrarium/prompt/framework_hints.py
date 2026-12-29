@@ -33,7 +33,8 @@ _EXEC_RESULTS = (
 )
 
 _EXEC_SUBAGENT_DISPATCH = (
-    "Sub-agents run in the background; pass `run_in_background=false` to wait for one."
+    "Sub-agents run in the background by default — pass `run_in_background=false` "
+    "to wait for one."
 )
 
 _EXEC_TOOL_BACKGROUND_AFTER_SUBAGENTS = (
@@ -48,19 +49,21 @@ _EXEC_BACKGROUND_WORK = """
 Background work reports once: you are invoked again when it finishes or fails.
 Before ending your response, start every independent background task you already
 know you need, and write what you started and what comes next. Do not poll, sleep,
-restart, or duplicate it. What your next step needs runs in the foreground.
+restart, or duplicate background work; if you need a result before your next step,
+wait for it instead of backgrounding it.
 """
 
 _EXEC_LONG_RUNNING = """
-A server, watcher, or daemon may never finish: start it in the background and work on
-beside it.
+A server, watcher, or daemon may never finish. Start its command in the background:
+you get what it printed first and its job id, and work on beside it.
 """
 
 _EXEC_SUBAGENT_ISOLATION = """
-Sub-agent calls are context-isolated: each starts anew, without any previous call, and
-sees your conversation only where its description says so. Give a complete task: the
-goal, the current state, what is already done, what remains, and the full paths, errors,
-or findings it needs.
+Sub-agent calls are context-isolated. Each call is a fresh invocation that cannot
+see any previous call, nor your conversation unless its description says that it
+does. Give a complete, self-contained task:
+the goal, the current state, what is already done, what remains, and the full
+paths, errors, or findings it needs. Never write "continue the previous task".
 """
 
 
@@ -177,7 +180,8 @@ _DEFAULT_GROUP_MODEL = """
 ## Working with the group
 
 Act on a message that is addressed to you or blocks your work. Answer every task, later
-ones too, by `group_send` or on the channel, unless your output wire takes it on.
+ones too, by `group_send` or on the channel, unless your output wire takes it on. What
+you send on a channel is not echoed back to you.
 """
 
 
@@ -208,7 +212,7 @@ change or delete one that your team made or uses alone.
 """
 
 _TEAM_SPAWN = """
-To wait, end your turn: an answer or a failure starts the next.
+To wait, end your turn: an answer, a failure or a silent end starts the next.
 Give new work to the member that knows the matter; remove one nobody needs.
 """
 

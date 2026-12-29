@@ -27,7 +27,10 @@ def build_skill_index(
         return ""
 
     header = "## Skills\n\n"
-    preamble = "Before work that one of these is about, load it with `skill` and follow it.\n\n"
+    preamble = (
+        "Call `skill` directly (`name`, optional `arguments`) and follow the "
+        "returned instructions. It loads the full body; do not call `info` first.\n\n"
+    )
 
     lines: list[str] = [header, preamble]
     used = _size(header) + _size(preamble)
