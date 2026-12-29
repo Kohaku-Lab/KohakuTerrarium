@@ -113,14 +113,13 @@ class ConfirmModal(ModalScreen[bool]):
         self._message = message
 
     def compose(self):
-        yield Vertical(
+        container = Vertical(
             Static(self._message),
             Static(f"y {say('Yes')}  n/Esc {say('No')}", classes="hint"),
             id="confirm-container",
         )
-
-    def on_mount(self) -> None:
-        self.query_one("#confirm-container", Vertical).border_title = say("Confirm")
+        container.border_title = say("Confirm")
+        yield container
 
     def action_confirm(self):
         self.dismiss(True)
