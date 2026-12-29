@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.cli.words import say
+from kohakuterrarium.session.given import GIVEN_KEY, is_only_a_pearl
 from kohakuterrarium.session.repair.words import ROWS
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.deferred import deferred
@@ -40,7 +41,6 @@ read_entry_from_disk = deferred(
 is_studios = deferred(
     "kohakuterrarium.studio.persistence.session_index.only:is_studios"
 )
-
 by_marks = deferred("kohakuterrarium.studio.persistence.listed.marked:by_marks")
 session_marks = deferred(
     "kohakuterrarium.studio.persistence.projects.marks:session_marks"
@@ -55,7 +55,7 @@ find_said = deferred(
 
 logger = get_logger(__name__)
 
-# What :func:`given_title` looks at, and the place a session was started from.
+# What :func:`given_title` looks at, the place a session was started from, and who gave it.
 _LABEL_KEYS = (
     "name",
     "name_by",
@@ -63,6 +63,7 @@ _LABEL_KEYS = (
     "agents",
     "terrarium_name",
     "config_path",
+    GIVEN_KEY,
 )
 
 
@@ -100,8 +101,7 @@ def resolve_session(
         return None
 
     if last:
-        mine = (file for file in by_last_use(sessions) if not _is_studios(file))
-        return next(mine, None)
+        return next(filter(_is_of_user, by_last_use(sessions)), None)
 
     if not query:
         known = CurrentEntries(session_root)
@@ -118,7 +118,7 @@ def resolve_session(
         return next(iter(matches), None)
     rows = listed(by_last_use(matches), sessions, 10)
     if len(rows) < 2:
-        return rows[0].path
+        return rows[0].path if rows else None
     print(say("Several sessions match '{query}':", query=query))
     return _numbered(rows, _asked(rows, "Number [1-{count}]: ") or "")
 
@@ -167,11 +167,12 @@ def _meant(query: str, sessions: list[Path]) -> list[Path]:
     in which each of its words was said.
 
     One without a title is found by what the lists show in its place, and one that Studio
-    began only by its name.
+    began only by its name. A pearl that somebody gave has nothing to go on with and is
+    never meant.
     """
     names = {file: normalize_session_stem(file) for file in sessions}
     if called := [file for file in sessions if names[file] == query]:
-        return called
+        return [file for file in called if not is_only_a_pearl(_meta(file))]
     wanted, entries = query.strip().casefold(), CurrentEntries(session_dir())
     sessions = list(entries.of_user(sessions))
     found = {file: entries.of(file) for file in sessions}
@@ -195,10 +196,12 @@ def _meant(query: str, sessions: list[Path]) -> list[Path]:
     return called or _said(wanted, sessions)
 
 
-def _is_studios(file: Path) -> bool:
-    """Whether Studio began the session, to raise a creature."""
+def _is_of_user(file: Path) -> bool:
+    """Whether a person goes on with the session: Studio did not begin it to raise a
+    creature, and it is no pearl that somebody gave."""
     entry = read_entry_from_disk(file)
-    return entry is not None and is_studios(entry.to_dict())
+    row = entry.to_dict() if entry else {}
+    return not (is_studios(row) or is_only_a_pearl(row))
 
 
 def _said(query: str, sessions: list[Path]) -> list[Path]:

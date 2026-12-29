@@ -6,7 +6,13 @@ import pytest
 
 from kohakuterrarium.cli import session_file
 from kohakuterrarium.cli.resume.there import resume_there
-from kohakuterrarium.cli.session_file import resolve_session, row_of, session_dir
+from kohakuterrarium.cli.session_file import (
+    none_fits,
+    resolve_session,
+    row_of,
+    session_dir,
+)
+from kohakuterrarium.session.given import given_by
 from kohakuterrarium.session.store import SessionStore
 
 from tests.helpers.sessions.old_sessions import OLD_FORMAT
@@ -132,6 +138,30 @@ def test_a_session_without_a_title_is_found_by_what_the_lists_show(
     _answers(monkeypatch, "")
     resolve_session(None)
     assert "Write a shopping list  graph_a" in capsys.readouterr().out
+
+
+def test_a_pearl_that_somebody_gave_is_never_the_session_to_go_on_with(
+    monkeypatch, tmp_path, capsys
+):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    files = {}
+    for minute, name in enumerate(("chat", "pearl_a1234567", "pearl_b1234567")):
+        files[name] = tmp_path / f"{name}.kohakutr"
+        store = SessionStore(files[name])
+        store.init_meta(name, "agent", "", "", ["swe"])
+        store.meta["name"] = f"Quarterly brief {minute}"
+        if minute:
+            store.meta["given"] = given_by("alex", "pearl")
+        store.meta["last_active"] = f"2026-01-01T00:0{minute}:00+00:00"
+        store.close(update_status=False)
+    assert resolve_session(None, last=True, elsewhere=True) == files["chat"]
+    # The one session left of several that are called so is taken without a question.
+    assert resolve_session("Quarterly") == files["chat"]
+    files.pop("chat").unlink()
+    for query in ("Quarterly", "Quarterly brief 1", "pearl_a1234567", "pearl_"):
+        assert resolve_session(query) is None and none_fits(query), query
+    assert resolve_session(None, last=True) is None
+    assert capsys.readouterr().out == ""
 
 
 def test_words_said_in_a_session_find_it_when_no_name_does(saved, tmp_path, capsys):

@@ -5,6 +5,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.session.given import is_only_a_pearl
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY, merged_into
 from kohakuterrarium.studio.persistence.session_index import (
@@ -109,12 +110,13 @@ class CurrentEntries:
         return SessionIndexEntry.from_dict(row) if row else read_entry_from_disk(file)
 
     def of_user(self, files: Iterable[Path]) -> Iterator[Path]:
-        """``files`` without the sessions that Studio began."""
+        """``files`` without the sessions that Studio began, and without the pearls that
+        somebody gave: a person goes on with neither."""
         for file in files:
             row = self._rows.get(file.name)
             if row is None and (saved := self.of(file)) is not None:
                 row = saved.to_dict()
-            if row is None or not is_studios(row):
+            if row is None or not (is_studios(row) or is_only_a_pearl(row)):
                 yield file
 
     def last_active(self, file: Path) -> float | None:
