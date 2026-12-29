@@ -14,6 +14,7 @@ import time
 from dataclasses import asdict
 from pathlib import Path
 
+import pytest
 import yaml
 
 from kohakuterrarium.browser.program.here import PROGRAM
@@ -888,6 +889,7 @@ def _own(name: str) -> bool:
     }
 
 
+@pytest.mark.timeout(240)
 class TestStudioNodeIntegration:
     async def test_a_session_answers_the_same_here_and_over_a_link(
         self, tmp_path, monkeypatch
