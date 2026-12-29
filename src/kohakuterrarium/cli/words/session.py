@@ -46,6 +46,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "'{query}'에 맞는 세션이 여러 개 있습니다:",
         "Mehrere Sitzungen passen zu „{query}“:",
     ),
+    "Nobody is at the terminal to choose a session. Run the command again with the name "
+    "of one of these.": (
+        "這裡不是終端機，沒辦法讓你選對話。請再執行一次指令，寫上其中一個的名稱。",
+        "这里不是终端，没办法让你选对话。请再运行一次命令，写上其中一个的名称。",
+        "端末の前に誰もいないため、セッションを選べません。上のどれかの名前を付けて、もう一度コマンドを実行してください。",
+        "터미널에 아무도 없어 세션을 고를 수 없습니다. 위에 있는 이름 하나를 넣어 명령을 다시 실행하세요.",
+        "Niemand ist am Terminal, um eine Sitzung zu wählen. Gib den Befehl noch einmal mit dem Namen einer dieser Sitzungen ein.",
+    ),
     "Number [1-{count}]: ": (
         "編號 [1-{count}]：",
         "编号 [1-{count}]：",

@@ -68,7 +68,7 @@ Positional：
 | `--task` | str |（無）| 讓一隻生物（或 recipe 的 root）處理這段輸入，工作完成後結束。見下文與[在腳本裡使用 KT](../guides/scripts.md)。 |
 | `--task-file` | path |（無）| 同 `--task`，從檔案讀取輸入（`-` = stdin）。UTF-8，否則依系統的編碼。和 `--task` 一起用時，文字接在它的話後面。 |
 | `--task-foreground` | flag |（無）| 搭配 `--task`：所有工具與 sub-agent 呼叫都在前景執行，不向模型提供背景執行。等同於在生物設定裡寫 `background_jobs: false`。 |
-| `--task-timeout` | 秒 |（無）| 超過這個時間就放棄任務，背景工作及其後續輪次也計入。沒有人能回答的問題也計入時間。 |
+| `--task-timeout` | 秒 |（無）| 超過這個時間就放棄任務，背景工作及其後續輪次也計入。沒有人能回答的問題也計入時間。`inf` 表示不限時間。 |
 | `--task-background-wait` | 秒 | 見下文 | 只剩背景工作在執行的時間超過這個值就放棄。`0` 表示第一輪結束後就結束，`inf` 表示不論多久都等每一個工作。 |
 | `--json` | flag |（無）| 搭配任務：把[回答印成 JSON](../guides/scripts.md#json-格式的回答)，附上 exit code、錯誤、對話、模型、問題、工具、token 與秒數。 |
 
@@ -138,7 +138,8 @@ Positional：
 行為：
 
 - `.kohakutr` 與舊的 `.kt` 副檔名都接受、會自動去掉。
-- 有好幾個符合時（例如兩個同名的），會全部列出來讓你選。
+- 有好幾個符合時（例如兩個同名的），會全部列出來讓你選。清單和問題都寫到 stderr，所以 stdout 上只有 `--json` 的結果。不在終端機裡執行時不會問，也不會讀標準輸入：指令把符合的列在 stderr，以 `2` 結束。其他要指定對話的指令也一樣。
+- 別人送你的珍珠裡沒有對話，所以不會列在裡面。
 - worker 上的對話也在清單裡，並寫出它的電腦（`在 bay 上`）。它由這台電腦上執行中的 KT（`kt serve` 或應用程式）在那個 worker 上恢復，並像 `kt attach` 一樣顯示在 ktui 裡：離開 ktui 後它會繼續執行。`cli` 與 `plain` 以行內版面開 ktui，`tui` 開全螢幕；任務和標準輸入的每一行也在那裡做。`--pwd` 是 worker 上的資料夾。worker 離線或沒有執行 KT 時，會用一句話說明，exit code 為 `1`。
 - 這台電腦上的 KT 開著的對話，`--task` 或標準輸入的每一行會交給那個 KT 做，輸出和 exit code 與 `kt run` 相同。對話會繼續開著；按 Ctrl+C 會停下這件工作。
 
@@ -972,7 +973,7 @@ kt lab-client --host <ws-url> --token <token> [flags]
 | `--name` | str | 這台電腦的名稱 | 這個 worker 的名稱，在 host 上必須唯一。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 這個 worker 的設定目錄：金鑰、OAuth token、profile、對話。 |
 | `--session-dir` | path | `<home-dir>/sessions` | 紀錄檔的位置。 |
-| `--heartbeat-interval` | 秒 | `5.0` | 心跳間隔。 |
+| `--heartbeat-interval` | 秒 | `5.0` | 心跳間隔，要大於 0。 |
 | `--log-level` | 同 `kt run` | | |
 
 host、token 與名稱也能來自 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_NAME`，或設定目錄裡的 `client.yaml`：見[不用旗標的伺服器設定](#不用旗標的伺服器設定)。
@@ -1250,7 +1251,7 @@ kt mcp logout <name> [--agent <path>]
 - `2`：引數錯誤或缺少引數。
 - 任務（`--task`）和用管線傳入的文字另外還有 `124`、`130`、`143`、`129`；見 [`kt run`](#kt-run)。
 - `kt edit` 和 `kt config edit`：編輯器的 exit code。
-- `kt drive` 用一套擴充碼好讓腳本分支：`0` ok、`1` 錯誤、`2` 用法、`3` 衝突（revision 變了——重新拉取）、`4` 未找到、`5` 權限拒絕。
+- `kt drive` 用一套擴充碼好讓腳本分支：`0` ok、`1` 錯誤、`2` 用法、`3` 衝突（revision 變了——重新拉取）、`4` 未找到、`5` 權限拒絕。出錯的原因寫到 stderr。
 
 ## 互動式 prompt
 

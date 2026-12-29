@@ -82,6 +82,7 @@ def leave(store: SessionStore, **meta) -> None:
 
 def _in_a_terminal(monkeypatch, answer: str) -> str:
     """The session that ``kt resume`` opens for this answer to its list, "" for none."""
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
     monkeypatch.setattr("builtins.input", lambda _question: answer)
     path = resolve_session(None)
     return path.name.split(".")[0] if path else ""

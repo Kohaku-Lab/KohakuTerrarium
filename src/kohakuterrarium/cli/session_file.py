@@ -6,10 +6,12 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.cli.asking import NobodyToAsk, asked, tell
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.session.given import GIVEN_KEY, is_only_a_pearl
 from kohakuterrarium.session.repair.words import ROWS
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
@@ -55,6 +57,10 @@ find_said = deferred(
 
 logger = get_logger(__name__)
 
+_NOBODY = (
+    "Nobody is at the terminal to choose a session. Run the command again with the name "
+    "of one of these."
+)
 # What :func:`given_title` looks at, the place a session was started from, and who gave it.
 _LABEL_KEYS = (
     "name",
@@ -79,7 +85,8 @@ def resolve_session(
     """The session file that ``query`` means; the user picks when it means several.
 
     It is a path, a file name, a title, a part of either, or words that were said in it;
-    None lists the recent ones.
+    None lists the recent ones. Raises :class:`NobodyToAsk` when there is something to
+    pick and standard input, which stays unread, is no terminal.
     With ``elsewhere`` also the sessions that a worker has, by the copies kept here.
     """
     if query and (Path(query).is_file() or is_session_file_name(query)):
@@ -109,7 +116,7 @@ def resolve_session(
         known = CurrentEntries(session_root)
         found = by_marks(by_last_use(sessions, known.last_active), known)
         shown = listed(found.seen or found.away, sessions, 10)
-        print(say("Recent sessions:"))
+        tell(say("Recent sessions:"))
         aside = len(listed(found.away, sessions)) if found.seen and found.away else 0
         query = _asked(shown, "Number or title (Enter: 1): ", aside)
         if not query or query.isdigit():
@@ -121,7 +128,7 @@ def resolve_session(
     rows = listed(by_last_use(matches), sessions, 10)
     if len(rows) < 2:
         return rows[0].path if rows else None
-    print(say("Several sessions match '{query}':", query=query))
+    tell(say("Several sessions match '{query}':", query=query))
     return _numbered(rows, _asked(rows, "Number [1-{count}]: ") or "")
 
 
@@ -219,12 +226,14 @@ def _asked(rows: "list[Row]", question: str, aside: int = 0) -> str | None:
     for number, row in enumerate(rows, 1):
         flags = (("pinned", marks.pinned), ("hidden", marks.hidden))
         on = [say(flag) for flag, names in flags if not names.isdisjoint(row.names)]
-        print(f"  {number}. {_described(row, on)}")
+        tell(f"  {number}. {_described(row, on)}")
     if aside:
-        print(say("  Hidden: {count}. A word of its title finds one.", count=aside))
-    print()
+        tell(say("  Hidden: {count}. A word of its title finds one.", count=aside))
+    tell()
+    if not is_terminal(sys.stdin):
+        raise NobodyToAsk(say(_NOBODY))
     try:
-        return input(say(question, count=len(rows))).strip()
+        return asked(say(question, count=len(rows)))
     except (EOFError, KeyboardInterrupt):
         return None
 

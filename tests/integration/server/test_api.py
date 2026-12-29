@@ -44,7 +44,7 @@ import threading
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr
 from io import StringIO
 from pathlib import Path
 
@@ -4090,8 +4090,9 @@ terrarium:
         def in_terminal() -> set[str]:
             """What the list of ``kt resume`` offers."""
             with monkeypatch.context() as asked, StringIO() as said:
+                asked.setattr("sys.stdin.isatty", lambda: True, raising=False)
                 asked.setattr("builtins.input", lambda _: "0")
-                with redirect_stdout(said):
+                with redirect_stderr(said):
                     resolve_session(None)
                 return set(re.findall(r"(\S+)  \d{4}-\d\d-\d\d ", said.getvalue()))
 

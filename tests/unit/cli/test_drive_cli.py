@@ -23,7 +23,8 @@ def kt(monkeypatch, capsys):
     def ran(*words) -> tuple[int, str]:
         monkeypatch.setattr("sys.argv", ["kt", *map(str, words)])
         code = main()
-        return code, capsys.readouterr().out
+        out, err = capsys.readouterr()
+        return code, out or err
 
     return ran
 
@@ -119,8 +120,11 @@ async def test_with_two_graphs_the_one_is_named_or_follows_from_the_creature(
             base = {"session": "s", "json": True, "title": "t"}
             args = SimpleNamespace(**base, priority=0, spec_json=None, **options)
             code = await drive._run(args, verb)
-            said = capsys.readouterr().out
-            return json.loads(said) if code == drive.EXIT_OK else (code, said)
+            out, err = capsys.readouterr()
+            if code == drive.EXIT_OK:
+                return json.loads(out)
+            assert out == "", "standard output is for the JSON"
+            return code, err
 
         code, said = await kt("create")
         assert code == drive.EXIT_ERROR and "--graph" in said

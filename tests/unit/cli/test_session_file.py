@@ -40,6 +40,7 @@ def saved(monkeypatch, tmp_path):
 
 def _answers(monkeypatch, *said):
     left = list(said)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
     monkeypatch.setattr("builtins.input", lambda prompt="": left.pop(0))
 
 
@@ -125,7 +126,8 @@ def test_a_path_a_name_and_a_part_of_it_find_the_session(saved):
 def test_several_matches_are_asked_about(saved, monkeypatch, capsys):
     _answers(monkeypatch, "2", "7")
     assert resolve_session("cat") == saved[0], "the newest is listed first"
-    said = capsys.readouterr().out
+    out, said = capsys.readouterr()
+    assert out == "", "standard output is for what the command reports"
     assert "Several sessions match 'cat'" in said
     assert "2. cat_one  1970-01-01" in said and "tabby" in said
     assert resolve_session("cat") is None
@@ -138,7 +140,7 @@ def test_without_a_name_the_recent_ones_are_listed(saved, monkeypatch, capsys):
     assert resolve_session(None) == saved[2], "enter alone takes the newest"
     assert resolve_session(None) == saved[1]
     assert resolve_session(None) is None
-    said = capsys.readouterr().out
+    said = capsys.readouterr().err
     assert said.index("1. dog") < said.index("3. cat_one")
     assert saved[0].stat().st_mtime == before
 
@@ -162,7 +164,7 @@ def test_a_title_finds_its_session_and_two_of_the_same_are_asked_about(
     assert resolve_session("login") == files["a"]
     _answers(monkeypatch, "2", "", "x")
     assert resolve_session("Shopping") == files["b"]
-    said = capsys.readouterr().out
+    said = capsys.readouterr().err
     assert "1. shopping  graph_c" in said and "2. Shopping  graph_b" in said
     assert "Shopping 2" not in said
     assert resolve_session("shopping") is None and resolve_session("shop") is None
@@ -185,7 +187,7 @@ def test_a_session_without_a_title_is_found_by_what_the_lists_show(
     assert resolve_session("Write a shop…") == files["a"]
     _answers(monkeypatch, "")
     resolve_session(None)
-    assert "Write a shopping list  graph_a" in capsys.readouterr().out
+    assert "Write a shopping list  graph_a" in capsys.readouterr().err
 
 
 def test_a_pearl_that_somebody_gave_is_never_the_session_to_go_on_with(
@@ -231,6 +233,7 @@ def test_no_folder_and_no_answer_mean_no_session(saved, monkeypatch, tmp_path):
     def ended(prompt=""):
         raise EOFError
 
+    _answers(monkeypatch)
     monkeypatch.setattr("builtins.input", ended)
     assert resolve_session(None) is None and resolve_session("cat") is None
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "none"))
@@ -249,7 +252,7 @@ def test_a_converted_session_is_its_new_file_only(saved, tmp_path, monkeypatch, 
     assert resolve_session("fork") == fork
     _answers(monkeypatch, "2")
     assert resolve_session(None) == fork
-    assert "2. cat_one-fork" in capsys.readouterr().out
+    assert "2. cat_one-fork" in capsys.readouterr().err
 
 
 def test_sessions_of_workers_are_listed_with_their_machine_where_they_are_wanted(
@@ -276,7 +279,7 @@ def test_sessions_of_workers_are_listed_with_their_machine_where_they_are_wanted
         os.utime(path, (100 + age, 100 + age))
     _answers(monkeypatch, "2", "2")
     assert resolve_session(None, elsewhere=True) == files["mirror/c_alone"]
-    back, alone, both = capsys.readouterr().out.splitlines()[1:4]
+    back, alone, both = capsys.readouterr().err.splitlines()[1:4]
     assert "d_back" in back and " on " not in back
     assert "c_alone" in alone and alone.endswith("on bay")
     assert "a_near" in both and both.endswith("on desk")
