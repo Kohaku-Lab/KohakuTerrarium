@@ -20,8 +20,11 @@ from kohakuterrarium.machines.answers import TerrariumSessionAdapter
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session import run_state
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.multi_node.channels.subscribing import SubscribesOthers
+from kohakuterrarium.terrarium.multi_node.names import graph_homes
+from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.terrarium.tools.context import waiting_messages
 from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
 from kohakuterrarium.terrarium.wiring.wiring import install_output_wiring_resolver
@@ -87,6 +90,25 @@ def connected_again(monkeypatch):
     return allowed
 
 
+@pytest.fixture
+def entering(monkeypatch):
+    """The host goes on from a list with a session that it has not entered yet only once
+    ``seen`` is set; ``listed`` says that it has such a list."""
+    step = SimpleNamespace(listed=asyncio.Event(), seen=asyncio.Event())
+    list_all = MultiNodeTerrariumService.list_creatures
+
+    async def held_after(self, *args, **kwargs):
+        listed = await list_all(self, *args, **kwargs)
+        if step.armed and graph_homes(self).keys() - meta_for(self).keys():
+            step.listed.set()
+            await step.seen.wait()
+        return listed
+
+    step.armed = False
+    monkeypatch.setattr(MultiNodeTerrariumService, "list_creatures", held_after)
+    return step
+
+
 async def _use(creature, tool, tmp_path, **args):
     context = ToolContext(
         agent_name=creature.name,
@@ -111,31 +133,44 @@ def _comes_back_during_the_resume(one, monkeypatch):
     monkeypatch.setattr(resume, "expect_members", come_back_first)
 
 
-@pytest.mark.parametrize("back", ["runs on", "restarted", "during the resume"])
+@pytest.mark.parametrize(
+    "back", ["runs on", "restarted", "during the resume", "after the host"]
+)
 async def test_who_was_missing_comes_back_with_its_machine(
-    tmp_path, monkeypatch, back, connected_again
+    tmp_path, monkeypatch, back, connected_again, entering
 ):
     """Fault: the first list of a machine whose program had run on, or that was back
     before the resume ended, took its member out of the team. What was said to it before
-    the channel was connected again stood aside as if it were for nobody."""
+    the channel was connected again stood aside as if it were for nobody. Between the
+    list that names it and its entry in the registry it was neither there nor away."""
     async with _team(tmp_path, monkeypatch) as one:
         [lead] = one.node.engine.list_creatures()
-        await lifecycle.stop_session(one.service, lead.graph_id)
-        await wait_until(lambda: not one.engine.list_creatures(), timeout=10)
-        await one.leave()
+        if back == "after the host":
+            await one.leave()
+            await one.restart_host()
+        else:
+            await lifecycle.stop_session(one.service, lead.graph_id)
+            await wait_until(lambda: not one.engine.list_creatures(), timeout=10)
+            await one.leave()
 
         connected_again.clear()
         if back == "during the resume":
             _comes_back_during_the_resume(one, monkeypatch)
         [saved] = one.sessions.glob("*.kohakutr")
+        entering.armed = True
         answer = await one.http.post(f"/sessions/{saved.stem}/resume", json={})
         assert answer.status_code == 200, answer.text
         assert [c["name"] for c in answer.json()["absent"]] == ["far"]
-        if back == "runs on":
+        if back in ("runs on", "after the host"):
             await one.come_back()
         elif back == "restarted":
             await one.restart_worker()
-        assert await _until_whole(one) == []
+        looks = asyncio.create_task(_until_whole(one))
+        await asyncio.wait_for(entering.listed.wait(), 10)
+        [row] = (await one.http.get("/sessions/active")).json()
+        assert (row["creatures"], await _shown(one)) == (2, BOTH)
+        entering.seen.set()
+        assert await looks == []
 
         [lead], [far] = one.node.engine.list_creatures(), one.engine.list_creatures()
         said = {"channel": "plan", "message": "a word to you"}

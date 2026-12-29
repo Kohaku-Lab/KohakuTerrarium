@@ -26,7 +26,7 @@ UNIT_LINES = {
     "llm": 18_900,
     "terminal": 14_800,
     "builtins": 14_400,
-    "laboratory": 14_000,
+    "laboratory": 14_100,
     "browser": 10_500,
     "computer": 8_800,
     "cli": 7_800,
