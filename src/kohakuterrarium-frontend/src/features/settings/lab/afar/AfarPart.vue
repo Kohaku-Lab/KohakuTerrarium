@@ -4,7 +4,6 @@
       <WayRow v-for="way in ways" :key="way.id" :way="way" for-machines />
     </SettingsGroup>
     <PairMachine v-if="side.state === 'open'" />
-    <PairedMachines />
   </div>
 </template>
 
@@ -12,14 +11,13 @@
 import { computed } from "vue"
 
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
-import PairedMachines from "@/features/settings/lab/afar/PairedMachines.vue"
 import PairMachine from "@/features/settings/lab/afar/PairMachine.vue"
 import WayRow from "@/features/settings/remote/WayRow.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
 import "@/platform/i18n/settingsTexts"
 
-/** The way in for computers of other networks: a tunnel, a code for each, and those that have a key. */
+/** The way in for computers of other networks: a tunnel, and a code for each. */
 const { t } = useI18n()
 const remote = useRemoteAccessStore()
 const side = computed(() => remote.status.machines)

@@ -177,7 +177,7 @@ def test_a_person_at_the_terminal_lets_a_computer_in_and_out(tmp_path, monkeypat
         await screen.shows("desk asks to join and must show", "Same number, allow")
         assert server.get(REMOTE)["request"]["number"] in screen
         press("y")
-        await screen.shows("Paired: desk (connected)")
+        await screen.shows("desk: connected")
         press("m")
         await screen.shows("Remove desk for good")
         press("down")
