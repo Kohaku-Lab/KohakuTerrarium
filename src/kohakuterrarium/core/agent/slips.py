@@ -1,5 +1,6 @@
 """Slips of a running agent: kept until the next model request, then placed."""
 
+import time
 from dataclasses import replace
 from typing import Any
 
@@ -110,6 +111,8 @@ class AgentSlipsMixin:
                 slip_from_info(str(row.get("slip_text") or ""), row),
                 pair=tuple(row["pair"]) if row.get("pair") else None,
                 lasting=True,
+                # The log as it is now does not hold it.
+                made=row.get("made") or time.time(),
             )
             if slip.id not in known and (
                 slip.key is None or self.waiting_slip(slip.source, slip.key) is None

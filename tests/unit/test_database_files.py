@@ -42,7 +42,7 @@ VAULT = {
     "session/vault/aside.py",
     "session/vault/library.py",
     "session/vault/read.py",
-    "studio/persistence/session_index/older_rows.py",
+    "studio/persistence/session_index/sidecar.py",
     "studio/persistence/session_index/store.py",
     "studio/sessions/live/registry.py",
 }

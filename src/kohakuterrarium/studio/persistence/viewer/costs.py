@@ -1,6 +1,6 @@
 """The cost of recorded token events, estimated where the record has only tokens."""
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from datetime import datetime, timezone
 from functools import cache
 from typing import Any
@@ -30,43 +30,77 @@ def _tokens(event: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _with_names(
-    events: list[dict[str, Any]],
-) -> Iterator[tuple[dict[str, Any], tuple[str, str] | None]]:
-    """Every event; a token event with the model that the agent, or the sub-agent,
-    used at that point."""
-    named = (_model_of(event) for event in events if event.get("type") in _INFO)
-    current = next((name for name in named if name != _UNKNOWN), _UNKNOWN)
-    children: dict[str, tuple[str, str]] = {}
-    for event in events:
+class ModelsInUse:
+    """The models that an agent and its sub-agents use, by the events so far.
+
+    ``current`` and ``children`` can be kept, to go on from there with later events.
+    """
+
+    def __init__(
+        self,
+        current: tuple[str, str] = _UNKNOWN,
+        children: Mapping[str, tuple[str, str]] | None = None,
+    ) -> None:
+        self.current = current
+        self.children = dict(children or {})
+
+    @classmethod
+    def at_start(cls, events: Iterable[dict[str, Any]]) -> "ModelsInUse":
+        """Those before ``events``: the first that is named counts from the start."""
+        named = (_model_of(event) for event in events if event.get("type") in _INFO)
+        return cls(next((name for name in named if name != _UNKNOWN), _UNKNOWN))
+
+    @property
+    def is_known(self) -> bool:
+        """Whether the model of the agent itself was named."""
+        return self.current != _UNKNOWN
+
+    def of(self, event: dict[str, Any]) -> tuple[str, str] | None:
+        """The model whose tokens ``event``, the next one, tells; None for any other."""
         kind = event.get("type")
         job = str(event.get("job_id") or "")
         used = None
         if kind in _INFO:
             named_now = _model_of(event)
-            current = current if named_now == _UNKNOWN else named_now
+            self.current = self.current if named_now == _UNKNOWN else named_now
         elif kind == "subagent_call":
-            children[job] = _model_of(event)
+            self.children[job] = _model_of(event)
         elif kind in _OWN or kind in _CHILD:
-            used = current if kind in _OWN else _model_of(event)
+            used = self.current if kind in _OWN else _model_of(event)
             if used == _UNKNOWN:
-                used = children.get(job, _UNKNOWN)
+                used = self.children.get(job, _UNKNOWN)
         elif kind in COMPACTION_ENDS and "prompt_tokens" in event:
             used = _model_of(event)
-            used = current if used == _UNKNOWN else used
-        yield event, used
+            used = self.current if used == _UNKNOWN else used
+        return used
 
 
-def with_costs(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _with_names(
+    events: list[dict[str, Any]], models: ModelsInUse | None = None
+) -> Iterator[tuple[dict[str, Any], tuple[str, str] | None]]:
+    """Every event; a token event with the model that the agent, or the sub-agent,
+    used at that point."""
+    models = ModelsInUse.at_start(events) if models is None else models
+    for event in events:
+        yield event, models.of(event)
+
+
+def with_costs(
+    events: list[dict[str, Any]],
+    models: ModelsInUse | None = None,
+    *,
+    named: bool = False,
+) -> list[dict[str, Any]]:
     """``events`` with a cost on every token event.
 
     An event without one, or recorded while the price was not known, counts as tokens
     of the model the agent, or the sub-agent, used at that point, at the prices of that
-    day.
+    day. ``models`` has what was named before ``events``. With ``named`` a token event
+    has ``used_model`` too, a selector where known.
     """
     covered = cache(is_subscription)
     out = []
-    for event, used in _with_names(events):
+    for event, used in _with_names(events, models):
         if used is not None and _is_open(cost_fields(event)):
             model, selector = used
             cost = estimated_cost(
@@ -77,6 +111,8 @@ def with_costs(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 selector,
             )
             event = {**event, **cost}
+        if named and used is not None:
+            event = {**event, "used_model": used[1]}
         out.append(event)
     return out
 
@@ -84,14 +120,6 @@ def with_costs(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def _is_open(cost: dict[str, float]) -> bool:
     """Whether what an event cost is still to be worked out."""
     return not cost or bool(cost["unpriced_tokens"] and not cost["cost_usd"])
-
-
-def with_models(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """``events`` with ``used_model`` on every token event, a selector where known."""
-    return [
-        event if used is None else {**event, "used_model": used[1]}
-        for event, used in _with_names(events)
-    ]
 
 
 def _moment(ts: Any) -> datetime | None:
@@ -103,4 +131,4 @@ def _moment(ts: Any) -> datetime | None:
         return None
 
 
-__all__ = ["with_costs", "with_models"]
+__all__ = ["ModelsInUse", "with_costs"]

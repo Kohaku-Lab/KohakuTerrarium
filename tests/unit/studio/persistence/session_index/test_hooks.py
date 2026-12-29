@@ -1,7 +1,9 @@
 """The row of a running session follows it, and holds nobody up."""
 
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
+from itertools import count
 from pathlib import Path
 
 import pytest
@@ -172,6 +174,30 @@ class TestSharedIndexWriter:
                 hook.detach()
             slow.close(update_status=False)
             ready.close(update_status=False)
+
+
+def test_the_row_of_a_very_long_conversation_follows_now_and_then(
+    idx, tmp_path, monkeypatch
+):
+    s, other = _make_store(tmp_path, "alice"), _make_store(tmp_path, "bob")
+    # Each snapshot takes ten seconds of the processor.
+    monkeypatch.setattr(time, "thread_time", count(0, 10).__next__)
+    hook = SessionIndexHook(s, idx, flush_every_n_events=1)
+
+    def title() -> str:
+        """That of the row, once all that was begun is written."""
+        s.submit(lambda: None).result()
+        idx.submit_update(read_entry_from_disk(Path(other.path))).result()
+        return idx.get(Path(s.path).name)["title"]
+
+    for name in ("Moss", "Fern"):
+        s.meta["name"] = name
+        s.append_event("alice", "text", {"content": "more"})
+        assert title() == ""
+    hook.flush()
+    assert title() == "Fern"
+    for one in (s, other):
+        one.close()
 
 
 @pytest.mark.parametrize("stage", ["snapshot", "write"])

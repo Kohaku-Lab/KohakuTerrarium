@@ -3,12 +3,14 @@
 import asyncio
 import json
 import threading
+from concurrent.futures import wait
 from copy import deepcopy
 from pathlib import Path
 
 import pytest
 
 from kohakuterrarium.errors import ConflictError, MediaReferenceError
+from kohakuterrarium.builtins.user_commands.branch import BranchCommand
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.session.conversation.chosen import persist_branch_view
 from kohakuterrarium.core.config.types import AgentConfig
@@ -24,7 +26,9 @@ from kohakuterrarium.llm.media.reference import (
 from kohakuterrarium.session.resume.resume import inject_saved_state
 from kohakuterrarium.session.conversation.build import build_conversation
 from tests.helpers.sessions.saved_lines import conversation_on, save_on
+from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.events import read
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.creatures.at_work import at_work
 from tests.helpers.loop_witness import LoopWitness
@@ -256,50 +260,31 @@ def _without_timings(events):
     return [event for event in events if event["type"] != "plugin_hook_timing"]
 
 
-async def test_repair_reads_event_fields_off_the_event_loop(history_agent, monkeypatch):
-    agent = history_agent
-    store = agent.session_store
-    store.append_event(
-        "media",
-        "tool_result",
-        {"output": "x" * 4096, "job_id": "read_9"},
-        turn_index=2,
-        branch_id=1,
-        parent_branch_path=[(1, 1)],
-    )
-    whole = _without_timings(store.get_events("media"))
-    loop_thread = threading.get_ident()
-    reads = []
-    read_fields = store.get_event_fields
+@pytest.mark.parametrize("operation", ["repair", "select", "list"])
+async def test_the_store_serves_others_while_the_record_is_read(
+    history_agent, monkeypatch, operation
+):
+    agent, served = history_agent, []
+    store, paths = agent.session_store, read.share_branch_paths
 
-    def spy(agent_name, fields):
-        rows = read_fields(agent_name, fields)
-        reads.append((threading.get_ident(), rows))
-        return rows
+    def observed(events):
+        for at, event in enumerate(paths(events)):
+            if at == 1:
+                others = store.submit(int)
+                served.append(bool(wait([others], timeout=5).done))
+            yield event
 
-    def whole_events(*args, **kwargs):
-        raise AssertionError("repair must not load whole events")
-
-    monkeypatch.setattr(store, "get_event_fields", spy)
-    monkeypatch.setattr(store, "get_events", whole_events)
-    found, token = await repair_history_images(agent)
-    assert [item.turn_index for item in found] == [1]
-    assert len(reads) == 1 and reads[0][0] != loop_thread
-    read = _without_timings(reads[0][1])
-    assert all("output" not in row and "content" not in row for row in read)
-    kept = {"event_id", "type", "turn_index", "branch_id"}
-    assert [{k: v for k, v in row.items() if k in kept} for row in read] == [
-        {k: v for k, v in event.items() if k in kept} for event in whole
-    ]
-    paths = [row["parent_branch_path"] for row in read if row.get("parent_branch_path")]
-    stored = [event for event in whole if event.get("parent_branch_path")]
-    assert len(paths) == len(stored) >= 2
-    assert all(path == ((1, 1),) for path in paths)
-    assert all(path is paths[0] for path in paths)
-    await repair_history_images(agent, token)
-    assert "Historical image unavailable" in str(
-        agent.controller.conversation.to_messages()
-    )
+    monkeypatch.setattr(read, "share_branch_paths", observed)
+    match operation:
+        case "repair":
+            found, _ = await repair_history_images(agent)
+            assert [item.turn_index for item in found] == [1]
+        case "select":
+            assert await agent.select_branch(1, 1) == 3
+        case "list":
+            told = await BranchCommand().execute("", UserCommandContext(agent=agent))
+            assert told.success
+    assert served and all(served)
 
 
 async def test_history_changed_during_the_scan_is_a_conflict(

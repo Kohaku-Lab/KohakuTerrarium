@@ -7,7 +7,9 @@ from kohakuterrarium.core.conversation.elide import (
     elide_stale_tool_results,
     estimate_messages_tokens,
     estimate_tokens,
+    stale_results,
 )
+from kohakuterrarium.llm.message import Message
 
 BIG = "R" * 2000
 
@@ -19,6 +21,23 @@ def _feedback(conv: Conversation, text: str):
 def _now(conv: Conversation, message):
     """What became of ``message`` in the conversation."""
     return next(one for one in conv.get_messages() if one.is_same(message))
+
+
+class Looked(list):
+    """A list that counts what is read of it from one end to the other."""
+
+    looked_at = 0
+
+    def _count(self, items):
+        for one in items:
+            self.looked_at += 1
+            yield one
+
+    def __iter__(self):
+        return self._count(super().__iter__())
+
+    def __reversed__(self):
+        return self._count(super().__reversed__())
 
 
 class TestElideStaleToolResults:
@@ -80,6 +99,20 @@ class TestElideStaleToolResults:
         assert _now(conv, old).tool_call_id == "call_1"
         assert _now(conv, old).role == "tool"
         assert _now(conv, latest).content.endswith(BIG)
+
+    def test_the_calls_of_a_long_conversation_are_looked_up_once(self):
+        messages = Looked()
+        for n in range(300):
+            function = {"name": "read", "arguments": f'{{"n": {n}}}'}
+            call = {"id": f"c{n}", "type": "function", "function": function}
+            messages.append(Message("assistant", "look", tool_calls=[call]))
+            messages.append(Message("tool", BIG, tool_call_id=f"c{n}"))
+        messages.append(Message("assistant", "done"))
+        stubs = stale_results(messages)
+        assert [f'read({{"n": {at // 2}}})' in stubs[at].content for at in stubs] == (
+            [True] * 300
+        )
+        assert messages.looked_at < 5 * len(messages)
 
     def test_a_result_that_a_stub_would_hardly_shorten_stays(self):
         # A long command in the stub takes the room that the output leaves.

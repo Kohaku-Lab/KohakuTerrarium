@@ -7,8 +7,8 @@ from typing import Any
 
 from kohakuterrarium.session.repair.older import keep_older_writes
 from kohakuterrarium.studio.persistence.session_index import (
+    has_session_index,
     open_session_index,
-    sidecar_path_for,
 )
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     ReconcileReport,
@@ -65,7 +65,7 @@ def _keep(session: Path) -> bool:
 def list_again(path: Path) -> None:
     """Read the session at ``path`` anew for the list of its folder, if there is one."""
     folder = listing_folder(path)
-    if not sidecar_path_for(folder).exists():
+    if not has_session_index(folder):
         return
     try:
         if entry := read_entry_from_disk(path):

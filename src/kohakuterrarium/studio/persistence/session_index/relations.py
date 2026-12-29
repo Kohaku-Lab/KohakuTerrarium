@@ -7,8 +7,8 @@ from typing import Any
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.persistence.kin import Relations
 from kohakuterrarium.studio.persistence.session_index import (
+    has_session_index,
     open_session_index,
-    sidecar_path_for,
 )
 from kohakuterrarium.studio.persistence.session_index.reconcile import is_current
 from kohakuterrarium.studio.persistence.viewer.paths import (
@@ -75,7 +75,7 @@ def _of(found: FoundFile, row: dict[str, Any] | None) -> Relations:
 
 
 def _rows(folder: Path) -> dict[str, dict[str, Any]]:
-    if not sidecar_path_for(folder).exists():
+    if not has_session_index(folder):
         return {}
     try:
         return {row["filename"]: row for row in open_session_index(folder).rows()}

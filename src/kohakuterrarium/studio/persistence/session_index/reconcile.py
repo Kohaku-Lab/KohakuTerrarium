@@ -62,6 +62,7 @@ from kohakuterrarium.studio.persistence.session_index.first_said import (
     heard_before,
     is_same_session,
 )
+from kohakuterrarium.studio.persistence.session_index.sidecar import NOT_READ
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.persistence.viewer.paths import (
     FoundFile,
@@ -85,6 +86,12 @@ _FD_HEADROOM = 128
 _AT_REST_SECONDS = 60.0
 # A file without anything readable, as long as a KT in another process may be making it.
 _MAKING_SECONDS = 5.0
+# A file in use whose reading took more of the processor than ``DEAR_SECONDS`` is read
+# again after so many times as long.
+REST = 20
+DEAR_SECONDS = 0.25
+# Until when files rest; those that are due go with the next pass.
+_rests_until: dict[str, float] = {}
 
 
 def _worker_budget() -> int:
@@ -213,7 +220,7 @@ def read_entry_from_disk(
                     file_size=pre_size,
                     runs=saved_runs(partial(reader.get, "state"), meta),
                 ).with_talk_of(known)
-            meta = reader.load_meta()
+            meta = _whole_meta(reader, known)
             if not meta and is_damaged(path):
                 return damaged()
             conversation = cache(partial(reader.get, "conversation"))
@@ -246,6 +253,30 @@ def read_entry_from_disk(
             exc_info=True,
         )
         return None
+
+
+def _whole_meta(reader: SessionReadView, known: dict[str, Any] | None) -> dict:
+    """The metadata with every creature that recorded something.
+
+    KT lists who joins, so only a session without a row is looked through for others.
+    """
+    if known and known["file_size"] != NOT_READ and not known.get("damage"):
+        meta = reader.load_meta(discover_agents=False)
+        if is_same_session(known, meta):
+            names = [*meta["agents"], *known["agents"]]
+            return {**meta, "agents": list(dict.fromkeys(names))}
+    return reader.load_meta()
+
+
+def _rests(found: FoundFile) -> bool:
+    """Whether a file that somebody writes was read a short while ago, which took long."""
+    if not _rests_until:
+        return False
+    until = _rests_until.get(found.place, 0.0)
+    if until and (not found.in_use or until <= time.monotonic()):
+        _rests_until.pop(found.place, None)
+        return False
+    return bool(until)
 
 
 def _damaged_entry(
@@ -286,6 +317,7 @@ def reconcile(
     to date themselves; those are not opened. ``on_read`` hears how many files of how
     many are read. A pass whose index is being closed ends early, as an aborted one.
     ``scan`` is what another pass saw, to go by instead of looking at the folder.
+    The file of a running session that takes long to read is read only now and then.
     With ``leave_talk`` a changed file of a session that has been on another machine is
     not read for what was said in it: its row stays without that (``talk_due``).
     """
@@ -366,9 +398,15 @@ def _entries_of(
     def read(path: Path, row: dict | None) -> SessionIndexEntry | None:
         if ending.is_set():
             return None
-        if leave_talk and row and row.get("workers"):
-            return read_entry_from_disk(path, row, leave_talk=True)
-        return read_entry_from_disk(path, row)
+        began = time.thread_time()
+        try:
+            if leave_talk and row and row.get("workers"):
+                return read_entry_from_disk(path, row, leave_talk=True)
+            return read_entry_from_disk(path, row)
+        finally:
+            took = time.thread_time() - began
+            if took > DEAR_SECONDS:
+                _rests_until[str(path)] = time.monotonic() + REST * took
 
     count = workers if workers is not None else min(_worker_budget(), len(paths))
     rows = (known(path.name) for path in paths)
@@ -452,7 +490,7 @@ def _reconcile(
             )
             unread.append(found.path)
             continue
-        if not current or _damage_met_since(index, found):
+        if _damage_met_since(index, found) or not (current or _rests(found)):
             to_read.append(found)
         elif not leave_talk and (index.stored_row(fname) or {}).get("talk_due"):
             to_read.append(found)

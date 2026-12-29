@@ -6,6 +6,7 @@ new user input. ``select_branch`` makes the same switch without new input.
 Branch selection is persisted so resume restores it.
 """
 
+import asyncio
 from typing import Any
 
 from kohakuterrarium.core.conversation.branch import build_branch_conversation
@@ -33,6 +34,7 @@ from kohakuterrarium.session.history.replay import (
     resolve_live_path,
     select_live_event_ids,
 )
+from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -151,9 +153,9 @@ async def select_branch(
     if output is not None:
         await output.drain()
     current = live_branch_path(agent)
+    events = await read_beside(store, lambda reader: reader.get_events(namespace))
 
     def prepare() -> tuple[dict[str, Any], Any]:
-        events = store.get_events(namespace)
         if turn_index is None or branch_id is None:
             view = {}
         elif current.get(turn_index) == branch_id:
@@ -169,7 +171,7 @@ async def select_branch(
             prepared,
         )
 
-    prepared, candidate = await store.run(prepare)
+    prepared, candidate = await asyncio.to_thread(prepare)
     require_no_active_compact(agent)
     persist_branch_view(store, namespace, prepared["selected"])
     apply_prepared_branch_view(agent, prepared, candidate=candidate)

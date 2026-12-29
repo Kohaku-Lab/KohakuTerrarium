@@ -33,27 +33,27 @@ MAX_DESC_CHARS = 80
 _RESULT_OF = re.compile(r"^## (\w+)_[0-9a-f]{8} - ", re.MULTILINE)
 
 
-def _describe_tool_call(messages, tool_call_id):
-    """Recover 'name(args…)' for a tool message from the matching assistant call."""
-    if not tool_call_id:
+def _calls_by_id(messages: Sequence[Message]) -> dict[str, dict]:
+    """Every tool call by its id; of calls with one id that of the last message."""
+    return {
+        call.get("id"): call
+        for message in messages
+        for call in reversed(message.tool_calls or ())
+    }
+
+
+def _describe_call(call: dict | None) -> str:
+    """'name(args…)' of the call that a result answers."""
+    if call is None:
         return "a tool"
-    for msg in reversed(messages):
-        calls = getattr(msg, "tool_calls", None)
-        if not calls:
-            continue
-        for call in calls:
-            if call.get("id") != tool_call_id:
-                continue
-            fn = call.get("function") or {}
-            name = fn.get("name") or "tool"
-            args = fn.get("arguments") or ""
-            if isinstance(args, dict):
-                args = str(args)
-            args = " ".join(str(args).split())
-            if len(args) > MAX_DESC_CHARS:
-                args = args[:MAX_DESC_CHARS] + "…"
-            return f"{name}({args})"
-    return "a tool"
+    fn = call.get("function") or {}
+    args = fn.get("arguments") or ""
+    if isinstance(args, dict):
+        args = str(args)
+    args = " ".join(str(args).split())
+    if len(args) > MAX_DESC_CHARS:
+        args = args[:MAX_DESC_CHARS] + "…"
+    return f"{fn.get('name') or 'tool'}({args})"
 
 
 def _is_tool_feedback(msg: Any) -> bool:
@@ -103,6 +103,7 @@ def stale_results(
 
     stubs: dict[int, Message] = {}
     whole = _of_tools(messages, keep) if keep else ()
+    calls = _calls_by_id(messages)
     for at, msg in enumerate(messages[:tail]):
         if not _is_tool_feedback(msg) or at in whole:
             continue
@@ -111,7 +112,8 @@ def stale_results(
         text = extract_message_text(msg) or ""
         if len(text) <= HEAD_CHARS or ELISION_MARKER in text[: HEAD_CHARS + 80]:
             continue
-        stub = _stub(text, _describe_tool_call(messages, msg.tool_call_id))
+        call = calls.get(msg.tool_call_id) if msg.tool_call_id else None
+        stub = _stub(text, _describe_call(call))
         if len(stub) > WORTH_IT * len(text):
             continue
         shorter = msg.with_metadata(tool_results_elided=True)

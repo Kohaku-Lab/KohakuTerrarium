@@ -20,6 +20,7 @@ from kohakuterrarium.studio.persistence.store import disk_usage
         ("deleted.artifacts/one.png", "artifacts"),
         (".kt-search/a.kohakutr.search", "search"),
         (".kt-index.kvault-wal", "search"),
+        (".kt-index.26.kvault", "search"),
         ("notes.txt", None),
     ],
 )

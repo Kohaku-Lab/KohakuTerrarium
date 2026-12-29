@@ -1,11 +1,16 @@
 """Unit tests for :mod:`kohakuterrarium.core.agent.slips`."""
 
+import time
+from contextlib import closing
+
 import pytest
 
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.conversation.slips import placed_slips
+from kohakuterrarium.core.slips.model import Slip
+from kohakuterrarium.core.slips.saved import slip_row, slips_key, unread_rows
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -99,6 +104,27 @@ async def test_a_lasting_slip_waits_while_the_session_is_closed(tmp_path):
     store = SessionStore(path)
     assert build(store).waiting_slip("canvas", "p") is None
     store.close()
+
+
+@pytest.mark.parametrize("told", [True, False])
+def test_what_a_slip_waits_for_is_read_from_the_end_of_the_log(tmp_path, told):
+    with closing(SessionStore(tmp_path / "s.kohakutr")) as store:
+        day_before = time.time() - 86_400
+        for _ in range(500):
+            store.append_event("a", "text_chunk", {"content": "x", "ts": day_before})
+        slip = Slip(text="new", source="canvas")
+        store.state[slips_key("a")] = [slip_row(slip)]
+        if told:
+            store.append_event("a", "slip", slip.payload())
+        store.append_event("a", "text_chunk", {"content": "last"})
+        read, newest_first = [], store.iter_events_reversed
+        store.iter_events_reversed = lambda agent: (
+            read.append(event) or event for event in newest_first(agent)
+        )
+        assert [row["slip_id"] for row in unread_rows(store, "a")] == (
+            [] if told else [slip.id]
+        )
+        assert len(read) < 10
 
 
 async def test_a_plugin_adds_under_its_own_name(agent):

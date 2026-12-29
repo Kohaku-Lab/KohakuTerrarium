@@ -2,7 +2,11 @@
 
 import pytest
 
-from kohakuterrarium.session.store.events.seq_index import EventSeqIndex, event_seq
+from kohakuterrarium.session.store.events.seq_index import (
+    EventSeqIndex,
+    event_seq,
+    rows_from,
+)
 
 
 @pytest.mark.parametrize(
@@ -32,6 +36,17 @@ def test_rows_are_numeric_past_the_padding_width(store):
     assert store.event_keys("a", 1, 3) == ["a:e999999", "a:e1000000"]
     assert store.event_count("a") == 4
     assert EventSeqIndex().count_below(store.events, "a", 1000000) == 2
+
+
+@pytest.mark.parametrize("million", [[], [1000000, 1000001, 1234567, 2000000]])
+def test_the_end_of_a_log_is_listed_whole(store, million):
+    """From any place in it, also where the numbers get another digit."""
+    seqs = [0, 1, 8, 9, 10, 99, 100, 12345, 99999, 100000, 199999, 999999, *million]
+    for seq in seqs:
+        store.events[f"a:e{seq:06d}"] = store.events[f"a:b:e{seq:06d}"] = {}
+    for start in {*seqs, *(seq + 1 for seq in seqs)}:
+        found = [seq for seq, _ in rows_from(store.events, "a", start)]
+        assert found == [seq for seq in seqs if seq >= start], start
 
 
 def test_appends_reach_a_built_index_without_a_rescan(store, watch):

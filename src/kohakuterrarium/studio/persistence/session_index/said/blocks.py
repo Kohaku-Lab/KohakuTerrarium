@@ -5,7 +5,6 @@ import time
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from functools import partial
-from operator import lt
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +12,7 @@ from kohakuterrarium.core.channel import plain_text
 from kohakuterrarium.session.history.speaker import said_in
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.search.blocks import event_blocks
+from kohakuterrarium.session.store.events.seq_index import event_seq
 
 # Turns are put together up to this many characters.
 BLOCK_CHARS = 6_000
@@ -76,8 +76,9 @@ def read_said(
         for agent in reader.load_meta()["agents"]:
             if reach.over:
                 break
-            is_new = partial(lt, reach.after.get(agent, ""))
-            rows = reader.items("events", prefix=f"{agent}:e", wanted=is_new)
+            last = event_seq(reach.after.get(agent, ""), agent)
+            start = 0 if last is None else last + 1
+            rows = reader.event_rows(agent, start)
             blocks += _blocks(agent, reach.rows(rows, agent))
         for channel in reader.channel_names():
             if reach.over:

@@ -9,7 +9,8 @@ The index is long-lived and tolerates concurrent processes through
 KohakuVault's WAL and busy retries. Entry updates are last-writer-wins, and each
 index leaves a mark after a write, by which the others know to read the rows again.
 
-Where a full disk keeps the sidecar from being opened, the index is in memory, begun
+While an index of an older KT is held by another program, this one is in a file beside
+that. Where a full disk keeps the sidecar from being opened, the index is in memory, begun
 with what the sidecar has, until there is room.
 """
 
@@ -38,7 +39,7 @@ from kohakuterrarium.session.vault.io import (
     scan_keys,
     write_rows,
 )
-from kohakuterrarium.session.vault.library import KVault, Vault, open_table
+from kohakuterrarium.session.vault.library import KVault, Vault
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
 from kohakuterrarium.session.search.query import (
@@ -48,6 +49,7 @@ from kohakuterrarium.session.search.query import (
 )
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SCHEMA_VERSION,
+    SEARCH_COLUMNS,
     TALK_FIELDS,
     SHOWN_FIELDS,
     SessionIndexEntry,
@@ -65,7 +67,6 @@ from kohakuterrarium.studio.persistence.session_index.folding import (
     with_forks,
     with_stop_reasons,
 )
-from kohakuterrarium.studio.persistence.session_index.older_rows import older_entries
 from kohakuterrarium.studio.persistence.session_index.only import EVERYTHING, Only
 from kohakuterrarium.studio.persistence.session_index.said.blocks import SaidSince
 from kohakuterrarium.studio.persistence.session_index.said.place import (
@@ -75,6 +76,10 @@ from kohakuterrarium.studio.persistence.session_index.said.place import (
 from kohakuterrarium.studio.persistence.session_index.said.table import (
     SaidHit,
     SaidTable,
+)
+from kohakuterrarium.studio.persistence.session_index.sidecar import (
+    file_for,
+    is_of_now,
 )
 from kohakuterrarium.utils.file.computer import (
     HELD,
@@ -143,23 +148,6 @@ class SessionIndexPage:
         }
 
 
-# This order must match ``SessionIndexEntry.to_search_columns``. Changing it
-# requires a schema-version bump so the derived sidecar is rebuilt.
-SEARCH_COLUMNS = (
-    "name",
-    "preview",
-    "config_path",
-    "agents",
-    "pwd",
-    "terrarium_name",
-    "config_type",
-    "title",
-    "summary",
-    "last_user",
-    "last_reply",
-    "given_by",
-)
-
 # Unsupported sort keys fall back to ``last_active``.
 _VALID_SORT_KEYS = ("last_active", "created_at", "name", "status", "relevance")
 
@@ -192,7 +180,7 @@ class SessionIndex:
         self._entry_revisions: dict[str, int] = {}
         self._clear_revision = 0
         self._writer: ThreadPoolExecutor | None = None
-        self._path = str(sidecar_path)
+        self._home = sidecar_path
         self._file: Vault | None = None
         sidecar_path.parent.mkdir(parents=True, exist_ok=True)
         # Whether a write failed since the file was last known to be reached.
@@ -200,25 +188,25 @@ class SessionIndex:
         self._closed = False
         self._in_memory = False
         self._look_at = 0.0
-        self._open(sidecar_path)
+        self._open()
 
-    def _open(self, sidecar_path: Path) -> None:
+    def _open(self) -> None:
         """Open the sidecar, or an index in memory while its disk is full."""
-        # FTS column definitions are fixed at table creation. Purging stale
-        # schemas before opening prevents TextVault from reusing an incompatible
-        # table that would fail on the next upsert.
-        self._hold = FileHold(sidecar_path)
         older: list[SessionIndexEntry] = []
+        self._path, self._hold = str(self._home), None
         try:
-            self.replaces_older, older = self._purge_if_stale_schema(sidecar_path)
-            shrink_pages(sidecar_path)
+            found = file_for(self._home)
+            self.replaces_older, older = found.replaces_older, found.older
+            self._path = str(found.path)
+            self._hold = FileHold(found.path)
+            shrink_pages(found.path)
             self._open_tables(self._path)
             self._take_over(older)
             self._in_memory = False
         except Exception as error:
             let_go(self._file)
-            self._hold.close()
-            if not unreadable_for_room(error, sidecar_path.parent):
+            self._close_hold()
+            if not unreadable_for_room(error, self._home.parent):
                 raise
             logger.warning(
                 "The disk is full: the session index is kept in memory",
@@ -231,9 +219,13 @@ class SessionIndex:
             if older:
                 self._take_over(older)
             else:
-                self._begin_with(sidecar_path)
+                self._begin_with(Path(self._path))
             return
         self._hold.take()
+
+    def _close_hold(self) -> None:
+        if self._hold is not None:
+            self._hold.close()
 
     def _open_tables(self, path: str) -> None:
         self._file = Vault(path, page_size=PAGE_SIZE)
@@ -307,7 +299,7 @@ class SessionIndex:
 
         try:
             meta = rows("meta")
-            if not _is_of_now(meta):
+            if not is_of_now(meta):
                 return
             for entry in rows("entries").values():
                 self._upsert(SessionIndexEntry(**{**entry, "_search_rowid": 0}))
@@ -372,10 +364,11 @@ class SessionIndex:
             self._startup_reconciled = False
             self._doubted = True
             let_go(self._file)
-            with suppress(OSError):
-                self._hold.release()
-            self._hold.close()
-            self._open(path)
+            if self._hold is not None:
+                with suppress(OSError):
+                    self._hold.release()
+            self._close_hold()
+            self._open()
             self._doubted = False
 
     def _waits_for_room(self, folder: Path) -> bool:
@@ -397,81 +390,11 @@ class SessionIndex:
             return refusal is not None and refusal.code == HELD
 
     def _stamp_schema(self) -> None:
-        """Persist schema telemetry and the authoritative FTS column order.
-
-        Drift detection trusts ``search_columns`` because a historical migration
-        could update the scalar version without recreating the FTS table.
-        """
+        """Name the version and the columns, which ``sidecar`` has compared."""
         if self._meta.get("schema_version") != SCHEMA_VERSION:
             self._meta.put("schema_version", SCHEMA_VERSION)
         if self._meta.get("search_columns") != list(SEARCH_COLUMNS):
             self._meta.put("search_columns", list(SEARCH_COLUMNS))
-
-    @staticmethod
-    def _purge_if_stale_schema(
-        sidecar_path: Path,
-    ) -> tuple[bool, list[SessionIndexEntry]]:
-        """Delete sidecars whose stored FTS column order is not current.
-
-        Tells whether the one before was of another version, with its entries.
-
-        A meta-only probe avoids opening the search table. Missing, unreadable,
-        reordered, or changed columns, and any schema-version mismatch,
-        invalidate the database and its WAL/SHM companions. Raises when only the full
-        disk keeps it from being read.
-        """
-        if not sidecar_path.exists():
-            return False, []
-        stored: Any = None
-        stored_version: Any = None
-        meta = None
-        try:
-            meta = open_table(sidecar_path, "meta")
-            if "search_columns" in meta:
-                stored = meta.get("search_columns")
-            if "schema_version" in meta:
-                stored_version = meta.get("schema_version")
-        except Exception as exc:  # noqa: BLE001
-            if unreadable_for_room(exc, sidecar_path.parent):
-                raise
-            logger.warning(
-                "Session index meta probe failed; rebuilding sidecar",
-                path=str(sidecar_path),
-                error=str(exc),
-            )
-            stored = "__unreadable__"
-        finally:
-            if meta is not None:
-                try:
-                    dispose(meta)
-                except Exception as exc:  # noqa: BLE001
-                    logger.warning(
-                        "meta probe close failed", error=str(exc), exc_info=True
-                    )
-        if _is_of_now({"schema_version": stored_version, "search_columns": stored}):
-            return False, []
-        replaces = stored_version not in (None, SCHEMA_VERSION)
-        older = older_entries(sidecar_path) if replaces else []
-        logger.info(
-            "Session index schema drift; purging sidecar",
-            stored_version=stored_version,
-            current_version=SCHEMA_VERSION,
-            stored_columns=stored,
-            current_columns=list(SEARCH_COLUMNS),
-            path=str(sidecar_path),
-        )
-        for suffix in ("", "-wal", "-shm"):
-            target = Path(str(sidecar_path) + suffix)
-            try:
-                target.unlink(missing_ok=True)
-            except OSError as exc:
-                logger.warning(
-                    "Failed to remove stale sidecar file",
-                    path=str(target),
-                    error=str(exc),
-                )
-        # Rows of a file that somebody holds are still there.
-        return replaces, [] if sidecar_path.exists() else older
 
     def submit_update(self, entry: SessionIndexEntry) -> Future:
         """Queue a captured entry on the index's single shared writer.
@@ -1075,25 +998,18 @@ class SessionIndex:
 
     def _close_tables(self) -> None:
         """Dispose native handles after the shared writer has drained."""
-        self._hold.release()
+        if self._hold is not None:
+            self._hold.release()
         try:
             dispose(self._file)
         except Exception as exc:  # noqa: BLE001
             logger.warning("close index failed", error=str(exc), exc_info=True)
-        self._hold.close()
+        self._close_hold()
 
     @property
     def path(self) -> str:
+        """The file it is in, which may be one beside its own place (``sidecar``)."""
         return self._path
-
-
-def _is_of_now(meta: dict[str, Any]) -> bool:
-    """Whether an index with these rows of ``meta`` is laid out as this KT does it."""
-    return (
-        meta.get("schema_version") == SCHEMA_VERSION
-        and isinstance(meta.get("search_columns"), list)
-        and meta["search_columns"] == list(SEARCH_COLUMNS)
-    )
 
 
 def count_locations(rows: Iterable[dict[str, Any]]) -> Counts:

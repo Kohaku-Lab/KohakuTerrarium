@@ -13,6 +13,7 @@ from pathlib import Path
 
 from kohakuterrarium.session.mirror.writer import SESSION_ENDED
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
+    REST,
     read_entry_from_disk,
 )
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
@@ -24,8 +25,6 @@ logger = get_logger(__name__)
 
 # The events of a session after which its last answer is whole.
 TURN_OVER = frozenset({"processing_end", "processing_error", SESSION_ENDED})
-# A copy is read again after so many times the time that its last reading took.
-REST = 20
 
 
 @dataclass
