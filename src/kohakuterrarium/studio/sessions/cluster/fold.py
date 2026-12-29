@@ -6,7 +6,7 @@ helpers transform service link state and caller-provided metadata without owning
 session lifecycle state.
 """
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -21,7 +21,8 @@ from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.studio.sessions.remote_meta import is_missing, own_name
 from kohakuterrarium.terrarium.multi_node.away.absent import absent_rows, known_row
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups, groups_of
-from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.names import graph_homes
+from kohakuterrarium.terrarium.multi_node.record import HOST_NODE, record_of
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -80,6 +81,28 @@ def naming_member(service: "TerrariumService", session_id: str) -> str:
     return home_member(service, session_id)
 
 
+def _not_entered(
+    service: "TerrariumService", members: Collection[str]
+) -> dict[str, list[dict[str, Any]]]:
+    """The creatures of the parts of a team that another machine says it runs and that
+    have no metadata here yet, by part.
+
+    A resume, or a machine that joined, enters a part some steps after it was listed.
+    """
+    if not (missing := set(members) - meta_for(service).keys()):
+        return {}
+    homes, listed = graph_homes(service), record_of(service).creatures
+    return {
+        sid: [
+            known_row(info, homes[sid])
+            for info in listed.get(homes[sid], ())
+            if info.graph_id == sid
+        ]
+        for sid in missing
+        if homes.get(sid, HOST_NODE) != HOST_NODE
+    }
+
+
 def fold_session_listings(
     meta_listings: list[SessionListing], service: "TerrariumService"
 ) -> list[SessionListing]:
@@ -109,7 +132,10 @@ def fold_session_listings(
         primary_counts[primary] = primary_counts.get(primary, 0) + listing.creatures
         members[listing.session_id] = listing
     folded: list[SessionListing] = []
+    groups = cluster_groups(service)
     for primary, count in primary_counts.items():
+        entering = _not_entered(service, groups[primary] - members.keys())
+        count += sum(len(rows) for rows in entering.values())
         there = next(one for sid, one in members.items() if mapping[sid] == primary)
         named = members.get(naming_member(service, primary), there)
         folded.append(
@@ -166,18 +192,23 @@ def fold_session_creatures(
 
     ``None`` when ``primary_sid`` is not the primary of a cluster. Those of this
     computer come first; members on workers that are away, or do not run them again
-    yet, are left out.
+    yet, are left out: :func:`absent_members` has those.
     """
     members = cluster_groups(service).get(primary_sid)
     if not members or len(members) < 2:
         return None
     creatures = creatures_here(service, sorted(members))
     seen = {creature["creature_id"] for creature in creatures}
+    entering = _not_entered(service, members)
     for sid in sorted(members):
         meta = meta_registry.get(sid)
-        if meta is None or not meta.get("on_node") or not _is_there(service, sid):
+        if meta is None:
+            rows = entering.get(sid, [])
+        elif meta.get("on_node") and _is_there(service, sid):
+            rows = worker_creatures(service, sid, meta)
+        else:
             continue
-        for creature in worker_creatures(service, sid, meta):
+        for creature in rows:
             if creature["creature_id"] not in seen:
                 seen.add(creature["creature_id"])
                 creatures.append(creature)
