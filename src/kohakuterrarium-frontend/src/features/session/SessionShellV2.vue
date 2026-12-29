@@ -1,7 +1,7 @@
 <template>
   <TouchSession v-if="isCompact" :machine="machine" :session-name="sessionName" :view="view" @stop="$emit('stop')" />
   <div v-else ref="rootEl" class="kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="session-v2">
-    <div class="kt-pane shrink-0" data-region><SessionBar @stop="$emit('stop')" /></div>
+    <div v-if="!creature" class="kt-pane shrink-0" data-region><SessionBar @stop="$emit('stop')" /></div>
     <ViewChangeLine v-if="view" :view="view" />
     <MachineNotice v-if="machine" strip :machine="machine" :session-name="sessionName" />
     <SplitNotice />
@@ -41,6 +41,7 @@ import { useUnseenWork } from "@/features/session/model/useUnseenWork"
 import { useConversationsStore } from "@/state/sessions/conversations"
 import { firstMessageOf } from "@/state/newSession/firstMessage"
 import { TouchSession } from "@/features/session/lazyTouch"
+import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { useDensity } from "@/platform/device/useDensity"
 import { useChatStore } from "@/features/chat/store/chat"
@@ -49,7 +50,9 @@ import { useChatStore } from "@/features/chat/store/chat"
  * The v2 session tab: the session bar over one whole-page tab (Chat,
  * Graph, Status, Workspace, Debug, Settings), or on a phone the touch
  * session. Provides the session context and the scoped chat store the
- * reused chat components inject.
+ * reused chat components inject. With `creature`, the id of one, it is the conversation with
+ * that one alone, for a page about it: no bar, no list of creatures and channels, and what
+ * else a session has opens in its own tab.
  */
 const props = defineProps({
   instance: { type: Object, required: true },
@@ -61,6 +64,7 @@ const props = defineProps({
   refresh: { type: Function, default: null },
   // Whether this shell takes keyboard shortcuts (false for a session shown in an unfocused split group).
   focused: { type: Boolean, default: true },
+  creature: { type: String, default: "" },
 })
 const emit = defineEmits(["stop"])
 
@@ -69,6 +73,16 @@ const ALWAYS_KEPT = ["StatusTab", "DebugTab", "SettingsTab"]
 const { isCompact, columns, byFinger } = useDensity()
 const chat = useChatStore()
 provide("chatStore", chat)
+const tabs = useTabsStore()
+const sole = computed(() => {
+  const one = props.creature && props.instance?.creatures?.find(({ creature_id: id }) => id === props.creature)
+  return one ? tabKeyFor(one.name, chat._rootSourceName) : ""
+})
+/** Open what a page about one creature has no room for in the tab of the session. */
+function elsewhere(way, args) {
+  const [initialTab] = way === "showConversation" ? args : [sole.value]
+  void tabs.openSurface(props.instanceId, "chat", { whole: true, initialTab, then: way === "showConversation" ? null : { way, args } })
+}
 const ctx = provideSessionV2(
   createSessionV2({
     instance: computed(() => (props.machine && !props.machine.silent ? awayInstance(props.instance, props.machine) : props.instance)),
@@ -78,6 +92,8 @@ const ctx = provideSessionV2(
     refresh: () => props.refresh?.(),
     phone: isCompact,
     stop: () => emit("stop"),
+    sole,
+    elsewhere: props.creature ? elsewhere : null,
   }),
 )
 const conversations = useConversationsStore()
@@ -95,16 +111,26 @@ provideSessionQuestions(ctx, provideSessionCanvas(ctx, { phone: isCompact }))
 useUnseenWork(ctx)
 useRoomCounts(ctx)
 useEditorLink(ctx)
+// One press leads to the page of a creature, and the next key writes to it.
+if (props.creature && !byFinger.value)
+  watch(
+    () => chat._instanceId && sole.value && ctx.column.actions.value,
+    (actions, _, done) => {
+      if (!actions || !props.focused) return
+      const frame = requestAnimationFrame(() => actions.focus())
+      done(() => cancelAnimationFrame(frame))
+    },
+    { immediate: true, flush: "post" },
+  )
 const rootEl = ref(null)
 const view = useSessionView(ctx, { width: () => rootEl.value?.clientWidth || 0 })
 useSessionCommands(ctx, { phone: computed(() => isCompact.value && columns.value === 1), touch: isCompact, keys: () => !byFinger.value && (!isCompact.value || columns.value === 2) })
 
 // "Open chat" leads to the chat, whatever page of the session is open.
-const tabs = useTabsStore()
 watch(
   () => tabs.wantedChats[props.instanceId],
   (wanted) => {
-    if (!wanted) return
+    if (!wanted || !!wanted.home !== !!props.creature) return
     const { conversation, then } = tabs.takeWantedChat(props.instanceId)
     ctx.setTab("chat")
     // A chat that is not loaded yet begins with the conversation its tab names.

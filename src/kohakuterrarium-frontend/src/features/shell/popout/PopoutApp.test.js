@@ -111,6 +111,7 @@ describe("PopoutApp", () => {
         expect(line().exists()).toBe(false)
         expect(banner().exists()).toBe(true)
         expect(banner().find("button").exists()).toBe(false)
+        expect(banner().find('[data-banner="elsewhere"]').exists()).toBe(state === "failed")
       }
     } finally {
       await shell("running")

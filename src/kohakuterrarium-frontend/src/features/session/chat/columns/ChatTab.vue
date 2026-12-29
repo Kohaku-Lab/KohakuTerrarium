@@ -9,7 +9,7 @@
             <button class="kt-v2-float kt-v2-edge h-8 px-2.5 rounded-lg border flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:text-iolite" :title="t('members.show')" data-test="channel-members-show" @click="showMembers"><span class="i-carbon-user-multiple" />{{ t("room.members", { n: memberCount }) }}</button>
           </div>
           <div ref="columnHostEl" class="flex-1 min-h-0 relative" :style="place.column.value" data-test="v2-chat-column-host">
-            <ChatColumn ref="columnRef" :strip="false" :room-below="place.under.value">
+            <ChatColumn ref="columnRef" :strip="false" :tab="soleTab" :place="!ctx.sole.value" :room-below="place.under.value">
               <template v-if="$slots.above" #above="scope"><slot name="above" v-bind="scope" /></template>
             </ChatColumn>
             <MembersPanel v-if="activeChannel && !isCompact && !pinnedWindow && !second.roomForMembers.value && membersOver" class="absolute top-0 bottom-[var(--kt-v2-dock-floor,0px)] right-0 z-20 !h-auto border-b shadow-lg" :style="dockFloor" :channel="activeChannel" @hide="membersOver = false" />
@@ -22,7 +22,7 @@
         <Transition name="kt-v2-window"
           ><div v-if="ctx.widget.value" ref="windowEl" class="kt-v2-window min-h-0 flex flex-col pointer-events-auto"><WidgetFrame :id="ctx.widget.value" :key="ctx.widget.value" /></div
         ></Transition>
-        <div ref="dockEl" class="shrink-0 pointer-events-auto" data-test="v2-dock-slot"><Dock /></div>
+        <div ref="dockEl" class="shrink-0 pointer-events-auto" data-test="v2-dock-slot"><Dock v-if="!ctx.sole.value" /></div>
       </div>
     </div>
     <template v-if="!isCompact">
@@ -33,7 +33,7 @@
 </template>
 
 <script setup>
-import { computed, provide, ref, watch, watchEffect } from "vue"
+import { computed, onBeforeUnmount, provide, ref, watch, watchEffect } from "vue"
 
 import { WIDGET_SURFACE_KEY } from "@/features/chat/widgets/useWidget"
 import MembersPanel from "@/features/session/room/members/MembersPanel.vue"
@@ -66,7 +66,8 @@ const SecondColumn = lazyView(() => import("@/features/session/chat/columns/Seco
  * list and the column (see `useWindowPlace`), the side view when one is open,
  * and the "Add to session" dialog. A second conversation picked in the rail stands beside the first
  * where both fit (see `useSecondColumn`). Phones get only the chat column,
- * with the `above` slot over its composer.
+ * with the `above` slot over its composer. Where the page is about one creature (`ctx.sole`)
+ * there is only the column with its conversation, and what it opens beside itself.
  */
 const MEMBERS_KEY = "kt.v2.members.open"
 const ctx = useSessionV2()
@@ -74,8 +75,20 @@ const t = useV2T()
 const canvas = useSessionCanvas()
 const { isCompact } = useDensity()
 useFloatingWindowBack(ctx)
+// Before the chat knows its session, nothing can be written to it.
+const soleTab = computed(() => (ctx.chat._instanceId ? ctx.sole.value : ""))
+let release = null
+watch(
+  ctx.sole,
+  (key) => {
+    release?.()
+    release = key ? ctx.chat.showTab(key) : null
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => release?.())
 const activeChannel = computed(() => {
-  const tab = ctx.chat.activeTab || ""
+  const tab = ctx.sole.value || ctx.chat.activeTab || ""
   return tab.startsWith("ch:") ? tab.slice(3) : ""
 })
 const membersOpen = ref(getHybridPrefSync(MEMBERS_KEY) !== "0")
@@ -95,7 +108,7 @@ function setMembersOpen(value) {
   membersOpen.value = value
   setHybridPref(MEMBERS_KEY, value ? "1" : "0")
 }
-const showRail = computed(() => !isCompact.value)
+const showRail = computed(() => !isCompact.value && !ctx.sole.value)
 const rootEl = ref(null)
 const railRef = ref(null)
 const columnsEl = ref(null)

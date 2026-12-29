@@ -87,7 +87,7 @@ export function usePlaces() {
             also: "gem",
             description: "Gems",
             words: gemWords(),
-            run: () => openTab({ kind: "gem", id: `gem:${gem.id}`, name: gem.name }),
+            run: () => gemStore.open(gem),
           })),
           ...(gemStore.gems.length ? [] : [newGem.value]),
           gemChat.value,

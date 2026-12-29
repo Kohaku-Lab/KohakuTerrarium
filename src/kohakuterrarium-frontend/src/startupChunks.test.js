@@ -127,7 +127,7 @@ describe("chunks by when they are needed", () => {
 describe("styles of lazily opened views", () => {
   const LIST = "/app/src/features/shell/macro/registerBuiltins.js"
   const SHELL = "/app/src/features/session/SessionShellV2.vue"
-  const TAB = "/app/src/features/shell/tabs/kinds/session/AttachTab.vue"
+  const TAB = "/app/src/features/session/tab/AttachTab.vue"
   const styles = (name) => `/app/src/${name}.vue?vue&type=style&index=0&lang.css`
   const stage = graph({
     "/app/src/main.js": [[LIST, "\0/__uno.css", "/app/src/style.css"], []],

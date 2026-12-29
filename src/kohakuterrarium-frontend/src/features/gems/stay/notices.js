@@ -7,7 +7,6 @@ import { tellAttention } from "@/state/attention/attention"
 import { claim } from "@/state/attention/claim"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
-import { useTabsStore } from "@/state/tabs/tabs"
 import { translate } from "@/platform/i18n/i18n"
 import "@/platform/i18n/gemsTexts"
 import { plainLine } from "@/state/message/plainText"
@@ -22,7 +21,6 @@ const keyOf = (gem, result) => `${gem.id}/${result.id}/${result.at}`
 /** Begin to look; returns the function that ends it. */
 export function startNotices() {
   const gems = useGemsStore()
-  const tabs = useTabsStore()
   const locale = useLocaleStore()
   // Server → what was due already when this page first heard of it.
   const known = new Map()
@@ -48,7 +46,7 @@ export function startNotices() {
     tellAttention({
       title: gem.name,
       body: results.length > 1 ? `${text}\n${more}` : text,
-      open: () => tabs.openTab({ kind: "gem", id: `gem:${gem.id}`, name: gem.name }),
+      open: () => gems.open(gem),
     })
   }
 

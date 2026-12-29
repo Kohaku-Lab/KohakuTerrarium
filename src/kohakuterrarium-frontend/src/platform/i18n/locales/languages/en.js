@@ -1105,6 +1105,7 @@ export default {
   "deepLink.install.failed": "The package could not be installed.",
   "desktop.backend.restarting": "Restarting the backend...",
   "desktop.backend.failed": "The backend stopped.",
+  "desktop.backend.failedMain": "Restart and the logs are in the main window.",
   "settings.desktop.restoreTitle": "Reopen session windows",
   "settings.desktop.restoreHint":
     "Session windows that were open when you quit come back the next time the app starts.",

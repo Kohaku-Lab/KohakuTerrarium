@@ -44,6 +44,7 @@ import { attachAPI } from "@/platform/api/api"
 import { resumeWithImageChoices } from "@/state/resume/resumeImages"
 import { resumedTabMeta } from "@/state/tabs/resumedTab"
 import { isSessionName } from "@/state/sessions/names/sessionName"
+import { homeOfSession } from "@/state/tabs/sessionHome"
 import { setAppMode } from "@/state/tabs/useAppMode"
 import { parseTabId } from "@/state/tabs/tabsUrl"
 import {
@@ -116,11 +117,15 @@ export const useTabsStore = defineStore("tabs", {
       [state.activeId, ...Object.values(state.tabGroups).map((group) => group.activeId)]
         .map((id) => state.byId[id])
         .filter(Boolean),
-    /** Whether the chat of session `target` is on the screen. */
+    /** Whether the chat of session `target`, or `conversation` of it, is on the screen. */
     showsSession() {
-      return (target) =>
+      return (target, conversation = "") =>
         Boolean(target) &&
-        this.shownTabs.some((tab) => tab.kind === "attach" && tab.target === target)
+        this.shownTabs.some(
+          (tab) =>
+            tab.target === target &&
+            (tab.kind === "attach" || homeOfSession(target, conversation)?.id === tab.id),
+        )
     },
     focusedGroup: (state) => state.tabGroups[state.focusedGroupId] ?? null,
     groupCount: (state) => Object.keys(state.tabGroups).length,
@@ -244,6 +249,16 @@ export const useTabsStore = defineStore("tabs", {
       const tab = this.byId[id]
       if (!tab || Object.keys(about).every((key) => tab[key] === about[key])) return
       Object.assign(tab, about)
+      this._dirty()
+    },
+
+    /** Say which session the page in tab `id` shows, such as that of a Gems; "" for none. */
+    showSessionIn(id, target) {
+      const tab = this.byId[id]
+      if (!tab || (tab.target || "") === target) return
+      if (target) acquireScope(target)
+      if (tab.target) releaseScope(tab.target)
+      tab.target = target
       this._dirty()
     },
 
@@ -743,10 +758,17 @@ export const useTabsStore = defineStore("tabs", {
 
     /**
      * Open a surface tab for a running target. `chat` leads to the chat itself, whatever
-     * page of the session its tab shows, and to the conversation `meta.initialTab`.
+     * page of the session its tab shows, and to the conversation `meta.initialTab`. A session
+     * with a page of its own opens there, unless the `whole` session is asked for.
      */
-    async openSurface(target, surface, { then = null, ...meta } = {}) {
+    async openSurface(target, surface, { then = null, whole = false, ...meta } = {}) {
       if (surface === "chat") {
+        const home = whole ? null : homeOfSession(target, meta.initialTab)
+        if (home) {
+          this.openTab(home)
+          this.wantedChats[target] = { conversation: "", then, home: true }
+          return
+        }
         const id = `attach:${target}`
         this.openTab({ kind: "attach", id, target, ...meta })
         if (meta.initialTab) this.byId[id].initialTab = meta.initialTab

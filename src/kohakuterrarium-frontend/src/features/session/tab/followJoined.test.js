@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
 import { useChatStore } from "@/features/chat/store/chat"
 import { draftKeyFor } from "@/features/chat/composer/drafts"
-import { followJoined } from "@/features/shell/tabs/kinds/session/followJoined"
+import { followJoined } from "@/features/session/tab/followJoined"
 import { registerTabKind } from "@/state/tabs/tabKindRegistry"
 import { useTabsStore } from "@/state/tabs/tabs"
 

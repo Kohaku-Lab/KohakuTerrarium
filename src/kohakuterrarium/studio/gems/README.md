@@ -110,6 +110,8 @@ gems/
   prompt names only what can start here.
 - `record/former.py` reads what an earlier KT wrote: a purpose that its setup had filled in is no
   word of the user.
+- A wake is a turn of the session of the Gems: `wake` in the notice of that turn is `started` of
+  its entry in the diary, by which the page joins the two (`features/gems/model/stream.js`).
 - `figure` of `kt_work` is the act its picture shows until the next wake: `GemState.figure`,
   one of those of its look (`MadeLooks.acts`), which stand in its prompt. `view.py` also
   tells whether its quiet hours are on.

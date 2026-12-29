@@ -51,7 +51,7 @@ import { useShellKind } from "@/platform/device/useShellKind"
  * in a bar at the bottom, and the sheet of everything that waits for the user.
  * A tablet has two columns: the sessions with that bar, and the page that is
  * open; or Studio in both. What is open in Studio has the whole width on both, and like
- * the Lab, a session and a pearl draws its own header and what stands at the bottom. A mouse
+ * the Lab, a session, a Gems and a pearl draws its own header and what stands at the bottom. A mouse
  * moves the edge between the columns.
  */
 const LIST = { key: "kt.touch.list.width", min: 280, max: 560, initial: 320 }
@@ -84,7 +84,7 @@ const title = computed(() => {
   if (!SESSION_KINDS.includes(tab.kind)) return tabTitle(tab, t)
   return sessionTitle.label.value || tabTitle({ ...tab, config_name: sessionTitle.name.value }, t)
 })
-const hasOwnHeader = computed(() => ["dashboard", "attach", "pearl"].includes(tabs.activeTab?.kind))
+const hasOwnHeader = computed(() => ["dashboard", "attach", "pearl"].includes(tabs.activeTab?.kind) || tabs.activeId?.startsWith("gem:"))
 const listed = computed(() => two.value && !making.value)
 
 // Pages over the open one start beside the list, wherever they are in the document.

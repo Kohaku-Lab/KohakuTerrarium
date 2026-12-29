@@ -45,7 +45,8 @@ let wrapper
 async function open() {
   wrapper = mount(GemTab, {
     props: { tab: { kind: "gem", id: "gem:ruby" } },
-    global: { plugins: [ElementPlus] },
+    // The conversation itself is told by the journeys.
+    global: { plugins: [ElementPlus], stubs: { AttachTab: true } },
   })
   await flushPromises()
 }
@@ -70,7 +71,7 @@ it("says that it lives in another KT, and shows it once it came here", async () 
     throw Object.assign(new Error("409"), { response: { status: 409, data: { detail: "No." } } })
   })
   await open()
-  expect(part("gem-view").text()).toBe(
+  expect(part("gem-notes").text()).toBe(
     "This Gems lives in another KT that runs on this computer. Look there.",
   )
   expect(part("gem-wake").exists()).toBe(false)
@@ -92,7 +93,9 @@ it("says what it used in the last days", async () => {
     unpriced_tokens: 0,
   }))
   await open()
-  expect(part("gem-used").text()).toMatch(/7.*1\.2M.*\$1\.50/)
+  await part("gem-more").trigger("click")
+  const used = () => document.querySelector("[data-test=gem-used]")?.textContent
+  await vi.waitFor(() => expect(used()).toMatch(/7.*1\.2M.*\$1\.50/))
 })
 
 it("shows the diary: results first seen now, quiet wakes as one line, sessions to open", async () => {
@@ -115,7 +118,9 @@ it("shows the diary: results first seen now, quiet wakes as one line, sessions t
     ],
     more: false,
   })
-  gems.results.mockResolvedValue([{ id: "r1", text: "The tests pass again.", opened: null }])
+  gems.results.mockResolvedValue([
+    { id: "r1", at: 60, text: "The tests pass again.", opened: null },
+  ])
   await open()
   expect(part("diary-wake").text()).toContain("New")
   expect(part("diary-told").text()).toContain("run git merge gem/ruby.")
@@ -140,8 +145,8 @@ it("shows the diary: results first seen now, quiet wakes as one line, sessions t
   expect(openTab).toHaveBeenCalledWith(expect.objectContaining({ id: "session:s1" }))
 })
 
-it("shows what waits for the user above the diary, and opens it", async () => {
-  const row = { ...gemRow(), session_id: "graph_1" }
+it("leads from what waits for the user, below the diary, to its card", async () => {
+  const row = { ...gemRow(), session_id: "graph_1", creature_id: "c1" }
   gems.get.mockResolvedValue(row)
   const asked = { creature: "Ruby", id: "q_aaaaaa-1", text: "Merge it?", asked_at: 5, wait: false }
   const session = {
@@ -160,47 +165,13 @@ it("shows what waits for the user above the diary, and opens it", async () => {
     },
   ]
   await open()
+  await part("gem-only").trigger("click")
+  await flushPromises()
   expect(part("gem-asks").text()).toContain("Merge it?")
   expect(part("gem-asks").text()).not.toContain("Not hers")
   const opened = vi.spyOn(useTabsStore(), "openSurface").mockResolvedValue()
   await part("gem-ask-q_aaaaaa-1").trigger("click")
-  expect(opened).toHaveBeenCalledWith("graph_1", "chat")
-})
-
-it("shows what it did in a conversation without a click, and no cost of a wake", async () => {
-  const talk = (seq, did) =>
-    wake(seq, seq * 60, {
-      nothing: false,
-      did,
-      why: [{ kind: "talk", text: "" }],
-      tokens: { in: 0, out: 0 },
-    })
-  gems.diary.mockResolvedValue({
-    entries: [
-      talk(2, [
-        { do: "noted", text: "Read the logs", state: "open" },
-        { do: "noted", text: "Read the logs", state: "waiting" },
-      ]),
-      talk(3, [
-        {
-          do: "set",
-          setting: "look",
-          text: "theme: dark → light",
-          page: "settings/appearance/look",
-        },
-      ]),
-    ],
-    more: false,
-  })
-  await open()
-  const [noted, set] = wrapper.findAll('[data-test="diary-wake"]')
-  expect(noted.findAll("li").map((one) => one.text())).toEqual(["Noted: Read the logs"])
-  expect(set.find('[data-test="diary-set"]').attributes("href")).toBe(
-    "/?open=settings/appearance/look",
-  )
-  await noted.find('[data-test="diary-more"]').trigger("click")
-  expect(noted.find('[data-test="diary-more"]').text()).toBe("In a conversation")
-  expect(noted.find('[data-test="diary-cost"]').exists()).toBe(false)
+  expect(opened).toHaveBeenCalledWith("graph_1", "chat", expect.anything())
 })
 
 it("says what a wake cost: money first, and what came from the cache apart", async () => {
@@ -223,7 +194,7 @@ it("says what a wake cost: money first, and what came from the cache apart", asy
   await open()
   for (const more of wrapper.findAll('[data-test="diary-more"], [data-test="diary-quiet-more"]'))
     await more.trigger("click")
-  const [api, subscription, unknown, pictures, quiet] = wrapper
+  const [quiet, pictures, unknown, subscription, api] = wrapper
     .findAll('[data-test="diary-cost"]')
     .map((one) => one.text())
   const read = "287.7K in (256.2K of it cached), 16.8K out"
@@ -234,13 +205,15 @@ it("says what a wake cost: money first, and what came from the cache apart", asy
   expect(quiet).toBe(api)
 })
 
-it("leads to where it works while its first wake goes on", async () => {
-  gems.get.mockResolvedValue(gemRow({ state: "working" }))
+it("has a session loaded that is not, and shows the diary until then", async () => {
+  let loaded
+  gems.open.mockReturnValue(new Promise((resolve) => (loaded = resolve)))
   await open()
-  const openSurface = vi.spyOn(useTabsStore(), "openSurface").mockResolvedValue()
-  await part("gem-watch").trigger("click")
+  expect(gems.open).toHaveBeenCalledWith("ruby")
+  expect(part("gem-diary").exists()).toBe(true)
+  loaded({ session_id: "g1", creature_id: "c1" })
   await flushPromises()
-  expect(openSurface).toHaveBeenCalledWith("g1", "chat", expect.anything())
+  expect(gems.open).toHaveBeenCalledTimes(1)
 })
 
 it("wakes, rests and says so", async () => {
@@ -321,7 +294,7 @@ it("says that it sleeps while the process of the creatures is stopped", async ()
   expect(part("gem-state").text()).toContain("tries again at 14:20")
   expect(part("gem-state").text()).not.toContain("Next")
   expect(wrapper.find('[role="alert"]').exists()).toBe(false)
-  for (const one of ["gem-wake", "gem-rest", "gem-talk"])
+  for (const one of ["gem-wake", "gem-rest"])
     expect(part(one).attributes("disabled"), one).toBeDefined()
 })
 
@@ -364,16 +337,6 @@ it("closes when the Gem is removed, here or somewhere else, and asks no more", a
   await useGemsStore().load()
   await flushPromises()
   expect(closeTab).toHaveBeenCalledWith("gem:ruby")
-})
-
-it("opens each of its views at the top", async () => {
-  await open()
-  await part("gem-view-settings").trigger("click")
-  await flushPromises()
-  wrapper.get("[data-test=gem-view]").element.scrollTop = 300
-  await part("gem-view-diary").trigger("click")
-  await flushPromises()
-  expect(wrapper.get("[data-test=gem-view]").element.scrollTop).toBe(0)
 })
 
 it("shows the length its conversation is kept at, also one that was set elsewhere", async () => {

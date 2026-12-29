@@ -73,12 +73,14 @@ async def run_turn(
     pictures: list[dict[str, Any]],
     ways: list[dict[str, Any]],
     called: asyncio.Event,
+    began: float,
 ) -> TurnReport:
     """Give ``text`` to the creature as an event of a timer and wait for its turn.
 
     The turns that its sub-agents and background commands bring back belong to it,
     until ``called`` is set because something else wants the creature. ``pictures``
     are parts of a message that belong to it, ``ways`` those of the letters in it.
+    ``began`` is ``started`` of its entry in the diary, by which a page joins the two.
     """
     report, used = TurnReport(), []
 
@@ -119,6 +121,7 @@ async def run_turn(
             "event_type": event.type,
             "content": text,
             "why": [why(reason) for reason in reasons],
+            "wake": began,
         },
     )
     store.subscribe(count)

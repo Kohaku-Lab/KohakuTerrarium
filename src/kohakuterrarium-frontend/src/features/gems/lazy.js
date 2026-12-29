@@ -8,7 +8,6 @@ export const GemRows = lazyView(() => import("@/features/gems/GemRows.vue"), {
   beside: true,
   quiet: true,
 })
-export const GemTab = lazyView(() => import("@/features/gems/page/GemTab.vue"))
 export const GemIcon = lazyView(() => import("@/features/gems/face/GemIcon.vue"))
 
 /** Notify of what the Gems tell and keep the app for them, until the returned function is called. */

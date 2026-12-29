@@ -48,6 +48,7 @@
     "features/gems",
     "features/lab",
     "features/session",
+    "features/gems/page",
     "features/studio",
     "features/shell"
   ],
