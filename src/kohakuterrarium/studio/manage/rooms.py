@@ -20,7 +20,12 @@ from kohakuterrarium.errors import KTError
 from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.studio.manage.letters import LETTER_CHARS
 from kohakuterrarium.studio.manage.look import cut, saved_channel
-from kohakuterrarium.studio.manage.record.calls import HELD
+from kohakuterrarium.studio.manage.record.calls import (
+    BEFORE,
+    BEFORE_CHARS,
+    HELD,
+    LOOK_BACK,
+)
 from kohakuterrarium.studio.manage.views import SessionView, sessions
 from kohakuterrarium.terrarium.attention.named import names_in
 from kohakuterrarium.terrarium.attention.outside import outside_id
@@ -30,11 +35,6 @@ logger = get_logger(__name__)
 
 # How a line of a place with others in it marks the words of the user.
 YOUR_USER = "your user"
-# So much of what was said before is given with a call.
-BEFORE = 10
-BEFORE_CHARS = 300
-# So far back the message that the user answers is looked for in a saved copy.
-LOOK_BACK = 200
 
 
 def manager_id(kind: str, ident: str) -> str:

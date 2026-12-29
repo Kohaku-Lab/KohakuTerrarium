@@ -9,6 +9,11 @@ manager was given it. ``end`` is empty until then.
 from collections.abc import Callable, Sequence
 from typing import Any
 
+# So much of what was said before is given with a call.
+BEFORE = 10
+BEFORE_CHARS = 300
+# So far back the message that the user answers is looked for.
+LOOK_BACK = 200
 KEPT = 30
 ANSWERED = "answered"
 # It has answered, and a machine that is away gets that later.
@@ -65,4 +70,14 @@ class Calls:
         return found
 
 
-__all__ = ["ANSWERED", "HELD", "KEPT", "SILENT", "STOPPED", "Calls"]
+__all__ = [
+    "ANSWERED",
+    "BEFORE",
+    "BEFORE_CHARS",
+    "HELD",
+    "KEPT",
+    "LOOK_BACK",
+    "SILENT",
+    "STOPPED",
+    "Calls",
+]

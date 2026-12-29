@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from typing import Any, Protocol
 
 from kohakuterrarium.core.channel import generate_message_id, plain_text
-from kohakuterrarium.studio.manage.rooms import BEFORE_CHARS, LOOK_BACK
+from kohakuterrarium.studio.manage.record.calls import BEFORE_CHARS, LOOK_BACK
 from kohakuterrarium.studio.node.sessions.news import tell_asked
 from kohakuterrarium.studio.sessions import topology
 from kohakuterrarium.studio.sessions.rooms import rooms_of
