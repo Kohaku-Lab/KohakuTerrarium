@@ -146,7 +146,7 @@ file and that change is lost.
 
 ## The group tool surface
 
-Registered on every creature: `send_channel`, `group_send`, `group_status`,
+Registered on every creature (one with other tools for it, as a Gems, has `Creature.own_ways`): `send_channel`, `group_send`, `group_status`,
 `group_add_node`, `group_remove_node`, `group_control_node`, `group_channel`,
 `group_wire`. A creature that may not spawn has no `group_add_node`.
 

@@ -215,6 +215,8 @@ class GemSession:
             session_id = self.id
             if session_id:
                 await self._name(self.creature)
+                if self._desk.agent is self.creature.agent:
+                    self._desk.rooms.open()
             path = session_path(self._service, session_id) if session_id else ""
             if path and path != lasting_path(self._gem.state.session_path):
                 await self._keep(session_id)
@@ -251,6 +253,7 @@ class GemSession:
                 return
             await asyncio.to_thread(mark_live, self._engine, session_id, store)
             if self.creature is not None:
+                self._desk.rooms.close()
                 self.creature.agent.reads_later.is_resting = None
                 self.creature.agent.reads_later.look()
                 await agent_toggle_plugin(
@@ -422,6 +425,7 @@ class GemSession:
 
     async def _equip(self, agent: Any) -> None:
         self._desk.agent = agent
+        self._desk.rooms.open()
         agent.reads_later.is_resting = self._is_resting
         agent.outage.clock = self._clock
         if agent._path_guard.mode == "warn":

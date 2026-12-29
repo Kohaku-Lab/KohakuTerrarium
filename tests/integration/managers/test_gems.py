@@ -16,6 +16,7 @@ import pytest
 from PIL import Image
 
 from kohakuterrarium.bootstrap import agent_init
+from kohakuterrarium.builtins.plugins.gems.plugin import REPLACED_TOOLS
 from kohakuterrarium.builtins.plugins.permgate import asking
 from kohakuterrarium.errors import (
     LLMNotConfiguredError,
@@ -57,6 +58,8 @@ from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.usage.spent import spent
+from kohakuterrarium.terrarium.config import CreatureConfig
+from kohakuterrarium.terrarium.runtime_prompt import build_runtime_graph_section
 from kohakuterrarium.testing.chat_app import FakeChat
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.config_dir import config_dir
@@ -335,6 +338,7 @@ class TestGemsIntegration:
         await self._questions(life, minds)
         await self._work_in_a_talk(life, minds)
         await self._others(life, minds)
+        await self._in_its_own_room(life, minds)
         await self._asked_about_it(life, minds)
         await self._two_gems(life, minds)
         await self._no_default_model(life, minds, monkeypatch)
@@ -510,6 +514,73 @@ class TestGemsIntegration:
         assert '"please help me"' in read
         history = creature.agent.controller.conversation.snapshot_messages()
         assert any("[direct from Ruby] Here I am." in str(m) for m in history)
+
+    async def _in_its_own_room(self, life: Life, minds: Minds) -> None:
+        """The user puts a creature and a channel into its session and asks it there."""
+        ruby = life.ruby.session.creature
+        home, engine = ruby.graph_id, life.engine
+        config = CreatureConfig(
+            "General", {"base_config": str(life.folder / "helper")}, life.folder
+        )
+        general = engine.get_creature(
+            await lifecycle.add_creature(life.service, home, config)
+        )
+        await life.service.toggle_plugin(general.creature_id, "permgate", False)
+        await life.service.add_channel(home, "team")
+        for one in (ruby, general):
+            for way in ("listen", "send"):
+                await life.service.wire_creature(home, one.creature_id, "team", way)
+        room = engine._environments[home].shared_channels.get("team")
+
+        def said() -> list[tuple[str, str]]:
+            return [(one.sender, one.content) for one in room.history]
+
+        async def ask(text: str, *answers: Any) -> list[str]:
+            """The user writes there; what the Gems read since."""
+            read, minds.gem = len(minds.read), list(answers)
+            await life.service.send_channel_message(home, "team", text)
+            await life.settled()
+            await life.pass_time(60)
+            return minds.read[read:]
+
+        def heard(text: str) -> bool:
+            history = general.agent.controller.conversation.snapshot_messages()
+            return any(text in str(message) for message in history)
+
+        # It answers in its conversation, learns that nobody saw it, and sends it.
+        here = call("kt_send", to="#team", text="The gate is open.")
+        read = await ask("@Ruby is the gate open?", "Yes, it is.", here, "Sent.")
+        assert said()[1:] == [("Ruby", "The gate is open.")]
+        assert heard("The gate is open.")
+        assert "is the gate open?" in read[0] and "is the gate open?" in read[1]
+        # One that answers there at once is not told, nor for what it leaves unanswered twice.
+        await ask(
+            "@Ruby and the door?",
+            call("kt_send", to=f"{home}/#team", text="Shut."),
+            "Done.",
+        )
+        assert said()[-1] == ("Ruby", "Shut.") and not minds.gem
+        assert len(await ask("@Ruby thanks!", "Welcome.", "They know.", "x")) == 2
+        await ask("@General what about you?", "nobody asks for this")
+        assert minds.gem, "it is not for the Gems"
+
+        # A creature there writes to it alone, and gets its answer.
+        minds.gem = [call("kt_send", to="General", text="Here is my help."), "Helped."]
+        await general.agent.run("call the gem")
+        await life.settled()
+        assert heard("[direct from Ruby] Here is my help.")
+        lost = [call("kt_send", to="#taem", text="x"), "Lost."]
+        assert "#team" in (await ask("@Ruby try the other one", *lost))[1]
+
+        # What it reads names no tool that it does not have.
+        section = build_runtime_graph_section(engine, ruby)
+        assert "`team`" in section and "kt_send" in section
+        for tool in REPLACED_TOOLS:
+            assert tool not in section and tool not in minds.given, tool
+        assert "group_send" in build_runtime_graph_section(engine, general)
+        await life.pass_time(60)
+        await lifecycle.remove_creature(life.service, home, general.creature_id)
+        await life.service.remove_channel(home, "team")
 
     async def _asked_about_it(self, life: Life, minds: Minds) -> None:
         """The user comes from a session and says "it": the Gems hears which one it is."""
@@ -916,6 +987,27 @@ class TestGemsIntegration:
         assert not any(
             word in text for text in chat.texts("#work") for word in ("status?", "told")
         )
+
+        # A channel of its own session is called like that place: what is meant for the
+        # one does not go out to the other.
+        ruby, service = life.ruby.session.creature, life.service
+        home = ruby.graph_id
+        await service.add_channel(home, "work")
+        for way in ("listen", "send"):
+            await service.wire_creature(home, ruby.creature_id, "work", way)
+        room = life.engine._environments[home].shared_channels.get("work")
+
+        def between_us(last: str) -> str:
+            to = re.search(r'your answer when.*kt_send\(to="(.+?)"', last)[1]
+            return call("kt_send", to=to, text="Between us.")
+
+        minds.gem = [between_us, "Said."]
+        before = len(chat.messages["#work"])
+        await service.send_channel_message(home, "work", "@Ruby a secret?")
+        await life.settled()
+        assert [one.content for one in room.history][1:] == ["Between us."]
+        assert len(chat.messages["#work"]) == before and not minds.gem
+        await service.remove_channel(home, "work")
 
         # The app takes nothing there for now: KT keeps it, and the creature knows.
         chat.troubles = [NotNow("Only after somebody wrote there.")] * 9
