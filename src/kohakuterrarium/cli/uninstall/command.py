@@ -39,7 +39,11 @@ from kohakuterrarium.cli.uninstall.own import (
 from kohakuterrarium.cli.uninstall.services import service_commands
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.hosting.at_login.server import ServerStart
-from kohakuterrarium.hosting.at_login.worker import LoginStart, installed_from
+from kohakuterrarium.hosting.at_login.worker import (
+    LoginStart,
+    installed_from,
+    started_from,
+)
 from kohakuterrarium.hosting.installs.shims import build_plan
 from kohakuterrarium.launcher.listing import unlist
 from kohakuterrarium.launcher.migration import is_launcher_install
@@ -47,6 +51,7 @@ from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.paths import config_home, runtime_dir, terminal_dir
 from kohakuterrarium.launcher.trouble.managed import remove_there
 from kohakuterrarium.link.client.files import home as link_home
+from kohakuterrarium.machines.joined.places import places
 from kohakuterrarium.utils.install.kind import python_install
 from kohakuterrarium.utils.moved import here
 
@@ -97,10 +102,15 @@ async def _find(purge: bool) -> tuple[Plan, list[Fetched]]:
         and _DESKTOP_PACKAGE in (package.package, package.root.name.lower())
     )
     downloads, shared = await fetched(), is_shared()
+    at_login = installed_from(own)
+    homes = [one.home for one in at_login]
+    # Paired workers that a page started run on in the background.
+    beside = [one.start for one in places() if one.home not in homes]
+    joined = started_from(own, [one for one in beside if one.running()])
     keeps = [one for one in downloads if not purge and (one.desks or shared)]
     plan = Plan(
         server=state_path().exists() if purge else _runs_from(own),
-        starts=[*installed_from(own, ServerStart), *installed_from(own)],
+        starts=[*installed_from(own, ServerStart), *at_login, *joined],
         commands=own_commands(),
         runtime=runtime_parts(),
         window=[
@@ -124,11 +134,13 @@ def _going(plan: Plan) -> list[str]:
     """What goes, a line each."""
     lines = [say("the KT server, which runs in the background")] if plan.server else []
     for start in plan.starts:
-        lines.append(
-            say("the start of the KT server at login")
-            if isinstance(start, ServerStart)
-            else say("the start of worker {name} at login", name=start.worker)
-        )
+        if isinstance(start, ServerStart):
+            lines.append(say("the start of the KT server at login"))
+        elif start.entries is not None and start.entries.read(start.name):
+            lines.append(say("the start of worker {name} at login", name=start.worker))
+        else:
+            text = "worker {name}, which runs in the background"
+            lines.append(say(text, name=start.worker))
     if plan.commands:
         names = ", ".join(path.stem for path in plan.commands)
         folder = plan.commands[0].parent

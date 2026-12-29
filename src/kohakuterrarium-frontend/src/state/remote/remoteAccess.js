@@ -159,7 +159,12 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
     openForMachines: (way) => act(() => remoteMachinesAPI.open(way)),
     closeForMachines: () => act(() => remoteMachinesAPI.close()),
     newMachineCode: (account) => act(() => remoteMachinesAPI.newCode(account)),
-    removeMachine: (id) => act(() => remoteMachinesAPI.remove(id)),
+    /** Resolves to the answer, whose `knows_code` says that it can still come in at home. */
+    async removeMachine(id) {
+      let answer = null
+      await act(async () => (answer = await remoteMachinesAPI.remove(id)))
+      return answer
+    },
     openForAgents: (way) => act(() => remoteAgentsAPI.open(way)),
     closeForAgents: () => act(() => remoteAgentsAPI.close()),
     expectAgent: () => act(() => remoteAgentsAPI.expect()),

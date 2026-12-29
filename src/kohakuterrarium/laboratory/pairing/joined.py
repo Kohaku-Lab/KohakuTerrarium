@@ -14,6 +14,8 @@ from kohakuterrarium.utils.process.identity import Match, identity, match
 
 FILE = "joined.json"
 STATE_FILE = "joined-state.json"
+# The states in which the worker looks for its host and does not reach it.
+_AWAY = ("lost", "not_yet")
 
 logger = get_logger(__name__)
 
@@ -70,15 +72,18 @@ class JoinedFile:
 
     def tell(self, state: str, why: str = "") -> None:
         """Note how the connection of the worker stands that this process runs."""
-        pid = os.getpid()
-        said = {"state": state, "why": why, "at": time.time()}
+        pid, before, at = os.getpid(), self.state(), time.time()
+        if state in _AWAY and before["state"] in _AWAY:
+            at = before["at"]
+        said = {"state": state, "why": why, "at": at}
         try:
             write_json(self._state, {**said, "pid": pid, "process": identity(pid)})
         except OSError as exc:
             logger.warning("the state of the worker is not noted", error=str(exc))
 
     def state(self) -> dict[str, Any]:
-        """``state``, ``why`` and ``at`` as noted last, and whether that worker ``runs``."""
+        """``state``, ``why`` and since when (``at``), as noted last, and whether that
+        worker ``runs``."""
         try:
             said = json.loads(self._state.read_text(encoding="utf-8"))
             process = match(int(said["pid"]), str(said["process"] or ""), None)

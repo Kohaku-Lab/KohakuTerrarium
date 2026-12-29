@@ -1,6 +1,6 @@
 <template>
   <SettingsGroup v-if="joined.status.value" data-place="machines-joined" :title="t('joined.title')" data-test="join-other">
-    <JoinedHost v-for="host in joined.status.value.hosts" :key="host.id" :host="host" :busy="joined.busy.value" @again="joined.again(host.id)" @leave="leave(host)" @move="(to) => joined.move(host.id, to)" />
+    <JoinedHost v-for="host in joined.status.value.hosts" :key="host.id" :host="host" :busy="joined.busy.value" @again="joined.again(host.id)" @at-login="(on) => joined.atLogin(host.id, on)" @leave="leave(host)" @move="(to) => joined.move(host.id, to)" />
     <div v-if="asking" class="px-4 py-3 flex flex-col gap-3" data-test="join-asking">
       <p class="m-0 kt-text-body text-warm-600 dark:text-warm-300">{{ t("joined.compare", { host: asking.host }) }}</p>
       <p class="m-0 text-center font-mono text-4xl tracking-[0.3em] pl-[0.3em] py-2 font-semibold text-[var(--kg-ink-amber)]" data-number>{{ asking.number }}</p>

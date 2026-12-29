@@ -986,21 +986,23 @@ kt lab-client --host <ws-url> --token <token> [flags]
 让这台电脑为别的网络里的 KT 工作。地址和配对码由那个 KT 显示：设置 → **机器**，或 `kt serve tunnel --machines`。
 
 ```
-kt join <address> <code> [--name NAME] [--foreground]
+kt join <address> <code> [--name NAME] [--at-login]
 kt join <new address>
 kt join [--leave]
 ```
 
-有配对码时，它会显示一个数字，等那边允许，之后在后台运行，每次登录电脑都会自动开始。只给地址时，把同一个 KT 的新地址告诉 worker，不需要重新配对。什么都不给时，列出这台电脑为哪些 KT 工作，以及连接的状态。
+有配对码时，它会显示一个数字，等那边允许，之后和 `kt client` 一样在这个终端里工作。只给地址时，把同一个 KT 的新地址告诉 worker，没有在运行就启动它，不需要重新配对。什么都不给时，列出这台电脑为哪些 KT 工作、连接的状态，以及从什么时候起连不上。
 
 | 参数 | 说明 |
 |---|---|
 | `<address>` | 照另一个 KT 显示的填，例如 `brave-river.trycloudflare.com`。 |
 | `<code>` | 只能用一次，5 分钟内有效。在终端里没有给时会询问。 |
 | `--name` | 这台电脑在那个 KT 上的名称，默认是电脑的名称。搭配 `--leave` 或新的地址时，指定是哪一个 worker。 |
-| `--foreground` | 留在这个终端运行，不放到后台；给容器或服务用。 |
+| `--at-login` | 在后台运行，每次登录这台电脑时自己连回来。之后也可以用 `kt service install --client --name NAME` 设置。 |
 | `--leave` | 不再为那个 KT 工作。存放对话的文件夹会留着。 |
 | `--home-dir` | worker 的配置文件夹，默认是 `~/.kohakuterrarium`；第二个 worker 用 `~/.kohakuterrarium-workers` 下面的文件夹。 |
+
+不带 `--host`、`--token` 直接运行 `kt lab-client`，就能把配对过的 worker 再启动起来，容器和服务里也一样。
 
 ### `kt service`
 

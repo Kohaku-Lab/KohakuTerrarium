@@ -25,10 +25,10 @@ from kohakuterrarium.cli.serve.config_layers import load_layered_config
 from kohakuterrarium.cli.worker.login_service import TO_JOIN, login_note
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.worker.address import address_meant
+from kohakuterrarium.cli.worker.standing import NEW_ADDRESS
 from kohakuterrarium.laboratory import ClientConfig
 from kohakuterrarium.laboratory._internal.client import ClientConnector, LinkChange
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
-from kohakuterrarium.laboratory.pairing.address import shown
 from kohakuterrarium.laboratory.pairing.joined import JoinedFile
 from kohakuterrarium.machines.answers import (
     StudioCatalogAdapter,
@@ -303,7 +303,6 @@ async def running_worker(
         await engine.shutdown()
 
 
-_NEW_ADDRESS = "If the host has a new address now, run here: {command}"
 _OTHER_ADDRESS = "If the computer of the host has another address now, copy the command there again under Settings > Machines, and run it here."
 
 
@@ -379,7 +378,7 @@ def _tell(
             again = "{reason}. KT tries again until it works; Ctrl+C stops."
             text = say(again, reason=said)
             if paired:
-                new = say(_NEW_ADDRESS, command="kt join <address>")
+                new = say(NEW_ADDRESS, host=host, command="kt join <address>")
                 text = f"{text}\n{new}"
             elif why.startswith("could not connect"):
                 text = f"{text}\n{say(_OTHER_ADDRESS)}"
@@ -399,10 +398,10 @@ def _tell(
 
 
 def _host_name(args: argparse.Namespace) -> str:
-    """What to call the host in a sentence: its address now."""
+    """What to call the host in a sentence: its name if it was paired, else its address."""
     file: JoinedFile | None = getattr(args, "joined", None)
     joined = file.read() if file is not None else None
-    return shown(joined.address) if joined is not None else args.host
+    return joined.host if joined is not None else args.host
 
 
 async def _work(

@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Collection
+from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -59,10 +60,12 @@ class PairedMachines:
         account: int | None,
         address: str,
         before: Collection[str],
+        computers: Collection[str] = (),
     ) -> Machine:
         """Keep a machine that somebody allowed, under a name that is free.
 
-        ``before`` are the pairings that computer says it had here, which end.
+        ``before`` are the pairings that computer says it had here, which end, and
+        ``computers`` the ids of its workers.
         """
         kept = await run_in_io_executor(self.store.all)
         mine = [one for one in kept if one.account == account]
@@ -77,7 +80,13 @@ class PairedMachines:
             await self._part(one)
         return await run_in_io_executor(
             lambda: self.store.add(
-                name, key, account, address, taken=connected, before=before
+                name,
+                key,
+                account,
+                address,
+                taken=connected,
+                before=before,
+                computers=computers,
             )
         )
 
@@ -117,22 +126,32 @@ class PairedMachines:
                 machine.id,
                 hello.client_name,
                 address,
+                hello.machine,
             )
 
-    async def remove(self, machine_id: str) -> bool:
-        """Take one machine away: its connection ends, and it cannot come back."""
+    async def remove(self, machine_id: str) -> Machine | None:
+        """Take one machine away: its connection ends, and it cannot come back. Returns
+        what was known of it."""
         known = await run_in_io_executor(self.store.remove, machine_id)
         await self._part(machine_id)
         if known is None:
-            return False
+            return None
         logger.info("Machine removed", client_name=known.name)
-        try:
+        with suppress(NotYetError):
             host = await self._hosts.by_account(known.account)
+            if known.name not in host.alive_clients():
+                host.unlisted.add(known.name)
+        return known
+
+    async def knows_code(self, machine: Machine) -> bool:
+        """Whether the computer of ``machine`` ever joined with the pass code that is
+        good now, and can still come in where that is accepted."""
+        try:
+            host = await self._hosts.by_account(machine.account)
         except NotYetError:
-            return True
-        if known.name not in host.alive_clients():
-            host.unlisted.add(known.name)
-        return True
+            return False
+        ids = machine.computers or [""]
+        return any(host.knows_code.means(machine.name, one) for one in ids)
 
     def rows(self) -> list[dict[str, Any]]:
         """The paired machines as the page shows them. Requires blocking for a moment."""

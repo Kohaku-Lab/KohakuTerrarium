@@ -7,7 +7,7 @@ Methods read and write a small file and block.
 import secrets
 import time
 from collections.abc import Callable, Collection
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from kohakuterrarium.api.remote_access.shared_file import SharedFile
@@ -19,7 +19,8 @@ logger = get_logger(__name__)
 @dataclass(frozen=True)
 class Machine:
     """One paired machine. ``account`` is the one that let it in, None without accounts;
-    ``address`` is where it came in last."""
+    ``address`` is where it came in last, ``computers`` the ids of the workers of its computer.
+    """
 
     id: str
     name: str
@@ -28,6 +29,7 @@ class Machine:
     address: str
     added_at: float
     used_at: float
+    computers: list[str] = field(default_factory=list)
 
 
 class MachineStore:
@@ -59,10 +61,12 @@ class MachineStore:
         *,
         taken: Collection[str] = (),
         before: Collection[str] = (),
+        computers: Collection[str] = (),
     ) -> Machine:
         """Pair a machine; its name gets a number when it is ``taken`` in the account.
 
-        ``before`` are the pairings the same computer had here, which end.
+        ``before`` are the pairings the same computer had here, which end, and
+        ``computers`` the ids of its workers.
         """
         now, made = self._clock(), []
 
@@ -73,19 +77,26 @@ class MachineStore:
             names = {m.name for m in machines.values() if m.account == account}
             free = _free_name(name, names | set(taken))
             new_id = secrets.token_hex(8)
-            machines[new_id] = Machine(new_id, free, key, account, address, now, now)
+            ids = list(computers)
+            machines[new_id] = Machine(
+                new_id, free, key, account, address, now, now, ids
+            )
             made.append(machines[new_id])
 
         self._change(put)
         return made[0]
 
-    def came(self, machine_id: str, name: str, address: str) -> None:
-        """Note that a machine connected just now, under which name and where."""
+    def came(self, machine_id: str, name: str, address: str, computer: str) -> None:
+        """Note that a machine connected just now: its name, where, and its id."""
 
         def note(machines: dict[str, Machine]) -> None:
             if (known := machines.get(machine_id)) is not None:
                 machines[machine_id] = replace(
-                    known, name=name, address=address, used_at=self._clock()
+                    known,
+                    name=name,
+                    address=address,
+                    computers=sorted({*known.computers, computer} - {""}),
+                    used_at=self._clock(),
                 )
 
         self._change(note)

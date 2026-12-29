@@ -14,13 +14,15 @@ _SYSTEM_ID = Path("/etc/machine-id")
 logger = get_logger(__name__)
 
 
-def machine_id() -> str:
+def machine_id(home: Path | None = None) -> str:
     """The id of this machine, the same at every start; empty when it cannot be kept.
+
+    ``home`` is the folder of a worker, by default that of this process.
 
     Requires blocking.
     """
     try:
-        made = _kept_id(config_dir() / ID_FILE)
+        made = _kept_id((home or config_dir()) / ID_FILE)
     except OSError as exc:
         logger.warning("the id of this machine cannot be kept", error=str(exc))
         return ""

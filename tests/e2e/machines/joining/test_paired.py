@@ -19,7 +19,7 @@ from kohakuterrarium.terminal.launch.ktui_remote import attach_cli
 from tests.e2e._kt import Server, free_port
 from tests.e2e._terminal import Screen, at_the_terminal
 from tests.e2e.machines.test_comes_back import ASKED, STEPS
-from tests.e2e.machines.joining.test_join import WHOLE, _begin, _machine, _names
+from tests.e2e.machines.joining.test_join import WHOLE, _begin, _machine, _names, _turn
 from tests.helpers.waiting import wait_until, wait_until_sync
 
 pytestmark = pytest.mark.timeout(400)
@@ -57,7 +57,7 @@ def _joins(server: Server, kt, name: str):
     if side["code"] is None:
         side = server.post(f"{REMOTE}/machines/code", {})["machines"]
     _, *command = side["code"]["command"].split()
-    worker = kt.start(*command, "--name", name, "--foreground")
+    worker = kt.start(*command, "--name", name)
     asks = wait_until_sync(lambda: server.get(REMOTE)["request"], what="the question")
     assert (asks["machine"], asks["device"]) == (True, name)
     wait_until_sync(
@@ -73,10 +73,12 @@ def _is_there(server: Server, name: str) -> None:
     wait_until_sync(lambda: name in _names(server, "clients"), what=name, timeout=90)
 
 
-def _remove(server: Server, name: str) -> None:
+def _remove(server: Server, name: str) -> bool:
+    """Take a computer away; whether it can still come in with the pass code."""
     (mine,) = [m for m in _side(server)["machines"] if m["name"] == name]
-    gone = server.http.delete(f"{REMOTE}/machines/{mine['id']}")
-    assert name not in [m["name"] for m in gone.json()["machines"]["machines"]]
+    gone = server.http.delete(f"{REMOTE}/machines/{mine['id']}").json()
+    assert name not in [m["name"] for m in gone["machines"]["machines"]]
+    return bool(gone["knows_code"])
 
 
 def test_computers_of_another_network_are_paired_and_taken_away(tmp_path):
@@ -85,7 +87,7 @@ def test_computers_of_another_network_are_paired_and_taken_away(tmp_path):
     page = free_port()
     with host.serve(port=page) as server:
         first = _open(server)["address"]
-        wrong = desk.run("join", first, "AAAA-AAAA", "--foreground")
+        wrong = desk.run("join", first, "AAAA-AAAA")
         assert (wrong.returncode, desk.run("join").returncode) == (1, 0)
         with _joins(server, desk, "desk") as at_desk:
             with _joins(server, lamp, "lamp"):
@@ -112,8 +114,8 @@ def test_computers_of_another_network_are_paired_and_taken_away(tmp_path):
                 wait_until_sync(lambda: chat.shown() == WHOLE, what="its answer")
 
                 # The lamp was lost while it was off; who found it starts it.
-                _remove(server, "lamp")
-                with lamp.start("join", second, "--foreground") as found:
+                assert not _remove(server, "lamp")
+                with lamp.start("join", second) as found:
                     told = lambda: "removed at" in lamp.run("join").stdout
                     wait_until_sync(told, what="the end of the lamp", timeout=60)
                     assert _names(server, "clients") == ["desk"]
@@ -171,7 +173,7 @@ def test_a_person_at_the_terminal_lets_a_computer_in_and_out(tmp_path, monkeypat
         line = side()["code"]["command"]
         await screen.shows(line)
         _, *command = line.split()
-        workers.append(desk.start(*command, "--name", "desk", "--foreground"))
+        workers.append(desk.start(*command, "--name", "desk"))
         await screen.shows("desk asks to join and must show", "Same number, allow")
         assert server.get(REMOTE)["request"]["number"] in screen
         press("y")
@@ -181,6 +183,10 @@ def test_a_person_at_the_terminal_lets_a_computer_in_and_out(tmp_path, monkeypat
         press("down")
         press("enter")
         await wait_until(lambda: not side()["machines"], what="desk to be gone")
+        await screen.shows("n make a new pass code")
+        press("n")
+        code = lambda: server.get("/api/lab/joining/token")["token"]
+        await wait_until(lambda: code() != known, what="another pass code")
         press("esc")
         await wait_until(
             lambda: "Machines" not in "\n".join(screen.app.screen()), what="the input"
@@ -188,6 +194,11 @@ def test_a_person_at_the_terminal_lets_a_computer_in_and_out(tmp_path, monkeypat
         screen.enter("/exit")
 
     with host.serve() as server:
+        # The desk was a machine of the home network once.
+        at = _turn(server, on=True, place="here", port=free_port())["address"]
+        known = server.get("/api/lab/joining/token")["token"]
+        with desk.start("client", "--host", at, "--token", known, "--name", "desk"):
+            _is_there(server, "desk")
         for name in ("KT_CONFIG_DIR", "KT_SESSION_DIR"):
             monkeypatch.setenv(name, host.env[name])
         monkeypatch.setenv("KT_SERVER_URL", server.url)

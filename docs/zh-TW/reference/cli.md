@@ -982,21 +982,23 @@ host、token 與名稱也能來自 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_
 讓這台電腦替別的網路裡的 KT 工作。位址與配對碼由那個 KT 顯示：設定 → **電腦**，或 `kt serve tunnel --machines`。
 
 ```
-kt join <address> <code> [--name NAME] [--foreground]
+kt join <address> <code> [--name NAME] [--at-login]
 kt join <new address>
 kt join [--leave]
 ```
 
-有配對碼時，它會顯示一個數字，等那邊允許，之後在背景執行，每次登入電腦都會自動開始。只給位址時，把同一個 KT 的新位址告訴 worker，不需要重新配對。什麼都不給時，列出這台電腦替哪些 KT 工作，以及連線的狀態。
+有配對碼時，它會顯示一個數字，等那邊允許，之後和 `kt client` 一樣在這個終端機裡工作。只給位址時，把同一個 KT 的新位址告訴 worker，沒有在執行就啟動它，不需要重新配對。什麼都不給時，列出這台電腦替哪些 KT 工作、連線的狀態，以及從什麼時候起連不上。
 
 | 參數 | 說明 |
 |---|---|
 | `<address>` | 照另一個 KT 顯示的填，例如 `brave-river.trycloudflare.com`。 |
 | `<code>` | 只能用一次，5 分鐘內有效。在終端機裡沒有給時會詢問。 |
 | `--name` | 這台電腦在那個 KT 上的名稱，預設是電腦的名稱。搭配 `--leave` 或新的位址時，指定是哪一個 worker。 |
-| `--foreground` | 留在這個終端機執行，不放到背景；給 container 或服務用。 |
+| `--at-login` | 在背景執行，每次登入這台電腦時自己連回來。之後也可以用 `kt service install --client --name NAME` 設定。 |
 | `--leave` | 不再替那個 KT 工作。存放對話的資料夾會留著。 |
 | `--home-dir` | worker 的設定目錄，預設是 `~/.kohakuterrarium`；第二個 worker 用 `~/.kohakuterrarium-workers` 底下的資料夾。 |
+
+不帶 `--host`、`--token` 直接執行 `kt lab-client`，就會把配對過的 worker 再啟動，container 或服務裡也一樣。
 
 ### `kt service`
 

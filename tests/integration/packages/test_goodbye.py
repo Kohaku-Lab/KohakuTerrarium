@@ -22,7 +22,9 @@ from kohakuterrarium.computer.desks import note_used
 from kohakuterrarium.hosting.at_login.server import ServerStart
 from kohakuterrarium.hosting.at_login.worker import LoginStart, installed
 from kohakuterrarium.hosting.installs.shims import apply_plan, build_plan, shim_path
+from kohakuterrarium.laboratory.pairing.joined import Joined
 from kohakuterrarium.launcher import listing
+from kohakuterrarium.machines.joined.places import keep
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.platform import user_path
 from tests.helpers.system.login_starts import SYSTEMS, use_system
@@ -95,6 +97,14 @@ def test_somebody_removes_kt_and_comes_back(
     _lay(home, MINE | DOWNLOADED)
     kt = _put_commands(sys.executable)
     ServerStart(home).on([], os.environ)
+    # The page paired this computer with another KT, for which it works in the background.
+    paired = keep(
+        Joined("id", "https://a.example", "studio", "key", "key"), "desk"
+    ).start
+    paired.make_ready(os.environ)
+    monkeypatch.setattr(LoginStart, "running", lambda one: int(one.home == paired.home))
+    stopped: list[Path] = []
+    monkeypatch.setattr(LoginStart, "stop", lambda one: stopped.append(one.home))
     (tmp_path / "units/kohakuterrarium-host.service").write_text(
         f"[Service]\nExecStart={kt} serve start\n", encoding="utf-8"
     )
@@ -114,7 +124,8 @@ def test_somebody_removes_kt_and_comes_back(
     assert _kt("self-uninstall") == 1
     goes, stays = said().split("This stays")
     assert "Chromium" in goes and "2 MB" in goes and "cloudflared" in goes
-    assert "at login" in goes and str(kt.parent) in goes
+    assert "at login" in goes and str(kt.parent) in goes and "worker desk" in goes
+    assert paired.home not in stopped
     assert str(home) in stays and "--purge" in stays
     assert _there(home, MINE | DOWNLOADED) == set(MINE | DOWNLOADED) and kt.exists()
     assert len(installed(ServerStart)) == 1
@@ -127,6 +138,7 @@ def test_somebody_removes_kt_and_comes_back(
     assert "systemctl disable --now 'kohakuterrarium-host.service'" in text
     assert _there(home, MINE | DOWNLOADED) == set(MINE)
     assert not kt.exists() and installed(ServerStart) == []
+    assert paired.home in stopped and not paired.order_file.exists()
     assert not user_path.is_on_user_path(kt.parent)
 
     # They come back, and KT fetches what it needs again. A creature now has a desk.

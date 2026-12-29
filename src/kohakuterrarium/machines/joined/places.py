@@ -10,6 +10,7 @@ from typing import Any
 
 from kohakuterrarium.hosting.at_login.parted import Parted
 from kohakuterrarium.hosting.at_login.worker import LoginStart, installed
+from kohakuterrarium.laboratory.machine_id import machine_id
 from kohakuterrarium.laboratory.pairing.address import shown
 from kohakuterrarium.laboratory.pairing.joined import Joined, JoinedFile
 from kohakuterrarium.utils.config_dir import config_path
@@ -42,25 +43,39 @@ class Place:
             "host": joined.host,
             "address": shown(joined.address),
             **self.file.state(),
-            "at_login": self.start.state()["on"],
+            "login": self.start.state(),
         }
 
-    def run(self) -> bool:
-        """Start it in the background, now and whenever the user logs in; False where the
-        system starts nothing at a login, so that it runs until the computer ends.
-
-        One that goes on keeps its creatures at work.
-        """
+    def run(self) -> None:
+        """Start it in the background now; one that goes on keeps its creatures at work."""
         if self.goes_on:
-            return self.start.entries is not None
+            return
         self.start.stop()
-        self.start.on({}, os.environ)
+        if self.start.state()["on"]:
+            self.start.on({}, os.environ)
+        else:
+            self.start.make_ready(os.environ)
         self.start.start()
-        return self.start.entries is not None
 
-    def join_again(self) -> bool:
-        """Have it come back after its host disconnected it; False when it did not."""
-        return Parted(self.home).ask_back()
+    def switch_login(self, on: bool) -> None:
+        """Whether it joins again whenever the user logs in; one that runs goes on."""
+        if self.start.entries is None:
+            return
+        if on:
+            self.start.on({}, os.environ)
+            return
+        kept = bool(self.start.order())
+        self.start.off()
+        if kept:
+            # What keeps the running one at work reads its order there.
+            self.start.make_ready(os.environ)
+
+    def join_again(self) -> None:
+        """Have it come back after its host disconnected it, or after it ended."""
+        if self.file.state()["runs"]:
+            Parted(self.home).ask_back()
+        else:
+            self.run()
 
     def leave(self) -> bool:
         """End it for good; what its creatures wrote stays in the folder. False for one
@@ -72,14 +87,23 @@ class Place:
         return ended or not runs
 
 
-def places() -> list[Place]:
-    """Every paired worker of this user."""
+def _homes() -> list[Path]:
+    """The folders of the workers of this user, whether paired or with a pass code."""
     own = config_path()
     beside = _beside(own)
     others = sorted(beside.iterdir()) if beside.is_dir() else []
     homes = [own, *others, *(one.home for one in installed())]
-    folders = dict.fromkeys(Path(os.path.realpath(home)) for home in homes)
-    return [Place(home) for home in folders if JoinedFile(home).read() is not None]
+    return list(dict.fromkeys(Path(os.path.realpath(home)) for home in homes))
+
+
+def places() -> list[Place]:
+    """Every paired worker of this user."""
+    return [Place(home) for home in _homes() if JoinedFile(home).read() is not None]
+
+
+def known_as() -> list[str]:
+    """The ids under which hosts know the workers of this computer."""
+    return [known for home in _homes() if (known := machine_id(home))]
 
 
 def place_of(pairing: str) -> Place | None:
@@ -132,4 +156,4 @@ def _beside(own: Path) -> Path:
     return own.with_name(f"{own.name}-workers")
 
 
-__all__ = ["Place", "keep", "pairings", "place_of", "places"]
+__all__ = ["Place", "keep", "known_as", "pairings", "place_of", "places"]

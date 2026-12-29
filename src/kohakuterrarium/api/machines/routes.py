@@ -117,6 +117,10 @@ class AddressRequest(BaseModel):
     address: str = Field(max_length=300)
 
 
+class AtLoginRequest(BaseModel):
+    on: bool
+
+
 @contextmanager
 def _telling() -> Iterator[None]:
     """Answers a ``JoinError``, the one of KT's errors that joining raises."""
@@ -166,9 +170,20 @@ async def move(
 async def join_again(
     pairing: str, joined: Any = Depends(joined_hosts)
 ) -> dict[str, Any]:
-    """Come back after the user of the host disconnected this computer."""
+    """Come back after the user of the host disconnected this computer, or after the
+    worker ended here."""
     with _telling():
         await joined.join_again(pairing)
+    return await joined.overview()
+
+
+@joined_router.put("/{pairing}/at-login")
+async def switch_login(
+    pairing: str, body: AtLoginRequest, joined: Any = Depends(joined_hosts)
+) -> dict[str, Any]:
+    """Whether this computer joins again whenever its user logs in."""
+    with _telling():
+        await joined.switch_login(pairing, body.on)
     return await joined.overview()
 
 

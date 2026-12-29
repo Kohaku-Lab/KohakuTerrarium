@@ -45,11 +45,18 @@ class Asked:
     key: str = field(repr=False)
 
 
-async def ask(typed: str, code: str, name: str, before: Collection[str] = ()) -> Asked:
+async def ask(
+    typed: str,
+    code: str,
+    name: str,
+    before: Collection[str] = (),
+    computers: Collection[str] = (),
+) -> Asked:
     """Bring the code to the host at an address.
 
     ``before`` are the pairings that this computer has already, which a new one with the
-    same host replaces. Raises :class:`JoinError`.
+    same host replaces, and ``computers`` the ids of its workers. Raises
+    :class:`JoinError`.
     """
     address, key = address_in(typed), new_key()
     body = {
@@ -57,6 +64,7 @@ async def ask(typed: str, code: str, name: str, before: Collection[str] = ()) ->
         "name": name,
         "key": public_of(key),
         "before": list(before)[:20],
+        "computers": list(computers)[:20],
     }
     try:
         async with async_client(timeout=ANSWER_SECONDS) as client:

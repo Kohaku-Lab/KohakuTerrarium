@@ -143,9 +143,9 @@ def add_join_subparser(subparsers) -> None:
         "--name", default="", help="name of this computer there (default: its own)"
     )
     parser.add_argument(
-        "--foreground",
+        "--at-login",
         action="store_true",
-        help="stay in this terminal instead of running in the background",
+        help="run in the background, and join again whenever you log in to this computer",
     )
     parser.add_argument(
         "--leave", action="store_true", help="work for that KT no more (--name: which)"

@@ -34,6 +34,10 @@ MEANS = (
     "{name} asks to join and must show {number}. Your creatures can then run there, with "
     "their conversations and the model logins they need."
 )
+KNOWS_CODE = (
+    "{name} also joined with the pass code of your home network once, and can still come "
+    "in with it there. A new pass code ends that; machines that are connected stay."
+)
 REMOVE = (
     "Remove {machine} for good",
     "its connection ends, and it cannot come back without a new code",
@@ -125,6 +129,17 @@ async def add_from_afar(shell: "KtuiShell") -> None:
     await _answer(shell)
 
 
+async def offer_new_code(shell: "KtuiShell", machine: dict[str, Any]) -> None:
+    """For a computer that was removed and still knows the pass code."""
+    text = say(KNOWS_CODE, name=machine["name"])
+    keys = {"n": "make a new pass code"}
+    if await read(shell, say(TITLE), text, keys) != "n":
+        return
+    whose = f"?account={machine['account']}" if machine["account"] is not None else ""
+    await shell.kt.post(f"/api/lab/pairing-tokens/rotate{whose}")
+    shell.app.notify(say("New pass code made"), "success")
+
+
 async def _on_the_page(shell: "KtuiShell", text: str) -> None:
     if await read(shell, say(TITLE), text, {"b": "more on the page"}) == "b":
         await shell.kt.open_page("settings/sites/machines-afar")
@@ -190,4 +205,4 @@ def _has_no_code(side: dict[str, Any]) -> bool:
     return side["code"] is None
 
 
-__all__ = ["add_from_afar", "lines_of", "side_of", "ways_of"]
+__all__ = ["add_from_afar", "lines_of", "offer_new_code", "side_of", "ways_of"]

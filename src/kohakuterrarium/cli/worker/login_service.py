@@ -8,9 +8,11 @@ from pathlib import Path
 
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.words.layout import facts
+from kohakuterrarium.cli.worker.standing import stands, to_do
 from kohakuterrarium.hosting.at_login.parted import Parted
 from kohakuterrarium.hosting.at_login.worker import SETTINGS, LoginStart, installed
 from kohakuterrarium.laboratory.pairing.joined import JoinedFile
+from kohakuterrarium.machines.joined.places import Place, places
 from kohakuterrarium.utils.config_dir import config_path, own_home
 from kohakuterrarium.utils.logging import get_logger
 
@@ -94,6 +96,8 @@ def _home(args: argparse.Namespace) -> Path:
     if known := _named(args.name):
         return known[0].home
     own = config_path()
+    if joined := [one for one in places() if one.name == args.name]:
+        return joined[0].home
     if any(one.home == LoginStart(own).home for one in installed()):
         return own.with_name(f"{own.name}-workers") / args.name
     return own
@@ -118,15 +122,20 @@ def _install(args: argparse.Namespace) -> int:
         would = "The worker in {folder} would start whenever you log in. Nothing was changed."
         print(say(would, folder=start.home))
         return 0
+    return install_worker(start, settings, args.name)
+
+
+def install_worker(start: LoginStart, settings: dict[str, str], name: str) -> int:
+    """Run a worker in the background, now and at every login, and say how to undo it."""
     start.stop()
     start.on(settings, os.environ)
     start.start()
     runs = "Worker '{name}' runs now, and again whenever you log in."
-    print(say(runs, name=args.name))
+    print(say(runs, name=name))
     rows = (
         ("settings", start.home / SETTINGS),
         ("log", start.log),
-        ("to undo", f"kt service uninstall --client --name {args.name}"),
+        ("to undo", f"kt service uninstall --client --name {name}"),
     )
     print("\n".join(facts((say(name), value) for name, value in rows)))
     if command := start.entries.to_outlive_logout():
@@ -168,6 +177,9 @@ def _status(name: str | None) -> int:
     for start in found:
         print(f"{start.worker}: {_describe(start)}")
         print(f"  {say('folder')}: {start.home}")
+        if row := Place(start.home).row():
+            print(f"  {row['host']} ({row['address']}): {stands(row)}")
+            print("".join(f"{line}\n" for line in to_do(row)), end="")
     parted = [one.read() for one in _parted(())]
     parted = [one for one in parted if name in (None, one["name"])]
     for one in parted:
@@ -232,10 +244,9 @@ def login_note(name: str, home_given: bool = False) -> str:
     below = f' --home-dir "{start.home.parent}"' if start.home.name == name else ""
     if home_given and own_home() and not below:
         return offer
-    command = (
-        f"kt service install --client --name {name} "
-        f"--host-url <address> --host-token <token>{below}"
-    )
+    paired = JoinedFile(start.home).read() is not None
+    host = "" if paired else " --host-url <address> --host-token <token>"
+    command = f"kt service install --client --name {name}{host}{below}"
     return f"{offer}\n{say('Or here with: {command}', command=command)}"
 
 

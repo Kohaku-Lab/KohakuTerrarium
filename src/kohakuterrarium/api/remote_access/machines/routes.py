@@ -60,11 +60,16 @@ async def new_code(
 async def remove_machine(
     machine_id: str, remote: RemoteAccess = Depends(remote_access)
 ) -> dict[str, Any]:
-    """Take a machine away: its connection ends now, and its key is good for nothing."""
-    if not await remote.machines.remove(machine_id):
+    """Take a machine away: its connection ends now, and its key is good for nothing.
+
+    ``knows_code`` names it when its computer once joined with the pass code that is good
+    now: it can come in with that until a new one is made for ``account``.
+    """
+    removed = await remote.machines.remove(machine_id)
+    if removed is None:
         message = "this machine is not in the list"
         raise HTTPException(404, {"error": "device_unknown", "message": message})
-    return remote.status()
+    return {**remote.status(), **removed}
 
 
 __all__ = ["router"]

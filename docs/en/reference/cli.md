@@ -1220,25 +1220,26 @@ Let this computer work for a KT in [another network](../guides/laboratory.md#let
 shows the address and the code: Settings → **Machines**, or `kt serve tunnel --machines`.
 
 ```
-kt join <address> <code> [--name NAME] [--foreground]
+kt join <address> <code> [--name NAME] [--at-login]
 kt join <new address>
 kt join [--leave]
 ```
 
-With a code it shows a number, waits until that is allowed there, and then runs in the background, now and
-whenever you log in. With an address alone it tells the worker the new address of the same KT; the key stays.
-Without anything it lists the KTs this computer works for and how each connection stands.
+With a code it shows a number, waits until that is allowed there, and then works in this terminal, as
+`kt client` does. With an address alone it tells the worker the new address of the same KT, and starts it if it does
+not run; the key stays. Without anything it lists the KTs this computer works for, how each connection stands, and since
+when one is not reached.
 
 | Argument | Description |
 |---|---|
 | `<address>` | As the other KT shows it, for example `brave-river.trycloudflare.com`. |
 | `<code>` | Works once and for 5 minutes. In a terminal it is asked for when it is missing. |
 | `--name` | What the other KT calls this computer; by default its name. With `--leave` or a new address: which worker is meant. |
-| `--foreground` | Stay in this terminal instead of running in the background, for a container or a service. |
+| `--at-login` | Run in the background, and join again whenever you log in to this computer. `kt service install --client --name NAME` does the same later. |
 | `--leave` | Work for that KT no more. The folder with the sessions stays. |
 | `--home-dir` | Config folder of the worker; by default `~/.kohakuterrarium`, and a folder below `~/.kohakuterrarium-workers` for a second one. |
 
-A container or a service starts a paired worker with `kt lab-client` alone, without `--host` and `--token`.
+`kt lab-client` alone, without `--host` and `--token`, starts a paired worker again, also in a container or a service.
 
 ### `kt service`
 

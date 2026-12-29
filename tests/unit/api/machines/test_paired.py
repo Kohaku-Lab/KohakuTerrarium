@@ -20,6 +20,7 @@ from kohakuterrarium.laboratory._internal.client import (
 from kohakuterrarium.laboratory._internal.handshake import read_hello, refuse
 from kohakuterrarium.laboratory._internal.proof import is_at
 from kohakuterrarium.laboratory._internal.protocol import (
+    HelloPayload,
     WelcomePayload,
     build_welcome,
 )
@@ -104,9 +105,9 @@ async def starts():
     """Starts the worker of a pairing; what became of it is in ``told``."""
     workers = []
 
-    def start(file: JoinedFile, name: str = "desk") -> SimpleNamespace:
-        told = []
-        config = ClientConfig(name, "", "", reconnect_initial_delay_seconds=0.01)
+    def start(file: JoinedFile, name: str = "desk", computer="") -> SimpleNamespace:
+        told, soon = [], {"reconnect_initial_delay_seconds": 0.01}
+        config = ClientConfig(name, "", "", machine=computer, **soon)
         worker = ClientConnector(
             config,
             InProcTransport(),
@@ -135,6 +136,51 @@ async def test_a_machine_gets_in_until_it_is_removed_also_by_another_server(
     other_server.remove(other_server.all()[0].id)
     await wait_until(lambda: desk.told[-1] is LinkChange.REMOVED, what="its end")
     assert host.connected() == ["lamp"] and lamp.told == [LinkChange.CONNECTED]
+
+
+async def test_a_lost_machine_that_knows_the_pass_code_is_told(host, starts, tmp_path):
+    """Also under another name, after a restart, and until there is a new code."""
+    laboratory = shared_node().laboratory
+    with_code = InProcTransport()
+    server = await with_code.serve("home")
+    ends = asyncio.create_task(with_code.connect("home"))
+    conn = await anext(aiter(server.connections()))
+    hello = HelloPayload("1.1", "3.0", "laptop", "code", machine="the-laptop")
+    await laboratory.accept(conn, hello)
+    await (await ends).close()
+
+    async def pairs(name: str, computer: str) -> str:
+        """Its id, once it was in."""
+        starts(await host.pair(name), name, computer)
+        await wait_until(lambda: name in host.connected(), what=name)
+        (known,) = [one for one in host.paired.store.all() if one.name == name]
+        await wait_until(
+            lambda: host.paired.store.get(known.id).computers == [computer],
+            what="its id",
+        )
+        return known.id
+
+    lost = await pairs("desk", "the-laptop")
+    again = await pairs("again", "the-laptop")
+    other = await pairs("lamp", "another")
+    known = await host.paired.remove(lost)
+    assert await host.paired.knows_code(known)
+    assert not await host.paired.knows_code(await host.paired.remove(other))
+    laboratory.knows_code.keep_only(())
+    assert not await host.paired.knows_code(await host.paired.remove(again))
+
+
+async def test_since_when_a_host_is_not_reached_outlives_a_restart(tmp_path):
+    file = JoinedFile(tmp_path)
+    file.tell("connected")
+    file.tell("lost")
+    since = file.state()["at"]
+    for why in ("no answer", "no such name"):
+        JoinedFile(tmp_path).tell("not_yet", why)
+    assert file.state()["at"] == since
+    file.tell("connected")
+    file.tell("lost")
+    assert file.state()["at"] > since
 
 
 async def test_the_id_of_a_pairing_without_its_key_opens_nothing(host, starts):

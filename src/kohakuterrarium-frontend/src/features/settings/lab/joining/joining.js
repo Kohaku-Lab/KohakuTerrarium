@@ -115,6 +115,14 @@ export const useJoiningStore = defineStore("joining", () => {
   const renew = () =>
     act(async () => (token.value = (await labAPI.rotatePairingToken(account.value)).token))
 
+  /** The same for the machines of `id`, whichever account the command here is for. */
+  const renewFor = (id) =>
+    act(async () => {
+      await labAPI.rotatePairingToken(id)
+      token.value = ""
+      if (isOn.value) await readToken()
+    })
+
   /** The line for the terminal of the other machine; `name` is that computer's own if empty. */
   function command({ name = "", atLogin = false } = {}) {
     if (!address.value || !token.value) return ""
@@ -140,6 +148,7 @@ export const useJoiningStore = defineStore("joining", () => {
     change,
     belongTo,
     renew,
+    renewFor,
     prepare,
     command,
     start: () => poller.start(),
