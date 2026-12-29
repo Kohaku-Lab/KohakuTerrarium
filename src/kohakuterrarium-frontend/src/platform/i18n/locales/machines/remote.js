@@ -19,7 +19,7 @@ export default {
     "remote.silent": "KT 沒有回應，這一頁會再試。",
     "remote.silentStart": "如果 KT 已經關掉，請到執行它的那台電腦打開 KT app，或執行 {command}。",
     "remote.startedAgain": "KT 重新啟動過，已經不認得這一頁。",
-    "remote.startedAgainRun": "在這台電腦執行 {command}，這一頁就會接著用。",
+    "remote.startedAgainRun": "在這台電腦上執行 {command}，這一頁就能繼續用了。",
     "remote.startedAgainByHand": "沒有成功。請關掉這個視窗，再打開 KT。",
     "remote.addressClosed":
       "這個網址已關閉。要繼續使用，請在電腦上重新開啟「手機與遠端」；如果網址變了，請掃描新的 QR code。",
@@ -33,7 +33,7 @@ export default {
     "remote.silent": "KT 没有响应，这一页会自动重试。",
     "remote.silentStart": "如果 KT 已经关掉，请在它所在的电脑上打开 KT 应用，或运行 {command}。",
     "remote.startedAgain": "KT 重新启动过，已经不认识这一页。",
-    "remote.startedAgainRun": "在这台电脑上运行 {command}，这一页就能接着用。",
+    "remote.startedAgainRun": "在这台电脑上运行 {command}，这一页就能继续用了。",
     "remote.startedAgainByHand": "没有成功。请关掉这个窗口，再打开 KT。",
     "remote.addressClosed":
       "这个网址已关闭。要继续使用，请在电脑上重新打开“手机与远程”；如果网址变了，请扫描新的二维码。",
