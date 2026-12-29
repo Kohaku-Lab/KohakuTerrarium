@@ -647,7 +647,11 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "type": "string",
                 "description": "A channel you may send on, as listed in your prompt.",
             },
-            "message": {"type": "string"},
+            "message": {
+                "type": "string",
+                "description": "@name or @all has them read it at once, the others when "
+                "the talk pauses.",
+            },
             "metadata": {
                 "type": "object",
                 "description": "Extra data sent along.",

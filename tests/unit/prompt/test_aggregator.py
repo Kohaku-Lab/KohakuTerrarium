@@ -72,28 +72,28 @@ SECTIONS = {
     [
         ((), {}, [UNTRUSTED]),
         ((), {"tool_format": "bracket"}, [UNTRUSTED, SYNTAX, OUTPUT]),
-        (("read",), {}, [UNTRUSTED, EXECUTION]),
+        (("read",), {}, [EXECUTION, UNTRUSTED]),
         (
             ("read",),
             {"tool_format": "bracket"},
-            [INVENTORY, UNTRUSTED, SYNTAX, OUTPUT, EXECUTION],
+            [EXECUTION, UNTRUSTED, INVENTORY, SYNTAX, OUTPUT],
         ),
         (
             (_tool("read", says="hint"),),
             {"tool_format": "xml"},
-            [INVENTORY, GUIDANCE, UNTRUSTED, SYNTAX, OUTPUT, EXECUTION],
+            [EXECUTION, UNTRUSTED, INVENTORY, GUIDANCE, SYNTAX, OUTPUT],
         ),
         (
             ("read",),
             {"tool_doc_mode": "full"},
-            [DOCS, UNTRUSTED, EXECUTION],
+            [EXECUTION, UNTRUSTED, DOCS],
         ),
-        (("read", _tool("grep", doc_mode="full")), {}, [DOCS, UNTRUSTED, EXECUTION]),
+        (("read", _tool("grep", doc_mode="full")), {}, [EXECUTION, UNTRUSTED, DOCS]),
         (("read",), {"tool_format": "bracket", "include_hints": False}, [INVENTORY]),
         (
             (_tool("read", says="hint"),),
             {"include_tools": False},
-            [UNTRUSTED, EXECUTION],
+            [EXECUTION, UNTRUSTED],
         ),
         (
             ("read",),

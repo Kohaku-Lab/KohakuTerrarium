@@ -334,6 +334,22 @@ def prompt_sections(
         if how:
             parts.append(Section("presentation", how))
 
+    # What holds for every call stands before the tools that rely on it.
+    if include_hints:
+        execution = _build_execution_model(
+            registry,
+            tool_format,
+            overrides=framework_hint_overrides,
+            visibility=visibility,
+            background_jobs=background_jobs,
+        )
+        if execution:
+            parts.append(Section("execution", execution))
+
+        untrusted = _build_untrusted_content(framework_hint_overrides)
+        if untrusted:
+            parts.append(Section("untrusted", untrusted))
+
     is_native = tool_format == "native"
 
     if registry and include_tools and "{{ tools }}" not in base_prompt:
@@ -370,10 +386,6 @@ def prompt_sections(
             parts.append(Section("skills", skill_index))
 
     if include_hints:
-        untrusted = _build_untrusted_content(framework_hint_overrides)
-        if untrusted:
-            parts.append(Section("untrusted", untrusted))
-
         if not is_native:
             syntax = _build_call_syntax(
                 registry,
@@ -389,16 +401,6 @@ def prompt_sections(
             )
             if output_hints:
                 parts.append(Section("output", output_hints))
-
-        execution = _build_execution_model(
-            registry,
-            tool_format,
-            overrides=framework_hint_overrides,
-            visibility=visibility,
-            background_jobs=background_jobs,
-        )
-        if execution:
-            parts.append(Section("execution", execution))
 
         if working_folder and works_in_folder(
             registry, visible_tool_names(registry, visibility)
