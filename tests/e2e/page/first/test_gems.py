@@ -191,7 +191,7 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
         [
             {"match": "How is the shop", "response": "Two orders came in."},
             {
-                "match": "you are new here",
+                "match": "first wake-up",
                 "response": "",
                 "calls": [["memory", likes], ["ask", train]],
             },
