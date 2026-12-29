@@ -676,6 +676,9 @@ kt config key set <provider> [value] [--name NAME]
 Without `--name` it is the first key, in place of the one before. With `--name` it changes the key of
 that name, or adds one behind the others.
 
+A provider that you sign in to, such as `codex` or `grok-subscription`, takes no key: the command says how to
+sign in, keeps nothing and ends with `1`.
+
 #### `kt config key delete`
 
 Clear the stored key (the provider entry itself stays intact).
@@ -1522,7 +1525,7 @@ The files are, a later one before an earlier one: `/etc/kohakuterrarium/<role>.y
 | `KT_HOST_URL`, `KT_HOST_TOKEN` | `host_url`, `host_token` | `client`: `--host` and `--token`. |
 | `KT_CLIENT_NAME` | `client_name` | `client`: `--name`; `all`: name of the worker in it. |
 | `KT_SESSION_DIR` | `session_dir` | `client`: `--session-dir`. |
-| `KT_HEARTBEAT_INTERVAL` | `heartbeat_interval` | `client`: `--heartbeat-interval`. |
+| `KT_HEARTBEAT_INTERVAL` | `heartbeat_interval` | `client`: `--heartbeat-interval`. A value that is no number above 0 counts as not set, and the log says so. |
 | `KT_LOG_LEVEL` | `log_level` | `client`: `--log-level`. |
 | `KT_CONFIG_DIR` | `home_dir` | `--home-dir`. |
 

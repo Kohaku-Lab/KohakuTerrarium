@@ -138,8 +138,8 @@ Positional：
 行為：
 
 - `.kohakutr` 與舊的 `.kt` 副檔名都接受、會自動去掉。
-- 有好幾個符合時（例如兩個同名的），會全部列出來讓你選。清單和問題都寫到 stderr，所以 stdout 上只有 `--json` 的結果。不在終端機裡執行時不會問，也不會讀標準輸入：指令把符合的列在 stderr，以 `2` 結束。其他要指定對話的指令也一樣。
-- 別人送你的珍珠裡沒有對話，所以不會列在裡面。
+- 有好幾個符合時（例如兩個同名的），會全部列出來讓你選。清單和提問都寫到 stderr，所以 stdout 上只有 `--json` 的結果。不在終端機裡執行時不會問，也不會讀標準輸入：指令只把符合的列到 stderr，然後以 `2` 結束。其他要指定對話的指令也一樣。
+- 別人送你的珍珠沒有對話，所以不會出現在這份清單裡。
 - worker 上的對話也在清單裡，並寫出它的電腦（`在 bay 上`）。它由這台電腦上執行中的 KT（`kt serve` 或應用程式）在那個 worker 上恢復，並像 `kt attach` 一樣顯示在 ktui 裡：離開 ktui 後它會繼續執行。`cli` 與 `plain` 以行內版面開 ktui，`tui` 開全螢幕；任務和標準輸入的每一行也在那裡做。`--pwd` 是 worker 上的資料夾。worker 離線或沒有執行 KT 時，會用一句話說明，exit code 為 `1`。
 - 這台電腦上的 KT 開著的對話，`--task` 或標準輸入的每一行會交給那個 KT 做，輸出和 exit code 與 `kt run` 相同。對話會繼續開著；按 Ctrl+C 會停下這件工作。
 
@@ -528,6 +528,8 @@ kt config key set <provider> [value] [--name NAME]
 
 沒寫 `--name` 時是第一把金鑰，會取代原本那把。寫了 `--name`，就更換那個名稱的金鑰；沒有這個名稱時，加在其他金鑰後面。
 
+用登入的供應商（例如 `codex`、`grok-subscription`）不收 key：指令會說怎麼登入，什麼都不存，以 `1` 結束。
+
 #### `kt config key delete`
 
 清除存起來的 key (供應商的條目本身保留)。
@@ -668,7 +670,7 @@ kt login [<provider>] [--device-auth] [--home-dir PATH]
 ```
 
 - 沒有 `base_url` 的 `codex` 後端：在這台電腦的瀏覽器中用 ChatGPT 登入，完成後回到 `127.0.0.1` 的 1455 或 1457 埠。透過 SSH、沒有桌面，或兩個埠都被占用時，會印出一個網址和一個代碼，可在任何裝置上輸入；`--device-auth` 直接使用代碼。token 存在 `~/.kohakuterrarium/codex-auth.json`。設定了 `base_url`（自訂的 OpenAI Responses endpoint）時改為詢問 API key。
-- `kt login grok-subscription` 顯示登入指引，以 `1` 結束。用 `grok login` 登入，確認 `grok models` 顯示 grok.com 後，執行 `kt setup --source grok-cli` 授權 KT 使用這次登入。這個後端無法使用 cursor.com 的登入。若已在 OpenCode 登入 xAI，請執行 `kt setup --source opencode`。
+- `kt login grok-subscription` 顯示登入指引，以 `1` 結束。用 `grok login` 登入，確認 `grok models` 顯示 grok.com 後，執行 `kt setup --source grok-cli`，讓 KT 使用這個登入。這個後端無法使用 cursor.com 的登入。如果 xAI 是在 OpenCode 裡登入的，改執行 `kt setup --source opencode`。
 - API-key backend：遮罩提示輸入，存到 `~/.kohakuterrarium/api_keys.yaml`。
 - 經由自己套件登入的供應商：會說出是哪個套件；KT 不保存它的 key。
 - 不給供應商時列出它們的名稱，並以 `2` 結束。
@@ -1239,7 +1241,7 @@ kt mcp logout <name> [--agent <path>]
 | `KT_HOST_URL`、`KT_HOST_TOKEN` | `host_url`、`host_token` | `client`：`--host` 與 `--token`。 |
 | `KT_CLIENT_NAME` | `client_name` | `client`：`--name`；`all`：裡面那個 worker 的名稱。 |
 | `KT_SESSION_DIR` | `session_dir` | `client`：`--session-dir`。 |
-| `KT_HEARTBEAT_INTERVAL` | `heartbeat_interval` | `client`：`--heartbeat-interval`。 |
+| `KT_HEARTBEAT_INTERVAL` | `heartbeat_interval` | `client`：`--heartbeat-interval`。不是大於 0 的數字就當作沒設定，並寫進紀錄檔。 |
 | `KT_LOG_LEVEL` | `log_level` | `client`：`--log-level`。 |
 | `KT_CONFIG_DIR` | `home_dir` | `--home-dir`。 |
 

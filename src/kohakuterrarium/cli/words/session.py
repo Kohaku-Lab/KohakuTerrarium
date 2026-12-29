@@ -48,8 +48,8 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Nobody is at the terminal to choose a session. Run the command again with the name "
     "of one of these.": (
-        "這裡不是終端機，沒辦法讓你選對話。請再執行一次指令，寫上其中一個的名稱。",
-        "这里不是终端，没办法让你选对话。请再运行一次命令，写上其中一个的名称。",
+        "現在不是在終端機裡操作，沒辦法問你要哪一段對話。請寫上其中一個的名稱，再執行一次指令。",
+        "现在不是在终端里操作，没法问你要哪个对话。请写上其中一个的名称，再运行一次命令。",
         "端末の前に誰もいないため、セッションを選べません。上のどれかの名前を付けて、もう一度コマンドを実行してください。",
         "터미널에 아무도 없어 세션을 고를 수 없습니다. 위에 있는 이름 하나를 넣어 명령을 다시 실행하세요.",
         "Niemand ist am Terminal, um eine Sitzung zu wählen. Gib den Befehl noch einmal mit dem Namen einer dieser Sitzungen ein.",
@@ -369,8 +369,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{name} hat eine eigene Anmeldung. Führe aus: {command}",
     ),
     "Sign in with `grok login`. Check that `grok models` shows grok.com and run `kt setup --source grok-cli`. For an xAI login in OpenCode, run `kt setup --source opencode`.": (
-        "用 `grok login` 登入。確認 `grok models` 顯示 grok.com，再執行 `kt setup --source grok-cli`。若已在 OpenCode 登入 xAI，請執行 `kt setup --source opencode`。",
-        "用 `grok login` 登录。确认 `grok models` 显示 grok.com，再运行 `kt setup --source grok-cli`。如果已在 OpenCode 登录 xAI，请运行 `kt setup --source opencode`。",
+        "用 `grok login` 登入。確認 `grok models` 顯示 grok.com，再執行 `kt setup --source grok-cli`。如果 xAI 是在 OpenCode 裡登入的，改執行 `kt setup --source opencode`。",
+        "用 `grok login` 登录。确认 `grok models` 显示 grok.com，再运行 `kt setup --source grok-cli`。如果 xAI 是在 OpenCode 里登录的，改为运行 `kt setup --source opencode`。",
         "`grok login` でログインし、`grok models` に grok.com と表示されることを確認してから `kt setup --source grok-cli` を実行してください。OpenCode で xAI にログイン済みの場合は `kt setup --source opencode` を実行してください。",
         "`grok login`으로 로그인하세요. `grok models`에 grok.com이 표시되는지 확인한 다음 `kt setup --source grok-cli`를 실행하세요. OpenCode에서 xAI에 로그인했다면 `kt setup --source opencode`를 실행하세요.",
         "Melde dich mit `grok login` an. Prüfe, ob `grok models` grok.com anzeigt, und führe `kt setup --source grok-cli` aus. Wenn du bei xAI in OpenCode angemeldet bist, führe `kt setup --source opencode` aus.",
