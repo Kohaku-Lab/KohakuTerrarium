@@ -3,7 +3,7 @@ import { readdirSync } from "node:fs"
 
 import { describe, expect, it } from "vitest"
 
-import { doingText, stepsText } from "@/features/gems/model/steps"
+import { doingText, firstWords, stepsText } from "@/features/gems/model/steps"
 import { translate } from "@/platform/i18n/i18n"
 
 const t = (key, params) => translate("en", key, params)
@@ -18,6 +18,18 @@ const SHIPPED = readdirSync("../kohakuterrarium/builtin_skills/tools")
   .map((file) => file.replace(".md", ""))
   .concat("wake_later", "drive_create", "group_drive")
   .concat(["look", "start", "send", "change", "set", "point", "work", "book"].map((n) => `kt_${n}`))
+
+it("knows what a turn said before its first call, and nothing of one without calls", () => {
+  const hello = answer(
+    { type: "thinking", content: "Hm." },
+    text("Hello."),
+    call("read"),
+    text("Done."),
+  )
+  expect(firstWords([{ role: "trigger" }, hello, answer(text("Later."))])).toBe("Hello.")
+  expect(firstWords([answer(text("Hello.")), answer(call("read"))])).toBe("Hello.")
+  expect(firstWords([answer(text("Hello."))])).toBe("")
+})
 
 describe("the steps of a turn in words", () => {
   it("name no tool that KT ships", () => {

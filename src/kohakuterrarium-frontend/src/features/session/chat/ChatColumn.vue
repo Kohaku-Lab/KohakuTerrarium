@@ -362,8 +362,10 @@ async function showFrom(id) {
   if (below <= el.clientHeight) viewport.followAfterSend()
   else row.scrollIntoView({ block: "start" })
 }
+/** Whether the reader follows the newest words, with nothing in hand there. */
+const follows = () => viewport.isNearBottom.value && !viewport.viewportEl.value?.contains(document.activeElement)
 const focusComposer = () => focusWhenFree(composer.composerEl.value?.textarea)
-const form = useTranscriptForm({ messages: viewport.messages, working: () => viewport.processing.value, whole: () => !conversation.canLoadEarlier.value, show: showFrom, beside: () => !!ctx.side.value, focus: focusComposer })
+const form = useTranscriptForm({ messages: viewport.messages, working: () => viewport.processing.value, whole: () => !conversation.canLoadEarlier.value, show: showFrom, follows, beside: () => !!ctx.side.value, focus: focusComposer })
 const turnEndedBy = endedTurns(viewport.messages, () => viewport.processing.value)
 
 function draw(drawn, message, { lastMessage }) {

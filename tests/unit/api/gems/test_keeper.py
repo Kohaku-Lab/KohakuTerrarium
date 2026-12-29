@@ -135,6 +135,13 @@ def test_a_gem_over_http_and_after_a_restart(folder, monkeypatch):
         assert client.delete(f"{work}/g1").json() == {"status": "removed"}
         assert client.get(work).json() == []
 
+        lines = f"{GEMS}/book/lines"
+        line = client.post(lines, json={"title": "Mum", "text": "Birthday"}).json()
+        its = f"{lines}/{line['id']}"
+        for due in ("2027-01-03", "01-03", ""):
+            assert client.patch(its, json={"due": due}).json()["due"] == due
+        assert client.patch(its, json={"due": "soon"}).status_code == 400
+
         opened = client.post(f"{GEMS}/ruby/open").json()
         rows = client.get("/api/sessions/active").json()
         assert opened["session_id"] in [row["session_id"] for row in rows]

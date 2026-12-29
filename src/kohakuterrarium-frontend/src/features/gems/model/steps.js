@@ -93,6 +93,18 @@ const SHOWN = new Set(["ask", "stop_task"])
 
 export const isStep = (call) => !SHOWN.has(toolName(call.name))
 
+/** What a turn said before its first call; "" when it called nothing. */
+export function firstWords(messages) {
+  const parts = messages.flatMap((message) => (message.role === "assistant" && message.parts) || [])
+  const first = parts.findIndex((part) => part?.type === "tool")
+  return parts
+    .slice(0, Math.max(0, first))
+    .filter((part) => part?.type === "text")
+    .map((part) => String(part.content ?? part.text ?? "").trim())
+    .filter(Boolean)
+    .join("\n\n")
+}
+
 function said(group, kind, what, t) {
   const words = short(what)
   const key = kind.includes(".") ? `gems.${kind}` : `gems.${group}.${kind}`

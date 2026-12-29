@@ -185,7 +185,10 @@ def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
 def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
     """One press and they write. Its wake and its question stand in the same stream, the other
     creatures of its session do not, and the diary leaves out the talk."""
+    hello = "Hello, I am Ruby."
+    trains = "\n\n".join(f"{hour}:20, one seat at the window" for hour in range(40))
     train = {"title": "Which train?", "options": [{"name": "7:20"}, {"name": "8:50"}]}
+    train["text"] = trains
     roses = {"page": "Mum", "text": "Likes roses"}
     for name in ("ruby", "mina"):
         (tmp_path / name).mkdir()
@@ -201,7 +204,7 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
             {"match": "Pack the orders", "response": "Both are packed."},
             {"match": "Mum likes roses", "response": "", "calls": [["kt_book", roses]]},
             {"match": '"Likes lilies" instead of', "response": "Lilies it is."},
-            {"match": "first wake-up", "response": "", "calls": [["ask", train]]},
+            {"match": "first wake-up", "response": hello, "calls": [["ask", train]]},
             {"response": "I looked at the trains."},
         ],
     )
@@ -233,6 +236,12 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
         page.goto(server.url)
         page.locator("[data-test^=gem-row-]:visible").first.click()
         page.wait_for_function("document.activeElement?.tagName === 'TEXTAREA'")
+        # It opens at the hello, which stays above a card that is longer than the page.
+        part("diary-hello").get_by_text(hello, exact=True).wait_for()
+        page.wait_for_function(
+            "document.querySelector('[data-test=diary-hello]')"
+            ".getBoundingClientRect().top > 0"
+        )
         page.keyboard.type("How is the shop?")
         page.keyboard.press("Enter")
         said = page.get_by_text("Two orders came in.", exact=True)
@@ -272,10 +281,14 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
         part("book-edit").click()
         page.keyboard.press("Control+a")
         page.keyboard.type("Likes lilies")
-        page.keyboard.press("Enter")
-        part("gem-book").get_by_text("Likes lilies").wait_for()
+        part("book-add-day").click()
+        part("book-day").fill("2027-05-09")
+        part("book-yearly").click()
+        part("book-save").click()
+        part("book-due").get_by_text("every year on May 9").wait_for()
         [mum] = server.get("/api/gems/book")["pages"]
-        assert [line["text"] for line in mum["lines"]] == ["Likes lilies"]
+        [line] = mum["lines"]
+        assert (line["text"], line["due"]) == ("Likes lilies", "05-09")
         part("book-before").click()
         assert part("book-before-text").inner_text() == "Likes roses"
         wait_until_sync(settled, what="the turn to end", timeout=30)

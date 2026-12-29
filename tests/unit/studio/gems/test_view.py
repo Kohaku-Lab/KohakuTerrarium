@@ -102,6 +102,25 @@ def test_every_refusal_of_its_model_has_words_for_the_user():
         assert TROUBLE[found["kind"]] in WORDS
 
 
+@pytest.mark.parametrize(
+    ("last", "repeats"),
+    [
+        ("The dentist moved your visit. I told you so.", False),
+        ("The dentist moved your visit, call before Monday.", True),
+        ("I fixed count.py in your project (not committed).", False),
+        ("牙醫 1/12 的約改期了，要在 1/4 前打電話。", True),
+        ("牙醫的約改期了。count.py 我修好了（改動還沒 commit）。", False),
+        ("", True),
+    ],
+)
+def test_last_words_that_say_something_new_are_no_repetition(last, repeats):
+    sent = "The dentist moved your visit. Call them before Monday.\n牙醫把 1/12 的約改期了，1/4 前要打電話改約。"
+    told = {"reasons": [ASKED], "error": "", "said": last}
+    did = [{"do": "wrote", "text": last}, {"do": "told", "text": sent}]
+    assert diary_entry({**told, "did": did})["repeats"] is repeats
+    assert diary_entry({**told, "did": did[:1]})["repeats"] is False
+
+
 def test_what_stopped_a_wake_is_told_as_its_kind():
     entry = diary_entry({"reasons": [ASKED], "error": CUT})
     assert entry["trouble"] == {"kind": "cut", "text": ""}

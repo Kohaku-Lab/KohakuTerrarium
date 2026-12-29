@@ -143,7 +143,8 @@ def _wake(entry: dict[str, Any], unopened: set[str]) -> list[str]:
         lines += ["", say("You stopped it.")]
     elif failed := entry.get("trouble"):
         lines += ["", f"! {literal(trouble(failed))}"]
-    for text in (*told, *([] if told or not entry.get("said") else [entry["said"]])):
+    last = [] if entry.get("repeats") or not entry.get("said") else [entry["said"]]
+    for text in (*told, *last):
         lines += ["", text]
     small = [f"◆ {name}" for name in sessions_of([entry]).values()]
     small += [

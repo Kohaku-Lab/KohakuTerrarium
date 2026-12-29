@@ -2,6 +2,12 @@
   <li class="kt-v2-line group border-b last:border-b-0 py-2" :data-test="`book-line-${line.id}`">
     <form v-if="editing" @submit.prevent="save(began)">
       <textarea ref="field" v-model="draft" rows="3" :class="FIELD" :aria-label="t('gems.book.change')" @keydown.enter.exact.prevent="$event.isComposing || save(began)" @keydown.esc.stop.prevent="stop" />
+      <div v-if="hasDay" class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 kt-text-caption text-warm-700 dark:text-warm-200">
+        <input v-model="day" type="date" class="kt-v2-card kt-v2-b h-8 px-2 !rounded-lg border outline-none focus:!border-iolite dark:[color-scheme:dark] kt-text-body text-warm-800 dark:text-warm-100" :aria-label="t('gems.book.day')" data-test="book-day" @keydown.esc.stop.prevent="stop" />
+        <label class="flex items-center gap-1.5 cursor-pointer"><el-switch v-model="yearly" size="small" data-test="book-yearly" />{{ t("gems.book.everyYear") }}</label>
+        <button type="button" :class="ICON" :title="t('gems.book.noDay')" :aria-label="t('gems.book.noDay')" data-test="book-no-day" @click="hasDay = false"><span class="i-carbon-close" /></button>
+      </div>
+      <button v-else type="button" class="kt-tap-around mt-1 flex items-center gap-1 kt-text-caption text-iolite dark:text-iolite-light hover:underline" data-test="book-add-day" @click="addDay"><span class="i-carbon-calendar shrink-0" />{{ t("gems.book.addDay") }}</button>
       <div v-if="newer" class="mt-1 rounded border border-amber/50 bg-amber/5 px-2 py-1.5 kt-text-caption text-warm-700 dark:text-warm-200" role="alert" data-test="book-newer">
         {{ t("gems.book.newer") }}<span class="block mt-1 text-warm-600 dark:text-warm-300 break-words">{{ newer.text }}</span>
       </div>
@@ -36,7 +42,7 @@
 <script setup>
 import { computed, nextTick, ref } from "vue"
 
-import { dayName, daysAway, dueName } from "@/state/gems/times"
+import { dayName, daysAway, dueDate, dueName } from "@/state/gems/times"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -45,7 +51,7 @@ const props = defineProps({
   line: { type: Object, required: true },
   // The saved name of the session this page shows.
   home: { type: String, default: "" },
-  // `(line, text, was)` saves it and gives what `useBook().act` gives.
+  // `(line, {text, was, due})` saves it and gives what `useBook().act` gives; `due` only when the user changed it.
   write: { type: Function, required: true },
   // Somebody took it out while the user changes it here.
   gone: { type: Boolean, default: false },
@@ -80,10 +86,26 @@ const field = ref(null)
 const editing = ref(false)
 const draft = ref("")
 const newer = ref(null)
+// The day it speaks of, as the field takes it, and whether it comes back every year.
+const hasDay = ref(false)
+const day = ref("")
+const yearly = ref(false)
+const due = computed(() => (hasDay.value ? day.value.slice(yearly.value ? 5 : 0) : ""))
+function addDay() {
+  hasDay.value = true
+  if (day.value) return
+  const now = new Date()
+  day.value = dueDate([now.getMonth() + 1, now.getDate()].map((one) => String(one).padStart(2, "0")).join("-"))
+}
 // What it said when the user began, which another may change meanwhile.
 let began = ""
+let beganDue = ""
 async function edit() {
   began = draft.value = props.line.text
+  beganDue = props.line.due || ""
+  hasDay.value = !!beganDue
+  day.value = dueDate(beganDue)
+  yearly.value = beganDue.length === 5
   newer.value = null
   editing.value = true
   emit("editing", true)
@@ -97,7 +119,7 @@ function stop() {
 async function save(was) {
   const text = draft.value.trim()
   if (!text) return
-  const answer = await props.write(props.line, text, was)
+  const answer = await props.write(props.line, { text, was, ...(due.value === beganDue ? {} : { due: due.value }) })
   if (answer?.newer) newer.value = answer.newer
   else if (answer) stop()
 }
