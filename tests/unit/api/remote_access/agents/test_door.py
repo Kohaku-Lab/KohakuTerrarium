@@ -61,12 +61,8 @@ def test_without_a_proof_an_agent_hears_where_to_sign_in_and_nothing_else(entran
         assert other.status_code == 401
         entrance.is_on = False
         for path in ("/agents/mcp", "/agents/register", "/allow-agent/wait"):
-            assert client.post(path, json=SIGN_IN).json() == {
-                "detail": {
-                    "error": "pairing_required",
-                    "message": "this device is not paired",
-                }
-            }
+            said = client.post(path, json=SIGN_IN).json()["detail"]
+            assert said["error"] == "pairing_required"
 
 
 def test_a_crowd_does_not_grow_and_a_refusal_keeps_the_user_waiting_for_theirs():

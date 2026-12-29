@@ -47,6 +47,14 @@ _DROPPED_HEADERS = frozenset(
 # What this path answers is the same for everybody, so any page may read it: the app of a
 # phone tells by it that a KT is at an address.
 _KNOWN_PATH = "/healthz"
+_NOT_PAIRED = (
+    "This address of a KohakuTerrarium lets in paired devices. Open it in a browser and enter "
+    "the code from its computer: Settings > Phone and remote. An agent such as Claude Code "
+    "comes in with an invitation and kt-link."
+)
+_FOREIGN_PAGE = (
+    "A page of another address has sent this. Open KohakuTerrarium itself: {here}"
+)
 _COMMON_HEADERS = {
     "Cache-Control": "no-store",
     "Referrer-Policy": "no-referrer",
@@ -177,7 +185,7 @@ class EntranceGate:
         else:
             error = {
                 "error": "pairing_required",
-                "message": "this device is not paired",
+                "message": _NOT_PAIRED,
             }
             answer = JSONResponse({"detail": error}, 401)
         answer.headers.update(_COMMON_HEADERS)
@@ -224,7 +232,8 @@ class EntranceGate:
 
     def _refusal_for_device(self, scope: Scope, headers: Headers) -> Response | None:
         if not self._is_own_page(headers):
-            error = {"error": "foreign_page", "message": "sent by another address"}
+            said = _FOREIGN_PAGE.format(here=self.address.origin)
+            error = {"error": "foreign_page", "message": said}
             return JSONResponse({"detail": error}, 403)
         return None
 

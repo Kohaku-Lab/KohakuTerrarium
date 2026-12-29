@@ -86,7 +86,10 @@ def require_admin(
     if cfg.multi_user_enabled and (user is None or user.role != "admin"):
         raise HTTPException(
             status_code=403,
-            detail={"error": "admin_only", "message": "admin role required"},
+            detail={
+                "error": "admin_only",
+                "message": "Only an administrator of this KohakuTerrarium may do this.",
+            },
         )
 
 

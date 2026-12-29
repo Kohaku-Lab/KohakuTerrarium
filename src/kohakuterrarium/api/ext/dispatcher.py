@@ -94,7 +94,7 @@ class ExtensionDispatcher:
         if not isinstance(secret, bytes) or not verify_asset_token(
             secret, token, slot.package
         ):
-            await _error(scope, receive, send, 403, "asset_token_invalid", "")
+            await _error(scope, receive, send, 403, "asset_token_invalid", _RUN_OUT)
             return
         target = resolve_ui_asset(slot, file_path)
         if target is None:
@@ -114,6 +114,9 @@ class ExtensionDispatcher:
             return True
         conn = HTTPConnection({**scope, "app": self._parent})
         return get_optional_user(conn) is not None
+
+
+_RUN_OUT = "This address of a file has run out. Load the page of KohakuTerrarium again."
 
 
 async def _error(
