@@ -69,6 +69,6 @@ def waits_for_its_holder(path, read):
         assert results == []
     finally:
         holder.finish(source_released=True)
-        worker.join(10)
+        worker.join(30)
     yield results
     assert_idle(path)

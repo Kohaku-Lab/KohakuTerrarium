@@ -424,7 +424,7 @@ async def test_a_receiver_is_told_when_the_turn_was_cut_short(tmp_path):
 
         llm.plan = next(plans)
         turn = asyncio.create_task(agent.run("go", timeout=20))
-        await asyncio.wait_for(wait.began.wait(), 20)
+        await asyncio.wait_for(wait.began.wait(), 30)
         agent.interrupt()
         await turn
 

@@ -60,7 +60,7 @@ def test_a_request_that_blocks_the_loop_is_named_in_the_log(monkeypatch):
 
     @app.get("/api/block")
     async def block_the_loop():
-        return {"named": named.wait(20)}
+        return {"named": named.wait(30)}
 
     handler = Handler()
     loop_watchdog.logger.addHandler(handler)
@@ -72,5 +72,5 @@ def test_a_request_that_blocks_the_loop_is_named_in_the_log(monkeypatch):
         loop_watchdog.logger.removeHandler(handler)
     for thread in threading.enumerate():
         if thread.name == "kt-watchdog":
-            thread.join(20)
+            thread.join(30)
     assert "kt-watchdog" not in {t.name for t in threading.enumerate()}

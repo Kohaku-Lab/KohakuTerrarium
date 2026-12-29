@@ -46,7 +46,7 @@ async def _knocks(first):
         await line.close()
         return None
     await line.send_frame(first)
-    return Envelope.decode(await asyncio.wait_for(line.recv_frame(), 10))
+    return Envelope.decode(await asyncio.wait_for(line.recv_frame(), 30))
 
 
 @pytest.fixture

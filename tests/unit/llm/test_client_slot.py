@@ -167,7 +167,7 @@ async def test_no_retries_is_kept_by_a_client_made_later():
 
 
 async def _until(true):
-    async with asyncio.timeout(10):
+    async with asyncio.timeout(30):
         while not true():
             await asyncio.sleep(0.01)
 

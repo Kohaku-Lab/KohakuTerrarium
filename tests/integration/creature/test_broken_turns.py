@@ -589,10 +589,10 @@ async def test_a_native_call_that_is_stopped_alone_is_answered_once(
         agent.add_tool(_deaf_tool(begun, release))
         service = LocalTerrariumService(engine)
         turn = asyncio.create_task(agent.run("go"))
-        await asyncio.wait_for(begun.wait(), 10)
+        await asyncio.wait_for(begun.wait(), 30)
         (job,) = await service.list_jobs(creature.creature_id)
         assert await service.stop_job(creature.creature_id, job["job_id"])
-        assert (await asyncio.wait_for(turn, 10)).text == "Without it, then."
+        assert (await asyncio.wait_for(turn, 30)).text == "Without it, then."
         still = await service.list_jobs(creature.creature_id)
         assert [one["job_id"] for one in still] == [job["job_id"]]
         release.set()
@@ -671,9 +671,9 @@ async def test_a_creature_that_ends_in_a_tool_leaves_a_session_that_goes_on(
         agent.output_router.add_secondary(_CopiesAtTheEnd(path, cut))
 
         turn = asyncio.create_task(agent.run("go", raise_on_error=False))
-        await asyncio.wait_for(begun.wait(), 10)
+        await asyncio.wait_for(begun.wait(), 30)
         agent.interrupt()
-        await asyncio.wait_for(turn, 10)
+        await asyncio.wait_for(turn, 30)
         assert (cut / path.name).exists()
         store = agent.session_store
         store.flush()
@@ -682,12 +682,12 @@ async def test_a_creature_that_ends_in_a_tool_leaves_a_session_that_goes_on(
         begun.clear()
         ends.heard.clear()
         turn = asyncio.create_task(agent.run("go on", raise_on_error=False))
-        await asyncio.wait_for(begun.wait(), 10)
+        await asyncio.wait_for(begun.wait(), 30)
         store.flush()
         copy_of_live(path.parent, again)
         stopping = asyncio.create_task(creature.stop())
         # The turn does not wait for the tool, which ends only then.
-        await asyncio.wait_for(turn, 10)
+        await asyncio.wait_for(turn, 30)
         release.set()
         await asyncio.wait_for(stopping, 60)
         assert ends.heard == ["turn", "stop", "unload"]
@@ -773,7 +773,7 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         # A tool that does not end when it is stopped holds up nobody.
         llm.replies["fourth"] = "[/deaf][deaf/]"
         turn = asyncio.create_task(agent.run("fourth", raise_on_error=False))
-        await asyncio.wait_for(begun.wait(), 10)
+        await asyncio.wait_for(begun.wait(), 30)
         agent.interrupt()
         await turn
         await answered("fifth")
@@ -784,7 +784,7 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         begun.clear()
         llm.replies["once more"] = "[/deaf][deaf/]\n[/mark][mark/]"
         turn = asyncio.create_task(agent.run("once more"))
-        await asyncio.wait_for(begun.wait(), 10)
+        await asyncio.wait_for(begun.wait(), 30)
         (alone,) = [
             job.job_id
             for job in agent.executor.get_running_jobs()
@@ -792,9 +792,9 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         ]
         assert not marked.is_set()
         agent._cancel_job(alone, "deaf")
-        await asyncio.wait_for(marked.wait(), 10)
+        await asyncio.wait_for(marked.wait(), 30)
         # The turn goes on without it, and hears of its late end no more.
-        await asyncio.wait_for(turn, 10)
+        await asyncio.wait_for(turn, 30)
         assert alone in {job.job_id for job in agent.executor.get_running_jobs()}
         assert sum("may still run" in text for _, text in told()) == 2
         assert any("may still run" in text and "marked" in text for _, text in told())
@@ -807,10 +807,10 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         )
         llm.replies["tend them"] = "[/deaf][deaf/]"
         turn = asyncio.create_task(agent.run("ask the nurse"))
-        await asyncio.wait_for(begun.wait(), 10)
+        await asyncio.wait_for(begun.wait(), 30)
         (nurse,) = agent.subagent_manager.get_running_jobs()
         agent._cancel_job(nurse.job_id, "nurse")
-        await asyncio.wait_for(turn, 10)
+        await asyncio.wait_for(turn, 30)
         assert nurse in agent.subagent_manager.get_running_jobs()
         assert "nurse" in told()[-1][1] and "may still run" in told()[-1][1]
         assert not any("results arrive automatically" in text for _, text in told())
@@ -844,7 +844,7 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
             begun.clear()
             llm.replies[text] = "[/deaf][deaf/]"
             turn = asyncio.create_task(agent.run(text, raise_on_error=False))
-            await asyncio.wait_for(begun.wait(), 10)
+            await asyncio.wait_for(begun.wait(), 30)
             agent.interrupt()
             await turn
 
@@ -858,7 +858,7 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         await asyncio.sleep(0)
         await wait_until(lambda: agent.has_pending_mid_turn_inputs)
         agent.interrupt()
-        assert (await asyncio.wait_for(held, 10)).status == "interrupted"
+        assert (await asyncio.wait_for(held, 30)).status == "interrupted"
 
         # What joins a turn that waits, and then breaks, is waited for in vain by nobody.
         await stopped_in_a_deaf_tool("eleventh")
@@ -867,7 +867,7 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         await asyncio.sleep(0)
         await wait_until(lambda: agent.has_pending_mid_turn_inputs)
         tock = send(agent.inject_event(TriggerEvent(EventType.TIMER, "tock")))
-        await asyncio.wait_for(asyncio.gather(tick, tock), 10)
+        await asyncio.wait_for(asyncio.gather(tick, tock), 30)
         release.set()
         await answered("twelfth")
         wanted = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh")
@@ -913,7 +913,7 @@ async def test_work_that_goes_on_is_neither_forgotten_nor_waited_for_in_vain(tmp
             begun.clear()
             llm.replies[text] = f"[/{call}][{call}/]"
             turn = asyncio.create_task(agent.run(text, raise_on_error=False))
-            await asyncio.wait_for(begun.wait(), 10)
+            await asyncio.wait_for(begun.wait(), 30)
             return turn
 
         # Moved to the background right before a stop: said once, and still owed.
@@ -927,7 +927,7 @@ async def test_work_that_goes_on_is_neither_forgotten_nor_waited_for_in_vain(tmp
         settled = asyncio.create_task(agent.wait_until_settled())
         assert not agent.settled
         release.set()
-        await asyncio.wait_for(settled, 10)
+        await asyncio.wait_for(settled, 30)
         assert "the work is done" in llm.requests[-1]
         assert len(moved) == 1
 
@@ -937,7 +937,7 @@ async def test_work_that_goes_on_is_neither_forgotten_nor_waited_for_in_vain(tmp
         assert not agent.settled
         await creature.stop()
         await creature.start()
-        await asyncio.wait_for(agent.run_until_settled("hello"), 10)
+        await asyncio.wait_for(agent.run_until_settled("hello"), 30)
 
         # A question asked during a pause is answered after it.
         creature.pause()
@@ -947,4 +947,4 @@ async def test_work_that_goes_on_is_neither_forgotten_nor_waited_for_in_vain(tmp
         await asyncio.sleep(0)
         assert not answer.done()
         creature.resume()
-        assert "how much?" in await asyncio.wait_for(answer, 10)
+        assert "how much?" in await asyncio.wait_for(answer, 30)

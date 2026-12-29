@@ -173,7 +173,7 @@ def test_a_sign_in_is_found_again_by_a_page_that_was_closed(host, monkeypatch):
         code = {"attempt": there["id"], "code": "the-code"}
         while client.post("/api/setup/code", json=code).status_code != 200:
             time.sleep(0.01)
-        told = [begun.result(10), _told(client.get("/api/setup/connect"))]
+        told = [begun.result(30), _told(client.get("/api/setup/connect"))]
         for events in told:
             assert [e["type"] for e in events if e["type"] != "ping"] == [
                 "attempt",

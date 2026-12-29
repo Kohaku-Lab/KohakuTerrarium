@@ -102,7 +102,7 @@ async def test_each_call_of_a_stopped_turn_is_told_once_as_it_ended(
         agent, work = turns.agent, _Work(when_stopped)
         shown = _add(agent, _Quick(), work)
         turns.send("go")
-        await asyncio.wait_for(work.started.wait(), 10)
+        await asyncio.wait_for(work.started.wait(), 30)
         await wait_until(lambda: shown.ends() == 1)
         # Stopped twice, the second time while it clears up.
         work.cleared_up.clear()
@@ -145,7 +145,7 @@ async def test_a_call_that_went_on_outlives_the_stop_of_its_turn(tmp_path, repor
         work.config.notify_controller_on_background_complete = reports
         _add(agent, work)
         await turns.start("go")
-        await asyncio.wait_for(work.started.wait(), 10)
+        await asyncio.wait_for(work.started.wait(), 30)
         [job] = [one for one in agent.model_calls if one.startswith("work")]
         assert agent._promote_handle(job)
         agent.interrupt()
@@ -171,7 +171,7 @@ async def test_a_stopped_call_does_not_move_to_the_background(tmp_path):
         agent, work = turns.agent, _Work()
         shown = _add(agent, work)
         turns.send("go")
-        await asyncio.wait_for(work.started.wait(), 10)
+        await asyncio.wait_for(work.started.wait(), 30)
         [job] = agent.model_calls
         work.cleared_up.clear()
         agent.interrupt()
@@ -196,7 +196,7 @@ async def test_a_message_sent_as_the_wait_begins_moves_the_call_on(tmp_path):
         agent, work = turns.agent, _Work()
         shown = _add(agent, work)
         turns.send("go")
-        await asyncio.wait_for(work.started.wait(), 10)
+        await asyncio.wait_for(work.started.wait(), 30)
         turns.send("hello")
         await turns.settle()
         assert "task_promoted" in shown.kinds

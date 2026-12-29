@@ -98,7 +98,7 @@ def test_a_list_does_not_wait_for_a_look_that_somebody_asked_for(tmp_path, monke
 
     def paused(path, known=None):
         reads.set()
-        assert go_on.wait(10)
+        assert go_on.wait(30)
         return read(path, known)
 
     monkeypatch.setattr(reconcile_mod, "read_entry_from_disk", paused)

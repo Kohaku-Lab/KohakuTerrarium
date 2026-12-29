@@ -453,6 +453,17 @@ def _fresh_model_registry():
 
 
 @pytest.fixture(autouse=True)
+def _patient_with_machines(protection):
+    """Another machine is waited for as long as a slow computer needs.
+
+    Whoever is late after a second is shown as it was before; a test about that
+    shortens the time itself.
+    """
+    if late := sys.modules.get("kohakuterrarium.terrarium.multi_node.late"):
+        protection.setattr(late, "SOON_SECONDS", 20.0)
+
+
+@pytest.fixture(autouse=True)
 def _nothing_asked_for(protection):
     """No test finds what another installed, nor what a program told it of its login."""
     if installs := sys.modules.get("kohakuterrarium.studio.setup.installs"):

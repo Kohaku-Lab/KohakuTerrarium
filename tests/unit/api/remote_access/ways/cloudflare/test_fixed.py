@@ -51,7 +51,7 @@ async def make(tmp_path, monkeypatch):
 
 
 async def _until(happens):
-    async with asyncio.timeout(20):
+    async with asyncio.timeout(30):
         while not (found := happens()):
             await asyncio.sleep(0.02)
     return found

@@ -136,7 +136,7 @@ async def test_a_connection_opened_ahead_does_not_hold_up_the_end():
     port = free_port()
     sign_in = _SignIn(ports=(port,))
     await asyncio.sleep(0)
-    async with asyncio.timeout(10):
+    async with asyncio.timeout(30):
         while True:
             try:
                 _, idle = await asyncio.open_connection("127.0.0.1", port)

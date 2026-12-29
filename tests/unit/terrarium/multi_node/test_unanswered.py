@@ -168,7 +168,7 @@ async def test_who_listens_hears_every_machine_to_its_end(cluster):
     await wait_until(lambda: started in heard)
     await engine.shutdown()
     await service.engine.shutdown()
-    await asyncio.wait_for(listening, 10)
+    await asyncio.wait_for(listening, 30)
     assert sorted(asked) == sorted(service._remotes)
     assert service.on_remote == []
 

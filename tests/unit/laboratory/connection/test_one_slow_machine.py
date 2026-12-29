@@ -114,6 +114,7 @@ async def test_a_session_is_open_also_when_its_machine_says_so_late(
     async with machines(tmp_path, monkeypatch, "late", "silent") as kt:
         service = kt.service
         monkeypatch.setattr(door, "get_service", lambda *_: service)
+        monkeypatch.setattr(late, "SOON_SECONDS", 1.0)
         # What the machine told last does not have the session yet.
         await service.runtime_graph_snapshot()
 
@@ -153,5 +154,5 @@ async def test_a_session_is_open_also_when_its_machine_says_so_late(
             never = asyncio.Event()
             silent = service.service_for("silent")
             monkeypatch.setattr(silent, "runtime_graph_snapshot", never.wait)
-            made = await asyncio.wait_for(invite(other), 10)
+            made = await asyncio.wait_for(invite(other), 30)
             assert made.status_code == 200, made.text

@@ -144,7 +144,7 @@ async def test_an_answer_goes_to_the_one_that_asked(terminal):
     await wait_until(lambda: len(overlay.pending_event_ids) == 2)
     assert terminal.app.roster_visible() is False
     assert overlay.handle_key("enter") and overlay.handle_key("enter")
-    replies = [await asyncio.wait_for(task, 10) for task in asked]
+    replies = [await asyncio.wait_for(task, 30) for task in asked]
     assert [reply.action_id for reply in replies] == ["bob", "carol"]
 
     # one that is answered elsewhere is no longer asked here

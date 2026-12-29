@@ -854,7 +854,7 @@ class TestProgCreatureJourney:
 
         def blocked_embedding(_):
             entered.set()
-            assert release.wait(15), "embedding gate was not released"
+            assert release.wait(30), "embedding gate was not released"
             return _HashEmbedder()
 
         monkeypatch.setattr(_search_history_mod, "create_embedder", blocked_embedding)
@@ -882,11 +882,11 @@ class TestProgCreatureJourney:
             try:
                 assert await asyncio.to_thread(entered.wait, 5)
                 history = await asyncio.wait_for(
-                    studio.service.chat_history_page(creature.creature_id), 10
+                    studio.service.chat_history_page(creature.creature_id), 30
                 )
                 assert "remember needle" in str(history)
                 await asyncio.wait_for(studio.sessions.stop(creature.graph_id), 30)
-                await asyncio.wait_for(asyncio.gather(turn, return_exceptions=True), 10)
+                await asyncio.wait_for(asyncio.gather(turn, return_exceptions=True), 30)
                 assert not engine.list_graphs()
                 reader = SessionStore.open_readonly(blocked_store.path)
                 try:

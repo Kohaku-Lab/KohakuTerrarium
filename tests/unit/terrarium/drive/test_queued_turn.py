@@ -40,7 +40,7 @@ class _HeldLLM(ScriptedLLM):
 
 
 async def _until(check):
-    async with asyncio.timeout(10):
+    async with asyncio.timeout(30):
         while not await check():
             await asyncio.sleep(0.01)
 
@@ -61,7 +61,7 @@ async def busy():
         )
         manager = engine.drives.manager_for(worker.graph_id)
         chat = asyncio.create_task(worker.agent.run("chat"))
-        await asyncio.wait_for(llm.asked.wait(), 10)
+        await asyncio.wait_for(llm.asked.wait(), 30)
         record = await manager.create_drive(
             graph_request(scope_id=worker.graph_id),
             actor=USER,
@@ -156,7 +156,7 @@ async def test_other_work_in_the_queue_stays(busy):
     await _move(manager, record, DriveStatus.PAUSED, USER)
     llm.release.set()
     await chat
-    assert (await asyncio.wait_for(other, 10)).status == "ok"
+    assert (await asyncio.wait_for(other, 30)).status == "ok"
     assert "second question" in str(llm.call_log)
 
 

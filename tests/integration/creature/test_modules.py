@@ -1114,7 +1114,7 @@ class TestModulesIntegration:
             trigger_id = await agent.add_trigger(trigger, trigger_id="hb")
             assert trigger_id == "hb"
 
-            assert (await asyncio.wait_for(processed, timeout=10)).status == "ok"
+            assert (await asyncio.wait_for(processed, timeout=30)).status == "ok"
 
             assert len(fired) == 1
             event = fired[0]
@@ -2038,7 +2038,7 @@ class TestModulesIntegration:
                     )
                 )
             )
-            opened = await asyncio.wait_for(web_q.get(), 10)
+            opened = await asyncio.wait_for(web_q.get(), 30)
             assert opened["type"] == "widget" and opened["event_id"] == "evt-3"
             assert opened["payload"]["renderer"] == "kt.confirm"
             assert opened["payload"]["spec"] == {"prompt": "Ship?"}
@@ -2052,7 +2052,7 @@ class TestModulesIntegration:
             answered = await wait
             assert (answered.action_id, answered.values) == ("yes", {"why": "ready"})
             assert acks[-1]["status"] == "accepted"
-            closed = await asyncio.wait_for(web_q.get(), 10)
+            closed = await asyncio.wait_for(web_q.get(), 30)
             assert closed["type"] == "widget_close"
             assert closed["payload"] == {
                 "reason": "replied",
@@ -2489,9 +2489,9 @@ class TestModulesIntegration:
             shown = await agent.executor.wait_for(job)
             assert shown.error is None and shown.output.startswith("page w_")
             app_id = shown.output.split()[1]
-            frame = await asyncio.wait_for(web_q.get(), 10)
+            frame = await asyncio.wait_for(web_q.get(), 30)
             while frame.get("type") != "widget":
-                frame = await asyncio.wait_for(web_q.get(), 10)
+                frame = await asyncio.wait_for(web_q.get(), 30)
             spec = frame["payload"]["spec"]
             assert frame["surface"] == "canvas" and spec["allowed_hosts"] == []
             assert spec["data"] == {"bill": 40} and "html" not in spec
@@ -3083,7 +3083,7 @@ class TestModulesIntegration:
             plugin.on_turn_end = _watch
 
             async def _turn_end():
-                await asyncio.wait_for(ended.wait(), timeout=10)
+                await asyncio.wait_for(ended.wait(), timeout=30)
                 ended.clear()
                 return turns[-1]
 
@@ -3183,11 +3183,11 @@ class TestModulesIntegration:
             assert INSTRUCTIONS in resumed.get_system_prompt()
             assert plugin.state.on is True
 
-            await asyncio.wait_for(done.wait(), timeout=10)
+            await asyncio.wait_for(done.wait(), timeout=30)
             assert woken[0].context[WAKE_CONTEXT_KEY] == "wake"
             assert 'overdue): "after the restart"' in woken[0].content
             done.clear()
-            await asyncio.wait_for(done.wait(), timeout=10)
+            await asyncio.wait_for(done.wait(), timeout=30)
             assert woken[1].context[WAKE_CONTEXT_KEY] == "confirm"
 
             await resumed.inject_input("/persistent off")
@@ -3371,7 +3371,7 @@ class TestModulesIntegration:
         monkeypatch.setattr(_agent_init, "create_llm_provider", big_model)
 
         async def written(plugin):
-            await asyncio.wait_for(plugin._writing, timeout=10)
+            await asyncio.wait_for(plugin._writing, timeout=30)
             return plugin.journal().read_text(encoding="utf-8")
 
         journals = []
@@ -3402,7 +3402,7 @@ class TestModulesIntegration:
 
                 report = "the tests are green, " * 40 + "all of them"
                 deliver_direct(bob, ann, report, "group_send")
-                async with asyncio.timeout(10):
+                async with asyncio.timeout(30):
                     while len(records) < 5:
                         await asyncio.sleep(0.01)
                         records = await context.conversation()

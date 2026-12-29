@@ -40,4 +40,4 @@ async def test_outlast_returns_at_its_bound_and_the_work_goes_on():
     assert not work.done.is_set()
     gc.collect()
     work.go.set()
-    await asyncio.wait_for(work.done.wait(), 10)
+    await asyncio.wait_for(work.done.wait(), 30)

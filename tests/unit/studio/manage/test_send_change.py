@@ -71,7 +71,7 @@ async def test_words_to_a_creature_that_asks_say_how_to_answer(desk):
     assert question_of(creature).id == question
     answered = await desk("kt_send", to=f"{session}/{question}", text="blue")
     assert answered.did["do"] == "answered"
-    await asyncio.wait_for(turn, 10)
+    await asyncio.wait_for(turn, 30)
     assert question_of(creature) is None
     assert (await desk("kt_send", to=question, text="red")).failed, "it is answered"
 
@@ -101,7 +101,7 @@ async def test_only_the_user_gives_an_approval(desk):
         assert said.failed and "for the user" in said.text
     assert question_of(creature).id == waits.id
     answer_approval(waits, False, user="me")
-    await asyncio.wait_for(turn, 10)
+    await asyncio.wait_for(turn, 30)
     assert not (config_dir() / "colour.txt").exists()
 
 

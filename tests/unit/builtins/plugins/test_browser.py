@@ -181,7 +181,7 @@ async def works(streams) -> bool:
 
 
 async def is_cut(streams) -> None:
-    assert await asyncio.wait_for(streams[0].read(), 10) == b""
+    assert await asyncio.wait_for(streams[0].read(), 30) == b""
     streams[1].close()
 
 

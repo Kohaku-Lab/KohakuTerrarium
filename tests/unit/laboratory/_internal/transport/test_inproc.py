@@ -37,7 +37,7 @@ async def test_an_address_belongs_to_its_server_until_that_closes(server):
     await asyncio.sleep(0)
     await server.close()
     await server.close()
-    assert await asyncio.wait_for(accepting, 10) == []
+    assert await asyncio.wait_for(accepting, 30) == []
     with pytest.raises(ConnectionRefused):
         await transport.connect(ADDRESS)
 

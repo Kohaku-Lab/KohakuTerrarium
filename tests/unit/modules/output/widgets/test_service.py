@@ -266,7 +266,7 @@ class TestMessageRouting:
         waiter = asyncio.create_task(handle.wait({"submit"}))
         await asyncio.sleep(0)
         await handle.close()
-        assert await asyncio.wait_for(waiter, 10) is None
+        assert await asyncio.wait_for(waiter, 30) is None
         assert await handle.wait(timeout_s=1) is None, "waiting on a closed widget"
 
     async def test_messages_stream_ends_on_close(self):
@@ -285,7 +285,7 @@ class TestMessageRouting:
             router.widgets.submit_message(_msg(handle.id, "tick", {"i": i}))
         await asyncio.sleep(0)
         await handle.close()
-        await asyncio.wait_for(task, 10)
+        await asyncio.wait_for(task, 30)
         assert seen == [0, 1, 2]
 
 
@@ -443,15 +443,15 @@ class TestAsk:
         task = asyncio.create_task(
             service.ask("kt.ui", {}, names={"x"}, timeout_s=None)
         )
-        await asyncio.wait_for(out.entered["awaiting"].wait(), 10)
+        await asyncio.wait_for(out.entered["awaiting"].wait(), 30)
         await service.close(_only_record(service).widget_id)
-        assert await asyncio.wait_for(task, 10) is None
+        assert await asyncio.wait_for(task, 30) is None
         assert len(_closes(out)) == 1
 
     async def test_cancel_during_the_emit_closes(self):
         service, out, _ = _gated(block={"open"})
         task = asyncio.create_task(service.ask("kt.ui", {}, names={"x"}, timeout_s=9))
-        await asyncio.wait_for(out.entered["open"].wait(), 10)
+        await asyncio.wait_for(out.entered["open"].wait(), 30)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
@@ -464,9 +464,9 @@ class TestAsk:
     async def test_a_second_cancel_during_cleanup_still_closes(self):
         service, out, _ = _gated(block={"close"})
         task = asyncio.create_task(service.ask("kt.ui", {}, names={"x"}, timeout_s=9))
-        await asyncio.wait_for(out.entered["awaiting"].wait(), 10)
+        await asyncio.wait_for(out.entered["awaiting"].wait(), 30)
         task.cancel()
-        await asyncio.wait_for(out.entered["close"].wait(), 10)
+        await asyncio.wait_for(out.entered["close"].wait(), 30)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
@@ -498,7 +498,7 @@ class TestCancellationLeaks:
     async def test_open_cancelled_during_the_emit_closes_the_record(self):
         service, out, _ = _gated(block={"open"})
         task = asyncio.create_task(service.open("kt.ui", {}))
-        await asyncio.wait_for(out.entered["open"].wait(), 10)
+        await asyncio.wait_for(out.entered["open"].wait(), 30)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
@@ -511,10 +511,10 @@ class TestCancellationLeaks:
         service, out, _ = _gated(block={"awaiting"})
         handle = await service.open("kt.ui", {})
         task = asyncio.create_task(handle.wait({"x"}))
-        await asyncio.wait_for(out.entered["awaiting"].wait(), 10)
+        await asyncio.wait_for(out.entered["awaiting"].wait(), 30)
         out.entered["awaiting"].clear()
         task.cancel()
-        await asyncio.wait_for(out.entered["awaiting"].wait(), 10)
+        await asyncio.wait_for(out.entered["awaiting"].wait(), 30)
         assert service.registry.get(handle.id).consumers == []
         out.release.set()
         with pytest.raises(asyncio.CancelledError):

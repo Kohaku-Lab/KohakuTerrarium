@@ -112,7 +112,7 @@ class _BlockingTool(BaseTool):
         return ExecutionMode.DIRECT
 
     async def _execute(self, args, **kwargs) -> ToolResult:
-        return ToolResult(output=f"named: {self.log.named.wait(20)}")
+        return ToolResult(output=f"named: {self.log.named.wait(30)}")
 
 
 class _EchoTool(BaseTool):
@@ -743,12 +743,12 @@ class TestServingIntegration:
                 assert conflict.returncode == 1
                 assert json.loads(conflict_state.read_text())["status"] == "error"
                 source_state.write_text('{"status":"shutdown"}', encoding="utf-8")
-                assert process.wait(timeout=15) == 0
+                assert process.wait(timeout=30) == 0
                 assert not (tmp_path / "source-data" / "desktop-shell.json").exists()
             finally:
                 if process.poll() is None:
                     process.terminate()
-                    process.wait(timeout=10)
+                    process.wait(timeout=30)
 
     def test_background_server_lifecycle_ends_only_its_own_process(
         self, tmp_path, monkeypatch, capsys

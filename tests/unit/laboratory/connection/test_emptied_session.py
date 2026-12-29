@@ -60,7 +60,7 @@ async def test_it_is_stopped_everywhere_and_opens_again(tmp_path, monkeypatch, w
         if where.endswith("away"):
             await one.come_back()
 
-        async with asyncio.timeout(10):
+        async with asyncio.timeout(30):
             # A busy machine says later than the copy that it runs it no more.
             while (await http.get("/active")).json() or [
                 *(await _rows(http)).values()

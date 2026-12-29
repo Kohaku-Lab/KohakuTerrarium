@@ -220,7 +220,7 @@ class TestApplyRecipe:
                     created_ids=second_ids,
                 )
             )
-            await asyncio.wait_for(both_applies_entered.wait(), timeout=10)
+            await asyncio.wait_for(both_applies_entered.wait(), timeout=30)
             release_applies.set()
             await asyncio.gather(first, second)
 
@@ -254,7 +254,7 @@ class TestApplyRecipe:
                     creature_builder=_fake_builder,
                     created_ids=created_ids,
                 ),
-                timeout=10,
+                timeout=30,
             )
             assert created_ids == ["alice"]
         finally:

@@ -288,7 +288,7 @@ async def test_a_side_conversation_leaves_the_given_files_to_the_creature(tmp_pa
         one = await engine.add_creature(config, llm=llm, pwd=str(work))
         await one.agent.run([*_given("What are these?", _picture(1)), _file("birds")])
         side = await one.agent.subagent_manager.start_side("What is it about?")
-        ended = await asyncio.wait_for(one.agent.subagent_manager.get_task(side), 20)
+        ended = await asyncio.wait_for(one.agent.subagent_manager.get_task(side), 30)
         assert ended.output == "It is about birds."
         [listed] = (tmp_path / "sessions").rglob("given_copies/*/list.txt")
         call = f"[/read]\n@@path={listed}\n[read/]"

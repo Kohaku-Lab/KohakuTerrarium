@@ -83,7 +83,7 @@ def test_it_waits_for_who_has_the_session_open(tmp_path, change, suffix):
             assert try_fast(main, eligible=True).reason == REASON_LEGACY_PENDING
         finally:
             has_it_open.finish(source_released=True)
-        changing.result(10)
+        changing.result(30)
     assert change.met == [REASON_LEGACY_ENROLLED]
     assert change.is_done(path)
     if suffix:

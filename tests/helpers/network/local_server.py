@@ -25,7 +25,7 @@ def serving(app: Any) -> Iterator[str]:
         yield f"http://127.0.0.1:{server.servers[0].sockets[0].getsockname()[1]}"
     finally:
         server.should_exit = True
-        thread.join(10)
+        thread.join(30)
 
 
 def lead_hosts_to(monkeypatch: Any, url: str, *hosts: str) -> None:

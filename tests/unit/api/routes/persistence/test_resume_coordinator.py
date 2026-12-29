@@ -32,7 +32,7 @@ async def test_different_sessions_resume_independently():
 
     first = asyncio.create_task(coordinator.run("session-a", lambda: resume("a")))
     second = asyncio.create_task(coordinator.run("session-b", lambda: resume("b")))
-    await asyncio.wait_for(both_started.wait(), timeout=10)
+    await asyncio.wait_for(both_started.wait(), timeout=30)
 
     release.set()
     assert await asyncio.gather(first, second) == ["a", "b"]

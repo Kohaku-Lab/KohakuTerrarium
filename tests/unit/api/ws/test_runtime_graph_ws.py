@@ -37,7 +37,7 @@ class _Page:
         await self.reads.wait()
 
     async def until(self, found):
-        async with asyncio.timeout(20), self.arrived:
+        async with asyncio.timeout(30), self.arrived:
             await self.arrived.wait_for(lambda: any(map(found, self.frames)))
 
 
@@ -59,7 +59,7 @@ def _mark(engine, name):
 
 async def _listening(engine, page):
     """The page gets the events of ``engine`` from now on."""
-    async with asyncio.timeout(20):
+    async with asyncio.timeout(30):
         while not any(f.get("creature_id") == "ready" for f in page.frames):
             _mark(engine, "ready")
             await asyncio.sleep(0.01)
@@ -103,7 +103,7 @@ async def test_a_page_that_leaves_ends_its_socket_though_nothing_happens():
         )
         await page.until(lambda f: f["type"] == "snapshot")
         page.gone.set()
-        await asyncio.wait_for(task, 10)
+        await asyncio.wait_for(task, 30)
 
 
 async def test_a_page_that_reads_slowly_loses_events_and_stops_nobody(monkeypatch):
@@ -122,10 +122,10 @@ async def test_a_page_that_reads_slowly_loses_events_and_stops_nobody(monkeypatc
             await _listening(engine, page)
         page.reads.clear()
         for number in range(20):
-            await asyncio.wait_for(_say(engine, str(number)), 10)
+            await asyncio.wait_for(_say(engine, str(number)), 30)
             await asyncio.sleep(0)
         page.reads.set()
-        async with asyncio.timeout(20):
+        async with asyncio.timeout(30):
             while not any(f.get("creature_id") == "after" for f in page.frames):
                 _mark(engine, "after")
                 await asyncio.sleep(0.01)

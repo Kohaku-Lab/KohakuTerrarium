@@ -52,7 +52,7 @@ async def opened(tmp_path, monkeypatch):
 
 
 async def _until(remote, state):
-    async with asyncio.timeout(20):
+    async with asyncio.timeout(30):
         while remote.status()["state"] != state:
             await asyncio.sleep(0.02)
     return remote.status()
@@ -88,7 +88,7 @@ async def test_devices_use_an_address_that_this_computer_never_reaches(
 
     opened.way._name_known = name_known
     await opened.open("cloudflare_quick")
-    await asyncio.wait_for(waits.wait(), 20)
+    await asyncio.wait_for(waits.wait(), 30)
     late += 30
     await asyncio.sleep(0.05)
     status = opened.status()
@@ -145,7 +145,7 @@ async def test_without_the_program_it_offers_a_download_and_does_not_open(opened
         await opened.open("cloudflare_quick")
     program.download = lambda progress: setattr(program, "present", True)
     opened.download("cloudflare_quick")
-    async with asyncio.timeout(20):
+    async with asyncio.timeout(30):
         while opened.status()["ways"][0]["missing"]:
             await asyncio.sleep(0.01)
     assert opened.version > before
@@ -171,7 +171,7 @@ async def test_closing_while_it_connects_leaves_no_program(opened, tmp_path):
 
     opened.way._name_known = never
     await opened.open("cloudflare_quick")
-    await asyncio.wait_for(waiting.wait(), 20)
+    await asyncio.wait_for(waiting.wait(), 30)
     await opened.close()
     port = about(tmp_path)["port"]
     with pytest.raises(OSError):

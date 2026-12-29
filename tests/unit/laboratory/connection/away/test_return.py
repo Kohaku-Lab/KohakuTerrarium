@@ -39,7 +39,7 @@ async def test_a_refused_worker_comes_back_when_its_token_counts_again():
             await asyncio.sleep(1.0)
             assert not worker.is_connected
             host.set_token(TOKEN)
-            await asyncio.wait_for(worker.linked(), 10)
+            await asyncio.wait_for(worker.linked(), 30)
             assert host.alive_clients() == {"w1"}
         finally:
             await worker.stop()

@@ -416,7 +416,7 @@ async def test_a_desk_is_heard_only_while_the_user_wants_it(place, session):
     async def later(pieces):
         """Until so many pieces more have played there."""
         end = played + pieces
-        async with asyncio.timeout(10):
+        async with asyncio.timeout(30):
             while played < end:
                 await asyncio.sleep(0.005)
 

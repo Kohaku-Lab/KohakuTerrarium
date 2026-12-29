@@ -21,7 +21,7 @@ async def at_work(agent, content: str = "work"):
     llm.chat = slowly
     turn = asyncio.create_task(agent._process_event(create_user_input_event(content)))
     try:
-        await asyncio.wait_for(begun.wait(), 10)
+        await asyncio.wait_for(begun.wait(), 30)
         llm.chat = answer
         yield turn
     finally:

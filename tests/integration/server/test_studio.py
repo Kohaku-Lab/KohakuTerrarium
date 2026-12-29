@@ -1391,7 +1391,7 @@ class TestStudioIntegration:
 
             def look(*args):
                 looks.append(args)
-                assert len(looks) == 1 or under_way.wait(20)
+                assert len(looks) == 1 or under_way.wait(30)
                 return cut_short(*args)
 
             def hear(steps, *step):

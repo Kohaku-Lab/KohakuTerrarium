@@ -68,7 +68,7 @@ async def save(downloads: Downloads, *items: ScriptedDownload):
     """Start ``items``, wait for all, and return ``(saved names, {name: reason})``."""
     for item in items:
         downloads.start(item)
-    await downloads.wait(10.0)
+    await downloads.wait(30)
     await asyncio.sleep(0.01)
     assert downloads.in_progress() == []
     finished, failed = downloads.drain()

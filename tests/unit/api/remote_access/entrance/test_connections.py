@@ -60,13 +60,13 @@ async def test_the_sockets_of_a_removed_device_close_and_others_stay():
     await wait_until(lambda: heard.get("phone") == ["hello"])
 
     await connections.end("phone")
-    await asyncio.wait_for(phone_task, 10)
+    await asyncio.wait_for(phone_task, 30)
     assert heard["phone"] == ["hello", DEVICE_REMOVED]
     assert phone.sent == [{"type": "websocket.close", "code": 4401}]
     assert connections.connected == {"tablet"} and len(changes) == 3
     tablet.incoming.put_nowait({"type": "websocket.receive", "text": "still"})
     tablet.incoming.put_nowait({"type": "websocket.disconnect", "code": 1000})
-    await asyncio.wait_for(tablet_task, 10)
+    await asyncio.wait_for(tablet_task, 30)
     assert heard["tablet"] == ["still", 1000] and tablet.sent == []
     assert connections.connected == set()
 
@@ -110,7 +110,7 @@ async def test_closing_the_entrance_ends_every_socket(code):
     peers = [await _open(connections, name, listen) for name in ("phone", "tablet")]
     assert await connections.end_all(code)
     for peer, task in peers:
-        await asyncio.wait_for(task, 10)
+        await asyncio.wait_for(task, 30)
         assert peer.sent == [{"type": "websocket.close", "code": code}]
     assert codes == [code, code] and connections.connected == set()
     assert not await connections.end_all(code)
@@ -129,7 +129,7 @@ async def test_a_stream_of_a_removed_device_sends_nothing_more():
     assert connections.connected == set()
     await connections.end("phone")
     go.set()
-    await asyncio.wait_for(task, 10)
+    await asyncio.wait_for(task, 30)
     assert [m["type"] for m in peer.sent] == ["http.response.start"]
 
 

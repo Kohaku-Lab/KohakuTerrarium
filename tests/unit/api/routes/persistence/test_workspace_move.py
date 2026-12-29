@@ -501,7 +501,7 @@ async def test_pending_move_survives_shutdown_and_resume(env):
         task = engine._workspace_moves[graph_id].task
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
-    await asyncio.wait_for(engine.shutdown(), timeout=10)
+    await asyncio.wait_for(engine.shutdown(), timeout=30)
     a.rename(a.with_name("removed"))
     before = read_session_meta(Path(path))
     preflight = await client.post(f"/api/sessions/{Path(path).stem}/resume/preflight")

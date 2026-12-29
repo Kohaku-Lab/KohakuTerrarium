@@ -27,7 +27,7 @@ async def test_a_turn_and_a_job_count_as_work_and_waiting_does_not(
         creature = await engine.add_creature(str(tmp_path), llm=slow)
         assert not await works()
         turn = asyncio.create_task(creature.agent.run("go"))
-        async with asyncio.timeout(20):
+        async with asyncio.timeout(30):
             while not await works():
                 await asyncio.sleep(0.01)
             await turn

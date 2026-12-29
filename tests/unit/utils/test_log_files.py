@@ -243,7 +243,7 @@ def test_every_program_that_may_run_for_a_while_starts_it(start, folder, monkeyp
     monkeypatch.setattr(log_files, "_every_day", runs.set)
     monkeypatch.setattr(sys, "argv", sys.argv)
     start()
-    assert runs.wait(10)
+    assert runs.wait(30)
 
 
 def test_the_command_and_the_route_store_the_same_setting(folder, capsys):

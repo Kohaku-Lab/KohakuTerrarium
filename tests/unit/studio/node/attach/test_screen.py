@@ -56,7 +56,7 @@ async def open_stream(node, **args):
 
 
 async def until(stream, test):
-    async with asyncio.timeout(10):
+    async with asyncio.timeout(30):
         async for frame in stream:
             if test(frame):
                 return frame

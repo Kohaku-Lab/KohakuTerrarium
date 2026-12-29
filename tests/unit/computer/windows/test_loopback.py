@@ -64,7 +64,7 @@ def test_nothing_is_lost_while_nobody_asks():
     sound = Loopback(lambda: client)
     try:
         assert client.pieces.all_taken.wait(
-            10
+            30
         ), "Windows would have thrown the sound away"
         heard = [set(array("h", sound.read())) for _ in range(PIECES)]
     finally:

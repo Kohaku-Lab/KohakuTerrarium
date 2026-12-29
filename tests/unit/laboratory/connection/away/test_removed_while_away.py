@@ -328,7 +328,7 @@ async def test_what_a_creature_is_told_since_counts_and_not_its_note(slow, how):
         async with _stops_slowly({"a": a, "c": c}[slow]) as (begun, go_on):
             await service.come_back()
             await service.list_creatures()
-            await asyncio.wait_for(begun.wait(), 10)
+            await asyncio.wait_for(begun.wait(), 30)
             told = asyncio.create_task(start())
             # It is told now, or waits for the stop that is under way.
             await wait_until(
@@ -355,7 +355,7 @@ async def test_a_note_holds_when_what_was_told_since_did_not_arrive(monkeypatch)
         async with _stops_slowly(c) as (begun, _go_on):
             await service.come_back()
             await service.list_creatures()
-            await asyncio.wait_for(begun.wait(), 10)
+            await asyncio.wait_for(begun.wait(), 30)
             monkeypatch.setattr(ClusterChanges, "_ask", lost)
             assert "was lost" in (await control(b, "start")).error
             monkeypatch.undo()

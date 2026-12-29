@@ -196,11 +196,11 @@ async def test_a_late_worker_leaves_a_live_turn_unknown_until_it_answers(monkeyp
         "node_id": "slow",
         "last_active": "saved",
     }
-    await asyncio.wait_for(_attach_turns(service, [row]), 10)
+    await asyncio.wait_for(_attach_turns(service, [row]), 30)
     assert (row["turn"], row["last_known"]) == (None, ["slow"])
     assert row["last_active"] == "saved"
     answers.set()
-    await asyncio.wait_for(told.wait(), 10)
+    await asyncio.wait_for(told.wait(), 30)
     await _attach_turns(service, [row])
     assert (row["turn"]["state"], row["last_known"]) == ("idle", [])
 

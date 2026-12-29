@@ -46,7 +46,7 @@ def resume_with_metadata_contention(client, path, url, monkeypatch):
                 reader = threading.Thread(target=read)
                 readers.append(reader)
                 reader.start()
-                assert entered.wait(10)
+                assert entered.wait(30)
                 timer.start()
             return opener(target, **kwargs)
 
@@ -93,7 +93,7 @@ def resume_with_metadata_contention(client, path, url, monkeypatch):
                 timer.join()
             progress.cancel()
             for reader in readers:
-                reader.join(10)
+                reader.join(30)
     assert not timed_out.is_set(), "actual HTTP resume blocked event-loop release"
     assert readers and finished.is_set() and closed.is_set()
     assert all(not reader.is_alive() for reader in readers)

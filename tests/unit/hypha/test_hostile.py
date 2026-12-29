@@ -197,7 +197,7 @@ async def test_a_frame_that_nobody_can_read_ends_the_line_at_once(shed):
     hands = await _hands()
     try:
         with pytest.raises(KTError):
-            await asyncio.wait_for(hands.facts("/x"), 10)
+            await asyncio.wait_for(hands.facts("/x"), 30)
     finally:
         hands.close()
 

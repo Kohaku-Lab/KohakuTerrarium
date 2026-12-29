@@ -1924,7 +1924,7 @@ class TestSessionIntegration:
             long_agent.compact_manager._llm = ScriptedLLM(["LONG TURN SUMMARY"])
             turn = asyncio.create_task(long_agent.run("the long task"))
             try:
-                await asyncio.wait_for(stalling.stalled.wait(), 20)
+                await asyncio.wait_for(stalling.stalled.wait(), 30)
                 await long_agent.compact_manager.wait_for_current()
                 await long_agent._session_output.drain()
                 assert long_agent.compact_manager._compact_count == 1

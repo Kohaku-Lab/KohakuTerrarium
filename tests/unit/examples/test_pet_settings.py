@@ -132,7 +132,7 @@ async def test_handler_handoff_keeps_one_library_and_one_push(tmp_path, monkeypa
         if archive != base64.b64decode(first["archive"]):
             return parse_pet(archive)
         started.set()
-        assert release.wait(10)
+        assert release.wait(30)
         return parse_pet(archive)
 
     with patch(
@@ -184,7 +184,7 @@ async def test_handler_handoff_keeps_one_library_and_one_push(tmp_path, monkeypa
 
     def paused_read(current):
         loading.set()
-        assert loading_release.wait(10)
+        assert loading_release.wait(30)
         return original_read(current)
 
     closing = PetSettings()

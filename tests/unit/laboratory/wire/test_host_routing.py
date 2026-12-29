@@ -49,6 +49,7 @@ async def _start_pair(port=1, second_name=None):
     )
     c1 = ClientConnector(cfg_c, InProcTransport())
     await c1.start()
+    await wait_until(lambda: "w1" in host.alive_clients())
     if second_name:
         cfg_c2 = ClientConfig(
             client_name=second_name,
@@ -59,6 +60,7 @@ async def _start_pair(port=1, second_name=None):
         )
         c2 = ClientConnector(cfg_c2, InProcTransport())
         await c2.start()
+        await wait_until(lambda: second_name in host.alive_clients())
         return host, c1, c2
     return host, c1
 

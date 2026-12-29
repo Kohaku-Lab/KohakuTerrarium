@@ -798,7 +798,7 @@ def recorded(path: Path) -> list[tuple]:
 async def same_records(one: Path, other: Path) -> None:
     """Return once both files record the same; fail with the difference."""
     with suppress(TimeoutError, AssertionError):
-        await wait_until(lambda: recorded(one) == recorded(other), timeout=10)
+        await wait_until(lambda: recorded(one) == recorded(other))
     assert recorded(one) == recorded(other)
 
 

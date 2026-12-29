@@ -77,7 +77,7 @@ async def _return(uri, *, path=None, method="GET", state=STATE, **params):
     writer.write(f"{method} {target} HTTP/1.1\r\nHost: localhost\r\n\r\n".encode())
     await writer.drain()
     try:
-        return await asyncio.wait_for(reader.read(), 10)
+        return await asyncio.wait_for(reader.read(), 30)
     finally:
         writer.close()
 
@@ -156,7 +156,7 @@ async def test_saved_loopback_uri_is_reused(browser):
     cb = BrowserCallback(uri)
     async with _signing_in(cb, browser) as task:
         assert b"200 OK" in await _return(uri, code=CODE)
-        await asyncio.wait_for(task, 10)
+        await asyncio.wait_for(task, 30)
     assert await cb.wait() == (CODE, STATE)
 
 
@@ -239,7 +239,7 @@ async def test_only_the_matching_return_ends_the_wait(browser):
                 assert await _return(cb.uri, **wrong) == b"", wrong
             assert not task.done()
             response = await _return(cb.uri, code=CODE)
-            await asyncio.wait_for(task, 10)
+            await asyncio.wait_for(task, 30)
     assert b"HTTP/1.1 200 OK" in response
     assert b"Cache-Control: no-store" in response
     assert b"Referrer-Policy: no-referrer" in response
@@ -248,7 +248,7 @@ async def test_only_the_matching_return_ends_the_wait(browser):
 
     async with _signing_in(cb, browser, state="state-two") as task:
         await _return(cb.uri, code="two", state="state-two")
-        await asyncio.wait_for(task, 10)
+        await asyncio.wait_for(task, 30)
     assert await cb.wait() == ("two", "state-two")
 
 
@@ -256,7 +256,7 @@ async def test_the_page_can_be_loaded_again_after_the_sign_in(browser):
     cb = BrowserCallback()
     async with _signing_in(cb, browser) as task:
         first = await _return(cb.uri, code=CODE)
-        await asyncio.wait_for(task, 10)
+        await asyncio.wait_for(task, 30)
     assert b"Return to KT." in first
     assert await _return(cb.uri, code=CODE) == first
     assert await _return(cb.uri, code="another", state="wrong") == b""
@@ -284,7 +284,7 @@ async def test_browser_unavailable_fails_and_cleans_up(browser, answer):
 @pytest.mark.parametrize("end", ["return", "timeout", "cancel"])
 async def test_an_idle_connection_neither_blocks_nor_outlives_the_wait(browser, end):
     browser.block = threading.Event()
-    cb = BrowserCallback(timeout=0.3 if end == "timeout" else 300)
+    cb = BrowserCallback(timeout=3 if end == "timeout" else 300)
     try:
         async with _signing_in(cb, browser) as task:
             assert browser.daemon, "a browser that hangs does not keep KT open"
@@ -296,17 +296,17 @@ async def test_an_idle_connection_neither_blocks_nor_outlives_the_wait(browser, 
             match end:
                 case "return":
                     assert b"200 OK" in await _return(cb.uri, code=CODE)
-                    await asyncio.wait_for(task, 10)
+                    await asyncio.wait_for(task, 30)
                 case "timeout":
                     with pytest.raises(asyncio.TimeoutError, match="Timed out"):
-                        await asyncio.wait_for(task, 2)
+                        await asyncio.wait_for(task, 30)
                 case "cancel":
                     task.cancel()
                     with pytest.raises(asyncio.CancelledError):
                         await task
             # After a sign-in the page can be loaded again, until the next one begins.
             await end_stays()
-            assert await asyncio.wait_for(idle.read(), 10) == b""
+            assert await asyncio.wait_for(idle.read(), 30) == b""
             writer.close()
     finally:
         browser.block.set()

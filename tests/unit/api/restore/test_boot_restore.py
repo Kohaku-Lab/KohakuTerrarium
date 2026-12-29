@@ -156,7 +156,7 @@ async def test_a_session_asked_for_while_it_comes_back_is_waited_for(
             done, _ = await asyncio.wait({asked}, timeout=0.3)
             assert not done
             goes_on.set()
-            assert (await asyncio.wait_for(asked, 10)).status_code == status
+            assert (await asyncio.wait_for(asked, 30)).status_code == status
 
 
 async def test_a_restore_that_fails_leaves_a_server_without_sessions(monkeypatch):

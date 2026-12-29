@@ -142,7 +142,7 @@ async def test_a_question_waits_on_while_its_machine_is_away(
 
         told.clear()
         await one.come_back()
-        replies = [await asyncio.wait_for(asking[name], 20) for name in (far, alone)]
+        replies = [await asyncio.wait_for(asking[name], 30) for name in (far, alone)]
         assert [reply.action_id for reply in replies] == ["allow_once", "no"]
         await wait_until(lambda: told)
         news.stop()

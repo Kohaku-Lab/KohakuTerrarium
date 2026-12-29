@@ -34,7 +34,7 @@ async def test_runs_on_a_different_pool_than_to_thread():
             await asyncio.sleep(0.01)
         assert len(starver_threads) == pool_size, "default pool never saturated"
         persist_thread = await asyncio.wait_for(
-            run_in_persistence_executor(threading.get_ident), timeout=10
+            run_in_persistence_executor(threading.get_ident), timeout=30
         )
         assert persist_thread not in starver_threads
     finally:

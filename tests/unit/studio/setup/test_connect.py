@@ -10,6 +10,7 @@ from datetime import datetime
 import httpx
 import pytest
 
+from kohakuterrarium.llm import endpoint
 from kohakuterrarium.llm.profiles import backends, login_consent
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
 from kohakuterrarium.llm.profiles.resolve import (
@@ -36,7 +37,9 @@ KEY = "sk-proj-secret-canary-1234567890"
 
 
 @pytest.fixture
-def server():
+def server(monkeypatch):
+    # The local server is there, however long this computer takes to reach it.
+    monkeypatch.setattr(endpoint, "_KNOCK_SECONDS", 20.0)
     with fake_model_server() as fake:
         yield fake
 

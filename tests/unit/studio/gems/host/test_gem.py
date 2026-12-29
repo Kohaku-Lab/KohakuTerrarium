@@ -331,7 +331,7 @@ async def test_a_rest_stops_a_wake_that_has_only_begun(life, ruby, opening, rest
         await asyncio.sleep(0)
     while opening == "opening" and not agent.in_turn:
         await asyncio.sleep(0)
-    await asyncio.wait_for(ruby.rest(), 10)
+    await asyncio.wait_for(ruby.rest(), 30)
     await life.settled()
     assert life.minds.read[read:] == [], "its model was never asked"
     assert life.wakes()[-1]["outcome"] == "interrupted"
@@ -715,7 +715,7 @@ async def test_a_part_that_splits_off_is_still_its_own(life, ruby):
     turns = [asyncio.create_task(part.agent.run(asked)) for part in parts]
     await wait_until(lambda: all(question_of(part) for part in parts))
     await life.pass_time(31 * 60)
-    await asyncio.wait_for(asyncio.gather(*turns), 10)
+    await asyncio.wait_for(asyncio.gather(*turns), 30)
 
     # Without the Gem, what lived with it is the user's.
     home = life.engine._session_stores[ruby.session.id]

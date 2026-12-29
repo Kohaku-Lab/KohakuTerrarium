@@ -21,6 +21,7 @@ from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.terrarium.service.remote import RemoteTerrariumService
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from tests.helpers.waiting import wait_until
 
 operations.load()
 
@@ -83,6 +84,7 @@ async def node_under_test(engine: Terrarium, way: str) -> AsyncIterator[NodeUnde
     TerrariumRuntimeAdapter(engine, client)
     TerrariumEventsAdapter(engine, client)
     await client.start()
+    await wait_until(lambda: client.client_id in host.alive_clients())
     cluster = way == "cluster"
     demux = None if cluster else StreamDemux(host)
     own = Terrarium() if cluster else None

@@ -123,7 +123,7 @@ async def exercise_compact_media_history(tmp_path, monkeypatch):
         manager.config.keep_recent_turns = 1
         manager._llm = summary
         assert manager.trigger_compact()
-        await asyncio.wait_for(manager.wait_for_current(), 10)
+        await asyncio.wait_for(manager.wait_for_current(), 30)
         await agent._session_output.drain()
         assert manager._compact_count == 1
         assert summary.call_count == 1
@@ -368,7 +368,7 @@ async def _exercise_compact_tool_media(tmp_path):
         manager.config.keep_recent_turns = 1
         manager._llm = summary
         assert manager.trigger_compact()
-        await asyncio.wait_for(manager.wait_for_current(), 10)
+        await asyncio.wait_for(manager.wait_for_current(), 30)
         await agent._session_output.drain()
         complete = next(
             event

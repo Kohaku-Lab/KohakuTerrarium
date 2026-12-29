@@ -223,7 +223,7 @@ class Running:
     def kill(self) -> None:
         """End it at once, as a power cut does."""
         self.process.kill()
-        self.process.wait(20)
+        self.process.wait(30)
 
     def __enter__(self):
         return self

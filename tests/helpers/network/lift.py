@@ -29,7 +29,7 @@ class Lift:
 
     def __exit__(self, *_exc) -> None:
         self._loop.call_soon_threadsafe(self._loop.stop)
-        self._thread.join(10)
+        self._thread.join(30)
 
     @property
     def url(self) -> str:

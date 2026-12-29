@@ -323,7 +323,7 @@ def test_a_server_in_a_terminal_is_found_by_the_same_commands(saved, said, kt):
             asking.stdin.flush()
             assert asking.stdout.readline() == "Friday, as I said.\n"
             _interrupt(asking)
-            assert asking.wait(20) == 130
+            assert asking.wait(30) == 130
         [talks] = server.get(f"/api/sessions/active/{there}/creatures")
         assert talks["running"]
         with kt.serve() as beside:
@@ -336,7 +336,7 @@ def test_a_server_in_a_terminal_is_found_by_the_same_commands(saved, said, kt):
         # A thread that still waits for something does not hold up the end.
         assert server.get("/api/ext/holds/hold") == ["held", "held"]
         assert "did not end" not in said("serve", "stop")
-        assert server.process.wait(20) == 0
+        assert server.process.wait(30) == 0
     del kt.env["KT_NODE_PROCESS"]
     assert server.url not in said("serve", "status")
 

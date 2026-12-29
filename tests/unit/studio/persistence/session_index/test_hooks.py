@@ -101,7 +101,7 @@ class TestSessionIndexHook:
                 store.append_event, "alice", "user_input", {"content": "first"}
             )
             assert entered.wait(30), "index refresh did not start"
-            first.result(timeout=20)
+            first.result(timeout=30)
             for _ in range(25):
                 store.submit(
                     store.append_event, "alice", "text", {"content": "progress"}

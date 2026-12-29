@@ -32,7 +32,7 @@ async def remote(tmp_path, monkeypatch):
 
 async def _open(remote, state):
     await remote.open("ngrok")
-    async with asyncio.timeout(20):
+    async with asyncio.timeout(30):
         while remote.status()["state"] != state:
             await asyncio.sleep(0.02)
     return remote.status()

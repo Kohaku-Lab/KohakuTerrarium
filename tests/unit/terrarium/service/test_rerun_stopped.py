@@ -181,10 +181,10 @@ async def test_stop_during_the_startup_turn_refuses_the_rerun(saved):
 
     llm.chat = held
     rerun = asyncio.create_task(service.regenerate(creature.creature_id))
-    await asyncio.wait_for(entered.wait(), 10)
-    await asyncio.wait_for(service.engine.stop(creature), 20)
+    await asyncio.wait_for(entered.wait(), 30)
+    await asyncio.wait_for(service.engine.stop(creature), 30)
     with pytest.raises(HistoryMutationConflictError) as refused:
-        await asyncio.wait_for(rerun, 10)
+        await asyncio.wait_for(rerun, 30)
     assert refused.value.code == "not_running"
     assert not creature.is_running
 

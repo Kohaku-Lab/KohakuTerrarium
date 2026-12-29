@@ -220,7 +220,7 @@ class TestBatchingInvariants:
             )
             await agent.inject_input("also this", source="web")
             release.set()
-            await asyncio.wait_for(turn, timeout=10)
+            await asyncio.wait_for(turn, timeout=30)
 
             banners = [m for k, m in captured if k == "background_result"]
             assert (

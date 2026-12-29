@@ -42,7 +42,7 @@ async def _open_shell(node):
 
 
 async def _ended(pid):
-    async with asyncio.timeout(10):
+    async with asyncio.timeout(30):
         while psutil.pid_exists(pid):
             await asyncio.sleep(0.05)
 
@@ -61,7 +61,7 @@ async def test_the_stream_ends_with_the_shell(engine, way):
     async with node_under_test(engine, way) as node:
         stream, pid = await _open_shell(node)
         await stream.send({"type": "input", "data": "exit\r"})
-        async with asyncio.timeout(10):
+        async with asyncio.timeout(30):
             async for _ in stream:
                 pass
         await _ended(pid)
@@ -73,7 +73,7 @@ async def test_a_broken_link_ends_the_shell(engine, way):
         stream, pid = await _open_shell(node)
         await node.cut()
         with pytest.raises(NodeLostError):
-            async with asyncio.timeout(10):
+            async with asyncio.timeout(30):
                 async for _ in stream:
                     pass
         await _ended(pid)

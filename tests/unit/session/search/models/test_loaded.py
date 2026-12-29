@@ -22,8 +22,9 @@ def _until(true) -> None:
 
 
 def test_a_model_is_shared_while_it_is_used_and_goes_after_that():
-    models = LoadedModels(keep=0.05)
+    models = LoadedModels(keep=0.5)
     seen: list[weakref.ref] = []
+    begun = threading.Semaphore(0)
 
     def load():
         model = _Model()
@@ -31,6 +32,7 @@ def test_a_model_is_shared_while_it_is_used_and_goes_after_that():
         return model
 
     def work():
+        begun.release()
         with models.use("a", load):
             pass
 
@@ -38,11 +40,13 @@ def test_a_model_is_shared_while_it_is_used_and_goes_after_that():
         searches = [threading.Thread(target=work) for _ in range(4)]
         for search in searches:
             search.start()
+        for _ in searches:
+            assert begun.acquire(timeout=30)
         # Longer than it is kept: one at work stays.
-        time.sleep(0.1)
+        time.sleep(0.6)
         assert seen[0]() is not None
     for search in searches:
-        search.join()
+        search.join(30)
     assert len(seen) == 1
     _until(lambda: seen[0]() is None)
     work()

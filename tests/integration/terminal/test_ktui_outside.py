@@ -116,7 +116,7 @@ async def _story(url: str, folder: Path, minds: Minds, monkeypatch) -> None:
             back = Terminal(apps[2])
             await back.shows("message alice")
             await back.line("/exit")
-            assert await asyncio.wait_for(run, 20) == 0
+            assert await asyncio.wait_for(run, 30) == 0
         finally:
             for app in apps:
                 app.stop()

@@ -107,6 +107,9 @@ def install():
 
     def run_in_executor(self, executor, func, *args):
         what = _name(func)
+        if what.endswith("wait_inner"):
+            # Textual's sleep: it waits on handles that a cancel closes at once.
+            return in_executor(self, executor, func, *args)
 
         @functools.wraps(func, assigned=())
         def slowly(*given):

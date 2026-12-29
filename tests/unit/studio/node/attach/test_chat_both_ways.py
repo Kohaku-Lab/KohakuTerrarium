@@ -58,7 +58,7 @@ async def _open(node, authority=None):
 async def _until(stream, kind):
     """The frames up to the first of ``kind``."""
     frames = []
-    async with asyncio.timeout(10):
+    async with asyncio.timeout(30):
         async for frame in stream:
             frames.append(frame)
             if kind in (frame["type"], frame.get("activity_type")):
@@ -120,7 +120,7 @@ async def test_the_introduction_names_every_member_first(node):
 
 async def _rest(stream):
     """The frames until the stream ends by itself."""
-    async with asyncio.timeout(10):
+    async with asyncio.timeout(30):
         return [frame async for frame in stream]
 
 

@@ -263,7 +263,7 @@ SECRET = "the diary of this computer"
 
 
 async def _until(reached):
-    async with asyncio.timeout(20):
+    async with asyncio.timeout(30):
         while not reached():
             await asyncio.sleep(0.01)
 

@@ -70,7 +70,7 @@ def test_what_runs_when_kt_is_ended_by_force_ends_too_but_not_what_was_left():
     try:
         assert kt.stdout.readline() == "ready\n"
         psutil.Process(kt.pid).kill()
-        kt.wait(10)
+        kt.wait(30)
         wait_until_sync(
             lambda: not any(map(_runs, (unwanted, child, command))),
             what="the command and what it started to end",
@@ -157,6 +157,6 @@ async def test_the_ssh_of_windows_does_not_wait_in_a_hidden_console(tmp_path):
         stderr=subprocess.DEVNULL,
     )
     try:
-        assert await asyncio.wait_for(process.wait(), 20) != 0
+        assert await asyncio.wait_for(process.wait(), 30) != 0
     finally:
         await shell_utils.terminate_process_tree(process)

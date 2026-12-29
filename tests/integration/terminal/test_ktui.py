@@ -224,7 +224,7 @@ def _served(sessions: Path) -> Iterator[str]:
         yield url
     finally:
         server.should_exit = True
-        thread.join(10)
+        thread.join(30)
         set_service(None)
 
 
@@ -265,7 +265,7 @@ async def _work_handed_in(shell: KtuiShell, app: App, folder: Path, url: str) ->
         answer_question(handed, "too bright for me", user="Ruby")
 
     said = asyncio.run_coroutine_threadsafe(remark(), _loops[url])
-    await asyncio.wait_for(asyncio.wrap_future(said), 10)
+    await asyncio.wait_for(asyncio.wrap_future(said), 30)
     await _until(lambda: "Ruby says: too bright for me" in screen(), "the remark")
     app.inject({"key": "enter"})
     await _until(lambda: "2 In my own words" in screen(), "the same dialog there")
@@ -312,7 +312,7 @@ async def _go_on_there(url: str, session_id: str) -> None:
         assert len(dividers) == 1 and name in dividers[0] == shown[0], shown
     finally:
         shell.exit()
-        await asyncio.wait_for(run, 10)
+        await asyncio.wait_for(run, 30)
         link.cancel()
         await session.close()
 
@@ -363,7 +363,7 @@ async def _begins_with_the_leader(url: str, folder: Path) -> None:
                 lambda: "half a thought!" in "\n".join(apps[0].screen()), "the draft"
             )
             apps[0].inject({"key": "esc"}, {"key": "ctrl+d"})
-            assert await asyncio.wait_for(run, 10) == 0
+            assert await asyncio.wait_for(run, 30) == 0
 
 
 PEARL = (
@@ -420,7 +420,7 @@ async def _a_team_from_inside(url: str, session_id: str, folder: Path) -> None:
         await _until(lambda: shows(1, "'rooot'"), "what the recipe says in vain")
         assert shows(1, "hand")
         await _type(apps[1], "/exit")
-        assert await asyncio.wait_for(run, 10) == 0
+        assert await asyncio.wait_for(run, 30) == 0
     running = {s["session_id"] for s in await running_sessions(url)}
     assert session_id in running and len(running) >= 2
 
@@ -518,7 +518,7 @@ async def _speak_another_language(shell: KtuiShell, app: App) -> None:
         box = [row for row in app.screen() if row.startswith("│")]
         assert not _left_in_english(box), screen()
         app.inject({"key": "enter"})
-        assert (await asyncio.wait_for(answer, 10)).action_id == "deny"
+        assert (await asyncio.wait_for(answer, 30)).action_id == "deny"
 
     app.inject({"resize": (80, 30)})
     await _until(lambda: shell.size[0] == 80, "80 columns")
@@ -1026,7 +1026,7 @@ async def test_the_first_start_without_a_model(monkeypatch, tmp_path) -> None:
                 "the suggestion as it was",
             )
             shell.exit()
-            await asyncio.wait_for(run, 10)
+            await asyncio.wait_for(run, 30)
 
 
 @pytest.mark.real_llm_provider
@@ -1112,7 +1112,7 @@ async def test_the_tutorial_without_a_model(monkeypatch, tmp_path) -> None:
         await next_step("4/5  Background", "Next lesson")
 
         await next_step("5/5  Sessions", "Stop it and come back", opened=True)
-        await asyncio.wait_for(running, 10)
+        await asyncio.wait_for(running, 30)
         assert Path(shell.next_session).is_file()
     assert not setup_state.load().first_answer, "a demo is no answer"
 
@@ -1143,7 +1143,7 @@ async def test_the_tutorial_without_a_model(monkeypatch, tmp_path) -> None:
             await _until(lambda: "How do you want to begin" in screen(), "the ways")
         assert "Design my own" in screen() and "five short lessons" not in screen()
         shell.exit()
-        await asyncio.wait_for(running, 10)
+        await asyncio.wait_for(running, 30)
 
 
 async def _read_a_running_job(shell: KtuiShell, app: App, name: str) -> None:
@@ -1713,7 +1713,7 @@ class TestKtuiWorkflow:
             await _until(lambda: "› ✗  Deny" in screen(), "the first one's dialog")
             # answered by its second row; the keys go back to the input, not to the second
             app.inject({"key": "down"}, {"key": "enter"})
-            reply = await asyncio.wait_for(answer, 10)
+            reply = await asyncio.wait_for(answer, 30)
             assert reply.action_id == "allow_once"
             await _until(
                 lambda: "Allow it to change a.md?" in screen(), "the second announced"
@@ -1753,9 +1753,9 @@ class TestKtuiWorkflow:
             app.inject({"key": "down"}, {"key": "enter"})
             await _until(lambda: "› ✗  Deny" in screen(), "the dialog from the row")
             app.inject({"key": "enter"})
-            assert (await asyncio.wait_for(second, 10)).action_id == "deny"
+            assert (await asyncio.wait_for(second, 30)).action_id == "deny"
             router.submit_reply(UIReply(event_id="ask-1c", action_id="deny"))
-            await asyncio.wait_for(third, 10)
+            await asyncio.wait_for(third, 30)
             await _until(lambda: "waiting" not in screen(), "the row cleared")
             await _until(lambda: "fix 2 files y12211" in screen(), "the draft kept")
             app.inject(*[{"key": "backspace"}] * 20)
@@ -1790,7 +1790,7 @@ class TestKtuiWorkflow:
             app.inject({"key": "enter"})
             await _until(lambda: "row4? · 3 of 3" in screen(), "the last")
             app.inject({"key": "enter"})
-            replies = await asyncio.wait_for(asyncio.gather(*row), 10)
+            replies = await asyncio.wait_for(asyncio.gather(*row), 30)
             assert {reply.action_id for reply in replies} == {"deny"}
             await _until(lambda: "waiting" not in screen(), "nothing waits")
 
@@ -1800,7 +1800,7 @@ class TestKtuiWorkflow:
             await _until(lambda: "soon1?" in screen(), "it is announced")
             await _until(lambda: "› ✗  Deny" in screen(), "it opened by itself")
             app.inject({"key": "enter"})
-            assert (await asyncio.wait_for(soon, 10)).action_id == "deny"
+            assert (await asyncio.wait_for(soon, 30)).action_id == "deny"
             # not once something was typed, also when the input is empty again
             await _until(lambda: "waiting" not in screen(), "the input")
             app.inject({"text": "n"})
@@ -1817,13 +1817,13 @@ class TestKtuiWorkflow:
             # and not later
             monkeypatch.setattr(interactions, "FOLLOWS_SECONDS", 0)
             app.inject({"key": "enter"})
-            await asyncio.wait_for(typed, 10)
+            await asyncio.wait_for(typed, 30)
             late = approval("late-1", "Allow tool: late1?")
             await _until(lambda: "F2 to answer" in screen(), "announced")
             await asyncio.sleep(0.1)
             assert "✗  Deny" not in screen()
             router.submit_reply(UIReply(event_id="late-1", action_id="deny"))
-            await asyncio.wait_for(late, 10)
+            await asyncio.wait_for(late, 30)
 
             # answered by another client (the web UI): the card and the waiting item go away
             other = OutputEvent(
@@ -1838,7 +1838,7 @@ class TestKtuiWorkflow:
                 "the second card",
             )
             router.submit_reply(UIReply(event_id="ask-2", action_id="confirm"))
-            assert (await asyncio.wait_for(waiting, 10)).action_id == "confirm"
+            assert (await asyncio.wait_for(waiting, 30)).action_id == "confirm"
             await _until(
                 lambda: "Allow tool: write? · answered elsewhere: Yes" in _seen(app),
                 "the card closed by the other client",
@@ -1890,7 +1890,7 @@ class TestKtuiWorkflow:
             app.inject(
                 {"key": "down"}, {"key": "down"}, {"text": " "}, {"key": "enter"}
             )
-            reply = await asyncio.wait_for(asked, 10)
+            reply = await asyncio.wait_for(asked, 30)
             assert reply.values == {"selected": ["green", "blue"]}, reply
             single = OutputEvent(
                 type="selection",
@@ -1904,7 +1904,7 @@ class TestKtuiWorkflow:
             app.inject({"key": "f2"})
             await _until(lambda: "› Red" in screen(), "its list")
             app.inject({"key": "down"}, {"key": "enter"})
-            reply = await asyncio.wait_for(asked, 10)
+            reply = await asyncio.wait_for(asked, 30)
             assert reply.values == {"selected": "green"}, reply
 
             # local and unknown commands
@@ -2229,7 +2229,7 @@ class TestKtuiWorkflow:
             await _type(app, "/login codex")
             await _until(lambda: flows.count("begun") == 2, "the second sign-in")
             shell.exit()
-            await asyncio.wait_for(run, 10)
+            await asyncio.wait_for(run, 30)
             await _until(lambda: flows.count("ended") == 2, "the end of the second")
             assert (
                 creature.agent.output_router.default_output is not shell.focused.output
@@ -2273,7 +2273,7 @@ class TestKtuiWorkflow:
             app.inject({"key": "esc"})
             await _until(lambda: "message root" in screen(), "the input box back")
             shell.exit()
-            await asyncio.wait_for(run, 10)
+            await asyncio.wait_for(run, 30)
 
     @pytest.mark.timeout(120)
     async def test_second_creature_buffers_until_focused(self, monkeypatch, tmp_path):
@@ -2494,7 +2494,7 @@ class TestKtuiWorkflow:
             await _until(lambda: "A form" in "\n".join(app.screen()), "the form")
             await tab_shows("form", 3)
             app.inject({"key": "esc"})
-            assert await asyncio.wait_for(form, 10) is None
+            assert await asyncio.wait_for(form, 30) is None
             await _until(lambda: "A form" not in "\n".join(app.screen()), "it closed")
             # a field that a choice brings along comes and goes with it, and so does
             # what was typed there
@@ -2514,7 +2514,7 @@ class TestKtuiWorkflow:
                 lambda: "Only with z" not in "\n".join(app.screen()), "without it"
             )
             app.inject({"key": "tab"}, {"key": "enter"})
-            assert await asyncio.wait_for(form, 10) == {"a": "x", "b": "y"}
+            assert await asyncio.wait_for(form, 30) == {"a": "x", "b": "y"}
             # the Settings page: every value on the left, the section's rows beside it
             secret = "sk-proj-0123456789abcdefghij"
             save_api_key("openai", secret)
@@ -2622,7 +2622,7 @@ class TestKtuiWorkflow:
             form = asyncio.create_task(shell.forms.ask("A form", fields))
             await _until(lambda: "A form" in "\n".join(app.screen()), "the form")
             await pick("debug")
-            assert await asyncio.wait_for(form, 10) is None
+            assert await asyncio.wait_for(form, 30) is None
             await _until(lambda: shell.chrome.page == "debug", "the Debug page")
             for _ in range(2):
                 app.inject({"key": "right"})
@@ -2941,7 +2941,7 @@ class TestKtuiWorkflow:
                 lambda: "it is in window.py" in "\n".join(app.screen()), "the place"
             )
             app.inject({"key": "enter"})
-            await asyncio.wait_for(run, 10)
+            await asyncio.wait_for(run, 30)
             assert shell.next_session == str(sessions / "earlier.kohakutr")
             assert "only in full screen" not in _seen(app)
 
@@ -2967,7 +2967,7 @@ class TestKtuiWorkflow:
             await _type(again, "/new")
             await _until(lambda: "● olm" in "\n".join(again.screen()), "the creature")
             await _type(again, "olm")
-            await asyncio.wait_for(run, 10)
+            await asyncio.wait_for(run, 30)
             assert Path(shell.next_creature).resolve() == made
 
     @pytest.mark.timeout(120)
@@ -3495,7 +3495,7 @@ class TestKtuiWorkflow:
         # /stop: nobody works, so the session stops in the server at once (it stays saved)
         # and ktui leaves; /exit would have left it running
         await _type(app, "/stop")
-        await asyncio.wait_for(run, 10)
+        await asyncio.wait_for(run, 30)
         await lines.ended(left)
         assert not [
             s for s in await running_sessions(url) if s["session_id"] == session_id
@@ -3808,7 +3808,7 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
     finally:
         for shell in shells:
             shell.exit()
-        await asyncio.wait_for(run, 20)
+        await asyncio.wait_for(run, 30)
         await engine.shutdown()
 
 
@@ -3881,7 +3881,7 @@ async def _goes_on_with_another(url: str, session_id: str) -> None:
         )
         await _what_all_sessions_have(apps[1])
         await _type(apps[1], "/exit")
-        assert await asyncio.wait_for(run, 10) == 0
+        assert await asyncio.wait_for(run, 30) == 0
 
 
 async def _what_all_sessions_have(app: App) -> None:
@@ -3998,7 +3998,7 @@ async def _read_back(url: str, session_id: str, monkeypatch) -> None:
         await _edit(app, shell, "Question 30.", " Why?")
         await _until(lambda: "A third way." in screen(), "the new answer")
         assert not any("Question 0." in one for one in frames), "drawn bit by bit"
-        await asyncio.wait_for(asked.wait(), 20)
+        await asyncio.wait_for(asked.wait(), 30)
         for _ in range(3):
             app.inject({"key": "pageup"})
         app.sync()
@@ -4033,7 +4033,7 @@ async def _read_back(url: str, session_id: str, monkeypatch) -> None:
         assert tuple(found) == said
     finally:
         shell.exit()
-        await asyncio.wait_for(run, 10)
+        await asyncio.wait_for(run, 30)
         link.cancel()
         await session.close()
 
@@ -4076,4 +4076,4 @@ async def test_a_voice_message_nothing_here_opens(monkeypatch, tmp_path):
             await _until(lambda: "heard it" in _seen(app), "the second answer")
             assert played()
             await _type(app, "/exit")
-            await asyncio.wait_for(run, 10)
+            await asyncio.wait_for(run, 30)

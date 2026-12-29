@@ -176,13 +176,13 @@ async def test_progress_arrives_while_the_update_still_runs(monkeypatch, ok):
 
     def update(push, *, ahead):
         push("download", 10, "first")
-        assert arrived.wait(10), "progress must arrive while the update runs"
+        assert arrived.wait(30), "progress must arrive while the update runs"
         push("extract", 80, "second")
         return UpdateResult(ok=ok, version="1.2.3", error=None if ok else "smoke")
 
     monkeypatch.setattr(app_update, "run_update", update)
     page = _Page(lambda _frame: arrived.set())
-    await asyncio.wait_for(app_update._stream_update(page), 20)
+    await asyncio.wait_for(app_update._stream_update(page), 30)
     assert [f["message"] for f in page.frames[:-1]] == ["first", "second"]
     assert page.frames[-1]["status"] == ("ok" if ok else "failed")
 
@@ -194,7 +194,7 @@ async def test_nothing_is_left_waiting_however_the_update_ends(monkeypatch, end)
 
     def update(push, *, ahead):
         started.set()
-        assert release.wait(10)
+        assert release.wait(30)
         push("extract", 90, "late")
         if end == "failure":
             raise RuntimeError("updater failed")

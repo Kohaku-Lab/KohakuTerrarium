@@ -116,9 +116,9 @@ async def test_nothing_is_sent_to_who_stopped_listening(listening):
 
     engine.get_creature("alice").chat = goes_on
     await node.ask(SAY_HI)
-    await asyncio.wait_for(begun.wait(), 10)
+    await asyncio.wait_for(begun.wait(), 30)
     assert (await node.ask(_msg("cancel_stream")))["cancelled"] is True
-    await asyncio.wait_for(left.wait(), 10)
+    await asyncio.wait_for(left.wait(), 30)
     await asyncio.sleep(0)
     assert node.told == []
 

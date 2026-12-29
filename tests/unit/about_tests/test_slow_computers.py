@@ -13,8 +13,9 @@ import pytest
 TESTS = Path(__file__).parents[2]
 # A file without any of these has none of the patterns.
 MAY_COUNT = re.compile(
-    r"timeout=[1-9][.\d]*\b|, [1-9](\.\d+)?\)|\.timeout\([1-9]|^\s+[1-9](\.\d+)?,?$"
-    r"| - \w+ < \d|sleep\(.*\)\n+\s+assert ",
+    r"timeout=[1-9](\.\d+)?\b|(wait_|finish_within|\)).*, [1-9](\.\d+)?\)"
+    r"|asyncio\.timeout\([1-9]|^\s+[1-9](\.\d+)?,?$| - \w+ < \d(\.\d+)?\b"
+    r"|sleep\(.*\)\n+\s+assert ",
     re.MULTILINE,
 )
 WAITS = re.compile(r"wait_|finish_within|asyncio\.timeout|sleep\(| - \w+ < \d")

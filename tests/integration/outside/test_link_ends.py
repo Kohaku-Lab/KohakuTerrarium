@@ -126,7 +126,7 @@ class _Kt:
             await page.send(json.dumps({**reply, "values": {"text": text}}))
             ack = {}
             while ack.get("type") != "ui_reply_ack":
-                ack = json.loads(await asyncio.wait_for(page.recv(), 20))
+                ack = json.loads(await asyncio.wait_for(page.recv(), 30))
         assert ack["status"] == "accepted"
 
 

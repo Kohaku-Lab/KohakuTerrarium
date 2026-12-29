@@ -207,7 +207,7 @@ class TestRenewing:
             token = real_load()
             loads.append(token.access_token)
             if len(loads) == 2 and loads[1] == "old":
-                assert renewed.wait(10)
+                assert renewed.wait(30)
                 deadline = time.monotonic() + 10
                 while grok_auth._refresh_tasks and time.monotonic() < deadline:
                     time.sleep(0.01)

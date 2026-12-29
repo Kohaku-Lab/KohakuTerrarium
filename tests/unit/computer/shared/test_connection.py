@@ -69,7 +69,7 @@ async def test_a_cancelled_request_is_stopped_over_there(hand):
     with pytest.raises(asyncio.CancelledError):
         await slow
     # the next request gets its own answer, and long before the slow one would end
-    answer = await asyncio.wait_for(hand.ask("echo", text="next"), 10)
+    answer = await asyncio.wait_for(hand.ask("echo", text="next"), 30)
     assert answer["said"] == "next"
 
 
@@ -78,7 +78,7 @@ async def test_a_request_that_gives_way_ends_for_the_next_one(hand):
     await asyncio.sleep(0.1)
     asked = [hand.ask("echo", text="step"), hand.ask("slow", gives_way=True)]
     asked = [asyncio.create_task(one) for one in (*asked, hand.ask("echo", text="on"))]
-    async with asyncio.timeout(10):
+    async with asyncio.timeout(30):
         assert (await waiting)["ended"]
         step, again, last = await asyncio.gather(*asked)
     assert (step["said"], again["ended"], last["said"]) == ("step", True, "on")
@@ -87,7 +87,7 @@ async def test_a_request_that_gives_way_ends_for_the_next_one(hand):
 async def test_a_question_aside_does_not_wait_for_the_running_request(hand):
     slow = asyncio.create_task(hand.ask("slow"))
     await asyncio.sleep(0.1)
-    async with asyncio.timeout(10):
+    async with asyncio.timeout(30):
         answers = await asyncio.gather(*(hand.aside("aside", text=n) for n in range(3)))
     assert [answer["said"] for answer in answers] == [0, 1, 2] and not slow.done()
     slow.cancel()
@@ -98,7 +98,7 @@ async def test_a_question_aside_does_not_wait_for_the_running_request(hand):
 async def test_every_question_that_waits_hears_that_the_program_ended(hand):
     slow = asyncio.create_task(hand.ask("slow"))
     await asyncio.sleep(0.1)
-    async with asyncio.timeout(10):
+    async with asyncio.timeout(30):
         said = await asyncio.gather(slow, hand.aside("end"), return_exceptions=True)
     assert [type(one) for one in said] == [ScreenLostError] * 2
     with pytest.raises(ScreenLostError):

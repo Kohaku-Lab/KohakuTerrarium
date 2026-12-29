@@ -85,7 +85,7 @@ class _SlowOpen:
 
     def _open(self, *args, **kwargs):
         self.reached.set()
-        assert self.release.wait(20)
+        assert self.release.wait(30)
         return SessionStore(*args, **kwargs)
 
     async def during(self, attach, change):

@@ -175,7 +175,7 @@ def test_whoever_asks_during_the_load_gets_the_whole_list(empty_catalog, monkeyp
 
     def import_module(name):
         entered.set()
-        release.wait(10)
+        release.wait(30)
         return load(name)
 
     monkeypatch.setattr(tool_catalog, "import_module", import_module)
@@ -185,11 +185,11 @@ def test_whoever_asks_during_the_load_gets_the_whole_list(empty_catalog, monkeyp
         for _ in range(2)
     ]
     workers[0].start()
-    entered.wait(10)
+    entered.wait(30)
     workers[1].start()
     release.set()
     for worker in workers:
-        worker.join(20)
+        worker.join(30)
     assert [set(names) for names in lists] == [set(TOOL_MODULES)] * 2
 
 

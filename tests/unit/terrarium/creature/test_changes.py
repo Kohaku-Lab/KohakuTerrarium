@@ -13,7 +13,7 @@ def _agent(folder: str):
 
 async def test_a_slow_repository_does_not_stop_the_event_loop(monkeypatch):
     release = threading.Event()
-    monkeypatch.setattr(changes, "list_changes", lambda *_: release.wait(20))
+    monkeypatch.setattr(changes, "list_changes", lambda *_: release.wait(30))
     waiting = asyncio.create_task(changes.agent_workspace_changes(_agent("/w")))
     await asyncio.sleep(0.05)
     assert not waiting.done()

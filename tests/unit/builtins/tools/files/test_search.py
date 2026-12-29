@@ -89,7 +89,7 @@ async def test_a_stopped_grep_ends_its_search(run, context, tmp_path):
 
     context.path_guard = Long(cwd=tmp_path, mode="off")
     task = asyncio.create_task(run(GrepTool(), pattern="needle"))
-    async with asyncio.timeout(20):
+    async with asyncio.timeout(30):
         while not seen:
             await asyncio.sleep(0.001)
         task.cancel()

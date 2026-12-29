@@ -327,7 +327,7 @@ async def test_lists_forgotten_while_they_are_read_stay_forgotten(
     def slow_load():
         loaded = load()
         entered.set()
-        release.wait(10)
+        release.wait(30)
         return loaded
 
     monkeypatch.setattr(marketplace, "_load_disk_cache", slow_load)

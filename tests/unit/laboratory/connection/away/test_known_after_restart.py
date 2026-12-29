@@ -103,7 +103,7 @@ async def test_who_comes_back_a_moment_before_the_team_is_brought_to_it(
     async with host_and_worker(tmp_path, monkeypatch) as one:
 
         async def run(*names):
-            async with asyncio.timeout(20):
+            async with asyncio.timeout(30):
                 while {c.name for c in await one.service.list_creatures()} != {*names}:
                     await asyncio.sleep(0.05)
 

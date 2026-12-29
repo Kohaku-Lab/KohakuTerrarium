@@ -333,7 +333,7 @@ async def test_a_word_to_nobody_comes_back_to_its_sender(tmp_path, monkeypatch, 
         answer = await one.http.post(f"/sessions/{saved.stem}/resume", json={})
         assert answer.status_code == 200, answer.text
         [lead] = one.node.engine.list_creatures()
-        await asyncio.wait_for(halfway.wait(), 10)
+        await asyncio.wait_for(halfway.wait(), 30)
 
         # Who belongs to the team is not settled yet, so both wait.
         for to in ("fra", "far"):
@@ -405,7 +405,7 @@ async def test_a_first_word_waits_for_who_is_about_to_come_back(tmp_path, monkey
         [lead] = one.node.engine.list_creatures()
         monkeypatch.setattr(absent, "may_return", slowly)
         await one.come_back()
-        await asyncio.wait_for(before_resume.wait(), 10)
+        await asyncio.wait_for(before_resume.wait(), 30)
 
         words = {"to": "far", "message": "a word to far"}
         sent = await _use(lead, GroupSendTool, tmp_path, **words)

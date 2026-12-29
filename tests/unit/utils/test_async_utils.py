@@ -82,7 +82,7 @@ async def test_stuck_calls_hold_no_shared_worker_and_no_exit():
 
     calls = [start_in_daemon_thread(stuck) for _ in range(40)]
     try:
-        assert await asyncio.wait_for(asyncio.to_thread(int, "5"), timeout=20) == 5
+        assert await asyncio.wait_for(asyncio.to_thread(int, "5"), timeout=30) == 5
         assert not any(call.done() for call in calls)
         assert threads and all(thread.daemon for thread in threads)
         waiting = asyncio.wrap_future(calls[0])
@@ -91,4 +91,4 @@ async def test_stuck_calls_hold_no_shared_worker_and_no_exit():
         assert not calls[0].done(), "who gives up on the result does not end the call"
     finally:
         release.set()
-    assert [call.result(timeout=20) for call in calls] == ["freed"] * 40
+    assert [call.result(timeout=30) for call in calls] == ["freed"] * 40

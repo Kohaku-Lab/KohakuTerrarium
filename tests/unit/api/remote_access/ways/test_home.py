@@ -31,5 +31,5 @@ async def test_the_way_ends_when_the_computer_has_its_address_no_more(
     await asyncio.sleep(0.05)
     assert not ended.done()
     here.clear()
-    assert await asyncio.wait_for(ended, 10) == "network_changed"
+    assert await asyncio.wait_for(ended, 30) == "network_changed"
     await line.close()

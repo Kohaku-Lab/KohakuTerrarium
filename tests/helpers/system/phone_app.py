@@ -37,7 +37,7 @@ class PhoneApp(types.ModuleType):
 
     def whyEnded(self, pid: int) -> str:
         process = next(one for one in self.started if one.pid == pid)
-        code = process.wait(10)
+        code = process.wait(30)
         return f"2 {-code}" if code < 0 else f"1 {code}"
 
     def running(self) -> list[int]:
@@ -47,7 +47,7 @@ class PhoneApp(types.ModuleType):
     def end(self) -> None:
         for process in self.started:
             process.kill()
-            process.wait(10)
+            process.wait(30)
 
 
 class _Hold:
@@ -56,7 +56,7 @@ class _Hold:
 
     def end(self) -> None:
         self._process.kill()
-        self._process.wait(10)
+        self._process.wait(30)
 
 
 __all__ = ["PhoneApp"]

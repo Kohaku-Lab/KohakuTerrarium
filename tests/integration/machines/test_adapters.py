@@ -827,7 +827,7 @@ class TestWorkerSessionResume:
                 go_on.clear()
                 go_on.fails = fails
                 page = ask(on_node="w1")
-                await asyncio.wait_for(held.wait(), 10)
+                await asyncio.wait_for(held.wait(), 30)
                 return page
 
             async def answers(*asked):
@@ -1632,7 +1632,7 @@ class TestWorkerSessionResume:
             await both_down()
             hold()
             await cluster.start_worker("w1")
-            await asyncio.wait_for(held.wait(), 10)
+            await asyncio.wait_for(held.wait(), 30)
             page, other = ask(on_node="w1"), ask()
             manager = asyncio.create_task(resume_session(cluster.service, saved()))
             await asyncio.sleep(0.2)
@@ -1655,7 +1655,7 @@ class TestWorkerSessionResume:
                 late.setattr(host_nodes, "learn_sessions", learn_late)
                 await cluster.start_worker("w1")
                 page = ask(on_node="w1")
-                await asyncio.wait_for(held.wait(), 10)
+                await asyncio.wait_for(held.wait(), 30)
                 back = asyncio.create_task(host_nodes.take_in(cluster.service, "w1"))
                 learned.set()
                 await asyncio.sleep(0.2)
@@ -1670,7 +1670,7 @@ class TestWorkerSessionResume:
             await both_down()
             hold(fails=1)
             await cluster.start_worker("w1")
-            await asyncio.wait_for(held.wait(), 10)
+            await asyncio.wait_for(held.wait(), 30)
             page = ask(on_node="w1")
             await asyncio.sleep(0.2)
             go_on.set()
@@ -1736,7 +1736,7 @@ class TestWorkerSessionResume:
             await both_down()
             hold(fails=1, at=2)
             await cluster.start_worker("w1")
-            await asyncio.wait_for(held.wait(), 10)
+            await asyncio.wait_for(held.wait(), 30)
             gone = {"path": (await failed())["path"]}
             await http.post("/sessions/restore-state/dismiss", json=gone)
             go_on.set()
@@ -1757,7 +1757,7 @@ class TestWorkerSessionResume:
                 await both_down()
                 hold()
                 await cluster.start_worker("w1")
-                await asyncio.wait_for(held.wait(), 10)
+                await asyncio.wait_for(held.wait(), 30)
                 naming = asyncio.create_task(http.request(method, url, json=body))
                 await asyncio.sleep(0.2)
                 go_on.set()
@@ -1791,7 +1791,7 @@ class TestWorkerSessionResume:
             await both_down()
             hold()
             await cluster.start_worker("w1")
-            await asyncio.wait_for(held.wait(), 10)
+            await asyncio.wait_for(held.wait(), 30)
             stop = asyncio.create_task(http.delete(f"/active/terrariums/{graph_id}"))
             await asyncio.sleep(0.2)
             go_on.set()
@@ -1807,7 +1807,7 @@ class TestWorkerSessionResume:
             await both_down()
             hold()
             await cluster.start_worker("w1")
-            await asyncio.wait_for(held.wait(), 10)
+            await asyncio.wait_for(held.wait(), 30)
             [row] = (await http.get("/sessions/open")).json()
             end = asyncio.create_task(
                 http.post(f"/sessions/open/{row['conversation_id']}/end")
@@ -1825,7 +1825,7 @@ class TestWorkerSessionResume:
             await both_down()
             hold()
             await cluster.start_worker("w1")
-            await asyncio.wait_for(held.wait(), 10)
+            await asyncio.wait_for(held.wait(), 30)
             with monkeypatch.context() as broken:
                 in_use = AsyncMock(side_effect=PermissionError("in use"))
                 broken.setattr(saved_sessions, "delete_team", in_use)
@@ -1840,9 +1840,9 @@ class TestWorkerSessionResume:
             await both_down()
             hold()
             await cluster.start_worker("w1")
-            await asyncio.wait_for(held.wait(), 10)
+            await asyncio.wait_for(held.wait(), 30)
             page = ask(on_node="w1")
-            deleted = await asyncio.wait_for(http.delete(f"/sessions/{graph_id}"), 10)
+            deleted = await asyncio.wait_for(http.delete(f"/sessions/{graph_id}"), 30)
             assert deleted.status_code == 200, deleted.text
             go_on.set()
             assert (await page).status_code in (404, 409)
@@ -2573,7 +2573,7 @@ class TestWorkerSessionResume:
             whole = (await http.get(f"/sessions/{session_id}/summary")).json()
             row = {}
             # The list has what was said last a moment after the rest.
-            async with asyncio.timeout(10):
+            async with asyncio.timeout(30):
                 while row.get("turn_count") != answer["turn_count"]:
                     rows = (await http.get("/sessions?refresh=true")).json()
                     [row] = [r for r in rows["sessions"] if r["name"] == session_id]

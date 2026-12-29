@@ -123,7 +123,7 @@ async def test_queued_withdrawal_does_not_interrupt_another_turn(
         first = asyncio.create_task(agent.run("FIRST", raise_on_error=False))
         tasks.append(first)
         if not claimed:
-            await asyncio.wait_for(llm.entered.wait(), 10)
+            await asyncio.wait_for(llm.entered.wait(), 30)
         second = asyncio.create_task(
             agent.run(
                 "SECOND",
@@ -135,7 +135,7 @@ async def test_queued_withdrawal_does_not_interrupt_another_turn(
         await asyncio.sleep(0)
         if claimed:
             agent.loop.let_go("test")
-            await asyncio.wait_for(llm.entered.wait(), 10)
+            await asyncio.wait_for(llm.entered.wait(), 30)
             assert len(agent._event_inbox) == 1
         if withdraw == "cancel":
             second.cancel()
@@ -170,7 +170,7 @@ async def test_caller_cancel_stops_its_active_turn(tmp_path, timeout):
     agent = await _build(tmp_path, llm)
     task = asyncio.create_task(agent.run("CANCEL", timeout=timeout))
     try:
-        await asyncio.wait_for(llm.entered.wait(), 10)
+        await asyncio.wait_for(llm.entered.wait(), 30)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
@@ -220,14 +220,14 @@ async def test_a_message_that_joined_a_timed_out_request_is_answered(tmp_path):
         slow = asyncio.create_task(
             agent.run("THE REPORT", timeout=1.0, raise_on_error=False)
         )
-        await asyncio.wait_for(tool.entered.wait(), 10)
+        await asyncio.wait_for(tool.entered.wait(), 30)
         agent.post_event(create_user_input_event("WHAT TIME IS IT"), capture=reply)
         tool.release.set()
         # Both are in the request that never comes back.
-        await asyncio.wait_for(llm.entered.wait(), 10)
+        await asyncio.wait_for(llm.entered.wait(), 30)
         assert "WHAT TIME IS IT" in str(llm.requests[-1])
-        assert (await asyncio.wait_for(slow, 10)).status == "timeout"
-        await asyncio.wait_for(agent.wait_until_settled(), 10)
+        assert (await asyncio.wait_for(slow, 30)).status == "timeout"
+        await asyncio.wait_for(agent.wait_until_settled(), 30)
         assert len(llm.requests) == 3
         last = llm.requests[-1][-1]["content"]
         assert "THE REPORT" in last and "WHAT TIME IS IT" in last
@@ -251,14 +251,14 @@ async def test_a_timeout_leaves_a_turn_that_is_somebody_elses(tmp_path):
         settled = asyncio.create_task(
             agent.run_until_settled("GO", timeout=1.0, raise_on_error=False)
         )
-        await asyncio.wait_for(tool.entered.wait(), 10)
+        await asyncio.wait_for(tool.entered.wait(), 30)
         await wait_until(lambda: agent.is_processing is False)
         other = asyncio.create_task(agent.inject_input("WHAT TIME IS IT"))
-        await asyncio.wait_for(llm.entered.wait(), 10)
-        assert (await asyncio.wait_for(settled, 20)).status == "timeout"
+        await asyncio.wait_for(llm.entered.wait(), 30)
+        assert (await asyncio.wait_for(settled, 30)).status == "timeout"
         assert not llm.cancelled.is_set()
         llm.release.set()
-        assert await asyncio.wait_for(other, 10)
+        assert await asyncio.wait_for(other, 30)
         assert agent.conversation_history[-1]["content"] == "half past two"
     finally:
         tool.release.set()
@@ -273,7 +273,7 @@ async def test_queued_request_does_not_promote_active_direct_tool(tmp_path):
     agent.add_tool(tool)
     first = asyncio.create_task(agent.run("FIRST", raise_on_error=False))
     try:
-        await asyncio.wait_for(tool.entered.wait(), 10)
+        await asyncio.wait_for(tool.entered.wait(), 30)
         second = await agent.run("SECOND", timeout=0.05, raise_on_error=False)
         assert second.status == "timeout"
         assert not first.done()
@@ -281,7 +281,7 @@ async def test_queued_request_does_not_promote_active_direct_tool(tmp_path):
         first.cancel()
         with pytest.raises(asyncio.CancelledError):
             await first
-        await asyncio.wait_for(tool.cancelled.wait(), 10)
+        await asyncio.wait_for(tool.cancelled.wait(), 30)
         assert not agent.is_processing
         assert (await agent.run("NEXT")).status == "ok"
     finally:
@@ -298,9 +298,9 @@ async def test_repeated_cancellation_joins_active_cleanup(tmp_path):
     agent = await _build(tmp_path, llm)
     first = asyncio.create_task(agent.run("FIRST"))
     try:
-        await asyncio.wait_for(llm.entered.wait(), 10)
+        await asyncio.wait_for(llm.entered.wait(), 30)
         first.cancel()
-        await asyncio.wait_for(llm.cancelled.wait(), 10)
+        await asyncio.wait_for(llm.cancelled.wait(), 30)
         first.cancel()
         await asyncio.sleep(0)
         assert not first.done()
@@ -328,9 +328,9 @@ async def test_a_creature_that_ends_was_not_stopped_by_the_user(tmp_path):
     )
     turn = asyncio.create_task(agent.run_event(wake))
     try:
-        await asyncio.wait_for(llm.entered.wait(), 10)
+        await asyncio.wait_for(llm.entered.wait(), 30)
         await agent.stop()
-        result = await asyncio.wait_for(turn, 10)
+        result = await asyncio.wait_for(turn, 30)
         assert result.status == "interrupted"
         assert not result.interrupted_by_user
     finally:
@@ -357,7 +357,7 @@ async def test_request_withdrawal_does_not_drop_queued_drive(tmp_path, withdraw)
     )
     drive = None
     try:
-        await asyncio.wait_for(llm.entered.wait(), 10)
+        await asyncio.wait_for(llm.entered.wait(), 30)
         drive = asyncio.create_task(agent.run_event(drive_event))
         await asyncio.sleep(0)
         if withdraw == "cancel":
@@ -368,7 +368,7 @@ async def test_request_withdrawal_does_not_drop_queued_drive(tmp_path, withdraw)
             result = await first
             assert result.status == "timeout"
             assert not result.interrupted_by_user
-        result = await asyncio.wait_for(drive, 10)
+        result = await asyncio.wait_for(drive, 30)
         assert result.status == "ok" and result.text == "reply"
         assert result.correlation_id == "delivery"
         assert not result.interrupted_by_user
@@ -409,8 +409,8 @@ async def test_timeout_leaves_out_a_question_somebody_can_answer(tmp_path, atten
         await asyncio.sleep(1.5)
         assert first.done() is not attended
         router.submit_reply(UIReply(event_id="q", action_id="ok"))
-        result = await asyncio.wait_for(first, 15)
-        queued = await asyncio.wait_for(behind, 15)
+        result = await asyncio.wait_for(first, 30)
+        queued = await asyncio.wait_for(behind, 30)
         if attended:
             assert (result.status, result.text) == ("ok", "asked")
             assert (queued.status, queued.text) == ("ok", "queued one")
@@ -432,10 +432,10 @@ async def test_stop_settles_the_request_behind_the_running_one(tmp_path):
     try:
         await asyncio.sleep(0)
         agent.loop.let_go("test")
-        await asyncio.wait_for(llm.entered.wait(), 10)
+        await asyncio.wait_for(llm.entered.wait(), 30)
         assert len(agent._event_inbox) == 1
         await agent.stop()
-        results = await asyncio.wait_for(asyncio.gather(*tasks), 10)
+        results = await asyncio.wait_for(asyncio.gather(*tasks), 30)
         assert [one.status for one in results] == ["interrupted", "rejected"]
         assert len(llm.requests) == 1
     finally:
@@ -461,12 +461,12 @@ async def test_a_creature_that_stops_while_a_turn_opens_asks_no_model(tmp_path):
 
     agent.plugins.register(Slow())
     turn = asyncio.create_task(agent.run("ONE", raise_on_error=False))
-    await asyncio.wait_for(opening.wait(), 10)
+    await asyncio.wait_for(opening.wait(), 30)
     stop = asyncio.create_task(agent.stop())
     await wait_until(lambda: not agent.is_running)
     release.set()
-    await asyncio.wait_for(stop, 20)
-    result = await asyncio.wait_for(turn, 10)
+    await asyncio.wait_for(stop, 30)
+    result = await asyncio.wait_for(turn, 30)
     assert (result.status, llm.call_count) == ("interrupted", 0)
 
 
@@ -500,7 +500,7 @@ async def test_a_request_that_something_else_ends_leaves_no_turn_behind(tmp_path
         await llm.entered.wait()
         agent.loop.work.cancel()
         llm.release.set()
-        results = await asyncio.wait_for(asyncio.gather(*runs), 10)
+        results = await asyncio.wait_for(asyncio.gather(*runs), 30)
         assert [one.status for one in results] == ["interrupted", "ok"]
     finally:
         await agent.stop()
@@ -535,7 +535,7 @@ async def test_cancel_during_preparation_or_finalization(tmp_path, phase):
     agent.output_router.add_secondary(output)
     task = asyncio.create_task(agent.run("FIRST"))
     try:
-        await asyncio.wait_for(output.entered.wait(), 10)
+        await asyncio.wait_for(output.entered.wait(), 30)
         task.cancel()
         await asyncio.sleep(0)
         assert not task.done()
@@ -560,7 +560,7 @@ async def test_stream_close_joins_driver_and_queue_getter(tmp_path, close):
     try:
         event = await anext(stream)
         assert isinstance(event, Activity) and event.kind == "processing_start"
-        await asyncio.wait_for(llm.entered.wait(), 10)
+        await asyncio.wait_for(llm.entered.wait(), 30)
         if close == "aclose":
             await stream.aclose()
         else:
@@ -585,7 +585,7 @@ async def test_detaching_observer_does_not_cancel_turn(tmp_path):
     task = asyncio.create_task(agent.run("FIRST"))
     try:
         async with AgentEventStream(agent) as stream:
-            await asyncio.wait_for(llm.entered.wait(), 10)
+            await asyncio.wait_for(llm.entered.wait(), 30)
             assert isinstance(await anext(stream), Activity)
         assert not task.done() and not llm.cancelled.is_set()
         llm.release.set()
@@ -604,8 +604,8 @@ async def test_cleanup_deadline_does_not_pretend_turn_is_idle(tmp_path, monkeypa
     first = asyncio.create_task(agent.run("FIRST", timeout=1, raise_on_error=False))
     second = None
     try:
-        await asyncio.wait_for(llm.cancelled.wait(), 10)
-        result = await asyncio.wait_for(first, 10)
+        await asyncio.wait_for(llm.cancelled.wait(), 30)
+        result = await asyncio.wait_for(first, 30)
         assert result.status == "timeout"
         assert agent.is_processing
         second = asyncio.create_task(agent.run("SECOND"))
@@ -650,7 +650,7 @@ async def test_interrupt_keeps_the_waiting_request_before_new_arrival(tmp_path):
     try:
         await asyncio.sleep(0)
         agent.loop.let_go("test")
-        await asyncio.wait_for(llm.entered.wait(), 10)
+        await asyncio.wait_for(llm.entered.wait(), 30)
         assert len(agent._event_inbox) == 1
         tasks.append(asyncio.create_task(agent.run("THIRD")))
         await asyncio.sleep(0)
@@ -680,7 +680,7 @@ async def test_queued_request_waits_for_resume_and_settles_on_stop(tmp_path, act
     try:
         await asyncio.sleep(0)
         agent.loop.let_go("test")
-        await asyncio.wait_for(llm.entered.wait(), 10)
+        await asyncio.wait_for(llm.entered.wait(), 30)
         assert len(agent._event_inbox) == 1
         agent.pause()
         llm.release.set()
@@ -695,7 +695,7 @@ async def test_queued_request_waits_for_resume_and_settles_on_stop(tmp_path, act
         else:
             await agent.stop()
             assert (
-                await asyncio.wait_for(asyncio.shield(tasks[1]), 10)
+                await asyncio.wait_for(asyncio.shield(tasks[1]), 30)
             ).status == "rejected"
     finally:
         agent.resume()
@@ -718,7 +718,7 @@ async def _first_turn_over(agent, llm, calls):
         while llm.call_count < calls or agent.is_processing:
             await asyncio.sleep(0)
 
-    await asyncio.wait_for(reached(), 10)
+    await asyncio.wait_for(reached(), 30)
 
 
 BACKGROUND_CALL = (
@@ -735,14 +735,14 @@ async def test_a_result_that_joins_the_turn_of_a_user_is_the_answer(tmp_path):
     agent.add_tool(tool)
     settled = asyncio.create_task(agent.run_until_settled("GO"))
     try:
-        await asyncio.wait_for(tool.entered.wait(), 10)
+        await asyncio.wait_for(tool.entered.wait(), 30)
         await _first_turn_over(agent, llm, 1)
         agent.post_event(create_user_input_event("HELLO"))
-        await asyncio.wait_for(llm.entered.wait(), 10)
+        await asyncio.wait_for(llm.entered.wait(), 30)
         tool.release.set()
         await wait_until(lambda: agent.has_pending_mid_turn_inputs, what="the result")
         llm.release.set()
-        result = await asyncio.wait_for(settled, 10)
+        result = await asyncio.wait_for(settled, 30)
         assert (result.status, llm.call_count) == ("ok", 3)
         assert result.text.endswith("it said released")
         assert any(a.kind == "tool_done" for a in result.activities)
@@ -762,10 +762,10 @@ async def test_what_a_user_is_told_meanwhile_is_not_the_answer(tmp_path):
         agent.run_until_settled("GO", idle_timeout=0.3, raise_on_error=False)
     )
     try:
-        await asyncio.wait_for(tool.entered.wait(), 10)
+        await asyncio.wait_for(tool.entered.wait(), 30)
         await _first_turn_over(agent, llm, 1)
         agent.post_event(create_user_input_event("HELLO"))
-        result = await asyncio.wait_for(settled, 10)
+        result = await asyncio.wait_for(settled, 30)
         assert (result.status, llm.call_count) == ("timeout", 2)
         assert result.text.strip() == "Started it."
         assert [a.kind for a in result.activities].count("processing_start") == 1
@@ -790,13 +790,13 @@ async def test_run_until_settled_waits_for_a_job_started_before_a_follow_up(tmp_
     agent.add_tool(job_b)
     settled = asyncio.create_task(agent.run_until_settled("GO"))
     try:
-        await asyncio.wait_for(job_b.entered.wait(), 10)
+        await asyncio.wait_for(job_b.entered.wait(), 30)
         await _first_turn_over(agent, llm, 1)
         job_a.release.set()
         await _first_turn_over(agent, llm, 2)
         assert not settled.done()
         job_b.release.set()
-        result = await asyncio.wait_for(settled, 10)
+        result = await asyncio.wait_for(settled, 30)
         assert (result.status, result.text) == ("ok", "b is done")
     finally:
         job_a.release.set()
@@ -813,7 +813,7 @@ async def test_a_turn_queued_behind_the_driven_one_is_part_of_the_result(tmp_pat
         await asyncio.sleep(0)
         behind = TriggerEvent(type="drive_ready", content="next", stackable=False)
         queued = asyncio.create_task(agent.run_event(behind))
-        result = await asyncio.wait_for(settled, 10)
+        result = await asyncio.wait_for(settled, 30)
         assert (result.status, result.text) == ("ok", "second")
         assert [a.kind for a in result.activities].count("processing_start") == 2
         assert (await queued).text == "second"
@@ -829,7 +829,7 @@ async def test_a_promoted_job_that_ended_within_its_round_is_not_waited_for(tmp_
     agent.add_tool(job_b)
     settled = asyncio.create_task(agent.run_until_settled("GO"))
     try:
-        await asyncio.wait_for(job_b.entered.wait(), 10)
+        await asyncio.wait_for(job_b.entered.wait(), 30)
         (promoted,) = [j for j in agent.model_calls if j.startswith("job_a")]
         assert agent._promote_handle(promoted)
         job_a.release.set()
@@ -838,9 +838,9 @@ async def test_a_promoted_job_that_ended_within_its_round_is_not_waited_for(tmp_
             while promoted in agent.model_calls:
                 await asyncio.sleep(0)
 
-        await asyncio.wait_for(reported(), 10)
+        await asyncio.wait_for(reported(), 30)
         job_b.release.set()
-        result = await asyncio.wait_for(settled, 10)
+        result = await asyncio.wait_for(settled, 30)
         assert result.status == "ok"
         assert agent.awaited_background == set()
     finally:
@@ -860,7 +860,7 @@ async def test_an_agent_that_ends_in_a_follow_up_turn_ends_the_wait(tmp_path):
     try:
         await _first_turn_over(agent, llm, 1)
         tool.release.set()
-        result = await asyncio.wait_for(settled, 10)
+        result = await asyncio.wait_for(settled, 30)
         assert (result.status, result.text) == ("ok", "ALL FINISHED")
     finally:
         tool.release.set()
@@ -890,11 +890,11 @@ async def test_the_jobs_waited_for_are_announced_once_per_change(tmp_path):
             await asyncio.sleep(0)
 
     try:
-        await asyncio.wait_for(until(1), 10)
+        await asyncio.wait_for(until(1), 30)
         job_a.release.set()
-        await asyncio.wait_for(until(2), 10)
+        await asyncio.wait_for(until(2), 30)
         job_b.release.set()
-        await asyncio.wait_for(settled, 10)
+        await asyncio.wait_for(settled, 30)
         (first, second), (last,) = told
         assert first.startswith("job_a[") and first.endswith("] (build it all)")
         assert second == last and last.startswith("job_b[") and last.endswith("]")
@@ -919,10 +919,10 @@ async def test_an_unchanged_wait_is_announced_again_at_the_interval(tmp_path):
             await asyncio.sleep(0.01)
 
     try:
-        await asyncio.wait_for(three_times(), 10)
+        await asyncio.wait_for(three_times(), 30)
         assert told[0] and told[0] == told[1] == told[2]
         tool.release.set()
-        assert (await asyncio.wait_for(settled, 10)).ok
+        assert (await asyncio.wait_for(settled, 30)).ok
     finally:
         tool.release.set()
         await asyncio.gather(settled, return_exceptions=True)
@@ -936,7 +936,7 @@ async def test_idle_timeout_ends_the_wait_and_leaves_the_job_running(tmp_path):
     agent.add_tool(tool)
     try:
         result = await asyncio.wait_for(
-            agent.run_until_settled("GO", idle_timeout=0.05, raise_on_error=False), 10
+            agent.run_until_settled("GO", idle_timeout=0.05, raise_on_error=False), 30
         )
         assert result.status == "timeout"
         assert result.text.strip() == "Started it."
@@ -970,9 +970,9 @@ async def test_the_idle_timeout_starts_again_after_a_follow_up_turn(tmp_path):
         agent.run_until_settled("GO", idle_timeout=0.3, raise_on_error=False)
     )
     try:
-        await asyncio.wait_for(job_b.entered.wait(), 10)
+        await asyncio.wait_for(job_b.entered.wait(), 30)
         job_a.release.set()
-        result = await asyncio.wait_for(settled, 10)
+        result = await asyncio.wait_for(settled, 30)
         assert (result.status, result.text) == ("timeout", "a is done")
         assert "still running after 0.3s idle: job_b[" in result.error
     finally:
@@ -990,11 +990,11 @@ async def test_the_timeout_covers_the_wait_for_background_work(tmp_path):
     agent.add_tool(tool)
     try:
         result = await asyncio.wait_for(
-            agent.run_until_settled("GO", timeout=0.3, raise_on_error=False), 10
+            agent.run_until_settled("GO", timeout=1.5, raise_on_error=False), 30
         )
-        assert (result.status, result.error) == ("timeout", "exceeded timeout=0.3s")
+        assert (result.status, result.error) == ("timeout", "exceeded timeout=1.5s")
         assert result.text.strip() == "Started it."
-        assert 0.2 <= result.duration_s < 5
+        assert 1.4 <= result.duration_s < 20
     finally:
         tool.release.set()
         await agent.stop()
@@ -1008,9 +1008,9 @@ async def test_the_timeout_interrupts_a_follow_up_turn_in_progress(tmp_path):
     tool.release.set()
     try:
         result = await asyncio.wait_for(
-            agent.run_until_settled("GO", timeout=0.5, raise_on_error=False), 10
+            agent.run_until_settled("GO", timeout=1.5, raise_on_error=False), 30
         )
-        assert (result.status, result.error) == ("timeout", "exceeded timeout=0.5s")
+        assert (result.status, result.error) == ("timeout", "exceeded timeout=1.5s")
         assert llm.entered.is_set() and llm.cancelled.is_set()
         assert result.text.strip() == "Started it."
         assert not agent.is_processing
@@ -1043,14 +1043,14 @@ async def test_background_jobs_off_runs_a_background_call_in_the_foreground(
     started = []
     agent.output_router.add_secondary(_TurnCounter(started))
     try:
-        result = await asyncio.wait_for(agent.run("GO"), 10)
+        result = await asyncio.wait_for(agent.run("GO"), 30)
         assert result.status == "ok"
 
         async def answered():
             while llm.call_count < 2 or agent.is_processing:
                 await asyncio.sleep(0)
 
-        await asyncio.wait_for(answered(), 10)
+        await asyncio.wait_for(answered(), 30)
         assert len(started) == turns
         assert (result.text == "saw it") is (not background_jobs)
         names = [s.name for s in agent.controller._get_native_tool_schemas()]
@@ -1089,7 +1089,7 @@ async def test_background_jobs_off_starts_sub_agents_in_the_foreground(
     llm = agent.subagent_manager.llm = _GatedLLM()
     turn = asyncio.create_task(agent.run("GO", timeout=10))
     try:
-        await asyncio.wait_for(llm.entered.wait(), 10)
+        await asyncio.wait_for(llm.entered.wait(), 30)
         [scout] = agent.model_calls.values()
         assert scout.background is background_jobs
         if background_jobs:

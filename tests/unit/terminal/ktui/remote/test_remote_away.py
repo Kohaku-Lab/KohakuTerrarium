@@ -191,7 +191,7 @@ async def test_a_terminal_attached_to_the_team_keeps_the_one_that_is_away(
         await session.refresh_creatures()
         assert absence_of(shown) is None
         await wait_until(lambda: shown.agent.remote_env is not None)
-        assert (await asyncio.wait_for(asking, 10)).values == {"text": "green"}
+        assert (await asyncio.wait_for(asking, 30)).values == {"text": "green"}
         assert (await http.get(f"{at}/far/input")).json()["answers"] == []
 
 

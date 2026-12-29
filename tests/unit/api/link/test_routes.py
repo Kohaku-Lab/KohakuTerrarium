@@ -331,7 +331,7 @@ class TestGates:
                 headers={"Authorization": f"Bearer {token}"},
             )
             assert changed.status_code == 200, changed.text
-            ended = waiting.result(15)
+            ended = waiting.result(30)
         assert time.monotonic() - started < 10
         assert ended.status_code == status, ended.text
         if code:

@@ -23,7 +23,7 @@ def market(monkeypatch):
 
     def ensure(spec):
         market.asked.append(spec)
-        assert market.may_come.wait(10)
+        assert market.may_come.wait(30)
         if market.fault:
             raise market.fault
         name = spec.lstrip("@")
@@ -42,7 +42,7 @@ def _states() -> dict[str, str]:
 
 
 async def _until(holds) -> None:
-    async with asyncio.timeout(10):
+    async with asyncio.timeout(30):
         while not holds():
             await asyncio.sleep(0.005)
 

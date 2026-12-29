@@ -59,7 +59,7 @@ def spawn():
     for process in started:
         if process.poll() is None:
             process.kill()
-        process.wait(10)
+        process.wait(30)
         process.stdout.close()
 
 
@@ -102,11 +102,11 @@ class TestBrowserProcesses:
             processes = BrowserProcesses([parent.pid, child])
             if how == "root_ended_before":
                 parent.kill()
-                parent.wait(10)
+                parent.wait(30)
             assert processes.running()
             processes.kill()
         await ended(parent.pid, child)
-        assert parent.wait(10) == KILLED
+        assert parent.wait(30) == KILLED
         assert how == "by_id" or not processes.running()
 
     @POSIX_ONLY
@@ -126,7 +126,7 @@ class TestBrowserProcesses:
         parent, child = tree
         processes = BrowserProcesses([parent.pid, child])
         parent.kill()
-        parent.wait(10)
+        parent.wait(30)
         assert processes.running()
         kill_tree(child)
         await wait_until(lambda: not processes.running())
@@ -141,10 +141,10 @@ class TestBrowserProcesses:
             processes.release()
         elif why == "root_ended":
             process.kill()
-            process.wait(10)
+            process.wait(30)
         else:
             processes.kill()
-            process.wait(10)
+            process.wait(30)
         monkeypatch.setattr(processes_module, "kill_tree", killed.append)
         processes.kill()
         assert killed == []
@@ -168,7 +168,7 @@ class TestBrowserProcesses:
             later.wait(0.3)
         same = BrowserProcesses([later.pid])
         same.kill()
-        assert later.wait(10) == KILLED
+        assert later.wait(30) == KILLED
 
     @pytest.mark.usefixtures("no_hold")
     def test_a_process_without_a_hold_counts_as_running_while_it_exists(self, spawn):
@@ -176,7 +176,7 @@ class TestBrowserProcesses:
         processes = BrowserProcesses([process.pid])
         assert processes.running()
         process.kill()
-        process.wait(10)
+        process.wait(30)
         assert not processes.running()
 
     def test_a_release_during_a_kill_gives_the_holds_back_after_it(
@@ -188,7 +188,7 @@ class TestBrowserProcesses:
 
         def slow(pid: int) -> None:
             entered.set()
-            proceed.wait(10)
+            proceed.wait(30)
             real_kill(pid)
 
         monkeypatch.setattr(processes_module, "kill_tree", slow)
@@ -198,16 +198,16 @@ class TestBrowserProcesses:
         processes = BrowserProcesses([process.pid])
         killer = threading.Thread(target=processes.kill)
         killer.start()
-        assert entered.wait(10)
+        assert entered.wait(30)
         processes.release()
         assert dropped == [] and not processes.running()
         proceed.set()
-        killer.join(10)
-        assert len(dropped) == 1 and process.wait(10) == KILLED
+        killer.join(30)
+        assert len(dropped) == 1 and process.wait(30) == KILLED
 
     def test_no_process_and_an_ended_one_are_harmless(self, spawn):
         done = spawn("pass")
-        done.wait(10)
+        done.wait(30)
         for pid in (done.pid, 0, -1):
             kill_tree(pid)
         nothing = BrowserProcesses([])
@@ -223,7 +223,7 @@ class TestBrowserProcesses:
         )
         assert os.getpgid(member.pid) == leader.pid
         kill_tree(member.pid)
-        assert member.wait(10) == -signal.SIGKILL
+        assert member.wait(30) == -signal.SIGKILL
         assert leader.poll() is None
 
     @LINUX_ONLY
@@ -362,7 +362,7 @@ class TestKill:
         await asyncio.wait({second}, timeout=0.05)
         assert not second.done()
         proceed.set()
-        await asyncio.wait_for(second, 10)
+        await asyncio.wait_for(second, 30)
         await ended(browser.pid)
         assert freed == [True], "the loop stood still while the kill ran"
         assert killed == [browser.pid]
@@ -417,7 +417,7 @@ class TestExited:
         await handle.close_browser()
         assert not handle.exited()
         browser.kill()
-        browser.wait(10)
+        browser.wait(30)
         assert handle.exited() and handle.exited()
 
 

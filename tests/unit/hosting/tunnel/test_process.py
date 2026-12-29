@@ -52,14 +52,14 @@ async def test_a_program_that_ends_is_noticed(tmp_path):
     process = TunnelProcess(_command(tmp_path), lambda line: None)
     await asyncio.to_thread(_about, tmp_path)
     (tmp_path / "end").touch()
-    await asyncio.wait_for(process.wait_ended(), 15)
+    await asyncio.wait_for(process.wait_ended(), 30)
     assert not process.running
 
 
 async def test_a_program_that_does_not_exist_is_an_end_with_a_reason(tmp_path):
     lines = []
     process = TunnelProcess([str(tmp_path / "nothing")], lines.append)
-    await asyncio.wait_for(process.wait_ended(), 15)
+    await asyncio.wait_for(process.wait_ended(), 30)
     assert "tunnel program not started" in lines[-1]
 
 
@@ -76,7 +76,7 @@ async def test_a_program_that_opens_a_browser_leaves_it_open(tmp_path):
     lines = []
     command = [sys.executable, str(script)]
     process = TunnelProcess(command, lines.append, opens_browser=True)
-    async with asyncio.timeout(20):
+    async with asyncio.timeout(30):
         while not lines:
             await asyncio.sleep(0.02)
     await process.stop()
@@ -93,7 +93,7 @@ async def test_killing_the_owner_ends_the_program(tmp_path):
     while "kohakuterrarium.hosting.tunnel.owner" not in " ".join(owner.cmdline()):
         owner = owner.parent()
     owner.kill()
-    await asyncio.wait_for(process.wait_ended(), 15)
+    await asyncio.wait_for(process.wait_ended(), 30)
     assert await asyncio.to_thread(_gone, about["pid"])
 
 

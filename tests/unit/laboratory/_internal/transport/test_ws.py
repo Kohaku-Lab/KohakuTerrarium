@@ -39,7 +39,7 @@ async def test_frames_go_both_ways_until_one_end_closes():
         host, port = server.local_addr
         client = await transport.connect(f"ws://{host}:{port}")
         await client.send_frame(b"hi")
-        assert await asyncio.wait_for(client.recv_frame(), 10) == b"server:hi"
+        assert await asyncio.wait_for(client.recv_frame(), 30) == b"server:hi"
         assert client.is_alive
         await client.close()
         for use in (client.recv_frame, lambda: client.send_frame(b"x")):

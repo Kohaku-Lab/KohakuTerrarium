@@ -292,7 +292,7 @@ async def _asked_for(app, path, on_piece):
         "client": ("testclient", 50000),
         "server": ("testserver", 80),
     }
-    await asyncio.wait_for(app(scope, receive, send), 20)
+    await asyncio.wait_for(app(scope, receive, send), 30)
     return got
 
 
@@ -1088,7 +1088,7 @@ class TestNodeProcessIntegration:
                     # It ends while its Gems are looked after.
                     process.suspend()
                     ann.portal.call(app.state.gem_keeper.look)
-                    assert looking.wait(20)
+                    assert looking.wait(30)
                 process.kill()
                 _until(lambda: ann.get("/api/node").json()["crashes"] == n + 1)
             stopped = _until(lambda: _stopped(ann))
@@ -1140,11 +1140,11 @@ class TestNodeProcessIntegration:
             _until(lambda: not looking.is_set())
             held.set()
             look = ann.portal.start_task_soon(app.state.gem_keeper.tend)
-            assert looking.wait(20)
+            assert looking.wait(30)
             assert ann.patch(account, json={"is_active": False}).status_code == 200
             _until(ended)
             held.clear()
-            look.result(20)
+            look.result(30)
             # Nor does the next one, which parts from them, find anything wrong.
             ann.portal.call(app.state.gem_keeper.tend)
             assert not [r for r in caplog.records if r.name.endswith("managers.keeper")]

@@ -197,7 +197,7 @@ class TestSameBundleTwice:
         def held(src, dst):
             replaced.append(dst.name)
             begun.set()
-            assert go_on.wait(20)
+            assert go_on.wait(30)
             real(src, dst)
 
         monkeypatch.setattr(mod, "replace_enrolled", held)

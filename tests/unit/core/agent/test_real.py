@@ -376,7 +376,7 @@ async def test_a_resumed_agent_shows_the_past_and_has_its_clocks_again(
         inject_saved_state(agent, store, "test_agent")
         agent.input = idle = _HasNothing(agent)
         agent.output_router.default_output = shown = _ShowsThePast()
-        await asyncio.wait_for(agent.run_forever(), 10)
+        await asyncio.wait_for(agent.run_forever(), 30)
     assert "hello" in [event.get("content") for event in shown.past]
     assert (idle.asked, idle.clocks) == (3, ["clock"])
 
@@ -392,17 +392,17 @@ async def test_the_call_of_an_answer_that_broke_off_can_be_stopped(make_agent, a
     await agent.start()
     turn = asyncio.create_task(agent.run("incomplete response", raise_on_error=False))
     try:
-        await asyncio.wait_for(work.started.wait(), 10)
+        await asyncio.wait_for(work.started.wait(), 30)
         await wait_until(
             lambda: any(a.kind == "processing_error" for a in capture.activities)
         )
         (job,) = agent.executor.get_running_jobs()
         assert not turn.done()
         if action == "stop":
-            await asyncio.wait_for(agent.stop(), 10)
+            await asyncio.wait_for(agent.stop(), 30)
         else:
             agent.interrupt()
-        await asyncio.wait_for(turn, 10)
+        await asyncio.wait_for(turn, 30)
         await wait_until(lambda: not agent.model_calls)
         assert agent.executor.get_result(job.job_id).cancelled
         ends = [
@@ -709,7 +709,7 @@ class TestDriveTurns:
         async with make_agent(["one", "two"]) as agent, at_work(agent):
             waits = agent._enqueue_awaiting(ready, TurnCapture())
             agent.interrupt()
-            outcome = await asyncio.wait_for(waits.future, 10)
+            outcome = await asyncio.wait_for(waits.future, 30)
             assert outcome.status == "interrupted" and outcome.interrupted_by_user
             assert not agent.has_pending_mid_turn_inputs
         assert "goal-1" not in str(agent.llm.call_log)

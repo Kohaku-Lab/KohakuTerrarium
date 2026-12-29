@@ -33,7 +33,7 @@ async def two_workers(beat: float = 5.0):
         w1 = await join(host, "w1", over=wire)
         operations.load()
         here, service, adapters = _on_the_host(host)
-        engines, links = {}, []
+        engines, links, known = {}, [], []
         for node in (w1, w2):
             engine = engines[node.client_id] = Terrarium()
             TerrariumRuntimeAdapter(engine, node)
