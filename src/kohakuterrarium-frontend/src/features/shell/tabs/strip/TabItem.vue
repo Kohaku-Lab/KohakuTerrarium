@@ -17,7 +17,7 @@
     </span>
   </div>
 
-  <TabContextMenu v-if="menuOpen" :tab="tab" :position="menuPos" :index="tabIndex" :total="totalTabs" @close="menuOpen = false" @refresh="onRefresh" @close-tab="$emit('close')" @close-left="closeLeft" @close-right="closeRight" @close-others="closeOthers" @close-all="closeAll" />
+  <TabContextMenu v-if="menuOpen" :tab="tab" :name="heardAs" :position="menuPos" :index="tabIndex" :total="totalTabs" @close="menuOpen = false" @refresh="onRefresh" @close-tab="$emit('close')" @close-left="closeLeft" @close-right="closeRight" @close-others="closeOthers" @close-all="closeAll" />
 </template>
 
 <script setup>
