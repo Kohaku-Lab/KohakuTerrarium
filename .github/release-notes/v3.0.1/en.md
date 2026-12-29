@@ -36,17 +36,17 @@ Only if one of these is yours:
 
 - Compaction while idle starts early enough on long conversations, and tries once more after a passing failure (#863).
 - A task waits for a creature that joined while it was waiting for the others (#865).
-- `kt resume` no longer picks a Pearl that somebody gave you (#868).
+- `kt resume` no longer picks a Pearl that somebody gave you, and on the file of one it says what it is (#868).
 - `kt resume` asks its questions apart from its output, so `--json` prints JSON alone, and without a terminal it asks nothing (#866).
 - `kt resume --last` finds the last conversation sooner when many were saved lately (#870).
 - `--task-timeout` refuses a value that is no number, and takes `inf` as no limit (#869).
-- `kt login grok-subscription` says how to sign in with Grok, and a Cursor login is no longer taken for a Grok subscription (#867).
-- A provider that you sign in to elsewhere, such as Grok, takes no API key; type one and KT says how to sign in.
+- A Cursor login is no longer taken for a Grok subscription; Grok, Codex and other providers that you sign in to elsewhere keep no API key, and typing one or running `kt login grok-subscription` tells you how to sign in (#867).
 
 ### Gems
 
 - A Gems that someone speaks to in a group, with `@` or a reply, answers there. What you ask there it does as if you had asked in KT, and the settings show who wrote without getting an answer.
 - `@` a Gems in a channel of its own conversation, and it answers in that channel (#872).
+- The model you choose in the settings of a Gems is the one it uses from its next turn.
 
 ### Phone, agents and other computers
 
