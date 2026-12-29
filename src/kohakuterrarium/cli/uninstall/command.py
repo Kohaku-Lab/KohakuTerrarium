@@ -26,7 +26,6 @@ from kohakuterrarium.cli.uninstall.desktop import (
 )
 from kohakuterrarium.cli.uninstall.fetched import Fetched, fetched, size_of
 from kohakuterrarium.cli.uninstall.later import remove_later
-from kohakuterrarium.cli.uninstall.logins import forget_logins
 from kohakuterrarium.cli.uninstall.open import still_open
 from kohakuterrarium.cli.uninstall.own import (
     is_desktop_app,
@@ -48,7 +47,11 @@ from kohakuterrarium.launcher.paths import config_home, runtime_dir, terminal_di
 from kohakuterrarium.launcher.trouble.managed import remove_there
 from kohakuterrarium.link.client.files import home as link_home
 from kohakuterrarium.utils.install.kind import python_install
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.moved import here
+
+# With the client of MCP servers, and only for ``--purge``.
+forget_logins = deferred("kohakuterrarium.cli.uninstall.logins:forget_logins")
 
 _MB = 1_000_000
 # The package of the app and the folder it lies in, whatever a packager calls the package.
