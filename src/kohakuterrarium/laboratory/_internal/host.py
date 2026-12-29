@@ -653,7 +653,7 @@ class HostEngine:
         its name."""
         if not pairing:
             self.note_code(hello)
-        if not await self._may_join(conn, hello):
+        if not await self._may_join(conn, hello, pairing):
             return
         await self._let_in(conn, hello, pairing)
 
@@ -691,13 +691,17 @@ class HostEngine:
         finally:
             self._joining.discard(hello.client_name)
 
-    async def _may_join(self, conn: Connection, hello: HelloPayload) -> bool:
+    async def _may_join(
+        self, conn: Connection, hello: HelloPayload, pairing: str
+    ) -> bool:
         """Whether a client fits this host and its name is free; refuses it otherwise.
 
         Nothing is awaited between the last check and the return, so the caller
         can take the name before another connection does.
         """
         client_id = hello.client_name
+        # The id of its computer is what a machine says; the name of a pairing is proven.
+        machine = "" if pairing else hello.machine
         if not is_node_name(client_id):
             _log.warning("rejecting client: invalid name", client_name=client_id)
             await refuse(
@@ -710,7 +714,9 @@ class HostEngine:
                 ),
             )
             return False
-        if self.blocked.blocks(client_id, hello.machine):
+        if self.blocked.blocks(client_id, machine) or (
+            pairing and self.blocked.blocks(client_id, hello.machine)
+        ):
             _log.warning("rejecting client: blocked", client_name=client_id)
             await refuse(
                 conn,
@@ -719,7 +725,7 @@ class HostEngine:
                 detail=f"the machine of {client_id!r} is blocked by operator policy",
             )
             return False
-        if self.parted.holds(client_id, hello.machine):
+        if self.parted.holds(client_id, machine):
             if stays_off(hello.protocol_version) and not hello.again:
                 await refuse_disconnected(conn, hello)
                 return False
