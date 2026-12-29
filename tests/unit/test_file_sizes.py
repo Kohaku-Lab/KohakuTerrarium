@@ -21,7 +21,7 @@ UNIT_LINES = {
     "terrarium": 31_200,
     "core": 28_100,
     "session": 27_400,
-    "studio": 27_800,
+    "studio": 27_900,
     "api": 24_900,
     "llm": 18_900,
     "terminal": 14_800,

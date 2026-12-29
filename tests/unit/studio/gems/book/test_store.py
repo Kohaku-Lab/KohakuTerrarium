@@ -10,6 +10,7 @@ from kohakuterrarium.studio.gems.book import told
 from kohakuterrarium.studio.gems.book.model import PORTRAIT, Line, Page
 from kohakuterrarium.studio.gems.book.store import (
     BOOK_FILE,
+    KEPT_S,
     LineChangedError,
     UserBook,
 )
@@ -59,13 +60,44 @@ def test_what_changed_stays_behind_the_new(tmp_path):
     assert _texts(book) == {"Habits": []} and told.view(book.pages, {}, "", {}) == []
     with pytest.raises(NotFoundError):
         book.change(line.id, text="x", now=6)
-    book.restore(line.id)
+    book.restore(line.id, now=6)
     # Another page takes it along with all it said.
     book.change(line.id, page="Breakfast", now=7)
     again = UserBook(tmp_path)
     assert _texts(again) == {"Habits": [], "Breakfast": ["Drinks black coffee"]}
     assert again.pages[1].lines[0].before[0]["text"] == "Drinks latte"
-    assert again.rename(again.pages[1].id, "Mornings").title == "Mornings"
+    assert again.rename(again.pages[-1].id, "Mornings", now=8).title == "Mornings"
+
+
+def test_what_is_taken_out_leaves_the_file_after_a_week(tmp_path):
+    book = UserBook(tmp_path)
+    book.add("Mum", "Likes orchids", now=1)
+    secret = book.add("Doctor", "Has asthma", now=1)
+    book.change(secret.id, text="Is ill", now=2)
+    book.remove(secret.id, now=10)
+
+    def kept():
+        return (tmp_path / BOOK_FILE).read_text("utf-8")
+
+    book.tidy(10 + KEPT_S)
+    assert "Has asthma" in kept()
+    book.restore(secret.id, now=10 + KEPT_S)
+    book.remove(secret.id, now=20)
+    # At a start or a wake, and at any change.
+    book.tidy(21 + KEPT_S)
+    assert _texts(UserBook(tmp_path)) == {"Mum": ["Likes orchids"]}
+    assert not {"asthma", "ill", "Doctor"} & set(kept().replace('"', " ").split())
+
+    line = book.pages[0].lines[0]
+    for number in range(9):
+        book.change(line.id, text=f"Likes {number}", now=number)
+    assert [one["text"] for one in line_of(book).before] == [
+        f"Likes {number}" for number in range(3, 8)
+    ]
+
+
+def line_of(book: UserBook) -> Line:
+    return book.pages[0].lines[0]
 
 
 def test_a_book_nobody_can_read_is_kept(tmp_path):

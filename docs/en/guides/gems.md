@@ -215,7 +215,8 @@ in its prompt, not a lock. When you have taken a change over, it removes the bra
 
 **What it knows of you** is a book on its page: who you are and how you like things, and a page for each subject, such as a
 person, your flat, a trip. All your Gems read and write the same one, so you tell a birthday once. Each line says who wrote
-it, when, and from which conversation. You can correct a line or take it out; what it said before is kept behind it. A
+it, when, and from which conversation. You can correct a line or take it out; what it said before is kept behind it. What you take
+out can be put back for seven days, then it is gone from the file. A
 line with a day in it comes up some days before and on the day. Accounts have a book each. It is the file `book.json`
 in the folder `gems`, and stays when you remove a Gems. What a Gems notes for one matter is its [memory](memory.md).
 

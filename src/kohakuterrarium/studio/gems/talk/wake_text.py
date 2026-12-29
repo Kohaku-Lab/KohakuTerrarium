@@ -24,12 +24,15 @@ Of what your tools returned at earlier wakes only the first lines are left above
 changed since you learn from what is there now, held against your notes, the history of the
 project or the full text in search_history."""
 _FIRST = """
-This is the first time you are awake, and your user is probably looking at your page. Say
-hello, {language}, in two or three sentences: who you are, and that you are there for them
-from now on. When they have told you what they want you for, say how you begin with it.
-Ask how they like to be called and what is on their mind these days. When something above
-shows what they are busy with, mention it by its name, like somebody who noticed and would
-like to help. What they tell you of themselves goes into the book about them."""
+This is the first time you are awake, and your user is probably looking at your page. They
+read what you write as you write it, so begin with the hello, {language}, before your first
+tool: in a sentence or two who you are, that you are there for them from now on, and that
+you have a look around now. When they have told you what they want you for, say how you
+begin with it.
+Then look around your home and begin. End with what you found, in two or three sentences:
+name what they are busy with, like somebody who noticed and would like to help, and ask how
+they like to be called and what is on their mind these days. What they tell you of
+themselves goes into the book about them."""
 _FREE_TIME = """
 Nothing has come in, so the time is yours. Look around the place, and think of your user:
 what will they meet today and this week, what would they be glad to find ready or done?

@@ -105,7 +105,7 @@ export default {
     "gems.setup.step1About":
       "你找它的時候它都在。它記得對你重要的事，也會自己醒來，看看你接下來需要什麼。沒什麼事，它就不吵你。",
     "gems.setup.step2": "它怎麼幫你",
-    "gems.setup.step2About": "全部照這樣就可以，以後再跟它說也行。",
+    "gems.setup.step2About": "照現在這樣就好，想改以後再跟它說。",
     "gems.setup.reach":
       "這個 KT 的每段對話和每個專案它都看得到，以後新增的也是。這台電腦上任何地方的檔案，它都能讀。",
     "gems.setup.reachAccount":
@@ -114,7 +114,7 @@ export default {
     "gems.setup.creature": "以哪隻生物為底",
     "gems.setup.ownCreature": "KT 內建的生物",
     "gems.setup.creatureHint":
-      "KT 內建的什麼都會一點。選別的生物，就用那隻的工具和個性。什麼時候醒來、你要它幫什麼，都一樣。",
+      "內建的這隻什麼都會一點。換別的生物，就用那隻的工具和個性；醒來時間和要它幫的事不變。",
     "gems.setup.model": "模型",
     "gems.setup.noModel": "還沒有模型",
     "gems.setup.noModelHint": "KT 還沒有供應商。沒有模型，它醒來也做不了事。",
@@ -135,7 +135,7 @@ export default {
     "gems.setup.ideasHint": "你交代的事，它都直接改。",
     "gems.setup.wish.promises": "記得我答應的事",
     "gems.setup.wish.projects": "顧好我的專案",
-    "gems.setup.wish.watch": "替我盯著一件事",
+    "gems.setup.wish.watch": "幫我盯一件事",
     "gems.setup.wish.bills": "整理帳單",
     "gems.setup.wish.talk": "陪我聊聊",
     "gems.setup.more": "更多",
@@ -151,9 +151,9 @@ export default {
     "gems.setup.computer": "它自己的電腦",
     "gems.setup.computerHint": "操作有視窗的程式時用。",
     "gems.setup.computerWhere": "在哪裡",
-    "gems.setup.computerShared": "每隻生物都有的，它已經能用：{places}。",
+    "gems.setup.computerShared": "大家共用的那幾個，它現在就能用：{places}。",
     "gems.setup.attention": "你最在意的資料夾",
-    "gems.setup.attentionNone": "沒有選",
+    "gems.setup.attentionNone": "還沒選",
     "gems.setup.attentionHint": "它最熟這些，其他的一樣看得到。",
     "gems.setup.addFolder": "其他資料夾",
     "gems.setup.chooseFolder": "選擇資料夾",
@@ -198,7 +198,7 @@ export default {
     "gems.setup.step1About":
       "你找它的时候它都在。它记得对你重要的事，也会自己醒来，看看你接下来需要什么。没什么事，它就不吵你。",
     "gems.setup.step2": "它怎么帮你",
-    "gems.setup.step2About": "全部照这样就可以，以后再跟它说也行。",
+    "gems.setup.step2About": "保持现在这样就行，想改以后再跟它说。",
     "gems.setup.reach":
       "这个 KT 里的每个对话和项目它都看得到，以后新增的也是。这台电脑上任何位置的文件，它都能读。",
     "gems.setup.reachAccount":
@@ -207,7 +207,7 @@ export default {
     "gems.setup.creature": "以哪只生物为底",
     "gems.setup.ownCreature": "KT 内置的生物",
     "gems.setup.creatureHint":
-      "KT 自带的什么都会一点。选别的生物，就用那只的工具和性格。什么时候醒来、你要它帮什么，都一样。",
+      "自带的这只什么都会一点。换别的生物，就用那只的工具和性格；醒来时间和要它帮的事不变。",
     "gems.setup.model": "模型",
     "gems.setup.noModel": "还没有模型",
     "gems.setup.noModelHint": "KT 还没有供应商。没有模型，它醒来也做不了事。",
@@ -228,7 +228,7 @@ export default {
     "gems.setup.ideasHint": "你交代的事，它都直接改。",
     "gems.setup.wish.promises": "记得我答应的事",
     "gems.setup.wish.projects": "照看好我的项目",
-    "gems.setup.wish.watch": "替我盯着一件事",
+    "gems.setup.wish.watch": "帮我盯一件事",
     "gems.setup.wish.bills": "整理账单",
     "gems.setup.wish.talk": "陪我聊聊",
     "gems.setup.more": "更多",
@@ -244,9 +244,9 @@ export default {
     "gems.setup.computer": "它自己的电脑",
     "gems.setup.computerHint": "操作有窗口的程序时用。",
     "gems.setup.computerWhere": "在哪里",
-    "gems.setup.computerShared": "每只生物都有的，它已经能用：{places}。",
+    "gems.setup.computerShared": "大家共用的那几个，它现在就能用：{places}。",
     "gems.setup.attention": "你最在意的文件夹",
-    "gems.setup.attentionNone": "没有选",
+    "gems.setup.attentionNone": "还没选",
     "gems.setup.attentionHint": "它最熟这些，其他的一样看得到。",
     "gems.setup.addFolder": "其他文件夹",
     "gems.setup.chooseFolder": "选择文件夹",

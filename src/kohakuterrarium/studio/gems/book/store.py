@@ -21,6 +21,9 @@ from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 
 BOOK_FILE = "book.json"
 FORMAT = 1
+# So long a line that was taken out can be put back, and so many earlier texts stay.
+KEPT_S = 7 * 86400
+_EARLIER = 5
 _PATIENCE_S = 10.0
 _LOOK_S = 0.02
 
@@ -70,7 +73,7 @@ class UserBook:
         What stands there word for word already stays the line it is.
         """
         text, due = checked_text(text), checked_due(due)
-        with self._changing():
+        with self._changing(now):
             found = self._page(page) or self._new_page(page)
             same = [line for line in found.shown if line.text == text]
             if same and same[0].due == due:
@@ -99,7 +102,7 @@ class UserBook:
         ``was`` is the text its writer had read: raises :class:`LineChangedError` when it
         says something else now.
         """
-        with self._changing():
+        with self._changing(now):
             holder, line = self._line(line_id)
             if was is not None and line.text != was:
                 raise LineChangedError(line)
@@ -113,7 +116,7 @@ class UserBook:
             if ahead is not None:
                 line.ahead = max(0, ahead)
             if (line.text, line.due) != (before["text"], before["due"]):
-                line.before.append(before)
+                line.before = [*line.before, before][-_EARLIER:]
                 line.at, line.by, line.source = now, by, source
             if page is not None:
                 target = self._page(page) or self._new_page(page)
@@ -123,20 +126,27 @@ class UserBook:
             return line
 
     def remove(self, line_id: str, *, now: float, by: Writer = None) -> Line:
-        """Take a line out; it can be put back."""
-        with self._changing():
+        """Take a line out; it can be put back for :data:`KEPT_S`."""
+        with self._changing(now):
             _page, line = self._line(line_id)
             line.removed, line.removed_by = now, by
             return line
 
-    def restore(self, line_id: str) -> Line:
-        with self._changing():
+    def restore(self, line_id: str, *, now: float) -> Line:
+        with self._changing(now):
             _page, line = self._line(line_id, removed=True)
             line.removed = line.removed_by = None
             return line
 
-    def rename(self, page_id: str, title: Any) -> Page:
-        with self._changing():
+    def tidy(self, now: float) -> None:
+        """Forget for good what was taken out longer ago."""
+        self.read()
+        if any(_is_over(line, now) for page in self.pages for line in page.lines):
+            with self._changing(now):
+                pass
+
+    def rename(self, page_id: str, title: Any, *, now: float) -> Page:
+        with self._changing(now):
             page = next((one for one in self.pages if one.id == page_id), None)
             if page is None:
                 raise NotFoundError("This page is not in the book any more.")
@@ -147,10 +157,20 @@ class UserBook:
         """The page with that id or title, as it was read last."""
         return self._page(page)
 
+    def _forget(self, now: float) -> None:
+        """Leave out what was taken out too long ago, and pages without a line."""
+        pages = []
+        for page in self.pages:
+            page.lines = [line for line in page.lines if not _is_over(line, now)]
+            if page.lines:
+                pages.append(page)
+        self.pages = tuple(pages)
+
     @contextmanager
-    def _changing(self) -> Iterator[None]:
+    def _changing(self, now: float) -> Iterator[None]:
         with self._mutex, self._alone():
             self._load()
+            self._forget(now)
             try:
                 yield
                 write_json(self._path, self._to_dict())
@@ -220,4 +240,8 @@ class UserBook:
         raise NotFoundError("This line is not in the book any more.")
 
 
-__all__ = ["BOOK_FILE", "LineChangedError", "UserBook", "Writer"]
+def _is_over(line: Line, now: float) -> bool:
+    return line.removed is not None and now - line.removed > KEPT_S
+
+
+__all__ = ["BOOK_FILE", "KEPT_S", "LineChangedError", "UserBook", "Writer"]

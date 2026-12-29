@@ -226,8 +226,8 @@ WORDS = {
         "jedes Aufwachen liest es neu, kürzer kostet weniger",
     ),
     "none chosen; it sees everything all the same": (
-        "沒有選；其他的它一樣看得到",
-        "没有选；其他的它一样看得到",
+        "沒選；什麼它都一樣看得到",
+        "没选；什么它都一样看得到",
         "選んでいません。それでもすべて見えます",
         "고르지 않음. 그래도 모두 볼 수 있습니다",
         "keine gewählt; es sieht trotzdem alles",
@@ -611,8 +611,8 @@ WORDS = {
         "Nicht mehr auf {name} hören",
     ),
     "you make others ready on the page, in Settings > Computer and browser": (
-        "其他的在網頁的「設定 > 電腦和瀏覽器」準備好",
-        "其他的在网页的「设置 > 电脑和浏览器」准备好",
+        "要用別的，到網頁的「設定 > 電腦和瀏覽器」裡弄好",
+        "要用别的，到网页的“设置 > 电脑和浏览器”里配好",
         "ほかはページの「設定 > コンピューターとブラウザー」で用意します",
         "다른 곳은 페이지의 설정 > 컴퓨터와 브라우저에서 준비합니다",
         "andere richtest du auf der Seite ein, unter Einstellungen > Computer und Browser",
