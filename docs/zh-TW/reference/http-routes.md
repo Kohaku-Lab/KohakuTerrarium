@@ -679,6 +679,10 @@ tags:
 | `POST /api/remote-access/close` | Close the tunnel and the entrance; every device is cut off. |  |
 | `POST /api/remote-access/code` | Show a code for one more device. |  |
 | `DELETE /api/remote-access/devices/{device_id}` | Forget a device and end what it has open. |  |
+| `POST /api/remote-access/machines/close` | Close it; the machines are away until it opens again, and stay paired. |  |
+| `POST /api/remote-access/machines/code` | Show a code for one more machine. | `{account}` |
+| `POST /api/remote-access/machines/open` | Start opening one way for paired machines; the page of KT is not reachable there. | `{way*}` |
+| `DELETE /api/remote-access/machines/{machine_id}` | Take a machine away: its connection ends now, and its key is good for nothing. |  |
 | `GET /api/remote-access/mine` | The open address, the caller's code and waiting phone, and their phones. | `?page` |
 | `POST /api/remote-access/mine/code` | Show the caller a code for one phone of theirs; 409 while no address is open. | `{page}` |
 | `DELETE /api/remote-access/mine/devices/{device_id}` | Forget a phone of the caller and end what it has open. |  |
@@ -686,7 +690,7 @@ tags:
 | `POST /api/remote-access/open` | Start opening one way; the status tells how it goes. | `{way*}` |
 | `POST /api/remote-access/pages/code` | Show a code that lets one page of another website in. | `{page, here}` |
 | `POST /api/remote-access/public` | Let requests from the internet in without a login of KT, or refuse them again. | `{allow*}` |
-| `POST /api/remote-access/requests/{request_id}` | Allow or refuse the device or page that waits. | `{allow*}` |
+| `POST /api/remote-access/requests/{request_id}` | Allow or refuse the device, page or machine that waits; a machine works for the account of who allows it, unless its code was made for another one. | `{allow*}` |
 | `GET /api/remote-access/self` | How the asking page reaches this server: at the computer, paired, or neither. |  |
 | `POST /api/remote-access/self/leave` | Forget the paired device or page that asks. |  |
 | `POST /api/remote-access/ways/{way_id}/download` | Get the program a way needs; asked for only after the user agreed. |  |
@@ -716,6 +720,12 @@ tags:
 | `POST /api/lab/clients/{node_id}/block` | Keep out the machine of worker `node_id`, under any name; evict it if connected. | `?account` `{reason}` |
 | `POST /api/lab/clients/{node_id}/connect-again` | Let a worker that was disconnected here join at its next try, within seconds when it runs. | `?account` |
 | `POST /api/lab/clients/{node_id}/disconnect` | Disconnect a worker, which stays off until the user here or there wants it back. | `?account` |
+| `GET /api/lab/joined` | The hosts this computer joined and how each stands, and the number to compare while one is asked. |  |
+| `POST /api/lab/joined` | Bring a code to a host; it starts here once somebody there allows it. | `{address*, code*, name}` |
+| `DELETE /api/lab/joined/asking` | Wait for the answer of a host no more. |  |
+| `DELETE /api/lab/joined/{pairing}` | End the work for a host and forget its pairing here. |  |
+| `PUT /api/lab/joined/{pairing}/address` | Look for a host at its new address, once it proved there that it is the same. | `{address*}` |
+| `POST /api/lab/joined/{pairing}/again` | Come back after the user of the host disconnected this computer. |  |
 | `GET /api/lab/joining` | Whether other machines may join, where, what is in the way, and who is here. |  |
 | `PUT /api/lab/joining` | Open, close or move the address for other machines; it holds at once. | `{on, place, port, address}` |
 | `GET /api/lab/joining/token` | The token machines of the caller, or of `account`, join with. | `?account` |

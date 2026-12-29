@@ -53,6 +53,7 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | `mcp/`           | `kt mcp serve` / `setup`                                                                                                 |
 | `link.py`        | `kt link`: which of the three ways; `add` (`connect/as_creature.py`), `invite` / `list` / `remove`, for a session or the whole KT; every other word goes to the `kt-link` client (`link/client/`)                   |
 | `worker/service.py`     | Multi-node service runner (+ `worker/lab_client.py`)                                                                            |
+| `worker/join.py` | `kt join`: pairs this computer with a KT in another network, takes its new address, leaves it |
 | `worker/phone.py` | The worker of the Android app, started by its service in a process of its own (`MemberService.java`) |
 | `worker/service_page.py` | who can open the page of a systemd service, and which addresses a new install keeps |
 | `worker/login_service.py` | `kt service --client` on Windows and macOS: workers that start at login (`hosting/at_login/`) |

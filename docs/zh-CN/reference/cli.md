@@ -922,18 +922,19 @@ kt serve logs [--follow] [--lines 80] [--home-dir PATH]
 在手机上使用运行中的服务器；见[在外面使用](../guides/use-from-outside.md)。不带动作时，它开一个对外地址、打印二维码，并问你是否允许设备接入。
 
 ```
-kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way> | page [<address>] | allow-public | refuse-public]
+kt serve tunnel [--way <way>] [--machines] [--home-dir PATH] [status | close | remove <id> | forget <way> | page [<address>] | allow-public | refuse-public]
 ```
 
 | 参数 | 说明 |
 |---|---|
 | `status` | 地址、已配对的设备和页面，以及最近一次拒绝了什么。 |
 | `close` | 关掉地址。在家庭网络里配对的设备留在列表里；临时地址上的设备会移除。 |
-| `remove <id>` | 移除一台已配对的设备并断开它。 |
+| `remove <id>` | 移除一台已配对的设备或电脑，并断开它。 |
 | `forget <way>` | 忘掉 `cloudflare-fixed` 或 `ngrok` 的设置和它的设备。已经在对方公司账号里创建的东西仍留在那里。 |
 | `page [<address>]` | 打印一个验证码，让另一个 KT 的页面能使用这个 KT，并问你是否同意。带上那个页面的地址时，还会给出一个链接，打开即带好验证码。只用于没有设登录的 KT。 |
 | `allow-public`、`refuse-public` | 让经过隧道或用公网域名过来的请求访问没有设登录的 KT，因为你自己的隧道或反向代理会检查谁能进来；`refuse-public` 撤销这一项。 |
 | `--way` | 设备怎样连到这台电脑。`home`：家庭网络。`cloudflare-quick`：经 Cloudflare 的互联网临时地址（实验功能）；没有 `cloudflared` 时会下载。`cloudflare-fixed`：你自己在 Cloudflare 上的域名下的名称。`ngrok`：你 ngrok 账号的地址。后两种第一次使用时会问你设置。 |
+| `--machines` | 打开或关掉给别的网络的电脑用的入口（让生物在那些电脑上运行），而不是给设备用的：打印一台电脑要用的 `kt join` 命令，并问你是否允许。 |
 | `--home-dir` | 服务器的配置文件夹，用于它启动时带了 `--home-dir` 的情况。 |
 
 ---
@@ -979,6 +980,27 @@ kt lab-client --host <ws-url> --token <token> [flags]
 | `--log-level` | 同 `kt run` | | |
 
 主机地址、Token 和名称也可以从 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_NAME` 读取，或写在配置文件夹的 `client.yaml` 里：见[不靠命令行参数给服务器做设置](#不靠命令行参数给服务器做设置)。
+
+### `kt join`
+
+让这台电脑为别的网络里的 KT 工作。地址和配对码由那个 KT 显示：设置 → **机器**，或 `kt serve tunnel --machines`。
+
+```
+kt join <address> <code> [--name NAME] [--foreground]
+kt join <new address>
+kt join [--leave]
+```
+
+有配对码时，它会显示一个数字，等那边允许，之后在后台运行，每次登录电脑都会自动开始。只给地址时，把同一个 KT 的新地址告诉 worker，不需要重新配对。什么都不给时，列出这台电脑为哪些 KT 工作，以及连接的状态。
+
+| 参数 | 说明 |
+|---|---|
+| `<address>` | 照另一个 KT 显示的填，例如 `brave-river.trycloudflare.com`。 |
+| `<code>` | 只能用一次，5 分钟内有效。在终端里没有给时会询问。 |
+| `--name` | 这台电脑在那个 KT 上的名称，默认是电脑的名称。搭配 `--leave` 或新的地址时，指定是哪一个 worker。 |
+| `--foreground` | 留在这个终端运行，不放到后台；给容器或服务用。 |
+| `--leave` | 不再为那个 KT 工作。存放对话的文件夹会留着。 |
+| `--home-dir` | worker 的配置文件夹，默认是 `~/.kohakuterrarium`；第二个 worker 用 `~/.kohakuterrarium-workers` 下面的文件夹。 |
 
 ### `kt service`
 

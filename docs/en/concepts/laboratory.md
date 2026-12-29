@@ -105,6 +105,40 @@ account has its own, and two of them share nothing. The switch in Settings → *
 one address for the workers of all of them; the token a worker shows decides
 which host it joins.
 
+### Two ways to be let in
+
+A worker shows one of two things when it connects:
+
+- **The pass code**, one for all workers of an account. Whoever knows it can join, so it is accepted at the port
+  of the laboratory only, in the user's own network.
+- **A key of its own**, from [pairing](../guides/laboratory.md#let-a-computer-of-another-network-join). The worker makes an Ed25519
+  key pair and keeps the private half in `joined.json` of its folder; the host keeps the public half with the
+  account in `remote-access/machines.json`. A copy of that file lets nobody in.
+
+Pairing happens over HTTPS: the worker sends the code, its name and its public key, both sides show a number, and
+after somebody at the host allowed it the worker gets the id of the pairing and the public key of the host.
+
+Neither key is ever sent. At each connection both sides sign a letter with the address in it and two fresh random
+numbers, one of each side:
+
+```
+worker                                      host
+  HELLO  pairing id, number of the worker  ->
+  <-  prove: number and signature of the host
+  (is it the host this worker was paired with?)
+  proof: signature of the worker           ->
+                                            (is the pairing known, does the key fit?)
+  <-  WELCOME, or REJECT "removed"
+```
+
+The host signs first. A worker with a new address thus knows that the same host answers before it signs anything,
+and a stranger who gets the old address of a tunnel learns nothing it could use. Passing the letters on to the real host does not help
+that stranger: the host signs its own address, which is not the one the worker went to. A worker
+that a proven host calls removed stops asking and waits for a new pairing.
+
+Paired workers come in at the entrance of `api/remote_access`, on the path `/pair-machine/line`. That entrance answers
+three paths for them, and everything else there is refused.
+
 ## Why WebSocket
 
 The Lab transport is plain WebSocket (`wss://` in production), not

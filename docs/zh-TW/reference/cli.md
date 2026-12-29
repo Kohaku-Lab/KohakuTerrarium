@@ -918,18 +918,19 @@ kt serve logs [--follow] [--lines 80] [--home-dir PATH]
 用手機使用執行中的伺服器，見[在外面使用](../guides/use-from-outside.md)。不加動作時會開啟網址、印出 QR code，並詢問是否允許裝置。
 
 ```
-kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way> | page [<address>] | allow-public | refuse-public]
+kt serve tunnel [--way <way>] [--machines] [--home-dir PATH] [status | close | remove <id> | forget <way> | page [<address>] | allow-public | refuse-public]
 ```
 
 | 參數 | 說明 |
 |---|---|
 | `status` | 網址、已配對的裝置與網頁，以及上次拒絕了什麼。 |
 | `close` | 關閉網址。在家中網路配對的裝置會留在清單中，臨時網址的裝置會移除。 |
-| `remove <id>` | 移除已配對的裝置並中斷它的連線。 |
+| `remove <id>` | 移除已配對的裝置或電腦，並中斷它的連線。 |
 | `forget <way>` | 忘記 `cloudflare-fixed` 或 `ngrok` 的設定與它的裝置。已經建立的東西會留在你在該公司的帳號裡。 |
 | `page [<address>]` | 印出代碼，讓另一個 KT 的網頁使用這個 KT，並詢問是否允許。加上那個網頁的網址時，還會印出已填好代碼的連結。只用於沒有登入的 KT。 |
 | `allow-public`、`refuse-public` | KT 沒有登入時，放行經由 tunnel 或公開網域名稱來的請求，因為你自己的 tunnel 或 proxy 會檢查誰能進來；以及改回拒絕。 |
 | `--way` | 裝置如何連到這台電腦。`home`：家中網路。`cloudflare-quick`：透過 Cloudflare 的臨時網址（實驗功能），電腦上沒有 `cloudflared` 時會下載它。`cloudflare-fixed`：Cloudflare 上你自己網域的名稱。`ngrok`：你的 ngrok 帳號的網址。後兩種第一次使用時會詢問設定。 |
+| `--machines` | 開啟或關閉給別的網路的電腦用的入口（讓生物在那些電腦上執行），而不是給裝置用的：印出一台電腦要用的 `kt join` 指令，並詢問是否允許。 |
 | `--home-dir` | 伺服器以 `--home-dir` 啟動時，它的設定資料夾。 |
 
 ---
@@ -975,6 +976,27 @@ kt lab-client --host <ws-url> --token <token> [flags]
 | `--log-level` | 同 `kt run` | | |
 
 host、token 與名稱也能來自 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_NAME`，或設定目錄裡的 `client.yaml`：見[不用旗標的伺服器設定](#不用旗標的伺服器設定)。
+
+### `kt join`
+
+讓這台電腦替別的網路裡的 KT 工作。位址與配對碼由那個 KT 顯示：設定 → **電腦**，或 `kt serve tunnel --machines`。
+
+```
+kt join <address> <code> [--name NAME] [--foreground]
+kt join <new address>
+kt join [--leave]
+```
+
+有配對碼時，它會顯示一個數字，等那邊允許，之後在背景執行，每次登入電腦都會自動開始。只給位址時，把同一個 KT 的新位址告訴 worker，不需要重新配對。什麼都不給時，列出這台電腦替哪些 KT 工作，以及連線的狀態。
+
+| 參數 | 說明 |
+|---|---|
+| `<address>` | 照另一個 KT 顯示的填，例如 `brave-river.trycloudflare.com`。 |
+| `<code>` | 只能用一次，5 分鐘內有效。在終端機裡沒有給時會詢問。 |
+| `--name` | 這台電腦在那個 KT 上的名稱，預設是電腦的名稱。搭配 `--leave` 或新的位址時，指定是哪一個 worker。 |
+| `--foreground` | 留在這個終端機執行，不放到背景；給 container 或服務用。 |
+| `--leave` | 不再替那個 KT 工作。存放對話的資料夾會留著。 |
+| `--home-dir` | worker 的設定目錄，預設是 `~/.kohakuterrarium`；第二個 worker 用 `~/.kohakuterrarium-workers` 底下的資料夾。 |
 
 ### `kt service`
 

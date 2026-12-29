@@ -1151,18 +1151,19 @@ Use the running server from a phone; see [Use from outside](../guides/use-from-o
 Without an action it opens the address, prints a QR code and asks whether to allow the device.
 
 ```
-kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way> | page [<address>] | allow-public | refuse-public]
+kt serve tunnel [--way <way>] [--machines] [--home-dir PATH] [status | close | remove <id> | forget <way> | page [<address>] | allow-public | refuse-public]
 ```
 
 | Argument | Description |
 |---|---|
 | `status` | Address, paired devices and pages, and what was refused last. |
 | `close` | Close the address. Devices paired at home stay in the list; those of a temporary address are removed. |
-| `remove <id>` | Remove a paired device and disconnect it. |
+| `remove <id>` | Remove a paired device or computer and disconnect it. |
 | `forget <way>` | Forget the setup of `cloudflare-fixed` or `ngrok` and its devices. What was created in your account at the company stays there. |
 | `page [<address>]` | Print a code that lets the page of another KT use this one, and ask about it. With the address of that page, also a link that opens it with the code. Only for a KT without a login. |
 | `allow-public`, `refuse-public` | Let requests that come through a tunnel or under a public host name reach a KT without a login, because your own tunnel or proxy checks who gets in; and undo that. |
 | `--way` | How devices reach this computer. `home`: the home network. `cloudflare-quick`: a temporary address on the internet through Cloudflare (experimental); downloads `cloudflared` if it is not there. `cloudflare-fixed`: a name of your own domain at Cloudflare. `ngrok`: the address of your ngrok account. The last two ask for their setup the first time. |
+| `--machines` | Open or close the way for computers of another network that [run creatures](../guides/laboratory.md#let-a-computer-of-another-network-join), instead of devices: prints the `kt join` line for one, and asks whether to allow it. |
 | `--home-dir` | Config folder of the server, when it was started with `--home-dir`. |
 
 ---
@@ -1212,6 +1213,32 @@ kt lab-client --host <ws-url> --token <token> [flags]
 The host, token and name can also come from `KT_HOST_URL`, `KT_HOST_TOKEN` and
 `KT_CLIENT_NAME`, or from `client.yaml` in the config folder: see
 [Settings of a server without flags](#settings-of-a-server-without-flags).
+
+### `kt join`
+
+Let this computer work for a KT in [another network](../guides/laboratory.md#let-a-computer-of-another-network-join). That KT
+shows the address and the code: Settings → **Machines**, or `kt serve tunnel --machines`.
+
+```
+kt join <address> <code> [--name NAME] [--foreground]
+kt join <new address>
+kt join [--leave]
+```
+
+With a code it shows a number, waits until that is allowed there, and then runs in the background, now and
+whenever you log in. With an address alone it tells the worker the new address of the same KT; the key stays.
+Without anything it lists the KTs this computer works for and how each connection stands.
+
+| Argument | Description |
+|---|---|
+| `<address>` | As the other KT shows it, for example `brave-river.trycloudflare.com`. |
+| `<code>` | Works once and for 5 minutes. In a terminal it is asked for when it is missing. |
+| `--name` | What the other KT calls this computer; by default its name. With `--leave` or a new address: which worker is meant. |
+| `--foreground` | Stay in this terminal instead of running in the background, for a container or a service. |
+| `--leave` | Work for that KT no more. The folder with the sessions stays. |
+| `--home-dir` | Config folder of the worker; by default `~/.kohakuterrarium`, and a folder below `~/.kohakuterrarium-workers` for a second one. |
+
+A container or a service starts a paired worker with `kt lab-client` alone, without `--host` and `--token`.
 
 ### `kt service`
 
