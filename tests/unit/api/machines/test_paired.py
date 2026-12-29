@@ -354,6 +354,8 @@ async def test_the_pass_code_does_not_give_the_name_of_a_paired_machine(host, st
         with pytest.raises(NameConflictError):
             await join(door, "desk")
         await host.paired.remove(file.read().id)
+        # Nobody ever came under this name: it is kept for nobody.
+        await host.paired.remove((await host.pair("lamp")).read().id)
         with pytest.raises(NameConflictError):
             await join(door, "desk")
         for name, machine in (("lamp", ""), ("desk", "the-desk")):

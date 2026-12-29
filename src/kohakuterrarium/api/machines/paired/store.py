@@ -44,8 +44,10 @@ class FormerName:
     computers: list[str] = field(default_factory=list)
 
     def had_last(self, computer: str | None) -> bool:
-        """Whether nobody took the name since, when ``computer`` had it last; that is
-        None or empty where it is not known."""
+        """Whether nobody took the name since, when ``computer`` had it last: empty where
+        that is not known, None when nobody ever came under the name."""
+        if computer is None:
+            return bool(self.computers)
         return not computer or computer in self.computers
 
 
