@@ -184,6 +184,7 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
         tmp_path / "home",
         [
             {"match": "How is the shop", "response": "Two orders came in."},
+            {"match": "Pack the orders", "response": "Both are packed."},
             {"match": "first wake-up", "response": "", "calls": [["ask", train]]},
             {"response": "I looked at the trains."},
         ],
@@ -222,7 +223,6 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
         said.wait_for()
 
         part("diary-wake").get_by_text("I looked at the trains.").wait_for()
-        assert part("gem-page").get_by_text("Mina").count() == 0
         option, answered = part("question-option-1"), part("question-end")
 
         def answers():
@@ -233,6 +233,17 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
         wait_until_sync(answers, interval=0.3, what="the question to be answered")
         assert "7:20" in answered.inner_text()
         wait_until_sync(lambda: not server.get(ruby)["questions"], what="the answer")
+
+        # The creature beside it is spoken to in the page, and not in the talk with Ruby.
+        part("gem-panel-teams").get_by_text("Mina").click()
+        team = part("gem-team")
+        team.locator("[data-test=graph-node-chat] textarea").last.fill("Pack the orders")
+        page.keyboard.press("Enter")
+        team.get_by_text("Both are packed.", exact=True).wait_for()
+        page.keyboard.press("Escape")
+        team.wait_for(state="hidden")
+        said.wait_for()
+        assert page.get_by_text("Both are packed.", exact=True).count() == 0
 
         part("gem-menu").click()
         part("gem-diary-only").click()

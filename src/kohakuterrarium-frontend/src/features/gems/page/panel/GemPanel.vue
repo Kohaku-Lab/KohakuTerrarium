@@ -2,7 +2,7 @@
   <div class="flex flex-col gap-7" data-test="gem-panel">
     <section v-if="asks.length" data-test="gem-panel-asks">
       <h2 :class="TITLE">{{ t("question.list") }}</h2>
-      <WaitingAnswers class="-mx-4 -mb-3" :items="asks" narrow />
+      <WaitingAnswers class="-mx-4 -mb-3" :items="asks" :open="openAsked" narrow />
     </section>
     <section v-if="teams.length" data-test="gem-panel-teams">
       <h2 :class="TITLE">{{ t("gems.team.title") }}</h2>
@@ -16,7 +16,7 @@
 <script setup>
 import GemBook from "@/features/gems/page/panel/GemBook.vue"
 import GemWork from "@/features/gems/page/panel/GemWork.vue"
-import TeamLine from "@/features/gems/team/TeamLine.vue"
+import TeamLine from "@/features/gems/page/team/TeamLine.vue"
 import WaitingAnswers from "@/features/waiting/WaitingAnswers.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -29,6 +29,8 @@ defineProps({
   soon: { type: Boolean, default: false },
   // What the list asks for: `add`, `change`, `remove`.
   onWork: { type: Object, required: true },
+  // Shows a question inside the page and says whether it did.
+  openAsked: { type: Function, required: true },
 })
 defineEmits(["team", "open"])
 

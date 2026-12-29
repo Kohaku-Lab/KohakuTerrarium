@@ -46,9 +46,13 @@ export function teamsOf(rows, { name, session, creature }) {
     })
 }
 
-/** Those worth a row now: at work, waiting for the user, or done `since` then; its own always. */
+const ORDER = ["waits", "works", "done", "idle"]
+
+/** Those worth a row now, who waits for the user first: at work, waiting, or done `since` then; its own always. */
 export const teamsNow = (teams, since) =>
-  teams.filter(
-    ({ own, state, endedAt }) =>
-      own || ["waits", "works"].includes(state) || (state === "done" && endedAt >= since),
-  )
+  teams
+    .filter(
+      ({ own, state, endedAt }) =>
+        own || ["waits", "works"].includes(state) || (state === "done" && endedAt >= since),
+    )
+    .sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state))

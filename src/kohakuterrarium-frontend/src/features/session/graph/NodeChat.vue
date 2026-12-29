@@ -1,7 +1,7 @@
 <template>
   <div class="kt-graph-chat outline-none" tabindex="-1" data-test="graph-node-chat" @focusin="focused = true" @focusout="focused = false">
     <p v-if="sample" class="kt-graph-chat-note">{{ t("graph.chat.sample") }}</p>
-    <ChatColumn v-else-if="instance && tab" :tab="tab" text-place="graphChat" :strip="false" narrow few-rows :figure-size="figurePx" />
+    <ChatColumn v-else-if="instance && tab" :tab="tab" :text-place="textPlace" :strip="false" narrow few-rows :figure-size="figurePx" />
     <p v-else class="kt-graph-chat-note">{{ loading ? t("graph.chat.loading") : t("graph.chat.unavailable") }}</p>
   </div>
 </template>
@@ -21,8 +21,8 @@ import { acquireScope, provideScope, releaseScope } from "@/platform/scope/useSc
 import { createChangePoller, sessionKind } from "@/platform/ws/serverChanges/poller"
 
 /**
- * The conversation inside an opened node: of a creature, or the room of a
- * channel. All opened nodes of a session read one chat store, each its own
+ * The conversation of a creature, or the room of a channel, outside its session: in an
+ * opened node, or in the team of a Gems. All opened nodes of a session read one chat store, each its own
  * conversation of it. Pages, dialogs and what stands beside a chat belong to
  * the session and open there. Esc stops an answer while the focus is in here.
  */
@@ -33,6 +33,8 @@ const props = defineProps({
   sample: { type: Boolean, default: false },
   /** Size of the opened node. */
   box: { type: Object, default: null },
+  /** The place whose text size it has. */
+  textPlace: { type: String, default: "graphChat" },
 })
 
 const { t } = useI18n()
@@ -95,3 +97,24 @@ onUnmounted(() => {
   releaseScope(props.sessionId)
 })
 </script>
+
+<style>
+.kt-graph-chat {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.kt-graph-chat > :first-child {
+  flex: 1;
+  min-height: 0;
+}
+.kt-graph-chat-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  font-size: var(--kt-fs-caption);
+  text-align: center;
+  color: var(--kt-color-warm-500);
+}
+</style>

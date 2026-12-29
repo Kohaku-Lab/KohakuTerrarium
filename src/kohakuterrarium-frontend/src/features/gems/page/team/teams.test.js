@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest"
 
-import { teamsNow, teamsOf } from "@/features/gems/team/teams"
+import { teamsNow, teamsOf } from "@/features/gems/page/team/teams"
 
 const ended = "2026-12-30T07:00:00Z"
 const creature = (name, turn = null, more = {}) => ({ creature_id: name, name, turn, ...more })
@@ -54,5 +54,12 @@ describe("the teams of a Gems", () => {
     const teams = teamsOf([row([creature("Mina", rests)])], GEM)
     expect(teamsNow(teams, Date.parse(ended) - 1)).toHaveLength(1)
     expect(teamsNow(teams, Date.parse(ended) + 1)).toEqual([])
+  })
+
+  it("have the one that waits for the user first", () => {
+    const of = (id, turn, more) => row([creature("Mina", turn)], { runtime_id: id, ...more })
+    const rows = [of("home", null), of("a", works), of("b", works, { waiting: ["Mina"] })]
+    const teams = teamsNow(teamsOf(rows, GEM), 0)
+    expect(teams.map((team) => team.id)).toEqual(["b", "a", "home"])
   })
 })

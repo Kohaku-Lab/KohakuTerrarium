@@ -1,10 +1,7 @@
 <template>
   <button type="button" class="kt-v2-card kt-v2-b max-w-full px-3 py-2 rounded-lg border flex items-center gap-2.5 text-left kt-text-caption text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-100" :data-test="`gem-team-${team.id}`">
     <span class="shrink-0 flex items-center gap-1.5">
-      <span v-for="{ creature, state } in faces" :key="creature.creature_id" class="relative w-6 h-6 flex items-center justify-center" :title="creature.name">
-        <LookFace :id="creature.look" :size="24"><span class="i-carbon-bot kt-text-title" /></LookFace>
-        <span class="kt-v2-panel absolute -right-1 -bottom-1 w-3.5 h-3.5 rounded-full flex items-center justify-center"><CreatureMark :state="state" class="kt-text-micro" /></span>
-      </span>
+      <MemberFace v-for="{ creature, state } in faces" :key="creature.creature_id" :creature="creature" :state="state" />
       <span v-if="team.members.length > faces.length">+{{ team.members.length - faces.length }}</span>
     </span>
     <span class="min-w-0 flex-1">
@@ -18,8 +15,7 @@
 <script setup>
 import { computed } from "vue"
 
-import CreatureMark from "@/design/marks/CreatureMark.vue"
-import LookFace from "@/features/looks/figure/LookFace.vue"
+import MemberFace from "@/features/gems/page/team/MemberFace.vue"
 import { useSessionNames } from "@/state/sessions/names/useSessionNames"
 import { useI18n } from "@/platform/i18n/i18n"
 

@@ -23,7 +23,7 @@
         </StoppedDrive>
         <CutOffRow v-else-if="item.cutOff" :item="item" @open="waiting.show(item)" />
         <div v-else class="kt-row flex items-stretch">
-          <WaitingRow class="flex-1 min-w-0" :item="item" :now="since[questionId(item)]" :beside="!!questionId(item)" :narrow="narrow" @click="waiting.show(item)" />
+          <WaitingRow class="flex-1 min-w-0" :item="item" :now="since[questionId(item)]" :beside="!!questionId(item)" :narrow="narrow" @click="open?.(item) || waiting.show(item)" />
           <button v-if="questionId(item)" type="button" class="kt-v2-line shrink-0 min-w-11 pr-4 border-x-0 border-t-0 border-b bg-transparent kt-text-body text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800" :class="narrow ? 'pl-0' : 'pl-3'" :title="t('question.no')" :data-test="`waiting-decline-${item.key}`" @click="guard(() => waiting.decline(item))">{{ t("question.notNeeded") }}</button>
         </div>
       </template>
@@ -58,9 +58,10 @@ import { lazyView } from "@/platform/pageVersion/lazyView"
  * whole call), the rest leads to its session or is declined from here. What a restart cut
  * off goes on from here, all creatures of its session at once. A proposal says
  * when its work is in already or gone. Answers that are not sent yet stand first; not with
- * `items`, which are the only ones to show then. `narrow` is for a column beside something.
+ * `items`, which are the only ones to show then. `narrow` is for a column beside something. `open(item)`
+ * may show an item in another place than its session, and says whether it did.
  */
-const props = defineProps({ items: { type: Array, default: null }, narrow: { type: Boolean, default: false } })
+const props = defineProps({ items: { type: Array, default: null }, narrow: { type: Boolean, default: false }, open: { type: Function, default: null } })
 defineEmits(["answer", "read"])
 
 const StoppedDrive = lazyView(() => import("@/features/drives/StoppedDrive.vue"))

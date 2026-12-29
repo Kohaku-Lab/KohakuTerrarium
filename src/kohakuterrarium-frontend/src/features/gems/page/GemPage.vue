@@ -1,5 +1,5 @@
 <template>
-  <div ref="rootEl" class="kt-tap kt-v2 kt-v2-canvas kt-pane h-full flex flex-col overflow-hidden" data-test="gem-page">
+  <div ref="rootEl" class="kt-tap kt-v2 kt-v2-canvas kt-pane relative h-full flex flex-col overflow-hidden" data-test="gem-page">
     <h1 v-if="gem" class="sr-only">{{ gem.name }}</h1>
     <TouchHeader v-if="isCompact" v-show="!keyboard.isOpen.value || !sideways" :root="alone && view === 'chat'" :pill="!here" @back="view === 'chat' ? back() : (view = 'chat')">
       <template #title><GemHead v-if="gem" class="flex-1 px-1.5" v-bind="head" @run="run" /></template>
@@ -26,12 +26,13 @@
             <GemAsks v-if="!panelBeside" class="mt-5" :session="session" @shown="only = false" />
             <button v-if="session" type="button" class="block mx-auto mt-6 h-9 px-3 rounded-lg kt-text-body text-iolite dark:text-iolite-light hover:bg-iolite/10" data-test="gem-back-to-chat" @click="only = false">{{ t("gems.page.back") }}</button>
           </div>
-          <GemPanel v-else-if="shows === 'list'" v-bind="panel" @team="openTeam" @open="openSession" />
+          <GemPanel v-else-if="shows === 'list'" v-bind="panel" @team="openTeam($event)" @open="openSession" />
           <GemSettings v-else-if="gem.settings" :gem="gem" :begin-chat="beginChat" @chat-begun="beginChat = false" @save="(draft) => act(gemsAPI.change(id, draft))" @remove="remove" />
         </div>
       </div>
-      <aside v-if="panelBeside" class="kt-v2-panel kt-v2-edge w-80 shrink-0 border-l overflow-y-auto px-4 py-5" data-region><GemPanel v-bind="panel" @team="openTeam" @open="openSession" /></aside>
+      <aside v-if="panelBeside" class="kt-v2-panel kt-v2-edge w-80 shrink-0 border-l overflow-y-auto px-4 py-5" data-region><GemPanel v-bind="panel" @team="openTeam($event)" @open="openSession" /></aside>
     </div>
+    <TeamView v-if="team" :key="team.id" :team="team" :who="opened.who" :touch="isCompact" @close="opened = null" @whole="openWhole(team)" />
   </div>
 </template>
 
@@ -70,7 +71,8 @@ import { onThisPhone } from "@/platform/device/phoneApp"
 import { useGemsStore } from "@/state/gems/gems"
 import { useGem } from "@/features/gems/store/useGem"
 import GemPanel from "@/features/gems/page/panel/GemPanel.vue"
-import { useTeams } from "@/features/gems/team/useTeams"
+import TeamView from "@/features/gems/page/team/TeamView.vue"
+import { useTeams } from "@/features/gems/page/team/useTeams"
 import { openCount } from "@/features/waiting/model"
 import { useWaiting } from "@/features/waiting/useWaiting"
 import { useConversationsStore } from "@/state/sessions/conversations"
@@ -209,15 +211,29 @@ watch(
   { immediate: true },
 )
 
-const teams = useTeams(() => gem.value)
-const openTeam = (team) => (team.own ? does.whole() : conversations.openSurface(team.row, "chat"))
+const { all: allTeams, now: teams } = useTeams(() => gem.value)
+// The team that lies over the page, and the creature it began with.
+const opened = ref(null)
+const team = computed(() => opened.value && allTeams.value.find((one) => one.id === opened.value.id))
+const openTeam = ({ id }, who = "") => (opened.value = { id, who })
+function openWhole({ own, row }) {
+  opened.value = null
+  if (own) does.whole()
+  else void conversations.openSurface(row, "chat")
+}
+/** Show a question of one of its teams where it is asked; false for any other. */
+function openAsked({ sessionId, who }) {
+  const asks = allTeams.value.find((one) => one.id === sessionId && one.members.some(({ creature }) => creature.name === who))
+  if (asks) openTeam(asks, who)
+  return !!asks
+}
 const waiting = useWaiting()
 // What it asks itself is answered in the conversation, where that is on the screen.
 const asks = computed(() => waiting.all.value.filter((item) => !isHere(item)))
 const panelBeside = computed(() => !oneColumn.value && here.value && beside.value && view.value === "chat" && !stream.beside.value)
-const panel = computed(() => ({ asks: asks.value, teams: teams.value, work: work.value, soon: soon.value, onWork }))
+const panel = computed(() => ({ asks: asks.value, teams: teams.value, work: work.value, soon: soon.value, onWork, openAsked }))
 
-const stream = useStream({ entries, fresh, End: () => h(GivenWork, { teams: teams.value, onOpen: openTeam }), on: { open: openSession, file: fetchFile }, t, locale: () => locale.locale })
+const stream = useStream({ entries, fresh, End: () => h(GivenWork, { teams: teams.value, onOpen: (one) => openTeam(one) }), on: { open: openSession, file: fetchFile }, t, locale: () => locale.locale })
 provideTranscriptForm(stream.make)
 provideTalk({
   writeTo: () => (gem.value ? t("gems.page.writeTo", { name: gem.value.name }) : ""),

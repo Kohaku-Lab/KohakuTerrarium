@@ -3,7 +3,7 @@
 </template>
 
 <script setup>
-import TeamLine from "@/features/gems/team/TeamLine.vue"
+import TeamLine from "@/features/gems/page/team/TeamLine.vue"
 
 /** The teams that work for a Gems, below the newest message. */
 defineProps({ teams: { type: Array, required: true } })

@@ -80,8 +80,10 @@ The column beside the conversation has what you share; on a phone it is behind t
 also says how many decisions wait for you:
 
 - **For you to decide**: what waits for you in any session. Only you answer it, never the Gems.
-- **At work for you**: the teams it began, each creature with its state. The same row stands at the end of the
-  conversation.
+- **At work for you**: the teams it began and the creatures of its own session, each with its state. The same row
+  stands at the end of the conversation. A press opens the team over the right side of the page: choose a creature
+  or a channel, read along, answer and write. Esc or a press beside closes it, and **Open as a session** shows the
+  whole session with its graph.
 - **List**: what it has to do, from you and from itself.
 
 The menu of its picture at the top has:
