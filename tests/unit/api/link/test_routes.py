@@ -110,7 +110,7 @@ class TestInvitation:
         self, server, monkeypatch, at, open_at, named
     ):
         client, _engine, _run, session = server
-        monkeypatch.setattr(RemoteAccess, "open_at", open_at)
+        monkeypatch.setattr(RemoteAccess, "open_for_an_agent", open_at)
         manager = client.post("/api/symbionts/invitations", json={"at": at}).json()
         for made in (invite(client, session("ada"), at=at), manager):
             text = made["text"]
@@ -123,7 +123,7 @@ class TestInvitation:
         self, server, monkeypatch
     ):
         client, _engine, _run, session = server
-        monkeypatch.setattr(RemoteAccess, "open_at", OPEN)
+        monkeypatch.setattr(RemoteAccess, "open_for_an_agent", OPEN)
         made = invite(client, session("ada"), at=LAN, chosen=True)
         assert OPEN not in made["text"] and made["there"] is None
 

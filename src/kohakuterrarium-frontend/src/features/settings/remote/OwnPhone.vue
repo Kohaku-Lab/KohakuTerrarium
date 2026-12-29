@@ -13,8 +13,9 @@
         </div>
       </template>
       <template v-else-if="mine?.code">
-        <QrPicture :qr="mine.code.qr" :label="t('remote.pair.qr')" />
+        <QrPicture :qr="link.qr" :label="t('remote.pair.qr')" />
         <div class="flex-1 min-w-0 flex flex-col gap-3 tight:w-full">
+          <AddressChoice v-model="way" :ways="links.map((one) => one.way)" />
           <ol class="list-decimal pl-5 flex flex-col gap-1 kt-text-body text-warm-700 dark:text-warm-200">
             <li>{{ t("ownPhone.scan") }}</li>
             <li>{{ t("ownPhone.compare") }}</li>
@@ -26,7 +27,7 @@
           </div>
           <div class="kt-text-caption text-warm-500">
             <p>{{ t("remote.pair.link") }}</p>
-            <p class="mt-0.5 font-mono break-all select-all text-warm-700 dark:text-warm-200" data-link>{{ mine.code.link }}</p>
+            <p class="mt-0.5 font-mono break-all select-all text-warm-700 dark:text-warm-200" data-link>{{ link.link }}</p>
           </div>
           <p class="kt-text-caption text-warm-500">{{ t("remote.pair.left", { time }) }}</p>
         </div>
@@ -64,8 +65,10 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import KButton from "@/design/ActionButton.vue"
 import QrPicture from "@/design/QrPicture.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
+import AddressChoice from "@/features/settings/remote/AddressChoice.vue"
 import DeviceRow from "@/features/settings/remote/DeviceRow.vue"
 import { ownPhoneAPI as api } from "@/state/remote/api"
+import { linksOf } from "@/state/remote/openings"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { reasonOf } from "@/platform/api/refusals"
 import { withContact } from "@/platform/hosts/contact"
@@ -81,6 +84,9 @@ const { t } = useI18n()
 const mine = ref(null)
 const error = ref("")
 const busy = ref(false)
+const links = computed(() => linksOf(mine.value?.code))
+const way = ref("")
+const link = computed(() => links.value.find((one) => one.way === way.value) || links.value[0])
 const page = useHostsStore().loginHost.url || window.location.origin
 
 const now = useNow(1000)

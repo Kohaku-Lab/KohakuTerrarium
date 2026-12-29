@@ -690,12 +690,12 @@ Windows 上短暫占住檔案的讀取者可能讓狀態檔的原子更新變慢
 
 ### 嵌入 ASGI 應用程式
 
-`api.mcp_tools.create_app(config, secret=..., port=..., public_origin=...)` 回傳 ASGI 應用程式，有兩種模式：
+`api.mcp_tools.create_app(config, secret=...)` 回傳 ASGI 應用程式，有兩種模式：
 
 - **註冊工作區模式**：傳不含 `workspace` 的全域工具設定（`GlobalToolsConfig`）和 `registry=WorkspaceRegistry(...)`，`base_dir` 可選。行為跟 `kt mcp-serve` 一樣，提供 `workspaces` 工具，其他工具要 `workspace_id`。
 - **固定工作區模式**：傳綁好 `workspace` 的 `MCPToolsConfig`，不傳 `registry` 和 `base_dir`。只服務那一個資料夾，沒有 `workspaces` 工具，工具也不收 `workspace_id`。
 
-跑它的 lifespan，並**關掉宿主的存取 log**。所有請求（包括探索）都要精確的密鑰路徑，或路徑 `/mcp` 加標頭 `KT-MCP-Secret` 帶密鑰。SDK 看到的是遮掉的路徑，並檢查允許的 Host/Origin。不要掛一份沒保護的副本，也不要同時公開 Studio 管理 API。
+跑它的 lifespan，並**關掉宿主的存取 log**。所有請求（包括探索）都要精確的密鑰路徑，或路徑 `/mcp` 加標頭 `KT-MCP-Secret` 帶密鑰。用戶端憑這個密鑰進來，用什麼主機名稱連都行。SDK 看到的是遮掉的路徑。不要掛一份沒保護的副本，也不要同時公開 Studio 管理 API。
 
 ## 延伸閱讀
 

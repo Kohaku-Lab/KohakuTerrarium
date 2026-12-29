@@ -1,9 +1,10 @@
 <template>
   <SettingsGroup data-place="pairing" :title="t('remote.pair.title')">
     <div class="p-4 flex gap-5 tight:flex-col tight:items-center" data-test="remote-pairing">
-      <QrPicture v-if="code" :qr="code.qr" :label="t('remote.pair.qr')" data-control="pair.code" />
+      <QrPicture v-if="code" :qr="link.qr" :label="t('remote.pair.qr')" data-control="pair.code" />
       <div class="flex-1 min-w-0 flex flex-col gap-3 tight:w-full">
         <template v-if="code">
+          <AddressChoice v-model="way" :ways="links.map((one) => one.way)" />
           <ol class="list-decimal pl-5 flex flex-col gap-1 kt-text-body text-warm-700 dark:text-warm-200">
             <li>{{ t("remote.pair.scan") }}</li>
             <li>{{ t(remote.mayAnswer ? "remote.pair.compare" : "remote.pair.compareThere") }}</li>
@@ -14,7 +15,7 @@
           </div>
           <div class="kt-text-caption text-warm-500">
             <p>{{ t("remote.pair.link") }}</p>
-            <p class="mt-0.5 font-mono break-all select-all text-warm-700 dark:text-warm-200" data-link>{{ code.link }}</p>
+            <p class="mt-0.5 font-mono break-all select-all text-warm-700 dark:text-warm-200" data-link>{{ link.link }}</p>
           </div>
           <p class="kt-text-caption text-warm-500" data-left>{{ t("remote.pair.left", { time }) }}</p>
         </template>
@@ -38,20 +39,25 @@
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, ref } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
 import QrPicture from "@/design/QrPicture.vue"
+import AddressChoice from "@/features/settings/remote/AddressChoice.vue"
 import { useSecondsLeft } from "@/features/settings/remote/useSecondsLeft"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
+import { linksOf } from "@/state/remote/openings"
 import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** The code one more device scans, or the button that shows it. */
+/** The code one more device scans, good at every open address, or the button that shows it. */
 const { t } = useI18n()
 const remote = useRemoteAccessStore()
 
 const code = computed(() => remote.status.code)
+const links = computed(() => linksOf(code.value))
+const way = ref("")
+const link = computed(() => links.value.find((one) => one.way === way.value) || links.value[0])
 const waiting = computed(() => (remote.status.request?.page || remote.status.request?.machine ? null : remote.status.request))
 /** A device waits for its answer, which this page cannot give. */
 const waitsThere = computed(() => waiting.value && !remote.mayAnswer)

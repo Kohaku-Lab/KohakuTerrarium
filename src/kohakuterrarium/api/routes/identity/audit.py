@@ -56,13 +56,18 @@ class ForgetBody(NodeBody):
     tool: str
 
 
-def login_findings(config: AuthConfig, bound_host: str) -> list[Finding]:
+def login_findings(
+    config: AuthConfig, bound_host: str, is_app: bool = False
+) -> list[Finding]:
     """What a server bound to ``bound_host`` leaves open to other people."""
     found = []
     if not is_loopback(bound_host) and not config.guards_every_request:
         values = {"address": bound_host or "0.0.0.0"}
         found.append(Finding("reach.no_login", OTHERS, values, fix="login"))
-    if not config.refuse_public_without_login and not config.guards_every_request:
+    if is_app and not config.guards_every_request:
+        for name in config.app_names:
+            found.append(Finding("reach.let_in", CHOSEN, {"name": name}, fix="remote"))
+    elif not config.refuse_public_without_login and not config.guards_every_request:
         found.append(Finding("reach.public_allowed", CHOSEN, fix="remote"))
     asks_accounts = config.multi_user == "required"
     if config.host_token_enabled and config.loopback_bypass and not asks_accounts:
@@ -101,27 +106,31 @@ def account_findings(users: list[User]) -> list[Finding]:
     return [Finding("accounts.full", OTHERS, {"count": str(len(full))}, fix="accounts")]
 
 
+def _open(side: dict[str, Any]) -> list[dict[str, Any]]:
+    return [one for one in side["openings"] if one["address"]]
+
+
 def remote_findings(overview: dict[str, Any]) -> list[Finding]:
     """What is open for devices, agents and machines, the website that was refused last, and unused
     devices, from an overview of :class:`RemoteAccess`."""
     devices = overview["devices"]
     found = []
-    if overview["address"]:
-        at_home = overview["way"] == HOME
-        place = HOME if at_home else overview["address"]
-        paired = sum(device["place"] == place for device in devices)
-        values = {"address": overview["address"], "devices": str(paired)}
+    for one in _open(overview):
+        at_home = one["way"] == HOME
+        place = HOME if at_home else one["address"]
+        paired = sum(place in device["places"] for device in devices)
+        values = {"address": one["address"], "devices": str(paired)}
         kind = "reach.home" if at_home else "reach.tunnel"
         found.append(Finding(kind, OWNER, values, fix="remote"))
     agents = overview["agents"]
-    if agents["address"]:
-        count = sum(agent["is_here"] for agent in agents["agents"])
-        values = {"address": agents["address"], "agents": str(count)}
+    for one in _open(agents):
+        count = sum(one["way"] == agent["way"] for agent in agents["agents"])
+        values = {"address": one["address"], "agents": str(count)}
         found.append(Finding("reach.agents", OWNER, values, fix="remote"))
     machines = overview["machines"]
-    if machines["address"]:
+    for one in _open(machines):
         count = str(len(machines["machines"]))
-        values = {"address": machines["address"], "machines": count}
+        values = {"address": one["address"], "machines": count}
         found.append(Finding("reach.machines_afar", OWNER, values, fix="machines"))
     refused = overview["pages"]["refused"]
     if refused:
@@ -180,7 +189,7 @@ async def audit_of(
     bound = getattr(state, "bound_host", "127.0.0.1")
     remote: RemoteAccess = state.remote_access
     reach = [
-        *login_findings(config, bound),
+        *login_findings(config, bound, remote.public.is_app),
         *unread_findings(state.unread_settings),
         *await asyncio.to_thread(unsaved_findings, config),
         *account_findings(await asyncio.to_thread(users_of, config)),

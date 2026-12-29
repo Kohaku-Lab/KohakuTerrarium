@@ -1,6 +1,6 @@
 /** Keeps the app of a phone and this page agreed about the computers the user has. */
 
-import { ref, watch } from "vue"
+import { ref, shallowRef, watch } from "vue"
 
 import {
   appPlace,
@@ -13,8 +13,14 @@ import {
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 
-/** The computer this phone wanted to show and could not, as `{ url, name }`; null for none. */
+/** The computer this phone wanted to show and could not, as `{ url, name, unpaired }`; null for none. */
 export const lostComputer = ref(null)
+
+/** Whether the user has read or typed where the app is to go: nothing else moves it then. */
+export const leadsOn = ref(false)
+
+/** What leads on while this address does not, as `{ go, text }` with the key of its words; null for none. */
+export const wayOn = shallowRef(null)
 
 const CHOSEN = "kt.place.phone"
 
@@ -47,17 +53,19 @@ export const computersOf = (hosts) => hosts.hosts.filter((host) => host.ownPage)
  */
 function keepComputer() {
   const hosts = useHostsStore()
-  const { computer: url, name, lost } = appPlace()
+  const { computer: url, name, lost, unpaired } = appPlace()
   if (!url) return
   const saved = hosts.hosts.find((host) => host.url === url)
   if (!saved && name) hosts.addHost({ name, url, ownPage: true })
-  if (lost) lostComputer.value = { url, name: saved?.name || name || url }
+  if (lost) lostComputer.value = { url, name: saved?.name || name || url, unpaired }
 }
 
 /** For the page as a whole, once. */
 export function useAppPlace() {
   if (!inPhoneApp()) return
   if (onThisPhone()) return keepComputer()
+  // Loaded while the computer answers: it is needed when that is over.
+  void import("@/features/accounts/hosts/places/otherAddress").then((it) => it.useOtherAddress())
   const auth = useAuthStore()
   watch(() => auth.hostName, tellComputerName, { immediate: true })
 }

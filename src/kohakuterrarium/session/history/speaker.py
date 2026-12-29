@@ -38,6 +38,7 @@ _NEXT = re.compile(rf"\n\s*\n(?={_BEGINS.pattern})")
 _NOTES = re.compile(
     r"(?:^|\n+)\[(?:Note: the sender |Your written answer is sent back to |"
     r"Known files with these names: |Files in the folder of |"
+    r"they see your answer when you send it: |"
     r"[^\]\n]* is on another machine, )[^\n]*\]\s*$"
 )
 # Longer texts are few and would take much memory.

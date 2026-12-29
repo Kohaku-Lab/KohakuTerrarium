@@ -53,7 +53,7 @@ class GemTool(BaseTool):
             )
         # The text formats add the body of a call under this name.
         given = {key: value for key, value in (args or {}).items() if key != "content"}
-        outcome = await desk.call(self.tool_name, given)
+        outcome = await desk.call(self.tool_name, given, context)
         if outcome.failed:
             return ToolResult(error=outcome.text, exit_code=1)
         return ToolResult(output=outcome.text, exit_code=0)

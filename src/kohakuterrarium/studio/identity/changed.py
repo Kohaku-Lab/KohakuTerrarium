@@ -27,7 +27,7 @@ from kohakuterrarium.terrarium.attention import settings as attention
 from kohakuterrarium.terrarium.spawn import settings as spawn
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.file.look import stat_of
+from kohakuterrarium.utils.file.look import stat_of, state_of
 
 codex_login_path = deferred("kohakuterrarium.llm.codex.auth:_default_token_path")
 key_states_path = deferred("kohakuterrarium.llm.keys.states:states_path")
@@ -68,9 +68,9 @@ def settings_stamp() -> tuple:
     return tuple(map(_stamp, paths))
 
 
-def _stamp(path: Path) -> tuple[int, int] | None:
+def _stamp(path: Path) -> tuple[int, int, int] | None:
     stat = stat_of(path)
-    return None if stat is None else (stat.st_mtime_ns, stat.st_size)
+    return None if stat is None else state_of(stat)
 
 
 __all__ = ["settings_stamp"]

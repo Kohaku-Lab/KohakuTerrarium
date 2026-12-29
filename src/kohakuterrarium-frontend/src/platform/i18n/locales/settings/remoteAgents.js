@@ -44,6 +44,7 @@ export default {
     "remote.agents.open": "Open. An agent gets in only after you allowed it.",
     "remote.agents.quickEnds":
       "This address ends when KT or the connection ends. Then remove KT in ChatGPT or Claude, add it again with the new address, and allow it here once more.",
+    "remote.agents.ways.more": "Open another address",
     "remote.agents.ways.title": "How agents reach this computer",
     "remote.agents.ways.hint":
       "A fixed address opens again by itself when KT restarts, and the agents keep working.",
@@ -145,6 +146,7 @@ export default {
     "remote.agents.open": "已開啟。agent 要你允許過才進得來。",
     "remote.agents.quickEnds":
       "KT 結束或連線中斷後，這個網址就失效。那時要在 ChatGPT 或 Claude 裡移除 KT、用新網址重新加入，再回來允許一次。",
+    "remote.agents.ways.more": "再開一個網址",
     "remote.agents.ways.title": "Agent 如何連到這台電腦",
     "remote.agents.ways.hint": "固定的網址在 KT 重新啟動後會自動再開啟，agent 可以直接繼續用。",
     "remote.agents.way.cloudflare_quick":
@@ -238,6 +240,7 @@ export default {
     "remote.agents.open": "已打开。Agent 要你允许过才进得来。",
     "remote.agents.quickEnds":
       "KT 退出或连接中断后，这个网址就失效。那时要在 ChatGPT 或 Claude 里移除 KT、用新网址重新添加，再回来允许一次。",
+    "remote.agents.ways.more": "再打开一个网址",
     "remote.agents.ways.title": "Agent 如何连到这台电脑",
     "remote.agents.ways.hint": "固定的网址在 KT 重新启动后会自动再打开，Agent 可以直接继续用。",
     "remote.agents.way.cloudflare_quick":
@@ -338,6 +341,7 @@ export default {
     "remote.agents.open": "開いています。許可したエージェントだけが入れます。",
     "remote.agents.quickEnds":
       "KT か接続が終わると、このアドレスは使えなくなります。そのときは ChatGPT や Claude で KT を削除し、新しいアドレスで追加し直して、ここでもう一度許可します。",
+    "remote.agents.ways.more": "別のアドレスも開く",
     "remote.agents.ways.title": "エージェントからの接続方法",
     "remote.agents.ways.hint":
       "固定のアドレスは KT を再起動すると自動でまた開き、エージェントはそのまま使えます。",
@@ -447,6 +451,7 @@ export default {
     "remote.agents.open": "열려 있습니다. 허용한 에이전트만 들어올 수 있습니다.",
     "remote.agents.quickEnds":
       "KT나 연결이 끝나면 이 주소는 더 이상 쓸 수 없습니다. 그때는 ChatGPT나 Claude에서 KT를 제거하고 새 주소로 다시 추가한 뒤 여기서 한 번 더 허용하세요.",
+    "remote.agents.ways.more": "다른 주소도 열기",
     "remote.agents.ways.title": "에이전트가 이 컴퓨터에 연결하는 방법",
     "remote.agents.ways.hint":
       "고정 주소는 KT를 다시 시작하면 저절로 다시 열리고 에이전트도 그대로 쓸 수 있습니다.",
@@ -555,6 +560,7 @@ export default {
     "remote.agents.open": "Offen. Ein Agent kommt erst herein, wenn du ihn erlaubt hast.",
     "remote.agents.quickEnds":
       "Diese Adresse endet, wenn KT oder die Verbindung endet. Entferne KT dann in ChatGPT oder Claude, füge es mit der neuen Adresse wieder hinzu und erlaube es hier noch einmal.",
+    "remote.agents.ways.more": "Noch eine Adresse öffnen",
     "remote.agents.ways.title": "Wie Agenten diesen Computer erreichen",
     "remote.agents.ways.hint":
       "Eine feste Adresse öffnet sich nach einem Neustart von KT von selbst wieder, und die Agenten arbeiten weiter.",

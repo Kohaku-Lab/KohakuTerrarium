@@ -89,13 +89,15 @@ def build_tool_schemas(
     *,
     tool_doc_mode: str = DEFAULT_DOC_MODE,
     background_jobs: bool = True,
+    hidden: frozenset[str] = frozenset(),
 ) -> list[ToolSchema]:
     """Build callable schemas, excluding tools translated natively by providers.
 
     ``background_jobs`` false leaves ``run_in_background`` out of every schema.
+    ``hidden`` are tools the creature does not have; no description names them.
     """
     schemas: list[ToolSchema] = []
-    there = names_in(registry.list_tools(), registry.list_subagents())
+    there = names_in(registry.list_tools(), registry.list_subagents()) - hidden
 
     for name in registry.list_tools():
         info = registry.get_tool_info(name)

@@ -86,6 +86,7 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
         # WebSocket upgrade headers; Studio's chat WS uses them.
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
@@ -115,6 +116,8 @@ server {
 }
 ```
 
+不管用哪种反向代理，都要像上面这样由它自己设置 `X-Forwarded-Host`，不要把访问者发来的值转给 KT。
+
 然后在 worker 上，把 `KT_HOST_URL` 指向公网的 TLS 地址：
 
 ```
@@ -135,7 +138,7 @@ sudo certbot --nginx -d kt.example.com --redirect --hsts
 
 ### 只让 VPN 里的人访问 Studio
 
-没有设[登录](authentication.md)时，连得上 `8001` 端口的人都能看到界面；而用公网域名发来的请求，KT 会拒绝。如果你打算让反向代理的访问规则充当登录，运行 `kt serve tunnel allow-public`，见[来自互联网的请求](authentication.md#来自互联网的请求)。推荐的做法是：`/` 和 `/api/*` 只能通过 WireGuard / Tailscale 访问（固定 IP 也可以用 `allow … deny all;`），`/lab` 对公网开放，让 worker 连得进来。两者可以放在同一个 `server { }` 块里，分开写 `location` 就行：
+没有设[登录](authentication.md)时，连得上 `8001` 端口的人都能看到界面；而用公网域名发来的请求，KT 会拒绝。如果你打算让反向代理的访问规则充当登录，运行 `kt serve tunnel allow-public`，见[来自互联网的请求](authentication.md#来自互联网的请求)。用 [`kt-link`](symbionts.md) 的 Agent 自己带着邀请码或密钥：让 `/api/link/` 不用过反向代理的登录这一关。推荐的做法是：`/` 和 `/api/*` 只能通过 WireGuard / Tailscale 访问（固定 IP 也可以用 `allow … deny all;`），`/lab` 对公网开放，让 worker 连得进来。两者可以放在同一个 `server { }` 块里，分开写 `location` 就行：
 
 ```nginx
 location / {

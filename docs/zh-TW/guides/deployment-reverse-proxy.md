@@ -86,6 +86,7 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
         # 網頁的聊天要用 WebSocket
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
@@ -115,6 +116,8 @@ server {
 }
 ```
 
+不管用哪一種 proxy，都要像上面這樣由它自己設定 `X-Forwarded-Host`，不要把訪客送來的值轉給 KT。
+
 然後在 worker 那邊，把 `KT_HOST_URL` 改成公開的加密位址：
 
 ```
@@ -133,7 +136,7 @@ certbot 會自己安排續期。
 
 ### 網頁只給 VPN 用
 
-沒設[登入](authentication.md)時，連得到 `8001` 的人都看得到網頁，而且 KT 會拒絕送到公開主機名稱的請求。讓 proxy 決定誰能進來的話，請跑 `kt serve tunnel allow-public`，見[來自網際網路的請求](authentication.md#來自網際網路的請求)。建議這樣做：`/` 和 `/api/*` 只讓 WireGuard 或 Tailscale 連（或用 `allow … deny all;` 限固定 IP），`/lab` 對外開給 worker。兩種可以寫在同一個 `server { }`，`location` 分開就好：
+沒設[登入](authentication.md)時，連得到 `8001` 的人都看得到網頁，而且 KT 會拒絕送到公開主機名稱的請求。讓 proxy 決定誰能進來的話，請跑 `kt serve tunnel allow-public`，見[來自網際網路的請求](authentication.md#來自網際網路的請求)。用 [`kt-link`](symbionts.md) 的 agent 自己帶著代碼或金鑰：讓 `/api/link/` 不必通過 proxy 的登入。建議這樣做：`/` 和 `/api/*` 只讓 WireGuard 或 Tailscale 連（或用 `allow … deny all;` 限固定 IP），`/lab` 對外開給 worker。兩種可以寫在同一個 `server { }`，`location` 分開就好：
 
 ```nginx
 location / {

@@ -250,8 +250,8 @@ def _addresses(request: Request, typed: str) -> list[dict[str, str]]:
         if (own := web_origin(typed)) is None:
             raise HTTPException(400, "This is no web address")
         found[own] = "typed"
-    if origin := request.app.state.remote_access.open_at:
-        found.setdefault(origin, "opened")
+    for opening in request.app.state.remote_access.open_for_devices():
+        found.setdefault(opening.origin, "opened")
     page = web_origin(request.headers.get("origin", "")) or ""
     if page and not is_loopback(urlsplit(page).hostname or ""):
         found.setdefault(page, "page")

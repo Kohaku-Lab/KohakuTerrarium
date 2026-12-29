@@ -9,6 +9,7 @@ from typing import Any
 
 import httpx
 
+from kohakuterrarium.cli.parser.server import DEFAULT_WAY
 from kohakuterrarium.cli.program_download import (
     show_progress,
     tell_download,
@@ -48,6 +49,7 @@ REASONS = {
     "key_invalid": "this does not look like an ngrok key",
     "key_refused": "ngrok did not accept the key; run `{command}`",
     "login_failed": "the login at Cloudflare was not finished",
+    "name_needed": "the desktop app needs the address of your proxy",
     "name_invalid": "this is not a name like kt.example.com",
     "name_taken": "your domain already uses this name; choose another one",
     "network_changed": "this computer has another network address now",
@@ -113,21 +115,35 @@ class _Server:
         raise _Refused(_reason(error) or fallback)
 
 
+def _named(args: argparse.Namespace) -> str:
+    """The address that ``allow-public`` or ``refuse-public`` is about, if one was given."""
+    by_name = args.tunnel_action in ("allow-public", "refuse-public")
+    return args.name if by_name else ""
+
+
 def _find_server(
-    url: str | None, machines: bool
+    url: str | None, machines: bool, app_first: bool = False
 ) -> tuple[_Server, dict[str, Any]] | None:
-    """The first server that accepts this config folder's key, and its status."""
+    """The first server that accepts this config folder's key, and its status; with
+    ``app_first`` that of the desktop app before another one."""
     urls = [url] if url else []
     urls += [f"http://127.0.0.1:{port}" for port in announced_ports()]
     refusal: _Refused | None = None
+    found = None
     for candidate in dict.fromkeys(urls):
         server = _Server(candidate, machines)
         try:
-            return server, server.ask("GET")
+            status = server.ask("GET")
         except httpx.HTTPError:
             continue
         except _Refused as exc:
             refusal = refusal or exc
+            continue
+        if not app_first or status["public"].get("app"):
+            return server, status
+        found = found or (server, status)
+    if found is not None:
+        return found
     if refusal is not None:
         raise refusal
     return None
@@ -137,7 +153,7 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
     """Run one ``kt serve tunnel`` action against the running server at ``url``."""
     try:
         opens = args.tunnel_action in ("open", "close")
-        found = _find_server(url, args.machines and opens)
+        found = _find_server(url, args.machines and opens, bool(_named(args)))
         if found is None:
             stopped = "KT is not running. Start it: {command}"
             print(say(stopped, command=with_home("kt serve start")))
@@ -147,7 +163,13 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
             case "status":
                 _print_status(status)
             case "close":
-                server.ask("POST", f"{server.side}/close")
+                way = args.closed_way or args.way
+                body = {"way": _way_id(way)} if way else None
+                now = server.ask("POST", f"{server.side}/close", body)
+                if still := [o["address"] for o in now["openings"] if o["address"]]:
+                    left = "Closed. Still open: {addresses}"
+                    print(say(left, addresses=", ".join(still)))
+                    return 0
                 devices = "Closed. No other device can reach this computer's KT now."
                 afar = "Closed. Computers in other networks are away until it opens."
                 print(say(afar if server.machines else devices))
@@ -157,6 +179,14 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
                 print(say("Forgotten here. The address stays in your account there."))
             case "page":
                 return _allow_page(server, args.page)
+            case "allow-public" | "refuse-public" if status["public"].get("app"):
+                allow = args.tunnel_action == "allow-public"
+                return _answer_at(server, status["public"], args.name, allow)
+            case "allow-public" | "refuse-public" if args.name:
+                every = "This is no desktop app: it lets in every address or none. Run: {command}"
+                command = f"kt serve tunnel {args.tunnel_action}"
+                print(say(every, command=with_home(command)))
+                return 1
             case "allow-public":
                 server.ask("POST", "/public", {"allow": True})
                 open_now = (
@@ -179,7 +209,7 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
                 if now.get("knows_code"):
                     _print_wrapped(KNOWS_CODE)
             case _:
-                way = _way_id(args.way)
+                way = _way_id(args.way or DEFAULT_WAY)
                 if server.machines and way == "home":
                     way = "cloudflare_quick"
                 return _open_and_pair(server, status, way)
@@ -195,8 +225,30 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
     return 0
 
 
+def _answer_at(server: _Server, public: dict[str, Any], name: str, allow: bool) -> int:
+    """Have the desktop app answer under ``name`` or not; without one it says how."""
+    if not name and allow:
+        refused = public["refused"]
+        name = refused["name"] if refused else "my-pc.tail1234.ts.net"
+        which = (
+            "The desktop app needs the address of your proxy, for example: {command}"
+        )
+        print(say(which, command=with_home(f"kt serve tunnel allow-public {name}")))
+        return 1
+    now = server.ask("POST", "/public", {"allow": allow, "name": name})["public"]
+    if not now["names"]:
+        print(say("The desktop app answers its own window only."))
+    for one in now["names"]:
+        print(say("The desktop app answers at {name} without a login.", name=one))
+        yours = "Your own tunnel or proxy decides who gets in. Undo: {command}"
+        undo = with_home(f"kt serve tunnel refuse-public {one}")
+        print(say(yours, command=undo))
+    return 0
+
+
 def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
-    if _is_not_there(status) or status["way"] != way:
+    now = _opening(status, way)
+    if _is_not_there(now):
         if not _have_program(server, status, way) or not _set_up(server, way):
             return 1
         if way == "cloudflare_quick":
@@ -208,23 +260,25 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
         is_new = way == "cloudflare_quick"
         print(say(temporary if is_new else "Opening the address ..."))
         status = server.ask("POST", f"{server.side}/open", {"way": way})
-    elif status["state"] == "waiting":
-        _print_reason(status)
-    while status["state"] != "open" and not _is_not_there(status):
+    elif now["state"] == "waiting":
+        _print_reason(now)
+    now = _opening(status, way)
+    while now["state"] != "open" and not _is_not_there(now):
         time.sleep(_POLL_SECONDS)
         status = server.ask("GET")
-    if _is_not_there(status):
-        reason = status["reason"]
-        said = _reason(reason, status["reason_detail"]) or say("it was closed")
+        now = _opening(status, way)
+    if _is_not_there(now):
+        said = _reason(now["reason"], now["reason_detail"]) or say("it was closed")
         print(say("Not open: {reason}.", reason=said))
-        _print_other_program(status)
+        _print_other_program(status, way)
         return 1
-    _print_other_program(status)
+    _print_other_program(status, way)
     if status["code"] is None and status["request"] is None:
         body = {} if server.machines else None
         status = server.ask("POST", f"{server.side}/code", body)
-    if status["code"]:
-        (_print_command if server.machines else _print_code)(status["code"])
+    if code := status["code"]:
+        link = next((one for one in code["links"] if one["way"] == way), code)
+        (_print_command if server.machines else _print_code)({**code, **link})
     if not is_terminal(sys.stdin):
         return 0
     if not _wait_and_ask(server, lambda now: now["code"]):
@@ -237,16 +291,24 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
     )
     stays = "It stays open until KT stops, or until: {command}"
     close = "kt serve tunnel --machines close" if server.machines else CLOSE
+    if len(server.ask("GET")["openings"]) > 1:
+        close += f" --way {way.replace('_', '-')}"
     print(say(stays, command=with_home(close)))
     if way in _REOPENING:
         print(say("When KT starts again, it opens by itself."))
     return 0
 
 
-def _is_not_there(status: dict[str, Any]) -> bool:
+def _opening(status: dict[str, Any], way: str) -> dict[str, Any]:
+    """What became of a way, which may be one of several."""
+    nothing = {"state": "closed", "address": None, "reason": None, "reason_detail": ""}
+    return next((one for one in status["openings"] if one["way"] == way), nothing)
+
+
+def _is_not_there(opening: dict[str, Any]) -> bool:
     """Whether there is no address, not even one that KT is just opening or has lost."""
-    lost = status["state"] == "waiting" and not status["address"]
-    return status["state"] == "closed" or lost
+    lost = opening["state"] == "waiting" and not opening["address"]
+    return opening["state"] == "closed" or lost
 
 
 def _allow_page(server: _Server, page: str) -> int:
@@ -407,10 +469,9 @@ def _wait_and_ask(server: _Server, code_of: Callable[[dict], Any]) -> bool:
     return allow
 
 
-def _print_other_program(status: dict[str, Any]) -> None:
-    """Say it when ``kt mcp-serve`` has the address open at the same time."""
-    way = status["way"]
-    stop = _part(status, way, "stop_other") if way else None
+def _print_other_program(status: dict[str, Any], way: str) -> None:
+    """Say it when ``kt mcp-serve`` has the address of a way open at the same time."""
+    stop = _part(status, way, "stop_other")
     if not stop:
         return
     either = (
@@ -424,20 +485,21 @@ def _print_other_program(status: dict[str, Any]) -> None:
     _print_wrapped(only_one if way == "ngrok" else either, command=stop)
 
 
-def _print_reason(status: dict[str, Any]) -> None:
-    said = _reason(status["reason"], status["reason_detail"])
+def _print_reason(opening: dict[str, Any]) -> None:
+    said = _reason(opening["reason"], opening["reason_detail"])
     again = "Not open because {reason}; trying again by itself."
-    waits = status["state"] == "waiting"
+    waits = opening["state"] == "waiting"
     print("  " + say(again if waits else "Not open: {reason}.", reason=said))
 
 
 def _print_status(status: dict[str, Any]) -> None:
     print(say(_STATES.get(status["state"], "Use from other devices is closed.")))
-    if status["address"]:
-        print("\n".join(facts([(say("address"), status["address"])])))
-    if status["reason"]:
-        _print_reason(status)
-    _print_other_program(status)
+    for one in status["openings"]:
+        if one["address"]:
+            print("\n".join(facts([(say("address"), one["address"])])))
+        if one["reason"]:
+            _print_reason(one)
+        _print_other_program(status, one["way"])
     for device in status["devices"]:
         used = time.strftime("%Y-%m-%d %H:%M", time.localtime(device["used_at"]))
         last = say("last used {time}", time=used)
@@ -450,19 +512,24 @@ def _print_status(status: dict[str, Any]) -> None:
         print("  " + say("No device is paired."))
     _print_machines(status["machines"])
     public = status["public"]
-    if public["allowed"] and not public["login"]:
+    for name in () if public["login"] else public.get("names", ()):
+        print(say("The desktop app answers at {name} without a login.", name=name))
+    if public["allowed"] and not public["login"] and not public.get("app"):
         reach = (
             "Requests from the internet reach this KT without a login (allow-public)."
         )
         print(say(reach))
     elif public["refused"]:
-        name = public["refused"]["name"] or say("a tunnel")
+        asked = public["refused"]["name"]
+        name = asked or say("a tunnel")
+        command = "kt serve tunnel allow-public"
+        command += f" {asked}" if public.get("app") else ""
         refused = (
             "A request from the internet through {name} was refused: KT has no login."
         )
         checked = "If something else checks who gets in: {command}"
         print(say(refused, name=name))
-        print(say(checked, command=with_home("kt serve tunnel allow-public")))
+        print(say(checked, command=with_home(command)))
     page = status["pages"]["refused"]
     if page:
         refused = "Refused: {count} requests from the website {page}."
@@ -474,8 +541,11 @@ def _print_status(status: dict[str, Any]) -> None:
 
 def _print_machines(side: dict[str, Any]) -> None:
     """The way for computers in other networks and those that were paired."""
-    if side["address"]:
-        print(say("Open for computers in other networks: {url}", url=side["address"]))
+    for one in side["openings"]:
+        if one["address"]:
+            print(
+                say("Open for computers in other networks: {url}", url=one["address"])
+            )
     for one in side["machines"]:
         now = say("connected" if one["connected"] else "away")
         print(f"  {one['id']}  {one['name']}  ({now})")

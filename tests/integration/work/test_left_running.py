@@ -40,6 +40,10 @@ from kohakuterrarium import Terrarium
 from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
+def tell_what_holds_it():
+    for task in asyncio.all_tasks():
+        task.print_stack(file=sys.stderr)
+
 async def main(folder, run, how):
     engine = Terrarium(pwd=folder, session_dir=folder + "/sessions")
     llm = ScriptedLLM([ScriptEntry("", calls=[("bash", {"command": run})]), "checked"])
@@ -48,6 +52,7 @@ async def main(folder, run, how):
     await creature.agent.run("check the shop")
     # It is written down a moment after the command.
     await asyncio.sleep(2)
+    asyncio.get_running_loop().call_later(40, tell_what_holds_it)
     print("ready", flush=True)
     if how == "hangs":
         time.sleep(60)
@@ -72,7 +77,12 @@ async def test_the_next_kt_lists_and_ends_what_the_last_one_left(
     if how == "hangs":
         assert LeftOnDisk(tmp_path / "sessions").earlier() == []
         kt.kill()
-    await kt.wait()
+    try:
+        await asyncio.wait_for(kt.wait(), 60)
+    except TimeoutError:
+        pytest.fail(
+            f"that KT did not end (exit code {kt.returncode}); its tasks are in its stderr"
+        )
 
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
     await wait_until(program_lines, what="the end of that KT")

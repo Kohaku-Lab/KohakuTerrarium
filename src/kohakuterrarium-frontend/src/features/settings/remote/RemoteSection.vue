@@ -10,6 +10,7 @@
         <SettingsRow :title="t('remote.self.title', { name: remote.self.device.name || t('remote.device.unknown') })" :hint="t('remote.self.hint')">
           <KButton size="sm" :disabled="leaving" data-action="leave" @click="leave">{{ t("remote.self.leave") }}</KButton>
         </SettingsRow>
+        <Elsewhere v-if="!app" />
       </SettingsGroup>
       <OwnPhone v-if="ownPhone" />
       <LoadingLine v-if="!remote.status && !remote.error && manages" />
@@ -50,6 +51,7 @@ import AtHandRows from "@/features/settings/remote/AtHandRows.vue"
 import AppPlace from "@/features/settings/remote/AppPlace.vue"
 import AgentsPart from "@/features/settings/remote/agents/AgentsPart.vue"
 import DeviceRow from "@/features/settings/remote/DeviceRow.vue"
+import Elsewhere from "@/features/settings/remote/Elsewhere.vue"
 import OwnPhone from "@/features/settings/remote/OwnPhone.vue"
 import MemberRow from "@/features/settings/remote/phone/MemberRow.vue"
 import PermitRows from "@/features/settings/remote/phone/PermitRows.vue"
@@ -67,6 +69,7 @@ import { askedAnchor } from "@/state/settings/settingsNav"
 import { inPhoneApp } from "@/platform/device/phoneApp"
 import { bringsOwnPhone } from "@/state/remote/ownPhone"
 import { usePlacesStore } from "@/state/places/places"
+import { openNow } from "@/state/remote/openings"
 import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -100,11 +103,11 @@ watch(
   { immediate: true },
 )
 
-// Whoever opens the first way needs the code next, also from further down the page.
+// Whoever opens a way needs its code next, also from further down the page.
 watch(
-  () => remote.status?.state,
+  () => remote.status && openNow(remote.status).length,
   async (now, before) => {
-    if (!before || now !== "open") return
+    if (before == null || !(now > before)) return
     await nextTick()
     pairing.value?.$el.scrollIntoView?.({ block: "nearest" })
   },

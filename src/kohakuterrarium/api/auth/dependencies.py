@@ -130,7 +130,8 @@ def login_required_error() -> HTTPException:
         status_code=401,
         detail={
             "error": "auth_required",
-            "message": "user authentication required",
+            "message": "Log in to this KohakuTerrarium first: on its page, or with an API "
+            "token of your account in the header Authorization: Bearer TOKEN.",
         },
         headers={"X-Auth-Required": "user"},
     )
@@ -147,7 +148,8 @@ def _admin_token_required_error() -> HTTPException:
         status_code=401,
         detail={
             "error": "admin_required",
-            "message": "admin token required for this operation",
+            "message": "This needs the admin token of the server, in the header "
+            "X-Admin-Token.",
         },
         headers={
             # Distinguish administrative authorization from a user-login challenge.
@@ -163,7 +165,10 @@ def _refuse_non_admin(user: User | None) -> None:
     if user.role != "admin":
         raise HTTPException(
             status_code=403,
-            detail={"error": "admin_only", "message": "admin role required"},
+            detail={
+                "error": "admin_only",
+                "message": "Only an administrator of this KohakuTerrarium may do this.",
+            },
         )
 
 

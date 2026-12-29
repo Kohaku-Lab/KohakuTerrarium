@@ -129,7 +129,11 @@ final class Saves {
             } else if (places.isPhone(address) || orElse(name, disposition).isEmpty()) {
                 later(orElse(name, lastOf(address)), () -> fetch(address, name));
             } else if (!Places.originOf(address).isEmpty()) {
-                enqueue(address, orElse(name, nameIn(disposition), lastOf(address)), type);
+                String kept = orElse(name, nameIn(disposition), lastOf(address));
+                later(kept, () -> {
+                    meet(address);
+                    enqueue(address, kept, type);
+                });
             } else {
                 throw new IOException("nothing to read at " + Uri.parse(address).getScheme());
             }
@@ -177,7 +181,18 @@ final class Saves {
         write(name, head.split(";")[0], new ByteArrayInputStream(bytes));
     }
 
+    /** An address of a computer proves itself before the login goes with a request. */
+    private void meet(String address) throws IOException {
+        String origin = Places.originOf(address);
+        if (!Proof.isNeeded(origin)) return;
+        String computer = Reach.ownerOf(context, origin);
+        if (!computer.isEmpty() && !Kt.isTheOne(context, computer, origin)) {
+            throw new IOException("the computer does not answer");
+        }
+    }
+
     private void fetch(String address, String name) throws IOException {
+        meet(address);
         HttpURLConnection answer = (HttpURLConnection) new URL(address).openConnection();
         String cookies = CookieManager.getInstance().getCookie(address);
         if (cookies != null) answer.setRequestProperty("Cookie", cookies);

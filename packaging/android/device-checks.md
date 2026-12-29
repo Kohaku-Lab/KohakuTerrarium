@@ -167,6 +167,26 @@ Needs a computer with KT in the same Wi-Fi.
 Wrong: "Nothing answers there" although the browser of the phone opens the address, or a code
 that the camera shows and the app does not read.
 
+### Two addresses of that computer
+
+On the computer, Settings, **Phone and remote**: **Home network** and the temporary Cloudflare address are both
+open. The phone was paired at home, once, and has a mobile network too.
+
+| Do | You must see |
+|---|---|
+| Open the app in the Wi-Fi of the computer, wait a minute, switch the Wi-Fi of the phone off | "KT does not answer", and within half a minute the same conversation again, without a code or a question |
+| Switch the Wi-Fi on, swipe KT away and open it again | The page comes at once |
+| On the mobile network, swipe KT away and open it again | The page of the computer within about five seconds |
+| Write something and do not send it, switch the network again | The text stays; the bar at the top has **Go on at another address**, which stays there until you tap it, and leads there |
+| On the mobile network, answer a question on its notification while the app is closed | The creature has the answer |
+| At the computer, look at the paired devices | One row for this phone |
+| At the computer, remove this phone, once while the app shows the computer at home and once before you open the app there | "This phone may not be paired with" the computer "any more", with **Scan the QR code** and **Try again** |
+| Scan the code of the home network; once with a phone paired at home, once with one paired at the temporary address | The page that pairs opens, and the phone is let in |
+| Close the temporary address, open it again, open the app at home, wait a minute, switch the Wi-Fi off | The same as the first line, at the new address |
+
+Wrong: a page that asks to pair, a second row for the phone, or the phone's own KT although one of the
+two addresses opens in the browser of the phone.
+
 ### The phone as a machine of that computer
 
 On the computer, Settings, **Machines**: **Let other machines join**, in the home network.

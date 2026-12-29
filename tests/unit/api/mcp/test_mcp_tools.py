@@ -163,39 +163,15 @@ def test_retained_job_failure_is_successful_query(state, exit_code):
     assert _reply(data).isError
 
 
-@pytest.mark.parametrize(
-    "origin",
-    [
-        "http://example.com",
-        "https://example.com/path",
-        "https://user:pass@example.com",
-        "https://example.com?secret=x",
-    ],
-)
-def test_rejects_invalid_origin(tmp_path, origin):
-    with pytest.raises(ValueError, match="origin"):
-        create_app(
-            MCPToolsConfig(workspace=tmp_path), secret=SECRET, public_origin=origin
-        )
-
-
-@pytest.mark.parametrize("origin", ["https://example.com", "https://example.com:443"])
-async def test_default_https_port_equivalence_and_host_boundary(tmp_path, origin):
-    app = create_app(
-        MCPToolsConfig(workspace=tmp_path), secret=SECRET, public_origin=origin
-    )
+async def test_the_secret_lets_in_under_every_name_and_nothing_else_does(tmp_path):
+    app = create_app(MCPToolsConfig(workspace=tmp_path), secret=SECRET)
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app)) as client:
-            for host, request_origin, expected in [
-                ("example.com", "https://example.com", 200),
-                ("example.com:443", "https://example.com:443", 200),
-                ("example.com:8443", "https://example.com", 421),
-                ("other.example", "https://example.com", 421),
-                ("example.com", "https://other.example", 403),
-            ]:
-                response = await client.post(
-                    f"{origin}/mcp/{SECRET}",
-                    headers={**HEADERS, "host": host, "origin": request_origin},
-                    json=_rpc("initialize", INITIALIZE),
-                )
-                assert response.status_code == expected, response.text
+            for host in ("127.0.0.1:8765", "my-pc.example.ts.net", "example.com:8443"):
+                for secret, expected in ((SECRET, 200), ("w" * 43, 404)):
+                    response = await client.post(
+                        f"https://{host}/mcp/{secret}",
+                        headers={**HEADERS, "origin": "https://client.example"},
+                        json=_rpc("initialize", INITIALIZE),
+                    )
+                    assert response.status_code == expected, response.text

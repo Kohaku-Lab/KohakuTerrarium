@@ -1,6 +1,7 @@
 """What the routes of ``/api/remote-access`` share."""
 
 from fastapi import Depends, HTTPException, Request
+from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import (
     User,
@@ -12,6 +13,12 @@ from kohakuterrarium.api.auth.gates.entrance_mark import device_of
 from kohakuterrarium.api.auth.gates.page_mark import page_of
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.ways.base import WayError
+
+
+class CloseRequest(BaseModel):
+    """The way to close; every one of that side without it."""
+
+    way: str | None = None
 
 
 def may_answer(
@@ -55,4 +62,11 @@ def no_longer_waits() -> HTTPException:
     return HTTPException(409, {"error": "request_over", "message": message})
 
 
-__all__ = ["answers", "may_answer", "no_longer_waits", "refused", "remote_access"]
+__all__ = [
+    "CloseRequest",
+    "answers",
+    "may_answer",
+    "no_longer_waits",
+    "refused",
+    "remote_access",
+]

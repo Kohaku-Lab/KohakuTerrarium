@@ -5,7 +5,6 @@ and what the account may do there stays the same. Opening an address stays with 
 runs this KT.
 """
 
-from functools import lru_cache
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -16,8 +15,7 @@ from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.dependencies import get_current_user
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
-from kohakuterrarium.api.remote_access.pairing.desk import shown
-from kohakuterrarium.api.remote_access.pairing.qr import qr_path
+from kohakuterrarium.api.remote_access.pairing.qr import picture, shown_code
 from kohakuterrarium.api.remote_access.rules import (
     no_longer_waits,
     refused,
@@ -40,11 +38,6 @@ class PageRequest(BaseModel):
     page: str = Field(default="", max_length=300)
 
 
-@lru_cache(maxsize=32)
-def _picture(link: str) -> dict[str, Any]:
-    return qr_path(link)
-
-
 def _reachable(page: str) -> dict[str, Any] | None:
     """The address of the asking page as a code, unless only this computer has it."""
     parts = urlsplit(page)
@@ -53,27 +46,19 @@ def _reachable(page: str) -> dict[str, Any] | None:
     if is_loopback(parts.hostname):
         return None
     link = f"{parts.scheme}://{parts.netloc}"
-    return {"link": link, "qr": _picture(link)}
+    return {"link": link, "qr": picture(link)}
 
 
 def _status(remote: RemoteAccess, user: User, page: str) -> dict[str, Any]:
     """What the page of ``user`` shows (blocking)."""
     desk, origin = remote.desks.of(user.username), remote.open_at
-    code = desk.code if origin else None
-    link = f"{origin}/#pair={code}"
     request = desk.request
     waits = request is not None and request.answer == "waiting"
     connected = remote.connections.connected
     return {
         "address": origin,
         "here": None if origin else _reachable(page),
-        "code": code
-        and {
-            "text": shown(code),
-            "link": link,
-            "qr": _picture(link),
-            "seconds_left": desk.seconds_left(),
-        },
+        "code": shown_code(desk, remote.open_for_devices()),
         "code_voided": desk.voided,
         "request": (
             {

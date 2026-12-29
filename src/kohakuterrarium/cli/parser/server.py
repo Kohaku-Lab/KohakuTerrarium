@@ -138,7 +138,6 @@ def add_tunnel_subparser(serve_sub: Any) -> None:
     parser.add_argument(
         "--way",
         choices=WAYS,
-        default=DEFAULT_WAY,
         help="home: the home network; cloudflare-quick: a temporary address on the "
         "internet through Cloudflare (experimental); cloudflare-fixed: a name of your "
         "own domain at Cloudflare; ngrok: the address of your ngrok account",
@@ -154,7 +153,10 @@ def add_tunnel_subparser(serve_sub: Any) -> None:
     )
     actions = parser.add_subparsers(dest="tunnel_action")
     actions.add_parser("status", help="Show the address and the paired devices")
-    actions.add_parser("close", help="Close it; no other device gets in")
+    close = actions.add_parser("close", help="Close it; no other device gets in")
+    close.add_argument(
+        "--way", dest="closed_way", choices=WAYS, help="Close only this address"
+    )
     forget = actions.add_parser("forget", help="Set a fixed address up again")
     forget.add_argument(
         "forgotten_way", metavar="way", choices=("cloudflare-fixed", "ngrok")
@@ -168,10 +170,18 @@ def add_tunnel_subparser(serve_sub: Any) -> None:
         default="",
         help="its address, for example https://kt.example.com: adds a link and QR code",
     )
-    actions.add_parser(
+    allow = actions.add_parser(
         "allow-public", help="Let your own tunnel or proxy reach KT without a login"
     )
-    actions.add_parser("refuse-public", help="Undo allow-public")
+    refuse = actions.add_parser("refuse-public", help="Undo allow-public")
+    for one in (allow, refuse):
+        one.add_argument(
+            "name",
+            nargs="?",
+            default="",
+            help="for the desktop app: the address of your proxy, for example "
+            "my-pc.tail1234.ts.net",
+        )
     remove = actions.add_parser("remove", help="Remove a paired device")
     remove.add_argument("device", help="its id, as shown by status")
 

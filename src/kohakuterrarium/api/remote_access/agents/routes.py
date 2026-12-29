@@ -12,6 +12,7 @@ from kohakuterrarium.api.auth.dependencies import (
 )
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.rules import (
+    CloseRequest,
     answers,
     no_longer_waits,
     refused,
@@ -36,9 +37,11 @@ class FolderBody(BaseModel):
 
 
 class KeyBody(BaseModel):
-    """What the list calls the agent that gets an address of its own."""
+    """What the list calls the agent that gets an address of its own, and by which way it
+    comes; without one by that opened last."""
 
     name: str = Field(default="", max_length=200)
+    way: str = ""
 
 
 class AgentBody(BaseModel):
@@ -62,10 +65,11 @@ async def open_for_agents(
 
 @router.post("/close")
 async def close_for_agents(
-    remote: RemoteAccess = Depends(remote_access),
+    body: CloseRequest | None = None, remote: RemoteAccess = Depends(remote_access)
 ) -> dict[str, Any]:
-    """Shut every agent out; paired devices keep an address they use as well."""
-    await remote.close(remote.agents)
+    """Shut agents out at one address, or everywhere without a way; paired devices keep
+    an address they use as well."""
+    await remote.close(remote.agents, body and body.way)
     return remote.status()
 
 
@@ -112,7 +116,7 @@ async def add_key(
 ) -> dict[str, Any]:
     """Make an address with a key for an agent that cannot sign in."""
     try:
-        agent_id = await remote.agents.add_key(body.name)
+        agent_id = await remote.agents.add_key(body.name, body.way)
     except WayError as exc:
         raise refused(exc) from exc
     return {"id": agent_id, "address": remote.agents.address_of(agent_id)}

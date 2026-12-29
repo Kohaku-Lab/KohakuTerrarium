@@ -28,6 +28,7 @@ from kohakuterrarium.api.auth.gates.launch_token import (
     LaunchGate,
     LaunchTokenMiddleware,
 )
+from kohakuterrarium.api.auth.gates.let_in_names import LetInNames
 from kohakuterrarium.api.auth.gates.login_gate import UserLoginMiddleware
 from kohakuterrarium.api.auth.gates.host_token import HostTokenMiddleware
 from kohakuterrarium.api.auth.gates.page_folder import (
@@ -419,9 +420,11 @@ def create_app(
     # Desktop shells set a per-launch token, checked before everything above.
     app.state.launch_gate = launch_gate = LaunchGate.from_env()
     if launch_gate is not None:
+        public_requests.is_app = True
         app.add_middleware(
             LaunchTokenMiddleware,
             gate=launch_gate,
+            names=LetInNames(public_requests, app.state.remote_access.let_in.run),
             programs=ProgramPasses(app.state.remote_access.folder),
         )
         app.state.remote_access.pages.reachable = False

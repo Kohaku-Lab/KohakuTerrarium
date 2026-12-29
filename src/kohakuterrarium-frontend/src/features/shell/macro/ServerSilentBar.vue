@@ -6,6 +6,7 @@
     ><template v-if="waiting.unsentCount.value"
       >{{ " " }}<b class="font-medium" data-test="server-silent-unsent">{{ t("remote.silentUnsent", { n: waiting.unsentCount.value }) }}</b></template
     >
+    <OtherAddressButton />
     <button v-if="other" type="button" class="ml-2 min-h-8 px-2 rounded-md border-none bg-transparent kt-text-body font-medium text-iolite dark:text-iolite-light underline" data-test="server-silent-other" @click="other.go">{{ other.text }}</button>
   </div>
 </template>
@@ -15,6 +16,7 @@ import { computed, ref } from "vue"
 
 import { backendState } from "@/features/shell/desktop/backendState"
 import { useTopBar } from "@/design/dom/useTopBar"
+import OtherAddressButton from "@/features/shell/macro/OtherAddressButton.vue"
 import { useWaiting } from "@/features/waiting/useWaiting"
 import { computersOf } from "@/features/accounts/hosts/places/useAppPlace"
 import { inPhoneApp, onThisPhone, openComputer, openThisPhone } from "@/platform/device/phoneApp"

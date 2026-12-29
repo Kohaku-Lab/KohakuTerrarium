@@ -138,12 +138,18 @@ def test_a_device_learns_who_it_is_and_can_leave(app, tmp_path):
             "at_computer": False,
             "device": {"id": device.id, "name": "iPad, Safari"},
             "page": None,
+            "elsewhere": [],
         }
+        closed = {"address": "https://gone.example"}
+        there = client.post(f"{BASE}/self/elsewhere", headers=paired, json=closed)
+        assert there.json()["detail"]["error"] == "not_open"
         left = client.post(f"{BASE}/self/leave", headers=paired)
         assert left.json() == {"left": True}
         assert client.get(f"{BASE}/self", headers=paired).status_code == 401
     assert remote.devices.all() == []
     assert _client(app).post(f"{BASE}/self/leave").status_code == 409
+    at_the_computer = _client(app).post(f"{BASE}/self/elsewhere", json=closed)
+    assert at_the_computer.status_code == 409
 
 
 def test_a_paired_device_passes_the_desktop_and_host_token_gates(tmp_path, monkeypatch):
@@ -230,6 +236,8 @@ def test_one_click_lets_public_requests_in_and_stays_after_a_restart(app):
         "login": False,
         "allowed": False,
         "refused": None,
+        "app": False,
+        "names": [],
     }
     assert client.get(BASE, headers=tunnel).status_code == 403
     assert client.get(BASE).json()["public"]["refused"]["name"] == "kt.example.com"
@@ -237,7 +245,7 @@ def test_one_click_lets_public_requests_in_and_stays_after_a_restart(app):
     pressed = client.post(f"{BASE}/public", json={"allow": True}, headers=tunnel)
     assert pressed.status_code == 403
     allowed = client.post(f"{BASE}/public", json={"allow": True}).json()["public"]
-    assert allowed == {"login": False, "allowed": True, "refused": None}
+    assert allowed["allowed"] and allowed["refused"] is None
     assert client.get(BASE, headers=tunnel).status_code == 200
     later = _client(create_app())
     assert later.get(BASE, headers=tunnel).status_code == 200

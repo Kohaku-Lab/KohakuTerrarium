@@ -10,6 +10,7 @@ from pathlib import Path
 import kohakuterrarium
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.studio.identity.ui_prefs import language_of
+from kohakuterrarium.utils.file.look import state_of
 from kohakuterrarium.utils.page_links import page_address
 
 ENGLISH = "en"
@@ -272,8 +273,9 @@ def _level(section: Section) -> int:
 
 
 def _changed(root: Path, language: str) -> int:
+    """Something that differs once a page was written, added or removed."""
     files = (f for part in PARTS for f in (root / language / part).rglob("*.md"))
-    return max((file.stat().st_mtime_ns for file in files), default=0)
+    return hash(frozenset((file, state_of(file.stat())) for file in files))
 
 
 @lru_cache(maxsize=4)

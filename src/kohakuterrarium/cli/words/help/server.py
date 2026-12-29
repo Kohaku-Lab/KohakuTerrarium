@@ -141,6 +141,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "닫기. 다른 기기는 들어올 수 없습니다",
         "Schließen; kein anderes Gerät kommt mehr hinein",
     ),
+    "Close only this address": (
+        "只關閉這個位址",
+        "只关闭这个地址",
+        "このアドレスだけを閉じる",
+        "이 주소만 닫기",
+        "Nur diese Adresse schließen",
+    ),
     "Set a fixed address up again": (
         "重新設定固定位址",
         "重新设置固定地址",
@@ -168,6 +175,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "自分のトンネルやプロキシからログインなしで KT につなげるようにする",
         "내 터널이나 프록시가 로그인 없이 KT에 연결하게 하기",
         "Dem eigenen Tunnel oder Proxy den Zugang zu KT ohne Anmeldung erlauben",
+    ),
+    "for the desktop app: the address of your proxy, for example my-pc.tail1234.ts.net": (
+        "桌面版要填：你自己的 proxy 用的網址，例如 my-pc.tail1234.ts.net",
+        "桌面版要填：你自己的反向代理用的网址，例如 my-pc.tail1234.ts.net",
+        "デスクトップアプリの場合: 自分のプロキシのアドレス。例 my-pc.tail1234.ts.net",
+        "데스크톱 앱인 경우: 내 프록시의 주소, 예 my-pc.tail1234.ts.net",
+        "für die Desktop-App: die Adresse deines Proxys, zum Beispiel my-pc.tail1234.ts.net",
     ),
     "Undo allow-public": (
         "取消 allow-public",

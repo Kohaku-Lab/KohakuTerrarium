@@ -29,6 +29,10 @@ vi.mock("@/state/remote/api", () => {
       setPublic: act("setPublic"),
       removeDevice: act("removeDevice"),
       leave: act("leave"),
+      elsewhere: vi.fn(async (address) => {
+        server.asked.push(["elsewhere", address])
+        return { link: "#elsewhere=t1" }
+      }),
     },
   }
 })
@@ -93,6 +97,8 @@ const OPEN = {
     seconds_left: 90,
   },
 }
+/** The same, seen by a device that came in by it. */
+const HERE_OPEN = { ...OPEN, address: window.location.origin }
 const REQUEST = { id: "r1", number: "4821", device: "iPhone, Safari", seconds_left: 100 }
 
 const stubs = {
@@ -164,7 +170,7 @@ describe("at the computer", () => {
     server.status = CLOSED
     await button(section, "close").trigger("click")
     await flushPromises()
-    expect(server.asked.at(-1)).toEqual(["close"])
+    expect(server.asked.at(-1)).toEqual(["close", "home"])
     expect(button(section, "open").exists()).toBe(true)
   })
 
@@ -371,6 +377,61 @@ describe("at the computer", () => {
     expect(section.find("[data-device]").exists()).toBe(false)
   })
 
+  it("opens and closes several side by side, with one code that leads to each", async () => {
+    const quick = "https://calm-owl.trycloudflare.com"
+    const one = (way, address, state = "open") => ({ way, address, state, reason: null })
+    const link = (way, address) => ({
+      way,
+      link: `${address}/#pair=abc`,
+      qr: { size: 9, path: way },
+    })
+    const ways = ["home", "cloudflare_quick"].map((id) => ({ id, missing: null }))
+    const home = one("home", OPEN.address)
+    const both = {
+      ...OPEN,
+      ways,
+      way: "cloudflare_quick",
+      address: quick,
+      openings: [one("cloudflare_quick", quick), home],
+      code: {
+        ...OPEN.code,
+        links: [link("cloudflare_quick", quick), link("home", OPEN.address)],
+      },
+    }
+    server.status = { ...OPEN, ways, openings: [home] }
+    await show(DeviceRequest)
+    const section = await show(RemoteSection)
+    const row = (way) => section.get(`[data-way="${way}"]`)
+    expect(section.find("[data-test=address-choice]").exists()).toBe(false)
+    server.status = both
+    await button(row("cloudflare_quick"), "open").trigger("click")
+    await flushPromises()
+    for (const way of ["home", "cloudflare_quick"])
+      expect(button(row(way), "close").exists()).toBe(true)
+    expect(section.get("[data-link]").text()).toContain(quick)
+    await section.get('[data-address-way="home"]').trigger("click")
+    expect(section.get("[data-link]").text()).toContain(OPEN.address)
+    expect(section.get("[data-qr] path").attributes("d")).toBe("home")
+
+    // One is lost, the other one stays as it is.
+    const lost = { ...one("cloudflare_quick", null, "waiting"), reason: "tunnel_ended" }
+    server.status = {
+      ...both,
+      openings: [lost, home],
+      code: { ...OPEN.code, links: [link("home", OPEN.address)] },
+    }
+    await poller.callback()
+    await flushPromises()
+    expect(row("cloudflare_quick").text()).toContain("tries again by itself")
+    expect(row("home").text()).toContain("Only paired devices get in")
+    server.status = { ...both, openings: [one("cloudflare_quick", quick)] }
+    await button(row("home"), "close").trigger("click")
+    await flushPromises()
+    expect(server.asked.at(-1)).toEqual(["close", "home"])
+    expect(button(row("home"), "open").exists()).toBe(true)
+    expect(button(row("cloudflare_quick"), "close").exists()).toBe(true)
+  })
+
   it("says that a lost address is tried again, and who has it", async () => {
     server.status = { ...OPEN, state: "waiting", reason: "tunnel_ended", code: null }
     await show(DeviceRequest)
@@ -400,14 +461,37 @@ describe("at the computer", () => {
     server.status = rules({ allowed: true })
     await button(section, "allow-public").trigger("click")
     await flushPromises()
-    expect(server.asked.at(-1)).toEqual(["setPublic", true])
+    expect(server.asked.at(-1)).toEqual(["setPublic", true, undefined])
     expect(ElMessageBox.confirm).not.toHaveBeenCalled()
     await button(section, "refuse-public").trigger("click")
-    expect(server.asked.at(-1)).toEqual(["setPublic", false])
+    expect(server.asked.at(-1)).toEqual(["setPublic", false, undefined])
     server.status = rules({ allowed: true, login: true })
     await poller.callback()
     await flushPromises()
     expect(section.find("[data-public]").exists()).toBe(false)
+  })
+
+  it("lets the desktop app answer at one address, and takes it away in the same place", async () => {
+    const rules = (more) => ({
+      ...CLOSED,
+      public: { login: false, allowed: false, refused: null, app: true, names: [], ...more },
+    })
+    const refused = { name: "pc.ts.net", address: "https://pc.ts.net", at: Date.now() / 1000 }
+    server.status = rules({ refused })
+    await show(DeviceRequest)
+    const section = await show(RemoteSection)
+    const offer = section.get('[data-public="refused"]').text()
+    expect(offer).toContain("https://pc.ts.net")
+    expect(offer).toContain("run commands on this computer")
+    const second = { ...refused, name: "kt.example.com", address: "https://kt.example.com" }
+    server.status = rules({ allowed: true, names: ["pc.ts.net"], refused: second })
+    await button(section, "allow-public").trigger("click")
+    await flushPromises()
+    expect(server.asked.at(-1)).toEqual(["setPublic", true, "pc.ts.net"])
+    expect(section.get('[data-public="refused"]').text()).toContain("kt.example.com")
+    expect(section.get('[data-public="pc.ts.net"]').text()).toContain("pc.ts.net")
+    await button(section, "take-away-name").trigger("click")
+    expect(server.asked.at(-1)).toEqual(["setPublic", false, "pc.ts.net"])
   })
 
   it("shows a failed action and reads the switch again", async () => {
@@ -444,14 +528,15 @@ describe("who sees it", () => {
   })
 
   it("a paired device has the switch too, and lets a new device in", async () => {
-    server.self = PHONE
-    server.status = { ...OPEN, request: REQUEST }
+    const outside = "https://kt.example"
+    server.self = { ...PHONE, elsewhere: [{ address: outside, way: "cloudflare_fixed" }] }
+    server.status = { ...HERE_OPEN, request: REQUEST }
     const dialog = await show(DeviceRequest)
     expect(listed()).toBe(true)
     await vi.dynamicImportSettled()
     await flushPromises()
     expect(dialog.get("[data-number]").text()).toBe("4821")
-    server.status = OPEN
+    server.status = HERE_OPEN
     await button(dialog, "allow").trigger("click")
     await flushPromises()
     expect(server.asked).toContainEqual(["answer", "r1", true])
@@ -460,6 +545,12 @@ describe("who sees it", () => {
     expect(section.get("[data-row-status]").text()).toContain("this device is cut off")
     expect(section.get("[data-test=remote-pairing]").text()).toContain("Compare it here")
     expect(button(section, "close").exists()).toBe(true)
+    const other = section.get('[data-elsewhere="cloudflare_fixed"]')
+    expect(other.text()).toContain(outside)
+    await button(other, "elsewhere").trigger("click")
+    await flushPromises()
+    expect(server.asked.at(-1)).toEqual(["elsewhere", outside])
+    expect(window.location.hash).toBe("#elsewhere=t1")
     const go = vi.spyOn(toPairing, "go").mockImplementation(() => {})
     await button(section, "leave").trigger("click")
     await flushPromises()
@@ -469,7 +560,7 @@ describe("who sees it", () => {
 
   it("a paired device that closes its own way in is told that it is cut off", async () => {
     server.self = PHONE
-    server.status = OPEN
+    server.status = HERE_OPEN
     await show(DeviceRequest)
     const section = await show(RemoteSection)
     server.fail = new Error("Network Error")
@@ -595,6 +686,6 @@ describe("a page of another website", () => {
     expect(line.text()).toContain("3")
     await button(section, "allow-pages").trigger("click")
     await flushPromises()
-    expect(server.asked.at(-1)).toEqual(["setPublic", true])
+    expect(server.asked.at(-1)).toEqual(["setPublic", true, undefined])
   })
 })

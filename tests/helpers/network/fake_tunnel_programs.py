@@ -41,10 +41,15 @@ def launcher(folder: Path, name: str) -> Path:
 def about(folder: Path) -> dict:
     """How the program was started; waits until it was."""
     until = time.monotonic() + 20
-    while not (folder / "about.json").exists():
-        assert time.monotonic() < until
-        time.sleep(0.02)
-    return json.loads((folder / "about.json").read_text(encoding="utf-8"))
+    while True:
+        try:
+            return json.loads((folder / "about.json").read_text(encoding="utf-8"))
+        except (
+            FileNotFoundError,
+            PermissionError,
+        ):  # Windows refuses it while it is put there
+            assert time.monotonic() < until
+            time.sleep(0.02)
 
 
 def _say(text: str, **more: str) -> None:
@@ -96,9 +101,12 @@ def _stay(folder: Path, again, lost) -> None:
     while not (folder / "end").exists():
         time.sleep(0.02)
         for name, happens in (("lost", lost), ("again", again)):
-            if (folder / name).exists():
+            try:
                 (folder / name).unlink()
-                happens()
+            except (FileNotFoundError, PermissionError):
+                # Not there, or on Windows still held by whoever makes it.
+                continue
+            happens()
 
 
 def _after(args: list[str], option: str) -> str:

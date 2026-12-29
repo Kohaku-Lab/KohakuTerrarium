@@ -461,6 +461,7 @@ def _build_tools_list(
 
     heading = "## Available Functions\n\n"
     there = names_in(registry.list_tools(), registry.list_subagents())
+    there -= visibility.hidden_tools if visibility is not None else frozenset()
     parts: list[Section] = []
     for name in tool_names:
         info = registry.get_tool_info(name)

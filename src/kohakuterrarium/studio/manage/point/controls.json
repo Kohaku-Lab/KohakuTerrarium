@@ -127,7 +127,7 @@
   "agents.set-up-again:": {"place": "settings/remote/agents-ways", "done": "click", "what": "Forgets the setup of a way with a fixed address, here and for paired devices; NAME as in agents.way", "behind": "agents.part"},
   "way.program": {"place": "settings/remote/agents-ways", "done": "filled", "what": "Where the program tunnel-client lies, in the setup of the way openai", "behind": "agents.part"},
   "agents.open": {"place": "settings/remote/agents-ways", "done": "click", "what": "Opens the address for agents, once a folder and a way are chosen", "behind": "agents.part"},
-  "agents.close": {"place": "settings/remote/agents", "done": "click", "what": "Closes the address for agents", "behind": "agents.part"},
+  "agents.close:": {"place": "settings/remote/agents", "done": "click", "what": "Closes one address for agents; NAME is its way, as in agents.way:", "behind": "agents.part"},
   "agents.add": {"place": "settings/remote/agents-add", "done": "click", "what": "Shows what to do in ChatGPT, Claude or another agent; there while the address is open and one agent is in", "behind": "agents.part"},
   "agents.more:": {"place": "settings/remote/agents-list", "done": "click", "what": "What an agent did, and what else it may use; NAME is the name of the agent", "opens": true, "behind": "agents.part"},
   "agents.screen:": {"place": "settings/remote/agents-list", "done": "click", "what": "Lets an agent use a screen, mouse and keyboard, or not any more", "behind": "agents.more:"},

@@ -52,6 +52,9 @@ export default {
     "audit.reach.page_refused.title": "Refused: requests from the website {page} ({count})",
     "audit.reach.page_refused.meaning":
       "It is the website that was refused last since KohakuTerrarium started. If it is yours, allow it with a code under Phone and remote.",
+    "audit.reach.let_in.title": "KohakuTerrarium answers at {name} without a login",
+    "audit.reach.let_in.meaning":
+      "You let this address in. Whoever your own proxy lets through there can run commands on this computer.",
     "audit.reach.public_allowed.title":
       "Requests from the internet and from websites are answered without a login",
     "audit.reach.public_allowed.meaning":
@@ -145,6 +148,9 @@ export default {
     "audit.reach.page_refused.title": "已拒絕：網站 {page} 的請求（{count} 個）",
     "audit.reach.page_refused.meaning":
       "這是 KohakuTerrarium 啟動後最近一次被拒絕的網站。如果是你自己的，請在「手機與遠端」用代碼允許它。",
+    "audit.reach.let_in.title": "在 {name} 這個網址，不用登入就能使用 KohakuTerrarium",
+    "audit.reach.let_in.meaning":
+      "你放行了這個網址。你的 proxy 讓誰從這裡進來，誰就能在這台電腦上執行指令。",
     "audit.reach.public_allowed.title": "來自網際網路和其他網站的請求不用登入就會得到回應",
     "audit.reach.public_allowed.meaning":
       "你選了「我已自行保護」。你的 tunnel 或 proxy 放進來的人，以及這台電腦瀏覽器裡開著的網站，都能在這裡執行指令。",
@@ -236,6 +242,9 @@ export default {
     "audit.reach.page_refused.title": "已拒绝：网站 {page} 的请求（{count} 个）",
     "audit.reach.page_refused.meaning":
       "这是 KohakuTerrarium 启动后最近一次被拒绝的网站。如果是你自己的，请在“手机与远程”用配对码允许它。",
+    "audit.reach.let_in.title": "在 {name} 这个网址，不用登录就能使用 KohakuTerrarium",
+    "audit.reach.let_in.meaning":
+      "你放行了这个网址。你的反向代理让谁从这里进来，谁就能在这台电脑上执行命令。",
     "audit.reach.public_allowed.title": "来自互联网和其他网站的请求不用登录就会得到响应",
     "audit.reach.public_allowed.meaning":
       "你选了“我已自行保护”。你的隧道或反向代理放进来的人，以及这台电脑的浏览器里开着的网站，都能在这里执行命令。",
@@ -333,6 +342,9 @@ export default {
     "audit.reach.page_refused.title": "拒否しました：サイト {page} からのリクエスト（{count} 件）",
     "audit.reach.page_refused.meaning":
       "KohakuTerrarium の起動後、最後に拒否されたサイトです。自分のサイトなら「スマホとリモート」でコードを使って許可してください。",
+    "audit.reach.let_in.title": "KohakuTerrarium は {name} でログインなしに応答します",
+    "audit.reach.let_in.meaning":
+      "このアドレスを通すことにしました。自分のプロキシがそこで通した人は、このコンピューターでコマンドを実行できます。",
     "audit.reach.public_allowed.title":
       "インターネットやほかのサイトからのリクエストにログインなしで応答します",
     "audit.reach.public_allowed.meaning":
@@ -432,6 +444,9 @@ export default {
     "audit.reach.page_refused.title": "거부함: {page} 사이트의 요청 ({count}건)",
     "audit.reach.page_refused.meaning":
       "KohakuTerrarium이 시작된 뒤 마지막으로 거부된 사이트입니다. 내 사이트라면 ‘휴대폰과 원격’에서 코드로 허용하세요.",
+    "audit.reach.let_in.title": "KohakuTerrarium이 {name}에서 로그인 없이 응답합니다",
+    "audit.reach.let_in.meaning":
+      "이 주소를 허용했습니다. 내 프록시가 그곳에서 들여보낸 사람은 이 컴퓨터에서 명령을 실행할 수 있습니다.",
     "audit.reach.public_allowed.title":
       "인터넷과 다른 웹사이트에서 온 요청에 로그인 없이 응답합니다",
     "audit.reach.public_allowed.meaning":
@@ -532,6 +547,9 @@ export default {
     "audit.reach.page_refused.title": "Abgelehnt: Anfragen der Website {page} ({count})",
     "audit.reach.page_refused.meaning":
       "Es ist die Website, die seit dem Start von KohakuTerrarium zuletzt abgelehnt wurde. Ist es deine, erlaube sie unter „Handy & Fernzugriff“ mit einem Code.",
+    "audit.reach.let_in.title": "KohakuTerrarium antwortet unter {name} ohne Anmeldung",
+    "audit.reach.let_in.meaning":
+      "Du hast diese Adresse zugelassen. Wen dein eigener Proxy dort durchlässt, kann auf diesem Computer Befehle ausführen.",
     "audit.reach.public_allowed.title":
       "Anfragen aus dem Internet und von Websites werden ohne Anmeldung beantwortet",
     "audit.reach.public_allowed.meaning":
