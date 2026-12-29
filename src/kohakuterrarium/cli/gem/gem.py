@@ -70,8 +70,9 @@ def _new(server: httpx.Client, args: argparse.Namespace) -> dict:
     }
     if args.folders:
         body["looks_after"] = [os.path.abspath(folder) for folder in args.folders]
+    body["settings"] = {"remembers": not args.no_remember}
     if args.rhythm:
-        body["settings"] = {"rhythm": args.rhythm}
+        body["settings"]["rhythm"] = args.rhythm
     return _with_month(server, ask(server, "POST", "", json=body))
 
 

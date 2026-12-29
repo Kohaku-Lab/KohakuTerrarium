@@ -21,6 +21,7 @@
         </template>
         <template v-else-if="step === 1">
           <WishPart v-model:draft="draft" />
+          <MemoryPart v-model:draft="draft" :memory="choices.memory" />
           <LoadingLine v-if="!known.options" />
           <RhythmPart v-else v-model:draft="draft" :slots="choices.slots" />
           <ScreensPart v-model:draft="draft" />
@@ -63,6 +64,7 @@ import { gemsAPI } from "@/state/gems/api"
 import LoadingLine from "@/design/LoadingLine.vue"
 import GemFace from "@/features/gems/face/GemFace.vue"
 import { canSend, emptyDraft } from "@/features/gems/model/draft"
+import MemoryPart from "@/features/gems/setup/MemoryPart.vue"
 import ModelPart from "@/features/gems/setup/ModelPart.vue"
 import RhythmPart from "@/features/gems/setup/RhythmPart.vue"
 import ScreensPart from "@/features/gems/setup/ScreensPart.vue"

@@ -22,11 +22,13 @@ from kohakuterrarium.api.auth.accounts.users import create_user, set_folders
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.gems.keeper import GemKeeper
 from kohakuterrarium.looks import own_looks
+from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.studio.gems.host import session
 from kohakuterrarium.studio.gems.ops import hosts
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.persistence.session_index import close_session_index
+from tests.helpers.managers.earlier import ship_memory
 from tests.helpers.managers.gem_life import CREATURE
 from tests.helpers.packages.look_files import EXAMPLE, drawing
 
@@ -346,3 +348,25 @@ def test_the_gem_of_a_limited_account_stays_in_its_folders(accounts):
             set_folders(conn, 3, [str(outside)])
         client.get(GEMS, headers=cat)
         assert not host._reach.refuses(str(outside))
+
+
+def test_what_remembers_is_installed_only_when_it_is_chosen(accounts, monkeypatch):
+    ship_memory(accounts, monkeypatch)
+    with connection() as conn:
+        conn.execute("UPDATE users SET role = 'admin' WHERE id = 1")
+    ann, ben, app = _headers(1), _headers(2), create_app()
+
+    def has(who):
+        return client.get(f"{GEMS}/options", headers=who).json()["memory"]
+
+    with TestClient(app) as client:
+        app.state.scopes = Scopes(max_active=4, admin_resolver=user_is_admin)
+        app.state.auth_config = AuthConfig(multi_user="optional", bcrypt_rounds=4)
+        chosen = {"settings": {"remembers": True}}
+        client.post(GEMS, json={"name": "Jade"}, headers=ann)
+        # One who may not change this KT gets the Gems and installs nothing.
+        theirs = client.post(GEMS, json={"name": "Opal"} | chosen, headers=ben)
+        assert theirs.status_code == 200 and theirs.json()["settings"]["remembers"]
+        assert get_package_root("kt-biome") is None and has(ben) == "missing"
+        client.patch(f"{GEMS}/jade", json=chosen, headers=ann)
+        _until(lambda: has(ann) == "ready")

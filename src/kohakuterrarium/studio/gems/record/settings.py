@@ -36,6 +36,9 @@ class GemSettings:
     worker: str = ""
     # Whether the app of the user shows a notification for a result.
     app_notices: bool = True
+    # Whether it remembers earlier things, with the plugin Agentic Memory of kt-biome. Every
+    # setup offers it chosen.
+    remembers: bool = False
     # Whether it may end an answer with a sticker, when there is a pack.
     stickers: bool = True
     # Between these a result waits; it rings when they are over.
@@ -139,6 +142,7 @@ _CHECKS: dict[str, Callable[[Any], bool]] = {
     "computer": lambda value: isinstance(value, str),
     "worker": lambda value: isinstance(value, str),
     "app_notices": lambda value: isinstance(value, bool),
+    "remembers": lambda value: isinstance(value, bool),
     "stickers": lambda value: isinstance(value, bool),
     "quiet_from": is_clock_time,
     "quiet_to": is_clock_time,

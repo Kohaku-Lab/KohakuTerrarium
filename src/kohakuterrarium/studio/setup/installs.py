@@ -194,6 +194,12 @@ async def begin(name: str) -> None:
     work.begin()
 
 
+async def need(name: str) -> None:
+    """:func:`begin`, unless all of it is here."""
+    if not await asyncio.to_thread(_work(name).complete):
+        await begin(name)
+
+
 async def bring(name: str) -> None:
     """:func:`begin` and wait for the end; who stops waiting stops nothing.
 

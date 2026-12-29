@@ -108,11 +108,13 @@ def entry(item: WorkItem, settings: GemSettings) -> dict[str, Any]:
     return {**item.to_dict(), "wake_text": text}
 
 
-def options(*, everywhere: bool, git: bool) -> dict[str, Any]:
+def options(*, everywhere: bool, git: bool, memory: str) -> dict[str, Any]:
     """What the setup can offer; ``everywhere``: whether a Gem may read any file, ``git``:
-    whether a project of this machine is in a git folder."""
+    whether a project of this machine is in a git folder, ``memory``: how far what remembers
+    earlier things is, as ``earlier.standing`` says it."""
     return {
         "git": git,
+        "memory": memory,
         "everywhere": everywhere,
         "rhythms": [
             {"id": name, "slots": list(plan.SLOTS[name]), "about": RHYTHM[name]}
@@ -120,7 +122,7 @@ def options(*, everywhere: bool, git: bool) -> dict[str, Any]:
         ],
         "own_ideas": list(IDEAS),
         "wake_forms": WAKE_FORMS,
-        "defaults": GemSettings().to_dict(),
+        "defaults": GemSettings(remembers=True).to_dict(),
     }
 
 
