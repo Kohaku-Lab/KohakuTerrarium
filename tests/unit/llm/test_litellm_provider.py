@@ -5,6 +5,7 @@ fake that exposes the same ``acompletion`` surface used by the provider.
 """
 
 import importlib
+import os
 import sys
 import threading
 from pathlib import Path
@@ -13,6 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.errors import UnusableResponseError
+from kohakuterrarium.llm.create import create_llm_from_profile_name
 from kohakuterrarium.llm.media.reference import session_media_scope
 
 # The first test in a worker imports litellm, which is slow under parallel load.
@@ -149,6 +151,37 @@ class TestMediaReferences:
             else:
                 assert (await provider.chat_complete(messages)).content == "ok"
         assert len(reads) == 1
+
+
+PROFILES = """\
+backends:
+  gate: {backend_type: litellm, base_url: "${GATE_URL}", api_key_env: GATE_KEY}
+presets:
+  gate:
+    mine: {model: openai/mine, max_context: 1000}
+"""
+
+
+async def test_requests_go_to_the_address_of_the_provider(lpm, monkeypatch):
+    """Fault: they went, with the key, to the usual service of the model."""
+    address = "http://127.0.0.1:9/v1"
+    monkeypatch.setenv("GATE_URL", address)
+    monkeypatch.setenv("GATE_KEY", "k")
+    folder = Path(os.environ["KT_CONFIG_DIR"])
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "llm_profiles.yaml").write_text(PROFILES, encoding="utf-8")
+    asked = []
+
+    async def acompletion(**params):
+        asked.append((params["model"], params.get("base_url")))
+        return _Response(_Message("ok"))
+
+    monkeypatch.setattr(lpm[1], "acompletion", acompletion)
+    provider = create_llm_from_profile_name("gate/mine")
+    for one in (provider, provider.with_model("openai/other"), provider.fork()):
+        await one.chat_complete([{"role": "user", "content": "q"}])
+    models = ["openai/mine", "openai/other", "openai/mine"]
+    assert asked == [(model, address) for model in models]
 
 
 def _said(kind, content, thought=None):

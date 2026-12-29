@@ -83,6 +83,20 @@ async def test_the_fake_clock_stops_at_every_time_somebody_waits_for():
     await task
 
 
+async def test_who_is_told_of_a_change_waits_no_more_before_it_has_gone_on():
+    """Fault: a Gems asked to wake counted as waiting until its task ran, so a test took
+    it for settled and read what it had said before."""
+    clock, asked, never = FakeClock(0), asyncio.Event(), asyncio.Event()
+    for name, changed in (("gem", asked), ("other", never)):
+        asyncio.create_task(clock.wait(60, changed), name=name)
+    await asyncio.sleep(0)
+    assert clock.waiting == {"gem", "other"}
+    asked.set()
+    assert clock.waiting == {"other"}
+    clock.sleep(60)
+    assert clock.waiting == set()
+
+
 async def test_a_wait_given_up_does_not_hold_the_fake_clock():
     """Fault: it went round for ever, and nothing else ran, when nobody had to settle."""
     clock, asked = FakeClock(0), []

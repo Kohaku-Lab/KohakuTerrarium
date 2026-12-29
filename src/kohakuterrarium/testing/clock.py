@@ -15,6 +15,8 @@ class FakeClock:
         # How far the clock was moved by those who set it.
         self._moved = 0.0
         self._waiting: dict[int, tuple[float, asyncio.Event]] = {}
+        # Who waits, and what ends its wait before the time.
+        self._who: dict[int, tuple[str, asyncio.Event]] = {}
         # The waits for so long, whatever the clock says then.
         self._lasting: set[int] = set()
         self._next_key = 0
@@ -33,6 +35,17 @@ class FakeClock:
         """How many tasks wait for a time now."""
         return len(self._waiting)
 
+    @property
+    def waiting(self) -> set[str]:
+        """The names of the tasks that wait for a time now, without those whose wait is
+        over and who have not gone on yet."""
+        return {
+            name
+            for key, (name, changed) in self._who.items()
+            if key in self._waiting
+            and not (changed.is_set() or self._waiting[key][1].is_set())
+        }
+
     async def wait(self, seconds: float, changed: asyncio.Event) -> None:
         """Return after ``seconds`` or when ``changed`` is set."""
         key = self._next_key + 1
@@ -50,11 +63,13 @@ class FakeClock:
         reached = asyncio.Event()
         key = self._next_key = self._next_key + 1
         self._waiting[key] = (at, reached)
+        self._who[key] = (asyncio.current_task().get_name(), changed)
         waits = [asyncio.ensure_future(e.wait()) for e in (reached, changed)]
         try:
             await asyncio.wait(waits, return_when=asyncio.FIRST_COMPLETED)
         finally:
             self._waiting.pop(key, None)
+            del self._who[key]
             for wait in waits:
                 wait.cancel()
 
