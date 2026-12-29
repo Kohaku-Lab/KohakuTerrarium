@@ -73,7 +73,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Paired computers can come in from other networks": (
         "配對過的電腦可以從別的網路加入",
-        "已配对的电脑可以从别的网络加入",
+        "配对过的电脑可以从别的网络加入",
         "ペアリング済みのコンピューターが、ほかのネットワークから参加できます",
         "페어링한 컴퓨터가 다른 네트워크에서 참여할 수 있습니다",
         "Gekoppelte Computer können aus anderen Netzen beitreten",

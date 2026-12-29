@@ -131,13 +131,13 @@ export default {
     "joined.reason.refused": "那邊拒絕了。",
   },
   "zh-CN": {
-    "afar.title": "别的网络里的电脑",
+    "afar.title": "从别的网络",
     "afar.hint":
       "给不在你家网络里的电脑用。隧道由 KT 开，每台电脑允许一次就行，也能单独移除。这里只走生物的活，从那个地址打不开这个网页。",
     "afar.state.open": "已打开，只有你允许过的电脑能进来。",
     "afar.address": "地址",
     "afar.code": "配对码",
-    "afar.pair.title": "添加电脑",
+    "afar.pair.title": "加一台电脑",
     "afar.pair.command": "在另一台电脑的终端里运行这行命令。那台电脑要先装好 KT。",
     "afar.pair.page": "或者在那台电脑打开“设置 > 机器 > 加入别的 KohakuTerrarium”，填上：",
     "afar.pair.then": "接着两台电脑会显示同一组数字，在这里核对后点允许。",
@@ -147,12 +147,12 @@ export default {
     "afar.pair.another": "每台电脑要用自己的配对码。",
     "afar.pair.show": "显示配对码",
     "afar.pair.for": "它只为这个账号工作。",
-    "afar.ask.title": "让 {name} 加入吗？",
-    "afar.ask.compare": "另一台电脑上应该显示同一组数字：",
+    "afar.ask.title": "让 {name} 加入？",
+    "afar.ask.compare": "另一台电脑上必须显示相同的数字：",
     "afar.ask.means":
       "允许后，你的生物就能在那台电脑上运行，带着它们的对话和需要的模型登录。没在添加电脑的话，请拒绝。",
     "afar.ask.later": "之后也能在“设置 > 机器”里回答。",
-    "afar.paired.title": "已配对的电脑",
+    "afar.paired.title": "配对过的电脑",
     "afar.paired.hint":
       "移除一台（比如丢了的笔记本），它的连接立刻断开，再也回不来。其他电脑不受影响。",
     "afar.paired.used": "上次连接：{time}",

@@ -253,7 +253,7 @@ export default {
     "audit.reach.machines.title": "别的机器可以从你网络上的一个地址加入",
     "audit.reach.machines.meaning":
       "在 {address}，机器要有通行码才进得来。之后生物可以在那里运行，带着它们的对话和需要的模型登录。别的机器上现在有 {creatures} 只生物；关掉后它们会在那边继续。",
-    "audit.reach.machines_afar.title": "已配对的电脑可以从别的网络加入",
+    "audit.reach.machines_afar.title": "配对过的电脑可以从别的网络加入",
     "audit.reach.machines_afar.meaning":
       "在 {address}，只有这里允许过、拿着密钥的电脑进得来；从那里打不开 KT 的网页。已配对 {machines} 台。生物可以在那些电脑上运行，带着它们的对话和需要的模型登录。",
     "audit.lab.unencrypted.title": "没有加密就连上的机器",

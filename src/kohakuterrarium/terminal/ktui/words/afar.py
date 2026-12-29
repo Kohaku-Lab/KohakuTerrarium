@@ -3,7 +3,7 @@
 WORDS = {
     "From another network": (
         "從別的網路",
-        "别的网络里的电脑",
+        "从别的网络",
         "別のネットワークから",
         "다른 네트워크에서",
         "Aus einem anderen Netz",
@@ -94,7 +94,7 @@ WORDS = {
     ),
     "the paired computers are away until it opens again": (
         "配對過的電腦會離線，直到再開啟",
-        "已配对的电脑会离线，直到重新打开",
+        "配对过的电脑会离线，直到重新打开",
         "ペアリング済みのコンピューターは、もう一度開くまで未接続になります",
         "페어링한 컴퓨터는 다시 열 때까지 연결이 끊깁니다",
         "die gekoppelten Computer sind getrennt, bis es wieder offen ist",
