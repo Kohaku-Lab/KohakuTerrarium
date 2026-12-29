@@ -5,7 +5,7 @@
 <script setup>
 import { computed } from "vue"
 
-import ChoiceList from "@/features/setup/screen/ChoiceList.vue"
+import ChoiceList from "@/design/choice/ChoiceList.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The first question in the app of a phone: `computer` or `phone`. */

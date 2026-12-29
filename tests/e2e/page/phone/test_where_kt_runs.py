@@ -169,12 +169,29 @@ def test_the_app_leads_to_the_computer_and_back(tmp_path, browser):
         app.part("setup-place").wait_for()
         assert app.part("setup-sources").count() == 0
         app.part("setup-place-computer").tap()
-        # No camera here: the page goes on with the address.
-        app.part("to-computer-address").fill(computer.removeprefix("http://"))
+        _looks(app.page, "app-two-ways")
+        # An address asks for no code, until it says that it lets in paired devices only.
+        app.part("to-computer-way-direct").tap()
+        address = app.part("to-computer-address")
+        assert app.part("to-computer-code").count() == 0
+        address.fill(there.url.removeprefix("http://"))
+        app.part("to-computer-go").tap()
+        assert app.goes() == ("computer", {"url": f"{there.url}/"})
+        address.fill(computer.removeprefix("http://"))
+        app.part("to-computer-go").tap()
         app.part("to-computer-code").fill(code["text"].lower())
+        _looks(app.page, "app-address-pairs")
         app.part("to-computer-go").tap()
         where, wanted = app.goes()
         assert where == "computer"
+        app.show(here.url)
+        app.part("setup-place-computer").tap()
+        # No camera here: the way of the code goes on with the address and the code.
+        app.part("to-computer-way-scan").tap()
+        app.part("to-computer-address").fill(computer.removeprefix("http://"))
+        app.part("to-computer-code").fill(code["text"].lower())
+        app.part("to-computer-go").tap()
+        assert app.goes() == (where, wanted)
 
         # Nobody answers there: a button leads back to where all begins, in the app alone.
         app.computer = computer

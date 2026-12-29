@@ -39,11 +39,7 @@ const says = async (origin) => {
 
 async function typeTheCode() {
   const page = shown[1]
-  if (
-    page.find("[data-test=to-computer-type]").exists() &&
-    !page.find("[data-test=to-computer-go]").exists()
-  )
-    await page.get("[data-test=to-computer-type]").trigger("click")
+  await page.get("[data-test=to-computer-way-scan]").trigger("click")
   await page.get("[data-test=to-computer-address]").setValue(OTHER)
   await page.get("[data-test=to-computer-code]").setValue("ABCD-2345")
   await page.get("form").trigger("submit")

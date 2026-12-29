@@ -8,7 +8,7 @@
       </header>
       <div class="kt-v2-float kt-v2-edge rounded-2xl border p-5 flex flex-col gap-4">
         <p :class="HINT">{{ t(lostComputer.unpaired ? "appPlace.unpaired.hint" : "appPlace.lost") }}</p>
-        <button v-if="lostComputer.unpaired" type="button" :class="PRIMARY" data-test="lost-scan" @click="openList('add')"><span class="i-carbon-qr-code" aria-hidden="true" />{{ t("appPlace.scan.start") }}</button>
+        <button v-if="lostComputer.unpaired" type="button" :class="PRIMARY" data-test="lost-scan" @click="openList('scan')"><span class="i-carbon-qr-code" aria-hidden="true" />{{ t("appPlace.scan.start") }}</button>
         <button type="button" :class="lostComputer.unpaired ? SECONDARY : PRIMARY" data-test="lost-again" @click="openComputer(lostComputer)">{{ t("hosts.gate.again") }}</button>
         <button type="button" :class="SECONDARY" data-test="lost-stay" @click="stayOnPhone"><span class="i-carbon-mobile" aria-hidden="true" />{{ t("appPlace.stay") }}</button>
       </div>

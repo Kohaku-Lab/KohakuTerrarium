@@ -32,12 +32,13 @@ const ask = (url, mode) =>
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })
 
-/** What is at `url`: `kt`, `other` for something that does not say so, or "" for nothing. */
+/** What is at `url`: `kt`, `pairs` for one that lets in paired devices only, `other` for something that does not say so, or "" for nothing. */
 export async function whatAnswers(url) {
   try {
     const answer = await ask(url, "cors")
     const body = await answer.json().catch(() => null)
-    return body?.status === "ok" || body?.detail?.error === STRANGER ? "kt" : "other"
+    if (body?.detail?.error === STRANGER) return "pairs"
+    return body?.status === "ok" ? "kt" : "other"
   } catch {
     // A page may not read every answer, but it learns that there is one.
     return ask(url, "no-cors").then(
@@ -52,7 +53,7 @@ export async function findComputer(urls) {
   let other = null
   for (const url of urls) {
     const what = await whatAnswers(url)
-    if (what === "kt") return { url, what }
+    if (["kt", "pairs"].includes(what)) return { url, what }
     if (what) other ??= { url, what }
   }
   return other

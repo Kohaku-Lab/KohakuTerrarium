@@ -32,7 +32,7 @@ describe("findComputer", () => {
 
   it.each([
     [{ "http://b": { status: "ok" } }, { url: "http://b", what: "kt" }],
-    [{ "http://b": { detail: { error: "pairing_required" } } }, { url: "http://b", what: "kt" }],
+    [{ "http://b": { detail: { error: "pairing_required" } } }, { url: "http://b", what: "pairs" }],
     [
       { "http://a": { hello: 1 }, "http://b": { status: "ok" } },
       { url: "http://b", what: "kt" },

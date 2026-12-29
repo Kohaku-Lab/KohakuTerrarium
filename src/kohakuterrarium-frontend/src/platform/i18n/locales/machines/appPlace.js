@@ -26,6 +26,19 @@ export default {
     "appPlace.sent.open": "Then open it:",
     "appPlace.code":
       "On the computer, open KT and go to Settings > Phone and remote. Press “Open” next to “Home network”, and scan the QR code that appears there. This phone has to be in the same Wi-Fi.",
+    "appPlace.how": "How do you reach it?",
+    "appPlace.scan.detail":
+      "For a KT in the home network, or one opened for outside. The computer shows the code and asks once whether to allow this phone.",
+    "appPlace.direct": "Enter its address",
+    "appPlace.direct.detail":
+      "For a KT that opens in a browser already: on a server of your own, through Tailscale, or at a domain.",
+    "appPlace.direct.hint":
+      "The same address as in the browser. If the server wants a token or a login, its page asks for it next.",
+    "appPlace.direct.nothing":
+      "Nothing answers there. Is KT running there, and does the address open in the browser of this phone?",
+    "appPlace.pairs":
+      "This address lets in paired phones. Enter the code that stands beside the QR code on the computer.",
+    "appPlace.typeCode": "Enter the code instead",
     "appPlace.scan.start": "Scan the QR code",
     "appPlace.type": "Enter an address instead",
     "appPlace.beside": "Code beside the QR code",
@@ -73,6 +86,18 @@ export default {
     "appPlace.sent.open": "然後打開它：",
     "appPlace.code":
       "在電腦的 KT 裡打開「設定 > 手機與遠端」，在「家中網路」按「開啟」，再掃描出現的 QR code。手機要連到同一個 Wi-Fi。",
+    "appPlace.how": "要怎麼連？",
+    "appPlace.scan.detail":
+      "適合家中網路裡的 KT，或已經打開對外連線的 KT。QR code 在電腦上，電腦會問一次要不要允許這支手機。",
+    "appPlace.direct": "輸入網址",
+    "appPlace.direct.detail":
+      "適合瀏覽器已經打得開的 KT：自己的伺服器、Tailscale，或有自己網域的。",
+    "appPlace.direct.hint":
+      "和瀏覽器裡用的是同一個網址。伺服器需要 token 或登入時，接著會在它的頁面上問。",
+    "appPlace.direct.nothing":
+      "那裡沒有回應。KT 在那裡開著嗎？用這支手機的瀏覽器打得開這個網址嗎？",
+    "appPlace.pairs": "這個網址只讓配對過的手機進去。請輸入電腦上 QR code 旁邊的代碼。",
+    "appPlace.typeCode": "改為輸入代碼",
     "appPlace.scan.start": "掃描 QR code",
     "appPlace.type": "改為輸入網址",
     "appPlace.beside": "QR code 旁邊的代碼",
@@ -118,6 +143,18 @@ export default {
     "appPlace.sent.open": "然后打开它：",
     "appPlace.code":
       "在电脑的 KT 里打开“设置 > 手机与远程”，在“家庭网络”点“打开”，再扫描出现的二维码。手机要连到同一个 Wi-Fi。",
+    "appPlace.how": "要怎么连？",
+    "appPlace.scan.detail":
+      "适合家庭网络里的 KT，或已经打开对外连接的 KT。二维码在电脑上，电脑会问一次要不要允许这部手机。",
+    "appPlace.direct": "输入网址",
+    "appPlace.direct.detail":
+      "适合浏览器已经打得开的 KT：自己的服务器、Tailscale，或有自己域名的。",
+    "appPlace.direct.hint":
+      "和浏览器里用的是同一个网址。服务器需要 token 或登录时，接着会在它的页面上问。",
+    "appPlace.direct.nothing":
+      "那里没有响应。KT 在那里开着吗？用这部手机的浏览器打得开这个网址吗？",
+    "appPlace.pairs": "这个网址只让配对过的手机进去。请输入电脑上二维码旁边的配对码。",
+    "appPlace.typeCode": "改为输入配对码",
     "appPlace.scan.start": "扫描二维码",
     "appPlace.type": "改为输入网址",
     "appPlace.beside": "二维码旁边的配对码",
@@ -165,6 +202,19 @@ export default {
     "appPlace.sent.open": "そのあと開くには：",
     "appPlace.code":
       "コンピューターの KT で「設定 > スマホとリモート」を開き、「自宅のネットワーク」の「開く」を押して、出てきた QR コードを読み取ります。スマホは同じ Wi-Fi につないでください。",
+    "appPlace.how": "どうやって接続しますか？",
+    "appPlace.scan.detail":
+      "自宅のネットワークにある KT や、外から使えるようにした KT に。コードはコンピューターに出ます。このスマホを許可するか、コンピューターが一度だけ確認します。",
+    "appPlace.direct": "アドレスを入力",
+    "appPlace.direct.detail":
+      "ブラウザーですでに開ける KT に。自分のサーバー、Tailscale、独自ドメインなど。",
+    "appPlace.direct.hint":
+      "ブラウザーで使うものと同じアドレスです。サーバーにトークンやログインが必要なら、続けてそのページが尋ねます。",
+    "appPlace.direct.nothing":
+      "応答がありません。そこで KT は動いていますか。このスマホのブラウザーでそのアドレスは開けますか。",
+    "appPlace.pairs":
+      "このアドレスに入れるのは、ペアリングしたスマホだけです。コンピューターの QR コードの横にあるコードを入力してください。",
+    "appPlace.typeCode": "代わりにコードを入力",
     "appPlace.scan.start": "QR コードを読み取る",
     "appPlace.type": "代わりにアドレスを入力",
     "appPlace.beside": "QR コードの横のコード",
@@ -213,6 +263,19 @@ export default {
     "appPlace.sent.open": "그다음 여는 방법:",
     "appPlace.code":
       "컴퓨터의 KT에서 설정 > 휴대폰과 원격을 열고 ‘집 네트워크’의 ‘열기’를 누른 뒤, 나타난 QR 코드를 스캔하세요. 휴대폰은 같은 Wi-Fi에 있어야 합니다.",
+    "appPlace.how": "어떻게 연결할까요?",
+    "appPlace.scan.detail":
+      "집 네트워크에 있는 KT나 밖에서 쓰도록 연 KT에 알맞습니다. 코드는 컴퓨터에 나타나고, 컴퓨터가 이 휴대폰을 허용할지 한 번 묻습니다.",
+    "appPlace.direct": "주소 입력",
+    "appPlace.direct.detail":
+      "브라우저에서 이미 열리는 KT에 알맞습니다. 내 서버, Tailscale, 내 도메인 등입니다.",
+    "appPlace.direct.hint":
+      "브라우저에서 쓰는 것과 같은 주소입니다. 서버에 토큰이나 로그인이 필요하면 이어서 그 페이지가 묻습니다.",
+    "appPlace.direct.nothing":
+      "응답이 없습니다. 그곳에서 KT가 실행 중인가요? 이 휴대폰의 브라우저에서 그 주소가 열리나요?",
+    "appPlace.pairs":
+      "이 주소에는 페어링한 휴대폰만 들어갈 수 있습니다. 컴퓨터의 QR 코드 옆에 있는 코드를 입력하세요.",
+    "appPlace.typeCode": "대신 코드 입력",
     "appPlace.scan.start": "QR 코드 스캔",
     "appPlace.type": "대신 주소 입력",
     "appPlace.beside": "QR 코드 옆의 코드",
@@ -261,6 +324,19 @@ export default {
     "appPlace.sent.open": "Danach öffnen:",
     "appPlace.code":
       "Öffne KT auf dem Computer und gehe zu Einstellungen > Handy & Fernzugriff. Drücke bei „Heimnetz“ auf „Öffnen“ und scanne den QR-Code, der dort erscheint. Das Handy muss im selben WLAN sein.",
+    "appPlace.how": "Wie erreichst du ihn?",
+    "appPlace.scan.detail":
+      "Für ein KT im Heimnetz oder eines, das von unterwegs offen ist. Der Computer zeigt den Code und fragt einmal, ob dieses Handy darf.",
+    "appPlace.direct": "Adresse eingeben",
+    "appPlace.direct.detail":
+      "Für ein KT, das sich schon im Browser öffnet: auf einem eigenen Server, über Tailscale oder unter einer Domain.",
+    "appPlace.direct.hint":
+      "Dieselbe Adresse wie im Browser. Will der Server ein Token oder eine Anmeldung, fragt seine Seite danach.",
+    "appPlace.direct.nothing":
+      "Dort antwortet nichts. Läuft KT dort, und öffnet sich die Adresse im Browser dieses Handys?",
+    "appPlace.pairs":
+      "Diese Adresse lässt gekoppelte Handys ein. Gib den Code ein, der am Computer neben dem QR-Code steht.",
+    "appPlace.typeCode": "Stattdessen den Code eingeben",
     "appPlace.scan.start": "QR-Code scannen",
     "appPlace.type": "Stattdessen eine Adresse eingeben",
     "appPlace.beside": "Code neben dem QR-Code",
