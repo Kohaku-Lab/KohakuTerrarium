@@ -74,7 +74,8 @@ class GroupAddNodeTool(GroupTool):
         properties = {
             "config_path": {
                 "type": "string",
-                "description": "Creature config path or @pkg/creatures/<name>",
+                "description": "Such as @kt-biome/creatures/general; "
+                "group_status lists them",
             },
             "bud_of": {
                 "type": "string",

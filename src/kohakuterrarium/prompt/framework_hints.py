@@ -177,8 +177,9 @@ its own.
 _DEFAULT_GROUP_MODEL = """
 ## Working with the group
 
-Receiving a message is not an instruction to act. Act when it is addressed to you
-or blocks your work.
+Act on a message that is addressed to you or blocks your work. Whoever writes to you
+reads only what you send: answer every task, later ones too, by `group_send` or on the
+channel, unless your output wire takes it on.
 """
 
 
@@ -199,18 +200,18 @@ the user removes, stops or pauses another privileged creature.
 """
 
 _TEAM_OWN = """
-Creatures outside your team are not yours to change.
+Those outside your team are not yours to change.
 """
 
 _TEAM_CHANNELS = """
 `group_send` reaches your team, your creator and privileged creatures; talk to the
 others on a channel. You may join any open channel, alone or with your team, and
-change or delete one that your team made or that only it uses.
+change or delete one that your team made or uses alone.
 """
 
 _TEAM_SPAWN = """
-To wait, end your turn: an answer, a failure or a silent end starts the next.
-Give new work to the member that knows the matter; remove one nobody needs any more.
+To wait, end your turn: an answer or a failure starts the next.
+Give new work to the member that knows the matter; remove one nobody needs.
 """
 
 
@@ -246,9 +247,8 @@ def team_block(
         lines += _TEAM_CHANNELS.strip().splitlines()
     if creator:
         lines.append(
-            f"`{creator}` created you. Your result goes once to whom it concerns: along "
-            "your output wire if you have one, else to the member who goes on with it, "
-            f"or to `{creator}`."
+            f"`{creator}` created you. The result of a task goes to whom it concerns, "
+            f"once: the member who goes on with it, or `{creator}`."
         )
         if not may_spawn:
             lines.append("Ask it when the work needs another creature.")

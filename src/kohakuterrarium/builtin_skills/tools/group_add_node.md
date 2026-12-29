@@ -13,7 +13,7 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
-| config_path | string | this or `bud_of` | Creature folder or `@pkg/creatures/<name>` |
+| config_path | string | this or `bud_of` | Such as `@kt-biome/creatures/general`; `group_status` lists them |
 | bud_of | string | this or `config_path` | Begin as a copy of this one of your team, or of you |
 | name | string | no | Runtime name; defaults to the config's |
 | task | string | no | First message, once it is on its channels |
@@ -25,12 +25,12 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 
 ## Behavior
 
-- It works while you go on or end your turn. How `task` ended you hear once, in a turn of
-  your own, whoever gets the result; also when it fails or is cut by a restart. Say in
+- It works while you go on or end your turn. How `task` ended you hear once, in a new
+  turn, whoever gets the result; also when it fails or is cut by a restart. Say in
   `task` who gets the result, if not you.
-- It takes your plugin policies, such as approval, and is never privileged.
-- When a team or the group is full, remove a member nobody needs, or ask your creator
-  or the user for more.
+- It takes your plugin policies, such as approval.
+- Without `task` it waits; your first message says its part, on a channel for all at
+  once: `@ann speaks for the users, @bo ...`.
 - With `bud_of` it knows the whole conversation, so `task` says only what is new.
 
 ## Reference

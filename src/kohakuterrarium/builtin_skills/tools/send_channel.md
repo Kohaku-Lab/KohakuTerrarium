@@ -23,8 +23,9 @@ Publishes onto a named group channel.
 
 - Write what the others need, not that you are done. It is not echoed back to you.
 - Those you name with `@name`, whom you answer with `reply_to`, or the only listener
-  there is, read it at once; `@all` is everyone. The others read it later, with what
-  else is said.
+  there is, read it at once; `@all` is everyone. The others read what was said when the
+  talk pauses, for a minute or so. So ask and end your turn: that pause wakes you, too.
+- A word of the user is read at once by those who talk there, or by all if nobody does.
 - A discussion ends when one of you says what was decided, with `decision`: one message
   that is clear by itself. The user finds it on the list of decisions.
 - `held_for` in the result: it waits for a machine that is away. Do not send it again.

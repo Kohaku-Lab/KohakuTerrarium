@@ -63,15 +63,15 @@ class AskTool(BaseTool):
         return (
             "Your last step, before the closing words, is a call of `ask` if: "
             "(1) you worked on a branch of its own: may it be merged? "
-            "(2) the user wants two or more versions to pick from, short texts too: "
-            "write each into a file and give `options`, each with its file in `show`; "
-            "the chat gets none. "
+            "(2) the user picks between versions, short ones too: "
+            "write each to a file and give `options`, each with its file in `show`; "
+            "the chat gets none. A plain choice needs names only. "
             "(3) a draft, report or message is for somebody else. "
             '"main is untouched" or "tell me which one" in your closing words mean '
-            "that this call is missing. Also before you buy anything. For a branch: "
+            "this call is missing. Also before buying. For a branch: "
             'title "Merge the faster search into main?", show ["git diff main"], then '
             '["git add src && git commit -m ...", "git switch main && git merge '
-            'faster-search"], yes "It is in main". `then` runs only after their yes, '
+            'faster-search"], yes "It is in main". `then` runs after their yes, '
             "unasked. The card is the report: add one sentence. A change in the files "
             "the user works in needs no card."
         )
