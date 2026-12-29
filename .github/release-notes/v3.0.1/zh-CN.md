@@ -41,6 +41,7 @@
 - 最近保存了很多对话时，`kt resume --last` 找到上一个对话更快了（#870）。
 - `--task-timeout` 填的不是数字会直接报错；填 `inf` 表示不限时间（#869）。
 - `kt login grok-subscription` 会告诉你怎么登录 Grok；Cursor 的登录不会再被误认成 Grok 订阅（#867）。
+- 要到别处登录的供应商（比如 Grok）不收 API 密钥；填了会告诉你怎么登录。
 
 ### Gems
 

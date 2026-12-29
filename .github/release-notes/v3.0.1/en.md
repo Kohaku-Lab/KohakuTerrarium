@@ -41,6 +41,7 @@ Only if one of these is yours:
 - `kt resume --last` finds the last conversation sooner when many were saved lately (#870).
 - `--task-timeout` refuses a value that is no number, and takes `inf` as no limit (#869).
 - `kt login grok-subscription` says how to sign in with Grok, and a Cursor login is no longer taken for a Grok subscription (#867).
+- A provider that you sign in to elsewhere, such as Grok, takes no API key; type one and KT says how to sign in.
 
 ### Gems
 
