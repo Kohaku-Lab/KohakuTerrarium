@@ -14,6 +14,7 @@ from kohakuterrarium.modules.user_command.base import (
 )
 from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.migrations import path_for_version, FORMAT_VERSION
+from kohakuterrarium.session.store.lifecycle.open import copied_beside
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -61,6 +62,14 @@ def _fork_to_file(
         return {"path": child.path, **child.load_meta()["lineage"]["fork"]}
     finally:
         child.close(update_status=False)
+
+
+async def _fork_beside(
+    store, target_path: str, event_id: int | None, name: str | None
+) -> dict:
+    """Fork ``store`` while the other creatures of its session go on."""
+    async with copied_beside(store) as source:
+        return await source.run(_fork_to_file, source, target_path, event_id, name)
 
 
 async def _fork_team(
@@ -111,8 +120,8 @@ class ForkCommand(BaseUserCommand):
         store = agent.session_store
         target_path = _suggest_target_path(store.path, name)
         try:
-            fork = await _fork_team(context, event_id, name) or await store.run(
-                _fork_to_file, store, target_path, event_id, name
+            fork = await _fork_team(context, event_id, name) or await _fork_beside(
+                store, target_path, event_id, name
             )
         except Exception as e:
             logger.warning("Fork failed", error=str(e), exc_info=True)

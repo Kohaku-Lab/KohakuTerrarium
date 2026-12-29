@@ -320,6 +320,21 @@ def _record_child_in_parent(
     parent_meta_table["forked_children"] = existing
 
 
+def _parent_of(source: SessionStoreLike) -> SessionStoreLike:
+    """The session a fork of ``source`` comes from, which may be read from a copy."""
+    return source.original or source
+
+
+def _tell_parent(
+    parent: SessionStoreLike, source: SessionStoreLike, **child: Any
+) -> None:
+    """Record a child in the session it was made from, on the thread of that one."""
+    if parent is source:
+        _record_child_in_parent(parent.meta, **child)
+    else:
+        parent.submit(_record_child_in_parent, parent.meta, **child).result()
+
+
 def _on_its_way(folder: str, names: list[str]) -> set[str]:
     """What of an artifact folder has not arrived in it yet."""
     return {name for name in names if is_incoming(name)}
@@ -330,8 +345,9 @@ def _collect_copy_range(
 ) -> tuple[list[tuple[str, dict[str, Any]]], dict[str, Any] | None]:
     """Return ordered events through the fork point and that point's event.
 
-    Only the event of the fork point has its long texts. A pearl deleted later is gone from the fork too, for its files are. ``whole`` gives
-    all events, for a file where the id alone does not say which were before.
+    Only the event of the fork point has its long texts. A pearl deleted later is gone
+    from the fork too, for its files are. ``whole`` gives all events, for a file where
+    the id alone does not say which were before.
     """
     source.events.flush_cache()
     in_range: list[tuple[str, dict[str, Any]]] = []
@@ -478,7 +494,7 @@ def _fill_child(
         dest.meta["name"] = name
 
     lineage = _build_lineage(
-        parent_meta={**parent_meta, "__parent_path__": source.path},
+        parent_meta={**parent_meta, "__parent_path__": _parent_of(source).path},
         parent_session_id=parent_session_id,
         at_event_id=at_event_id,
         mutate=mutate,
@@ -614,7 +630,10 @@ def perform_fork(
     The child has the team that there was at the cut. ``moment`` is the time of the cut
     where the event does not say it: that of another part of the team, or infinity for
     the team as it is now.
+
+    A ``source`` that is a copy of an open store stands for its original.
     """
+    parent = _parent_of(source)
     if at_event_id < (0 if may_be_empty else 1):
         raise ValueError(
             f"at_event_id must be >= 1 (event_ids start at 1, got {at_event_id})"
@@ -676,7 +695,7 @@ def perform_fork(
             dest.close(update_status=False)
         fold_in(building)
         copy_artifacts(
-            Path(source.path),
+            Path(parent.path),
             target,
             Path(f"{building}.artifacts"),
             leave_out=_on_its_way,
@@ -684,14 +703,15 @@ def perform_fork(
         if target.exists():
             raise FileExistsError(target)
         place(building, target)
-    goes_on_as(source.path, target)
+    goes_on_as(parent.path, target)
 
     # A file of an older format belongs to the KT that wrote it; the child names it.
     version = parent_meta.get("format_version", FORMAT_VERSION)
-    if version == FORMAT_VERSION and not source.read_only:
+    if version == FORMAT_VERSION and not parent.read_only:
         try:
-            _record_child_in_parent(
-                source.meta,
+            _tell_parent(
+                parent,
+                source,
                 child_session_id=child_session_id,
                 child_path=str(target),
                 at_event_id=at_event_id,
@@ -701,13 +721,13 @@ def perform_fork(
         except Exception as e:
             logger.warning(
                 "Fork could not update parent forked_children",
-                parent_path=source.path,
+                parent_path=parent.path,
                 error=str(e),
             )
 
     logger.info(
         "Session forked",
-        parent_path=source.path,
+        parent_path=parent.path,
         child_path=str(target),
         fork_point=at_event_id,
         mutation=getattr(mutate, "__name__", None) if mutate else None,

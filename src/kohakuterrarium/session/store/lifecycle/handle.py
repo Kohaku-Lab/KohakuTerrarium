@@ -46,6 +46,9 @@ class StoreHandleMixin:
     messages: Any
     turn_rollup: Any
 
+    # The open store whose file this one is a copy of.
+    original: Any = None
+
     # Owned by the events part.
     _flush: EventFlushPipeline | None
     _flush_every_n_events: int

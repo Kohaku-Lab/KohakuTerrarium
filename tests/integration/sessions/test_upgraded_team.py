@@ -1,13 +1,19 @@
 """A team that an older KT saved goes on in the new format and changes then."""
 
+import asyncio
 import errno
 import sqlite3
+import threading
 from contextlib import closing
+from pathlib import Path
 
 import numpy as np
 import pytest
 
+import kohakuterrarium.session.store.fork as store_fork
+from kohakuterrarium.builtins.user_commands.fork import ForkCommand
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
+from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.models.embedding import BaseEmbedder
 from kohakuterrarium.session.store import SessionStore
@@ -17,6 +23,7 @@ from kohakuterrarium.session.vault.held import writes
 from kohakuterrarium.studio import Studio
 from kohakuterrarium.studio.persistence.viewer.views import read_view
 from kohakuterrarium.studio.persistence.store import disk_usage
+from kohakuterrarium.studio.sessions.cluster.fork_team import fork_session
 from kohakuterrarium.studio.sessions.search import build, search
 from kohakuterrarium.studio.sessions.search.search import search_session_history
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
@@ -148,6 +155,60 @@ async def test_a_conversation_larger_than_a_table_keeps_in_memory_goes_on(
     async with Terrarium(session_dir=str(folder), pwd=str(tmp_path)) as engine:
         await engine.adopt_session(fork["path"])
         assert _asked(engine.list_creatures()[0]) == said[:22]
+
+
+async def _typed_fork(service, creature, path):
+    context = UserCommandContext(agent=creature.agent)
+    done = await ForkCommand().execute("--name branch", context)
+    assert done.error is None
+    return done.output.splitlines()[0].split(" → ")[1]
+
+
+async def _fork_of_the_page(service, creature, path):
+    return (await fork_session(service, path.stem, path, at_turn=1))["path"]
+
+
+@pytest.mark.parametrize("fork", [_typed_fork, _fork_of_the_page])
+async def test_a_team_goes_on_while_it_is_forked(tmp_path, monkeypatch, fork):
+    folder = tmp_path / "sessions"
+    folder.mkdir()
+    monkeypatch.setenv("KT_SESSION_DIR", str(folder))
+    begun, went_on = threading.Event(), threading.Event()
+    copy_events, waited = store_fork._copy_events, []
+
+    def in_the_middle(*args):
+        begun.set()
+        waited.append(went_on.wait(20))
+        return copy_events(*args)
+
+    monkeypatch.setattr(store_fork, "_copy_events", in_the_middle)
+    async with Terrarium(session_dir=str(folder), pwd=str(tmp_path)) as engine:
+        for name in ("alice", "bob"):
+            await engine.add_creature(_config(name, tmp_path), creature_id=name)
+        await engine.connect("alice", "bob", channel="talk")
+        alice, bob = (engine.get_creature(name) for name in ("alice", "bob"))
+        await alice.agent.run("said before")
+        store = engine._session_stores[alice.graph_id]
+        path = Path(store.path)
+        forking = asyncio.create_task(fork(LocalTerrariumService(engine), alice, path))
+        await asyncio.to_thread(begun.wait, 20)
+        for creature in (bob, alice):
+            await creature.agent.run(f"{creature.name} goes on")
+        await store.run(store.flush)
+        went_on.set()
+        made = await forking
+        assert waited == [True], "the team stood still"
+
+        with closing(SessionStore.open_readonly(made)) as child:
+            assert "said before" in str(child.get_events("alice"))
+            assert "goes on" not in str(child.get_all_events())
+            about = child.load_meta()["lineage"]["fork"]
+            assert about["parent_path"] == store.path
+        [told] = store.load_meta()["forked_children"]
+        assert told["path"] == made
+        assert "bob goes on" in str(store.get_events("bob"))
+    left = {file.name.split(".kohakutr")[0] for file in folder.iterdir()}
+    assert not [name for name in left if name.endswith(".migrating")]
 
 
 @pytest.mark.parametrize("version", [2, 3, 4])

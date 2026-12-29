@@ -238,7 +238,7 @@ def _copy_conversation(
     store = SessionStore.open_readonly(copy)
     try:
         last, names = 0, set()
-        for _key, event in store.get_all_events():
+        for _key, event in read_prefix(store.events, what="event to give"):
             last = max(last, int(event.get("event_id") or 0))
             names |= {name for name, _artifact in addresses_in(str(event))}
         if not last:

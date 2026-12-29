@@ -1,13 +1,19 @@
-"""Cancellation-safe ownership transfer for stores opened off the event loop."""
+"""Stores opened off the event loop for one owner, closed also when it is cancelled."""
 
 import asyncio
 import os
 import time
-from collections.abc import Callable, Coroutine
+from collections.abc import AsyncIterator, Callable, Coroutine
+from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, TypeVar
 
 from kohakuterrarium.errors import SessionLockedError
+from kohakuterrarium.session.building import building_name, discard
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.vault.apart.process import database_copy
+from kohakuterrarium.session.vault.read import has_wal
+from kohakuterrarium.utils.file.computer import disk_full
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -74,3 +80,43 @@ async def open_owned_store(
             except Exception:
                 logger.warning("Cancelled session open cleanup failed", exc_info=True)
         raise
+
+
+def _copied(file: Path, copy: Path) -> bool:
+    """Whether ``copy`` is now what ``file`` was at one moment.
+
+    Without a write-ahead log a reader would stop the writer, so nothing is copied.
+    """
+    if not has_wal(file):
+        return False
+    try:
+        database_copy(file, copy)
+    except Exception as exc:
+        if disk_full(exc) is None:
+            raise
+        return False
+    return True
+
+
+@asynccontextmanager
+async def copied_beside(store: SessionStore) -> AsyncIterator[SessionStore]:
+    """An open store as it is at this moment, for work that reads much of it.
+
+    It is read from a copy of the file, whose ``original`` is ``store``: that one goes
+    on taking rows meanwhile. Where no copy can be made it is ``store`` itself.
+    """
+    await store.run(store.flush)
+    file = Path(store.path)
+    copy = building_name(file.with_name(f"{file.name}.copy"))
+    try:
+        if not await finish_owned(asyncio.to_thread(_copied, file, copy)):
+            yield store
+            return
+        beside = await open_owned_store(SessionStore.open_readonly, copy, snapshot=True)
+        beside.original = store
+        try:
+            yield beside
+        finally:
+            await finish_owned(asyncio.to_thread(beside.close, update_status=False))
+    finally:
+        await finish_owned(asyncio.to_thread(discard, copy))

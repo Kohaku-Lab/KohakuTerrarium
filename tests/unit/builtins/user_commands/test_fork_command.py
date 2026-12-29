@@ -28,13 +28,13 @@ def _context(store):
 
 async def test_fork_reads_and_copies_the_log_off_the_loop(store, monkeypatch):
     witness = LoopWitness(asyncio.get_running_loop())
-    fork = store.fork
+    fork = SessionStore.fork
 
     def observed_fork(*args, **kwargs):
         witness.observe()
         return fork(*args, **kwargs)
 
-    monkeypatch.setattr(store, "fork", observed_fork)
+    monkeypatch.setattr(SessionStore, "fork", observed_fork)
 
     result = await ForkCommand().execute("--name kid", _context(store))
 

@@ -7,7 +7,8 @@ remain responsible for path resolution and response mapping.
 
 import asyncio
 import uuid
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable, Iterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -21,10 +22,19 @@ from kohakuterrarium.session.errors import ForkNotStableError
 from kohakuterrarium.session.migrations import path_for_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.cut import Cut, moment_of as cut_at
-from kohakuterrarium.session.store.lifecycle.open import open_owned_store
+from kohakuterrarium.session.store.lifecycle.open import (
+    copied_beside,
+    open_owned_store,
+)
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.team.then import team_then
+from kohakuterrarium.session.vault.io import key_text, read_prefix
 from kohakuterrarium.studio.persistence.session_index.exchange import primary_agent
+from kohakuterrarium.utils.deferred import deferred
+
+light_event = deferred("kohakuterrarium.session.store.events.light:light_event")
+# What tells of which turn an event is.
+_TURN_FIELDS = frozenset({"event_id", "turn_index", "branch_id"})
 
 
 def fork_target_path(parent: Path, fork_name: str) -> Path:
@@ -120,9 +130,16 @@ def mutation_from_payload(
     raise InvalidRequestError(f"Unknown mutate.kind: {kind}")
 
 
+def _numbered_events(store: SessionStore) -> Iterator[tuple[str, dict[str, Any]]]:
+    """Every event that has an id, one after the other, as ``(key, event)``."""
+    for key, event in read_prefix(store.events, what="event"):
+        if isinstance(event, dict) and isinstance(event.get("event_id"), int):
+            yield key_text(key), event
+
+
 def find_fork_point(store: SessionStore, at_event_id: int) -> dict[str, Any] | None:
     """Return the event whose ``event_id == at_event_id``, or ``None``."""
-    for _key, evt in store.get_all_events():
+    for _key, evt in _numbered_events(store):
         if evt.get("event_id") == at_event_id:
             return evt
     return None
@@ -130,10 +147,8 @@ def find_fork_point(store: SessionStore, at_event_id: int) -> dict[str, Any] | N
 
 def moment_of(store: SessionStore, at_event_id: int) -> float:
     """When a fork at this event is cut: at the end of a turn, or in the middle of one."""
-    events = store.get_all_events()
-    return cut_at(
-        [one for one in events if isinstance(one[1].get("event_id"), int)], at_event_id
-    )
+    events = _numbered_events(store)
+    return cut_at(((key, light_event(one)) for key, one in events), at_event_id)
 
 
 def last_before(store: SessionStore, moment: float) -> int:
@@ -141,9 +156,8 @@ def last_before(store: SessionStore, moment: float) -> int:
     return max(
         (
             event["event_id"]
-            for _key, event in store.get_all_events()
-            if isinstance(event.get("event_id"), int)
-            and (event.get("ts") or 0.0) <= moment
+            for _key, event in _numbered_events(store)
+            if (event.get("ts") or 0.0) <= moment
         ),
         default=0,
     )
@@ -154,12 +168,8 @@ def is_nobody_there(store: SessionStore, at_event_id: int, moment: float) -> boo
     then = team_then(store, moment)
     if then.rows and not then.names:
         return True
-    events = [
-        (key, event)
-        for key, event in store.get_all_events()
-        if isinstance(event.get("event_id"), int)
-    ]
-    if not events or min(event["event_id"] for _key, event in events) <= at_event_id:
+    first = min((one["event_id"] for _, one in _numbered_events(store)), default=0)
+    if first <= at_event_id:
         return False
     everybody = set(store.load_meta().get("agents") or ())
     return bool(everybody) and everybody <= Cut(store, ()).latecomers()
@@ -172,7 +182,7 @@ def end_of_turn(
     agent = agent or primary_agent(store.load_meta())
     ends = [
         event["event_id"]
-        for event in store.get_events(agent)
+        for event in store.get_event_fields(agent, _TURN_FIELDS)
         if event.get("turn_index") == turn
         and branch in (None, event.get("branch_id"))
         and isinstance(event.get("event_id"), int)
@@ -195,7 +205,7 @@ def _fork_into_child(
     """Fork into a child store and close it on the calling thread; what was made.
 
     The child's complete SQLite lifecycle stays inside one dispatched call so
-    creation, copy, and close all run on the parent store's affinity thread.
+    creation, copy, and close all run on the affinity thread of ``store``.
     """
     child = store.fork(
         target_path,
@@ -214,6 +224,24 @@ def _fork_into_child(
         }
     finally:
         child.close(update_status=False)
+
+
+@asynccontextmanager
+async def _to_read(
+    path: Path, store: SessionStore | None
+) -> AsyncIterator[SessionStore]:
+    """The session at ``path`` to read all of; ``store`` when it runs, which goes on."""
+    if store is not None:
+        async with copied_beside(store) as copy:
+            yield copy
+        return
+    owned = await open_owned_store(SessionStore.open_to_read, path)
+    try:
+        yield owned
+    finally:
+        # Never dispatched through ``run``: close shuts down the affinity executor
+        # and cannot wait on itself.
+        await asyncio.to_thread(owned.close, update_status=False)
 
 
 async def fork_session_handler(
@@ -237,18 +265,11 @@ async def fork_session_handler(
     place, or of ``moment``; the answer names under ``missing`` who was in it and could
     not be brought back.
 
-    A supplied live store remains caller-owned and avoids reopening an actively
-    written SQLite file. Missing paths are rejected before ``SessionStore`` can
-    create them. Invalid mutations raise ``InvalidRequestError``; target or
+    A supplied live store remains caller-owned: the fork is made from a copy of its file,
+    and the session goes on meanwhile. Missing paths are rejected before ``SessionStore``
+    can create them. Invalid mutations raise ``InvalidRequestError``; target or
     stability conflicts raise ``ConflictError``; other failures are wrapped in
-    ``SessionError``.
-
-    Every blocking store stage runs off the caller's event loop: the
-    fork-point scan and the fork copy on the store's affinity thread, and the
-    owned store's open/close on plain worker threads. The vault layer
-    serializes access per call and is thread-agnostic, so handing the
-    connection between those threads is safe — the stages are strictly
-    sequenced, each ``await`` completing before the next starts.
+    ``SessionError``. Every blocking stage runs off the caller's event loop.
     """
     session_path = Path(session_path)
     if not session_path.exists():
@@ -259,52 +280,49 @@ async def fork_session_handler(
     if at_event_id is not None and at_event_id < 1 and not from_start:
         raise InvalidRequestError("at_event_id must be >= 1")
 
-    owned = store is None
     try:
-        if store is None:
-            store = await open_owned_store(SessionStore.open_to_read, session_path)
-        if at_event_id is None:
-            at_event_id = await store.run(end_of_turn, store, agent, at_turn, branch)
-        fork_point_event = await store.run(find_fork_point, store, at_event_id)
-        if fork_point_event is None and not from_start:
-            raise InvalidRequestError(
-                f"No event with event_id={at_event_id} in this session"
-            )
+        async with _to_read(session_path, store) as source:
+            if at_event_id is None:
+                at_event_id = await source.run(
+                    end_of_turn, source, agent, at_turn, branch
+                )
+            fork_point_event = await source.run(find_fork_point, source, at_event_id)
+            if fork_point_event is None and not from_start:
+                raise InvalidRequestError(
+                    f"No event with event_id={at_event_id} in this session"
+                )
 
-        mutate: Callable[[dict], dict | None] | None = None
-        if mutate_kind is not None:
-            mutate = mutation_from_payload(mutate_kind, mutate_args, fork_point_event)
+            mutate: Callable[[dict], dict | None] | None = None
+            if mutate_kind is not None:
+                mutate = mutation_from_payload(
+                    mutate_kind, mutate_args, fork_point_event
+                )
 
-        fork_name = name or f"fork-{uuid.uuid4().hex[:8]}"
-        if any(char in fork_name for char in "/\\:"):
-            raise InvalidRequestError(f"Invalid fork name: {fork_name!r}")
-        target_path = fork_target_path(session_path, fork_name)
-        if target_path.exists():
-            raise ConflictError(f"Fork target already exists: {target_path.name}")
+            fork_name = name or f"fork-{uuid.uuid4().hex[:8]}"
+            if any(char in fork_name for char in "/\\:"):
+                raise InvalidRequestError(f"Invalid fork name: {fork_name!r}")
+            target_path = fork_target_path(session_path, fork_name)
+            if target_path.exists():
+                raise ConflictError(f"Fork target already exists: {target_path.name}")
 
-        try:
-            made = await store.run(
-                _fork_into_child,
-                store,
-                str(target_path),
-                at_event_id=at_event_id,
-                mutate=mutate,
-                name=name,
-                may_be_empty=may_be_empty,
-                moment=moment,
-            )
-        except ForkNotStableError as exc:
-            raise ConflictError(str(exc)) from exc
-        except (ValueError, FileExistsError) as exc:
-            raise InvalidRequestError(str(exc)) from exc
+            try:
+                made = await source.run(
+                    _fork_into_child,
+                    source,
+                    str(target_path),
+                    at_event_id=at_event_id,
+                    mutate=mutate,
+                    name=name,
+                    may_be_empty=may_be_empty,
+                    moment=moment,
+                )
+            except ForkNotStableError as exc:
+                raise ConflictError(str(exc)) from exc
+            except (ValueError, FileExistsError) as exc:
+                raise InvalidRequestError(str(exc)) from exc
     except (InvalidRequestError, ConflictError, SessionNotFoundError):
         raise
     except Exception as exc:
         raise SessionError(f"Fork failed: {exc}") from exc
-    finally:
-        if store is not None and owned:
-            # Never dispatched through store.run: close shuts down the
-            # affinity executor and cannot wait on itself.
-            await asyncio.to_thread(store.close, update_status=False)
 
     return {**made, "fork_point": at_event_id}

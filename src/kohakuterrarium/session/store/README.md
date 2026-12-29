@@ -27,6 +27,7 @@ store/
 │   ├── resources.py     StoreResourceMixin      occupancy + writer-lock enrollment
 │   ├── lock.py          writer lock, closing of the file
 │   ├── open.py          open_owned_store        cancellation-safe off-loop open
+│   │                    copied_beside           an open store as it is now, read from a copy: a fork of a running session
 │   ├── brief.py         opened_briefly          a saved session written to for a moment, which an opening waits for
 │   ├── alone.py         write_alone             one write of the host's copy, whose file others may open between two of them
 │   ├── tables.py        open_store_tables       the file, opened once, and its tables
