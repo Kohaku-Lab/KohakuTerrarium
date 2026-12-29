@@ -24,8 +24,8 @@
         <tr class="border-b kt-v2-line">
           <th class="font-medium px-4 py-2">{{ t("status.col.name") }}</th>
           <th class="font-medium px-2 py-2">{{ t("status.col.status") }}</th>
-          <th class="font-medium px-2 py-2 w-64 tight:hidden">{{ t("status.col.model") }}</th>
-          <th class="font-medium px-2 py-2 text-right tight:hidden">{{ t("status.col.tokens") }}</th>
+          <th class="font-medium px-2 py-2 w-64 narrow:hidden">{{ t("status.col.model") }}</th>
+          <th class="font-medium px-2 py-2 text-right narrow:hidden">{{ t("status.col.tokens") }}</th>
           <th class="font-medium px-2 py-2 tight:hidden">{{ t("status.col.job") }}</th>
           <th class="px-4 py-2" />
         </tr>
@@ -41,19 +41,21 @@
                 <GuestMark v-if="row.guest" />
                 <SiteChip :node-id="row.homeNode" />
               </div>
-              <div class="hidden tight:block pl-5.5 truncate kt-text-caption font-mono text-warm-500">{{ row.guest ? it("guests.mark") : nameOfModel(row.model) || "—" }} · {{ formatTokens(row.tokens) }}</div>
+              <div class="hidden narrow:flex pl-5.5 items-center gap-1 min-w-0 kt-text-caption font-mono text-warm-500">
+                <ModelPill v-if="hasChoice(row)" class="is-quiet kt-tap-around" v-bind="pillOf(row)" :data-test="`status-model-narrow-${row.name}`" @click="panel.show(row.key)" />
+                <span v-else class="truncate">{{ row.guest ? it("guests.mark") : nameOfModel(row.model) || "—" }}</span>
+                <span class="shrink-0">· {{ formatTokens(row.tokens) }}</span>
+              </div>
             </td>
             <td class="px-2 py-1.5">
               <span class="px-1.5 py-0.5 rounded inline-block kt-text-caption" :class="[STATE_TONE[row.state], row.absence.notBack ? 'whitespace-nowrap' : '']">{{ stateText(row, row.state) }}</span>
             </td>
-            <td class="px-2 py-1.5 tight:hidden">
+            <td class="px-2 py-1.5 narrow:hidden">
               <span v-if="row.guest" class="text-warm-500">{{ it("guests.mark") }}</span>
-              <el-select :aria-label="t('status.selectModel')" v-else-if="models.length && row.status !== 'away'" :model-value="row.model" size="small" filterable class="!w-60" :placeholder="t('status.selectModel')" @change="(m) => switchModel(row, m)">
-                <el-option v-for="m in models" :key="m" :label="m" :value="m" />
-              </el-select>
+              <div v-else-if="hasChoice(row)" class="w-60 flex"><ModelPill v-bind="pillOf(row)" :data-test="`status-model-${row.name}`" @click="panel.show(row.key)" /></div>
               <span v-else class="font-mono kt-text-caption text-warm-500 truncate">{{ nameOfModel(row.model) || "—" }}</span>
             </td>
-            <td class="kt-text-caption px-2 py-1.5 tight:hidden text-right font-mono text-warm-600 dark:text-warm-300">{{ formatTokens(row.tokens) }}</td>
+            <td class="kt-text-caption px-2 py-1.5 narrow:hidden text-right font-mono text-warm-600 dark:text-warm-300">{{ formatTokens(row.tokens) }}</td>
             <td class="px-2 py-1.5 tight:hidden">
               <span v-if="row.job" class="inline-flex items-center gap-1 text-warm-600 dark:text-warm-300"><span class="i-carbon-circle-dash animate-spin text-aquamarine" />{{ row.job.name }}</span>
               <span v-else class="text-warm-300 dark:text-warm-600">—</span>
@@ -78,6 +80,7 @@
         </template>
       </tbody>
     </table>
+    <CreatureModelPanel v-if="rows.some((row) => row.key === panel.of.value)" v-model:open="panel.open.value" :tab="panel.of.value" />
     <LeftCreatures />
   </StatusSection>
 </template>
@@ -97,18 +100,21 @@ import { rosterPending } from "@/state/sessions/members/creatures"
 import { agentRows, STATE_TONE } from "@/features/session/model/status/statusModel"
 import { formatTokens } from "@/platform/cost/usage"
 import { useV2T } from "@/platform/i18n/sessionTexts"
-import { useModelNames } from "@/features/models/inventory/useModelNames"
+import { useSavedModels } from "@/features/models/inventory/useModelInventory"
+import { modelName } from "@/features/models/inventory/modelName"
+import ModelPill from "@/features/models/named/ModelPill.vue"
+import { usePanelOfRows } from "@/features/models/switcher/usePanelOfRows"
+import CreatureModelPanel from "@/features/session/models/CreatureModelPanel.vue"
 import LeftCreatures from "@/features/session/status/LeftCreatures.vue"
 import RemoveCreature from "@/features/session/status/RemoveCreature.vue"
 import StatusSection from "@/features/session/status/StatusSection.vue"
 import { useDensity } from "@/platform/device/useDensity"
-import { configAPI, terrariumAPI } from "@/platform/api/api"
+import { terrariumAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useWhileShown } from "@/platform/time/useWhileShown"
-import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /**
- * Every creature of the session: status, model (switchable), tokens,
+ * Every creature of the session: status, model with its options (switchable), tokens,
  * current job, start/stop, becoming two, removal and a jump to its chat. On phones each creature
  * is a row that opens its agent sheet. Those that left follow, folded.
  */
@@ -116,7 +122,8 @@ const ctx = useSessionV2()
 const t = useV2T()
 const { t: it } = useI18n()
 const giveBack = useGiveBack()
-const nameOfModel = useModelNames()
+const { models, revalidateIfStale } = useSavedModels()
+const nameOfModel = (selector) => modelName(selector, models.value)
 const sayWhatWaits = useWaitingToast()
 const { absentLine } = useMachineTexts()
 const stateText = (row, state) => {
@@ -130,7 +137,6 @@ const creatureOf = (row) => ctx.instance.value?.creatures?.find((one) => one.nam
 
 const busy = reactive({})
 const error = ref("")
-const models = ref([])
 // The creature whose removal is asked about, by id.
 const removing = ref("")
 
@@ -145,16 +151,12 @@ const rows = computed(() =>
   }),
 )
 
-async function loadModels() {
-  try {
-    const list = await configAPI.getModels()
-    models.value = (list || []).filter((m) => m.available !== false).map((m) => `${m.provider || m.login_provider || ""}/${m.name}`)
-  } catch {
-    models.value = []
-  }
-}
-useWhileShown(loadModels)
-useServerChanged(["settings", "packages"], loadModels)
+useWhileShown(revalidateIfStale)
+
+// One panel for all rows, there from the first time that it is asked for.
+const panel = usePanelOfRows()
+const hasChoice = (row) => !row.guest && row.status !== "away"
+const pillOf = (row) => ({ selector: row.model, models: models.value, whose: row.name, open: panel.isOpen(row.key) })
 
 const refresh = () => ctx.refresh()
 
@@ -178,19 +180,37 @@ async function lifecycle(row, verb) {
   }
 }
 
-async function switchModel(row, model) {
-  if (!model || model === row.model) return
-  error.value = ""
-  try {
-    await terrariumAPI.switchCreatureModel(ctx.sessionId.value, row.name, model)
-    await refresh()
-  } catch (err) {
-    error.value = err?.response?.data?.detail || err?.message || String(err)
-  }
-}
-
 function openChat(key) {
   chat.openTab(key)
   ctx.setTab("chat")
 }
 </script>
+
+<style scoped>
+.model-pill {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 1.5rem;
+  padding-block: 0;
+}
+.model-pill :deep(.model-pill-options) {
+  display: none;
+}
+.model-pill :deep(.model-pill-options-short) {
+  display: inline;
+  flex-shrink: 0;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.model-pill.is-quiet {
+  min-height: 0;
+  padding: 0;
+  gap: 0.25rem;
+  border: 0;
+  background: transparent;
+}
+.model-pill.is-quiet:hover {
+  color: var(--kc-text);
+}
+</style>

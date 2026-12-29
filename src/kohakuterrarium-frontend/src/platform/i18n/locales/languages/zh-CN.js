@@ -628,7 +628,6 @@ export default {
   "status.runningJobs": "运行中的任务",
   "status.channels": "频道",
   "status.compactAt": "达到 {value} 时压缩",
-  "status.selectModel": "选择模型",
 
   "status.value.running": "运行中",
   "status.value.idle": "空闲",

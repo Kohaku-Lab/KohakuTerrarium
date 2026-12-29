@@ -180,7 +180,7 @@ The last of the [six pages](interface.md#the-six-pages-of-a-session). It holds f
 
 | Section | What you set |
 |---|---|
-| **Model** | The model of every creature in one table, applied together |
+| **Model** | The model of every creature in one table, with its effort and context length, applied together |
 | **Tools & Plugins** | Switch each on or off, set its options; [MCP servers](mcp.md) too |
 | **Workspace** | Another folder for a creature, while the session lives |
 | **Environment** | See the variables its tools get, without secrets |

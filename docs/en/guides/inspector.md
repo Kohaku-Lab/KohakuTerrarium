@@ -105,7 +105,7 @@ The third page of a session (`Ctrl+3`).
 
 - **Session**: how long it runs, machine, model, provider, id.
 - **Usage**: tokens in, cached and out, money, and the context of each creature. The mark on a bar is where it will be compacted.
-- **Creatures**: switch the model, start, stop, open the chat, make it two, remove it. Those that left stay listed with what they used, and their conversation can be read.
+- **Creatures**: switch the model, its effort and its context length, start, stop, open the chat, make it two, remove it. Those that left stay listed with what they used, and their conversation can be read.
 - **Channels**, **Drives**, **Running jobs**.
 - **Compactions**: each with what it replaced and the whole summary.
 

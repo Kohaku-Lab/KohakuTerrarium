@@ -22,6 +22,13 @@ export function parseSelector(value) {
   return { provider, name, selections }
 }
 
+/** The inventory entry of that very provider and name; a bare name takes the first of its name. */
+export function exactEntry(models, selector) {
+  const { provider, name } = parseSelector(selector)
+  const named = (m) => m.name === name && (!provider || providerOf(m) === provider)
+  return (name && (models || []).find(named)) || null
+}
+
 /** The inventory entry `selector` names: exact provider/name, else a bare-name or model-id match. */
 export function findEntry(models, selector) {
   const { provider, name } = parseSelector(selector)

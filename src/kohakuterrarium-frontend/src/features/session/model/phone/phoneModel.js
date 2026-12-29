@@ -8,7 +8,7 @@ export function modelOfCreature(instance, chat, name) {
   if (!name) return ""
   const live = liveInfoOf(instance, chat, name)
   const c = (instance?.creatures || []).find((x) => x.name === name)
-  return live?.llmName || live?.model || c?.llm_name || c?.model || ""
+  return live?.llmName || c?.llm_name || live?.model || c?.model || ""
 }
 
 /** {maxContext, contextWindow} of a creature's model, live from the chat store first; 0 / null when unknown. */
