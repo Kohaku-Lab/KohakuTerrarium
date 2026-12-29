@@ -10,9 +10,22 @@ Only if one of these is yours:
 
 - To pair a computer again, update KohakuTerrarium on both sides first; with 3.0.0 on one side it comes in under a new name, such as `laptop-2`. Computers that are paired already just go on.
 - **You linked a QQ group to a Gems:** remove the group in the settings of the Gems and link it again with a new code, so that it knows which one there is you. Discord and Telegram need nothing.
+- **You have a Gems:** it takes on the new way at its next wake. What you wrote about what you want it for stays, and so do its settings for your projects: the folders you chose and where its own changes go.
 - **You drag files out of KT on Linux:** this needs the new desktop app.
 
 ## What is new
+
+### Gems, your assistant
+
+- A Gems is now your personal assistant, and KT, with the computers it can reach, is the home you share. It looks after your projects, files and sessions, and it lends a hand outside too, with a trip, an office or an appointment. [Guide](../../../docs/en/guides/gems.md)
+- Press it and talk. Its diary runs through the same conversation, and beside it stand the decisions that wait for you anywhere in KT (#862), the teams at work for you and the list you share. A team opens over the page, and all of this works on a phone too.
+- **What it knows of you** is one book for all your Gems, sorted by subject, where a birthday or a deadline comes up in time. You read it, correct it and take lines out.
+- It has a browser of its own, which you watch live in the conversation and can take over, and it asks you before it buys or sends anything. Choose a place for it to work and it has a computer of its own as well.
+- A new Gems starts with **Remember earlier things** on, which is Agentic Memory of kt-biome, and you can switch it on for one you already have. It uses tokens of its own.
+- It knows its way through an expense or insurance claim, a tax return or a refund: it reads the rules, fills in copies of the forms and tells you what only you can do.
+- Write `@` and its name in any chat room, or in a channel of its own conversation, and it comes and answers there (#872).
+
+### Also new
 
 - A phone knows several addresses of its computer. The home network and addresses on the internet can be open side by side, you pair once, and the new Android app takes the one that answers. [Guide](../../../docs/en/guides/use-from-outside.md)
 - **Status** and **Settings** of a conversation choose a model with its effort, context length and other options, and so does a Gems.
@@ -31,6 +44,16 @@ Only if one of these is yours:
 - A creature you are making in Studio keeps its wishes and its name; before, it could end up called "new-creature".
 - On Windows, a note, key or setting changed twice within a moment is read correctly.
 - A page that was open while KT was started again now says so, and how to go on.
+- Tool calls and the thoughts among them fold into one line.
+- `Ctrl+K` takes what you type from the moment you press it.
+- A session window stays open when only the main page is loaded anew.
+- With accounts or session windows, what you typed stays when a session is stopped from somewhere else.
+
+### Creatures and their tools
+
+- A card that a creature puts up with `ask` shows at the first try, also with choices beside its yes.
+- `web_fetch` keeps the links of a page and reads PDF files.
+- Skills in the folder that `KT_CONFIG_DIR` names are found.
 
 ### Long conversations, tasks and `kt`
 
@@ -45,7 +68,6 @@ Only if one of these is yours:
 ### Gems
 
 - A Gems that someone speaks to in a group, with `@` or a reply, answers there. What you ask there it does as if you had asked in KT, and the settings show who wrote without getting an answer.
-- `@` a Gems in a channel of its own conversation, and it answers in that channel (#872).
 - The model you choose in the settings of a Gems is the one it uses from its next turn.
 
 ### Phone, agents and other computers
@@ -59,4 +81,4 @@ Only if one of these is yours:
 
 ## Thank you
 
-@WilliamQin7 for reporting #865 to #870 and #872, and for the change that repairs #867 (#871). @172908710 for reporting #860 and #863.
+@WilliamQin7 for reporting #865 to #870 and #872, and for the change that repairs #867 (#871). @172908710 for reporting #860, #862 and #863.
