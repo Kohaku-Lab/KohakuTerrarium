@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Collection
 from contextlib import suppress
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -10,6 +11,7 @@ from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.deps import awake_services
 from kohakuterrarium.api.machines.hosts import Hosts
 from kohakuterrarium.api.machines.paired.store import Machine, MachineStore
+from kohakuterrarium.api.remote_access.shared_file import SharedFile
 from kohakuterrarium.laboratory._internal.control import ControlError
 from kohakuterrarium.laboratory._internal.envelope import EnvelopeDecodeError
 from kohakuterrarium.laboratory._internal.handshake import (
@@ -50,8 +52,13 @@ class PairedMachines:
     async def host_key(self) -> str:
         """The private key by which machines know this KT, made at the first use."""
         async with self._reading_key:
-            self._key = self._key or await asyncio.to_thread(kept_key, self._key_file)
+            self._key = self._key or await asyncio.to_thread(self._read_key)
         return self._key
+
+    def _read_key(self) -> str:
+        # Another server of the folder may need it for the first time as well.
+        with SharedFile(self._key_file).changing():
+            return kept_key(self._key_file)
 
     async def pair(
         self,
@@ -61,21 +68,27 @@ class PairedMachines:
         address: str,
         before: Collection[str],
         computers: Collection[str] = (),
+        again: Collection[str] = (),
     ) -> Machine:
-        """Keep a machine that somebody allowed, under a name that is free.
+        """Keep a machine that somebody allowed, under a name that no other one ever had
+        here: whoever has a name has the conversations of that machine.
 
         ``before`` are the pairings that computer says it had here, which end, and
-        ``computers`` the ids of its workers.
+        ``computers`` the ids of its workers; the new one may go on as one of ``again``.
         """
         kept = await run_in_io_executor(self.store.all)
         mine = [one for one in kept if one.account == account]
         before = [one.id for one in mine if one.id in before]
+        again = set(again) - {""}
+        own = {one.name for one in mine if one.id in before}
         try:
-            connected = (await self._hosts.by_account(account)).alive_clients()
+            host = await self._hosts.by_account(account)
+            names = await self._hosts.names_of(account)
         except NotYetError:
-            connected = set()
-        here = self._connected()
-        connected = connected - {here[one] for one in before if one in here}
+            taken = set()
+        else:
+            free = {name for name, computer in names.items() if computer in again}
+            taken = (names.keys() - free | host.alive_clients()) - own
         for one in before:
             await self._part(one)
         return await run_in_io_executor(
@@ -84,17 +97,30 @@ class PairedMachines:
                 key,
                 account,
                 address,
-                taken=connected,
+                taken=taken,
                 before=before,
                 computers=computers,
             )
         )
 
+    async def is_known(self, pairing: str) -> bool:
+        """Whether there is a machine with this pairing; it did not prove that yet."""
+        return await run_in_io_executor(self.store.get, pairing) is not None
+
+    async def has_name(self, host: HostEngine, name: str) -> bool:
+        """Whether a paired machine of ``host`` has this name, also one that is off."""
+        for one in await run_in_io_executor(self.store.all):
+            with suppress(NotYetError):
+                if one.name == name:
+                    if await self._hosts.by_account(one.account) is host:
+                        return True
+        return False
+
     async def let_in(
         self, conn: "LineConnection", hello: HelloPayload, address: str
     ) -> None:
         """Bring a machine that proves its pairing at ``address`` to its host, or refuse
-        it."""
+        it. It has the name it was paired under, whatever it calls itself."""
         try:
             answer = ask_proof(conn, hello, await self.host_key(), address)
             signed_by = await asyncio.wait_for(answer, PROOF_SECONDS)
@@ -110,7 +136,7 @@ class PairedMachines:
         if machine is None or not signed_by(machine.key):
             await refuse_removed(conn, hello)
             return
-        conn.trust()
+        hello = replace(hello, client_name=machine.name)
         try:
             host = await self._hosts.by_account(machine.account)
         except NotYetError as why:
@@ -124,7 +150,6 @@ class PairedMachines:
             await run_in_io_executor(
                 self.store.came,
                 machine.id,
-                hello.client_name,
                 address,
                 hello.machine,
             )
@@ -164,6 +189,7 @@ class PairedMachines:
                 "address": one.address,
                 "added_at": one.added_at,
                 "used_at": one.used_at,
+                "came": one.used_at > one.added_at,
                 "connected": one.id in connected,
             }
             for one in self.store.all()

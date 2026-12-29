@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Any
 from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.terminal.ktui.around.reading import read
-from kohakuterrarium.terminal.ktui.format import literal
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
 from kohakuterrarium.terminal.ktui.words import say
 
@@ -63,19 +62,17 @@ async def side_of(shell: "KtuiShell") -> dict[str, Any]:
 
 
 def lines_of(side: dict[str, Any]) -> list[str]:
-    """What is told of that way and of who may come in by it."""
+    """What is told of that way."""
     lines = []
     if side.get("address"):
         address = f"`{side['address']}`"
         lines += ["", say("Open for other networks at {address}", address=address)]
-    here = {True: "connected", False: "away"}
-    paired = [
-        f"{literal(one['name'])} ({say(here[one['connected']])})"
-        for one in side.get("machines", ())
-    ]
-    if paired:
-        lines += ["", say("Paired: {machines}", machines=", ".join(paired))]
     return lines
+
+
+def paired_names(side: dict[str, Any]) -> list[str]:
+    """The paired machines, which are in the list of machines also when they are off."""
+    return [one["name"] for one in side.get("machines", ())]
 
 
 def ways_of(
@@ -205,4 +202,11 @@ def _has_no_code(side: dict[str, Any]) -> bool:
     return side["code"] is None
 
 
-__all__ = ["add_from_afar", "lines_of", "offer_new_code", "side_of", "ways_of"]
+__all__ = [
+    "add_from_afar",
+    "lines_of",
+    "offer_new_code",
+    "paired_names",
+    "side_of",
+    "ways_of",
+]

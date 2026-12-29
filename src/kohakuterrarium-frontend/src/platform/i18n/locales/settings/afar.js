@@ -25,9 +25,10 @@ export default {
     "afar.ask.means":
       "Your creatures can then run there, with their conversations and the model logins they need. Refuse if you are not adding a computer right now.",
     "afar.ask.later": "You can still answer in Settings, under “Machines”.",
-    "afar.paired.title": "Paired computers",
+    "afar.list.title": "Your machines",
+    "afar.paired.never": "Not connected yet",
     "afar.paired.hint":
-      "Removing one, such as a lost laptop, ends its connection at once, and it cannot come back. The others notice nothing.",
+      "Remove ends the connection of a paired computer, such as a lost laptop, at once, and it cannot come back. The others notice nothing.",
     "afar.paired.used": "Last connected {time}",
     "afar.paired.moved":
       "It looks for this KT at an earlier address. Run this there; it needs no new code:",
@@ -95,9 +96,10 @@ export default {
     "afar.ask.means":
       "允許後，你的生物就能在那台電腦上跑，帶著它們的對話和需要的模型登入。現在沒有要加電腦的話，請按拒絕。",
     "afar.ask.later": "之後也能到「設定 > 電腦」回答。",
-    "afar.paired.title": "配對過的電腦",
+    "afar.list.title": "你的電腦",
+    "afar.paired.never": "還沒連上過",
     "afar.paired.hint":
-      "移除一台（例如弄丟的筆電）會立刻中斷它的連線，它也回不來。其他電腦不受影響。",
+      "按「移除」，配對過的電腦（例如弄丟的筆電）連線立刻中斷，也回不來。其他電腦不受影響。",
     "afar.paired.used": "上次連上：{time}",
     "afar.paired.moved": "它還在用舊位址找這個 KT。在那台電腦執行這一行就好，不需要新的配對碼：",
     "afar.paired.removed": "已移除 {name}，它不能再加入了",
@@ -161,9 +163,10 @@ export default {
     "afar.ask.means":
       "允许后，你的生物就能在那台电脑上运行，带着它们的对话和需要的模型登录。没在添加电脑的话，请拒绝。",
     "afar.ask.later": "之后也能在“设置 > 机器”里回答。",
-    "afar.paired.title": "配对过的电脑",
+    "afar.list.title": "你的机器",
+    "afar.paired.never": "还没连接过",
     "afar.paired.hint":
-      "移除一台（比如丢了的笔记本），它的连接立刻断开，再也回不来。其他电脑不受影响。",
+      "“移除”会立刻断开一台配对过的电脑（比如丢了的笔记本），它再也连不回来。其他电脑不受影响。",
     "afar.paired.used": "上次连接：{time}",
     "afar.paired.moved": "它还在用旧地址找这个 KT。在那台电脑运行这行就好，不需要新的配对码：",
     "afar.paired.removed": "已移除 {name}，它不能再加入了",
@@ -229,9 +232,10 @@ export default {
     "afar.ask.means":
       "許可すると、あなたの生物が会話と必要なモデルのログイン情報を持ってそこで動けるようになります。今コンピューターを追加しているのでなければ拒否してください。",
     "afar.ask.later": "あとから設定の「マシン」で答えられます。",
-    "afar.paired.title": "ペアリング済みのコンピューター",
+    "afar.list.title": "あなたのマシン",
+    "afar.paired.never": "まだ接続したことがありません",
     "afar.paired.hint":
-      "なくしたノート PC などを削除すると、接続はすぐに切れ、もう戻れません。ほかのコンピューターには影響しません。",
+      "「削除」すると、なくしたノートパソコンなどペアリング済みのコンピューターの接続がすぐに切れ、もう戻れません。ほかには影響しません。",
     "afar.paired.used": "最後の接続：{time}",
     "afar.paired.moved":
       "以前のアドレスでこの KT を探しています。そちらで次を実行してください。新しいコードは要りません：",
@@ -303,9 +307,10 @@ export default {
     "afar.ask.means":
       "허용하면 내 생물이 대화와 필요한 모델 로그인을 가지고 그곳에서 실행될 수 있습니다. 지금 컴퓨터를 추가하는 중이 아니라면 거부하세요.",
     "afar.ask.later": "나중에 설정의 “머신”에서 답할 수 있습니다.",
-    "afar.paired.title": "페어링한 컴퓨터",
+    "afar.list.title": "내 컴퓨터",
+    "afar.paired.never": "아직 연결된 적 없음",
     "afar.paired.hint":
-      "잃어버린 노트북 등을 제거하면 연결이 바로 끊기고 다시 들어올 수 없습니다. 다른 컴퓨터에는 영향이 없습니다.",
+      "‘제거’하면 잃어버린 노트북처럼 페어링된 컴퓨터의 연결이 바로 끊기고 다시 들어올 수 없습니다. 다른 컴퓨터에는 영향이 없습니다.",
     "afar.paired.used": "마지막 연결: {time}",
     "afar.paired.moved":
       "이전 주소에서 이 KT를 찾고 있습니다. 그곳에서 다음을 실행하세요. 새 코드는 필요 없습니다:",
@@ -377,9 +382,10 @@ export default {
     "afar.ask.means":
       "Deine Kreaturen können dann dort laufen, mit ihren Gesprächen und den Modell-Anmeldungen, die sie brauchen. Lehne ab, wenn du gerade keinen Computer hinzufügst.",
     "afar.ask.later": "Du kannst später in den Einstellungen unter „Maschinen“ antworten.",
-    "afar.paired.title": "Gekoppelte Computer",
+    "afar.list.title": "Deine Maschinen",
+    "afar.paired.never": "Noch nie verbunden",
     "afar.paired.hint":
-      "Entfernst du einen, etwa ein verlorenes Notebook, endet seine Verbindung sofort, und er kann nicht zurück. Die anderen merken nichts.",
+      "„Entfernen“ trennt einen gekoppelten Computer, etwa einen verlorenen Laptop, sofort, und er kommt nicht wieder herein. Die anderen merken nichts.",
     "afar.paired.used": "Zuletzt verbunden: {time}",
     "afar.paired.moved":
       "Er sucht dieses KT unter einer früheren Adresse. Führe das dort aus, ein neuer Code ist nicht nötig:",

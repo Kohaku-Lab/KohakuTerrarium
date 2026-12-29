@@ -50,6 +50,12 @@ class NamedMachines:
         meant = str((note or {}).get("machine") or "")
         return note is not None and (not meant or not machine or meant == machine)
 
+    def had_by(self, name: str) -> str | None:
+        """The machine that the note for ``name`` was made for, empty when that is not
+        known; None without a note."""
+        note = self._notes.get(name)
+        return None if note is None else str(note.get("machine") or "")
+
     def means(self, name: str, machine: str) -> bool:
         """Whether there is a note for this machine under any name, or for ``name``
         where the machine of either is not known."""

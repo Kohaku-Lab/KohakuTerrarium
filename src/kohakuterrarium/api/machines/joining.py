@@ -11,7 +11,6 @@ from typing import Any, Literal
 from kohakuterrarium.api.deps import awake_services
 from kohakuterrarium.api.machines.choice import HERE, HOME, Choice, ChoiceFile
 from kohakuterrarium.api.machines.former_address import FormerAddress
-from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory.host_token import load_or_make_host_token
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.utils.deferred import deferred
@@ -19,10 +18,7 @@ from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.network import host_api
 from kohakuterrarium.utils.network.lan_address import is_own_address, lan_address
 
-make_hosts = deferred("kohakuterrarium.api.machines.hosts:Hosts")
-WebSocketTransport = deferred(
-    "kohakuterrarium.laboratory._internal.transport.ws:WebSocketTransport"
-)
+make_door = deferred("kohakuterrarium.api.machines.home_door:HomeDoor")
 
 logger = get_logger(__name__)
 
@@ -262,8 +258,7 @@ class Joining:
             self._app.lab_token_made = True
 
     async def _listen(self, host: str, port: int) -> None:
-        find_host = make_hosts(self._app).by_token
-        door = Door(WebSocketTransport(), find_host)
+        door = make_door(self._app)
         await door.open(_in_url(host), port)
         self._app.lab_door = door
         if not self.given:

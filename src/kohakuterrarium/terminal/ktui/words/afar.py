@@ -113,13 +113,6 @@ WORDS = {
         "다른 네트워크에서 참여할 주소: {address}",
         "Offen für andere Netze unter {address}",
     ),
-    "Paired: {machines}": (
-        "已配對：{machines}",
-        "已配对：{machines}",
-        "ペアリング済み：{machines}",
-        "페어링됨: {machines}",
-        "Gekoppelt: {machines}",
-    ),
     "add one from another network": (
         "從別的網路加一台",
         "从别的网络加一台",

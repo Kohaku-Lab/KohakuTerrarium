@@ -162,7 +162,10 @@ class Clients:
                 )
             document = read_document(client_id, content)
         except (NoDocumentError, httpx.HTTPError, OSError, asyncio.TimeoutError) as exc:
-            logger.warning("No identity of an agent", at=client_id, error=str(exc))
+            where = urlsplit(client_id).hostname
+            logger.warning(
+                "No identity of an agent", at=where, error=type(exc).__name__
+            )
             return Client.model_validate(known) if known else None
         self._documents[client_id] = (self._clock(), document)
         while len(self._documents) > _REMEMBERED:

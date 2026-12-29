@@ -10,6 +10,7 @@ from kohakuterrarium.terminal.ktui.around.afar import (
     add_from_afar,
     lines_of,
     offer_new_code,
+    paired_names,
     side_of,
     ways_of,
 )
@@ -102,10 +103,13 @@ async def show_machines(shell: "KtuiShell") -> None:
                 keys["f"] = "add one from another network"
             if shell.kt.session is None:
                 keys["s"] = "go on in the KT server"
-            if ways := [*(_ways(status) if joining else ()), *ways_of(afar)]:
+            if ways := [
+                *(_ways(status, paired_names(afar)) if joining else ()),
+                *ways_of(afar),
+            ]:
                 keys["m"] = "change one"
             keys["b"] = "more on the page"
-            text = _standing(status, joining, kt.session is None)
+            text = _standing(status, joining, kt.session is None, paired_names(afar))
             text = "\n".join((text, *lines_of(afar)))
             match await read(shell, say("Machines"), text, keys):
                 case "a":
@@ -138,7 +142,9 @@ async def _joining(shell: "KtuiShell") -> dict[str, Any]:
         return {}
 
 
-def _standing(status: dict[str, Any], joining: dict[str, Any], alone: bool) -> str:
+def _standing(
+    status: dict[str, Any], joining: dict[str, Any], alone: bool, paired: list[str]
+) -> str:
     """``alone``: this session runs in ktui itself."""
     lines = [say(ABOUT), ""]
     for one in status["clients"]:
@@ -159,6 +165,10 @@ def _standing(status: dict[str, Any], joining: dict[str, Any], alone: bool) -> s
         if n := len(one["sessions"]):
             said.append(many(n, "1 session waits", "{n} sessions wait"))
         lines.append(f"- **{literal(one['node_id'])}**: {' · '.join(said)}")
+    told = {one["node_id"] for one in (*status["clients"], *away, *status["newer"])}
+    lines += [
+        f"- **{literal(name)}**: {say('away')}" for name in paired if name not in told
+    ]
     newer = (
         "Has a newer KohakuTerrarium. Update the one here, then start it there again."
     )
@@ -178,8 +188,11 @@ def _standing(status: dict[str, Any], joining: dict[str, Any], alone: bool) -> s
     return "\n".join(lines)
 
 
-def _ways(status: dict[str, Any]) -> list[tuple[str, str, str, tuple[str, str, str]]]:
-    """What can be done now: the method, the path, the machine and the words."""
+def _ways(
+    status: dict[str, Any], paired: list[str]
+) -> list[tuple[str, str, str, tuple[str, str, str]]]:
+    """What can be done now: the method, the path, the machine and the words. One that is
+    ``paired`` is not taken off the list but removed for good."""
     found = []
     for one in status["clients"]:
         words, name = PART if one["stays_off"] else PART_OLDER, one["node_id"]
@@ -199,7 +212,7 @@ def _ways(status: dict[str, Any]) -> list[tuple[str, str, str, tuple[str, str, s
             TAKE_OFF_PARTED if name in parted else TAKE_OFF,
         )
         for name in gone
-        if name not in status["unlisted"]
+        if name not in status["unlisted"] and name not in paired
     ]
     return found
 

@@ -17,6 +17,7 @@ from kohakuterrarium.machines.joined.errors import JoinError
 from kohakuterrarium.machines.joined.joining import move
 from kohakuterrarium.machines.joined.places import (
     Place,
+    goes_on_as,
     keep,
     known_as,
     pairings,
@@ -90,7 +91,8 @@ def _go_on(place: Place) -> int:
 async def _pair(args: argparse.Namespace) -> Place:
     """Bring the code there and wait for the answer."""
     name = args.name.strip() or platform.node().strip() or "machine"
-    asked = await ask(args.address, args.code, name, pairings(), known_as())
+    ids = pairings(), known_as(), goes_on_as()
+    asked = await ask(args.address, args.code, name, *ids)
     allows = (
         "Creatures of {host} will run on this computer, with its files and programs, "
         "and its user can open a terminal here."

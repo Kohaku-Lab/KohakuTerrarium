@@ -96,12 +96,12 @@ class AccountChanges:
                     scopes.get_or_create(
                         user_id, is_admin=user.role == "admin", limited=user.limited
                     )
+        open_sockets(self._app).end(user_id)
         remote = getattr(self._app.state, "remote_access", None)
         if user is None and remote is not None:
             if before is not None:
                 remote.devices.remove_owner(before.username)
             remote.machines.paired.store.remove_account(user_id)
-        open_sockets(self._app).end(user_id)
 
 
 class _Watch:

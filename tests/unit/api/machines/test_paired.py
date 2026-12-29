@@ -10,12 +10,14 @@ import pytest
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import shared_node, stop_shared
+from kohakuterrarium.api.machines.home_door import HomeDoor
 from kohakuterrarium.api.machines.paired import paired as paired_module
 from kohakuterrarium.api.machines.paired.paired import PairedMachines
 from kohakuterrarium.api.machines.paired.store import MachineStore
 from kohakuterrarium.laboratory._internal.client import (
     ClientConnector,
     LinkChange,
+    NameConflictError,
 )
 from kohakuterrarium.laboratory._internal.handshake import read_hello, refuse
 from kohakuterrarium.laboratory._internal.proof import is_at
@@ -30,6 +32,7 @@ from kohakuterrarium.laboratory.config import ClientConfig
 from kohakuterrarium.laboratory.pairing.address import line_of
 from kohakuterrarium.laboratory.pairing.joined import Joined, JoinedFile
 from kohakuterrarium.laboratory.pairing.keys import new_key, public_of
+from tests.helpers.machines.lab_sockets import TOKEN, join
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
@@ -63,7 +66,6 @@ class _Host:
         self.paired = PairedMachines(create_app().state, folder / "host")
 
     async def answer(self, conn) -> None:
-        conn.trust = lambda: None
         hello = await read_hello(conn)
         await self.paired.let_in(conn, hello, HERE)
 
@@ -170,6 +172,66 @@ async def test_a_lost_machine_that_knows_the_pass_code_is_told(host, starts, tmp
     assert not await host.paired.knows_code(await host.paired.remove(again))
 
 
+async def test_a_pairing_has_the_name_it_was_given_and_no_other(host, starts):
+    """Else the holder of one key goes on as another machine that is off: it gets the
+    conversations of that one, and what the user writes there."""
+    await host.pair("desk")
+    evil = await host.pair("evil")
+    for name in ("desk", "other", "evil"):
+        starts(evil, name)
+        await wait_until(lambda: host.connected() == ["evil"], what="evil")
+        assert shared_node().laboratory.alive_clients() == {"evil"}
+
+
+async def test_a_name_that_another_machine_had_is_not_given_again(host, tmp_path):
+    """Whoever has the name of a machine has its conversations. The same computer, which
+    shows its id, goes on under the name it had."""
+    laboratory = shared_node().laboratory
+    laboratory.names.add("lamp", "the-lamp")
+    laboratory.names.add("old", "")
+
+    async def name_of(name: str, *again: str) -> str:
+        paired = host.paired.pair(name, "key", None, HERE, (), (), again)
+        return (await paired).name
+
+    assert await name_of("lamp", "another", "") == "lamp-2"
+    assert await name_of("old", "") == "old-2"
+    assert await name_of("lamp", "the-lamp") == "lamp"
+    assert await name_of("new") == "new"
+    # Two that want the same name at the same time get two.
+    both = await asyncio.gather(name_of("twin"), name_of("twin"))
+    assert sorted(both) == ["twin", "twin-2"]
+
+
+async def test_the_pass_code_does_not_give_the_name_of_a_paired_machine(
+    host,
+):
+    """Not while that one is off either; any other name joins as it always did."""
+    app = create_app()
+    app.state.lab_token, app.state.lab_mode = TOKEN, "lab-host"
+    app.state.remote_access = SimpleNamespace(
+        machines=SimpleNamespace(paired=host.paired)
+    )
+    await host.pair("desk")
+    door = HomeDoor(app.state)
+    await door.open("127.0.0.1", 0)
+    try:
+        with pytest.raises(NameConflictError):
+            await join(door, "desk")
+        lamp = await join(door, "lamp")
+        assert shared_node().laboratory.alive_clients() == {"lamp"}
+        await lamp.stop()
+    finally:
+        await door.close()
+
+
+async def test_two_servers_at_the_first_use_have_one_key(tmp_path):
+    """Else the machines of one of them never find their host again."""
+    servers = [PairedMachines(create_app().state, tmp_path) for _ in range(6)]
+    keys = await asyncio.gather(*(one.host_key() for one in servers))
+    assert len(set(keys)) == 1
+
+
 async def test_since_when_a_host_is_not_reached_outlives_a_restart(tmp_path):
     file = JoinedFile(tmp_path)
     file.tell("connected")
@@ -212,7 +274,6 @@ async def test_a_stranger_at_an_old_address_is_told_nothing_and_ends_nothing(
     other = PairedMachines(create_app().state, tmp_path / "other")
 
     async def is_another_host(conn) -> None:
-        conn.trust = lambda: None
         await other.let_in(conn, await read_hello(conn), OLD)
 
     async def stands_between(conn) -> None:

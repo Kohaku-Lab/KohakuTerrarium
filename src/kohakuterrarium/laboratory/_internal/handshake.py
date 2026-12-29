@@ -9,6 +9,7 @@ from kohakuterrarium.laboratory._internal.envelope import (
 )
 from kohakuterrarium.laboratory._internal.protocol import (
     LAB_PROTOCOL_VERSION,
+    BadNameError,
     HelloPayload,
     ProtocolError,
     RejectPayload,
@@ -39,6 +40,9 @@ async def read_hello(conn: Connection) -> HelloPayload | None:
     except EnvelopeDecodeError as exc:
         _log.warning("malformed first envelope: %s", exc)
         await conn.close()
+        return None
+    except BadNameError as exc:
+        await _send_refusal(conn, "", "invalid_name", str(exc))
         return None
     except ProtocolError as exc:
         _log.warning("invalid Hello: %s", exc)
@@ -80,9 +84,11 @@ async def refuse(
     conn: Connection, hello: HelloPayload, *, reason: str, detail: str
 ) -> None:
     """Tell a client why it may not join, and close its connection."""
-    reject = build_reject(
-        RejectPayload(reason=reason, detail=detail), to_node=hello.client_name
-    )
+    await _send_refusal(conn, hello.client_name, reason, detail)
+
+
+async def _send_refusal(conn: Connection, node: str, reason: str, detail: str) -> None:
+    reject = build_reject(RejectPayload(reason=reason, detail=detail), to_node=node)
     try:
         await conn.send_frame(reject.encode())
     except ConnectionClosed:

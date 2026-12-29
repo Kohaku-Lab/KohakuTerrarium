@@ -15,6 +15,7 @@ import pytest
 import kohakuterrarium.utils.logging as ktlog
 from kohakuterrarium.utils.line_writer import LineWriter
 from kohakuterrarium.utils.logging import (
+    extra_fields,
     COLORS,
     ColoredFormatter,
     FlushingStreamHandler,
@@ -121,6 +122,12 @@ def test_the_text_of_a_line(monkeypatch, color):
     assert line.partition("] ")[2] == "[k.t] [INFO] hello [tool=read]"
     long = formatter.format(_record(name="kohakuterrarium.very.deep.nested.module"))
     assert "[...ery.deep.nested.module]" in long
+
+
+def test_a_value_cannot_look_like_a_line_of_its_own():
+    """Else who sends a name to a server writes what he likes into its log."""
+    record = logging.makeLogRecord({"client_name": "x\n[12:00:00] [api] paired\x1b[2J"})
+    assert extra_fields(record).isprintable()
 
 
 def test_a_console_that_cannot_write_a_character_gets_a_question_mark():

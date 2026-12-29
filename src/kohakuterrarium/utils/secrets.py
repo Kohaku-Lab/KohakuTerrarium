@@ -26,8 +26,11 @@ _POSSIBLE = re.compile(
     re.IGNORECASE,
 )
 
+# What an address can stand in; it is looked at up to its last ``@``, so that the time
+# grows with the length of a text and no faster.
+_WORD = re.compile(r"[^\s\"<>]+")
 _LOGIN = re.compile(
-    r"(?P<scheme>[A-Za-z][A-Za-z0-9+.-]*)://"
+    r"(?<=[A-Za-z0-9+.-])://"
     r"(?P<login>[^\s/?#\"<>\\]*"
     # A password may hold characters that belong in no address; digits are a port.
     r"|[^\s/?#\"<>\\@:\[]+:(?!\d+(?:[^\w]|\Z))[^\s\"<>]*)@"
@@ -36,16 +39,26 @@ _TOKEN_IN_QUERY = re.compile(r"([?&][\w-]*token=)[^\s&#\"'<>]+", re.IGNORECASE)
 
 
 def _without_login(match: re.Match[str]) -> str:
-    scheme = match["scheme"]
+    scheme = match.string[max(0, match.start() - 3) : match.start()]
     # The user name of ssh says whom to ask and opens nothing by itself.
-    if scheme.lower().endswith("ssh") and ":" not in match["login"]:
+    if scheme.lower() == "ssh" and ":" not in match["login"]:
         return match.group()
-    return f"{scheme}://"
+    return "://"
+
+
+def _hide_in_word(match: re.Match[str]) -> str:
+    word = match.group()
+    end = word.rfind("@") + 1
+    if not end or "://" not in word:
+        return word
+    return _LOGIN.sub(_without_login, word[:end]) + word[end:]
 
 
 def hide_logins(text: str) -> str:
     """``text`` whose addresses carry no user name, password or token any more."""
-    return _TOKEN_IN_QUERY.sub(r"\1****", _LOGIN.sub(_without_login, text))
+    if "://" in text and "@" in text:
+        text = _WORD.sub(_hide_in_word, text)
+    return _TOKEN_IN_QUERY.sub(r"\1****", text)
 
 
 def _mask(match: re.Match[str]) -> str:

@@ -24,9 +24,6 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-# How many visitors may be on their way to prove themselves at a time.
-MOST_VISITORS = 32
-_TRY_LATER = 1013
 _HEADERS = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
 
 
@@ -86,12 +83,8 @@ class MachinesDoor:
 
     async def _line(self, scope: Scope, receive: Receive, send: Send) -> None:
         await receive()
-        if self._machines.visitors >= MOST_VISITORS:
-            await send({"type": "websocket.close", "code": _TRY_LATER})
-            return
         address = self._gate.address
         line = LineConnection(scope, receive, send, private=address.secure)
-        await line.accept()
         await self._machines.serve(line, address.origin)
 
 

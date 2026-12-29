@@ -15,6 +15,7 @@ from kohakuterrarium.machines.joined.asking import (
 from kohakuterrarium.machines.joined.errors import JoinError
 from kohakuterrarium.machines.joined.places import (
     Place,
+    goes_on_as,
     keep,
     known_as,
     pairings,
@@ -51,9 +52,9 @@ class JoiningOthers:
     async def ask(self, address: str, code: str, name: str = "") -> None:
         """Bring a code to a host; :meth:`overview` has the number then."""
         await self.give_up()
-        before, ids = await asyncio.to_thread(lambda: (pairings(), known_as()))
+        ids = await asyncio.to_thread(lambda: (pairings(), known_as(), goes_on_as()))
         name = name.strip() or platform.node().strip() or "machine"
-        self._asked = await ask(address, code, name, before, ids)
+        self._asked = await ask(address, code, name, *ids)
         self._waiting = asyncio.create_task(self._wait(self._asked))
 
     async def _wait(self, asked: Asked) -> None:

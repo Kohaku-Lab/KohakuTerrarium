@@ -9,7 +9,7 @@ account. In ``optional`` and ``off`` mode the gate does nothing.
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from kohakuterrarium.api.auth.dependencies import (
     USER_SCOPE_KEY,
@@ -36,7 +36,32 @@ PUBLIC_PATHS: frozenset[str] = frozenset(
     }
 )
 
+# What anybody may send to these is a name and a password.
+_SIGN_IN = frozenset({"/api/auth/first-admin", "/api/auth/login", "/api/auth/register"})
+_LONGEST_SIGN_IN = 64 * 1024
+
 _GATED_PREFIXES: tuple[str, ...] = ("/api/", "/ws/")
+
+
+async def _short_body(receive: Receive) -> bytes | None:
+    """The body of a sign-in; None for a longer one, which is not read to its end."""
+    body, more = b"", True
+    while more:
+        message = await receive()
+        body += message.get("body", b"")
+        more = message["type"] == "http.request" and message.get("more_body", False)
+        if len(body) > _LONGEST_SIGN_IN:
+            return None
+    return body
+
+
+def _read_again(body: bytes, receive: Receive) -> Receive:
+    messages: list[Message] = [{"type": "http.request", "body": body}]
+
+    async def again() -> Message:
+        return messages.pop() if messages else await receive()
+
+    return again
 
 
 class UserLoginMiddleware:
@@ -46,6 +71,13 @@ class UserLoginMiddleware:
         self._app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope.get("path") in _SIGN_IN:
+            body = await _short_body(receive)
+            if body is None:
+                error = {"error": "too_long", "message": "too long for a sign-in"}
+                await JSONResponse({"detail": error}, 413)(scope, receive, send)
+                return
+            receive = _read_again(body, receive)
         if scope["type"] not in ("http", "websocket") or not self._gated(scope):
             await self._app(scope, receive, send)
             return

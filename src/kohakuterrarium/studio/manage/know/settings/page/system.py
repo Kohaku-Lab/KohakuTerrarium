@@ -118,7 +118,8 @@ def _from_afar(here: Here) -> str:
 
 def _has_machines(here: Here) -> bool:
     lab = here.server.get("machines", {})
-    return bool(lab.get("takes") or lab.get("away"))
+    side = here.server.get("remote", {}).get("machines") or {}
+    return bool(lab.get("takes") or lab.get("away") or side.get("names"))
 
 
 async def machines(here: Here) -> list[str]:
@@ -359,7 +360,7 @@ ENTRIES = (
             "pair a computer",
             "lost laptop",
         ),
-        cards=("machines-pair", "machines-paired"),
+        cards=("machines-pair",),
         matters_in=("use-from-outside",),
         by_user=ACCESS,
     ),

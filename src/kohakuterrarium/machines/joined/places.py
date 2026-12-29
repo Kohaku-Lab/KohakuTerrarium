@@ -106,6 +106,15 @@ def known_as() -> list[str]:
     return [known for home in _homes() if (known := machine_id(home))]
 
 
+def goes_on_as() -> list[str]:
+    """The ids among these that a new pairing may go on as: not those of workers with a
+    pass code, which stay what they are."""
+    homes = [
+        one for one in _homes() if not LoginStart(one).settings().get("host_token")
+    ]
+    return [known for home in homes if (known := machine_id(home))]
+
+
 def place_of(pairing: str) -> Place | None:
     """The worker with this pairing."""
     found = (one for one in places() if one.file.read().id == pairing)
@@ -156,4 +165,4 @@ def _beside(own: Path) -> Path:
     return own.with_name(f"{own.name}-workers")
 
 
-__all__ = ["Place", "keep", "known_as", "pairings", "place_of", "places"]
+__all__ = ["Place", "goes_on_as", "keep", "known_as", "pairings", "place_of", "places"]

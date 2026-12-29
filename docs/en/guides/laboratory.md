@@ -32,7 +32,7 @@ all of them together are the **laboratory**.
 | Join a machine | Settings → **Machines** → **Copy command** | `/machines` → **add a machine** gives the line for it | `kt lab-client` on the second machine |
 | [Let one of another network join](#let-a-computer-of-another-network-join) | Settings → **Machines** → **From another network** → **Open** | `/machines` → **add one from another network** | `kt serve tunnel --machines` |
 | Join from another network | Settings → **Machines** → **Join another KohakuTerrarium**, on that computer | | `kt join <address> <code>` there |
-| Remove such a computer for good | Settings → **Machines** → **Paired computers** → **Remove** | `/machines` → **change one** | `kt serve tunnel remove <id>` |
+| Remove such a computer for good | Settings → **Machines** → **Remove** in its row | `/machines` → **change one** | `kt serve tunnel remove <id>` |
 | Start a creature on it | **New session** → **Run on** | | |
 | Add one there to a session | **Add to session** → **Creature** | Graph page → `a` | |
 | Give it its own keys | Settings → **Providers** → **Manage on** | | `kt login` on that machine, with its `KT_CONFIG_DIR` |
@@ -120,7 +120,9 @@ You pair it as you pair a phone: a code that works once, a number to compare, on
 
 3. Run the command, `kt join <address> <code>`, or enter both in its Settings → **Machines** → **Join another
    KohakuTerrarium**. It shows a number.
-4. The same number is asked about here. Press **Same number, allow**.
+4. The same number is asked about here. Press **Same number, allow**. The number says that it is your computer
+   that asks, and not another one that has the code. It does not tell whether the company of the tunnel, which can
+   read the line, changed something in the moment of pairing.
 
 It works for this KT from then on. As with `kt client`, it does so in the terminal the command runs in, and
 `kt client` alone starts it again. With **Join again whenever you log in to that computer** ticked, the
@@ -143,10 +145,10 @@ itself when KT starts. The temporary address is a new one each time it opens, an
 restart of KT. The computers then need the new address, without pairing anew: run
 `kt join <new address>` there, or press **New address…** in the row on its page Settings → **Machines**.
 The row on that page and `kt join` say since when this KT is not reached, and where the new address stands.
-**Paired computers** here shows the command beside each one that looks at an old address. The other computer first makes sure that
-the same KT answers and shows its key to no other one. Its creatures go on meanwhile.
+**Your machines** here shows the command under each one that looks at an old address. The other computer first makes
+sure that the same KT answers and shows its key to no other one. Its creatures go on meanwhile.
 
-**Take one away.** **Remove** in **Paired computers**, for a lost laptop for example, ends the connection at once,
+**Take one away.** **Remove** in its row under **Your machines**, for a lost laptop for example, ends the connection at once,
 and that computer cannot come back, whether it was on or off at that moment. The others notice nothing. The
 conversations of its creatures stay on its disk, and a worker that runs has the logins it was lent in its memory: for a
 lost computer, change the keys of the providers too. If it also joined
@@ -158,6 +160,9 @@ moment and has a button for a new pass code.
 - One computer can work for several KTs: join each of them. Each has a folder of its own there.
 - With user accounts, administrators pair computers. A computer belongs to the account of who allows it, or to
   the one chosen under **Whose machine**, and is removed with that account.
+- A paired computer has one name, which it gets here. A name that another machine of this KT ever had is not given
+  again, because the conversations of that one belong to it: the new one becomes `laptop-2`. The same computer
+  keeps its name when it is paired again.
 - Machines that joined with the pass code stay as they are. You need no pairing in your own network.
 - [Disconnect](#disconnect-a-machine) and **Block** work as with every machine.
 - Both computers need KohakuTerrarium with this function; a host that is older refuses the connection.

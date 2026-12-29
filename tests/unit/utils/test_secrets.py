@@ -1,7 +1,10 @@
 """Unit tests for :mod:`kohakuterrarium.utils.secrets`."""
 
+import logging
+
 import pytest
 
+from kohakuterrarium.utils.logging import extra_fields
 from kohakuterrarium.utils.secrets import (
     MASKED,
     MAYBE,
@@ -90,7 +93,23 @@ def test_ordinary_text_is_left_alone(text):
         ("https://host:8080/@scope/x?mail=a@b", "https://host:8080/@scope/x?mail=a@b"),
         ("http://[::1]:80/@x", "http://[::1]:80/@x"),
         ('["https://host","a@b.c"]', '["https://host","a@b.c"]'),
+        ("git+ssh://git@host/x x://a", "git+ssh://git@host/x x://a"),
     ],
 )
 def test_an_address_is_shown_without_its_login(text, shown):
     assert hide_logins(text) == shown
+
+
+@pytest.mark.timeout(20)
+@pytest.mark.parametrize(
+    "piece",
+    ["a", "a://", "a://b:c", "a://b:1/", "://@", "a@b ", "?a", '"token" ', "token ="],
+)
+@pytest.mark.parametrize("end", ["", "@"])
+def test_a_long_text_takes_no_longer_than_its_length(piece, end):
+    """Every line of the log goes through here, also one with words of a stranger: with
+    the square of the length one of them stops the server for minutes."""
+    text = piece * (1_000_000 // len(piece)) + end
+    for look in (hide_logins, mask_secrets, find_secret):
+        look(text)
+    assert extra_fields(logging.makeLogRecord({"client_name": text}))

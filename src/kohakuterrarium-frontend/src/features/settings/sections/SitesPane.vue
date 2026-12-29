@@ -1,5 +1,5 @@
 <template>
-  <div class="settings-pane flex flex-col gap-6 max-w-4xl">
+  <div ref="pane" class="settings-pane flex flex-col gap-6 max-w-4xl">
     <template v-if="auth.mayChangeHost && joining.status">
       <JoinSwitch />
       <AddMachine v-if="joining.address" />
@@ -7,11 +7,13 @@
     <AfarPart v-if="remote.status?.machines" />
     <div v-if="hasMachines" data-place="machines" class="flex flex-col gap-2">
       <div class="flex items-center gap-2">
-        <h3 class="flex-1 min-w-0 m-0 kt-text-micro text-warm-500">{{ t("cluster.popover.title") }}</h3>
+        <h3 class="flex-1 min-w-0 m-0 kt-text-micro text-warm-500">{{ t("afar.list.title") }}</h3>
         <KButton size="sm" icon="i-carbon-renew" :disabled="refreshing" @click="refresh">{{ t("cluster.settings.refresh") }}</KButton>
       </div>
 
-      <MachineCards v-if="isCompact" :sites="cluster.sites" :absent="absent" :blocked="blocked" :logins="logins" @command="onRowCommand" @unblock="onUnblock" @changed="(nodeId, state) => (logins[nodeId] = state)" />
+      <p v-if="hasPaired" class="m-0 kt-text-caption text-warm-500">{{ t("afar.paired.hint") }}</p>
+
+      <MachineCards v-if="isCompact || isNarrow" :sites="cluster.sites" :absent="absent" :paired="own" :logins="logins" @command="onRowCommand" @unblock="onUnblock" @changed="(nodeId, state) => (logins[nodeId] = state)" @remove="removePaired" />
 
       <div v-else class="overflow-x-auto [container-type:inline-size]">
         <table class="w-full kt-text-body border-collapse min-w-[600px]">
@@ -41,33 +43,40 @@
                 </td>
                 <td class="py-2 px-3"><LoginSwitch v-if="!site.isHost" :node-id="site.nodeId" :state="logins[site.nodeId]" @changed="(state) => (logins[site.nodeId] = state)" /></td>
                 <td class="py-2 px-3 text-right">
-                  <MachineMenu v-if="!site.isHost" :node-id="site.nodeId" :older="cluster.older.includes(site.nodeId)" @command="(command) => onRowCommand(command, site)" />
+                  <span class="inline-flex items-center gap-2">
+                    <RemovePaired v-if="own[site.nodeId]" :machine="own[site.nodeId]" @remove="removePaired" />
+                    <MachineMenu v-if="!site.isHost" :node-id="site.nodeId" :older="cluster.older.includes(site.nodeId)" @command="(command) => onRowCommand(command, site)" />
+                  </span>
                 </td>
               </tr>
               <LoginNoteRow :state="logins[site.nodeId]" :data-test="`login-note-${site.nodeId}`" />
               <NoteRow v-if="clock(site.nodeId)" :data-test="`clock-note-${site.nodeId}`">{{ clock(site.nodeId) }}</NoteRow>
             </template>
-            <template v-for="machine in absent" :key="`away:${machine.nodeId}`">
-              <tr :class="line(machine.nodeId)" :data-test="`site-away-${machine.nodeId}`">
+            <template v-for="machine in absent" :key="machine.key">
+              <tr :class="hasNote(machine) ? '' : ROW_LINE" :data-test="`site-away-${machine.nodeId}`">
                 <td class="py-2 px-3 text-warm-600 dark:text-warm-300">
-                  <span class="flex items-center gap-2"><span class="i-carbon-cloud-offline shrink-0 kt-text-body text-warm-500" />{{ machineName(machine.nodeId, t) }}</span>
+                  <span class="flex items-center gap-2"
+                    ><span class="i-carbon-cloud-offline shrink-0 kt-text-body text-warm-500" />{{ machineName(machine.nodeId, t) }}<span v-if="machine.paired?.owner && machine.isForeign" class="kt-text-caption text-warm-500">{{ t("ownPhone.of", { name: machine.paired.owner }) }}</span></span
+                  >
                 </td>
-                <td class="py-2 px-3 text-warm-500" data-test="site-absent-status">{{ blocked.includes(machine.nodeId) ? t("cluster.settings.isBlocked") : awayShort(machine) }}</td>
+                <td class="py-2 px-3 text-warm-500" data-test="site-absent-status">{{ machine.said }}</td>
                 <td class="py-2 px-3 text-right text-warm-500 whitespace-nowrap">{{ machine.sessions.length ? t("machine.sessions", { n: machine.sessions.length }) : "—" }}</td>
-                <td class="py-2 px-3"><LoginSwitch :node-id="machine.nodeId" :state="logins[machine.nodeId]" away /></td>
+                <td class="py-2 px-3"><LoginSwitch v-if="!machine.isForeign" :node-id="machine.nodeId" :state="logins[machine.nodeId]" away /></td>
                 <td class="py-2 px-3 text-right">
-                  <button v-if="blocked.includes(machine.nodeId)" class="kt-text-body px-2 py-0.5 rounded-lg border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite whitespace-nowrap" data-test="site-unblock" @click="onUnblock(machine.nodeId)">
+                  <button v-if="machine.isBlocked" class="kt-text-body px-2 py-0.5 rounded-lg border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite whitespace-nowrap" data-test="site-unblock" @click="onUnblock(machine.nodeId)">
                     {{ t("cluster.settings.unblock") }}
                   </button>
                   <span v-else class="inline-flex items-center gap-2">
                     <button v-if="machine.disconnectedAt" class="kt-text-body px-2 py-0.5 rounded-lg border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite whitespace-nowrap" data-test="site-connect-again" @click="onRowCommand('connect', machine)">
                       {{ t("cluster.settings.connectAgain") }}
                     </button>
-                    <MachineMenu :node-id="machine.nodeId" away :disconnected="Boolean(machine.disconnectedAt)" @command="(command) => onRowCommand(command, machine)" />
+                    <RemovePaired v-if="machine.paired" :machine="machine.paired" @remove="removePaired" />
+                    <MachineMenu v-else :node-id="machine.nodeId" away :disconnected="Boolean(machine.disconnectedAt)" @command="(command) => onRowCommand(command, machine)" />
                   </span>
                 </td>
               </tr>
-              <LoginNoteRow :state="logins[machine.nodeId]" :data-test="`login-note-${machine.nodeId}`" />
+              <LoginNoteRow v-if="!machine.isForeign" :state="logins[machine.nodeId]" :data-test="`login-note-${machine.nodeId}`" />
+              <NoteRow v-if="machine.paired?.command"><NewAddress :command="machine.paired.command" /></NoteRow>
               <NoteRow v-if="machine.addressNote" :data-test="`address-note-${machine.nodeId}`">{{ machine.addressNote }}</NoteRow>
             </template>
           </tbody>
@@ -77,6 +86,7 @@
       <div v-if="cluster.error" class="text-coral kt-text-caption">{{ cluster.error }}</div>
     </div>
     <p v-else-if="joining.address || !auth.mayChangeHost" class="kt-text-caption text-warm-500" data-test="no-machines">{{ t("joining.none") }}</p>
+    <KnowsCode v-if="knows" :machine="knows" @done="knows = null" />
     <p v-if="!auth.mayChangeHost" class="kt-text-caption text-warm-500" data-test="machines-ask">{{ withContact(t("joining.none.ask")) }}</p>
     <JoinOther v-if="auth.mayChangeHost" />
   </div>
@@ -87,6 +97,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
 import KButton from "@/design/ActionButton.vue"
+import { useIsNarrow } from "@/design/dom/useIsNarrow"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useMachineTexts } from "@/state/machines/useMachineTexts"
 import { addressNote } from "@/features/cluster/addressNote"
@@ -94,6 +105,10 @@ import { clockNote } from "@/features/cluster/clockNote"
 import { machineName } from "@/state/machines/machineName"
 import { machineStatus } from "@/state/machines/machineStatus"
 import AfarPart from "@/features/settings/lab/afar/AfarPart.vue"
+import KnowsCode from "@/features/settings/lab/afar/KnowsCode.vue"
+import NewAddress from "@/features/settings/lab/afar/NewAddress.vue"
+import { usePairedMachines } from "@/features/settings/lab/afar/paired"
+import RemovePaired from "@/features/settings/lab/afar/RemovePaired.vue"
 import JoinOther from "@/features/settings/lab/joined/JoinOther.vue"
 import AddMachine from "@/features/settings/lab/joining/AddMachine.vue"
 import { useJoiningStore } from "@/features/settings/lab/joining/joining"
@@ -120,27 +135,57 @@ const remote = useRemoteAccessStore()
 const auth = useAuthStore()
 const { t, locale } = useI18n()
 const { isCompact } = useDensity()
+const pane = ref(null)
+// The table needs so much for what can be done with a machine.
+const isNarrow = useIsNarrow(pane, 640)
 const { awayShort } = useMachineTexts()
+const { own, others } = usePairedMachines()
 const refreshing = ref(false)
+/** The paired machine just removed that can still come in with the pass code. */
+const knows = ref(null)
 const blocked = ref([])
 /** Per machine whether it joins again when its user logs in, as it said last. */
 const logins = ref({})
 
-/** The machines that are not connected: those that left, and disconnected, blocked or newer ones without a session. */
+/** What the row of a machine says that is not connected. */
+function saidOf(machine) {
+  if (machine.isBlocked) return t("cluster.settings.isBlocked")
+  const isKnown = machine.since || machine.disconnectedAt || machine.newer
+  return machine.paired && !isKnown ? machine.paired.said : awayShort(machine)
+}
+
+/** The machines that are not connected: those that left, disconnected, blocked, newer and paired ones without a session, and the paired ones of other accounts. */
 const absent = computed(() => {
   const away = cluster.away.map((machine) => machine.nodeId)
   const known = [...Object.keys(cluster.disconnected), ...cluster.newer].filter((nodeId) => !cluster.unlisted.includes(nodeId))
-  const others = new Set([...blocked.value, ...known].filter((nodeId) => !away.includes(nodeId)))
-  const listed = cluster.away.filter(({ nodeId }) => cluster.listed.some((one) => one.nodeId === nodeId) || blocked.value.includes(nodeId))
-  const machines = [...listed, ...[...others].map((nodeId) => ({ nodeId, since: null, sessions: [], disconnectedAt: cluster.disconnected[nodeId] || null }))]
-  return machines.map((machine) => ({ ...machine, newer: cluster.newer.includes(machine.nodeId), addressNote: blocked.value.includes(machine.nodeId) ? "" : addressNote(machine.since, joining.status, t) }))
+  const here = cluster.sites.map((site) => site.nodeId)
+  const paired = Object.keys(own.value).filter((nodeId) => !here.includes(nodeId))
+  const rest = new Set([...blocked.value, ...known, ...paired].filter((nodeId) => !away.includes(nodeId)))
+  const listed = cluster.away.filter(({ nodeId }) => cluster.listed.some((one) => one.nodeId === nodeId) || blocked.value.includes(nodeId) || paired.includes(nodeId))
+  const machines = [...listed, ...[...rest].map((nodeId) => ({ nodeId, since: null, sessions: [], disconnectedAt: cluster.disconnected[nodeId] || null }))]
+  const mine = machines.map((machine) => {
+    const isBlocked = blocked.value.includes(machine.nodeId)
+    const paired = own.value[machine.nodeId]
+    const one = { ...machine, key: `away:${machine.nodeId}`, newer: cluster.newer.includes(machine.nodeId), isBlocked, paired, addressNote: isBlocked || paired ? "" : addressNote(machine.since, joining.status, t) }
+    return { ...one, said: saidOf(one) }
+  })
+  const foreign = others.value.map((paired) => ({ key: paired.id, nodeId: paired.name, sessions: [], paired, said: paired.said, isForeign: true }))
+  return [...mine, ...foreign]
 })
+const hasPaired = computed(() => Object.keys(own.value).length + others.value.length > 0)
+// A machine that comes in through a tunnel is told by the switch first.
+watch(
+  () => Object.values(own.value).filter((machine) => machine.connected !== cluster.sites.some((site) => site.nodeId === machine.name)).length,
+  (n) => n && void cluster.hydrate(),
+)
 
 const hasMachines = computed(() => cluster.workerSites.length > 0 || absent.value.length > 0)
 
 /** The line under a machine; one with a note has it under the note. */
 const clock = (nodeId) => clockNote(cluster.clocks[nodeId], t, locale.value)
-const line = (nodeId) => (cannotStartAtLogin(logins.value[nodeId]) || clock(nodeId) || absent.value.some((one) => one.nodeId === nodeId && one.addressNote) ? "" : "border-b border-warm-100 dark:border-warm-800")
+const ROW_LINE = "border-b border-warm-100 dark:border-warm-800"
+const line = (nodeId) => (cannotStartAtLogin(logins.value[nodeId]) || clock(nodeId) ? "" : ROW_LINE)
+const hasNote = (machine) => Boolean(machine.addressNote || machine.paired?.command || (!machine.isForeign && cannotStartAtLogin(logins.value[machine.nodeId])))
 
 async function readBlocked() {
   try {
@@ -171,6 +216,14 @@ async function readLogins() {
 }
 const machines = computed(() => cluster.sites.map((site) => site.nodeId).join("\n"))
 watch(machines, readLogins, { immediate: true })
+
+async function removePaired({ id, name }) {
+  const removed = await remote.removeMachine(id)
+  if (!removed) return
+  knows.value = removed.knows_code
+  if (!knows.value) ElMessage.success(t("afar.paired.removed", { name }))
+  await cluster.hydrate()
+}
 
 async function onUnblock(nodeId) {
   try {

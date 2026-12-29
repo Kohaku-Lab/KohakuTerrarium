@@ -86,14 +86,13 @@ class MachineStore:
         self._change(put)
         return made[0]
 
-    def came(self, machine_id: str, name: str, address: str, computer: str) -> None:
-        """Note that a machine connected just now: its name, where, and its id."""
+    def came(self, machine_id: str, address: str, computer: str) -> None:
+        """Note that a machine connected just now: where, and the id of its worker."""
 
         def note(machines: dict[str, Machine]) -> None:
             if (known := machines.get(machine_id)) is not None:
                 machines[machine_id] = replace(
                     known,
-                    name=name,
                     address=address,
                     computers=sorted({*known.computers, computer} - {""}),
                     used_at=self._clock(),

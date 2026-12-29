@@ -146,9 +146,9 @@ def _first_admin_answer(request: Request, cfg: AuthConfig) -> str:
 
 class RegisterRequest(BaseModel):
     username: str = Field(..., min_length=2, max_length=64)
-    password: str = Field(..., min_length=1)
+    password: str = Field(..., min_length=1, max_length=4096)
     invitation_token: str = Field(
-        default="", description="Required in invite_only mode"
+        default="", max_length=256, description="Required in invite_only mode"
     )
     client_kind: Literal["browser", "api"] = Field(
         default="browser",
@@ -164,8 +164,8 @@ class RegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    username: str
-    password: str
+    username: str = Field(..., max_length=256)
+    password: str = Field(..., max_length=4096)
     client_kind: Literal["browser", "api"] = Field(
         default="browser",
         description=(
@@ -177,7 +177,7 @@ class LoginRequest(BaseModel):
 
 class FirstAdminRequest(LoginRequest):
     username: str = Field(..., min_length=2, max_length=64)
-    password: str = Field(..., min_length=1)
+    password: str = Field(..., min_length=1, max_length=4096)
 
 
 class TokenCreateRequest(BaseModel):

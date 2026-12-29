@@ -1,6 +1,7 @@
 """What somebody on the internet reaches at an address that is open for machines."""
 
 import asyncio
+import random
 
 import httpx
 import pytest
@@ -9,6 +10,7 @@ from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.remote_access.machines.machines import MOST_VISITORS
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.laboratory._internal.envelope import Envelope
 from kohakuterrarium.laboratory._internal.protocol import (
@@ -99,12 +101,8 @@ async def test_a_code_is_not_found_by_trying(remote):
         assert (await someone.post(START, json=body, headers=page)).status_code == 403
         for wrong in ("", "AAAA-AAAA", code[:-1], code + "A", "x" * 9):
             assert await bring(code=wrong) == 401
-        assert await bring() == 401
-        assert remote.status()["machines"]["code_voided"]
 
-        # The next one works once, and brings nobody in before somebody allows it.
-        remote.machines.new_code()
-        body["code"] = remote.machines.desk.code
+        # The right one works once, and brings nobody in before somebody allows it.
         started = (await someone.post(START, json=body)).json()
         assert await bring() == 401
         ticket = {"ticket": started["ticket"]}
@@ -126,7 +124,40 @@ async def test_a_stranger_on_the_line_is_refused_and_sends_little(remote):
         await socket.send(build_hello(hello).encode())
         answer = Envelope.decode(await asyncio.wait_for(socket.recv(), 10))
         assert parse_reject(answer).reason == "auth_failed"
-    async with connect(line, proxy=None) as socket:
-        with pytest.raises(ConnectionClosed):
-            await socket.send(b"x" * 1_000_000)
-            await asyncio.wait_for(socket.recv(), 10)
+    # Neither as it comes, nor packed into few bytes.
+    long = build_hello(HelloPayload("1.1", "3.0", "a" * 10_000_000, "x")).encode()
+    middle = build_hello(HelloPayload("1.1", "3.0", "a" * 60_000, "x")).encode()
+    for sent in ([random.randbytes(1_000_000)], [long], [middle] * 50):
+        async with connect(line, proxy=None) as socket:
+            with pytest.raises(ConnectionClosed):
+                for one in sent:
+                    await socket.send(one)
+                answer = await asyncio.wait_for(socket.recv(), 10)
+                pytest.fail(f"it was read: {answer[:200]}")
+
+
+@pytest.mark.parametrize("first_words", ["", "made-up"])
+async def test_a_crowd_at_the_line_keeps_no_machine_out(remote, first_words):
+    """Neither one that says nothing, nor one that names a pairing there never was."""
+    line = line_of(await _open(remote))
+    crowd = []
+
+    async def come() -> None:
+        socket = await connect(line, proxy=None)
+        crowd.append(socket)
+        if first_words:
+            made_up = HelloPayload(
+                "1.1", "3.0", "x", "", pairing=first_words, nonce="n" * 32
+            )
+            await socket.send(build_hello(made_up).encode())
+
+    try:
+        for _ in range(MOST_VISITORS):
+            await come()
+        hello = HelloPayload("1.1", "3.0", "desk", "the pass code")
+        async with connect(line, proxy=None) as socket:
+            await socket.send(build_hello(hello).encode())
+            answer = Envelope.decode(await asyncio.wait_for(socket.recv(), 2))
+            assert parse_reject(answer).reason == "auth_failed"
+    finally:
+        await asyncio.gather(*(one.close() for one in crowd), return_exceptions=True)

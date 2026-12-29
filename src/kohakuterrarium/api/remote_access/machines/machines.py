@@ -33,7 +33,9 @@ make_door = deferred("kohakuterrarium.api.remote_access.machines.door:MachinesDo
 
 logger = get_logger(__name__)
 
-HELLO_SECONDS = 10.0
+HELLO_SECONDS = 3.0
+# How many visitors may be on their way to prove themselves at a time.
+MOST_VISITORS = 32
 _LONGEST_NAME = 64
 
 
@@ -44,6 +46,7 @@ class _Asking:
     key: str
     before: tuple[str, ...]
     computers: tuple[str, ...]
+    again: tuple[str, ...]
 
 
 def _words(given: Any) -> tuple[str, ...]:
@@ -76,8 +79,10 @@ class Machines(Audience):
         # Ticket and pairing of the last machine, for one that did not hear the answer.
         self._given: tuple[str, dict[str, Any]] | None = None
         self._lines: set[Any] = set()
-        # How many did not prove yet who they are.
-        self.visitors = 0
+        # Those on their way to prove who they are, the first one first, and what brings
+        # each there. One that names a pairing which is here is no stranger any more.
+        self._visitors: dict[Any, asyncio.Task[None]] = {}
+        self._strangers: list[Any] = []
 
     @cached_property
     def paired(self) -> "PairedMachines":
@@ -142,7 +147,7 @@ class Machines(Audience):
             str(body.get("code", "")), name if is_node_name(name) else "machine"
         )
         if request is not None:
-            ids = (_words(body.get(part)) for part in ("before", "computers"))
+            ids = (_words(body.get(part)) for part in ("before", "computers", "again"))
             self._asking = _Asking(key, *ids)
         return request
 
@@ -172,6 +177,7 @@ class Machines(Audience):
             address,
             asking.before,
             asking.computers,
+            asking.again,
         )
         logger.info("Machine paired", client_name=machine.name)
         said = {
@@ -186,31 +192,59 @@ class Machines(Audience):
 
     async def serve(self, line: Any, address: str) -> None:
         """Hold the line of one machine until it ends."""
+        if not self._make_room():
+            await line.turn_away()
+            return
         self._lines.add(line)
+        greeting = asyncio.create_task(self._greet(line, address))
+        self._visitors[line] = greeting
+        self._strangers.append(line)
         try:
-            await self._greet(line, address)
+            await asyncio.wait({greeting})
+            self._part(line)
+            if greeting.cancelled():
+                logger.debug("a visitor at the line of machines made room for another")
+                return
+            greeting.result()
             self._changed()
             await line.ended()
         except asyncio.TimeoutError:
             logger.debug("a visitor at the line of machines said nothing")
         finally:
+            greeting.cancel()
+            self._part(line)
             await line.close()
             self._lines.discard(line)
             self._changed()
 
+    def _make_room(self) -> bool:
+        """Whether one more may come; for that the stranger who is here longest goes."""
+        if len(self._visitors) < MOST_VISITORS:
+            return True
+        if not self._strangers:
+            return False
+        first = self._strangers.pop(0)
+        self._visitors.pop(first).cancel()
+        return True
+
+    def _part(self, line: Any) -> None:
+        """The visitor is in, or gone."""
+        self._visitors.pop(line, None)
+        if line in self._strangers:
+            self._strangers.remove(line)
+
     async def _greet(self, line: Any, address: str) -> None:
-        self.visitors += 1
-        try:
-            hello = await asyncio.wait_for(read_hello(line), HELLO_SECONDS)
-            if hello is None:
-                return
-            if hello.pairing:
-                await self.paired.let_in(line, hello, address)
-            else:
-                # A pass code is good in the user's own network only.
-                await refuse_token(line, hello)
-        finally:
-            self.visitors -= 1
+        await line.accept()
+        hello = await asyncio.wait_for(read_hello(line), HELLO_SECONDS)
+        if hello is None:
+            return
+        if not hello.pairing:
+            # A pass code is good in the user's own network only.
+            await refuse_token(line, hello)
+            return
+        if await self.paired.is_known(hello.pairing) and line in self._strangers:
+            self._strangers.remove(line)
+        await self.paired.let_in(line, hello, address)
 
     async def remove(self, machine_id: str) -> dict[str, Any] | None:
         """Take one machine away for good; None for one that was not here.
@@ -232,6 +266,7 @@ class Machines(Audience):
             "state": self.state,
             "way": self.way,
             "address": self.origin,
+            "address_shown": shown_address(self.origin) if self.origin else "",
             "reason": self.reason,
             "reason_detail": self.detail,
             "code": self._shown_code(),
