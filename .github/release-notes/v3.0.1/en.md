@@ -31,11 +31,15 @@ Only if one of these is yours:
 - A creature you are making in Studio keeps its wishes and its name; before, it could end up called "new-creature".
 - On Windows, a note, key or setting changed twice within a moment is read correctly.
 
-### Long conversations and tasks
+### Long conversations, tasks and `kt`
 
 - Compaction while idle starts early enough on long conversations, and tries once more after a passing failure (#863).
 - A task waits for a creature that joined while it was waiting for the others (#865).
 - `kt resume` no longer picks a Pearl that somebody gave you (#868).
+- `kt resume` asks its questions apart from its output, so `--json` prints JSON alone, and without a terminal it asks nothing (#866).
+- `kt resume --last` finds the last conversation sooner when many were saved lately (#870).
+- `--task-timeout` refuses a value that is no number, and takes `inf` as no limit (#869).
+- `kt login grok-subscription` says how to sign in with Grok, and a Cursor login is no longer taken for a Grok subscription (#867).
 
 ### Gems
 
@@ -53,4 +57,4 @@ Only if one of these is yours:
 
 ## Thank you
 
-@WilliamQin7 for reporting #865, #868 and #872, and @172908710 for #860 and #863.
+@WilliamQin7 for reporting #865 to #870 and #872, and for the change that repairs #867 (#871). @172908710 for reporting #860 and #863.
