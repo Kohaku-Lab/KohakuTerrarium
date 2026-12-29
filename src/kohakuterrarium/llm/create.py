@@ -177,6 +177,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
         )
 
     retry_policy = getattr(profile, "retry_policy", None)
+    base_url = _resolved_base_url(profile)
     if profile.backend_type == "litellm":
         # Keep the optional LiteLLM dependency out of minimal installations.
         from kohakuterrarium.llm.litellm_provider import LiteLLMProvider
@@ -184,6 +185,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
         provider = LiteLLMProvider(
             model=profile.model,
             api_key=api_key or None,
+            base_url=base_url,
             config=LLMConfig(
                 model=profile.model,
                 temperature=profile.temperature,
@@ -195,7 +197,6 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
         _apply_backend_native_identity(provider, profile)
         return provider
 
-    base_url = _resolved_base_url(profile)
     if profile.backend_type == "anthropic":
         from kohakuterrarium.llm.anthropic.provider import AnthropicProvider
 
