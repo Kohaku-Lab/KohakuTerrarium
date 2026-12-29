@@ -42,7 +42,7 @@ Your diary reaches nobody by itself. When you found what costs your user money, 
 work if they learn of it late, tell them now, once: with a card, or with kt_send.
 Then end your turn with one or two sentences to them, {language}: only what is new to
 them since your entry before, or in a few words that nothing is. Leave out what they know
-already, what still waits (its card stands above your diary) and every id."""
+already, what still waits on a card and every id."""
 _WEEK = """
 Your user reads the end of your turn as the look back at their week, {language}: in three
 or four sentences what became better for them, what they decided, and what is still open,

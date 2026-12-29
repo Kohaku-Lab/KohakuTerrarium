@@ -14,6 +14,7 @@ from kohakuterrarium.looks.made import MadeLooks, looks_folder
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.stickers import shelf, without_marks
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.modules.plugin.creature import ELSEWHERE, MemoryNote
 from kohakuterrarium.studio.gems.book.hand import BookHand
 from kohakuterrarium.studio.gems.book.store import UserBook
 from kohakuterrarium.studio.gems.host.screens import has_browser, has_computer
@@ -381,6 +382,14 @@ class Desk:
         zone = zone_of(self._gem.settings.timezone)
         lines = work_lines(self._folder.work, {}, partial(say_rule, zone=zone))
         return "\n".join(lines) or "Your list is empty."
+
+    def kept(self) -> list[MemoryNote]:
+        """The list and the book, for plugins that read what the Gem has noted."""
+        at = max((item.changed for item in self._folder.work), default=0.0)
+        return [
+            MemoryNote("its list", self.show(), ELSEWHERE, at, True),
+            self.book.kept(),
+        ]
 
     def _act(self, said: str) -> str:
         """The act that is meant by ``said``, its name with or without the meaning."""

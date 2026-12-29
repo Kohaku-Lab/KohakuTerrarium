@@ -701,6 +701,7 @@ async def test_joined_with_a_session_of_the_user_it_stays_itself(life, ruby):
     assert HEAD in left.get_system_prompt()
     await life.host.remove("ruby")
     # A creature of the user from now on, which knows nothing of the book about them.
+    assert left.notes_elsewhere == {}
     assert HEAD not in left.get_system_prompt()
     assert path in [row["path"] for row in live_sessions().rows()]
     assert len(life.engine.list_creatures()) == 2

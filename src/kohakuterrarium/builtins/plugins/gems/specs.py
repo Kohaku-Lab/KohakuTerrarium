@@ -196,8 +196,8 @@ GEM_SPECS: tuple[dict[str, Any], ...] = (
     {
         "name": BOOK_TOOL,
         "description": (
-            "The book about your user, a page for each subject. Use it to open a page, or "
-            "to write down, correct or take out what you know of them."
+            "The book about your user, a page for each subject. Use it to open a page, "
+            "write down what is new of them, or correct the line that said it before."
         ),
         "parameters": {
             "type": "object",
@@ -207,7 +207,10 @@ GEM_SPECS: tuple[dict[str, Any], ...] = (
                     "always in view. Without text: opens it."
                 ),
                 "text": _text("One thing in one line, in their words."),
-                "line": _text("Id of a line to change."),
+                "line": _text(
+                    "Id of the line that `text` takes the place of, as when they now eat "
+                    "fish and it said no meat."
+                ),
                 "out": {"type": "boolean", "description": "Takes that line out."},
                 "due": _text(
                     "Its day, '2027-01-03', or '01-03' for every year: a wake brings it "
