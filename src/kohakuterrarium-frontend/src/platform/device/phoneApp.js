@@ -6,7 +6,7 @@
  * `MainActivity`) tells where the page is; an address of its own, `ktapp://`, moves it.
  */
 
-const NOWHERE = { phone: "", computer: "", name: "", lost: false }
+const NOWHERE = { phone: "", computer: "", name: "", lost: false, unpaired: false }
 const PLACE_MARK = "#place="
 
 const bridge = () => (typeof window === "undefined" ? null : window.KohakuBridge)
@@ -16,7 +16,8 @@ export const inPhoneApp = () => typeof bridge()?.place === "function"
 
 /**
  * `phone`: the address of the KT on this phone, empty while it has not been shown yet.
- * `computer` and `name`: the computer used last. `lost`: it was wanted and did not answer.
+ * `computer` and `name`: the computer used last. `lost`: it was wanted and did not answer, or
+ * with `unpaired` gave no proof that it knows this phone.
  */
 export function appPlace() {
   if (!inPhoneApp()) return NOWHERE

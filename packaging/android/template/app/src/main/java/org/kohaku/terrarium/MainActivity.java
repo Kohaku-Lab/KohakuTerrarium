@@ -357,7 +357,7 @@ public class MainActivity extends Activity {
                 WebResourceResponse given = Given.answer(MainActivity.this, asked);
                 if (given != null || isProven(asked)) return given;
                 if (request.isForMainFrame()) {
-                    mainHandler.post(() -> loseComputer("its address does not prove itself"));
+                    mainHandler.post(() -> pageNotProven(Places.originOf(asked.toString())));
                 }
                 // The page takes this for a computer that does not answer.
                 return new WebResourceResponse("text/plain", "utf-8", 503, "Not Proven",
@@ -434,6 +434,13 @@ public class MainActivity extends Activity {
 
     private String words(String name, Object... values) {
         return Words.of(this, name, values);
+    }
+
+    /** The page did not load: go on at another address, or say why there is none. */
+    private void pageNotProven(String address) {
+        if (destroyed || !places.isAtComputer()) return;
+        if (Reach.of(this, places.computer()).mayShow(address)) loseComputer("no proof in time");
+        else reachComputer();
     }
 
     /** Whether the page may load ``asked``, which is of its own address; not on the main thread. */
@@ -593,14 +600,15 @@ public class MainActivity extends Activity {
         showStatus(words("computer_connecting", places.computerName()));
         final int mine = ++reaching;
         new Thread(() -> {
-            String found = Reach.find(getApplicationContext(), computer, "");
+            Reach.Found found = Reach.find(getApplicationContext(), computer, "");
             mainHandler.post(() -> {
                 if (destroyed || mine != reaching || !places.isAtComputer()
                     || !computer.equals(places.computer())) return;
                 Addresses now = Reach.of(this, computer);
-                String address = found.isEmpty() ? now.now() : found;
-                if (found.isEmpty() && !now.mayShow(address)) {
-                    loseComputer("no address of it proves itself");
+                boolean none = found.address.isEmpty();
+                String address = none ? now.now() : found.address;
+                if (none && !now.mayShow(address)) {
+                    loseComputer("no address of it proves itself", found.unpaired);
                     return;
                 }
                 // Without an answer the page itself says what is in the way.
@@ -639,10 +647,15 @@ public class MainActivity extends Activity {
 
     /** The computer gives no page: show the phone's own, which says so and offers both. */
     private void loseComputer(String why) {
+        loseComputer(why, false);
+    }
+
+    private void loseComputer(String why, boolean unpaired) {
         if (destroyed || webView == null || !places.isAtComputer()) return;
         Log.i(TAG, "the computer gives no page: " + why);
-        places.lose();
-        lostNote = words("computer_lost", places.computerName()) + "\n\n";
+        places.lose(unpaired);
+        String said = unpaired ? "computer_unpaired" : "computer_lost";
+        lostNote = words(said, places.computerName()) + "\n\n";
         leaveComputer();
         offerComputer();
     }

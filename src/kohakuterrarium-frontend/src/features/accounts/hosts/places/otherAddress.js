@@ -5,11 +5,12 @@
 
 import { watch } from "vue"
 
-import { goOver } from "@/features/accounts/hosts/places/useAppPlace"
+import { wayOn } from "@/features/accounts/hosts/places/useAppPlace"
 import { useWaiting } from "@/features/waiting/useWaiting"
 import { changeOver } from "@/platform/device/phoneApp"
 import { hand, handAndHear } from "@/platform/device/phoneHands"
 import { whatAnswers } from "@/platform/hosts/computer"
+import { reloadPage } from "@/platform/pageVersion/reloadPage"
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import { addressClosed } from "@/platform/ws/addressClosed"
 import { serverSilent } from "@/platform/ws/serverSilent"
@@ -59,16 +60,21 @@ export function useOtherAddress() {
   const isLost = () => serverSilent.value || addressClosed.value
   const looking = createVisibilityInterval(
     async () => {
-      const { address } = await handAndHear("reach", { but: window.location.origin }, "reached")
+      const but = window.location.origin
+      const { address, unpaired } = await handAndHear("reach", { but }, "reached")
       if (!isLost()) return
-      if (address && !hasUnsent()) showAt(address)
-      goOver.value = address ? () => showAt(address) : null
+      const found = address
+        ? { go: () => showAt(address), text: "appPlace.over" }
+        : // The app takes the reload for a new start and says what it knows.
+          unpaired && { go: () => reloadPage(), text: "appPlace.pairAgain" }
+      if (found && !hasUnsent()) found.go()
+      wayOn.value = found || null
     },
     LOOK_MS,
     { immediate: true },
   )
   watch(isLost, (lost) => {
-    goOver.value = null
+    wayOn.value = null
     if (lost) looking.start()
     else looking.stop()
   })

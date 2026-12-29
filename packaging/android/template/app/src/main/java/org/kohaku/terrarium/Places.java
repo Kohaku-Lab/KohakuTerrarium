@@ -33,6 +33,8 @@ final class Places {
     private boolean atComputer;
     // The page left the computer because it did not answer.
     private boolean lost = false;
+    // It answered, but gave no proof: this phone may not be paired with it any more.
+    private boolean unpaired = false;
 
     Places(Context context) {
         this.context = context.getApplicationContext();
@@ -123,9 +125,10 @@ final class Places {
     }
 
     /** The computer does not answer: show the phone, and try the computer again next time. */
-    synchronized void lose() {
+    synchronized void lose(boolean unpaired) {
         atComputer = false;
         lost = true;
+        this.unpaired = unpaired;
     }
 
     synchronized void setName(String called) {
@@ -144,7 +147,7 @@ final class Places {
         keep();
     }
 
-    /** What the page asks for: ``phone``, ``computer``, ``name`` and ``lost``. */
+    /** What the page asks for: ``phone``, ``computer``, ``name``, ``lost`` and ``unpaired``. */
     synchronized String toJson() {
         try {
             return new JSONObject()
@@ -152,6 +155,7 @@ final class Places {
                 .put("computer", computer)
                 .put("name", name)
                 .put("lost", lost)
+                .put("unpaired", lost && unpaired)
                 .toString();
         } catch (JSONException e) {
             return "{}";

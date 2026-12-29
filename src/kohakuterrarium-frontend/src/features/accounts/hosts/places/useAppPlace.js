@@ -13,11 +13,11 @@ import {
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 
-/** The computer this phone wanted to show and could not, as `{ url, name }`; null for none. */
+/** The computer this phone wanted to show and could not, as `{ url, name, unpaired }`; null for none. */
 export const lostComputer = ref(null)
 
-/** Leads on at another address of the computer, which answers while this one does not; null for none. */
-export const goOver = shallowRef(null)
+/** What leads on while this address does not, as `{ go, text }` with the key of its words; null for none. */
+export const wayOn = shallowRef(null)
 
 const CHOSEN = "kt.place.phone"
 
@@ -50,11 +50,11 @@ export const computersOf = (hosts) => hosts.hosts.filter((host) => host.ownPage)
  */
 function keepComputer() {
   const hosts = useHostsStore()
-  const { computer: url, name, lost } = appPlace()
+  const { computer: url, name, lost, unpaired } = appPlace()
   if (!url) return
   const saved = hosts.hosts.find((host) => host.url === url)
   if (!saved && name) hosts.addHost({ name, url, ownPage: true })
-  if (lost) lostComputer.value = { url, name: saved?.name || name || url }
+  if (lost) lostComputer.value = { url, name: saved?.name || name || url, unpaired }
 }
 
 /** For the page as a whole, once. */

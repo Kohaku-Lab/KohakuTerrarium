@@ -180,6 +180,7 @@ open. The phone was paired at home, once, and has a mobile network too.
 | Write something and do not send it, switch the network again | The text stays; the bar at the top has **Go on at another address**, and it leads there |
 | On the mobile network, answer a question on its notification while the app is closed | The creature has the answer |
 | At the computer, look at the paired devices | One row for this phone |
+| At the computer, remove this phone, then open the app at home | "This phone may not be paired with" the computer "any more", with **Scan the QR code** and **Try again** |
 | Close the temporary address, open it again, open the app at home, wait a minute, switch the Wi-Fi off | The same as the first line, at the new address |
 
 Wrong: a page that asks to pair, a second row for the phone, or the phone's own KT although one of the

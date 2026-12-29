@@ -187,19 +187,31 @@ final class Kt {
         if (!PHONE.equals(kt) && !isTheOne(context, kt, origin)) {
             throw new NotReached("the address does not prove itself", null);
         }
+        return askProven(context, kt, origin, method, path, body);
+    }
+
+    /** The same, for a caller that has seen the proof. */
+    static Answer askProven(
+        Context context, String kt, String origin, String method, String path, JSONObject body
+    ) throws IOException {
         return exchange(origin, method, path, body, known(context, kt).optJSONObject("headers"));
     }
 
     /** Whether ``origin`` is ``kt``; blocks where that has to be asked. */
     static boolean isTheOne(Context context, String kt, String origin) {
-        if (!Proof.isNeeded(origin)) return true;
+        return prove(context, kt, origin) == Proof.Result.PROVEN;
+    }
+
+    /** ``PROVEN`` for ``kt``, ``WRONG`` for an answer without its proof, or ``SILENT``; blocks. */
+    static Proof.Result prove(Context context, String kt, String origin) {
+        if (!Proof.isNeeded(origin)) return Proof.Result.PROVEN;
         String cookies = CookieManager.getInstance().getCookie(origin);
         Matcher login = LOGIN.matcher(cookies == null ? "" : cookies);
         Proof.Result answer = login.find()
             ? Proof.ask(origin, login.group(1), login.group(2)) : Proof.Result.WRONG;
         boolean[] trusted = {false};
         Reach.change(context, kt, (all) -> trusted[0] = all.trusts(origin, answer));
-        return trusted[0];
+        return trusted[0] ? Proof.Result.PROVEN : answer;
     }
 
     /** Bring ``ticket`` to ``origin`` and keep the login it gives for it; whether it did. */

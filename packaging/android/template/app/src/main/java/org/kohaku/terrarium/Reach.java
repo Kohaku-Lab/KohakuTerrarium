@@ -23,6 +23,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 final class Reach {
@@ -31,6 +32,17 @@ final class Reach {
     // An address at home answers at once, or the phone is somewhere else.
     private static final int HOME_MS = 2_500;
     private static final int LOOK_MS = 7_000;
+
+    /** The address found, empty for none; ``unpaired``: one answered, but gave no proof. */
+    static final class Found {
+        final String address;
+        final boolean unpaired;
+
+        Found(String address, boolean unpaired) {
+            this.address = address;
+            this.unpaired = unpaired;
+        }
+    }
 
     private Reach() {}
 
@@ -54,18 +66,20 @@ final class Reach {
     }
 
     /**
-     * The address of ``computer`` that answers and knows this app, the home network first;
-     * empty when none does.  ``but`` is not asked.  Blocks.
+     * The address of ``computer`` that answers and knows this app, the home network first.
+     * ``but`` is not found, only asked for its proof.  Blocks.
      */
-    static String find(Context context, String computer, String but) {
+    static Found find(Context context, String computer, String but) {
         List<String> all = of(context, computer).inOrder();
-        all.remove(but);
-        if (all.isEmpty()) return "";
+        if (!but.isEmpty() && !all.contains(but)) all.add(but);
+        if (all.isEmpty()) return new Found("", false);
+        AtomicBoolean unpaired = new AtomicBoolean();
         // All at once, so that one that hangs costs nothing but its own turn.
         ExecutorService asking = Executors.newFixedThreadPool(all.size());
         Map<String, Future<Boolean>> answers = new LinkedHashMap<>();
         for (String address : all) {
-            answers.put(address, asking.submit(() -> knowsUs(context, computer, address)));
+            answers.put(address, asking.submit(() ->
+                knowsUs(context, computer, address, unpaired) && !address.equals(but)));
         }
         asking.shutdown();
         long began = System.nanoTime();
@@ -73,20 +87,27 @@ final class Reach {
             long wait = one.getKey().startsWith("http://") ? HOME_MS : LOOK_MS;
             long left = wait - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - began);
             try {
-                if (one.getValue().get(Math.max(left, 0), TimeUnit.MILLISECONDS)) return one.getKey();
+                if (one.getValue().get(Math.max(left, 0), TimeUnit.MILLISECONDS)) {
+                    return new Found(one.getKey(), false);
+                }
             } catch (TimeoutException | ExecutionException e) {
                 Log.i(TAG, "an address does not answer");
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                return "";
+                break;
             }
         }
-        return "";
+        return new Found("", unpaired.get());
     }
 
-    private static boolean knowsUs(Context context, String computer, String address) {
+    private static boolean knowsUs(
+        Context context, String computer, String address, AtomicBoolean unpaired
+    ) {
+        Proof.Result met = Kt.prove(context, computer, address);
+        if (met == Proof.Result.WRONG) unpaired.set(true);
+        if (met != Proof.Result.PROVEN) return false;
         try {
-            Kt.Answer answer = Kt.ask(
+            Kt.Answer answer = Kt.askProven(
                 context, computer, address, "GET", "api/remote-access/self", null
             );
             if (Kt.isStranger(answer)) {

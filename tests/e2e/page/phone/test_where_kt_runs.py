@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from tests.e2e._kt import Kt
+from tests.e2e.page.outside.test_machines_page import _looks
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
@@ -40,7 +41,7 @@ window.KohakuBridge.hand = (what, json) => {
 """
 FIELD = ".kt-chat-composer textarea:visible"
 REACHED = """(address) => window.dispatchEvent(new CustomEvent("kt-hand", {
-  detail: { what: "reached", detail: { address } },
+  detail: { what: "reached", detail: { address, unpaired: !address } },
 }))"""
 
 
@@ -55,7 +56,7 @@ class App:
         self.told: list[tuple[str, str]] = []
         self.kept, self.page = None, None
 
-    def show(self, url: str, *, lost: bool = False):
+    def show(self, url: str, *, lost: bool = False, unpaired: bool = False):
         """Load ``url`` with what Java knows by now; cookies and storage stay."""
         if self.page:
             self.kept = self.page.context.storage_state()
@@ -69,7 +70,9 @@ class App:
         )
         context.expose_function("tellJava", lambda *said: self.told.append(said))
         place = {"phone": self.phone, "computer": self.computer, "name": self.name}
-        context.add_init_script(JAVA % json.dumps({**place, "lost": lost}))
+        context.add_init_script(
+            JAVA % json.dumps({**place, "lost": lost, "unpaired": unpaired})
+        )
         if self.known is not None:
             context.add_init_script(HANDS % json.dumps(self.known))
         self.page = context.new_page()
@@ -209,6 +212,17 @@ def test_the_app_leads_to_the_computer_and_back(tmp_path, browser):
         app.part("lost-stay").tap()
         assert app.goes()[0] == "phone"
 
+        # One that answers but does not prove that it knows the phone: pair again.
+        app.show(here.url, lost=True, unpaired=True)
+        card = app.part("lost-computer")
+        card.get_by_text("may not be paired").wait_for()
+        assert app.name in card.inner_text()
+        _looks(app.page, "app-unpaired")
+        assert app.goes()[0] == "computer"
+        app.part("lost-scan").tap()
+        app.part("to-computer-address").wait_for()
+        app.show(here.url)
+
         # Removed at the phone, the app forgets it too.
         app.places()
         app.part("host-edit").last.tap()
@@ -310,5 +324,14 @@ def test_the_app_goes_on_at_another_address_of_the_computer(tmp_path, browser):
         where, wanted = app.goes()
         assert (where, wanted) == ("over", {"address": home, "path": talk})
         app.show(home + talk)
-        app.page.locator(FIELD).wait_for()
+        app.page.locator(FIELD).fill("Not sent yet")
+
+        # No address proves itself any more: a new start of the page leads to the pairing.
+        there.post(f"{OUTSIDE}/close", {"way": "home"})
+        app.heard("reach")
+        app.page.evaluate(REACHED, "")
+        again = app.part("other-address")
+        again.get_by_text("Pair again").wait_for()
+        with app.page.expect_event("framenavigated"):
+            again.tap()
         app.page.context.close()

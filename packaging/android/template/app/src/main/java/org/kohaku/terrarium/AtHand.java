@@ -188,8 +188,11 @@ final class AtHand {
             case "reach": {
                 String computer = Kt.PHONE.equals(kt) ? given.optString("computer") : kt;
                 String but = given.optString("but");
-                aside(() -> tell("reached", with(
-                    "computer", computer, "address", Reach.find(activity, computer, but))));
+                aside(() -> {
+                    Reach.Found found = Reach.find(activity, computer, but);
+                    tell("reached", with("computer", computer, "address", found.address,
+                        "unpaired", found.unpaired));
+                });
                 break;
             }
             case "wanted":
