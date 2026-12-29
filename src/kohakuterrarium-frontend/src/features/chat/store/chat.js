@@ -3,7 +3,10 @@ import { getCurrentInstance, markRaw, reactive, shallowReactive, toRaw, watch } 
 import { folderMoved } from "@/features/chat/message/folderMoved"
 import { snapshotContent } from "@/features/chat/message/contentSnapshot"
 import { sameValue, updateRow } from "@/features/chat/store/history/sameRow"
-import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
+import {
+  extractReasoning,
+  mergeReasoningSegments,
+} from "@/features/chat/message/thoughts/chatReasoning"
 import {
   endLeftOpen,
   noneRuns,

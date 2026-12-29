@@ -4,7 +4,10 @@
  * and assistant turns with their tool calls and results joined. Pure.
  */
 
-import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
+import {
+  extractReasoning,
+  mergeReasoningSegments,
+} from "@/features/chat/message/thoughts/chatReasoning"
 import { runWriters } from "@/features/chat/subagent/runWriters"
 
 function messageText(message) {

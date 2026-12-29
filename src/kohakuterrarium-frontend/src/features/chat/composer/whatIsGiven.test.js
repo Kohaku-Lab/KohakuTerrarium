@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest"
 
-import { fitPicture } from "../message/pictureFit.js"
+import { fitPicture } from "@/features/chat/message/given/pictureFit.js"
 import { fits, playTime } from "./fitting.js"
 import { givenNotes, whatIsMissing } from "./whatIsGiven.js"
 
-vi.mock("../message/pictureFit.js", () => ({ fitPicture: vi.fn(async (file) => file) }))
+vi.mock("@/features/chat/message/given/pictureFit.js", () => ({
+  fitPicture: vi.fn(async (file) => file),
+}))
 // jsdom plays nothing: the length of a recording is in its name.
 vi.mock("./fitting.js", async (original) => ({
   ...(await original()),

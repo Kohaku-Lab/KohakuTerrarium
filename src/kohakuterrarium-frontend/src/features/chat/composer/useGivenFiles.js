@@ -2,7 +2,7 @@
 
 import { ref, watch } from "vue"
 
-import { fitPicture, isPictureOver } from "../message/pictureFit.js"
+import { fitPicture, isPictureOver } from "@/features/chat/message/given/pictureFit.js"
 import { validateAttachments } from "./chatAttachments.js"
 
 /** The files a paste carries; a browser may give them as items only. */
