@@ -15,7 +15,7 @@
         <span class="block kt-text-body leading-[1.1875rem] text-warm-800 dark:text-warm-100 break-words">{{ line.text }}</span>
         <span class="block kt-text-caption text-warm-600 dark:text-warm-400 break-words"
           >{{ about
-          }}<template v-if="line.from">
+          }}<template v-if="from">
             · <button type="button" class="kt-tap-around text-left text-iolite dark:text-iolite-light hover:underline" data-test="book-from" @click="$emit('open', line.from.session)">{{ from }}</button></template
           ></span
         >
@@ -31,13 +31,15 @@
 <script setup>
 import { computed, nextTick, ref } from "vue"
 
-import { dayName } from "@/state/gems/times"
+import { dayName, daysAway } from "@/state/gems/times"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** One line of the book about the user: what it says, the day, who wrote it and the conversation it comes from. */
 const props = defineProps({
   line: { type: Object, required: true },
+  // The saved name of the session this page shows.
+  home: { type: String, default: "" },
   // `(line, text, was)` saves it and gives what `useBook().act` gives.
   write: { type: Function, required: true },
 })
@@ -51,7 +53,14 @@ const { t } = useI18n()
 const locale = useLocaleStore()
 const about = computed(() => [dayName(props.line.at, t, locale.locale), props.line.by?.name || t("gems.book.you")].join(" · "))
 
-const from = computed(() => (props.line.from.title !== props.line.by?.name && props.line.from.title) || t("gems.book.from"))
+/** The conversation it comes from, in words; "" for the talk of today that stands on this page. */
+const from = computed(() => {
+  const { by, from, at } = props.line
+  if (!from) return ""
+  if (from.session === props.home) return daysAway(new Date(at * 1000), new Date()) === 0 ? "" : t("gems.book.talk")
+  if (!from.title) return t("gems.book.from")
+  return from.title === by?.name ? t("gems.book.talkWith", { name: from.title }) : t("gems.book.fromNamed", { title: from.title })
+})
 
 const field = ref(null)
 const editing = ref(false)

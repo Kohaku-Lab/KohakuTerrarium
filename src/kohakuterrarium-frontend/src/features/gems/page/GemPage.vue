@@ -231,7 +231,7 @@ const waiting = useWaiting()
 // What it asks itself is answered in the conversation, where that is on the screen.
 const asks = computed(() => waiting.all.value.filter((item) => !isHere(item)))
 const panelBeside = computed(() => !oneColumn.value && here.value && beside.value && view.value === "chat" && !stream.beside.value)
-const panel = computed(() => ({ asks: asks.value, teams: teams.value, work: work.value, soon: soon.value, onWork, openAsked }))
+const panel = computed(() => ({ asks: asks.value, teams: teams.value, work: work.value, soon: soon.value, home: conversations.rows.find((row) => session.value && row.runtime_id === session.value)?.saved_name, onWork, openAsked }))
 
 const stream = useStream({ entries, fresh, End: () => h(GivenWork, { teams: teams.value, onOpen: (one) => openTeam(one) }), on: { open: openSession, file: fetchFile }, t, locale: () => locale.locale })
 provideTranscriptForm(stream.make)

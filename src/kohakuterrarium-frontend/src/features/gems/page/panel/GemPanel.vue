@@ -9,7 +9,7 @@
       <div class="flex flex-col gap-2"><TeamLine v-for="team in teams" :key="team.id" class="w-full" :team="team" @click="$emit('team', team)" /></div>
     </section>
     <GemWork :items="work" :soon="soon" v-on="onWork" />
-    <GemBook @open="$emit('open', $event)" />
+    <GemBook :home="home" @open="$emit('open', $event)" />
   </div>
 </template>
 
@@ -26,6 +26,8 @@ defineProps({
   asks: { type: Array, required: true },
   teams: { type: Array, required: true },
   work: { type: Array, required: true },
+  // The saved name of its session.
+  home: { type: String, default: "" },
   soon: { type: Boolean, default: false },
   // What the list asks for: `add`, `change`, `remove`.
   onWork: { type: Object, required: true },

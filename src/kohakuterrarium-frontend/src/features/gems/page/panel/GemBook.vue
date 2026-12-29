@@ -7,11 +7,11 @@
       {{ t("gems.book.removed") }} <button type="button" class="kt-tap-around text-iolite dark:text-iolite-light hover:underline" data-test="book-undo" @click="undo">{{ t("gems.book.undo") }}</button>
     </p>
     <details v-for="(page, at) in filled" :key="page.id" class="kt-v2-line border-b last:border-b-0" :open="at === 0" :data-test="`book-page-${page.id}`">
-      <summary class="cursor-pointer py-2 kt-text-body font-medium text-warm-700 dark:text-warm-200">
-        {{ page.title }}<span class="ml-1.5 kt-text-caption font-normal text-warm-500">{{ page.lines.length }}</span>
-      </summary>
+      <FoldSummary class="py-2 kt-text-body font-medium"
+        >{{ page.title }}<span class="ml-1.5 kt-text-caption font-normal text-warm-500">{{ page.lines.length }}</span></FoldSummary
+      >
       <ul class="m-0 p-0 pb-1 list-none">
-        <BookLine v-for="line in page.lines" :key="line.id" :line="line" :write="write" @remove="remove" @open="$emit('open', $event)" />
+        <BookLine v-for="line in page.lines" :key="line.id" :line="line" :home="home" :write="write" @remove="remove" @open="$emit('open', $event)" />
       </ul>
     </details>
   </section>
@@ -20,12 +20,17 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import FoldSummary from "@/design/FoldSummary.vue"
 import BookLine from "@/features/gems/page/panel/BookLine.vue"
 import { useBook } from "@/features/gems/store/useBook"
 import { bookAPI } from "@/state/gems/book"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** What all Gems know of the user, by subject, to read, change and take out. `open` gives the session a line comes from. */
+defineProps({
+  // The saved name of the session this page shows.
+  home: { type: String, default: "" },
+})
 defineEmits(["open"])
 
 const { t } = useI18n()

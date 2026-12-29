@@ -210,9 +210,32 @@ it("keeps what the user changes in the book, and overwrites nobody unseen", asyn
   })
   book.remove = vi.fn(async () => void (lines = []))
   book.restore = vi.fn(async () => void (lines = [line]))
+  gems.get.mockResolvedValue({ ...gemRow(), session_id: "graph_1", creature_id: "c1" })
+  const session = { runtime_id: "graph_1", saved_name: "gem_1", is_live: true, creatures: [] }
+  useConversationsStore().rows = [session]
+  const own = { session: "gem_1", title: "Ruby" }
+  line.from = own
   await open()
   const shown = () => part("gem-book").text()
   expect(shown()).toContain("Likes tea.")
+  // The talk of today is the one that stands here.
+  expect(part("book-from").exists()).toBe(false)
+  for (const [more, says] of [
+    [{ at: line.at - 48 * HOUR, from: own }, "from your talk"],
+    [
+      { by: { name: "Lapis" }, from: { session: "gem_2", title: "Lapis" } },
+      "from your talk with Lapis",
+    ],
+    [{ from: { session: "s1", title: "Order page" } }, "from “Order page”"],
+  ]) {
+    lines = [{ ...line, ...more }]
+    wrapper.unmount()
+    await open()
+    expect(part("book-from").text()).toBe(says)
+  }
+  lines = [line]
+  wrapper.unmount()
+  await open()
 
   await part("book-edit").trigger("click")
   await wrapper.find("[data-test=gem-book] textarea").setValue("Likes coffee.")
