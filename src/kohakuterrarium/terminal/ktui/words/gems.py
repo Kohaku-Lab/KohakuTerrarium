@@ -227,7 +227,7 @@ WORDS = {
     ),
     "none chosen; it sees everything all the same": (
         "沒選；什麼它都一樣看得到",
-        "没选；什么它都一样看得到",
+        "没选；什么它都照样看得到",
         "選んでいません。それでもすべて見えます",
         "고르지 않음. 그래도 모두 볼 수 있습니다",
         "keine gewählt; es sieht trotzdem alles",
@@ -240,8 +240,8 @@ WORDS = {
         "Sich an Früheres erinnern",
     ),
     "with the package kt-biome, which KT installs for it": (
-        "需要 kt-biome 套件，KT 會為它安裝",
-        "需要 kt-biome 包，KT 会为它安装",
+        "要用 kt-biome 套件，KT 會幫它裝",
+        "要用 kt-biome 包，KT 会帮它装",
         "パッケージ kt-biome を使います。KT がインストールします",
         "kt-biome 패키지를 씁니다. KT가 설치합니다",
         "mit dem Paket kt-biome, das KT dafür installiert",

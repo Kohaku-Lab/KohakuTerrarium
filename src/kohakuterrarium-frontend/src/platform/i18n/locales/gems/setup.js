@@ -95,6 +95,7 @@ export default {
     "gems.setup.start": "Start",
     "gems.setup.starting": "Starting…",
     "gems.setup.startHint": "It says hello right away. You can change all of this later.",
+    "gems.setup.startInstalls": "KT installs kt-biome with it, for its memory of earlier things.",
     "gems.settings.saveHint": "Takes effect the next time it wakes.",
     "gems.settings.remove": "Remove {name}",
     "gems.settings.removeHint": "Its diary and list go. Every session stays.",
@@ -105,7 +106,7 @@ export default {
     "gems.setup.step1About":
       "你找它的時候它都在。它記得對你重要的事，也會自己醒來，看看你接下來需要什麼。沒什麼事，它就不吵你。",
     "gems.setup.step2": "它怎麼幫你",
-    "gems.setup.step2About": "照現在這樣就好，想改以後再跟它說。",
+    "gems.setup.step2About": "不改也行，想到再跟它說。",
     "gems.setup.reach":
       "這個 KT 的每段對話和每個專案它都看得到，以後新增的也是。這台電腦上任何地方的檔案，它都能讀。",
     "gems.setup.reachAccount":
@@ -141,9 +142,8 @@ export default {
     "gems.setup.more": "更多",
     "gems.setup.screens": "瀏覽器和電腦",
     "gems.setup.remembers": "記得以前的事",
-    "gems.setup.remembersHint":
-      "另一個小模型會把發生過的事寫下來，之後用得上時再提起，不管在哪個專案。",
-    "gems.setup.remembersInstalls": "KT 會為它安裝 kt-biome 套件。",
+    "gems.setup.remembersHint": "另外用一個小模型幫它記事情，用得上時會想起來，換哪個專案都一樣。",
+    "gems.setup.remembersInstalls": "KT 會幫它裝好 kt-biome 套件。",
     "gems.setup.remembersAdmin": "等管理員裝好 kt-biome 套件就會開始。",
     "gems.setup.remembersOld": "等 kt-biome 套件更新後就會開始。",
     "gems.setup.browser": "它自己的瀏覽器",
@@ -188,6 +188,7 @@ export default {
     "gems.setup.start": "開始",
     "gems.setup.starting": "正在開始…",
     "gems.setup.startHint": "它馬上會跟你打招呼。這些以後都能改。",
+    "gems.setup.startInstalls": "KT 會一起裝好 kt-biome，讓它記得以前的事。",
     "gems.settings.saveHint": "從它下次醒來起生效。",
     "gems.settings.remove": "移除 {name}",
     "gems.settings.removeHint": "它的日記和清單會刪掉，對話紀錄都留著。",
@@ -198,7 +199,7 @@ export default {
     "gems.setup.step1About":
       "你找它的时候它都在。它记得对你重要的事，也会自己醒来，看看你接下来需要什么。没什么事，它就不吵你。",
     "gems.setup.step2": "它怎么帮你",
-    "gems.setup.step2About": "保持现在这样就行，想改以后再跟它说。",
+    "gems.setup.step2About": "不改也行，想到了再跟它说。",
     "gems.setup.reach":
       "这个 KT 里的每个对话和项目它都看得到，以后新增的也是。这台电脑上任何位置的文件，它都能读。",
     "gems.setup.reachAccount":
@@ -234,9 +235,8 @@ export default {
     "gems.setup.more": "更多",
     "gems.setup.screens": "浏览器和电脑",
     "gems.setup.remembers": "记得以前的事",
-    "gems.setup.remembersHint":
-      "另一个小模型会把发生过的事写下来，之后用得上时再提起，不管在哪个项目。",
-    "gems.setup.remembersInstalls": "KT 会为它安装 kt-biome 包。",
+    "gems.setup.remembersHint": "另外用一个小模型帮它记事，用得上时会想起来，换哪个项目都一样。",
+    "gems.setup.remembersInstalls": "KT 会帮它装好 kt-biome 包。",
     "gems.setup.remembersAdmin": "等管理员装好 kt-biome 包就会开始。",
     "gems.setup.remembersOld": "等 kt-biome 包更新后就会开始。",
     "gems.setup.browser": "它自己的浏览器",
@@ -281,6 +281,7 @@ export default {
     "gems.setup.start": "开始",
     "gems.setup.starting": "正在开始…",
     "gems.setup.startHint": "它马上会跟你打招呼。这些以后都能改。",
+    "gems.setup.startInstalls": "KT 会一起装好 kt-biome，让它记得以前的事。",
     "gems.settings.saveHint": "从它下次醒来起生效。",
     "gems.settings.remove": "移除 {name}",
     "gems.settings.removeHint": "它的日记和清单会删掉，对话都会留着。",
@@ -377,6 +378,8 @@ export default {
     "gems.setup.start": "始める",
     "gems.setup.starting": "始めています…",
     "gems.setup.startHint": "すぐにあいさつします。どれもあとで変えられます。",
+    "gems.setup.startInstalls":
+      "以前のことを覚えておくために、kt-biome も KT がインストールします。",
     "gems.settings.saveHint": "次に起きたときから有効です。",
     "gems.settings.remove": "{name} を削除",
     "gems.settings.removeHint": "日記とリストは消えます。セッションはすべて残ります。",
@@ -474,6 +477,7 @@ export default {
     "gems.setup.start": "시작",
     "gems.setup.starting": "시작하는 중…",
     "gems.setup.startHint": "바로 인사합니다. 모두 나중에 바꿀 수 있습니다.",
+    "gems.setup.startInstalls": "예전 일을 기억하도록 KT가 kt-biome도 함께 설치합니다.",
     "gems.settings.saveHint": "다음에 깨어날 때부터 적용됩니다.",
     "gems.settings.remove": "{name} 삭제",
     "gems.settings.removeHint": "일기와 목록은 지워집니다. 세션은 모두 남습니다.",
@@ -574,6 +578,7 @@ export default {
     "gems.setup.start": "Starten",
     "gems.setup.starting": "Startet…",
     "gems.setup.startHint": "Es begrüßt dich gleich. Alles lässt sich später ändern.",
+    "gems.setup.startInstalls": "KT installiert kt-biome mit, damit es sich an Früheres erinnert.",
     "gems.settings.saveHint": "Gilt ab dem nächsten Aufwachen.",
     "gems.settings.remove": "{name} entfernen",
     "gems.settings.removeHint": "Tagebuch und Liste werden gelöscht. Alle Sitzungen bleiben.",
