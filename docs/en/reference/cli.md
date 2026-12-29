@@ -352,6 +352,25 @@ kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 - `--ping`: also make one real, billed model call.
 - `--home-dir`: folder of the server, when it was started with one of its own (`--home-dir` or `KT_CONFIG_DIR`).
 
+### `kt triage`
+
+Investigate a KohakuTerrarium problem on this machine with an external coding agent
+(`claude`, `codex`, or `agy`), and help file a structured GitHub issue.
+
+Writes a timestamped folder under `~/.kohakuterrarium/triage/` with `context.md` (versions,
+OS, Python, install source, server liveness, log and config paths, and secret paths never to
+read) and `triage-playbook.md`, then launches an installed coding-agent CLI in that folder.
+When multiple supported CLIs are installed in a terminal it asks which one to use; when none
+is installed it prints the file paths so you can paste the prompt into any coding agent by hand.
+
+```
+kt triage [--agent claude|codex|antigravity] [--model NAME] [--home-dir PATH]
+```
+
+- `--agent`: coding-agent CLI to run: `claude` (Claude Code), `codex` (Codex), or `antigravity` (`agy`). Default: auto-select if one is installed, or ask when multiple are installed.
+- `--model`: model passed through to the agent CLI (default: the agent's default).
+- `--home-dir`: config directory to inspect (`KT_CONFIG_DIR`).
+
 ### `kt validate`
 
 Check a package, a creature or a recipe before you share it, without a model.

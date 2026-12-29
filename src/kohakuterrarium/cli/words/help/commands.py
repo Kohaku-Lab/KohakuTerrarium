@@ -124,6 +124,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "설정 점검(설정 폴더, 패키지, 모델, 크리처)",
         "Die Einrichtung prüfen (Konfigurationsordner, Pakete, Modell, Kreatur)",
     ),
+    "Investigate a problem on this machine with a coding agent": (
+        "用程式代理程式在這台電腦上排查問題並協助回報",
+        "用编程代理在这台电脑上排查问题并协助反馈",
+        "コーディングエージェントでこのコンピューターの問題を調査し、報告を手伝う",
+        "코딩 에이전트로 이 컴퓨터의 문제를 조사하고 이슈 제보를 돕기",
+        "Ein Problem auf diesem Computer mit einem Coding-Agenten untersuchen",
+    ),
     "Open a session running in a KT server (kt serve / kt web) in ktui": (
         "用 ktui 打開 KT 伺服器（kt serve / kt web）裡正在跑的對話",
         "用 ktui 打开 KT 服务器（kt serve / kt web）里正在运行的对话",

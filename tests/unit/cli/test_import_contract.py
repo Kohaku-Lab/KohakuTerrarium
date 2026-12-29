@@ -33,6 +33,7 @@ model show no-such-model
 resume --help
 resume no-such-session
 run --help
+triage --help
 web --help"""
 
 
