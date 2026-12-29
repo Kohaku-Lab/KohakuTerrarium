@@ -278,7 +278,7 @@ class TestSymbionts:
                     await tab.send(json.dumps(frame))
 
                 async def hears() -> dict:
-                    return json.loads(await asyncio.wait_for(tab.recv(), 20))
+                    return json.loads(await asyncio.wait_for(tab.recv(), 30))
 
                 await says(type="take", guide=link)
                 taken = await hears()

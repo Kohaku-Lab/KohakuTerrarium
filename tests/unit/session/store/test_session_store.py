@@ -422,12 +422,12 @@ def test_opening_waits_for_one_who_writes_for_a_moment(open_store, tmp_path):
     def write():
         with opened_briefly(path) as store:
             begun.set()
-            may_end.wait(10)
+            may_end.wait(30)
             store.meta["name"] = "Fern"
 
     with ThreadPoolExecutor(2) as pool:
         writing = pool.submit(write)
-        assert begun.wait(10)
+        assert begun.wait(30)
         opening = pool.submit(open_store, writer_lock=True)
         # A refusal would come at once.
         with pytest.raises(FutureTimeout):

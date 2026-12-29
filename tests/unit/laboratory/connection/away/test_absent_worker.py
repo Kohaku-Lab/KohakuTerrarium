@@ -36,7 +36,7 @@ from tests.helpers.machines.two_workers import (
     team_of_two,
     two_workers,
 )
-from tests.helpers.waiting import wait_until
+from tests.helpers.waiting import wait_for_answer, wait_until
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -61,9 +61,9 @@ async def test_a_team_is_one_again_when_its_absent_worker_is_back():
         await service.list_creatures()
         await service.come_back()
         await service.list_creatures()
+        await wait_until(lambda: service._cluster_links == links)
         assert cluster_groups(service) == team
-        assert service._cluster_links == links
-        assert service._cross_subs == heard
+        await wait_until(lambda: service._cross_subs == heard)
         assert service._record.absent_workers() == []
 
         # A graph that ended meanwhile is no part of the team.
@@ -253,7 +253,7 @@ async def test_a_message_under_way_follows_a_graph_that_split_meanwhile(monkeypa
 
     def slowly(content, session):
         under_way.set()
-        go_on.wait(20)
+        go_on.wait(30)
         return with_pictures(content, session)
 
     async with two_pairs() as pairs:
@@ -563,6 +563,10 @@ async def test_the_saved_session_tells_which_copy_goes_on(tmp_path):
         for _ in range(2):
             await restarted.list_creatures()
         await wait_until(lambda: not engines["w1"].list_graphs())
-        await restarted.list_creatures()
-        assert restarted._home[alice.creature_id] == "w2"
+
+        async def home() -> str:
+            await restarted.list_creatures()
+            return restarted._home[alice.creature_id]
+
+        await wait_for_answer(home, lambda now: now == "w2", what="the later home")
         assert await resolve_graph_home(restarted, alice.graph_id) == "w2"

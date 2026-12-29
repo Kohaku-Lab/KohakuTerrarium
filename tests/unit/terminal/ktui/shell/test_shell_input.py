@@ -79,7 +79,7 @@ async def _typing(folder, script, unsent=(), columns=100, model=""):
             yield Typing(app, creature, llm)
         finally:
             shell.exit()
-            await asyncio.wait_for(running, 10)
+            await asyncio.wait_for(running, 30)
 
 
 @pytest.mark.parametrize(

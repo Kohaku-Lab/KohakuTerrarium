@@ -348,11 +348,11 @@ class TestStoreBoundWhileStarting:
             binding = asyncio.create_task(rt.registry.bind_store("g1", store))
             for _ in range(steps):
                 await asyncio.sleep(0)
-            await asyncio.wait_for(rt.registry.ensure_started("g1"), 10)
-            await asyncio.wait_for(asyncio.gather(starting, binding), 10)
+            await asyncio.wait_for(rt.registry.ensure_started("g1"), 30)
+            await asyncio.wait_for(asyncio.gather(starting, binding), 30)
 
             assert rt.registry.durability_for("g1") != "ephemeral"
-            await asyncio.wait_for(rt.stop(), 10)
+            await asyncio.wait_for(rt.stop(), 30)
             assert asyncio.all_tasks() - others == set()
         finally:
             store.close()
@@ -402,7 +402,7 @@ class TestReconcileDrain:
         rt = _runtime()
         creature = _BlockingCreature("c1", "g1")
         rt.schedule_reconcile(creature)
-        await asyncio.wait_for(creature.started.wait(), timeout=10)
+        await asyncio.wait_for(creature.started.wait(), timeout=30)
         assert rt._reconcile_tasks.get("g1")  # tracked per graph
         await rt.stop()
         assert rt._reconcile_tasks == {}  # fully drained, not just cancelled

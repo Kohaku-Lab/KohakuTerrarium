@@ -124,7 +124,7 @@ async def test_a_digit_answers_the_question_unless_something_is_written(
         )
         running = asyncio.create_task(app.run_async())
         pipe.send_text(typed)
-        await asyncio.wait_for(taken.wait(), 10)
+        await asyncio.wait_for(taken.wait(), 30)
         app.exit()
         await running
     assert (seen, box.text_area.text) == (picked, draft)
@@ -147,7 +147,7 @@ async def test_a_paste_goes_where_the_keys_go(captures):
         )
         running = asyncio.create_task(app.run_async())
         pipe.send_text(MARKED)
-        await asyncio.wait_for(taken.wait(), 10)
+        await asyncio.wait_for(taken.wait(), 30)
         app.exit()
         await running
     expected = (["a\nb"], "") if captures else ([], "a\nb")

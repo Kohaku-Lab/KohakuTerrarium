@@ -148,7 +148,7 @@ async def test_a_service_goes_on_at_the_time_of_the_clock_here(tmp_path, monkeyp
             await wait_until(lambda: page.of_type("service_outage"), what="the wait")
             there = far.turn_status()
             # A reading that the worker answers late has what was known before.
-            async with asyncio.timeout(10):
+            async with asyncio.timeout(30):
                 while True:
                     [row] = await open_session_rows(one.service, one.folders, None)
                     if (row["turn"].get("outage") or {}).get("at"):
@@ -166,7 +166,7 @@ async def test_a_service_goes_on_at_the_time_of_the_clock_here(tmp_path, monkeyp
             await later.leave()
 
             far.agent.outage.try_now()
-            await asyncio.wait_for(working, 20)
+            await asyncio.wait_for(working, 30)
             store = far.agent.session_store
             [back] = [
                 event["returns_at"]

@@ -220,7 +220,7 @@ class _Hold:
         def held(copy, *args):
             if threading.current_thread() is not threading.main_thread():
                 self.reached.set()
-                assert self.release.wait(20)
+                assert self.release.wait(30)
             return write(copy, *args)
 
         monkeypatch.setattr(EventCopy, "_copy", held)

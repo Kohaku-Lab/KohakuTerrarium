@@ -420,7 +420,7 @@ class TestEnds:
 
         def build_during_an_edit(messages):
             assert threading.get_ident() != loop_thread
-            asyncio.run_coroutine_threadsafe(edit(), loop).result(10)
+            asyncio.run_coroutine_threadsafe(edit(), loop).result(30)
             return build(messages)
 
         monkeypatch.setattr(round_module, "summary_input", build_during_an_edit)

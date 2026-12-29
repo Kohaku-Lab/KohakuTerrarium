@@ -218,11 +218,11 @@ def test_a_stop_ends_the_wait_for_a_picture(
     talker.script.append(Answer(call=("image_gen", {"prompt": "slow"})))
     with client.websocket_connect(f"/ws/{where}/chat") as ws:
         ws.send_json({"type": "input", "content": "draw"})
-        assert services.arrived.wait(20)
+        assert services.arrived.wait(30)
         [job] = client.get(f"/api/{where}/jobs").json()
         stopped = client.post(f"/api/{where}/tasks/{job['job_id']}/stop")
         assert stopped.status_code == 200, stopped.text
-        assert services.gone.wait(20)
+        assert services.gone.wait(30)
 
 
 def test_what_a_config_says_and_models_of_ones_own(

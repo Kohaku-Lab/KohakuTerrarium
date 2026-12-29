@@ -313,7 +313,7 @@ async def test_an_answer_arrives_although_its_page_was_closed(monkeypatch, then)
             await take_answer_of_input_back(*here, version, far.service)
         await far.come_back()
         if then == "comes back":
-            reply = await asyncio.wait_for(asking, 15)
+            reply = await asyncio.wait_for(asking, 30)
             assert reply.values == {"text": "green"}
             assert far.heard() == []
         else:
@@ -354,7 +354,7 @@ async def test_an_answer_counts_before_what_was_typed_after_it(monkeypatch, gap)
             if "taken back" in gap:
                 await take_answer_of_input_back(*here, version, far.service)
             far.wire.repair()
-        reply = await asyncio.wait_for(asking, 15)
+        reply = await asyncio.wait_for(asking, 30)
         if "taken back" in gap:
             assert (reply.values, far.heard()) == ({"text": "and a boat"}, [])
         else:

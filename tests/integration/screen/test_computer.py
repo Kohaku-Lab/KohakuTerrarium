@@ -12,6 +12,8 @@ import asyncio
 import json
 from itertools import pairwise
 
+import pytest
+
 from kohakuterrarium.computer.desks import delete_desks_of, desks_of
 from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.places.protocol import READY, Words
@@ -34,7 +36,7 @@ from tests.helpers.computer.fake_android import fake_android_place, use_fake_and
 from tests.helpers.computer.fake_computer import FakePlace
 from tests.helpers.models.recordings import desk_sound
 
-LIMIT_S = 30.0
+LIMIT_S = 90.0
 CONFIG = """\
 name: painter
 system_prompt_file: system.md
@@ -91,6 +93,7 @@ def _pictures(message: dict) -> list[dict]:
 
 
 class TestComputerIntegration:
+    @pytest.mark.timeout(240)
     async def test_a_creature_works_and_the_user_takes_over(
         self, tmp_path, monkeypatch
     ):

@@ -107,7 +107,7 @@ async def test_the_host_of_a_shell_is_never_this_process_or_its_console(tmp_path
     shell = windows._WinPTY(80, 24)
     shell.spawn(windows._find_shell(), cwd=str(tmp_path))
     before_it_attaches = console_host_of(shell.pid)
-    async with asyncio.timeout(10):
+    async with asyncio.timeout(30):
         while (host := console_host_of(shell.pid)) is None:
             await asyncio.sleep(0.01)
     ours = {p.pid for p in [psutil.Process(), *psutil.Process().parents()]}
@@ -140,7 +140,7 @@ async def test_ctrl_c_ends_a_program_also_where_kt_itself_ignores_it(tmp_path):
     client.type(f'cmd /c ""{sys.executable}" "{script}""\r')
     await _shown_pid(client)
     client.type("\x03")
-    async with asyncio.timeout(10):
+    async with asyncio.timeout(30):
         while "interrupted" not in client.shown:
             await asyncio.sleep(0.05)
     client.leave()

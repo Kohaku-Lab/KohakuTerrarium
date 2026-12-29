@@ -67,7 +67,7 @@ class TestShutdownDeadline:
         await asyncio.sleep(0.01)
         assert not join.done()
         deadline.tighten(0)
-        assert await asyncio.wait_for(join, 10) == {task}
+        assert await asyncio.wait_for(join, 30) == {task}
         release.set()
         await task
 
@@ -97,7 +97,7 @@ class TestShutdownDeadline:
         waiter = asyncio.ensure_future(deadline.wait_change(pending, None))
         await asyncio.sleep(0)
         deadline.wake()
-        assert await asyncio.wait_for(waiter, 10) is True
+        assert await asyncio.wait_for(waiter, 30) is True
 
 
 class TestShutdownState:

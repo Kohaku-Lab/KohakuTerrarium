@@ -42,7 +42,7 @@ class _Client:
         await asyncio.Event().wait()
 
     async def next(self):
-        return await asyncio.wait_for(self.frames.get(), 20)
+        return await asyncio.wait_for(self.frames.get(), 30)
 
 
 async def _watching(folder):

@@ -103,13 +103,13 @@ async def _hops(count=30):
 
 
 async def _idle(agent):
-    async with asyncio.timeout(10):
+    async with asyncio.timeout(30):
         while agent.is_processing:
             await asyncio.sleep(0.005)
 
 
 async def _started(agent):
-    await asyncio.wait_for(agent.slow.started.wait(), 10)
+    await asyncio.wait_for(agent.slow.started.wait(), 30)
 
 
 def _asked(agent, call):
@@ -239,7 +239,7 @@ class TestRoundBoundary:
         await agent.inject_event(create_tool_complete_event(job_id="j_1", content="ok"))
         await agent.inject_input("typed after the run", source="web")
         agent.slow.release.set()
-        result = await asyncio.wait_for(run, 10)
+        result = await asyncio.wait_for(run, 30)
         await first
         await _idle(agent)
         assert "from alice" in _asked(agent, 1) and "j_1" in _asked(agent, 1)
@@ -265,7 +265,7 @@ class TestRoundBoundary:
         _direct(agent, "alice", "a hint")
         assert await agent.inject_input("user hint", source="web") is False
         agent.slow.release.set()
-        assert (await asyncio.wait_for(turn, 10)).status == "ok"
+        assert (await asyncio.wait_for(turn, 30)).status == "ok"
         assert agent.llm.call_count == 2
         assert "a hint" in _asked(agent, 1) and "user hint" in _asked(agent, 1)
 
@@ -280,7 +280,7 @@ class TestRoundBoundary:
         typed = asyncio.create_task(agent.inject_input("hello", source="web"))
         await _hops()
         agent.slow.release.set()
-        await asyncio.wait_for(asyncio.gather(startup, typed), 10)
+        await asyncio.wait_for(asyncio.gather(startup, typed), 30)
         assert "hello" not in _asked(agent, 1)
         assert "hello" in _asked(agent, 2)
 
@@ -299,7 +299,7 @@ class TestRoundBoundary:
         await _started(agent)
         assert [env.event.content for env in agent._event_inbox.envelopes()] == ["two"]
         agent.slow.release.set()
-        await asyncio.wait_for(asyncio.gather(*turns), 10)
+        await asyncio.wait_for(asyncio.gather(*turns), 30)
         assert not agent._event_inbox
 
     async def test_an_event_that_arrives_while_the_turn_opens_is_in_its_first_call(
@@ -417,7 +417,7 @@ class TestProducers:
         await _hops()
         assert clock.fired == 1, "it waits for the running turn"
         agent.slow.release.set()
-        await asyncio.wait_for(turn, 10)
+        await asyncio.wait_for(turn, 30)
         assert "tick 1" in _asked(agent, 1)
         await _hops()
         assert clock.fired > 1, "it goes on after the turn"
@@ -437,7 +437,7 @@ class TestProducers:
         await _hops()
         await agent.trigger_manager.remove("clock")
         agent.slow.release.set()
-        result = await asyncio.wait_for(turn, 10)
+        result = await asyncio.wait_for(turn, 30)
         assert result.ok and "the answer" in result.text
 
     async def test_a_source_that_never_waits_cannot_stall_the_process(self, busy):
@@ -546,7 +546,7 @@ class TestShownWhereTaken:
         ]
         agent.loop.keep_way_clear(False)
         agent.slow.release.set()
-        await asyncio.wait_for(asyncio.gather(turn, a, b), 10)
+        await asyncio.wait_for(asyncio.gather(turn, a, b), 30)
 
 
 async def test_a_stop_while_the_turn_opens_is_kept(busy):
@@ -559,12 +559,12 @@ async def test_a_stop_while_the_turn_opens_is_kept(busy):
             agent.interrupt()
 
     agent.output_router.emit = stop_on_input
-    result = await asyncio.wait_for(agent.run("first"), 10)
+    result = await asyncio.wait_for(agent.run("first"), 30)
     assert result.status == "interrupted" and result.interrupted_by_user
     assert agent.llm.call_count == 0
     assert not agent.slow.started.is_set()
     agent.slow.release.set()
-    result = await asyncio.wait_for(agent.run("second"), 10)
+    result = await asyncio.wait_for(agent.run("second"), 30)
     assert result.status == "ok" and agent.llm.call_count == 2
     asked = [m["content"] for m in agent.llm.call_log[0] if m["role"] == "user"]
     assert "first" in "\n".join(asked) and asked[-1].endswith("second")

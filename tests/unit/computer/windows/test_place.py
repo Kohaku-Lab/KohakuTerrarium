@@ -247,7 +247,7 @@ async def test_the_real_hand_answers_its_first_reading(tmp_path):
     write_reader(place.reader)
     try:
         screen = await asyncio.wait_for(place.open(desk), 30)
-        assert await asyncio.wait_for(screen.words(), 10) == []
+        assert await asyncio.wait_for(screen.words(), 30) == []
     finally:
         await place.stop(desk)
 

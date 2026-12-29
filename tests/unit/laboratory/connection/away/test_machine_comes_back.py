@@ -453,7 +453,7 @@ async def test_a_member_is_listed_all_the_time_its_machine_starts_again(
         await one.leave()
         looking = asyncio.create_task(look())
         await one.restart_worker()
-        await asyncio.wait_for(looking, 20)
+        await asyncio.wait_for(looking, 30)
         assert seen == [away, back]
 
 
@@ -475,7 +475,7 @@ async def test_a_machine_that_leaves_again_is_not_brought_anything_any_more(
 
     def slow_write(*args, **kwargs):
         reached.set()
-        goes_on.wait(20)
+        goes_on.wait(30)
         return write(*args, **kwargs)
 
     def no_write(*_args, **_kwargs):

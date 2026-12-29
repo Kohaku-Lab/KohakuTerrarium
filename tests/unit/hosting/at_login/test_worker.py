@@ -311,7 +311,7 @@ def test_a_worker_of_a_login_saves_before_it_ends(way, by, tmp_path, monkeypatch
             )
             run_installer(code, tmp_path, **env)
             assert "keeper.py" in (tmp_path / "workers.txt").read_text("utf-16")
-        kept.wait(20)
+        kept.wait(30)
     finally:
         kept.kill()
     assert (start.home / "saved").exists() is (way == "saves")

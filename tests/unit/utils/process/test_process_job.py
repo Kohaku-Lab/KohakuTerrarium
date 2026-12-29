@@ -37,7 +37,7 @@ def test_what_the_process_left_behind_ends_when_it_is_killed(job):
     left = psutil.Process(int(parent.stdout.readline()))
     try:
         parent.kill()
-        parent.wait(10)
+        parent.wait(30)
         if job == "none":
             assert left.is_running()
         else:

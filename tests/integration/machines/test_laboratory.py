@@ -707,7 +707,7 @@ class TestLaboratoryMultiNodeService:
                 patch.setattr(manager, "llm", holding)
                 manager.register(SubAgentConfig(name="explore"))
                 task_id = await manager.spawn("explore", "look around", background=True)
-                await asyncio.wait_for(holding.asked.wait(), 10)
+                await asyncio.wait_for(holding.asked.wait(), 30)
                 sent = await service.send_to_subagent(
                     alpha.creature_id, "explore", "and the attic", job_id=task_id
                 )

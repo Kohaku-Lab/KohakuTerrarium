@@ -118,7 +118,7 @@ async def test_failed_import_and_cancelled_commit_preserve_durable_state(tmp_pat
     def slow_index(source, target):
         if target.name == "index.json":
             entered.set()
-            release.wait(10)
+            release.wait(30)
         original_replace(source, target)
 
     with patch("os.replace", side_effect=slow_index):

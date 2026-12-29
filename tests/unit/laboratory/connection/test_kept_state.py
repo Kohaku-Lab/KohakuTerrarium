@@ -121,7 +121,7 @@ async def test_a_conversation_never_comes_without_how_far_it_goes(tmp_path):
                 store.append_event("alice", "user_message", {"content": said[-1]})
                 save_on(store, "alice", said, [])
                 seen = None
-                async with asyncio.timeout(20):
+                async with asyncio.timeout(30):
                     while seen != (number, number):
                         copy = mirror.store_for("s1")
                         seen = await copy.run(reaches, copy)

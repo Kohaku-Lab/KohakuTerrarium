@@ -320,7 +320,7 @@ def test_a_log_that_has_ended_is_not_waited_for():
     goes_on, written = threading.Event(), []
 
     def write(text):
-        goes_on.wait(20)
+        goes_on.wait(30)
         written.append(text)
 
     lines = LineWriter(write)

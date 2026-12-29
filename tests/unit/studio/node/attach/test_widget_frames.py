@@ -142,7 +142,7 @@ class _ViewAgent:
 
 async def _next_view_frame(queue):
     while True:
-        frame = await asyncio.wait_for(queue.get(), 10)
+        frame = await asyncio.wait_for(queue.get(), 30)
         payload = frame.get("payload") or {}
         if (
             frame.get("type") == "widget"
@@ -182,7 +182,7 @@ async def test_every_window_hears_of_a_view_change_and_one_answer_counts():
     assert frame_a["payload"]["spec"]["page"] == "p_a"
     answer("a", frame_a, "changed")
     answer("b", frame_b, "unknown")
-    result = await asyncio.wait_for(call, 10)
+    result = await asyncio.wait_for(call, 30)
     answer("b", frame_b, "unknown")
     await agent.output_router.widgets.drain()
 

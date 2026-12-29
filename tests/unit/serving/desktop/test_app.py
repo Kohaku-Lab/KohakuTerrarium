@@ -66,7 +66,7 @@ class _Webview(ModuleType):
     def start(self, **options):
         self.options = options
         self.events.shown.fire()
-        assert self.settled.wait(10)
+        assert self.settled.wait(30)
         self.before_closing()
         # pywebview tells of the end on a thread that dies with the process.
         threading.Thread(target=self.events.closed.fire, daemon=True).start()

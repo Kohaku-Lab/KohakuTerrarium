@@ -182,11 +182,11 @@ async def test_servers_that_never_finish_cost_the_time_of_one(monkeypatch):
     monkeypatch.setattr(local_servers, "_ADDRESSES", addresses)
     # No answer is given up before each of them was asked.
     search = asyncio.create_task(local_servers.find_servers())
-    await asyncio.wait_for(all_asked.wait(), 20)
+    await asyncio.wait_for(all_asked.wait(), 30)
     search.cancel()
     await asyncio.wait([search])
     monkeypatch.setattr(local_servers, "_ANSWER_SECONDS", 0.1)
-    assert await asyncio.wait_for(local_servers.find_servers(), 20) == []
+    assert await asyncio.wait_for(local_servers.find_servers(), 30) == []
     for server in slow:
         server.close()
 

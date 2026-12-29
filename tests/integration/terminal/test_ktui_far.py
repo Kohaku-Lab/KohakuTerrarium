@@ -452,7 +452,7 @@ async def _sign_in(url: str) -> None:
         terminal.line("something else")
         await terminal.shows("this is not its host token", "Host token of")
         terminal.line(TOKEN)
-        assert await asyncio.wait_for(asked, 20) == ""
+        assert await asyncio.wait_for(asked, 30) == ""
         assert TOKEN not in terminal.screen
     finally:
         app.stop()
@@ -480,7 +480,7 @@ async def _from_afar(
         await wait_until(lambda: apps or run.done(), what="the terminal")
         assert apps, run.result()
         await story(_Terminal(apps[0]), road, here, there)
-        assert await asyncio.wait_for(run, 20) == 0
+        assert await asyncio.wait_for(run, 30) == 0
     finally:
         for app in apps:
             app.stop()

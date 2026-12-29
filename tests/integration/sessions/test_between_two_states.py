@@ -155,7 +155,10 @@ def _read_wrong(name, heard, rows, known) -> list[str]:
             told = [one for one in TOKEN.findall(str(row)) if not one.startswith("~Q")]
             missing = [one for one in told if one not in given]
             wrong += [f"{name} was not told {row['type']} {one}" for one in missing]
-    questions = ("~Q1~", "~Q2~")
+    ends = [row for row in rows if row["type"] in RESULTS and "~B1~" in str(row)]
+    wrong += [f"{name} was told {len(ends)} times of the end of ~B1~"] * (len(ends) > 1)
+    # The answer to the command shows what it has printed so far, and may have it all.
+    questions = ("~Q1~", "~Q2~", "~B1~")
     wrong += [
         f"{name} read {token} {times} times"
         for token, times in given.items()

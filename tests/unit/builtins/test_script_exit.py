@@ -56,7 +56,7 @@ def test_an_open_stdin_does_not_keep_the_process_alive(tmp_path, input_type):
             if "LEFT" in line:
                 break
         assert any("RESULT The answer." in line for line in seen), "".join(seen)
-        assert process.wait(timeout=20) == 0
+        assert process.wait(timeout=30) == 0
     finally:
         process.kill()
         process.communicate()

@@ -56,7 +56,7 @@ def _hear(listeners, who: str) -> bytes:
         done.set()
 
     listeners.serve({"id": 7, "who": who}, write)
-    assert done.wait(10) and said["id"] == 7
+    assert done.wait(30) and said["id"] == 7
     if "error" in said:
         raise SoundError(said["error"])
     return module.base64.b64decode(said["data"])

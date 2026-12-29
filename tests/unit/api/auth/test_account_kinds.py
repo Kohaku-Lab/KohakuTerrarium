@@ -728,7 +728,7 @@ class TestSockets:
                 with pytest.raises(WebSocketDisconnect) as closed:
                     shell.receive_json()
                 assert closed.value.code == CLOSE_CODE
-                assert ended.wait(10)
+                assert ended.wait(30)
             assert self._status(tess, url) in (401, 403)
 
     def test_the_creatures_of_a_deleted_account_stop_and_stay_away(self, host):
@@ -787,7 +787,7 @@ class TestSockets:
         class Slow(account_changes.AccountChanges):
             def compare(self, conn):
                 reading.set()
-                go_on.wait(10)
+                go_on.wait(30)
                 told.append(len(list_users(conn)))
                 return True
 

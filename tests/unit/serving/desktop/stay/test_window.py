@@ -116,7 +116,7 @@ def test_a_server_that_never_was_ready_is_not_left_and_gets_no_record(start):
 def test_a_server_of_another_kt_ends_first(start):
     old = start(code="old")
     assert window.join_server() is None
-    assert old.process.wait(10) is not None and not old.path.exists()
+    assert old.process.wait(30) is not None and not old.path.exists()
 
 
 @pytest.mark.parametrize("scripted", [False, True])

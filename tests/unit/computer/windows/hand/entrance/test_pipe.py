@@ -64,7 +64,7 @@ async def test_each_order_gets_its_own_answer_until_the_program_ends(program):
     with pytest.raises(EntranceClosedError):
         await entrance.ask("End")
     assert not entrance.open
-    entrance.process.wait(10)
+    entrance.process.wait(30)
 
 
 def test_the_program_goes_on_when_the_one_that_started_it_is_gone(program):

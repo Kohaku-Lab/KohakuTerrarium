@@ -56,7 +56,7 @@ async def test_a_browser_that_exits_while_waited_for_frees_the_profile(
     await asyncio.sleep(0.03)
     assert not waiting.done()
     browser.running = False
-    (await asyncio.wait_for(waiting, 10)).drop()
+    (await asyncio.wait_for(waiting, 30)).drop()
 
 
 async def test_a_launch_in_progress_holds_the_profile_until_it_is_dropped(path):

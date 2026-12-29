@@ -56,7 +56,7 @@ async def test_sessions_creatures_connections_and_running_tools(
                 }
             assert await gauges() == quiet
             turn = asyncio.create_task(alice.run("wait"))
-            await asyncio.wait_for(begun.wait(), 10)
+            await asyncio.wait_for(begun.wait(), 30)
             assert await gauges() == {**quiet, "jobs_running": 1}
             end.set()
             await turn

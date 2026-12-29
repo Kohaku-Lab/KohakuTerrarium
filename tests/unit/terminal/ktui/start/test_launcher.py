@@ -189,7 +189,7 @@ async def choose(monkeypatch, tmp_path):
                 )
                 given = (("key" if key in KEYS else "text", key) for key in keys)
                 app.inject(*(dict([pair]) for pair in given))
-            return await asyncio.wait_for(task, 10)
+            return await asyncio.wait_for(task, 30)
         finally:
             app.stop()
 

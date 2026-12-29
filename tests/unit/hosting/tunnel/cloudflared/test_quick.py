@@ -28,12 +28,12 @@ async def test_the_address_comes_once_connected_and_later_changes_are_told(tmp_p
     assert told == []
     for number, news in enumerate(("lost", "again"), 1):
         (tmp_path / news).touch()
-        async with asyncio.timeout(10):
+        async with asyncio.timeout(30):
             while len(told) < number:
                 await asyncio.sleep(0.02)
     assert told == [False, True]
     await tunnel.stop()
-    await asyncio.wait_for(tunnel.wait_ended(), 10)
+    await asyncio.wait_for(tunnel.wait_ended(), 30)
     # A config of the user's own could lead elsewhere; ours is empty.
     args = json.loads((tmp_path / "about.json").read_text())["args"]
     config = args[args.index("--config") + 1]

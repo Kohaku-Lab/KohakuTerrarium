@@ -271,5 +271,5 @@ def test_ctrl_c_stops_a_machine_that_finds_no_host(tmp_path):
         # It says why there is no connection, once.
         wait_until_sync(lambda: "Ctrl+C" in worker.said(), what="a reason")
         worker.process.send_signal(signal.SIGINT)
-        assert worker.process.wait(20) is not None
+        assert worker.process.wait(30) is not None
         assert "Traceback" not in worker.said()

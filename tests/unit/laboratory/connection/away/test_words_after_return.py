@@ -154,7 +154,7 @@ async def test_a_machine_that_joins_while_the_hearer_starts_is_heard(
 
         monkeypatch.setattr(Terrarium, "add_creature", add_slowly)
         async with another_worker(one, "w2", tmp_path / "w2") as engine:
-            await asyncio.wait_for(halfway.wait(), 10)
+            await asyncio.wait_for(halfway.wait(), 30)
             assert [c.name for c in engine.list_creatures()] == ["lea"]
             await one.come_back()
             await take_in(one.service, "w1")

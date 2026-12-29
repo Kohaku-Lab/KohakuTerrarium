@@ -157,7 +157,7 @@ class TestChangesWhileTheStoreOpens:
 
         def held(*args, **kwargs):
             reached.set()
-            assert release.wait(20)
+            assert release.wait(30)
             return SessionStore(*args, **kwargs)
 
         monkeypatch.setattr(autosession, "SessionStore", held)

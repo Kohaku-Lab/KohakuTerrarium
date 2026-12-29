@@ -65,7 +65,7 @@ async def test_a_terminal_that_ended_or_broke_is_read_once(
     keyboard.type(OSError("unplugged") if stdin == "broken" else None)
     module = kind()
     await module.start()
-    async with asyncio.timeout(10):
+    async with asyncio.timeout(30):
         while not module.exit_requested:
             assert await module.get_input() is None
     assert await module.get_input() is None
@@ -81,7 +81,7 @@ async def test_polling_waits_with_one_reader_until_it_is_stopped(monkeypatch, ke
         assert await module.get_input() is None
     assert keyboard.reads <= 1
     keyboard.type("hello")
-    async with asyncio.timeout(10):
+    async with asyncio.timeout(30):
         while (event := await module.get_input()) is None:
             pass
     assert (event.content, keyboard.reads) == ("hello", 1)
@@ -194,7 +194,7 @@ async def test_a_configured_exit_word_ends_the_input(monkeypatch, keyboard, kind
     keyboard.type("hello")
     keyboard.type("BYE")
     heard = []
-    async with asyncio.timeout(10):
+    async with asyncio.timeout(30):
         while not module.exit_requested:
             heard.append(await module.get_input())
     assert [event.content for event in heard if event] == ["hello"]

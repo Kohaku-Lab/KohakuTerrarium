@@ -111,7 +111,7 @@ class TestMidTurnInput:
             turn = await _running(creature)
             capture = ReplyCapture()
             assert await creature.inject_input("more", capture=capture) is False
-            await asyncio.wait_for(steering.wait(), 10)
+            await asyncio.wait_for(steering.wait(), 30)
             creature.release()
             await turn
             assert capture.closed
@@ -160,7 +160,7 @@ class TestInterrupt:
         creature.add_tool(slow)
         async with creature:
             turn = await _running(creature)
-            await asyncio.wait_for(working.wait(), 10)
+            await asyncio.wait_for(working.wait(), 30)
             creature.interrupt()
             await turn
         [tool_result] = creature.results

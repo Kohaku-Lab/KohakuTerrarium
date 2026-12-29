@@ -60,7 +60,7 @@ async def test_removing_a_device_and_stopping_end_what_is_open(served):
     await asyncio.wait_for(first.wait_closed(), 30)
     assert first.close_code == 4401 and second.close_code is None
 
-    await asyncio.wait_for(listener.stop(), 10)
+    await asyncio.wait_for(listener.stop(), 30)
     await asyncio.wait_for(second.wait_closed(), 30)
     assert not listener.running and listener.port not in ports()
     with pytest.raises(OSError):

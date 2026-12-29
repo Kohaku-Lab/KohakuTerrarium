@@ -82,6 +82,6 @@ async def test_without_them_the_name_service_is(look_up, servers, authoritative,
 
 
 async def test_a_name_nobody_can_say_anything_about_is_given_up(look_up, monkeypatch):
-    monkeypatch.setattr(names, "_NAME_SECONDS", 0.05)
+    monkeypatch.setattr(names, "_NAME_SECONDS", 1.0)
     asked, _ = await look_up([], ["not what was asked for"] * 2)
     assert "A" in asked

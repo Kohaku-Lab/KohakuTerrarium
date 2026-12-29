@@ -4,7 +4,6 @@ What a session says of itself goes along: whose it is, which sessions it came fr
 left it, how the user arranged it, and that one of them is from elsewhere. What cannot be written is told in it.
 """
 
-import asyncio
 import json
 
 import pytest
@@ -16,6 +15,7 @@ from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster import order
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.machines.host_and_worker import host_and_worker
+from tests.helpers.waiting import wait_for_answer
 
 pytestmark = pytest.mark.timeout(120)
 
@@ -74,7 +74,11 @@ async def test_what_a_session_says_of_itself_goes_along(two):
     assert "cleo" in json.dumps(said["left_creatures"])
     assert not is_from_here(joined)
     assert _missing(ann) == [] and _missing(bo) == []
-    assert sorted((await _arranged(service, ann))["creatures"]) == sorted(ids)
+    await wait_for_answer(
+        lambda: _arranged(service, ann),
+        lambda now: sorted(now["creatures"]) == sorted(ids),
+        what="both in the list of the team",
+    )
     await service.add_channel(ann.graph_id, "aside")
     await order.set_order(service, ann.graph_id, {"creatures": ids})
     await order.set_order(service, ann.graph_id, {"channels": ["talk", "gone"]})
@@ -92,11 +96,14 @@ async def test_what_a_session_says_of_itself_goes_along(two):
     assert _missing(ann) == [] and _missing(bo) == []
     for one in (ann, bo):
         # The host hears of the two teams a moment after they parted.
-        async with asyncio.timeout(30):
-            while (await _arranged(service, one))["creatures"] != [one.creature_id]:
-                await asyncio.sleep(0.01)
+        own = [one.creature_id]
+        await wait_for_answer(
+            lambda: _arranged(service, one), lambda now: now["creatures"] == own
+        )
     await service.connect(bo.creature_id, ann.creature_id, channel="talk")
-    assert (await _arranged(service, ann))["creatures"] == ids
+    await wait_for_answer(
+        lambda: _arranged(service, ann), lambda now: now["creatures"] == ids
+    )
 
 
 async def test_what_cannot_be_written_is_told_and_keeps_nothing_else_back(two):

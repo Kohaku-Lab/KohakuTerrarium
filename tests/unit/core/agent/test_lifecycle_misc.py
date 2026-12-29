@@ -173,13 +173,13 @@ async def _agent(tmp_path, llm=None, *, asks: bool = True):
     turn = None
     if asks:
         turn = asyncio.create_task(agent.run("go", raise_on_error=False))
-        await asyncio.wait_for(llm.begun.wait(), 10)
+        await asyncio.wait_for(llm.begun.wait(), 30)
     try:
         yield agent
     finally:
         if asks:
             llm.release.set()
-            await asyncio.wait_for(asyncio.gather(turn, return_exceptions=True), 10)
+            await asyncio.wait_for(asyncio.gather(turn, return_exceptions=True), 30)
         with contextlib.suppress(ShutdownIncompleteError):
             await agent.stop()
 

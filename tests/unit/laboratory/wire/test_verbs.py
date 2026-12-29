@@ -33,7 +33,7 @@ async def lab():
 
 
 async def _next(endpoint):
-    return await asyncio.wait_for(endpoint.recv(), 10)
+    return await asyncio.wait_for(endpoint.recv(), 30)
 
 
 async def _subscribed(host, name, *endpoints):

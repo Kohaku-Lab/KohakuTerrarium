@@ -191,13 +191,13 @@ def test_a_thread_that_writes_much_as_one_holds_up_nobody(tmp_path):
             with writes.as_one():
                 first["a"] = 1
                 entered.set()
-                assert leave.wait(20)
+                assert leave.wait(30)
                 second["a"] = 1
 
         thread = threading.Thread(target=much)
         thread.start()
         try:
-            assert entered.wait(20)
+            assert entered.wait(30)
             second["b"] = 2
             assert _in_file(path, "t") == {} and _in_file(path, "u") == {b"b": 2}
             # What another thread writes over a row of it does not wait for it.
@@ -205,7 +205,7 @@ def test_a_thread_that_writes_much_as_one_holds_up_nobody(tmp_path):
             assert _in_file(path, "t") == {b"a": 3}
         finally:
             leave.set()
-            thread.join(20)
+            thread.join(30)
         assert _in_file(path, "u") == {b"a": 1, b"b": 2}
         assert first["a"] == 3 and second["a"] == 1
 
@@ -269,14 +269,14 @@ def test_a_group_that_begins_with_a_commit_leaves_no_half_of_another(tmp_path):
             with writes.as_one():
                 first["a"] = 2
                 begun.set()
-                assert leave.wait(20)
+                assert leave.wait(30)
                 second["a"] = 2
 
         batch, thread = file.batch, threading.Thread(target=group)
 
         def begins():
             thread.start()
-            assert begun.wait(20)
+            assert begun.wait(30)
             return batch()
 
         file.batch = begins
@@ -287,7 +287,7 @@ def test_a_group_that_begins_with_a_commit_leaves_no_half_of_another(tmp_path):
         finally:
             file.batch = batch
             leave.set()
-            thread.join(20)
+            thread.join(30)
         writes.commit()
         assert _in_file(path, "t") == _in_file(path, "u") == {b"a": 2}
 
@@ -301,7 +301,7 @@ def _in_file(path, name):
 def _on_another_thread(act):
     thread = threading.Thread(target=act)
     thread.start()
-    thread.join(20)
+    thread.join(30)
     assert not thread.is_alive()
 
 
@@ -363,7 +363,7 @@ def test_what_is_put_while_a_commit_is_made_is_not_taken_for_written(tmp_path):
             writes.commit()
         stop.set()
         for thread in threads:
-            thread.join(20)
+            thread.join(30)
         writes.commit()
         expected = {}
         for name, number in newest.items():

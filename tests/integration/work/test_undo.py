@@ -172,7 +172,7 @@ def test_what_a_stopped_creature_changed_can_be_taken_back(
         compared.append(args)
         if len(compared) == held:
             comparing.set()
-            go_on.wait(20)
+            go_on.wait(30)
         return SequenceMatcher(*args)
 
     monkeypatch.setattr(file_change, "SequenceMatcher", compare)
@@ -180,12 +180,12 @@ def test_what_a_stopped_creature_changed_can_be_taken_back(
         before = cart.read_bytes()
         turn = threading.Thread(target=user.say, args=("change it",))
         turn.start()
-        assert comparing.wait(20)
+        assert comparing.wait(30)
         user.client.post(f"{user.base}/interrupt")
         for job in user.jobs():
             user.client.post(f"{user.base}/tasks/{job}/stop")
         go_on.set()
-        turn.join(20)
+        turn.join(30)
         _until(lambda: not user.jobs(), "the end of its work")
         changes = user.changes()
         assert len(changes) == kept

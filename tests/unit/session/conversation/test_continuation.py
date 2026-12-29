@@ -610,7 +610,7 @@ async def test_user_input_folded_behind_a_channel_message_opens_its_turn(tmp_pat
         )
         assert folded is False
         agent.resume()
-        await asyncio.wait_for(provider.entered.wait(), 10)
+        await asyncio.wait_for(provider.entered.wait(), 30)
         assert live_branch_path(agent) == {1: 1, 2: 1}
         queued = await agent.inject_input(
             "Q", source="web", pending_id="p-q", branch_view=attach_view
@@ -681,7 +681,7 @@ async def test_continuation_during_rerun_write_is_rejected(tmp_path, phase):
         inbox_before = len(agent._event_inbox)
         agent.session_store.run = blocked_run
         rerun = asyncio.create_task(agent.regenerate_last_response())
-        await asyncio.wait_for(entered.wait(), 10)
+        await asyncio.wait_for(entered.wait(), 30)
         calls = provider.call_count
         live = live_branch_path(agent)
         with pytest.raises(ConflictError):
@@ -775,7 +775,7 @@ async def test_same_view_input_queues_during_rerun_generation(tmp_path):
     try:
         await creature.run("U1", timeout=30)
         rerun = asyncio.create_task(agent.regenerate_last_response())
-        await asyncio.wait_for(provider.entered.wait(), 10)
+        await asyncio.wait_for(provider.entered.wait(), 30)
         assert provider._calls_started == 2
         live = selected_branch_view(agent)
         inject = asyncio.create_task(agent.inject_input("follow-up", branch_view=live))

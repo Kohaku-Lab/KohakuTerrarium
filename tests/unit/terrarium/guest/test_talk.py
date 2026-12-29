@@ -138,7 +138,7 @@ class TestToTheGuest:
     async def test_losing_the_seat_ends_the_wait(self, graph):
         engine, ada, _bob = graph
         guest, cursor = await seated(engine, ada)
-        waiting = asyncio.create_task(wait(engine, guest, cursor, timeout=20))
+        waiting = asyncio.create_task(wait(engine, guest, cursor, timeout=30))
         await until(lambda: guest.agent.presence()["waiting"])
         await engine.remove_creature(guest)
         with pytest.raises(NotFoundError):

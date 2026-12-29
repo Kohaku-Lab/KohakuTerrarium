@@ -20,6 +20,7 @@ from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory._internal.transport.inproc import (
     InProcTransport,
 )
+from tests.helpers.waiting import wait_until
 
 
 @pytest.fixture(autouse=True)
@@ -53,6 +54,7 @@ async def _start_pair(port=1):
     )
     client = ClientConnector(cfg_c, InProcTransport())
     await client.start()
+    await wait_until(lambda: "w1" in host.alive_clients())
     return host, client
 
 

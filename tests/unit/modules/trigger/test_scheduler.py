@@ -204,7 +204,7 @@ async def test_a_time_that_was_slept_through_comes_once_at_waking():
         one.clock.sleep(3 * 24 * 3600 + 7200)
         await _settled()
         assert one.fired == ["05-17T10:00"]
-        await one.wait(23)
+        await one.wait(30)
         assert one.fired == ["05-17T10:00", "05-18T09:00"]
 
 

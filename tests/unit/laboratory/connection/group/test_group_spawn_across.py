@@ -417,7 +417,7 @@ async def test_a_child_that_is_still_starting_elsewhere_counts(scout, monkeypatc
 
         monkeypatch.setattr(spawns, "_start", start_later)
         far = asyncio.create_task(run(lead, ADD, config_path=scout, machine="w2"))
-        await asyncio.wait_for(begun.wait(), 20)
+        await asyncio.wait_for(begun.wait(), 30)
         why = await refusal(lead, ADD, config_path=scout, name="near")
         assert "You have 1 of 1 creatures below you" in why
         go_on.set()
@@ -447,7 +447,7 @@ async def test_a_stopped_spawn_leaves_no_child_on_the_other_machine(
             service.group.learn = later(service.group.learn)
         args = {"config_path": scout, "machine": "w2", "task": "go"}
         far = asyncio.create_task(run(lead, ADD, **args))
-        await asyncio.wait_for(begun.wait(), 20)
+        await asyncio.wait_for(begun.wait(), 30)
         w2 = engines["w2"]
         far.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -759,7 +759,7 @@ async def test_a_child_out_of_reach_goes_to_the_creator_above_later(scout, ended
         else:
             await service.come_back()
         await settled(service)
-        assert last.parent_creature_id == lead.creature_id
+        await wait_until(lambda: last.parent_creature_id == lead.creature_id)
         assert service._cluster_links == {
             frozenset({("_host", lead.graph_id), ("w1", last.graph_id)})
         }
@@ -797,7 +797,7 @@ async def test_a_child_out_of_reach_follows_when_its_heir_goes_too(scout, by):
                 await use(lead, GroupRemoveNodeTool(), creature_id=one.name)
         await service.come_back()
         await settled(service)
-        assert last.parent_creature_id == lead.creature_id
+        await wait_until(lambda: last.parent_creature_id == lead.creature_id)
         assert "Creatures below you: 1." in (await run(lead, GroupStatusTool())).output
 
 

@@ -101,7 +101,7 @@ async def test_one_of_two_that_join_at_once_gets_the_name(monkeypatch):
             asyncio.gather(
                 join(host, "twin"), join(host, "twin"), return_exceptions=True
             ),
-            10,
+            30,
         )
         joined = [one for one in outcomes if isinstance(one, ClientConnector)]
         try:

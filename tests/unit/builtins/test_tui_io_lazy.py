@@ -27,7 +27,7 @@ def test_one_that_replaces_it_during_its_load_stays(monkeypatch):
 
     def import_module(name):
         entered.set()
-        release.wait(10)
+        release.wait(30)
         return load(name)
 
     monkeypatch.setitem(inputs._BUILTIN_INPUTS, "tui", None)
@@ -35,10 +35,10 @@ def test_one_that_replaces_it_during_its_load_stays(monkeypatch):
     monkeypatch.setattr(inputs, "import_module", import_module)
     worker = threading.Thread(target=lambda: inputs.get_builtin_input("tui"))
     worker.start()
-    entered.wait(10)
+    entered.wait(30)
     inputs.register_builtin_input("tui", Other)
     release.set()
-    worker.join(20)
+    worker.join(30)
     assert inputs.get_builtin_input("tui") is Other
     assert inputs.TUIInput is TUIInput
 

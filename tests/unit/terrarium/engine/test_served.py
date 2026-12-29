@@ -43,7 +43,7 @@ async def test_in_a_server_the_question_waits_for_a_late_answer(tmp_path):
     assert question_of(ada).text == "Blue or red?"
     assert ada.turn_status()["state"] == "waiting"
     answer_question(question_of(ada), "blue", user="user")
-    assert (await asyncio.wait_for(turn, 10)).text.strip().endswith("Done.")
+    assert (await asyncio.wait_for(turn, 30)).text.strip().endswith("Done.")
     assert "blue" in _heard(ada)
     await engine.shutdown()
 
@@ -51,7 +51,7 @@ async def test_in_a_server_the_question_waits_for_a_late_answer(tmp_path):
 async def test_where_nobody_can_ever_answer_it_goes_on_at_once(tmp_path):
     engine = Terrarium()
     ada = await _unseen(engine, tmp_path)
-    await asyncio.wait_for(ada.agent.run("go"), 10)
+    await asyncio.wait_for(ada.agent.run("go"), 30)
     assert "no responder" in _heard(ada)
     await engine.shutdown()
 

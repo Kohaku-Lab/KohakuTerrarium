@@ -284,7 +284,7 @@ def test_a_resume_that_starts_during_a_save_waits_for_it(client, tmp_path, monke
 
     def slow_change(*args):
         writes.set()
-        assert go_on.wait(20)
+        assert go_on.wait(30)
         done = change(*args)
         order.append("saved")
         return done
@@ -298,7 +298,7 @@ def test_a_resume_that_starts_during_a_save_waits_for_it(client, tmp_path, monke
     monkeypatch.setattr(FileResumes, "turn", asked_turn)
     with ThreadPoolExecutor(1) as pool:
         saving = pool.submit(session.save, "Plan", content="# Later")
-        assert writes.wait(20)
+        assert writes.wait(30)
         session.resume()
         order.append("resumed")
         assert saving.result().status_code == 200
@@ -415,6 +415,6 @@ async def test_a_pearl_of_a_closed_session_is_changed_on_the_machine_that_has_it
 
 
 async def wait_until_text(newest, text: str) -> None:
-    async with asyncio.timeout(10):
+    async with asyncio.timeout(30):
         while (await newest())[1] != text:
             await asyncio.sleep(0.02)

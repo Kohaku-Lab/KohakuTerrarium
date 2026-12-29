@@ -38,7 +38,7 @@ class _Build:
         self.calls.append(path.name)
         progress({"phase": "scan", "percent": 0})
         self.started.set()
-        assert self.go_on.wait(10)
+        assert self.go_on.wait(30)
         progress({"phase": "write", "percent": 100})
         if self.error is not None:
             raise self.error

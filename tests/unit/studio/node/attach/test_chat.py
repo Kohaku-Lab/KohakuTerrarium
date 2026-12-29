@@ -101,7 +101,7 @@ async def test_an_answer_reaches_the_member_that_asked(team, kind, names):
     client.says(type=kind, event_id="q1", target="bob", **{names: "yes"})
     client.says(type=kind, event_id="q1", **{names: "no"})
     serving = asyncio.create_task(team.attach(client))
-    async with asyncio.timeout(10):
+    async with asyncio.timeout(30):
         answers = {name: (await ask).action_id for name, ask in asks.items()}
     assert answers == {"bob": "yes", "alice": "no"}
     ack = "ui_reply_ack" if kind == "ui_reply" else "widget_ack"

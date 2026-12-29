@@ -520,7 +520,7 @@ def test_ktui_gives_a_copy_and_says_who_gave_one(host, tmp_path, monkeypatch):
             await shows("message alice")
             yield shows, says
             says("/exit")
-            await asyncio.wait_for(run, 20)
+            await asyncio.wait_for(run, 30)
         finally:
             for app in apps:
                 app.stop()

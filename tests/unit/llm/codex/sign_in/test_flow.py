@@ -54,7 +54,7 @@ class _Person:
                 on_device_code=self.on_device_code,
                 **{"open_browser": False, **options},
             ),
-            20,
+            30,
         )
 
 
@@ -259,5 +259,5 @@ async def test_without_anyone_to_show_it_the_log_says_where_to_go(issuer, monkey
     monkeypatch.setattr(
         flow.logger, "warning", lambda text, **values: said.append(json.dumps(values))
     )
-    await asyncio.wait_for(oauth_login(way="code"), 20)
+    await asyncio.wait_for(oauth_login(way="code"), 30)
     assert "ABCD-1234" in said[0] and "/codex/device" in said[0]

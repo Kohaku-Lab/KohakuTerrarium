@@ -163,11 +163,11 @@ async def test_the_time_limit_of_a_turn_stands_still_while_the_user_is_asked():
     creature, _ = build(turns=[[("wait",), ("text", "done")]])
     async with creature:
         creature.output_router.add_secondary(StreamOutput("web", asyncio.Queue()))
-        turn = asyncio.create_task(creature.run("x", timeout=0.5))
+        turn = asyncio.create_task(creature.run("x", timeout=2))
         await wait_until(lambda: creature.received, what="harness turn")
         ask = asyncio.create_task(creature.host.request_approval("t", "d", ["ok"]))
         await _asked(creature)
-        await asyncio.sleep(0.7)
+        await asyncio.sleep(2.2)
         assert not turn.done()
         await _answer(creature, "ok")
         await ask

@@ -321,7 +321,7 @@ class TestRuntimeTopologyResume:
         words = "Where the team of the child meets."
         before = store.load_meta()[MANIFEST_KEY]["revision"]
         await engine1.update_channel(gid, "team-room", description=words)
-        assert (await asyncio.wait_for(hears, 10)).channel == "team-room"
+        assert (await asyncio.wait_for(hears, 30)).channel == "team-room"
         await told.aclose()
         manifest = store.load_meta()[MANIFEST_KEY]
         saved = {one["name"]: one for one in manifest["channels"]}

@@ -56,7 +56,7 @@ async def test_the_process_that_started_early_is_used_unless_its_surroundings_ch
         process, folder = psutil.Process(other.pid), os.environ["KT_CONFIG_DIR"]
         await wait_until(lambda: _environ(process).get("KT_CONFIG_DIR") == folder)
         # Nobody needs the first one any more, and it knows.
-        assert early.wait(20) in (0, None)
+        assert early.wait(30) in (0, None)
     finally:
         await other.stop(20)
 

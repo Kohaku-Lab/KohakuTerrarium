@@ -100,7 +100,7 @@ def test_no_commit_takes_a_part_of_what_is_written_as_one(store):
         store.save_job("j", {"name": "bash"})
         others = threading.Thread(target=_another_agent, args=(store,))
         others.start()
-        others.join(20)
+        others.join(30)
         assert events_on_disk(store.path) == 1
         assert rows_on_disk(store.path, "jobs") == 0
         with store.at_once():

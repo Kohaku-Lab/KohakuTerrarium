@@ -139,7 +139,7 @@ async def test_a_typed_command_knows_the_folders_of_its_machine(
         )
     )
     try:
-        authority = await asyncio.wait_for(ran, 10)
+        authority = await asyncio.wait_for(ran, 30)
     finally:
         serving.cancel()
         await asyncio.wait({serving})

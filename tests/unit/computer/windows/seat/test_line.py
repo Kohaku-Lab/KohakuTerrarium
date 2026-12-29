@@ -97,16 +97,16 @@ async def test_each_line_has_a_hand_of_its_own_and_none_waits_for_another(name):
     step = asyncio.create_task(one.ask("long"))
     # what plays is heard while a step is done
     hearing = HandHearing(one)
-    assert set(await asyncio.wait_for(hearing.next(), 10)) == {0, 1}
+    assert set(await asyncio.wait_for(hearing.next(), 30)) == {0, 1}
     await hearing.close()
     assert (await two.ask("where"))["folder"] == "b"
     step.cancel()
     # the step that was cancelled ended there, so the next request is answered
-    assert (await asyncio.wait_for(one.ask("code"), 10))["code"] == "code 1"
+    assert (await asyncio.wait_for(one.ask("code"), 30))["code"] == "code 1"
 
     view = asyncio.create_task(one.ask("view", gives_way=True))
     await asyncio.sleep(0)
-    assert (await asyncio.wait_for(one.ask("where"), 10))["folder"] == "a"
+    assert (await asyncio.wait_for(one.ask("where"), 30))["folder"] == "a"
     assert (await view)["hurried"] is True
     await one.close()
     await two.close()

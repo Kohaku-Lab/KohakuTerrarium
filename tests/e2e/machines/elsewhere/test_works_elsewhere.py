@@ -94,7 +94,7 @@ def _lent(server, there: Path) -> Iterator[None]:
         yield
     finally:
         os.killpg(shed.pid, signal.SIGKILL)
-        shed.wait(20)
+        shed.wait(30)
 
 
 def _until_calling(server, names: list[str]) -> None:

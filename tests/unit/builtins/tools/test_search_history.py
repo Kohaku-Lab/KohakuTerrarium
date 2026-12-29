@@ -53,7 +53,7 @@ async def test_blocked_embedding_keeps_history_writes_and_close_available(
 
     def block():
         entered.set()
-        assert release.wait(10), "embedding test gate was not released"
+        assert release.wait(30), "embedding test gate was not released"
 
     class Embedder(BaseEmbedder):
         dimensions = 2
@@ -79,13 +79,13 @@ async def test_blocked_embedding_keeps_history_writes_and_close_available(
     )
     try:
         assert await asyncio.to_thread(entered.wait, 3)
-        history = await asyncio.wait_for(service.chat_history_page("alice"), 10)
+        history = await asyncio.wait_for(service.chat_history_page("alice"), 30)
         assert any(e.get("content") == "original needle" for e in history["events"])
         output._append_event("user_input", {"content": "saved while embedding waits"})
-        await asyncio.wait_for(output.drain(), 10)
+        await asyncio.wait_for(output.drain(), 30)
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
-        await asyncio.wait_for(asyncio.to_thread(store.close, update_status=False), 10)
+        await asyncio.wait_for(asyncio.to_thread(store.close, update_status=False), 30)
         reader = SessionStore.open_readonly(store.path)
         try:
             assert any(

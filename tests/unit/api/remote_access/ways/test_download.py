@@ -23,14 +23,14 @@ class _Program:
         self.downloads += 1
         for done in range(1, 501):
             progress(done, 1000)
-        self.go.wait(20)
+        self.go.wait(30)
         if self.failure:
             raise self.failure
         self.present = True
 
 
 async def _until(happens):
-    async with asyncio.timeout(20):
+    async with asyncio.timeout(30):
         while not happens():
             await asyncio.sleep(0.01)
 

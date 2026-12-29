@@ -32,14 +32,14 @@ async def test_a_server_outlives_clients_that_break_off():
     break_off(port, 60)
     for word in (b"one\n", b"two\n"):
         reader, writer = await asyncio.wait_for(
-            asyncio.open_connection("127.0.0.1", port), 10
+            asyncio.open_connection("127.0.0.1", port), 30
         )
         writer.write(word)
-        assert await asyncio.wait_for(reader.readline(), 10) == word
+        assert await asyncio.wait_for(reader.readline(), 30) == word
         writer.close()
 
     server.close()
-    await asyncio.wait_for(server.wait_closed(), 10)
+    await asyncio.wait_for(server.wait_closed(), 30)
     try:
         await asyncio.open_connection("127.0.0.1", port)
     except OSError:

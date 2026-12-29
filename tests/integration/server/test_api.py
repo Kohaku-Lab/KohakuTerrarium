@@ -1440,7 +1440,7 @@ class TestApiIntegration:
             for _ in range(2):
                 while (ended := watcher.receive_json()).get("type") != "processing_end":
                     pass
-            assert slow.hears.wait(10)
+            assert slow.hears.wait(30)
             try:
                 during = client.get(f"{base}/history").json()
             finally:

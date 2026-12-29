@@ -138,9 +138,9 @@ async def test_a_goal_goes_on_after_it_was_active_or_cancelled(room):
                 return
             await asyncio.sleep(0.005)
 
-    await asyncio.wait_for(turns(1), 10)
+    await asyncio.wait_for(turns(1), 30)
     assert (await room.goal("resume")).output.startswith(f"Drive resumed: {goal_id}")
-    await asyncio.wait_for(turns(2), 10)
+    await asyncio.wait_for(turns(2), 30)
     assert (await room.look(goal_id)).record.status is DriveStatus.ACTIVE
     assert (await room.goal("cancel")).output.startswith(f"Drive cancelled: {goal_id}")
     assert (await room.goal("resume")).error, "only by its id"

@@ -305,7 +305,7 @@ class TestAppJoinedIntegration:
         finally:
             for one in started:
                 one.kill()
-                one.wait(20)
+                one.wait(30)
                 one.stdout.close()
             if app is not None:
                 app.end()

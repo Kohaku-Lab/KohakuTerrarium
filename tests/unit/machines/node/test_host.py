@@ -164,6 +164,7 @@ async def test_a_blocked_machine_stays_out_until_it_is_unblocked(tmp_path):
             await join(door, name, machine=machine)
             for name, machine in (("a", "bad"), ("b", "bad"), ("c", "good"))
         ]
+        await wait_until(lambda: host.alive_clients() == {"a", "b", "c"})
         await host.block_client("a")
         assert host.alive_clients() == {"c"}
         await host.block_client("silent")

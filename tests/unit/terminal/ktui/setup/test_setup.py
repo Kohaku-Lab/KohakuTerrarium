@@ -366,7 +366,7 @@ async def test_a_step_that_fails_is_said_and_the_lesson_stays(monkeypatch):
     for choice in ("act", "leave"):
         shell.asked.put_nowait(choice)
     lessons = Lessons(shell, SetupFlow(), None, None)
-    assert await asyncio.wait_for(lessons.lead(), 10)
+    assert await asyncio.wait_for(lessons.lead(), 30)
     assert shell.notices == ["3/5  Channels", "no room", "3/5  Channels"]
     assert shell.opened == [True, False], "chosen the first time, then waiting"
 

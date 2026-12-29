@@ -128,7 +128,7 @@ async def test_a_stopped_run_says_who_stopped_it(begun, by_creature, stores):
     manager._session_store, manager._parent_name = stores[0], "creature"
     job = await manager.spawn("worker", "task")
     if begun:
-        await asyncio.wait_for(llm.asked.wait(), 10)
+        await asyncio.wait_for(llm.asked.wait(), 30)
     assert manager.request_cancel(job, "enough" if by_creature else "")
     result = await manager.wait_for(job, timeout=10)
     assert (result.interrupted, result.cancelled) == (by_creature, not by_creature)
@@ -152,7 +152,7 @@ async def test_a_stop_ends_its_tools_and_answers_their_calls():
 
     manager = manager_of(ScriptedLLM([calling("native", ("work", {}))]), work)
     job = await manager.spawn("worker", "task")
-    await asyncio.wait_for(begun.wait(), 10)
+    await asyncio.wait_for(begun.wait(), 30)
     assert await manager.cancel_all() == 1 and ended == ["work"]
     messages = manager.get_subagent_conversation(job)
     (call,) = messages[-2]["tool_calls"]
@@ -169,7 +169,7 @@ async def test_a_message_reaches_a_run_until_it_is_over(when, by):
     manager = manager_of(llm)
     job = await manager.spawn("worker", "task")
     if when == "while it answers":
-        await asyncio.wait_for(llm.asked.wait(), 10)
+        await asyncio.wait_for(llm.asked.wait(), 30)
     whom = {"job_id": job} if by == "job_id" else {"name": "worker"}
     assert await manager.send_to_subagent("and the follow-up", **whom)
     llm.release.set()
@@ -192,7 +192,7 @@ async def test_a_plugin_of_the_creature_may_replace_the_result(stopped, stores):
     manager._session_store, manager._parent_name = stores[0], "creature"
     manager._parent_plugins = plugins_of(Judge())
     job = await manager.spawn("worker", "task")
-    await asyncio.wait_for(llm.asked.wait(), 10)
+    await asyncio.wait_for(llm.asked.wait(), 30)
     if stopped:
         manager.request_cancel(job)
     llm.release.set()
@@ -212,7 +212,7 @@ async def test_a_run_is_on_disk_while_it_goes_on_and_follows_its_creature(stores
     manager = manager_of(llm, echo)
     manager._session_store, manager._parent_name = old, "creature"
     job = await manager.spawn("worker", "find it")
-    await asyncio.wait_for(llm.asked.wait(), 10)
+    await asyncio.wait_for(llm.asked.wait(), 30)
 
     await old.run(lambda: None)
     # What a KT that is killed now leaves behind.

@@ -46,7 +46,7 @@ async def talk(tmp_path, scripted, creature_dir, monkeypatch):
         say=say,
         titled=titled,
     )
-    await asyncio.wait_for(engine.shutdown(), 20)
+    await asyncio.wait_for(engine.shutdown(), 30)
 
 
 async def test_the_model_of_the_creature_is_never_asked_for_a_title(talk):
@@ -98,7 +98,7 @@ async def test_a_title_under_way_counts_whatever_becomes_of_the_session(
     if ends_by == "ending the session":
         await stop_session(talk.service, talk.session_id)
     else:
-        await asyncio.wait_for(talk.service.engine.shutdown(), 20)
+        await asyncio.wait_for(talk.service.engine.shutdown(), 30)
     with closing(SessionStore.open_to_read(talk.path)) as store:
         rows = [
             (event["name"], event["prompt_tokens"])

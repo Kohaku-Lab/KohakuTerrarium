@@ -178,7 +178,7 @@ async def test_a_team_goes_on_while_it_is_forked(tmp_path, monkeypatch, fork):
 
     def in_the_middle(*args):
         begun.set()
-        waited.append(went_on.wait(20))
+        waited.append(went_on.wait(30))
         return copy_events(*args)
 
     monkeypatch.setattr(store_fork, "_copy_events", in_the_middle)

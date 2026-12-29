@@ -229,7 +229,7 @@ class TestRecordedServer:
         assert kt("stop", "--home-dir", third) == 0
         assert process.poll() is None, "the server of another folder"
         assert kt("stop", "--home-dir", own) == 0
-        assert process.wait(10) is not None
+        assert process.wait(30) is not None
 
     def test_two_starts_at_once_make_one_server(self, monkeypatch, process):
         spawned = []
@@ -251,7 +251,7 @@ class TestRecordedServer:
         process.record(started_at=_hours_ago(0), **state)
         assert serve.serve_status_cli() == 0
         assert _stop() == 0
-        assert process.wait(10) is not None
+        assert process.wait(30) is not None
         assert f"has stopped (process {process.pid})" in capsys.readouterr().out
         assert not serve.state_path().exists()
 

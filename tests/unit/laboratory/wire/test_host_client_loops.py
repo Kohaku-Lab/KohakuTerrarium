@@ -48,6 +48,7 @@ async def _start_pair(port=1, heartbeat_interval=10.0, heartbeat_timeout=5.0, ca
         InProcTransport(),
     )
     await client.start()
+    await wait_until(lambda: "w1" in host.alive_clients())
     return host, client
 
 

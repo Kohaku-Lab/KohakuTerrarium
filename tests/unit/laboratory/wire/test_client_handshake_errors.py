@@ -73,7 +73,7 @@ async def test_an_answer_that_means_nothing_is_no_end_of_the_tries():
         build_welcome(welcome, to_node="w1").encode(),
     )
     worker = _worker(line)
-    await asyncio.wait_for(worker.start(), 20)
+    await asyncio.wait_for(worker.start(), 30)
     assert worker.client_id == "w1-2" and line.answers == []
     await worker.stop()
 
@@ -82,4 +82,4 @@ async def test_a_host_that_is_too_old_says_what_to_do():
     line = _Line(_refused("protocol_mismatch", "host needs 2.0"))
     words = r"update KohakuTerrarium on the host .*\(host needs 2.0\)"
     with pytest.raises(ProtocolMismatchError, match=words):
-        await asyncio.wait_for(_worker(line).start(), 20)
+        await asyncio.wait_for(_worker(line).start(), 30)

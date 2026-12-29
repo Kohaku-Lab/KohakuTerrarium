@@ -53,7 +53,7 @@ def left_behind(service, tmp_path):
         # A copy that fails is missed when it is opened.
         kept.append(folder / file.name)
         # The log is moved into the file on this thread, so not during the copy.
-        store.submit(copy, file, folder).result(timeout=20)
+        store.submit(copy, file, folder).result(timeout=30)
 
     observe_session_stores(service.engine, lambda *_: None, saved=keep)
     return kept

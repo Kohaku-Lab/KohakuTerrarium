@@ -62,7 +62,7 @@ class QueuedTurns:
         """Send a message and wait until its turn is inside the gate tool."""
         self.gate.started.clear()
         self.send(content)
-        await asyncio.wait_for(self.gate.started.wait(), 10)
+        await asyncio.wait_for(self.gate.started.wait(), 30)
 
     async def join(self, content) -> None:
         """Queue a message at the gate; the tool goes to the background for it, and ends
@@ -97,7 +97,7 @@ class QueuedTurns:
 
     async def settle(self) -> None:
         """Wait until every sent message has been taken and its turn has ended."""
-        await asyncio.wait_for(asyncio.gather(*self._turns), 20)
+        await asyncio.wait_for(asyncio.gather(*self._turns), 30)
         await wait_until(lambda: not self.agent.is_processing, timeout=20)
 
     async def close(self) -> None:

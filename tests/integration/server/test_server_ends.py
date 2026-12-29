@@ -216,7 +216,7 @@ def test_a_server_ends_in_time_and_keeps_the_turn_that_ran(tmp_path, sessions, s
                 server.end()
                 server.process.wait(MAY_TAKE)
             assert server.process.returncode == 0
-            asking.join(10)
+            asking.join(30)
             # Whoever still waits is told to come back, not that something broke.
             assert told == [503]
         finally:

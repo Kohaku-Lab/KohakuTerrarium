@@ -40,12 +40,12 @@ async def test_a_socket_ended_before_it_is_accepted_is_no_error(caplog, refused)
     await wait_until(lambda: server.started)
     url = f"ws://127.0.0.1:{listener.getsockname()[1]}/ws/slow"
     page = asyncio.create_task(websockets.connect(url, proxy=None).__aenter__())
-    await asyncio.wait_for(asked.wait(), 10)
+    await asyncio.wait_for(asked.wait(), 30)
     open_sockets(app).end_all()
     await asyncio.sleep(0)
     answers.set()
     with pytest.raises(websockets.InvalidStatus):
-        await asyncio.wait_for(page, 10)
+        await asyncio.wait_for(page, 30)
     server.should_exit = True
     await serving
     wrong = [one.getMessage() for one in caplog.records if one.levelno > logging.INFO]

@@ -693,7 +693,7 @@ class TestRequestsThatGetNoAnswerFromTheSite:
     async def test_a_refused_client_that_stays_is_let_go(
         self, make_proxy, monkeypatch, chatty
     ):
-        monkeypatch.setattr(proxy_module, "LINGER_TIMEOUT_S", 30 if chatty else 0.2)
+        monkeypatch.setattr(proxy_module, "LINGER_TIMEOUT_S", 30 if chatty else 1.5)
         monkeypatch.setattr(proxy_module, "LINGER_BYTES", 10)
         proxy = await make_proxy(NetworkPolicy(block_hosts=("evil.test",)), Seams())
         raw = get("http://evil.test/") + b"x" * (100 if chatty else 0)

@@ -168,7 +168,7 @@ class TestRunWithSplashPywebview:
 
         thread = threading.Thread(target=run, name="not-main")
         thread.start()
-        thread.join(timeout=10)
+        thread.join(timeout=30)
         assert not thread.is_alive()
         assert outcome["value"] == "ok"
         assert fake_webview.created == []

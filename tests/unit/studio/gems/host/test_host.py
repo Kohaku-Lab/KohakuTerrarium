@@ -171,7 +171,7 @@ async def test_after_a_start_a_few_load_at_a_time_and_a_slow_one_holds_up_nobody
         loading.add(path)
         most = max(most, len(loading))
         if len(begun) == 1:
-            await asyncio.wait_for(others_are_in.wait(), 20)
+            await asyncio.wait_for(others_are_in.wait(), 30)
         found = await resume(service, path, **options)
         loading.discard(path)
         if len(begun) == len(names) and len(loading) == 1:

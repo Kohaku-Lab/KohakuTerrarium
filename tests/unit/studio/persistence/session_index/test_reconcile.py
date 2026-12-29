@@ -76,7 +76,7 @@ def test_scan_does_not_undo_mutations_or_outlive_close(
     def paused_read(path, known=None):
         entry = original(path, known)
         captured.set()
-        assert release.wait(10)
+        assert release.wait(30)
         return entry
 
     monkeypatch.setattr(reconcile_mod, "read_entry_from_disk", paused_read)

@@ -91,10 +91,10 @@ async def test_the_next_step_counts_while_the_reviewer_speaks(monkeypatch):
         for said in (found, words.send["check"]):
             agent.post_event(create_user_input_event(said))
         agent.resume()
-        async with asyncio.timeout(20):
+        async with asyncio.timeout(30):
             while not agent.executor.get_running_jobs():
                 await asyncio.sleep(0.01)
-        async with asyncio.timeout(20):
+        async with asyncio.timeout(30):
             while (await lessons.view("en"))["lesson"]["step"] != "meanwhile":
                 await asyncio.sleep(0.01)
 

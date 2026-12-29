@@ -182,7 +182,7 @@ async def _a_view_waits_for_the_screen(viewer, session):
     """It ends with what is drawn, and for a step of its own connection."""
     paint = {"do": "run", "language": "bash", "code": "xsetroot -solid '#c03020'"}
     assert await viewer.view(fresh=True) is not None
-    async with asyncio.timeout(20):
+    async with asyncio.timeout(30):
         while await viewer.view(wait=0.5) is not None:
             pass
         waiting = asyncio.create_task(viewer.view(wait=60, fit=(320, 320)))

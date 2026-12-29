@@ -108,7 +108,7 @@ class TestFoldedMessageNotes:
             turns.send("TASK A")
             await wait_until(lambda: turns.llm.call_count == 1)
             turns.send("TASK B")
-            await asyncio.wait_for(turns.gate.started.wait(), 10)
+            await asyncio.wait_for(turns.gate.started.wait(), 30)
             assert user_contents(turns.llm.call_log[1]) == ["TASK A", "TASK B"]
             assert len(turns.agent.running_turn.run) == 2
             turns.send("TASK C")

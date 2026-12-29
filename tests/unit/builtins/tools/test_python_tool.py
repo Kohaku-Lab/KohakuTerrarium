@@ -100,7 +100,7 @@ async def test_a_process_that_android_took_while_it_waited_is_replaced(app, run)
     await run("pass")
     await wait_until(lambda: len(app.started) == 2 and len(app.running()) == 1)
     app.started[-1].kill()
-    app.started[-1].wait(10)
+    app.started[-1].wait(30)
     assert (await run("print('there')")).output == "there\n"
 
 

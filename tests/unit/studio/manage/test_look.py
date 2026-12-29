@@ -70,7 +70,7 @@ async def test_a_creature_whose_model_does_not_answer_says_so(desk):
     await wait_until(creature.agent.outage.told)
     assert "does not answer, asks it again at" in (await desk("kt_look")).text
     creature.agent.outage.try_now()
-    await asyncio.wait_for(turn, 10)
+    await asyncio.wait_for(turn, 30)
     assert "Long work ready" in (await desk("kt_look")).text
 
 

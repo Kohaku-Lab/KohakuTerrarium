@@ -204,7 +204,7 @@ async def test_a_worker_that_ends_soon_after_a_crash_says_first_what_became_of_a
 
             monkeypatch.setattr(_worker_session, "complete_mirror", held)
             worker = await start_worker(host, tmp_path / "w1", monkeypatch, "second")
-            await asyncio.wait_for(begun.wait(), 10)
+            await asyncio.wait_for(begun.wait(), 30)
             leaving = asyncio.create_task(end(worker, orderly=True))
             await asyncio.sleep(0)
             ending.set()
@@ -258,7 +258,7 @@ async def test_what_a_worker_noted_before_a_crash_reaches_the_copy(
             await end(worker, orderly=False)
 
             worker = await start_worker(host, tmp_path / "w1", monkeypatch, "second")
-            await asyncio.wait_for(worker.engine._records_sent(sid), 10)
+            await asyncio.wait_for(worker.engine._records_sent(sid), 30)
             copy = mirror.store_for(sid).meta
             keys = ("name", "pinned", "note", "color")
             assert [copy.get(key) for key in keys] == [

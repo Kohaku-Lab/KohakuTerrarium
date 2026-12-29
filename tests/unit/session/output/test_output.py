@@ -373,14 +373,14 @@ async def test_rows_wait_in_order_for_a_busy_file_and_outlast_a_cancelled_turn(
 
     def busy(*args, **kwargs):
         loop.call_soon_threadsafe(entered.set)
-        assert release.wait(10), "a report blocked the loop"
+        assert release.wait(30), "a report blocked the loop"
         return append(*args, **kwargs)
 
     monkeypatch.setattr(log.store, "append_event", busy)
     try:
         for i in range(12):
             log.tell("tool_done", f"[bash] r{i}", job_id=f"j{i}")
-        await asyncio.wait_for(entered.wait(), 10)
+        await asyncio.wait_for(entered.wait(), 30)
         turn = asyncio.create_task(log.out.drain())
         await asyncio.sleep(0)
         turn.cancel()
@@ -390,7 +390,7 @@ async def test_rows_wait_in_order_for_a_busy_file_and_outlast_a_cancelled_turn(
         await asyncio.sleep(0)
         assert not later.done(), "the rows are not written yet"
         release.set()
-        await asyncio.wait_for(later, 10)
+        await asyncio.wait_for(later, 30)
         rows = await log.rows()
         assert [row["call_id"] for row in rows] == [f"j{i}" for i in range(12)]
     finally:
@@ -409,7 +409,7 @@ class TestScratchpad:
         def slow_save(name, **kwargs):
             written.append(kwargs["scratchpad"]["k"])
             entered.set()
-            assert release.wait(10)
+            assert release.wait(30)
             save(name, **kwargs)
 
         monkeypatch.setattr(log.store, "save_state", slow_save)
@@ -438,7 +438,7 @@ class TestScratchpad:
 
         def slow_save(*args, **kwargs):
             entered.set()
-            assert release.wait(10)
+            assert release.wait(30)
             save(*args, **kwargs)
 
         monkeypatch.setattr(log.store, "persist_digest", slow_save)

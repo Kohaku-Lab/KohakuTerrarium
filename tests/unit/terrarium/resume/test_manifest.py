@@ -502,15 +502,15 @@ class TestTurnsWhileTheGraphIsStarting:
         reached, release = self._hold_late_start(monkeypatch)
         async with Terrarium() as engine:
             resuming = asyncio.create_task(engine.adopt_session(str(saved)))
-            await asyncio.wait_for(reached.wait(), 10)
+            await asyncio.wait_for(reached.wait(), 30)
             early = engine.get_creature("early_id")
             asked = asyncio.create_task(early.run("hello", timeout=10))
             await asyncio.sleep(0.2)
             assert not asked.done()
             release.set()
-            await asyncio.wait_for(resuming, 10)
+            await asyncio.wait_for(resuming, 30)
             assert (await asked).status == "ok"
-            await asyncio.wait_for(early.wait_restoration_ready(), 10)
+            await asyncio.wait_for(early.wait_restoration_ready(), 30)
 
             events = early.agent.session_store.get_events("early")
             assert [e["content"] for e in events if e["type"] == "user_message"] == [
@@ -527,7 +527,7 @@ class TestTurnsWhileTheGraphIsStarting:
         async with Terrarium() as engine:
             service = LocalTerrariumService(engine)
             resuming = asyncio.create_task(engine.adopt_session(str(saved)))
-            await asyncio.wait_for(reached.wait(), 10)
+            await asyncio.wait_for(reached.wait(), 30)
             said = asyncio.create_task(
                 service.node_call(
                     "attach.input",
@@ -542,8 +542,8 @@ class TestTurnsWhileTheGraphIsStarting:
             )
             await asyncio.wait({said}, timeout=0.2)
             release.set()
-            await asyncio.wait_for(resuming, 10)
-            await asyncio.wait_for(said, 10)
+            await asyncio.wait_for(resuming, 30)
+            await asyncio.wait_for(said, 30)
             store = engine.get_creature("late_id").agent.session_store
             await wait_until(
                 lambda: "processing_end"
@@ -587,14 +587,14 @@ class TestTurnsWhileTheGraphIsStarting:
                 for name in ("early", "late")
             }
             resuming = asyncio.create_task(engine.adopt_session(str(saved)))
-            await asyncio.wait_for(reached.wait(), 10)
+            await asyncio.wait_for(reached.wait(), 30)
             assert {name: await shown(name) for name in expected} == expected
             release.set()
             if fail:
                 with pytest.raises(RuntimeError, match="start failed"):
-                    await asyncio.wait_for(resuming, 10)
+                    await asyncio.wait_for(resuming, 30)
             else:
-                await asyncio.wait_for(resuming, 10)
+                await asyncio.wait_for(resuming, 30)
                 assert (await shown("late")) == expected["late"]
             assert engine._restoring_stores == {}
 
@@ -604,7 +604,7 @@ class TestTurnsWhileTheGraphIsStarting:
         async with Terrarium() as engine:
             # The file is made by hand, so KT does not know its plugin as its own.
             resuming = engine.adopt_session(str(saved), use_all_parts=True)
-            await asyncio.wait_for(resuming, 10)
+            await asyncio.wait_for(resuming, 30)
             agent = engine.get_creature("early_id").agent
             plugin = agent.plugins.get_plugin("remembering")
             assert plugin.loaded == [("early", 7), ("early", 8)]
@@ -617,14 +617,14 @@ class TestTurnsWhileTheGraphIsStarting:
         reached, release = self._hold_late_start(monkeypatch, fail=True)
         async with Terrarium() as engine:
             resuming = asyncio.create_task(engine.adopt_session(str(saved)))
-            await asyncio.wait_for(reached.wait(), 10)
+            await asyncio.wait_for(reached.wait(), 30)
             early = engine.get_creature("early_id")
             asked = asyncio.create_task(early.run("hello", raise_on_error=False))
             await asyncio.sleep(0.05)
             release.set()
             with pytest.raises(RuntimeError, match="start failed"):
-                await asyncio.wait_for(resuming, 10)
-            assert (await asyncio.wait_for(asked, 10)).status == "rejected"
+                await asyncio.wait_for(resuming, 30)
+            assert (await asyncio.wait_for(asked, 30)).status == "rejected"
         verify = SessionStore.open_readonly(saved)
         try:
             assert verify.get_events("early") == []

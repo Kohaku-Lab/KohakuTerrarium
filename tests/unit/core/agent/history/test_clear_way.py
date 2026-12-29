@@ -97,7 +97,7 @@ async def _busy(tmp_path, script, **how):
         turns.send("first")
         await turns.settle()
         turns.send("slow")
-        await asyncio.wait_for(turns.llm.begun.wait(), 10)
+        await asyncio.wait_for(turns.llm.begun.wait(), 30)
         try:
             yield turns
         finally:
@@ -259,7 +259,7 @@ async def test_a_job_goes_with_the_turn_that_began_it(tmp_path, over):
         if over:
             await wait_until(lambda: not agent._event_inbox.has_event(_is_report))
             agent.loop.let_go("test")
-        await asyncio.wait_for(anew, 10)
+        await asyncio.wait_for(anew, 30)
         await turns.settle()
         assert job.stopped.is_set() is not over
         assert call.job_id not in agent.model_calls

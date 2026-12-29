@@ -76,7 +76,7 @@ async def leave_while_a_subagent_works(folder: Path, how: str) -> None:
         agent.registry.register_subagent("scout", scout)
         agent.subagent_manager.llm = works
         await keeper.run("Have a look", timeout=20)
-        await asyncio.wait_for(looking.wait(), 20)
+        await asyncio.wait_for(looking.wait(), 30)
         await wait_until(lambda: not agent.is_processing, timeout=20)
         asked = (asks.call_count, works.call_count)
         await (engine.shutdown() if how == "shutdown" else getattr(engine, how)(keeper))

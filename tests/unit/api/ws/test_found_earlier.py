@@ -202,6 +202,7 @@ async def test_a_list_shows_what_a_held_file_said_last_and_is_read_again(
         return readings[-1]
 
     monkeypatch.setattr(atomic, "PATIENCE_SECONDS", 0)
+    monkeypatch.setattr(changes, "SETTLE_SECONDS", 20)
     monkeypatch.setattr(Path, "open", open_if_free)
     monkeypatch.setattr(changes, "KINDS", {"list": Kind(read_it, of=(source,))})
     page = await _window("list")

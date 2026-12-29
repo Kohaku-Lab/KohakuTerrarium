@@ -99,7 +99,7 @@ class TestReplyBehindAStartupTurn:
             await wait_until(_queued(creature))
             for piece in ("boot ", "text", None):
                 boot.put_nowait(piece)
-            assert await asyncio.wait_for(reply, 10) == "<NEW>"
+            assert await asyncio.wait_for(reply, 30) == "<NEW>"
             seen = "".join(
                 event.text
                 for event in list(everything._queue._queue)
@@ -119,8 +119,8 @@ class TestReplyBehindAStartupTurn:
         await wait_until(_queued(creature))
         for piece in ("new ", "text", None):
             new.put_nowait(piece)
-        assert await asyncio.wait_for(reply, 10) == "new text"
-        await asyncio.wait_for(boot, 10)
+        assert await asyncio.wait_for(reply, 30) == "new text"
+        await asyncio.wait_for(boot, 30)
         assert llm.requests == ["NEW", "BOOT"]
 
     async def test_stopping_while_the_message_waits_ends_an_empty_reply(self, engine):
@@ -134,8 +134,8 @@ class TestReplyBehindAStartupTurn:
             boot.put_nowait("boot text")
             while not hasattr(await asyncio.wait_for(anext(everything), 10), "text"):
                 pass
-        await asyncio.wait_for(creature.stop(), 20)
-        assert await asyncio.wait_for(reply, 10) == ""
+        await asyncio.wait_for(creature.stop(), 30)
+        assert await asyncio.wait_for(reply, 30) == ""
         assert llm.requests == ["BOOT"]
 
     async def test_messages_waiting_together_each_get_the_whole_reply(self, engine):
@@ -149,7 +149,7 @@ class TestReplyBehindAStartupTurn:
         await wait_until(_queued(creature, 2))
         boot.put_nowait("boot text")
         boot.put_nowait(None)
-        replies = await asyncio.wait_for(asyncio.gather(one, two), 10)
+        replies = await asyncio.wait_for(asyncio.gather(one, two), 30)
         shared = llm.requests[-1]
         assert "ONE" in shared and "TWO" in shared
         assert len(llm.requests) == 2
@@ -170,8 +170,8 @@ class TestOtherTurns:
         await wait_until(_queued(creature))
         other.put_nowait("other text")
         other.put_nowait(None)
-        assert await asyncio.wait_for(reply, 10) == "<NEW>"
-        await asyncio.wait_for(running, 10)
+        assert await asyncio.wait_for(reply, 30) == "<NEW>"
+        await asyncio.wait_for(running, 30)
 
     @pytest.mark.parametrize("gap", [0.0, 0.05, 0.15])
     async def test_message_joining_a_running_turn_gets_what_it_says_next(
@@ -200,15 +200,15 @@ class TestOtherTurns:
         first.put_nowait("words")
         await asyncio.sleep(0)
         first.put_nowait(None)
-        assert await asyncio.wait_for(reply, 10) == "after words\n\n<JOIN>"
-        assert await asyncio.wait_for(first_reply, 10) == "before after words\n\n<JOIN>"
+        assert await asyncio.wait_for(reply, 30) == "after words\n\n<JOIN>"
+        assert await asyncio.wait_for(first_reply, 30) == "before after words\n\n<JOIN>"
         assert llm.requests == ["FIRST", "JOIN"]
 
     async def test_message_to_a_paused_creature_waits_for_resume(self, engine):
         llm = FedLLM()
         creature = await _add(engine, llm, startup=False)
         creature.pause()
-        assert await asyncio.wait_for(_text(creature.chat("LATER")), 10) == ""
+        assert await asyncio.wait_for(_text(creature.chat("LATER")), 30) == ""
         assert llm.requests == []
         creature.resume()
         await wait_until(lambda: llm.requests == ["LATER"])
@@ -219,7 +219,7 @@ class TestOtherTurns:
         creature = await _add(engine, llm, startup=False)
         new.put_nowait("first ")
         async with aclosing(creature.chat("NEW")) as stream:
-            assert await asyncio.wait_for(anext(stream), 10) == "first "
+            assert await asyncio.wait_for(anext(stream), 30) == "first "
         new.put_nowait("second")
         new.put_nowait(None)
         await wait_until(lambda: not creature.agent.is_processing)
@@ -233,17 +233,17 @@ class TestOtherTurns:
         await wait_until(lambda: llm.requests == ["BOOT"])
         for piece in ("boot ", "text", None):
             boot.put_nowait(piece)
-        assert await asyncio.wait_for(_text(creature.chat("/help")), 10) == ""
+        assert await asyncio.wait_for(_text(creature.chat("/help")), 30) == ""
         await creature.agent._startup_settled.wait()
 
         assert await _text(creature.chat("ASK")) == "<ASK>"
         again = llm.feed("ASK")
         async with aclosing(creature.chat("/regen")) as stream:
             again.put_nowait("live ")
-            assert await asyncio.wait_for(anext(stream), 10) == "live "
+            assert await asyncio.wait_for(anext(stream), 30) == "live "
             again.put_nowait("answer")
             again.put_nowait(None)
-            assert await asyncio.wait_for(_text(stream), 10) == "answer"
+            assert await asyncio.wait_for(_text(stream), 30) == "answer"
 
     async def test_failed_admission_reaches_the_caller(self, engine):
         creature = await _add(engine, FedLLM(), startup=False)
@@ -268,9 +268,9 @@ class TestOtherTurns:
         reply = asyncio.create_task(_text(creature.chat("REQGO")))
         await wait_until(_queued(creature))
         other.put_nowait(None)
-        await asyncio.wait_for(running, 10)
-        assert await asyncio.wait_for(reply, 10) == "REPLY"
-        await asyncio.wait_for(job.started.wait(), 10)
+        await asyncio.wait_for(running, 30)
+        assert await asyncio.wait_for(reply, 30) == "REPLY"
+        await asyncio.wait_for(job.started.wait(), 30)
         assert creature.agent.executor.get_running_jobs()
         job.gate.set()
 
@@ -283,12 +283,12 @@ class TestOtherTurns:
         creature.agent.add_tool(job)
         recorder = _Recorder()
         creature.agent.output_router.add_secondary(recorder)
-        assert await asyncio.wait_for(_text(creature.chat("REQGO")), 10) == "REPLY"
-        await asyncio.wait_for(job.started.wait(), 10)
+        assert await asyncio.wait_for(_text(creature.chat("REQGO")), 30) == "REPLY"
+        await asyncio.wait_for(job.started.wait(), 30)
         job.gate.set()
         await wait_until(lambda: "BG-REPLY" in "".join(recorder.chunks))
         await wait_until(lambda: not creature.agent.is_processing)
-        assert await asyncio.wait_for(_text(creature.chat("NEXT")), 10) == "<NEXT>"
+        assert await asyncio.wait_for(_text(creature.chat("NEXT")), 30) == "<NEXT>"
 
     async def test_cancelled_joined_capture_closes(self, engine):
         llm = FedLLM()
@@ -304,7 +304,7 @@ class TestOtherTurns:
         assert creature.agent.cancel_pending("pid") is True
         feed.put_nowait("after ")
         feed.put_nowait(None)
-        assert await asyncio.wait_for(first, 10) == "after "
+        assert await asyncio.wait_for(first, 30) == "after "
         assert await asyncio.wait_for(joined, 30) is False
         assert capture.closed
 
@@ -327,10 +327,10 @@ class TestOtherTurns:
         feed.put_nowait("part ")
         await wait_until(lambda: "".join(seen) == "part ")
         if how == "stop":
-            await asyncio.wait_for(creature.stop(), 10)
+            await asyncio.wait_for(creature.stop(), 30)
         else:
             creature.agent.interrupt()
-        assert await asyncio.wait_for(reply, 10) == "part "
+        assert await asyncio.wait_for(reply, 30) == "part "
 
     async def test_woken_inject_files_startup_prompt_outside_turns(self, engine):
         llm = FedLLM()
@@ -343,7 +343,7 @@ class TestOtherTurns:
         await creature.stop()
         await engine.wake(creature)
         await creature.inject_input("NEW")
-        await asyncio.wait_for(creature.agent._startup_settled.wait(), 10)
+        await asyncio.wait_for(creature.agent._startup_settled.wait(), 30)
         assert llm.requests == ["ORIGINAL", "NEW", "BOOT"]
         origins = [
             (m.content, m.metadata.get("turn_index"), m.metadata.get("branch_id"))

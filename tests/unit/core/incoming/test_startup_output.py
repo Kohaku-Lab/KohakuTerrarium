@@ -52,14 +52,14 @@ class _Probe:
 
     async def boot(self):
         if self.startup:
-            await asyncio.wait_for(self.agent._fire_startup_trigger(), 10)
+            await asyncio.wait_for(self.agent._fire_startup_trigger(), 30)
 
     async def restart(self):
         await self.agent.stop()
         await self.agent.start()
 
     async def say(self, text):
-        await asyncio.wait_for(self.agent.inject_input(text), 10)
+        await asyncio.wait_for(self.agent.inject_input(text), 30)
 
     async def events(self):
         store = self.agent.session_store

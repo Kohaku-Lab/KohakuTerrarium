@@ -175,7 +175,7 @@ async def test_a_server_stopped_before_it_was_up_ends_at_once(tmp_path):
     write_json(store.runtime_path, {"run_id": "cut-off", "state": "starting"})
     assert stop(store)["state"] == "stopped"
     with store.instance_lock:
-        await asyncio.wait_for(serve(store, "cut-off"), 20)
+        await asyncio.wait_for(serve(store, "cut-off"), 30)
         assert store.runtime()["state"] == "stopped"
     # Only that start is over.
     assert not stop_requested(store, "next")

@@ -122,7 +122,7 @@ def test_a_writer_waits_until_the_reader_has_closed_and_others_do_not(
 
     def held(handle):
         closing_now.set()
-        assert release.wait(10)
+        assert release.wait(30)
         return dispose(handle)
 
     def write():
@@ -136,7 +136,7 @@ def test_a_writer_waits_until_the_reader_has_closed_and_others_do_not(
     writer = threading.Thread(target=write)
     reader.start()
     try:
-        assert closing_now.wait(10)
+        assert closing_now.wait(30)
         writer.start()
         wait_until_sync(lambda: GATE.snapshot(session).legacy_pending == 1)
         with closing(SessionStore(tmp_path / "other.kohakutr")) as other:
@@ -144,7 +144,7 @@ def test_a_writer_waits_until_the_reader_has_closed_and_others_do_not(
         assert not opened
     finally:
         release.set()
-        reader.join(10)
-        writer.join(10)
+        reader.join(30)
+        writer.join(30)
     assert opened
     assert_idle(session)

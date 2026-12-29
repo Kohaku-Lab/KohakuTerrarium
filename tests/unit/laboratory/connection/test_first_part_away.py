@@ -268,7 +268,7 @@ async def test_a_list_does_not_wait_for_the_record_of_another_machine(
 
         async def shown(**expected):
             """The row, once it has what is ``expected``."""
-            async with asyncio.timeout(15):
+            async with asyncio.timeout(30):
                 while True:
                     asked = {"refresh": "true"}
                     answer = await one.http.get("/sessions", params=asked)

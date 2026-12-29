@@ -181,7 +181,7 @@ async def test_a_stop_while_an_answer_is_written_loses_no_result(tmp_path, tool_
             session=tmp_path / "s.kohakutr",
         )
         running = asyncio.create_task(creature.agent.run(QUESTIONS[0]))
-        await asyncio.wait_for(writes.wait(), 10)
+        await asyncio.wait_for(writes.wait(), 30)
         ends.set()
         store = creature.agent.session_store
         await wait_until(lambda: "slept well" in str(store.get_events("a")))

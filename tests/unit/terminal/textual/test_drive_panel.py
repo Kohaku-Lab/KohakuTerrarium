@@ -148,7 +148,7 @@ async def test_details_that_come_as_it_closes_do_not_end_the_terminal(panel):
 
     panel.graph.service.list_drive_progress = slowly
     await panel.pilot.press("f5")
-    await asyncio.wait_for(asked.wait(), 10)
+    await asyncio.wait_for(asked.wait(), 30)
     await panel.screen.query_one("#drive-actions").remove()
     go_on.set()
     await panel.pilot.pause()

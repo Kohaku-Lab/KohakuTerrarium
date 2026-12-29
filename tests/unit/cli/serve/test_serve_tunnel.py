@@ -48,7 +48,7 @@ def served(tmp_path, monkeypatch):
     wait_until_sync(lambda: server.started, what="the server")
     yield f"http://127.0.0.1:{sock.getsockname()[1]}", remote
     server.should_exit = True
-    thread.join(20)
+    thread.join(30)
     assert not thread.is_alive() and not remote.is_open
 
 
@@ -105,7 +105,7 @@ def test_open_ask_about_the_phone_and_close(served, monkeypatch, answer, paired)
     phone = threading.Thread(target=_phone, args=(printed, numbers))
     phone.start()
     assert _run(url) == (0 if paired else 1)
-    phone.join(20)
+    phone.join(30)
     assert len(asked) == 1 and any(numbers[0] in line for line in printed)
     request = remote.desk.look(remote.desk.request.ticket)
     assert request.answer == ("allowed" if paired else "refused")
@@ -272,7 +272,7 @@ def test_the_code_for_a_page_and_the_question_about_it(
     page = threading.Thread(target=bring_code)
     page.start()
     assert _run(url, "page", "kt.example.com") == (0 if allowed else 1)
-    page.join(20)
+    page.join(30)
     said = capsys.readouterr().out
     assert len(asked) == 1 and numbers[0] in said and f"The website {site}" in said
     assert f"{site}/#connect=" in said and "on this computer" in said

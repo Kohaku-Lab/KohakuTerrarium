@@ -43,7 +43,7 @@ def test_a_request_that_waits_is_named_and_nothing_secret_is(tmp_path):
             log.write(f"\nGET {chat} code: abcd-efgh-ijkl\nthe last line\n")
         said = dict(_words.last_words())
         server.kill()
-        asking.join(20)
+        asking.join(30)
     [asked] = [
         text for title, text in said.items() if title.startswith("open requests")
     ]

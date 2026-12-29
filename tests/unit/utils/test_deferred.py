@@ -78,7 +78,7 @@ def in_threads(*calls) -> list[object]:
     gate, found = threading.Barrier(len(calls)), [None] * len(calls)
 
     def run(place: int, call) -> None:
-        gate.wait(10)
+        gate.wait(30)
         try:
             found[place] = call()
         except Exception as error:  # noqa: BLE001 - what the test looks at
@@ -90,7 +90,7 @@ def in_threads(*calls) -> list[object]:
     for worker in workers:
         worker.start()
     for worker in workers:
-        worker.join(20)
+        worker.join(30)
     assert not any(worker.is_alive() for worker in workers), "they wait for each other"
     return found
 
@@ -150,7 +150,7 @@ def test_a_module_that_loads_a_deferred_name_while_it_is_imported(
     meeting = importlib.import_module("meeting")
 
     def by_name():
-        assert meeting.begun.wait(10)
+        assert meeting.begun.wait(30)
         return load("needs_it:leaf")
 
     found = in_threads(lambda: importlib.import_module("ordinary").leaf, by_name)

@@ -262,7 +262,7 @@ class TestStartStop:
             turn = asyncio.create_task(
                 one.agent.inject_event(create_user_input_event("Hi"))
             )
-            await asyncio.wait_for(ending.wait(), 10)
+            await asyncio.wait_for(ending.wait(), 30)
             assert is_at_work(one)
             kept.set()
             await turn

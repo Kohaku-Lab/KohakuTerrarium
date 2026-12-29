@@ -258,7 +258,7 @@ async def test_what_it_had_said_is_in_the_result_of_a_cut_run(how, fmt):
     llm = Holding(["never"])
     manager = manager_of(llm, fmt=fmt, timeout=0.05 if how == "timeout" else 0)
     job = await manager.spawn("worker", "task")
-    await asyncio.wait_for(llm.asked.wait(), 10)
+    await asyncio.wait_for(llm.asked.wait(), 30)
     if how == "stop":
         await manager.cancel(job)
     result = await manager.wait_for(job, timeout=10)

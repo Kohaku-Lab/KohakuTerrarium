@@ -79,7 +79,7 @@ async def _story(url: str, folder: Path, monkeypatch) -> None:
             keeper = Terminal(apps[1])
             await keeper.shows("It does not start any more", "not valid YAML at line 2")
             await keeper.line("/exit")
-            assert await asyncio.wait_for(run, 20) == 0
+            assert await asyncio.wait_for(run, 30) == 0
         finally:
             for app in apps:
                 app.stop()

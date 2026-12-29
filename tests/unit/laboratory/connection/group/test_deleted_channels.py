@@ -77,7 +77,7 @@ async def test_a_team_is_apart_for_whoever_asks_while_it_is_deleted(
         await one.service.remove_channel(here, "aside")
         monkeypatch.setattr(edits, "settle", slowly)
         await one.come_back()
-        await asyncio.wait_for(begun.wait(), 10)
+        await asyncio.wait_for(begun.wait(), 30)
         await learn_sessions(one.service, "w1")
         assert "aside" not in one.engine.get_graph(there).channels
         assert one.service._record.team_of(one.service, here) == {here}

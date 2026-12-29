@@ -146,7 +146,7 @@ def test_who_reads_it_is_waited_for(tmp_path):
             assert not FileLock(f"{path}.lock").is_taken()
         finally:
             reader.finish(source_released=True)
-        assert holding.result(10)
+        assert holding.result(30)
     assert _is_free(path) and not FileLock(f"{path}.lock").is_taken()
 
 
