@@ -1181,9 +1181,14 @@ jobs:
           cat release-notes.md
 
       # A dated nightly re-run overwrites its own release rather than
-      # failing on the existing tag.
-      - uses: softprops/action-gh-release@v2
-        with:
+      # failing on the existing tag. All files take about a minute; one that hangs or
+      # that GitHub refuses is sent once more, with all others.
+      - name: Publish the release with its files
+        id: publish
+        uses: softprops/action-gh-release@v2
+        timeout-minutes: 8
+        continue-on-error: true
+        with: &release
           tag_name: ${{ needs.meta.outputs.tag }}
           name: ${{ needs.meta.outputs.title }}
           target_commitish: ${{ needs.meta.outputs.sha }}
@@ -1194,6 +1199,11 @@ jobs:
           # publish as prereleases, so a v2.0.0.dev6 never shows up as
           # "Latest" on the release page. Resolved once, in ``meta``.
           prerelease: ${{ needs.meta.outputs.prerelease == 'true' }}
+      - name: Publish the release with its files once more
+        if: steps.publish.outcome != 'success'
+        uses: softprops/action-gh-release@v2
+        timeout-minutes: 15
+        with: *release
 
       - name: Prune old nightly releases
         if: needs.meta.outputs.keep_nightlies != ''
@@ -1628,8 +1638,10 @@ jobs:
       - name: Add them to the release
         shell: bash
         run: |
-          gh release upload "${TAG}" files/* --clobber -R "${GITHUB_REPOSITORY}"
-          gh release upload "${TAG}" lists/* --clobber -R "${GITHUB_REPOSITORY}"
+          for some in files lists; do
+            add=(gh release upload "${TAG}" "${some}"/* --clobber -R "${GITHUB_REPOSITORY}")
+            timeout 8m "${add[@]}" || timeout 15m "${add[@]}"
+          done
 
       - name: Whether this is still the newest release of its channel
         id: newest
