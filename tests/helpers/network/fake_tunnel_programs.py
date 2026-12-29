@@ -96,9 +96,12 @@ def _stay(folder: Path, again, lost) -> None:
     while not (folder / "end").exists():
         time.sleep(0.02)
         for name, happens in (("lost", lost), ("again", again)):
-            if (folder / name).exists():
+            try:
                 (folder / name).unlink()
-                happens()
+            except (FileNotFoundError, PermissionError):
+                # Not there, or on Windows still held by whoever makes it.
+                continue
+            happens()
 
 
 def _after(args: list[str], option: str) -> str:
