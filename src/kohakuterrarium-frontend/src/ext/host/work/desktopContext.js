@@ -115,8 +115,9 @@ export function createContextRelay({
       const before = realm()
       const epochChanged = epoch !== m.epoch
       const identityChanged = authority !== m.source || epochChanged || m.realm !== before
+      const onlyMainIsNew = Boolean(authority) && authority !== m.source && m.realm === before
       const baseline = !connected || now() - selectedSeen > MAX_AGE || identityChanged
-      if (bind(m.host, { identityChanged }) === false) return
+      if (bind(m.host, { identityChanged, onlyMainIsNew }) === false) return
       authority = m.source
       epoch = m.epoch
       seen = m.sequence
@@ -192,6 +193,11 @@ export function createContextRelay({
   }
 }
 
+/** Whether a session window must close: the account or the server is another one, not only the main page a new one. */
+function someoneElse({ identityChanged, onlyMainIsNew }) {
+  return identityChanged && !(onlyMainIsNew && useHostsStore().loginIsSaved())
+}
+
 /** Bind desktop identity before mounting; return false if a popout cannot obtain a main context. */
 export async function startDesktopContext(mode, invalidate = () => {}) {
   if (hostKind() !== "tauri" || typeof BroadcastChannel !== "function" || connection) return
@@ -215,15 +221,18 @@ export async function startDesktopContext(mode, invalidate = () => {}) {
     port,
     realm: contextRealm,
     host: () => {
-      const user = useAuthStore().sameOriginUser
+      const auth = useAuthStore()
+      const user = auth.sameOriginUser
       return {
         hostId: useHostsStore().activeHostId,
+        unsure: auth.sameOriginUnknown,
         user: user ? { id: user.id, username: user.username, role: user.role } : null,
       }
     },
     bind: (message, info) => {
       if (mode === "popout" && bootstrapped) {
-        if (info.identityChanged) {
+        if (someoneElse(info)) {
+          if (message.unsure && !message.hostId && !useHostsStore().activeHostId) return false
           connection?.close()
           invalidate()
           return false

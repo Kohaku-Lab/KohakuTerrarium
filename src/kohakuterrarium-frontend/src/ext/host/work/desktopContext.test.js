@@ -4,7 +4,7 @@ import { desktopCapabilities } from "@/platform/desktop/hostBridge"
 import { expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 import { useAuthStore } from "@/platform/hosts/auth"
-import { useHostsStore } from "@/platform/hosts/hosts"
+import { HOSTS_KEY, useHostsStore } from "@/platform/hosts/hosts"
 
 import {
   contextRealm,
@@ -175,6 +175,78 @@ it.each(["host", "token", "user"])(
     }
   },
 )
+
+it.each([
+  ["the same login on the same host", {}, false],
+  ["the same user", { user: { id: 7 } }, false],
+  ["another user", { user: { id: 8 } }, true],
+  ["nobody logged in", { user: null }, true],
+  ["another host", { host: "b" }, true],
+  ["another login without a name", { token: "token-new" }, true],
+  ["nobody yet, for its server does not answer", { user: null, unsure: true }, false],
+  [
+    "its own server, which does not answer, instead of the host",
+    { host: null, unsure: true },
+    true,
+  ],
+])("a new main page with %s", async (_, next, closes) => {
+  vi.useFakeTimers()
+  localStorage.removeItem(HOSTS_KEY)
+  setActivePinia(createPinia())
+  const hosts = useHostsStore()
+  const ids = {
+    a: hosts.addHost({ name: "A", url: "https://a.test", userToken: "token-a" }),
+    b: hosts.addHost({ name: "B", url: "https://b.test" }),
+  }
+  const local = "user" in next
+  hosts.setActive(local ? null : ids.a)
+  const told = (user, id = null) => ({
+    realm: JSON.stringify([id, hosts.activeHost?.url || "", user?.id || ""]),
+    host: { hostId: id, user, unsure: Boolean(next.unsure) && !user && !id },
+  })
+  const first = local ? told({ id: 7 }) : told(null, ids.a)
+  const port = network().port()
+  vi.stubGlobal(
+    "BroadcastChannel",
+    class {
+      constructor() {
+        return port
+      }
+    },
+  )
+  window.__TAURI_INTERNALS__ = { invoke: vi.fn(async () => true) }
+  const invalidated = vi.fn()
+  const message = { type: "context", sequence: 1, version: 1, work: work("mine") }
+  try {
+    const starting = startDesktopContext("popout", invalidated)
+    port.deliver({ ...message, ...first, source: "old", epoch: 10, sent: Date.now() })
+    await starting
+    let now = first
+    if (local) now = told(next.user)
+    if (next.host) now = { ...first, realm: JSON.stringify([ids.b, "https://b.test", ""]) }
+    if (next.host === null) now = { ...told(null), realm: JSON.stringify([null, "", ""]) }
+    if (next.token) {
+      const saved = JSON.parse(localStorage.getItem(HOSTS_KEY))
+      saved.hosts.find((host) => host.id === ids.a).userToken = next.token
+      localStorage.setItem(HOSTS_KEY, JSON.stringify(saved))
+    }
+    port.deliver({ ...message, ...now, source: "new", epoch: 11, sent: Date.now() })
+    expect(invalidated).toHaveBeenCalledTimes(closes ? 1 : 0)
+    if (closes) return
+    // It follows the new main page, and closes when that one has another account.
+    port.deliver({ ...message, ...first, source: "new", epoch: 11, sequence: 2, sent: Date.now() })
+    expect(invalidated).not.toHaveBeenCalled()
+    expect(desktopWork.value.sessionId).toBe("mine")
+    const other = told({ id: 9 })
+    port.deliver({ ...message, ...other, source: "new", epoch: 12, sequence: 3, sent: Date.now() })
+    expect(invalidated).toHaveBeenCalledOnce()
+  } finally {
+    window.dispatchEvent(new Event("pagehide"))
+    delete window.__TAURI_INTERNALS__
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  }
+})
 
 it("resolves initial cookie auth before publishing identity and never relays credentials", async () => {
   vi.useFakeTimers()
