@@ -1,5 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
+import { createPinia, getActivePinia, setActivePinia } from "pinia"
 import { markRaw } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -7,6 +7,7 @@ import PopoutApp from "@/features/shell/popout/PopoutApp.vue"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { _resetForTests } from "@/platform/scope/useScope"
+import { pageShutOut, serverSilent } from "@/platform/ws/serverSilent"
 
 const AuthGate = { template: "<div><slot /></div>" }
 const AttachTab = {
@@ -18,7 +19,7 @@ const ToastCenter = { template: '<div data-test="toasts" />' }
 function mountApp(scope = "graph-7") {
   return mount(PopoutApp, {
     props: { scope },
-    global: { stubs: { AuthGate, AttachTab, ToastCenter } },
+    global: { plugins: [getActivePinia()], stubs: { AuthGate, AttachTab, ToastCenter } },
   })
 }
 
@@ -28,6 +29,7 @@ beforeEach(() => {
 
 afterEach(() => {
   _resetForTests()
+  serverSilent.value = pageShutOut.value = false
   vi.unstubAllGlobals()
   delete window.__TAURI_INTERNALS__
 })
@@ -87,6 +89,32 @@ describe("PopoutApp", () => {
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "w", ctrlKey: true }))
     expect(invoke).toHaveBeenCalledWith("popout_return", { args: [true] })
     wrapper.unmount()
+  })
+
+  it("says what is the matter with KT and offers nothing that only the main window may do", async () => {
+    window.__TAURI_INTERNALS__ = { invoke: vi.fn(async () => true) }
+    const wrapper = mountApp()
+    const line = () => wrapper.find('[data-test="server-silent"]')
+    const banner = () => wrapper.find('[data-test="backend-banner"]')
+    const shell = async (state) => {
+      window.dispatchEvent(new CustomEvent("kt:desktop-backend-state", { detail: { state } }))
+      await flushPromises()
+    }
+    try {
+      serverSilent.value = pageShutOut.value = true
+      await flushPromises()
+      expect(line().exists()).toBe(true)
+      expect(line().find("button").exists()).toBe(false)
+      for (const state of ["restarting", "failed"]) {
+        await shell(state)
+        expect(line().exists()).toBe(false)
+        expect(banner().exists()).toBe(true)
+        expect(banner().find("button").exists()).toBe(false)
+      }
+    } finally {
+      await shell("running")
+      wrapper.unmount()
+    }
   })
 
   it("has no top bar, draggable handle or channel of its own", async () => {
