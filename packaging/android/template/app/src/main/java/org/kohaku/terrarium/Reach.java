@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -44,10 +45,18 @@ final class Reach {
         }
     }
 
+    /** How a computer answers: ``UNPAIRED`` where it may not let this phone in any more. */
+    enum State { ANSWERS, UNPAIRED, SILENT }
+
     private Reach() {}
 
     private static SharedPreferences kept(Context context) {
         return context.getSharedPreferences(FILE, Context.MODE_PRIVATE);
+    }
+
+    /** The computers of which anything is kept, by the address each was paired at. */
+    static synchronized Set<String> names(Context context) {
+        return kept(context).getAll().keySet();
     }
 
     static synchronized Addresses of(Context context, String computer) {
@@ -147,6 +156,22 @@ final class Reach {
             }
         }
         return new Found("", unpaired.get());
+    }
+
+    /** How ``computer`` answers now, at any of its addresses.  Blocks. */
+    static State stateOf(Context context, String computer) {
+        Found found = find(context, computer, "");
+        if (!found.address.isEmpty()) return State.ANSWERS;
+        if (found.unpaired) return State.UNPAIRED;
+        for (String address : of(context, computer).inOrder()) {
+            if (!mayShow(context, address)) continue;
+            try {
+                return Kt.isStranger(Kt.look(address)) ? State.UNPAIRED : State.ANSWERS;
+            } catch (IOException e) {
+                Log.i(TAG, "an address does not answer");
+            }
+        }
+        return State.SILENT;
     }
 
     private static boolean knowsUs(

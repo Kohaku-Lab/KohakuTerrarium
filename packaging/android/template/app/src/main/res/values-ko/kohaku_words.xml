@@ -54,4 +54,20 @@
     <string name="folders_member">나뉜 생물이 쓰는 프로젝트 사본(컴퓨터용)</string>
     <string name="folders_gems">Gems</string>
     <string name="folders_ideas">%1$s의 자체 아이디어</string>
+    <string name="place_title">KT가 실행되는 곳</string>
+    <string name="place_phone">이 휴대폰</string>
+    <string name="place_rests">선택하면 열립니다</string>
+    <string name="place_asking">연결 중…</string>
+    <string name="place_answers">응답함</string>
+    <string name="place_unpaired">다시 페어링해야 할 수 있습니다</string>
+    <string name="place_silent">응답 없음</string>
+    <string name="place_here">사용 중</string>
+    <string name="place_edit">설정: %1$s</string>
+    <string name="place_add">다른 컴퓨터에 연결</string>
+    <string name="place_name">이름</string>
+    <string name="place_save">저장</string>
+    <string name="place_remove">이 컴퓨터 제거</string>
+    <string name="place_remove_ask">주소와 로그인 정보가 이 휴대폰에서 지워집니다. 컴퓨터 자체는 바뀌지 않습니다.</string>
+    <string name="place_remove_yes">제거</string>
+    <string name="place_cancel">취소</string>
 </resources>

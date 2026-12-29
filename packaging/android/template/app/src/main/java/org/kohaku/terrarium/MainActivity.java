@@ -48,7 +48,7 @@
  *   ``KohakuBridge.hand(what, json)``
  *                                   the rest of the phone, see ``AtHand``
  *   ``KohakuBridge.licences()``     the programs in the app, as JSON
- *   ``ktapp://computer?url=&name=`` open the page of a computer
+ *   ``ktapp://computer?url=``       open the page of a computer
  *   ``ktapp://over?address=&path=`` go on at another address of this one
  *   ``ktapp://phone?show=``         back to the KT on this phone, with
  *                                   ``#place=<show>`` in its address
@@ -179,6 +179,7 @@ public class MainActivity extends Activity {
     // When the host on the page wrote its port file; 0 for none.
     private volatile long shownHost = 0;
     private volatile boolean destroyed = false;
+    private PlaceSheet placeSheet;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -187,6 +188,7 @@ public class MainActivity extends Activity {
         configDir = new File(getFilesDir(), ".kohakuterrarium");
         configDir.mkdirs();
         portFile = new File(configDir, KohakuHostService.PORT_FILENAME);
+        Listed.begin(this);
         places = new Places(this);
         saves = new Saves(this, places);
         files = new FilePicker(this);
@@ -196,8 +198,13 @@ public class MainActivity extends Activity {
             public void goTo(String kt) {
                 if (Kt.PHONE.equals(kt)) openPhone("");
                 else if (!places.isAtComputer() || !kt.equals(places.computer())) {
-                    openComputer(kt, null);
+                    openComputer(kt);
                 }
+            }
+
+            @Override
+            public void showPlaces() {
+                MainActivity.this.showPlaces();
             }
 
             @Override
@@ -217,6 +224,7 @@ public class MainActivity extends Activity {
         // One that is made anew after the system ended it has done this already.
         if (savedInstanceState == null) atHand.take(getIntent());
         if (places.isAtComputer() && !pageMoves) reachComputer();
+        OldLists.take(getApplicationContext(), atHand::listed);
     }
 
     @Override
@@ -287,6 +295,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         if (atHand != null) atHand.end();
         destroyed = true;
+        if (placeSheet != null) placeSheet.close();
         getSystemService(ConnectivityManager.class).unregisterNetworkCallback(networks);
         saves.close();
         mainHandler.removeCallbacksAndMessages(null);
@@ -607,7 +616,7 @@ public class MainActivity extends Activity {
         if (places.computer().isEmpty()) return;
         offer(
             words("computer_open", places.computerName()),
-            () -> openComputer(places.computer(), null)
+            () -> openComputer(places.computer())
         );
     }
 
@@ -628,8 +637,8 @@ public class MainActivity extends Activity {
 
     // ── from one KohakuTerrarium to another ──────────────────────────
 
-    private void openComputer(String address, String name) {
-        if (destroyed || webView == null || !places.goToComputer(address, name)) return;
+    private void openComputer(String address) {
+        if (destroyed || webView == null || !places.goToComputer(address)) return;
         probeHandler.removeCallbacksAndMessages(null);
         if (ByCode.isIn(address)) {
             Reach.pairsAnew(this, places.computer());
@@ -639,6 +648,46 @@ public class MainActivity extends Activity {
         } else {
             reachComputer();
         }
+    }
+
+    /** The list of places over the page of a computer; that of the phone has one of its own. */
+    private void showPlaces() {
+        boolean shown = placeSheet != null && placeSheet.isShowing();
+        if (destroyed || shown || !places.isAtComputer()) return;
+        placeSheet = new PlaceSheet(this, places.computer(), look.ground(), new PlaceSheet.Chosen() {
+            @Override
+            public void open(String kt) {
+                if (Kt.PHONE.equals(kt)) openPhone("chosen");
+                else openComputer(kt);
+            }
+
+            @Override
+            public void add() {
+                openPhone("add");
+            }
+
+            @Override
+            public void remove(String kt) {
+                if (kt.equals(places.computer())) openPhone("list");
+                forgetComputer(kt);
+            }
+        });
+        placeSheet.show();
+    }
+
+    /** The user removed ``kt``: nothing of it stays in the app. */
+    private void forgetComputer(String kt) {
+        Listed.change(this, (all) -> all.remove(kt));
+        places.forget(kt);
+        Logins.forget(getApplicationContext(), kt);
+        Reach.forget(this, kt);
+        if (Kt.isKnown(this, kt)) {
+            PushDoor.end(this, kt);
+            People.forget(this, kt);
+            Member.leave(this, kt);
+            Kt.forget(this, kt);
+        }
+        atHand.listed();
     }
 
     /** Show the computer at the first of its addresses that answers. */
@@ -750,7 +799,7 @@ public class MainActivity extends Activity {
             if ("computer".equals(target.getHost())) {
                 String to = target.getQueryParameter("url");
                 if (ByCode.goes(to, places.isAtComputer())) {
-                    openComputer(to, target.getQueryParameter("name"));
+                    openComputer(to);
                 }
             } else if ("share".equals(target.getHost())) {
                 share(target.getQueryParameter("text"));
@@ -919,14 +968,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void forgetComputer(String word, String address) {
             ask(word, () -> {
-                String kt = Places.originOf(address);
-                places.forget(address);
-                Reach.forget(MainActivity.this, kt);
-                if (!Kt.isKnown(MainActivity.this, kt)) return;
-                PushDoor.end(MainActivity.this, kt);
-                People.forget(MainActivity.this, kt);
-                Member.leave(MainActivity.this, kt);
-                Kt.forget(MainActivity.this, kt);
+                // The page of a computer removes none.
+                if (!places.isAtComputer()) MainActivity.this.forgetComputer(Places.originOf(address));
             });
         }
 

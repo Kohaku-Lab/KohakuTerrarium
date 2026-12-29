@@ -1,26 +1,8 @@
 /** What the KT app of a phone does for the page beyond showing it; the first page loads without this. */
 
-import { appHands } from "@/platform/device/phoneApp"
+import { hand, onHand } from "@/platform/device/phoneApp"
 
-/**
- * Ask the app for something of the phone (`AtHand.java` has the list): what it answers at
- * once. What takes longer it tells with an event, see `onHand`.
- */
-export function hand(what, values = {}) {
-  if (!appHands()) return {}
-  try {
-    return JSON.parse(window.KohakuBridge.hand(what, JSON.stringify(values))) || {}
-  } catch {
-    return {}
-  }
-}
-
-/** Call `heard(detail)` each time the app tells of `what`. Returns the end of it. */
-export function onHand(what, heard) {
-  const listen = ({ detail }) => detail?.what === what && heard(detail.detail || {})
-  window.addEventListener("kt-hand", listen)
-  return () => window.removeEventListener("kt-hand", listen)
-}
+export { hand, onHand }
 
 /** Ask for `what` and wait for the event `answer`. */
 export const handAndHear = (what, values, answer) =>

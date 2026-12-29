@@ -31,6 +31,29 @@ export function appPlace() {
 /** Whether the app hands this page the rest of the phone, see `phoneHands.js`; one of before does not. */
 export const appHands = () => typeof bridge()?.hand === "function"
 
+/**
+ * Ask the app for something of the phone (`AtHand.java` has the list): what it answers at
+ * once. What takes longer it tells with an event, see `onHand`.
+ */
+export function hand(what, values = {}) {
+  if (!appHands()) return {}
+  try {
+    return JSON.parse(bridge().hand(what, JSON.stringify(values))) || {}
+  } catch {
+    return {}
+  }
+}
+
+/** Call `heard(detail)` each time the app tells of `what`. Returns the end of it. */
+export function onHand(what, heard) {
+  const listen = ({ detail }) => detail?.what === what && heard(detail.detail || {})
+  window.addEventListener("kt-hand", listen)
+  return () => window.removeEventListener("kt-hand", listen)
+}
+
+/** How many computers the app keeps for the user; undefined for one of before, where the page of the phone keeps them. */
+export const computersOfApp = () => hand("can").computers
+
 /** Whether KT and its creatures run on this very phone. */
 export const onThisPhone = () => inPhoneApp() && appPlace().phone === window.location.origin
 
@@ -43,7 +66,7 @@ const toQuery = (values) =>
     .map(([name, value]) => `${name}=${encodeURIComponent(value)}`)
     .join("&")
 
-/** Show the page of the computer at `url`, which may carry a pairing code. */
+/** Show the page of the computer at `url`, which may carry a pairing code; an app of before keeps the `name`. */
 export const openComputer = ({ url, name = "" }) => ask("computer", { url, name })
 
 /** Go on with the computer on the page at another of its addresses, where `path` is shown. */

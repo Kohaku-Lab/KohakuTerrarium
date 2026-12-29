@@ -183,7 +183,8 @@ useBuiltinCommands()
 // Host picker state — accessed by ``HostChip`` via a global
 // event so we don't have to thread a prop through every shell
 // component.  The chip dispatches ``kt-open-host-picker`` on click;
-// ``detail.page`` names the page it opens on.
+// ``detail.page`` names the page it opens on.  On the page of a computer the
+// app of a phone takes the event and shows its own list (``PageBridge.java``).
 const hostPickerOpen = ref(["list", "add"].includes(props.show))
 const hostPage = ref(props.show === "add" ? "add" : "list")
 useAppPlace()

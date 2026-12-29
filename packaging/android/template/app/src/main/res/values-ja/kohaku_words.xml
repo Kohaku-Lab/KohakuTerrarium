@@ -54,4 +54,20 @@
     <string name="folders_member">分かれた生き物が使うプロジェクトのコピー（パソコン用）</string>
     <string name="folders_gems">Gems</string>
     <string name="folders_ideas">%1$s 自身のアイデア</string>
+    <string name="place_title">KT の動く場所</string>
+    <string name="place_phone">このスマホ</string>
+    <string name="place_rests">選ぶと開きます</string>
+    <string name="place_asking">接続中…</string>
+    <string name="place_answers">応答があります</string>
+    <string name="place_unpaired">もう一度ペアリングが必要かもしれません</string>
+    <string name="place_silent">応答なし</string>
+    <string name="place_here">使用中</string>
+    <string name="place_edit">設定：%1$s</string>
+    <string name="place_add">別のコンピューターに接続</string>
+    <string name="place_name">名前</string>
+    <string name="place_save">保存</string>
+    <string name="place_remove">このコンピューターを削除</string>
+    <string name="place_remove_ask">アドレスとログイン情報がこのスマホから消えます。コンピューター自体は変わりません。</string>
+    <string name="place_remove_yes">削除</string>
+    <string name="place_cancel">キャンセル</string>
 </resources>

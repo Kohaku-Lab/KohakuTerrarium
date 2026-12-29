@@ -50,7 +50,7 @@ import SavedToken from "@/features/accounts/hosts/edit/SavedToken.vue"
 import PageCode from "@/features/accounts/hosts/fields/PageCode.vue"
 import { INPUT, LABEL, PRIMARY, SECONDARY, TOKEN_COMMAND } from "@/features/accounts/hosts/fields/styles"
 import { useHostWords } from "@/features/accounts/hosts/hostWords"
-import { removeComputer } from "@/features/accounts/hosts/places/useAppPlace"
+import { callComputer, removeComputer } from "@/features/accounts/hosts/places/useAppPlace"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { shownAddress } from "@/platform/hosts/address"
@@ -83,7 +83,7 @@ const removing = ref(false)
 const askWith = (login) => probeHost({ ...host.value, url: props.id === null ? "" : host.value.url, ...login })
 
 function rename() {
-  hosts.updateHost(props.id, { name: name.value.trim() || host.value.url })
+  callComputer(host.value, name.value.trim() || host.value.url)
   name.value = host.value.name
 }
 

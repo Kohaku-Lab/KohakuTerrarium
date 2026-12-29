@@ -19,7 +19,6 @@ import org.json.JSONObject;
 
 final class Places {
     private static final String FILE = "places";
-    private static final int NAME_MAX = 100;
 
     private final Context context;
     private final SharedPreferences kept;
@@ -29,7 +28,6 @@ final class Places {
     private String computer;
     // The one of its addresses that is used now.
     private String at;
-    private String name;
     private boolean atComputer;
     private final LetIn letIn;
     // The page left the computer because it did not answer.
@@ -42,9 +40,8 @@ final class Places {
         kept = context.getSharedPreferences(FILE, Context.MODE_PRIVATE);
         computer = kept.getString("computer", "");
         at = Reach.of(context, computer).now();
-        name = kept.getString("name", "");
         // An app of before kept no more than the name a computer tells once the phone is in.
-        letIn = new LetIn(kept.getBoolean("let_in", !name.isEmpty()));
+        letIn = new LetIn(kept.getBoolean("let_in", !keptName().isEmpty()));
         atComputer = kept.getBoolean("at_computer", false) && letIn.is() && !computer.isEmpty();
     }
 
@@ -67,8 +64,14 @@ final class Places {
         return computer;
     }
 
+    /** What an app of before ``Listed`` calls the computer; empty for nothing. */
+    String keptName() {
+        return kept.getString("name", "");
+    }
+
     /** What to call the computer. */
     synchronized String computerName() {
+        String name = Listed.all(context).nameOf(computer);
         if (!name.isEmpty()) return name;
         String host = Uri.parse(computer).getHost();
         return host == null ? computer : host;
@@ -102,6 +105,9 @@ final class Places {
     synchronized void shows(String address) {
         if (!atComputer || !at.equals(originOf(address))) return;
         letIn.shows();
+        if (letIn.is()) {
+            Listed.change(context, (all) -> all.letsIn(computer, System.currentTimeMillis()));
+        }
         keep();
     }
 
@@ -117,13 +123,10 @@ final class Places {
     }
 
     /** Go to the computer at ``address``; false when that is no web address. */
-    synchronized boolean goToComputer(String address, String called) {
+    synchronized boolean goToComputer(String address) {
         String origin = originOf(address);
         if (origin.isEmpty()) return false;
-        // Only a computer that let the phone in is in the list, and has a name there.
-        letIn.goesTo(address, called != null || (letIn.is() && origin.equals(computer)));
-        if (called != null) name = shortened(called);
-        else if (!origin.equals(computer)) name = "";
+        letIn.goesTo(address, Listed.all(context).has(origin));
         computer = origin;
         at = Reach.of(context, computer).now();
         atComputer = true;
@@ -147,6 +150,8 @@ final class Places {
         String host = Uri.parse(computer).getHost();
         if (!atComputer || origin.isEmpty() || host == null) return;
         if (!host.equalsIgnoreCase(Uri.parse(origin).getHost())) return;
+        String before = computer;
+        Listed.change(context, (all) -> all.moves(before, origin));
         computer = origin;
         at = origin;
         keep();
@@ -167,7 +172,7 @@ final class Places {
 
     synchronized void setName(String called) {
         if (!atComputer) return;
-        name = shortened(called);
+        Listed.change(context, (all) -> all.tells(computer, called));
         keep();
     }
 
@@ -176,7 +181,6 @@ final class Places {
         if (atComputer || !computer.equals(originOf(address))) return;
         computer = "";
         at = "";
-        name = "";
         lost = false;
         keep();
     }
@@ -187,7 +191,7 @@ final class Places {
             return new JSONObject()
                 .put("phone", phone)
                 .put("computer", computer)
-                .put("name", name)
+                .put("name", Listed.all(context).nameOf(computer))
                 .put("lost", lost)
                 .put("unpaired", lost && unpaired)
                 .toString();
@@ -196,15 +200,10 @@ final class Places {
         }
     }
 
-    private static String shortened(String text) {
-        String one = text == null ? "" : text.trim();
-        return one.length() > NAME_MAX ? one.substring(0, NAME_MAX) : one;
-    }
-
     private void keep() {
         kept.edit()
             .putString("computer", computer)
-            .putString("name", name)
+            .putString("name", Listed.all(context).nameOf(computer))
             .putBoolean("at_computer", atComputer)
             .putBoolean("let_in", letIn.is())
             .apply();

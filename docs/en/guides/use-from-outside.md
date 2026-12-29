@@ -82,8 +82,9 @@ The app shows one KT at a time, and asks at its first start where that runs:
   There are no other programs of a computer, and no browser for creatures.
 
 A line at the top of the first page says where KT runs. Tap it to change places; Settings → **Phone and remote** →
-**Where KT runs** does the same. Both stay as they were, and the app opens at the one used last. While that is a computer,
-KT does not run on the phone.
+**Where KT runs** does the same. The list has this phone and every computer you ever connected, on whichever of them you
+are, with whether it answers; one tap opens it. A computer leaves the list only when you remove it there, and its logins on
+this phone go with it. The app opens at the one used last. While that is a computer, KT does not run on the phone.
 
 What you save in the app, a file, a picture or a session, goes to the folder Downloads of the phone. **+** beside the
 message field adds files, pictures and photos of the phone.

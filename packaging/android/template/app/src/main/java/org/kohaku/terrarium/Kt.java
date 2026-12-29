@@ -38,11 +38,14 @@ final class Kt {
     static final String PHONE = "phone";
     // Where an address takes the ticket that another one of the same computer gave.
     private static final String ENTER = "pair/elsewhere";
+    // Says that it is there, to everybody.
+    private static final String LOOK = "healthz";
     // A tunnel says so while its computer is away.
     private static final int TUNNEL_DOWN = 530;
     private static final String NGROK_DOWN = "Ngrok-Error-Code";
     private static final String FILE = "known_kt";
     private static final int CONNECT_MS = 6_000;
+    private static final int LOOK_MS = 7_000;
     // A session that sleeps is resumed for an answer.
     private static final int READ_MS = 60_000;
     // That of the phone takes seconds to start, longer with many conversations.
@@ -73,6 +76,11 @@ final class Kt {
         } catch (JSONException e) {
             return new JSONObject();
         }
+    }
+
+    /** All of which something is kept. */
+    static Set<String> names(Context context) {
+        return kept(context).getAll().keySet();
     }
 
     static boolean isKnown(Context context, String kt) {
@@ -222,6 +230,11 @@ final class Kt {
         return exchange(origin, "POST", ENTER, body, null).status == 200;
     }
 
+    /** What ``origin`` says to a stranger: nothing of the user goes there. */
+    static Answer look(String origin) throws IOException {
+        return exchange(origin, "GET", LOOK, null, null);
+    }
+
     /** One request, with ``headers`` unless they are null. */
     private static Answer exchange(
         String origin, String method, String path, JSONObject body, JSONObject headers
@@ -230,7 +243,7 @@ final class Kt {
         String address = origin + "/" + path;
         HttpURLConnection asked = (HttpURLConnection) new URL(address).openConnection();
         asked.setConnectTimeout(CONNECT_MS);
-        asked.setReadTimeout(READ_MS);
+        asked.setReadTimeout(LOOK.equals(path) ? LOOK_MS : READ_MS);
         asked.setInstanceFollowRedirects(false);
         asked.setRequestMethod(method);
         for (Iterator<String> names = headers == null ? null : headers.keys();
@@ -238,7 +251,7 @@ final class Kt {
             String name = names.next();
             asked.setRequestProperty(name, headers.optString(name));
         }
-        String cookies = enters ? null : CookieManager.getInstance().getCookie(address);
+        String cookies = enters || LOOK.equals(path) ? null : CookieManager.getInstance().getCookie(address);
         if (cookies != null) asked.setRequestProperty("Cookie", cookies);
         if (body != null) {
             asked.setDoOutput(true);

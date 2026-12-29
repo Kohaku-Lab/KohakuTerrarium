@@ -33,6 +33,13 @@ final class PageBridge {
         + "                      'saveUrl', 'licences', 'ackConnectUri', 'hand'])"
         + "    bridge[name] = (...given) => app[name]('%3$s', ...given);"
         + "  window.%1$s = bridge;"
+        // On the page of a computer the app shows the list of places, see ``PlaceSheet``.
+        + "  window.addEventListener('kt-open-host-picker', (asked) => {"
+        + "    const page = asked.detail && asked.detail.page || 'list';"
+        + "    if (page !== 'list' || JSON.parse(bridge.place()).phone === location.origin) return;"
+        + "    asked.stopImmediatePropagation();"
+        + "    bridge.hand('list', '{}');"
+        + "  }, true);"
         + "})()";
 
     private final String word = UUID.randomUUID().toString();
