@@ -246,7 +246,13 @@ class ShellInput:
         await self.keys.help()
 
     def _send_queued(self) -> None:
-        """The newest queued message goes now and alone; the others go on waiting."""
+        """What is typed goes now and alone, else the newest queued message; the others
+        go on waiting."""
+        if text := self.composing.draft.strip():
+            # The key was pressed before the input box knew of the draft.
+            self.composing.set_text("")
+            self.spawn(self._submit({"text": text, "now": True}))
+            return
         if pending_id := self.focused.view.last_queued:
             self.focused.agent.interrupt(send_now=pending_id)
             self.refresh()
