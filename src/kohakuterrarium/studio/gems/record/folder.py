@@ -52,7 +52,7 @@ class GemFolder:
 
     @property
     def changes(self) -> Path:
-        """Where a Gem of KohakuTerrarium 3.0.0 kept work of its own; it stays the user's."""
+        """Where it works on ideas of its own, away from the files of the user."""
         return self.path / "changes"
 
     def delete(self) -> None:

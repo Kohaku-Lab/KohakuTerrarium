@@ -89,6 +89,7 @@ async def test_a_letter_from_a_group(talk, life):  # noqa: F811
     await life.pass_time(HOUR)
     wakes = life.wakes(start)
     assert [wake["said"] for wake in wakes[1:]] == ["Not for me.", "Still not."]
+    assert all(wake["nothing"] for wake in wakes)
     assert {*wakes[0]["reasons"], *wakes[1]["reasons"], *wakes[2]["reasons"]} == {
         "somebody wrote to you in a chat, see below"
     }

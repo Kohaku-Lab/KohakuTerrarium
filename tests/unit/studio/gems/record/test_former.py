@@ -8,21 +8,17 @@ FILLED_IN = "顧好這個 KT，找出能變好的地方，然後去做。"
 
 
 @pytest.mark.parametrize(
-    ("purpose", "ideas", "words"),
+    ("purpose", "words"),
     [
-        (FILLED_IN, "branch", ""),
-        (f"{FILLED_IN} Be brief.", "branch", f"{FILLED_IN} Be brief."),
-        ("Water the plants.", None, "Water the plants."),
-        ("Water the plants.", "in_place", "Water the plants.\n{said}"),
-        (FILLED_IN, "in_place", "{said}"),
+        (FILLED_IN, ""),
+        (f"{FILLED_IN} Be brief.", f"{FILLED_IN} Be brief."),
+        ("Water the plants.", "Water the plants."),
     ],
 )
-def test_only_words_of_the_user_and_what_they_chose_stay(purpose, ideas, words):
-    settings = {"rhythm": "patrol"} | ({"own_ideas": ideas} if ideas else {})
+def test_only_words_of_the_user_stay(purpose, words):
+    settings = {"rhythm": "patrol", "own_ideas": "in_place"}
     saved = {"id": "ruby", "purpose": purpose, "settings": settings}
     gem = Gem.from_dict(saved)
-    said = gem.purpose.splitlines()[-1] if ideas == "in_place" else ""
-    assert gem.purpose == words.format(said=said)
-    assert gem.settings.rhythm == "patrol"
-    # Saved and loaded again, nothing is added a second time.
+    assert gem.purpose == words
+    assert (gem.settings.rhythm, gem.settings.own_ideas) == ("patrol", "in_place")
     assert Gem.from_dict(gem.to_dict()) == gem

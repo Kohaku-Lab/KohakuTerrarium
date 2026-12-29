@@ -9,7 +9,6 @@ from kohakuterrarium.studio.gems.record.model import Gem, GemState
 from kohakuterrarium.studio.gems.record.settings import RHYTHMS, GemSettings
 from kohakuterrarium.studio.gems.rhythm.plan import (
     GIVEN,
-    LOOK,
     due,
     next_morning,
     next_wake,
@@ -229,10 +228,10 @@ def test_due_takes_what_follows_closely_and_not_the_floor():
         (15, 33.5, [], {"morning"}),  # a rest or a computer that was off overnight
         (8, 22, [], {"evening"}),
         # After midnight there is no evening to close; shortly before nine the day begins.
-        (8, 4 * 24, [], {LOOK}),
+        (8, 4 * 24, [], {"time to look around"}),
         (8, 4 * 24 + 8, [], {"morning"}),
         (8, 4 * 24 + 10, [], {"morning"}),
-        (8, 14, ["09:00", "13:00", "21:00"], {LOOK}),
+        (8, 14, ["09:00", "13:00", "21:00"], {"time to look around"}),
         (6 * 24 + 15, 7 * 24 + 9.5, [], {"morning", "end of the week"}),
         (6 * 24 + 15, 7 * 24 + 8, [], {"morning", "end of the week"}),
         (8, 23.99, [], {"evening"}),

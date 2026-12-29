@@ -9,6 +9,7 @@ from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.utils.timing.happenings import read_rule
 
 RHYTHMS = ("day", "patrol", "steady")
+IDEAS = ("branch", "in_place")
 CLOCK_TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 
 
@@ -25,6 +26,8 @@ class GemSettings:
     # IANA name; empty means the time zone of this computer.
     timezone: str = ""
     steady_minutes: float = 60
+    # Where changes go that the Gem thought of itself; told in the prompt.
+    own_ideas: str = "branch"
     # Whether it has a browser, wherever there is one, and the place of the computer it
     # works at; empty: those of the general settings, if any.
     browser: bool = True
@@ -131,6 +134,7 @@ _CHECKS: dict[str, Callable[[Any], bool]] = {
     "wakes_on": _all(_is_rule),
     "timezone": _is_zone,
     "steady_minutes": _number(1, _YEAR_MINUTES),
+    "own_ideas": _one_of(IDEAS),
     "browser": lambda value: isinstance(value, bool),
     "computer": lambda value: isinstance(value, str),
     "worker": lambda value: isinstance(value, str),
@@ -153,4 +157,4 @@ _CHECKS: dict[str, Callable[[Any], bool]] = {
 assert set(_CHECKS) == {f.name for f in fields(GemSettings)}
 
 
-__all__ = ["GemSettings", "RHYTHMS", "is_clock_time"]
+__all__ = ["GemSettings", "IDEAS", "RHYTHMS", "is_clock_time"]

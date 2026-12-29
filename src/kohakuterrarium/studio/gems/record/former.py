@@ -14,17 +14,12 @@ FILLED_IN = frozenset(
         "Kümmere dich um dieses KT. Finde, was besser sein könnte, und tu es.",
     }
 )
-# For who had chosen that its own ideas go straight into their files.
-STRAIGHT = "What you think of yourself, you may do straight away."
 
 
 def purpose_of(saved: dict[str, Any]) -> str:
-    """The purpose in the words of the user, with what a setting of then said."""
-    purpose, settings = str(saved.get("purpose") or ""), saved.get("settings")
-    said = "" if purpose.strip() in FILLED_IN else purpose
-    if isinstance(settings, dict) and settings.get("own_ideas") == "in_place":
-        return f"{said}\n{STRAIGHT}".strip()
-    return said
+    """The purpose in the words of the user."""
+    purpose = str(saved.get("purpose") or "")
+    return "" if purpose.strip() in FILLED_IN else purpose
 
 
 __all__ = ["purpose_of"]

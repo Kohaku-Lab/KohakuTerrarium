@@ -568,8 +568,11 @@ class LivingGem:
                 states=await self._session_states(),
                 held=self.places.tell_held(),
                 shortened=bool(shortened),
+                changed=around.projects,
+                looked_at=looked_at,
                 unopened=self.folder.results.unopened(),
                 around=(around.runs, around.sessions),
+                others=await self.desk.others_in_hand(),
                 language=await self.desk.language(),
                 rests_until=state.rest_until,
             )
@@ -679,7 +682,7 @@ class LivingGem:
                 "did": did,
                 "said": report.said,
                 "nothing": report.outcome == "done"
-                and not (report.said or did or report.changed or self.desk.wrote)
+                and not (did or report.changed or self.desk.wrote)
                 and not {FIRST, GIVEN, WEEK}.intersection(reasons),
                 "calls": report.calls,
                 "tokens": {

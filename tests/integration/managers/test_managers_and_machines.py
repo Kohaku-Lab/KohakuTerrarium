@@ -6,6 +6,7 @@ worker, the files and the resume are the real ones; the models are scripted.
 
 import asyncio
 import json
+import os
 import re
 import time
 from contextlib import asynccontextmanager
@@ -168,7 +169,7 @@ async def test_a_session_on_a_worker_is_managed_like_one_here(
             await _changed(shop, word, helper)
             await _at_its_times(shop, word)
             await _cleaned_up_here(shop, tmp_path)
-            await _silent_machine(shop)
+            await _files_there(shop)
             await _outside_agent(shop, word)
             await _machine_away(shop, word)
             await _done_once_it_is_back(shop, word, helper)
@@ -367,21 +368,31 @@ async def _cleaned_up_here(shop, folder):
     assert word in await shop.gem("kt_look", at="recent")
 
 
-async def _silent_machine(shop):
-    """Of a machine that cannot be asked it remembers since when, until it is back."""
-
-    async def silent_since() -> dict[str, float]:
-        await shop.life.clock.advance(60, lambda: asyncio.sleep(0.05))
-        await _look(shop)
-        await wait_until(lambda: not shop.life.ruby.is_busy())
-        return shop.life.ruby.gem.state.silent
-
-    assert await silent_since() == {}
-    looked_at = shop.life.ruby.gem.state.looked_at
+async def _files_there(shop):
+    """Of what is written in its folder the Gems hears at its next look."""
+    await shop.gem("kt_look")
+    page = shop.folder_there() / "page.html"
+    page.write_text("new", "utf-8")
+    now = shop.life.clock.now()
+    os.utime(page, (now, now))
+    await shop.life.clock.advance(60, lambda: asyncio.sleep(0.05))
+    told = await _look(shop)
+    assert " on w1 (" in told and "written page.html (" in told
+    await shop.life.clock.advance(60, lambda: asyncio.sleep(0.05))
+    assert "page.html" not in await _look(shop)
+    # What is written there while it cannot be asked is told when it is back, once.
     async with shop.away():
-        assert await silent_since() == {"w1": looked_at}
-        assert await silent_since() == {"w1": looked_at}
-    assert await silent_since() == {}
+        assert " on w1 (cannot be asked now)" in await _look(shop)
+        await shop.life.clock.advance(60, lambda: asyncio.sleep(0.05))
+        page.write_text("newer", "utf-8")
+        now = shop.life.clock.now()
+        os.utime(page, (now, now))
+        await shop.life.clock.advance(60, lambda: asyncio.sleep(0.05))
+        assert " on w1 (cannot be asked now)" in await _look(shop)
+    await shop.life.clock.advance(60, lambda: asyncio.sleep(0.05))
+    assert "written page.html (" in await _look(shop)
+    await shop.life.clock.advance(60, lambda: asyncio.sleep(0.05))
+    assert "page.html" not in await _look(shop)
 
 
 async def _look(shop) -> str:

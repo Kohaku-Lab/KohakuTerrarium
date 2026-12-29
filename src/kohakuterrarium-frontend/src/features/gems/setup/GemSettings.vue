@@ -9,6 +9,7 @@
     <p class="m-0 -mt-4" :class="HINT" data-test="gem-reach">{{ known.options ? t(reachText(choices.everywhere)) : "&nbsp;" }}</p>
     <LoadingLine v-if="!known.options" />
     <template v-else>
+      <IdeasPart v-model:draft="draft" :git="choices.git" />
       <RhythmPart v-model:draft="draft" :slots="choices.slots" :gem="gem.id" />
       <TimesPart v-model:draft="draft" :slots="choices.slots" :offset="gem.utc_offset ?? null" />
       <HappensPart v-model:draft="draft" />
@@ -39,6 +40,7 @@ import WishPart from "@/features/gems/setup/WishPart.vue"
 import BasePart from "@/features/gems/setup/more/BasePart.vue"
 import FoldersPart from "@/features/gems/setup/more/FoldersPart.vue"
 import HappensPart from "@/features/gems/setup/more/HappensPart.vue"
+import IdeasPart from "@/features/gems/setup/more/IdeasPart.vue"
 import QuietPart from "@/features/gems/setup/more/QuietPart.vue"
 import TimesPart from "@/features/gems/setup/more/TimesPart.vue"
 import TellPart from "@/features/gems/tell/TellPart.vue"

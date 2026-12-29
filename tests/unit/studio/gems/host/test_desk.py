@@ -116,7 +116,7 @@ async def test_letters_reach_only_the_gems_of_that_engine(life, ruby):
     await life.settled()
     (wake,) = life.wakes(start)
     assert wake["reasons"] == ["a creature wrote to you, see below"]
-    assert (wake["said"], wake["nothing"]) == ("", False)
+    assert (wake["said"], wake["nothing"]) == ("Nothing to do.", False)
     assert '"Mine": Mine writes to you > "help"' in life.minds.read[-1]
 
 

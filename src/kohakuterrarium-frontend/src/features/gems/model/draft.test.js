@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, it } from "vitest"
 
-import { draftOf, emptyDraft, freeName } from "@/features/gems/model/draft"
+import { branchOf, draftOf, emptyDraft, freeName } from "@/features/gems/model/draft"
 
 it("proposes a gem no other Gem is called after", () => {
   expect(freeName()).toBe("Opal")
@@ -10,6 +10,11 @@ it("proposes a gem no other Gem is called after", () => {
   for (let i = 0; i < 9; i += 1) all.push(freeName(all))
   expect(new Set(all).size).toBe(9)
   expect(all.at(-1)).toBe("Opal 2")
+})
+
+it("names the branch as the prompt of the Gem does", () => {
+  expect(branchOf(" Red  Ruby ")).toBe("gem/red-ruby")
+  expect(branchOf("  ")).toBe("")
 })
 
 it("sends only what the setup edits, as copies", () => {

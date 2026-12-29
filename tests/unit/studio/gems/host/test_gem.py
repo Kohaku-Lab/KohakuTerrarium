@@ -532,19 +532,15 @@ async def test_a_card_rings_once_until_it_is_answered(life, ruby):
     assert asked == [["asked"], [], ["asked"]]
 
 
-async def test_a_wake_is_quiet_when_it_did_and_said_nothing(life, ruby):
-    """The first one counts, also when it had nothing to say."""
-    for *does, says in (
-        [call("kt_work", what="the tests"), "-"],
-        [call("kt_work", item="g1", note="still red"), " \u2014\n"],
-        ["Your sister has her birthday on Friday."],
-    ):
-        life.minds.gem = [*does, says]
+async def test_a_wake_that_only_tidies_its_list_found_nothing(life, ruby):
+    """The first one speaks to its user, also when it found nothing."""
+    for says in ({"what": "the tests"}, {"item": "g1", "note": "still red"}):
+        life.minds.gem = [call("kt_work", **says), "Noted."]
         ruby.wake_now()
         await life.settled()
         await life.pass_time(60)
-    told = [(wake["nothing"], bool(wake["said"])) for wake in life.wakes()]
-    assert told == [(False, False), (False, False), (True, False), (False, True)]
+    assert [wake["nothing"] for wake in life.wakes()] == [False, False, True]
+    assert (life.wakes()[0]["said"], life.wakes()[0]["did"]) == ("Nothing to do.", [])
 
 
 async def test_one_of_an_earlier_kt_goes_on_with_the_prompt_of_now(life, monkeypatch):
@@ -774,6 +770,11 @@ async def test_with_limits_it_starts_work_and_comes_back(life, ruby):
     assert worker.agent.registry.get_tool("bash") is None
     own = ruby.session.creature.creature_id
     await life.end()
+    (life.folder / "work").mkdir()
+    life.reach = {
+        "folder": str(life.folder / "work"),
+        "protects": lambda path: "work" not in Path(path).parts,
+    }
     await life.begin()
     life.engine.set_limits(Limits(folders))
     start = life.clock.now()
@@ -782,6 +783,8 @@ async def test_with_limits_it_starts_work_and_comes_back(life, ruby):
     assert life.wakes(start)[-1]["outcome"] == "done"
     creature = life.ruby.session.creature
     assert creature.creature_id == own and creature.agent.limits is not None
+    # Its own folder is closed to it: it works on its ideas in that of the account.
+    assert str(life.folder / "work" / ".gems" / "ruby") in life.minds.read[-1]
 
 
 async def test_a_wake_that_changed_something_did_not_do_nothing(life, tmp_path):
@@ -807,7 +810,7 @@ async def test_a_wake_that_changed_something_did_not_do_nothing(life, tmp_path):
         call("info", name="write"),
         call("write", "fixed", path=str(note)),
     ):
-        life.minds.gem = [does, "-"]
+        life.minds.gem = [does, "The shop is well."]
         opal.wake_now()
         await life.settled()
         (wake,) = opal.folder.diary.page(1)
@@ -845,7 +848,7 @@ async def test_what_it_read_at_earlier_wakes_is_not_paid_for_again(life, ruby, p
     told = life.minds.given.count("[Your list and what ran then are left out.]")
     assert told == (2 if pause == "long" else 0)
     assert life.minds.given.count("You wake up.") == 3
-    lists = life.minds.given.count("\nThe list you share:\n")
+    lists = life.minds.given.count("\nYour list:\n")
     assert lists == (1 if pause == "long" else 3)
 
 
@@ -884,7 +887,15 @@ async def test_what_was_shortened_stays_as_it_is_and_can_be_read_again(
     assert str(shown["events"]).count("line 77 of the page") >= 3
 
 
-async def test_it_is_told_which_sessions_have_something_new(life, ruby, monkeypatch):
+async def test_it_is_told_what_was_written_since_it_looked(life, ruby):
+    shop = life.folder / "shop"
+    shop.mkdir()
+    (shop / ".gitignore").write_text("*.log", "utf-8")
+
+    def write(name: str) -> None:
+        (shop / name).write_text(name, "utf-8")
+        os.utime(shop / name, (life.clock.now(), life.clock.now()))
+
     async def wakes() -> str:
         ruby.wake_now()
         await life.settled()
@@ -892,33 +903,88 @@ async def test_it_is_told_which_sessions_have_something_new(life, ruby, monkeypa
         await life.pass_time(60)
         return read
 
-    def session(name: str) -> str:
+    def session(name: str, folder: Path) -> str:
         store = SessionStore(str(life.folder / "sessions" / f"{name}.kohakutr"))
-        store.init_meta(name, "agent", "", str(life.folder), ["helper"])
+        store.init_meta(name, "agent", "", str(folder), ["helper"])
         at = datetime.fromtimestamp(life.clock.now(), timezone.utc)
         store.meta["last_active"] = at.isoformat()
         store.close(update_status=False)
         return f"{at + timedelta(hours=5, minutes=45):%Y-%m-%d %H:%M}"
 
-    async def breaks(*_args) -> None:
-        raise OSError("the disk does not answer")
+    def commit(folder: Path, words: str) -> None:
+        when = f"@{int(life.clock.now())} +0000"
+        env = {**os.environ, "GIT_COMMITTER_DATE": when, "GIT_AUTHOR_DATE": when}
+        who = ["-c", "user.name=Ann", "-c", "user.email=ann@example.com"]
+        more = ["commit", "--allow-empty", "-qm", words]
+        subprocess.run(["git", *who, *more], cwd=folder, env=env, check=True)
+        for log in (folder / ".git" / "logs" / "refs").rglob("*"):
+            os.utime(log, (life.clock.now(), life.clock.now()))
 
+    others = [life.folder / f"site{number}" for number in range(9)]
+    for folder in others:
+        folder.mkdir()
+        session(f"of-{folder.name}", folder)
+    subprocess.run(["git", "init", "-qb", "main"], cwd=others[4], check=True)
+    commit(others[4], "The first page")
     ruby.gem.settings.timezone = "Asia/Kathmandu"
+    ruby.gem.looks_after = [str(shop), str(life.folder / "not there")]
+    write("old.py")
+    await life.pass_time(60)
     await wakes()
-    clock = session("orders")
-    # A wake that failed, and one for which KT could not look, have told nothing.
+    # Nothing of any project: one line for all, and one call of the model.
+    before = len(life.minds.read)
+    quiet = await wakes()
+    assert "by whoever:\n- nothing in all 10\n" in quiet
+    assert len(life.minds.read) == before + 1
+
+    for name in ("mail.py", "noise.log", "stock.py"):
+        write(name)
+        await life.pass_time(1)
+    commit(others[4], "Say when we are open")
+    commit(others[4], "Bigger pictures")
+    clock = session("orders", shop)
     life.minds.fails = 1
     await wakes()
     assert life.wakes()[-1]["outcome"] == "failed"
-    with monkeypatch.context() as broken:
-        broken.setattr(Manage, "glance", breaks)
-        told = await wakes()
-    assert "Not known" in told and "orders" not in told
+    told = await wakes()
+    assert told.index("stock.py") < told.index("mail.py")
+    assert not any(name in told for name in ("noise.log", "old.py", "not there"))
+    assert f'- site4 ({others[4]}): main: 2 commits, the last "Bigger pictures"' in told
+    assert "- nothing in the other 8\n" in told and "site3" not in told
     # By the clock of its user, as the time of the wake itself.
-    assert f"{clock}: " in (await wakes()).split("something new")[1]
+    assert "orders" in told.split("something new")[1]
+    assert f"{clock}: " in told.split("something new")[1]
     life.minds.gem = [call("kt_look", at="recent")]
     assert f"{clock}: " in await wakes()
-    assert "orders" not in await wakes()
+    told = await wakes()
+    assert "stock.py" not in told and "orders" not in told
+
+
+async def test_what_kt_could_not_look_at_is_told_later(life, ruby, monkeypatch):
+    shop = life.folder / "shop"
+    shop.mkdir()
+    ruby.gem.looks_after = [str(shop)]
+
+    async def wakes() -> str:
+        ruby.wake_now()
+        await life.settled()
+        read = life.minds.read[-1]
+        await life.pass_time(60)
+        return read
+
+    async def breaks(*_args) -> None:
+        raise OSError("the disk does not answer")
+
+    await wakes()
+    (shop / "new.py").write_text("new", "utf-8")
+    os.utime(shop / "new.py", (life.clock.now(), life.clock.now()))
+    for look in ("changed", "glance"):
+        with monkeypatch.context() as broken:
+            broken.setattr(Manage, look, breaks)
+            told = await wakes()
+        assert "not known" in told.lower() and "nothing in all" not in told
+    assert "new.py (" in await wakes()
+    assert "nothing in all 1" in await wakes()
 
 
 async def test_its_notes_and_the_words_of_its_user_stay_whole(life, ruby):

@@ -22,8 +22,6 @@ from kohakuterrarium.studio.persistence.viewer.rollups import (
 from kohakuterrarium.utils.refusal import Refusal
 
 SAID_CHARS = 2000
-# The whole answer of a wake that has nothing to tell, as its text asks for.
-NOTHING = frozenset({"-", "–", "—"})
 # Tools that change files; the tools of a Gem note themselves what they did.
 CHANGING = frozenset({"write", "edit", "multi_edit", "notebook_edit"})
 # Tools of which only their commands tell whether they change something.
@@ -143,8 +141,7 @@ async def run_turn(
         report.error = ""
     last = live_exchanges(creature, 1)
     if last and report.outcome == "done":
-        said = last[-1]["reply"].strip()
-        report.said = "" if said in NOTHING else said[:SAID_CHARS]
+        report.said = last[-1]["reply"][:SAID_CHARS]
     return report
 
 

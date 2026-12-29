@@ -56,14 +56,6 @@ _WHY = {
     LETTER: "letter",
     WROTE: "letter",
     TALKED: "talk",
-    # As KohakuTerrarium 3.0.0 wrote them into the diary.
-    "your first wake-up": "first",
-    "morning: plan your day": "morning",
-    "time to look around": "look",
-    "evening: close your day": "evening",
-    "end of the week: look back at it": "week",
-    "your list has open entries": "list",
-    "the user put something new on your list": "given",
 }
 _TROUBLE = {CUT: "cut", TOO_LONG: "long", OUTSIDE: "outside"}
 # What the service of a model refused, by the kinds of ``utils.refusal``.

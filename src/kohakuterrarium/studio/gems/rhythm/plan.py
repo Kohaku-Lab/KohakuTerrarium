@@ -29,15 +29,15 @@ SLOTS = {
     "patrol": ("09:00", "13:00", "17:00", "21:00"),
     "steady": ("09:00", "21:00"),
 }
-MORNING = "morning"
-EVENING = "evening"
-WEEK = "end of the week"
-LOOK = "a time in between"
+MORNING = "morning: plan your day"
+EVENING = "evening: close your day"
+WEEK = "end of the week: look back at it"
+LOOK = "time to look around"
 FLOOR = "a new day"
-FIRST = "you are new here"
+FIRST = "your first wake-up"
 RETRY = "again, because the last wake did not finish"
-STEADY = "the list has open entries"
-GIVEN = "your user put something new on the list"
+STEADY = "your list has open entries"
+GIVEN = "the user put something new on your list"
 NO_REASON = "no reason noted"
 CHOSEN = "you chose this time: "
 DUE = " is due: "

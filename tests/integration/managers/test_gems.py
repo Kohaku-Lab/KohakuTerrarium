@@ -41,7 +41,6 @@ from kohakuterrarium.session.occupancy.registry import (
 from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
-from kohakuterrarium.studio.gems.rhythm.plan import FIRST, MORNING, WEEK
 from kohakuterrarium.studio.gems import view
 from kohakuterrarium.studio.gems.host import session as gem_session
 from kohakuterrarium.studio.gems.host.gem import BUSY_LOOK_S
@@ -146,13 +145,14 @@ class TestGemsIntegration:
         )
         await life.settled()
         (first,) = life.wakes()
-        assert first["reasons"] == [FIRST]
+        assert first["reasons"] == ["your first wake-up"]
         assert (first["outcome"], first["said"]) == ("done", "I have made a plan.")
         assert [d["do"] for d in first["did"]] == ["noted"]
         # No price is known for this model: its tokens are told as such.
         spent = first["tokens"]["in"] + first["tokens"]["out"]
         assert first["cost"]["unpriced_tokens"] == spent > 0
         assert "keep the project tidy" in minds.prompts[0]
+        assert str(life.ruby.folder.path / "changes") in minds.prompts[0]
         assert "Monday, 2027-01-04 08:00" in minds.read[0]
         ruby = life.ruby
         assert ruby.gem.state.chosen_at == clock.now() + 365 * DAY
@@ -190,7 +190,7 @@ class TestGemsIntegration:
             21,
         ] * 7
         assert {e["outcome"] for e in week} == {"done"}
-        assert {e["said"] for e in week} == {""}
+        assert {e["said"] for e in week} == {"Nothing to do."}
         # Only the look back on Sunday evening stands by itself.
         assert [n for n, e in enumerate(week) if not e["nothing"]] == [20]
         # Nothing found: one answer of the model per wake, no message, no session.
@@ -200,7 +200,7 @@ class TestGemsIntegration:
         assert "What runs now:\nNo session is running." in minds.read[-1]
         assert len(life.engine.list_creatures()) == 1
         assert week[1]["reasons"] == ["g1 is due: look at the tests"]
-        assert week[-1]["reasons"] == [WEEK]
+        assert week[-1]["reasons"] == ["end of the week: look back at it"]
         life.ruby.change(lambda: life.ruby.folder.work.remove("g1"))
         # What a month uses goes by that week: 21 wakes and the first one, a call each.
         told = {}
@@ -314,7 +314,7 @@ class TestGemsIntegration:
         await life.settled()
         await life.pass_time(4 * HOUR)
         (back,) = life.wakes(start)
-        assert MORNING in back["reasons"]
+        assert "morning: plan your day" in back["reasons"]
         assert not any("evening" in reason for reason in back["reasons"])
 
         # Three days off are one wake, which says how late it is.

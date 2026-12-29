@@ -4,6 +4,7 @@ import asyncio
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import partial
+from pathlib import Path
 from typing import Any, Callable
 
 from kohakuterrarium.core.incoming.startup_output import output_turn
@@ -31,6 +32,7 @@ from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.afar.rows import model_of
 from kohakuterrarium.studio.manage.caller import Caller, Outcome, Post
 from kohakuterrarium.studio.manage.clock import clock_of
+from kohakuterrarium.studio.manage.in_hand import in_hand
 from kohakuterrarium.studio.manage.manage import Manage
 from kohakuterrarium.studio.manage.point.seen import looked_at
 from kohakuterrarium.studio.manage.record.entries import (
@@ -41,11 +43,13 @@ from kohakuterrarium.studio.manage.record.entries import (
 from kohakuterrarium.studio.manage.record.work import WorkItem
 from kohakuterrarium.studio.manage.views import SessionView
 from kohakuterrarium.studio.manage.watch.watcher import Watcher
+from kohakuterrarium.utils.platform.own_folders import own_folders
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 DID_KEPT = 200
+UNKNOWN_PROJECTS = "- not known: KT could not look; kt_look(at='projects') lists them"
 UNKNOWN_SESSIONS = "Not known, nor what is new in the sessions: KT could not look."
 
 
@@ -53,12 +57,14 @@ UNKNOWN_SESSIONS = "Not known, nor what is new in the sessions: KT could not loo
 class Around:
     """What a Gems is told of KT as it wakes, in words.
 
-    ``runs`` and ``sessions``: what runs, and the sessions with something new. ``whole``
-    is false when KT could not look; ``silent`` has the machines that did not answer, and since when.
+    ``runs`` and ``sessions``: what runs, and the sessions with something new;
+    ``projects`` has the lines about the projects. ``whole`` is false when KT could not
+    look; ``silent`` has the machines that did not answer, and since when.
     """
 
     runs: str = ""
     sessions: str = ""
+    projects: list[str] = field(default_factory=list)
     silent: dict[str, float] = field(default_factory=dict)
     whole: bool = True
 
@@ -103,6 +109,8 @@ class Desk:
         self.talked_at = 0.0
         # What it did that is not in the diary yet.
         self.did: list[dict[str, Any]] = []
+        # The folders in which its user keeps their things.
+        self._keeps: list[str] = []
         # The turns it did that in.
         self.turns: set[int] = set()
         # When the first of them began that has no number; no user began that one.
@@ -118,6 +126,8 @@ class Desk:
     def prompt(self) -> str:
         return prompt(
             self._gem,
+            self._changes(),
+            keeps=self._keeps,
             browser=has_browser(self.agent),
             computer=has_computer(self.agent),
             stickers=self._gem.settings.stickers and bool(shelf()),
@@ -153,6 +163,26 @@ class Desk:
 
     def ways(self) -> str:
         return self.places.page()
+
+    async def look_at_folders(self) -> None:
+        """Know where the user keeps their things: an account in its own folder."""
+        own = self._manage.reach.folder
+        self._keeps = [own] if own else await asyncio.to_thread(own_folders)
+
+    async def others_in_hand(self) -> list[str]:
+        """What each other Gems and Symbiont of this KT is at, one line each."""
+        try:
+            return await in_hand(self._service, self._gem.name)
+        except Exception as exc:  # noqa: BLE001 - it can still ask them
+            logger.warning("What the others have in hand is not known", error=str(exc))
+            return []
+
+    def _changes(self) -> str:
+        """Where it works on ideas of its own: its folder, or a part of the account's."""
+        own, reach = str(self._folder.changes), self._manage.reach
+        if reach.folder and reach.protects(own):
+            return str(Path(reach.folder) / ".gems" / self._gem.id)
+        return own
 
     def _is_chat(self, address: str) -> bool:
         return self.places.door.find(address) is not None
@@ -202,15 +232,16 @@ class Desk:
         Of a machine that could not be asked at the looks before, all that is new since.
         """
         caller = Caller("gem", self._gem.id, self._gem.name, home=self._home())
-        silent = self._gem.state.silent
+        first, silent = self._gem.looks_after, self._gem.state.silent
         found = Around()
         with clock_of(zone_of(self._gem.settings.timezone)):
             try:
-                away = await self._manage.silent()
-                found.silent = {at: silent.get(at, since) for at in away}
+                changed = await self._manage.changed(first, since, silent)
+                found.projects = changed.lines()
+                found.silent = {at: silent.get(at, since) for at in changed.silent}
             except Exception as exc:  # noqa: BLE001 - it can still look by itself
-                logger.warning("The machines were not looked at", error=str(exc))
-                found.silent, found.whole = dict(silent), False
+                logger.warning("The projects were not looked at", error=str(exc))
+                found.projects, found.whole = [UNKNOWN_PROJECTS], False
             back = {at: when for at, when in silent.items() if at not in found.silent}
             try:
                 told = await self._manage.glance(caller, since, back)

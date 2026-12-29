@@ -106,7 +106,7 @@ class Minds:
             raise ConnectionError("the model is not reachable")
         if self.each is not None:
             return self.each(system, last)
-        said = self.gem.pop(0) if self.gem else "-"
+        said = self.gem.pop(0) if self.gem else "Nothing to do."
         return said(last) if callable(said) else said
 
     @staticmethod
@@ -157,7 +157,7 @@ class Mind(ScriptedLLM):
 # What the first KT with Gems wrote of one, and of a link and a place in a chat app.
 _FIRST_GEM = "id name creature model purpose looks_after settings state".split()
 _FIRST_SETTINGS = (
-    "rhythm slots timezone steady_minutes worker quiet_from quiet_to "
+    "rhythm slots timezone steady_minutes own_ideas worker quiet_from quiet_to "
     "unanswered_minutes collect_seconds calm_wakes_per_hour longest_collect_seconds "
     "merge_minutes retry_minutes longest_turn_hours unopened_results keep_done_days "
     "quote_chars"
@@ -185,7 +185,7 @@ def as_first_written(folder: Path) -> None:
     gem = json.loads((folder / "gem.json").read_text("utf-8"))
     older = only(_FIRST_GEM, gem) | {
         "color": "#c0392b",
-        "settings": only(_FIRST_SETTINGS, gem["settings"]) | {"own_ideas": "branch"},
+        "settings": only(_FIRST_SETTINGS, gem["settings"]),
         "state": only(_FIRST_STATE, gem["state"]),
     }
     (folder / "gem.json").write_text(json.dumps(older), "utf-8")

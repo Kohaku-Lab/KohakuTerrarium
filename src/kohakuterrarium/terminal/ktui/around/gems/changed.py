@@ -60,6 +60,7 @@ LABELS = {
     "gems.rhythm": "Rhythm",
     "gems.slots": "Fixed times",
     "gems.wakes_on": "What happens on your phone",
+    "gems.own_ideas": "Changes it thought of itself",
     "gems.browser": "A browser of its own",
     "gems.computer": "A computer of its own",
     "gems.compact_at": "Length of its conversation",
@@ -98,6 +99,10 @@ VALUES_OF = {
         "day": "A day of its own",
         "patrol": "Rounds",
         "steady": "One thing after another",
+    },
+    "gems.own_ideas": {
+        "branch": "On a branch of its own",
+        "in_place": "Directly in the project",
     },
     "node.process": {"same": "In the server", "separate": "In a process of their own"},
     "updates.at_start": {

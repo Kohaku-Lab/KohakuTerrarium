@@ -34,13 +34,17 @@ RHYTHMS = {
     "patrol": ("Rounds", "Looks in at fixed times to see what you need."),
     "day": (
         "A day of its own",
-        "Tells you about your day in the morning and looks back in the evening. In "
+        "Plans its day in the morning and closes it in the evening. In "
         "between it comes at times of its own.",
     ),
     "steady": (
         "One thing after another",
         "While your list has entries, it takes care of the next one within the hour.",
     ),
+}
+IDEAS = {
+    "branch": "On a branch of its own",
+    "in_place": "Directly in the project",
 }
 PLACES = {
     "windows.background": "Windows programs in the background",
@@ -339,6 +343,17 @@ async def _folders(desk: Desk, values: Values) -> Values | None:
     return {"looks_after": chosen}
 
 
+async def _ideas(desk: Desk, values: Values) -> Values | None:
+    now = values["settings"]["own_ideas"]
+    rows = [
+        {"label": say(name), "value": way, "current": way == now}
+        for way, name in IDEAS.items()
+    ]
+    title = f"{say('Changes it thought of itself')} · {say(_IDEAS)}"
+    picked = await desk.pick(title, rows)
+    return {"settings": {"own_ideas": str(picked)}} if picked else None
+
+
 async def _computer(desk: Desk, values: Values) -> Values | None:
     """None of its own, or one of the places that are ready here."""
     now = values["settings"]["computer"]
@@ -451,6 +466,7 @@ def _on(name: str) -> Callable[[Desk, Values], str]:
     return lambda _, values: say("on" if values["settings"][name] else "off")
 
 
+_IDEAS = "What you ask for, it changes directly."
 _COMPUTER = "you make others ready on the page, in Settings > Computer and browser"
 _LENGTH = "every wake reads it again, so a shorter one costs less"
 _NO_FOLDERS = "none chosen; it sees everything all the same"
@@ -464,7 +480,7 @@ ITEMS = (
         _typed(
             "purpose",
             "What would you like it to help with? For example: remember what I "
-            "promised, tell me each morning about my day",
+            "promised, look after my projects",
             empty=True,
         ),
     ),
@@ -493,6 +509,12 @@ ITEMS = (
         "Folders you care about most",
         lambda _, v: " · ".join(v["looks_after"]) or say(_NO_FOLDERS),
         _folders,
+    ),
+    Item(
+        "own_ideas",
+        "Changes it thought of itself",
+        lambda _, v: say(IDEAS[v["settings"]["own_ideas"]]),
+        _ideas,
     ),
     Item("browser", "A browser of its own", _on("browser"), _switched("browser")),
     Item(

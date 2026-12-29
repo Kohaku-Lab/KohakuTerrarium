@@ -4,7 +4,11 @@ from typing import Any
 
 from kohakuterrarium.studio.gems.host.gem import LivingGem
 from kohakuterrarium.studio.gems.record.model import Gem
-from kohakuterrarium.studio.gems.record.settings import RHYTHMS, GemSettings
+from kohakuterrarium.studio.gems.record.settings import (
+    IDEAS,
+    RHYTHMS,
+    GemSettings,
+)
 from kohakuterrarium.studio.gems.rhythm import plan
 from kohakuterrarium.studio.gems.rhythm.times import (
     WAKE_FORMS,
@@ -104,14 +108,17 @@ def entry(item: WorkItem, settings: GemSettings) -> dict[str, Any]:
     return {**item.to_dict(), "wake_text": text}
 
 
-def options(*, everywhere: bool) -> dict[str, Any]:
-    """What the setup can offer; ``everywhere``: whether a Gem may read any file."""
+def options(*, everywhere: bool, git: bool) -> dict[str, Any]:
+    """What the setup can offer; ``everywhere``: whether a Gem may read any file, ``git``:
+    whether a project of this machine is in a git folder."""
     return {
+        "git": git,
         "everywhere": everywhere,
         "rhythms": [
             {"id": name, "slots": list(plan.SLOTS[name]), "about": RHYTHM[name]}
             for name in RHYTHMS
         ],
+        "own_ideas": list(IDEAS),
         "wake_forms": WAKE_FORMS,
         "defaults": GemSettings().to_dict(),
     }

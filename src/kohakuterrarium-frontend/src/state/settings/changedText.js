@@ -70,6 +70,7 @@ export const LABELS = {
   "gems.rhythm": "gems.setup.rhythm",
   "gems.slots": "gems.setup.times",
   "gems.wakes_on": "gems.setup.happens",
+  "gems.own_ideas": "gems.setup.ideas",
   "gems.browser": "gems.setup.browser",
   "gems.computer": "gems.setup.computer",
   "gems.compact_at": "gems.setup.length",
@@ -119,6 +120,10 @@ const VALUES_OF = {
     day: "gems.rhythm.day",
     patrol: "gems.rhythm.patrol",
     steady: "gems.rhythm.steady",
+  },
+  "gems.own_ideas": {
+    branch: "gems.setup.ideas.branch",
+    in_place: "gems.setup.ideas.in_place",
   },
   "attention.mode": {
     addressed: "attention.mode.addressed",

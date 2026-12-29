@@ -6,14 +6,7 @@ from functools import partial
 from typing import Any
 
 from kohakuterrarium.studio.gems.record.model import Gem
-from kohakuterrarium.studio.gems.rhythm.plan import (
-    EVENING,
-    FIRST,
-    FLOOR,
-    LOOK,
-    MORNING,
-    WEEK,
-)
+from kohakuterrarium.studio.gems.rhythm.plan import FIRST, LOOK, MORNING, WEEK
 from kohakuterrarium.studio.gems.rhythm.times import local, say_rule, say_time, zone_of
 from kohakuterrarium.studio.gems.talk.reasons import UNANSWERED
 from kohakuterrarium.studio.gems.talk.ways import ANSWERS
@@ -24,46 +17,41 @@ from kohakuterrarium.studio.manage.record.work import WorkItem
 LATE_S = 20 * 60
 NEWS_SHOWN = 20
 UNOPENED_SHOWN = 5
+# Wakes for nothing in particular.
+_FREE = {MORNING, LOOK}
 _SHORTENED = """
-Of what your tools returned at earlier wakes only the first lines are left above; the full
-text is in search_history."""
+Of what your tools returned at earlier wakes only the first lines are left above. What has
+changed since you learn from what is there now, held against your notes, the history of the
+project or the full text in search_history."""
 _FIRST = """
 This is the first time you are awake, and your user is probably looking at your page. Say
 hello, {language}, in two or three sentences: who you are, and that you are there for them
 from now on. When they have told you what they want you for, say how you begin with it.
 Ask how they like to be called and what is on their mind these days. When something above
 shows what they are busy with, mention it by its name, like somebody who noticed and would
-like to help. Their answers belong in your memory."""
-_MORNING = """
-A new day begins for your user. Look at what is due, what came in and what your memory has
-of today and this week, and prepare what can be prepared. Then give them their morning
-brief, {language}, in about three sentences: what is on today, whom or what they wait for,
-what you have ready for them. They read it here when they get up; when they like to have it
-on their phone, or something today must not be missed, send it with kt_send."""
-_AHEAD = """
-Nothing has come in, so you have time to think ahead for your user: what will they meet
-today and this week, and what would they be glad to find ready? Prepare it, or offer it
-(`ask`) where it needs their yes. When there is nothing, rest."""
-_EVENING = """
-The day of your user ends. What got settled today, and what is good to remember for
-tomorrow? Put your list and your memory in order."""
-_WEEK = """
-A week is over. Tell your user, {language}, in three or four sentences how it went for them:
-what got done, what they decided, what is still open and what the next week brings."""
-_NOW = """
-Take care of what woke you."""
+like to help."""
+_FREE_TIME = """
+Nothing has come in, so the time is yours. Look around the place, and think of your user:
+what will they meet today and this week, what would they be glad to find ready or done?
+See to it. When there is nothing, rest."""
 _END = """
-End your turn with one or two sentences to them, {language}, about what is new for them
-since your last ones. What should reach them wherever they are goes out with kt_send or on
-a card. When there is nothing to tell, your whole answer is a single dash: -"""
+Your diary reaches nobody by itself. When you found what costs your user money, data or
+work if they learn of it late, tell them now, once: with a card, or with kt_send.
+Then end your turn with one or two sentences to them, {language}: only what is new to
+them since your entry before, or in a few words that nothing is. Leave out what they know
+already, what still waits (its card stands above your diary) and every id."""
+_WEEK = """
+Your user reads the end of your turn as the look back at their week, {language}: in three
+or four sentences what became better for them, what they decided, and what is still open,
+also where you have said it before."""
 _RESTS = """
 Your user has you rest until {until} and calls you for this alone. Answer there; you
 rest on after it, and everything else is for later."""
-_LIST = "\nThe list you share:"
+_LIST = "\nYour list:"
 # From the list on, a text says how things stand and what to do at that moment.
 _OF_ITS_MOMENT = re.compile(
     f"\n{_LIST}\n.*?(?:"
-    + "|".join(re.escape(rules[-30:]) for rules in (_FIRST, _MORNING, _WEEK, _END))
+    + "|".join(re.escape(rules[-30:]) for rules in (_FIRST, _END, _WEEK))
     + ")",
     re.DOTALL,
 )
@@ -110,8 +98,11 @@ def wake_text(
     states: dict[str, str],
     held: Iterable[str] = (),
     shortened: bool = False,
+    changed: Sequence[str] = (),
+    looked_at: float | None = None,
     unopened: Sequence[str] = (),
     around: tuple[str, str] = ("", ""),
+    others: Sequence[str] = (),
     language: str = "en",
     rests_until: float | None = None,
 ) -> str:
@@ -121,9 +112,11 @@ def wake_text(
     file what its session does now; ``held`` says what of its words waits in KT.
     ``unopened`` are the results nobody opened yet, newest first. ``shortened``:
     of what its tools returned earlier only the first lines are left. ``around`` is
-    what runs, and which sessions have something new since it last looked. ``language``
-    is the one in which KT speaks to the user. ``rests_until`` is the end of a rest that
-    goes on after this wake: the user called it into a room.
+    what runs, and which sessions have something new since ``looked_at``; ``changed``
+    tells the same of the projects, line by line. ``others`` has a line for each other
+    manager with something in hand. ``language`` is the one in which
+    KT speaks to the user. ``rests_until`` is the end of a rest that goes on after this
+    wake: the user called it into a room.
     """
     spoken = (
         f"in {_NAMES.get(language, language)} unless they write in another language"
@@ -144,6 +137,10 @@ def wake_text(
         if len(news) > NEWS_SHOWN:
             lines.append(f"- {len(news) - NEWS_SHOWN} earlier events are left out")
         lines += [_news_line(entry) for entry in news[-NEWS_SHOWN:]]
+    if changed and looked_at is not None:
+        at = say_time(looked_at, zone)
+        lines += [f"\nCommitted or written in the projects since {at}, by whoever:"]
+        lines += changed
     lines += held
     lines.append(_LIST)
     lines += work_lines(items, states, partial(say_rule, zone=zone)) or ["- empty"]
@@ -152,10 +149,12 @@ def wake_text(
         lines += ["\nWhat runs now:", runs]
     if new:
         lines += ["\nSessions with something new since you last looked:", new]
+    if others:
+        lines += ["\nWhat the others here have in hand:", *others]
     if unopened:
         lines.append(
-            "\nYour user has these messages of yours already and, as far as KT knows, has "
-            "not opened them yet:"
+            "\nYour user has these results and, as far as KT knows, has not opened them "
+            "yet. Do not tell them again, and do not wait for an answer:"
         )
         lines += [f'- "{cut(text, 160)}"' for text in unopened[:UNOPENED_SHOWN]]
         if len(unopened) > UNOPENED_SHOWN:
@@ -164,27 +163,18 @@ def wake_text(
         lines.append(_SHORTENED)
     if rests_until is not None:
         lines.append(_RESTS.format(until=say_time(rests_until, zone)))
+    elif FIRST in reasons:
+        lines.append(_FIRST.format(language=spoken))
+    elif not news and _FREE.issuperset(reasons):
+        lines.append(_FREE_TIME)
     else:
-        lines += [rules.format(language=spoken) for rules in _rules(reasons, news)]
+        lines.append(
+            "\nNow do what is useful, as your instructions say. That can be nothing."
+        )
+    if FIRST not in reasons:
+        end = _WEEK if WEEK in reasons else _END
+        lines.append(end.format(language=spoken))
     return "\n".join(lines)
-
-
-def _rules(reasons: list[str], news: list[dict[str, Any]]) -> list[str]:
-    """What this wake is for and how it ends."""
-    if FIRST in reasons:
-        return [_FIRST]
-    own = {
-        MORNING: _MORNING,
-        EVENING: _EVENING,
-        WEEK: _WEEK,
-        LOOK: _AHEAD,
-        FLOOR: _AHEAD,
-    }
-    said = [own[reason] for reason in own if reason in reasons]
-    if news or not own.keys() >= set(reasons):
-        said = [_NOW, *(rules for rules in said if rules is not _AHEAD)]
-    told = MORNING in reasons or WEEK in reasons
-    return said if told else [*said, _END]
 
 
 def shorter(text: str) -> str:

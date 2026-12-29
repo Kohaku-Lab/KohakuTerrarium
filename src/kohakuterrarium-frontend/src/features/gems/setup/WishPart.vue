@@ -23,7 +23,7 @@ const draft = defineModel("draft", { type: Object, required: true })
 const { t } = useI18n()
 const lines = computed(() => draft.value.purpose.split("\n"))
 const wishes = computed(() =>
-  ["promises", "morning", "watch", "bills", "talk"].map((id) => {
+  ["promises", "watch", "projects", "bills", "talk"].map((id) => {
     const text = t(`gems.setup.wish.${id}`)
     return { id, text, said: lines.value.some((line) => line.trim() === text) }
   }),

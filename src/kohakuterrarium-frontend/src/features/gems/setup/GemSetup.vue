@@ -30,6 +30,7 @@
               <ModelPart v-if="choices.standard" v-model:draft="draft" :models="choices.models" :standard="choices.standard" />
               <FoldersPart v-model:draft="draft" :projects="choices.projects" :known="known.projects" />
               <p v-if="known.options" class="m-0" :class="HINT" data-test="gem-reach">{{ t(reachText(choices.everywhere)) }}</p>
+              <IdeasPart v-if="known.options" v-model:draft="draft" :git="choices.git" />
             </div>
           </details>
         </template>
@@ -68,6 +69,7 @@ import ScreensPart from "@/features/gems/setup/ScreensPart.vue"
 import WhoPart from "@/features/gems/setup/WhoPart.vue"
 import WishPart from "@/features/gems/setup/WishPart.vue"
 import FoldersPart from "@/features/gems/setup/more/FoldersPart.vue"
+import IdeasPart from "@/features/gems/setup/more/IdeasPart.vue"
 import { useChoices } from "@/features/gems/setup/useChoices"
 import { reachText } from "@/features/gems/setup/reach"
 import OnPhone from "@/features/gems/stay/OnPhone.vue"

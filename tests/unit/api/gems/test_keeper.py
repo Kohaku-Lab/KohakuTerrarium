@@ -24,7 +24,6 @@ from kohakuterrarium.api.gems.keeper import GemKeeper
 from kohakuterrarium.looks import own_looks
 from kohakuterrarium.studio.gems.host import session
 from kohakuterrarium.studio.gems.ops import hosts
-from kohakuterrarium.studio.gems.rhythm.plan import FIRST
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.persistence.session_index import close_session_index
@@ -104,12 +103,21 @@ def test_a_gem_over_http_and_after_a_restart(folder, monkeypatch):
         _until(lambda: not keeper.may_have_any())
         offer = client.get(f"{GEMS}/options").json()
         assert offer["defaults"]["rhythm"] == "day" and offer["everywhere"] is True
+        assert offer["git"] is False
+        (folder / "notes").mkdir()
+        client.post("/api/projects", json={"path": str(folder / "notes")})
+        assert client.get(f"{GEMS}/options").json()["git"] is False
+        for part in ("objects", "refs"):
+            (folder / "site" / ".git" / part).mkdir(parents=True)
+        (folder / "site" / ".git" / "HEAD").write_text("ref: refs/heads/main")
+        client.post("/api/projects", json={"path": str(folder / "site")})
+        assert client.get(f"{GEMS}/options").json()["git"] is True
         assert client.post(GEMS, json={"name": ""}).status_code == 400
         body = {"name": "Ruby", "creature": str(folder / "jewel")}
         made = client.post(GEMS, json=body).json()
         assert (made["id"], made["settings"]["rhythm"]) == ("ruby", "day")
         (first,) = _until(lambda: _wakes(client))
-        assert first["reasons"] == [FIRST]
+        assert first["reasons"] == ["your first wake-up"]
         assert client.post(GEMS, json=body).status_code == 409
 
         change = {"purpose": "tidy", "settings": {"rhythm": "steady"}}

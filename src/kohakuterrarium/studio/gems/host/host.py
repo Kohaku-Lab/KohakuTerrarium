@@ -31,8 +31,11 @@ from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.caller import Reach
+from kohakuterrarium.studio.manage.catalog import projects
 from kohakuterrarium.studio.sessions.live.tracking import keep, release
 from kohakuterrarium.utils.file.lock import FileLockBusy
+from kohakuterrarium.utils.gitview.process import GitViewError
+from kohakuterrarium.utils.gitview.repo import find_repo
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.timing.clock import Clock
 
@@ -42,6 +45,13 @@ ABOUT = ("name", "creature", "model", "look", "purpose", "looks_after")
 NAME_CHARS = 60
 # All of them wake when a server starts; each session that loads takes the loop.
 LOAD_AT_ONCE = 2
+
+
+def _in_git(folder: str) -> bool:
+    try:
+        return find_repo(Path(folder)) is not None
+    except (GitViewError, OSError):
+        return False
 
 
 class GemHost:
@@ -302,6 +312,11 @@ class GemHost:
             ):
                 raise InvalidRequestError(f"There is no folder {place!r}")
         return list(dict.fromkeys(value))
+
+    def looks_after_git(self) -> bool:
+        """Whether a project of this machine is in a Git repository (requires blocking)."""
+        rows = projects(self._reach)
+        return any(_in_git(row["path"]) for row in rows if row["node"] is None)
 
     def _free_id(self, name: str) -> str:
         """A short id for a folder name, from the name where it has Latin letters."""

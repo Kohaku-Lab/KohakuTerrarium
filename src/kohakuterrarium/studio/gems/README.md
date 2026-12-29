@@ -93,18 +93,22 @@ gems/
   `studio/manage` goes through `manage/clock.py:minute`.
 - A wake at a time of its own (`OF_ITS_DAY`), or without news, is told what changed since the
   last such one (`GemState.looked_at`), so that it does not have to ask: what runs and
-  which sessions have something new (`Manage.glance`). What KT could not find out is told as
-  not known and told once it is known: the time stays where it was, and for a machine that
-  does not answer (`Manage.silent`) in `GemState.silent`.
-- What a wake is for is said by its reason (`wake_text._rules`): the first meeting, the brief of
-  the morning, thinking ahead, the evening, the week, or the thing that woke it. One that
-  has nothing to tell answers with a dash (`turn.NOTHING`): `said` of its entry is empty then,
-  and with no deed `nothing` is true.
-- The prompt (`talk/prompt.py`) says who it is for its user and what it can do for them; how KT
-  works for it stands in the topics `gems:life` and `gems:change`
+  which sessions have something new (`Manage.glance`), and what was committed and written in
+  every project, on each machine (`Manage.changed`, `studio/manage/changed/`). What KT could
+  not find out is told as not known, never left out, and told once it is known: the time stays
+  where it was, and for a machine that did not answer in `GemState.silent`.
+- At every wake it reads one line for each other Gems and Symbiont with something in hand: the
+  open entries of its list and the sessions it began (`studio/manage/in_hand.py`).
+- The prompt (`talk/prompt.py`) says two things, from which the rest follows: it is the
+  personal assistant of its user, and KT with all it can reach from there is the home of both.
+  How KT works for it stands in the topics `gems:life` and `gems:change`
   (`builtins/plugins/gems/specs.py`). When it speaks of itself in another way than before,
   `FORM` counts up, and a conversation from before goes on with the new prompt in the place of
   the old one.
+- `own_ideas` decides whether the prompt names its corner (`GemFolder.changes`, or `.gems/<id>`
+  in the folder of an account that is kept to one). The folders in which its user keeps their
+  things are those of the computer, wherever they were moved (`utils/platform/own_folders.py`), or
+  the folder of the account; they are looked up when its session is made ready.
 - `host/screens.py` gives its creature the browser and the computer of its settings: the
   plugins `browser` and `computer` take them as `given`, before the settings for every creature. The
   prompt names only what can start here.

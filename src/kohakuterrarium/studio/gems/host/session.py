@@ -442,6 +442,7 @@ class GemSession:
 
     async def _equip(self, agent: Any) -> None:
         self._desk.agent = agent
+        await self._desk.look_at_folders()
         self._desk.rooms.open()
         agent.reads_later.is_resting = self._is_resting
         agent.outage.clock = self._clock

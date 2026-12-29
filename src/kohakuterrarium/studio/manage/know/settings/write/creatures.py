@@ -45,7 +45,7 @@ _GEM_TAKES = {
     "does not exist lists them all",
     "settings": "an object of its settings: rhythm (day, patrol, steady), slots (times "
     "such as 09:00), wakes_on (what wakes it on the phone of the user, such as {what: "
-    "charging, between: ['18:00', '06:00']} or {what: tag, which: desk}), quiet_from, quiet_to, browser (true, "
+    "charging, between: ['18:00', '06:00']} or {what: tag, which: desk}), quiet_from, quiet_to, own_ideas (branch, in_place), browser (true, "
     "false), computer (a place of kt_look at='settings/computer-places') and more; "
     "settings/gems/NAME of kt_look shows all",
 }

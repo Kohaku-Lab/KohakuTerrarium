@@ -16,6 +16,12 @@ export function freeName(taken = []) {
   }
 }
 
+/** The branch the changes it thought of itself go to; "" without a name. */
+export function branchOf(name) {
+  const words = name.toLowerCase().split(/\s+/).filter(Boolean)
+  return words.length ? `gem/${words.join("-")}` : ""
+}
+
 export const emptyDraft = (taken) => ({
   name: freeName(taken),
   creature: "",
@@ -27,6 +33,7 @@ export const emptyDraft = (taken) => ({
     rhythm: "day",
     slots: [],
     wakes_on: [],
+    own_ideas: "branch",
     browser: true,
     computer: "",
     steady_minutes: 60,
@@ -42,6 +49,7 @@ const SETTINGS = [
   "rhythm",
   "slots",
   "wakes_on",
+  "own_ideas",
   "browser",
   "computer",
   "steady_minutes",

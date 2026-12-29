@@ -67,6 +67,21 @@ async def sessions(engine: Any, *, sure: bool, **asked: Any) -> list[Mapping[str
         return []
 
 
+async def changed(
+    engine: Any, folders: Mapping[str, list[str]], since: float
+) -> dict[str, list[dict[str, Any]] | None]:
+    """What changed in ``folders`` of other machines; None for one that cannot tell."""
+    unknown = dict.fromkeys(folders)
+    if not folders or not reaches_others(engine):
+        return unknown
+    try:
+        told = await ask(engine, "changed", LOOK_SECONDS, folders=folders, since=since)
+        return unknown | told
+    except Exception as exc:  # noqa: BLE001 - what is known of the others is told
+        logger.warning("folders of other machines not read", error=str(exc))
+        return unknown
+
+
 async def is_coming(engine: Any, path: str) -> bool:
     """Whether another machine brings a session back that does not run now."""
     try:
@@ -80,6 +95,7 @@ __all__ = [
     "RESUME_SECONDS",
     "START_SECONDS",
     "ask",
+    "changed",
     "host_of",
     "is_coming",
     "machines",
