@@ -136,8 +136,6 @@ export default {
   "advanced.newFileHint": "아직 없는 파일입니다. 저장하면 만들어집니다.",
   "advanced.saved": ({ name }) => `${name} 저장됨`,
   "advanced.notExist": "(아직 없음)",
-  "about.installWrapper": "(wrapper 관리 venv)",
-  "about.installUser": "(사용자 설치)",
   "about.platform": "플랫폼",
   "about.installKind": "설치 종류",
   "about.uptime": "가동 시간",
@@ -1218,7 +1216,6 @@ export default {
   "software.saveFailed": "업데이트 설정을 저장하지 못했습니다.",
   "software.updateFailed": "업데이트를 시작하지 못했습니다.",
   "software.rollbackFailed": "되돌리지 못했습니다.",
-  "software.rolledBack": "{version}(으)로 되돌렸습니다. 앱을 다시 시작하면 적용됩니다.",
   "software.progress.resolve": "새 버전을 확인하는 중",
   "software.progress.download": "다운로드 중",
   "software.progress.extract": "압축을 푸는 중",
@@ -1253,6 +1250,9 @@ export default {
   "software.action.update": "{version}(으)로 업데이트",
   "software.action.install": "{version} 설치",
   "software.action.rollback": "{version}(으)로 되돌리기",
+  "software.action.stay": "{version} 계속 사용",
+  "software.returns":
+    "‘시작할 때 설치’가 선택되어 있어, 이 데스크톱 앱은 다음에 시작할 때 {version}을(를) 다시 설치합니다.",
   "software.rollback.older":
     "{version}에서는 대화가 그 버전에서 마지막으로 쓴 상태로 열립니다. 그 뒤의 내용은 {current}(으)로 돌아오면 다시 나타납니다.",
   "software.rollback.unlimited": ({ version, count }) =>

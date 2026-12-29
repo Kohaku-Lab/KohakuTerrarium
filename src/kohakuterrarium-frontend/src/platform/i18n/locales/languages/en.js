@@ -143,8 +143,6 @@ export default {
   "advanced.newFileHint": "This file does not exist yet — saving will create it.",
   "advanced.saved": ({ name }) => `Saved ${name}`,
   "advanced.notExist": "(not created)",
-  "about.installWrapper": "(wrapper-managed venv)",
-  "about.installUser": "(user install)",
   "about.platform": "Platform",
   "about.installKind": "Install kind",
   "about.uptime": "Uptime",
@@ -210,7 +208,6 @@ export default {
   "software.saveFailed": "Could not save the update settings.",
   "software.updateFailed": "Could not start the update.",
   "software.rollbackFailed": "Could not roll back.",
-  "software.rolledBack": "Reverted to {version}. Restart the app to use it.",
   "software.progress.resolve": "Looking for the new version",
   "software.progress.download": "Downloading",
   "software.progress.extract": "Unpacking",
@@ -245,6 +242,9 @@ export default {
   "software.action.update": "Update to {version}",
   "software.action.install": "Install {version}",
   "software.action.rollback": "Roll back to {version}",
+  "software.action.stay": "Stay on {version}",
+  "software.returns":
+    "“Install on launch” is chosen, so this desktop app installs {version} again at its next start.",
   "software.rollback.older":
     "{version} opens your conversations as it left them. What was said and done since is there again once you return to {current}.",
   "software.rollback.unlimited": ({ version, count }) =>

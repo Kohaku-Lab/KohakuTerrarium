@@ -26,6 +26,7 @@ from kohakuterrarium.api.auth.dependencies import (
 )
 from kohakuterrarium.api.routes.app.local import is_source_development
 from kohakuterrarium.api.routing import Router
+from kohakuterrarium.hosting.installs.replaced import running_install
 from kohakuterrarium.utils.async_utils import end_tasks
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 
@@ -52,6 +53,7 @@ find_old_copies = deferred("kohakuterrarium.launcher.old_copies:find_old_copies"
 remove_old_copies = deferred("kohakuterrarium.launcher.old_copies:remove_old_copies")
 newer_release = deferred("kohakuterrarium.launcher.newer:newer_release")
 older_shell = deferred("kohakuterrarium.launcher.newer:older_shell")
+version_that_returns = deferred("kohakuterrarium.launcher.newer:version_that_returns")
 describe_runtime = deferred("kohakuterrarium.launcher.runtime_info:describe")
 package_pointer = deferred("kohakuterrarium.launcher.runtime_info:package_pointer")
 runnable_versions = deferred("kohakuterrarium.launcher.tree_ops:runnable_versions")
@@ -136,7 +138,8 @@ async def get_state(
     """Return installed versions, active version, settings, and platform state.
 
     ``unlimited_accounts`` of a version counts the accounts limited to folders that it
-    would not limit; only who may change the host is told.
+    would not limit; only who may change the host is told. ``returns``: the version that
+    the desktop app installs again at its start, though the user went back from it.
     """
     _wrapper_mode_only(request)
     cfg = _launcher_settings.load()
@@ -168,6 +171,7 @@ async def get_state(
         "installed": installed,
         "settings": _launcher_settings.to_public_dict(cfg),
         "followed_channel": feeds.followed(cfg).channel,
+        "returns": version_that_returns(),
         "launcher_install": is_launcher_install(),
         "package": describe_package(package) if package else None,
         "container": in_container(),
@@ -296,6 +300,7 @@ async def post_rollback(request: Request) -> dict[str, Any]:
     result = await asyncio.to_thread(rollback)
     if result.ok:
         await asyncio.to_thread(fit_bundled_to, result.version)
+        await asyncio.to_thread(running_install.look, at_once=True)
     return _result_to_dict(result)
 
 
@@ -348,6 +353,7 @@ async def _stream_update(ws: WebSocket) -> None:
         result = run_update(_push, ahead=True)
         if result.ok and result.restart_required:
             fit_bundled_to(result.version)
+            running_install.look(at_once=True)
         return result
 
     runner = loop.run_in_executor(None, install)

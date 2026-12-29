@@ -151,6 +151,21 @@ describe("DesktopFirstRun", () => {
     setup.view = null
   })
 
+  it("leaves the settings free, and is back beside another page", async () => {
+    shell()
+    const wrapper = mount(DesktopFirstRun, { global: { stubs } })
+    const shown = () => wrapper.find('[data-test="desktop-first-run"]').exists()
+    await flushPromises()
+    expect(shown()).toBe(true)
+    const tabs = useTabsStore()
+    tabs.openTab({ kind: "settings", id: "settings" })
+    await flushPromises()
+    expect(shown()).toBe(false)
+    tabs.openTab({ kind: "graph", id: "graph" })
+    await flushPromises()
+    expect(shown()).toBe(true)
+  })
+
   it("changes settings in place and remembers that it was dismissed", async () => {
     const invoke = shell()
     const wrapper = mount(DesktopFirstRun, { global: { stubs } })

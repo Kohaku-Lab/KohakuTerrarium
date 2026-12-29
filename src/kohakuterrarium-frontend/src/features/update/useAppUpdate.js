@@ -1,11 +1,11 @@
 import { computed, onMounted, reactive, ref, watch } from "vue"
-import { ElMessage } from "element-plus"
 
 import { useUpdateProgressStore } from "@/features/update/updateProgress"
 import { appUpdateAPI } from "@/features/update/appUpdateApi"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
+import { useNodeProcessStore } from "@/state/machines/nodeProcess"
 
 export const UPDATE_CHANNELS = ["stable", "beta", "nightly"]
 export const UPDATE_MODES = ["manual", "notify-on-launch", "auto-on-launch"]
@@ -32,6 +32,7 @@ export function useAppUpdate() {
     active: null,
     followed_channel: null,
     installed: [],
+    returns: null,
     launcher_install: false,
     container: false,
     package: null,
@@ -52,6 +53,7 @@ export function useAppUpdate() {
   const loaded = ref(false)
   const error = ref("")
   const progress = useUpdateProgressStore()
+  const node = useNodeProcessStore()
 
   const managed = computed(() => state.launcher_install && !state.package)
   // A candidate of the next release follows the candidates, also under "stable".
@@ -66,15 +68,19 @@ export function useAppUpdate() {
     () => managed.value && !busy.value && !progress.running && previous.value !== null,
   )
 
+  // waiting: another KT was put in the place of the one that runs, and starts next;
   // unmanaged: neither the launcher nor a package manager, `container` when KT runs in one;
   // unknown: not probed yet; reinstall: the newest release needs a Python that only a new
   // installation brings.
   const status = computed(() => {
+    if (node.replaced?.version) return "waiting"
     if (!managed.value && !state.package) return state.container ? "container" : "unmanaged"
     if (probe.updateAvailable === null) return "unknown"
     if (probe.reinstall) return "reinstall"
     return probe.updateAvailable ? "available" : "current"
   })
+  // The version the user went back from, while the next start of the desktop app installs it.
+  const returns = computed(() => (form.updateMode === "auto-on-launch" && state.returns) || "")
   const checkedAt = computed(() => probe.checkedAt || state.last_check_at || null)
 
   function applySettings(payload) {
@@ -93,6 +99,7 @@ export function useAppUpdate() {
     state.active = payload.active || null
     state.followed_channel = payload.followed_channel || null
     state.installed = payload.installed || []
+    state.returns = payload.returns || null
     state.launcher_install = !!payload.launcher_install
     state.container = !!payload.container
     state.package = payload.package || null
@@ -192,10 +199,11 @@ export function useAppUpdate() {
   watch(
     () => progress.status,
     (now) => {
-      if (now === "ok")
-        void load()
-          .then(probeFeed)
-          .catch(() => {})
+      if (now !== "ok") return
+      void node.refresh()
+      void load()
+        .then(probeFeed)
+        .catch(() => {})
     },
   )
 
@@ -208,8 +216,7 @@ export function useAppUpdate() {
         error.value = result.error || t("software.rollbackFailed")
         return
       }
-      ElMessage.success(t("software.rolledBack", { version: result.version }))
-      await load()
+      await Promise.all([load(), node.refresh()])
     } catch (err) {
       error.value = apiErrorDetail(err, t("software.rollbackFailed"))
     } finally {
@@ -243,6 +250,7 @@ export function useAppUpdate() {
     previous,
     canRollback,
     status,
+    returns,
     checkedAt,
     save,
     checkNow,

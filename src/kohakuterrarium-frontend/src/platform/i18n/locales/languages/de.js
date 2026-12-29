@@ -136,8 +136,6 @@ export default {
   "advanced.newFileHint": "Diese Datei gibt es noch nicht – beim Speichern wird sie angelegt.",
   "advanced.saved": ({ name }) => `${name} gespeichert`,
   "advanced.notExist": "(nicht erstellt)",
-  "about.installWrapper": "(vom Wrapper verwaltetes venv)",
-  "about.installUser": "(Nutzerinstallation)",
   "about.platform": "Plattform",
   "about.installKind": "Installationsart",
   "about.uptime": "Laufzeit",
@@ -1024,7 +1022,6 @@ export default {
   "software.saveFailed": "Die Update-Einstellungen konnten nicht gespeichert werden.",
   "software.updateFailed": "Das Update konnte nicht gestartet werden.",
   "software.rollbackFailed": "Die Rückkehr zur früheren Version ist fehlgeschlagen.",
-  "software.rolledBack": "Zurück auf {version}. Starte die App neu, um sie zu nutzen.",
   "software.progress.resolve": "Neue Version wird gesucht",
   "software.progress.download": "Wird heruntergeladen",
   "software.progress.extract": "Wird entpackt",
@@ -1060,6 +1057,9 @@ export default {
   "software.action.update": "Auf {version} aktualisieren",
   "software.action.install": "{version} installieren",
   "software.action.rollback": "Zurück auf {version}",
+  "software.action.stay": "Bei {version} bleiben",
+  "software.returns":
+    "„Beim Start installieren“ ist gewählt, deshalb installiert diese Desktop-App {version} beim nächsten Start wieder.",
   "software.rollback.older":
     "{version} öffnet deine Gespräche so, wie es sie verlassen hat. Was seitdem gesagt und getan wurde, ist wieder da, sobald du zu {current} zurückkehrst.",
   "software.rollback.unlimited": ({ version, count }) =>

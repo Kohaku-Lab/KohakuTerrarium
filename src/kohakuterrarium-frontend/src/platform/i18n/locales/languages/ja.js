@@ -138,8 +138,6 @@ export default {
   "advanced.newFileHint": "このファイルはまだありません。保存すると作成されます。",
   "advanced.saved": ({ name }) => `${name} を保存しました`,
   "advanced.notExist": "（未作成）",
-  "about.installWrapper": "（wrapper 管理の venv）",
-  "about.installUser": "（ユーザーインストール）",
   "about.platform": "プラットフォーム",
   "about.installKind": "インストール種別",
   "about.uptime": "稼働時間",
@@ -1240,7 +1238,6 @@ export default {
   "software.saveFailed": "更新の設定を保存できませんでした。",
   "software.updateFailed": "更新を開始できませんでした。",
   "software.rollbackFailed": "元に戻せませんでした。",
-  "software.rolledBack": "{version} に戻しました。アプリを再起動すると使えます。",
   "software.progress.resolve": "新しいバージョンを確認しています",
   "software.progress.download": "ダウンロードしています",
   "software.progress.extract": "展開しています",
@@ -1276,6 +1273,9 @@ export default {
   "software.action.update": "{version} に更新",
   "software.action.install": "{version} をインストール",
   "software.action.rollback": "{version} に戻す",
+  "software.action.stay": "{version} のまま使う",
+  "software.returns":
+    "「起動時にインストール」を選んでいるため、このデスクトップアプリは次の起動時に {version} をもう一度インストールします。",
   "software.rollback.older":
     "{version} では、会話はこのバージョンで最後に使ったときの状態で開きます。その後の内容は {current} に戻すとまた表示されます。",
   "software.rollback.unlimited": ({ version, count }) =>

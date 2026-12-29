@@ -5,10 +5,21 @@ import { ElOption, ElSelect } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { expect, it, vi } from "vitest"
 
-const server = vi.hoisted(() => ({ state: {}, probe: {}, saved: null, kind: "", version: "3.0.0" }))
+const server = vi.hoisted(() => ({
+  state: {},
+  probe: {},
+  saved: null,
+  kind: "",
+  version: "3.0.0",
+  replaced: null,
+  restarts: 0,
+}))
 vi.mock("@/platform/ws/serverChanges/feed", () => ({ watchKind: () => () => {} }))
 vi.mock("@/platform/api/api", async (original) => ({
   ...(await original()),
+  ownNodeAPI: {
+    get: async () => ({ separate: false, state: "ready", replaced: server.replaced }),
+  },
   settingsAPI: { getLogs: async () => ({ keep_days: 9 }) },
   configAPI: {
     getDiagnostics: async () => ({ install_kind: server.kind, version: server.version }),
@@ -19,6 +30,14 @@ vi.mock("@/features/update/appUpdateApi", () => ({
     getState: async () => server.state,
     probeFeed: async () => server.probe,
     putSettings: async (body) => (server.saved = body),
+    getNewer: async () => ({}),
+    restart: async () => (server.restarts += 1),
+    async rollback() {
+      const [version, left] = ["2.2.7", server.state.active.version]
+      server.state = { ...server.state, active: { version }, returns: server.oldApp && left }
+      server.replaced = { version, harmed: false, restarts: true }
+      return { ok: true, version }
+    },
   },
 }))
 
@@ -218,4 +237,45 @@ it("shows the programs of others in the app of a phone, and names no command to 
   expect(page.find("[data-test='phone-programs']").text()).toContain("bash")
   page.unmount()
   delete window.KohakuBridge
+})
+
+it.each([
+  ["an old desktop app that installs by itself", true, "auto-on-launch", true],
+  ["an old desktop app that only tells", true, "notify-on-launch", false],
+  ["any other KT that installs by itself", false, "auto-on-launch", false],
+])("goes back and says until the restart what is due: %s", async (_, oldApp, mode, returns) => {
+  const installed = [{ version: "3.0.0" }, { version: "2.2.7" }]
+  const settings = { channel: "stable", update: { mode } }
+  Object.assign(server, { oldApp, replaced: null, restarts: 0 })
+  server.state = { ...launcher, package: null, installed, settings }
+  server.probe = { latest_version: "3.0.0", update_available: false }
+  setActivePinia(createPinia())
+  const stubs = ["ElInputNumber", "ElSelect", "ElSegmented", "ElSwitch"]
+  let page = mount(SoftwareSection, { global: { stubs } })
+  await flushPromises()
+  expect([
+    page.find("[data-returns]").exists(),
+    page.find("[data-action='restart']").exists(),
+  ]).toEqual([false, false])
+
+  await page.get("[data-action='rollback']").trigger("click")
+  await flushPromises()
+  page.unmount()
+  page = mount(SoftwareSection, { global: { stubs } })
+  await flushPromises()
+  expect(page.get("[data-version]").text()).toBe("3.0.0")
+  expect(page.get("[data-status]").text()).toContain("2.2.7")
+  expect(page.get("[data-action='rollback']").text()).toContain("3.0.0")
+  expect(page.find("[data-returns]").exists()).toBe(returns)
+  if (returns) {
+    expect(page.get("[data-returns]").text()).toContain("3.0.0")
+    await page.get("[data-action='notify']").trigger("click")
+    await flushPromises()
+    expect(server.saved.update.mode).toBe("notify-on-launch")
+    expect(page.find("[data-returns]").exists()).toBe(false)
+  }
+  await page.get("[data-action='restart']").trigger("click")
+  expect(server.restarts).toBe(1)
+  page.unmount()
+  Object.assign(server, { oldApp: false, replaced: null })
 })
