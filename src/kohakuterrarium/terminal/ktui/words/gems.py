@@ -450,8 +450,8 @@ WORDS = {
         "Noch nichts.",
     ),
     "It is awake for the first time and looks around.": (
-        "它第一次醒來，正在看一圈。",
-        "它第一次醒来，正在看一圈。",
+        "它第一次醒來，正在到處看看。",
+        "它第一次醒来，正在到处看看。",
         "はじめて起きて、見回っています。",
         "처음 일어나 둘러보고 있습니다.",
         "Es ist zum ersten Mal wach und sieht sich um.",
@@ -477,12 +477,12 @@ WORDS = {
         "일기",
         "Tagebuch",
     ),
-    "Its list": (
-        "它的清單",
-        "它的清单",
-        "やることリスト",
-        "할 일 목록",
-        "Seine Liste",
+    "List": (
+        "清單",
+        "清单",
+        "リスト",
+        "목록",
+        "Liste",
     ),
     "Wake now": (
         "現在醒來",
@@ -883,12 +883,12 @@ WORDS = {
         "{where} 변경: {what}",
         "In {where} geändert: {what}",
     ),
-    "Looked around {n} times, nothing worth doing.": (
-        "看了 {n} 圈，沒有值得做的事。",
-        "看了 {n} 圈，没有值得做的事。",
-        "{n} 回見回りました。することはなし。",
-        "{n}번 둘러봤지만 할 만한 일이 없었습니다.",
-        "Hat sich {n}-mal umgesehen, nichts zu tun.",
+    "Woke {n} times, nothing to do.": (
+        "醒來 {n} 次，沒有事。",
+        "醒来 {n} 次，没有事。",
+        "{n} 回起きましたが、用事はありませんでした。",
+        "{n}번 깨어났지만 할 일이 없었습니다.",
+        "War {n}-mal wach, nichts zu tun.",
     ),
     "In another KT": (
         "在另一個 KT 裡",
@@ -932,12 +932,12 @@ WORDS = {
         "당신이 멈췄습니다.",
         "Du hast es gestoppt.",
     ),
-    "Looked around, nothing worth doing.": (
-        "看了一圈，沒有值得做的事。",
-        "看了一圈，没有值得做的事。",
-        "見回りました。することはなし。",
-        "둘러봤지만 할 만한 일이 없었습니다.",
-        "Hat sich umgesehen, nichts zu tun.",
+    "Woke, nothing to do.": (
+        "醒來一次，沒有事。",
+        "醒来一次，没有事。",
+        "起きましたが、用事はありませんでした。",
+        "깨어났지만 할 일이 없었습니다.",
+        "War wach, nichts zu tun.",
     ),
     "New": (
         "新",

@@ -50,7 +50,7 @@ Android lets the app run. One that wakes every day belongs on a computer; the ap
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Set up a Gems | The **Gems** row of the sidebar → **Set up** | `/gems` → **Set up a Gems** | `kt gems new [name] --for "<what>"` |
-| See what it did, and its list | Its row → its picture at the top → **Diary**; the list stands in the column beside the conversation, on a phone behind the button at the top | `/gems` → the Gems → **Diary**, **Its list** | `kt gems diary <name>`, `kt gems work <name>` |
+| See what it did, and its list | Its row → its picture at the top → **Diary**; the list stands in the column beside the conversation, on a phone behind the button at the top | `/gems` → the Gems → **Diary**, **List** | `kt gems diary <name>`, `kt gems work <name>` |
 | Talk to it | Its row, then write | `/gems` → the Gems → **Talk** | `kt gems open <name>` |
 | See what it used in the last days | Its row → its picture at the top: with the sessions it started | `/usage`, for all sessions | `kt usage` for all sessions |
 | See about what it uses in a month | Its row → **Settings**, below the rhythms | `/gems` → the Gems → **Settings** → **Rhythm** | `kt gems show <name>` |

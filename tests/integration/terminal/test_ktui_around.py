@@ -99,7 +99,7 @@ async def _a_gems(terminal: Terminal, http: httpx.AsyncClient) -> None:
     await terminal.shows("Gems · which one?", "◆ Ruby")
     terminal.keys("enter")
     await terminal.shows("Rest today", "Let it go")
-    await terminal.line("Its list")
+    await terminal.line("List")
     await terminal.shows("The list of Ruby")
     terminal.keys("enter")
     await terminal.shows("What shall it do?")

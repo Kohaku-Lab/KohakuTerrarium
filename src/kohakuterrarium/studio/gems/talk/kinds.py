@@ -11,8 +11,8 @@ WHY = {
     "week": "End of the week",
     "day": "A new day",
     "again": "Again, because the last wake did not finish",
-    "list": "Its list has open entries",
-    "given": "You put something on its list",
+    "list": "The list has open entries",
+    "given": "You put something on the list",
     "asked": "You woke it",
     "endedText": "A session finished: {text}",
     "failedText": "A session failed: {text}",
@@ -23,7 +23,7 @@ WHY = {
     "talk": "In a conversation",
     "chosen": "A time it chose",
     "chosenText": "A time it chose: {text}",
-    "itemText": "On its list: {text}",
+    "itemText": "On the list: {text}",
     "charging": "Your phone began to charge",
     "unplugged": "You unplugged your phone",
     "tag": "You touched a tag",
@@ -125,8 +125,8 @@ WORDS = {
         "Morgen",
     ),
     "Time to look around": (
-        "看一圈的時間",
-        "看一圈的时间",
+        "到處看一下",
+        "到处看看",
         "見回りの時間",
         "둘러볼 시간",
         "Zeit, sich umzusehen",
@@ -159,19 +159,19 @@ WORDS = {
         "지난번에 끝내지 못해 다시",
         "Noch einmal, weil es zuletzt nicht fertig wurde",
     ),
-    "Its list has open entries": (
+    "The list has open entries": (
         "清單上還有事",
         "清单上还有事",
         "リストに残っている用件",
         "목록에 남은 일이 있음",
         "Auf der Liste steht noch etwas",
     ),
-    "You put something on its list": (
+    "You put something on the list": (
         "你在清單上交代了新的事",
         "你在清单上交代了新的事",
         "リストに新しい用件",
         "사용자가 목록에 새 일을 추가함",
-        "Du hast etwas auf seine Liste gesetzt",
+        "Du hast etwas auf die Liste gesetzt",
     ),
     "You woke it": (
         "你叫醒了它",
@@ -299,12 +299,12 @@ WORDS = {
         "스스로 정한 시간: {text}",
         "Selbst gewählte Zeit: {text}",
     ),
-    "On its list: {text}": (
+    "On the list: {text}": (
         "清單上的：{text}",
         "清单上的：{text}",
         "リストから：{text}",
         "목록에서: {text}",
-        "Von seiner Liste: {text}",
+        "Von der Liste: {text}",
     ),
     "KT stopped or restarted in the middle of it": (
         "做到一半 KT 停掉或重新啟動了",

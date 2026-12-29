@@ -119,8 +119,8 @@ def _quiet(entries: list[dict[str, Any]]) -> str:
     """``entries`` newest first."""
     first, last = (f"{_clock(entries[at])}" for at in (-1, 0))
     if len(entries) == 1:
-        return f"**{first}** {say('Looked around, nothing worth doing.')}"
-    text = say("Looked around {n} times, nothing worth doing.", n=len(entries))
+        return f"**{first}** {say('Woke, nothing to do.')}"
+    text = say("Woke {n} times, nothing to do.", n=len(entries))
     return f"**{first}–{last}** {text}"
 
 
