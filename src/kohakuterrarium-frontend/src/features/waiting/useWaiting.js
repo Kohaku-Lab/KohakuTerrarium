@@ -8,6 +8,7 @@ import { askingTargets, followedScopes, subscribeAttention } from "@/state/atten
 import { chatStoreOf, loadChatStores } from "@/features/chat/store/chatStores"
 import { isPatient } from "@/features/questions/model"
 import { speakerOf } from "@/state/waiting/approval"
+import { giveUnsentCount } from "@/state/waiting/unsent"
 import { wantedQuestions } from "@/state/waiting/wanted"
 import { useConversationsStore } from "@/state/sessions/conversations"
 import { isShownBeside } from "@/features/waiting/shownBeside"
@@ -81,8 +82,7 @@ function create() {
     }
     return keys
   })
-  /** How many answers and messages of this page go out as soon as KT answers. */
-  const unsentCount = computed(() => {
+  const toSend = computed(() => {
     const answers = unsent.value.flatMap(({ chat }) => Object.values(chat.answersOut))
     const rows = chats.value.flatMap(({ chat }) => Object.values(chat.queuedMessagesByTab || {}))
     return (
@@ -90,6 +90,7 @@ function create() {
       rows.flat().filter((row) => row.awaitsLink).length
     )
   })
+  giveUnsentCount(toSend)
 
   const list = (rows) =>
     waitingItems({
@@ -322,7 +323,10 @@ function create() {
   }
 
   const stops = [subscribeAttention(read), symbionts.watch()]
-  const stop = () => stops.forEach((end) => end())
+  const stop = () => {
+    giveUnsentCount(null)
+    stops.forEach((end) => end())
+  }
 
   return {
     open,
@@ -333,7 +337,6 @@ function create() {
     held,
     isHere,
     unsent,
-    unsentCount,
     finished,
     sessionName,
     whereAsked,

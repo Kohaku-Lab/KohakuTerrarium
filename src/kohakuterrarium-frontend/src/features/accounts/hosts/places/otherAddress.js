@@ -6,7 +6,6 @@
 import { watch } from "vue"
 
 import { wayOn } from "@/features/accounts/hosts/places/useAppPlace"
-import { useWaiting } from "@/features/waiting/useWaiting"
 import { changeOver } from "@/platform/device/phoneApp"
 import { hand, handAndHear } from "@/platform/device/phoneHands"
 import { whatAnswers } from "@/platform/hosts/computer"
@@ -16,6 +15,7 @@ import { addressClosed } from "@/platform/ws/addressClosed"
 import { serverSilent } from "@/platform/ws/serverSilent"
 import { remoteAccessAPI } from "@/state/remote/api"
 import { useTabsStore } from "@/state/tabs/tabs"
+import { unsentCount } from "@/state/waiting/unsent"
 
 const LEARN_MS = 60_000
 const LOOK_MS = 10_000
@@ -34,7 +34,7 @@ async function learn() {
 
 /** Whether something the user typed or sent here would stay behind. */
 const hasUnsent = () =>
-  useWaiting().unsentCount.value > 0 ||
+  unsentCount.value > 0 ||
   [...document.querySelectorAll(FIELDS)].some(
     (field) => field.getClientRects().length && (field.value ?? field.textContent).trim(),
   )
