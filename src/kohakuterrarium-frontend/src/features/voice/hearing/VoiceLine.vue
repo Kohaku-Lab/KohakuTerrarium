@@ -6,7 +6,7 @@
       <template v-if="state === 'recording'">
         <VoiceLevels :levels="voice.levels.value" />
         <span class="tabular-nums text-warm-500" data-test="voice-time">{{ time }}</span>
-        <span v-if="hearingModel" class="flex-1 basis-20 min-w-0 truncate text-warm-500" :title="t('voice.goesTo', { model: hearingModel })" data-test="voice-goes-to">{{ hearingModel }}</span>
+        <span v-if="goesTo" class="flex-1 basis-20 min-w-0 truncate text-warm-500" :title="t('voice.goesTo', { model: goesTo })" data-test="voice-goes-to">{{ goesTo }}</span>
       </template>
       <span class="ml-auto shrink-0 flex items-center gap-1">
         <button type="button" :class="QUIET" data-test="voice-discard" @mousedown.prevent @click="voice.cancel()">{{ t("voice.discard") }}</button>
@@ -54,6 +54,11 @@ const LOUD = `${BUTTON} font-medium text-iolite dark:text-iolite-light hover:bg-
 const { t } = useI18n()
 const state = computed(() => props.voice.state.value)
 const problem = computed(() => props.voice.problem.value)
+/** The source the recording began with, also when this browser was chosen meanwhile. */
+const goesTo = computed(() => {
+  const model = props.voice.bound.value
+  return model?.kind === "client" ? model.label : hearingModel.value
+})
 const shown = computed(() => state.value !== "idle")
 const wrong = computed(() => state.value === "failed" && problem.value?.code !== "waits")
 const again = computed(() => state.value === "dropped" || props.voice.hasRecording.value)

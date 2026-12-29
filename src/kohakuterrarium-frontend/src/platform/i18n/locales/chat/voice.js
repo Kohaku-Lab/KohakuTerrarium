@@ -40,6 +40,14 @@ export default {
         : "The service has had enough requests for now. Try again in a moment.",
     "voice.failed.too_long": "The recording is too long for this model.",
     "voice.failed.waits": "A recording here is not written down yet.",
+    "voice.failed.client_missing":
+      "The model chosen in this browser is not available here now. Choose it again or choose another model.",
+    "voice.failed.client_failed": "The model in this browser could not write it down: {detail}",
+    "voice.failed.client_talk":
+      "Talking by voice does not work with a model in this browser yet. Choose the model of KT for it.",
+    "voice.failed.model_changed":
+      "A model in this browser was chosen after this recording began for the model of KT. Nothing was sent. Switch back to the model of KT and try again.",
+    "voice.failed.useKt": "Use the model of KT",
     "voice.read": "Read aloud",
     "voice.reading": "Reading aloud",
     "voice.readingWho": "Reading aloud: {who}",
@@ -115,6 +123,12 @@ export default {
         : "這家服務暫時不接受更多請求，等一下再試。",
     "voice.failed.too_long": "這段錄音對這個模型來說太長了。",
     "voice.failed.waits": "這裡有一段錄音還沒轉成文字。",
+    "voice.failed.client_missing": "這個瀏覽器選的模型現在不能用。請重新選它，或改選別的模型。",
+    "voice.failed.client_failed": "這個瀏覽器裡的模型沒辦法轉成文字：{detail}",
+    "voice.failed.client_talk": "語音對話還不能用這個瀏覽器裡的模型，請改用 KT 的模型。",
+    "voice.failed.model_changed":
+      "這段錄音開始時要用 KT 的模型，之後才選了這個瀏覽器裡的模型。沒有送出任何東西。請改回 KT 的模型再試一次。",
+    "voice.failed.useKt": "改用 KT 的模型",
     "voice.read": "朗讀",
     "voice.reading": "正在朗讀",
     "voice.readingWho": "正在朗讀：{who}",
@@ -186,6 +200,12 @@ export default {
         : "发给这个服务的请求太多了，稍后再试。",
     "voice.failed.too_long": "这段录音超出了该模型的时长上限。",
     "voice.failed.waits": "这里有一段录音还没转成文字。",
+    "voice.failed.client_missing": "这个浏览器里选的模型现在不可用。请重新选择它，或换一个模型。",
+    "voice.failed.client_failed": "这个浏览器里的模型没能转成文字：{detail}",
+    "voice.failed.client_talk": "语音对话还不能用这个浏览器里的模型，请改用 KT 的模型。",
+    "voice.failed.model_changed":
+      "这段录音开始时要用 KT 的模型，之后才选了这个浏览器里的模型。没有发送任何内容。请改回 KT 的模型再试一次。",
+    "voice.failed.useKt": "改用 KT 的模型",
     "voice.read": "朗读",
     "voice.reading": "正在朗读",
     "voice.readingWho": "正在朗读：{who}",
@@ -258,6 +278,14 @@ export default {
         : "サービスへのリクエストが多すぎます。少し待ってからお試しください。",
     "voice.failed.too_long": "このモデルには録音が長すぎます。",
     "voice.failed.waits": "まだ文字にしていない録音があります。",
+    "voice.failed.client_missing":
+      "このブラウザーで選んだモデルは今は使えません。もう一度選ぶか、別のモデルを選んでください。",
+    "voice.failed.client_failed": "このブラウザーのモデルは文字にできませんでした：{detail}",
+    "voice.failed.client_talk":
+      "声での会話は、このブラウザーのモデルではまだ使えません。KT のモデルを選んでください。",
+    "voice.failed.model_changed":
+      "この録音は KT のモデルで始まり、その後にこのブラウザーのモデルが選ばれました。何も送っていません。KT のモデルに戻してもう一度試してください。",
+    "voice.failed.useKt": "KT のモデルを使う",
     "voice.read": "読み上げ",
     "voice.reading": "読み上げ中",
     "voice.readingWho": "読み上げ中：{who}",
@@ -330,6 +358,14 @@ export default {
         : "서비스에 요청이 너무 많습니다. 잠시 후 다시 시도하세요.",
     "voice.failed.too_long": "이 모델에는 녹음이 너무 깁니다.",
     "voice.failed.waits": "아직 글로 옮기지 않은 녹음이 있습니다.",
+    "voice.failed.client_missing":
+      "이 브라우저에서 고른 모델을 지금 쓸 수 없습니다. 다시 고르거나 다른 모델을 고르세요.",
+    "voice.failed.client_failed": "이 브라우저의 모델이 글로 옮기지 못했습니다: {detail}",
+    "voice.failed.client_talk":
+      "음성 대화는 이 브라우저의 모델로 아직 쓸 수 없습니다. KT의 모델을 고르세요.",
+    "voice.failed.model_changed":
+      "이 녹음은 KT의 모델로 시작했고, 그 뒤에 이 브라우저의 모델이 선택되었습니다. 아무것도 보내지 않았습니다. KT의 모델로 돌아가 다시 시도하세요.",
+    "voice.failed.useKt": "KT의 모델 사용",
     "voice.read": "소리 내어 읽기",
     "voice.reading": "읽는 중",
     "voice.readingWho": "읽는 중: {who}",
@@ -402,6 +438,15 @@ export default {
         : "Der Dienst nimmt gerade keine weiteren Anfragen an. Versuch es gleich noch einmal.",
     "voice.failed.too_long": "Die Aufnahme ist für dieses Modell zu lang.",
     "voice.failed.waits": "Hier ist eine Aufnahme, die noch nicht aufgeschrieben ist.",
+    "voice.failed.client_missing":
+      "Das in diesem Browser gewählte Modell ist hier gerade nicht verfügbar. Wähle es erneut oder ein anderes Modell.",
+    "voice.failed.client_failed":
+      "Das Modell in diesem Browser konnte es nicht aufschreiben: {detail}",
+    "voice.failed.client_talk":
+      "Gespräche per Sprache gehen mit einem Modell in diesem Browser noch nicht. Wähle dafür das Modell von KT.",
+    "voice.failed.model_changed":
+      "Diese Aufnahme begann mit dem Modell von KT; danach wurde ein Modell in diesem Browser gewählt. Es wurde nichts gesendet. Wechsle zurück zum Modell von KT und versuche es erneut.",
+    "voice.failed.useKt": "Das Modell von KT verwenden",
     "voice.read": "Vorlesen",
     "voice.reading": "Wird vorgelesen",
     "voice.readingWho": "Wird vorgelesen: {who}",

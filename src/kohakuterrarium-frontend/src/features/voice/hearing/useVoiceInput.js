@@ -1,8 +1,10 @@
 import { computed, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from "vue"
 
+import { browserRecognizers } from "@/features/voice/recognizers"
 import { voiceAPI } from "@/platform/api/voice"
 import { dropRecording, keepRecording, keptRecording } from "@/platform/prefs/keptRecordings"
 import { aboutFailure, failureOf } from "@/features/voice/hearing/failure"
+import { currentClient } from "@/features/voice/hearing/client"
 import { hearingModel, lookForModel } from "@/features/voice/hearing/model"
 import { leaveMicrophone, takeMicrophone } from "@/features/voice/microphone/holder"
 import { microphoneProblem, openMicrophone, reasonOf } from "@/features/voice/microphone/microphone"
@@ -39,6 +41,8 @@ export function useVoiceInput({ place, names, write }) {
   let early = false
   let asked = null
   const done = shallowRef(null)
+  /** The source the recording under way began with, `{ kind, selector?, label? }`. */
+  const bound = shallowRef(null)
 
   const hasRecording = computed(() => state.value === "failed" && problem.value?.kept === true)
 
@@ -47,11 +51,19 @@ export function useVoiceInput({ place, names, write }) {
     state.value = "failed"
   }
 
-  function begin(at) {
+  /** What a recording is written down by: the recognizer of this browser, or the model of KT. */
+  function sourceAt(client) {
+    return client
+      ? { kind: "client", selector: client.selector, label: client.label }
+      : { kind: "server" }
+  }
+
+  function begin(at, model) {
     pieces = []
     seconds.value = 0
     levels.value = []
-    kept = { place: at, ...names(), language: languageSaid(), at: Date.now() }
+    bound.value = model
+    kept = { place: at, ...names(), language: languageSaid(), at: Date.now(), model }
   }
 
   async function start() {
@@ -65,7 +77,8 @@ export function useVoiceInput({ place, names, write }) {
     }
     takeMicrophone(stop)
     stopReading()
-    if (phoneListens() && !hearingModel.value) {
+    const client = currentClient()
+    if (phoneListens() && !hearingModel.value && !client) {
       const looked = ++attempt
       state.value = "opening"
       if (!(await lookForModel()) && looked === attempt) return hearByPhone(at)
@@ -75,9 +88,15 @@ export function useVoiceInput({ place, names, write }) {
     if (here) return fail(here)
     const mine = ++attempt
     state.value = "opening"
-    void lookForModel()
     problem.value = null
     done.value = null
+    if (client) {
+      const engine = await browserRecognizers.load(client.selector)
+      if (mine !== attempt) return
+      if (!engine) return fail("client_missing", { detail: client.label })
+    } else {
+      void lookForModel()
+    }
     try {
       const opened = await openMicrophone({
         heard: (samples, level) => mine === attempt && take(samples, level),
@@ -85,7 +104,7 @@ export function useVoiceInput({ place, names, write }) {
       })
       if (mine !== attempt) return void opened.close()
       microphone = opened
-      begin(at)
+      begin(at, sourceAt(client))
       state.value = "recording"
     } catch (error) {
       if (mine !== attempt) return
@@ -153,21 +172,57 @@ export function useVoiceInput({ place, names, write }) {
   async function writeDown() {
     const mine = ++attempt
     const recording = kept
+    const chosen = currentClient()
+    const source = recording.model ?? sourceAt(chosen)
+    if (source.kind === "server" && chosen) {
+      if (place() !== recording.place) return rest()
+      return fail("model_changed", { detail: chosen.label, kept: true })
+    }
     state.value = "writing"
     problem.value = null
     asked = new AbortController()
     try {
       const { samples, ...said } = recording
-      const { text, name } = await voiceAPI.hear(toWav(samples), said, asked.signal)
+      let text, name
+      if (source.kind === "client") {
+        const engine = await browserRecognizers.load(source.selector)
+        if (mine !== attempt) return
+        if (!engine) {
+          if (place() !== recording.place) return rest()
+          return fail("client_missing", { detail: source.label, kept: true })
+        }
+        text = await engine({
+          samples: samples.slice(),
+          language: said.language,
+          signal: asked.signal,
+        })
+        name = source.label
+      } else {
+        ;({ text, name } = await voiceAPI.hear(toWav(samples), said, asked.signal))
+      }
       if (mine !== attempt) return
+      if (typeof text !== "string") throw new TypeError("Voice recognizer must return text")
+      if (!text.trim()) {
+        void dropRecording(recording.place)
+        if (place() !== recording.place) return rest()
+        kept = null
+        return fail("silent")
+      }
+      const written = write(recording.place, text)
       void dropRecording(recording.place)
       kept = null
-      const written = write(recording.place, text)
       if (place() !== recording.place) return rest()
       done.value = { ...written, model: name }
       state.value = "written"
     } catch (error) {
       if (mine !== attempt) return
+      if (source.kind === "client") {
+        if (place() !== recording.place) return rest()
+        return fail("client_failed", {
+          detail: String(error?.message || error || ""),
+          kept: true,
+        })
+      }
       const code = failureOf(error)
       const lost = code === "silent"
       if (lost) void dropRecording(recording.place)
@@ -235,6 +290,7 @@ export function useVoiceInput({ place, names, write }) {
     levels,
     hasRecording,
     done,
+    bound,
     busy: computed(() => ["opening", "recording"].includes(state.value)),
     start,
     stop,

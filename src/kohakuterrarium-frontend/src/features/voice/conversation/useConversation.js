@@ -7,6 +7,7 @@ import { isEcho, joinPieces, openEnded } from "@/features/voice/conversation/sai
 import { keepAwake } from "@/features/voice/conversation/keepAwake"
 import { talking } from "@/features/voice/conversation/talking"
 import { aboutFailure, failureOf } from "@/features/voice/hearing/failure"
+import { currentClient } from "@/features/voice/hearing/client"
 import { hearsNear, lookForModel } from "@/features/voice/hearing/model"
 import { leaveMicrophone, takeMicrophone } from "@/features/voice/microphone/holder"
 import { microphoneProblem, openMicrophone, reasonOf } from "@/features/voice/microphone/microphone"
@@ -92,6 +93,8 @@ export function useConversation({ place, at, names, write, send }) {
     here = key
     problem.value = null
     reason.value = ""
+    const client = currentClient()
+    if (client) return fail("client_talk", { detail: client.label, kept: waiting.value.length > 0 })
     takeMicrophone(taken)
     const missing = microphoneProblem()
     if (missing) return fail(missing)
@@ -180,7 +183,8 @@ export function useConversation({ place, at, names, write, send }) {
 
   /** Show what is being said before it has ended; what is handed over later replaces it. */
   async function lookAhead() {
-    if (!hearsNear.value || looking || waiting.value.length || !speaks.value) return
+    if (currentClient() || !hearsNear.value || looking || waiting.value.length || !speaks.value)
+      return
     if (Date.now() - lookedAt < SHOWN_EVERY_MS) return
     const samples = ear.soFar()
     if (!samples || secondsOf(samples) < SHOWN_FROM_S) return
@@ -229,6 +233,8 @@ export function useConversation({ place, at, names, write, send }) {
       const pieces = overReading ? waiting.value.slice(0, 1) : waiting.value
       asked = new AbortController()
       const { signal } = asked
+      const client = currentClient()
+      if (client) return keep("client_talk", { detail: client.label })
       try {
         const { text } = await voiceAPI.hear(
           toWav(joined(pieces.map((one) => one.samples))),

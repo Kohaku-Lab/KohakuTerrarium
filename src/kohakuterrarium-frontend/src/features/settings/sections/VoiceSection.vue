@@ -6,6 +6,7 @@
           <PickerPill v-if="auth.mayChangeHost" :label="shown" :heard-as="`${t('voiceModel.model')}: ${shown}`" @open="chooseModel" />
           <span v-else class="kt-text-body text-warm-700 dark:text-warm-200" data-test="voice-model-shown">{{ shown }}</span>
         </SettingsRow>
+        <BrowserModels :all="all" />
         <div class="px-4 py-3"><SpokenLanguage /></div>
         <div class="px-4 py-3"><VoiceWords :words="settings.words" :save="all.saveWords" /></div>
       </SettingsGroup>
@@ -31,8 +32,10 @@ import SectionShell from "@/design/settings/SectionShell.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import PickerPill from "@/features/settings/models/use/PickerPill.vue"
+import { clientChosen } from "@/features/voice/hearing/client"
 import { chooseModel } from "@/features/voice/hearing/model"
 import { PAUSES, pauseThatEnds, talkOffered } from "@/features/voice/prefs"
+import BrowserModels from "@/features/voice/settings/BrowserModels.vue"
 import ReadingChoices from "@/features/voice/settings/ReadingChoices.vue"
 import SpokenLanguage from "@/features/voice/settings/SpokenLanguage.vue"
 import VoiceWords from "@/features/voice/settings/VoiceWords.vue"
@@ -46,8 +49,8 @@ const auth = useAuthStore()
 const all = useVoiceSettings()
 const settings = all.settings
 const now = computed(() => settings.value.models.find((one) => one.selector === (settings.value.model || settings.value.usual)))
-const shown = computed(() => now.value?.name || settings.value.model || t("voiceModel.nothing"))
+const shown = computed(() => clientChosen.value?.label || now.value?.name || settings.value.model || t("voiceModel.nothing"))
 const pauses = computed(() => PAUSES.map((id, i) => ({ id, label: t(`voiceModel.pause.${["short", "medium", "long"][i]}`) })))
 /** Whether recordings leave the computer of KT, with the names. */
-const goesOut = computed(() => !!now.value && now.value.kind !== "here")
+const goesOut = computed(() => !clientChosen.value && !!now.value && now.value.kind !== "here")
 </script>
