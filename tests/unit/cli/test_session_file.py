@@ -14,6 +14,11 @@ from kohakuterrarium.cli.session_file import (
 )
 from kohakuterrarium.session.given import given_by
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.session_index import (
+    close_session_index,
+    get_session_index_default,
+    sidecar_path_for,
+)
 
 from tests.helpers.sessions.old_sessions import OLD_FORMAT
 
@@ -50,20 +55,63 @@ def test_the_last_one_is_the_newest_of_both_file_types(saved):
     assert resolve_session(None, last=True) == saved[2]
 
 
-def test_a_server_that_ends_does_not_change_which_session_was_last(
-    monkeypatch, tmp_path
+def _talked_to(path, minute, **meta):
+    """Have the session at ``path`` be one that was last talked to at ``minute``."""
+    store = SessionStore(path)
+    if "session_id" not in store.meta:
+        store.init_meta(path.stem, "agent", "@pkg/creatures/tabby", "", ["cat"])
+    for key, value in {
+        "last_active": f"2026-01-01T00:{minute:02}:00+00:00",
+        **meta,
+    }.items():
+        store.meta[key] = value
+    store.close(update_status=False)
+
+
+@pytest.mark.parametrize(
+    ("index", "since", "last"),
+    [
+        ("none", {}, "s07"),
+        ("current", {}, "s07"),
+        # Sessions the index knows otherwise: talked to again, new, gone.
+        ("current", {"s03": 50}, "s03"),
+        ("current", {"new": 50}, "new"),
+        ("current", {"s07": None}, "s19"),
+        ("unreadable", {}, "s07"),
+        ("unreadable", {"s03": 50}, "s03"),
+    ],
+)
+def test_the_session_talked_to_last_is_found_whatever_the_index_knows(
+    monkeypatch, tmp_path, index, since, last
 ):
+    """A server that ends writes to every file it has open, in any order."""
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
-    names = ["first", "last", "other"]
-    for minute, name in zip((1, 3, 2), names):
-        store = SessionStore(tmp_path / f"{name}.kohakutr")
-        store.init_meta("s", "agent", "@pkg/creatures/tabby", str(tmp_path), ["cat"])
-        store.meta["last_active"] = f"2026-01-01T00:0{minute}:00+00:00"
-        store.close(update_status=False)
-    # It writes to every file it has open, in any order.
-    for age, name in enumerate(names):
-        os.utime(tmp_path / f"{name}.kohakutr", (2e9 + age, 2e9 + age))
-    assert resolve_session(None, last=True).stem == "last"
+    names = [f"s{number:02}" for number in range(20)]
+    for number, name in enumerate(names):
+        _talked_to(tmp_path / f"{name}.kohakutr", 40 if name == "s07" else number)
+    # No conversations of the user, though they come later.
+    _talked_to(tmp_path / "pearl.kohakutr", 58, given=given_by("alex", "pearl"))
+    _talked_to(
+        tmp_path / "trial.kohakutr", 59, started_by={"kind": "studio", "id": "x"}
+    )
+    for age, file in enumerate(sorted(tmp_path.glob("*.kohakutr"))):
+        os.utime(file, (2e9 + age, 2e9 + age))
+    if index != "none":
+        get_session_index_default(tmp_path)
+        close_session_index()
+    if index == "unreadable":
+        sidecar_path_for(tmp_path).write_bytes(b"no index" * 1000)
+    for name, minute in since.items():
+        file = tmp_path / f"{name}.kohakutr"
+        if minute is None:
+            file.unlink()
+            continue
+        _talked_to(file, minute)
+        os.utime(file, (2e9 + 5.5, 2e9 + 5.5))
+    try:
+        assert resolve_session(None, last=True).stem == last
+    finally:
+        close_session_index()
 
 
 def test_a_path_a_name_and_a_part_of_it_find_the_session(saved):

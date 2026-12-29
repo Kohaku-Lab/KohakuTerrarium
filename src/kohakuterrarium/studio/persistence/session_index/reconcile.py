@@ -342,10 +342,24 @@ def is_current(known: tuple[float, int] | None, found: FoundFile) -> bool:
     The scan has told size and time of a file nobody has open. Of one in use the
     listing may lag behind, so that one is looked at itself.
     """
-    size, changed_at = found.stat.st_size, found.stat.st_mtime
     if found.in_use:
-        size = found.path.stat().st_size
-        changed_at = _max_mtime_with_wal(found.path)
+        return _is_as_it_was(known, found.path)
+    return _agree(known, found.stat.st_mtime, found.stat.st_size)
+
+
+def is_unchanged(row: dict[str, Any], path: Path) -> bool:
+    """Whether the file at ``path`` is as it was when its ``row`` was read from it."""
+    try:
+        return _is_as_it_was((row["file_mtime"], row["file_size"]), path)
+    except OSError:
+        return False
+
+
+def _is_as_it_was(known: tuple[float, int] | None, path: Path) -> bool:
+    return _agree(known, _max_mtime_with_wal(path), path.stat().st_size)
+
+
+def _agree(known: tuple[float, int] | None, changed_at: float, size: int) -> bool:
     return bool(known) and abs(known[0] - changed_at) <= 0.001 and known[1] == size
 
 

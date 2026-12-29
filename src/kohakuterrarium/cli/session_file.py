@@ -38,15 +38,15 @@ title_in_meta = deferred("kohakuterrarium.terrarium.session.joined_name:title_in
 read_entry_from_disk = deferred(
     "kohakuterrarium.studio.persistence.session_index:read_entry_from_disk"
 )
-is_studios = deferred(
-    "kohakuterrarium.studio.persistence.session_index.only:is_studios"
-)
 by_marks = deferred("kohakuterrarium.studio.persistence.listed.marked:by_marks")
 session_marks = deferred(
     "kohakuterrarium.studio.persistence.projects.marks:session_marks"
 )
 CurrentEntries = deferred(
     "kohakuterrarium.studio.persistence.session_index.current:CurrentEntries"
+)
+EntriesSoFar = deferred(
+    "kohakuterrarium.studio.persistence.session_index.current:EntriesSoFar"
 )
 
 find_said = deferred(
@@ -101,7 +101,9 @@ def resolve_session(
         return None
 
     if last:
-        return next(filter(_is_of_user, by_last_use(sessions)), None)
+        known = EntriesSoFar(session_root)
+        mine = known.of_user(by_last_use(sessions, known.last_active))
+        return next(mine, None)
 
     if not query:
         known = CurrentEntries(session_root)
@@ -194,14 +196,6 @@ def _meant(query: str, sessions: list[Path]) -> list[Path]:
     called = [file for file in sessions if shown[file] == wanted]
     called = called or [file for file in sessions if wanted in shown[file]]
     return called or _said(wanted, sessions)
-
-
-def _is_of_user(file: Path) -> bool:
-    """Whether a person goes on with the session: Studio did not begin it to raise a
-    creature, and it is no pearl that somebody gave."""
-    entry = read_entry_from_disk(file)
-    row = entry.to_dict() if entry else {}
-    return not (is_studios(row) or is_only_a_pearl(row))
 
 
 def _said(query: str, sessions: list[Path]) -> list[Path]:
