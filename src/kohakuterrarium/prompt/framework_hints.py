@@ -172,8 +172,9 @@ _GRAPH_SPAWN = """
 Unlike a sub-agent, a creature you spawn stays: its turn over, it waits with all it
 knows and goes on at the next message. So work that comes back, like the review of each
 change, belongs to one that knows the earlier rounds. Spawn for that and for work that
-splits up; a small task you do yourself. Those you spawn talk with each other on a
-channel. They and theirs are your team, a subgraph you shape; each can have its own.
+splits up; a small task you do yourself. Those you spawn reach each other on a channel,
+not by `group_send`. They and theirs are your team, a subgraph you shape; each can have
+its own.
 """
 
 _DEFAULT_GROUP_MODEL = """
