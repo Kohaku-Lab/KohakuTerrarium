@@ -39,6 +39,7 @@ vi.mock("@/state/tabs/tabs", () => ({
     focusedGroup: null,
     detach: vi.fn(),
     closeDeleted: () => true,
+    updateSurfaceMeta: vi.fn(),
   }),
 }))
 vi.mock("@/features/cluster/away/MachineNotice.vue", () => ({
@@ -84,6 +85,7 @@ import { _resetDensityForTests, useDensity } from "@/platform/device/useDensity"
 import { useClusterStore } from "@/state/machines/cluster"
 import { useConversationsStore } from "@/state/sessions/conversations"
 import { sessionAPI } from "@/platform/api/api"
+import { draftKeyFor } from "@/features/chat/composer/drafts"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { stubServers } from "@/platform/hosts/testing/fakeServers"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -193,6 +195,38 @@ it("says so when another window deletes the stopped session it shows", async () 
   expect(w.text()).toBe(t("touch.session.unsaved"))
   w.unmount()
 })
+
+it.each([
+  ["a list read before the tab came tells its name", true, ["file"], "attach-resume"],
+  ["no list has told its name", false, [], "attach-retry"],
+])(
+  "a session stopped elsewhere is not taken for a deleted one: %s",
+  async (_, isListed, asked, offers) => {
+    const conversations = useConversationsStore()
+    const row = { id: "c", saved_name: "file", runtime_id: "sid", is_live: true }
+    if (isListed) conversations.rows = [row]
+    const draft = draftKeyFor("sid", "alice")
+    localStorage.setItem(draft, "half a thought")
+    sessionAPI.describeDeletion.mockImplementation(async (name) => {
+      if (name !== "file") throw { response: { status: 404 } }
+      return { files: 1 }
+    })
+    const w = mount(AttachTab, { props: { tab: { id: "attach:sid", target: "sid" } } })
+    await flushPromises()
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    pending.load = null
+    if (isListed) conversations.rows = [{ ...row, runtime_id: null, is_live: false }]
+    await w.get("[data-test='shell-v2']").trigger("click")
+    await flushPromises()
+    expect(w.find(`[data-test='${offers}']`).exists()).toBe(true)
+    expect(sessionAPI.describeDeletion.mock.calls.flat()).toEqual(asked)
+    expect(localStorage.getItem(draft)).toBe("half a thought")
+    localStorage.removeItem(draft)
+    w.unmount()
+  },
+)
 
 it("keeps a session that only the login of before knows, when accounts are turned off", async () => {
   const servers = { "": { accounts: "required", users: { cookie: { id: 2, username: "ben" } } } }

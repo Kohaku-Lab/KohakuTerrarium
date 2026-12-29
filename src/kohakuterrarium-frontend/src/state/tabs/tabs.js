@@ -736,7 +736,8 @@ export const useTabsStore = defineStore("tabs", {
         const group = this.tabGroups[gid]
         const at = group.tabIds.indexOf(id)
         const focused = this.activeId === id
-        const spec = { ...this.byId[id], ...meta, id: next, target: to }
+        // The name of the file is that of the session before.
+        const spec = { ...this.byId[id], saved_name: undefined, ...meta, id: next, target: to }
         delete this.byId[id]
         releaseScope(from)
         if (this.byId[next]) {
