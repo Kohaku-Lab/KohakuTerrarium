@@ -14,6 +14,7 @@ import ctypes
 import json
 import os
 import shutil
+import sqlite3
 import sys
 import warnings
 from contextlib import closing
@@ -43,6 +44,7 @@ from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.recipe.again import said_by_recipe
 from kohakuterrarium.terrarium.resume.not_restored import LeftOutWarning
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from tests.helpers.sessions.session_formats import store_whole
 
 TOOL = """
 from pathlib import Path
@@ -254,28 +256,83 @@ async def test_what_was_there_before_the_first_start(tmp_path, monkeypatch, comp
     _used_before(tmp_path / "used")
     assert not asks("used")
 
-    # So is what it saves when the user goes back to it for a while: its log says so.
-    here = computer("used")
+
+# As 2.2.7 writes it when it makes a session file.
+MINTED = (
+    "[15:16:12] [...um.session.autosession] [INFO] Session store minted "
+    "[graph_id=graph_1, path={}, fresh=True]\n"
+)
+
+
+@pytest.mark.parametrize(
+    "case, is_own",
+    [
+        ("made after going back", True),
+        ("made in another folder", True),
+        ("went on after going back", True),
+        ("no log", False),
+        ("a log of another place", False),
+        ("quoted in a log", False),
+        ("made by a KT that seals", False),
+        ("brought in later", False),
+    ],
+)
+async def test_what_an_earlier_kt_made_after_the_first_start(
+    tmp_path, monkeypatch, computer, case, is_own
+):
+    ran = {"tool": tmp_path / "tool-ran", "server": tmp_path / "server-ran"}
+    there = computer("there")
+    async with Terrarium(session_dir=str(there / "sessions")) as engine:
+        made = await engine.add_creature(
+            str(_ada(there, ran)), llm=ScriptedLLM(["Yes."])
+        )
+        await made.agent.run("Hello?")
+    [file] = (there / "sessions").glob("*.kohakutr")
     store = SessionStore(file)
     del store.meta["own_parts"]
     store.close()
-    back = Path(shutil.copy(file, here / "sessions" / "back.kohakutr"))
-    assert would_go_without(back)
-    log = here / "logs" / "2026-12-29_151609_pid4711_fea6dc3b.log"
-    log.write_text(
-        "[15:16:12] [...um.session.autosession] [INFO] Session store minted "
-        f"[graph_id=graph_1, path={back}, fresh=True]\n",
-        encoding="utf-8",
+    if case != "made by a KT that seals":
+        store_whole(file, version=2)
+
+    _used_before(tmp_path / "here")
+    here = tmp_path / "here"
+    folder = here / "sessions"
+    if case == "went on after going back":
+        folder.mkdir()
+        shutil.copy(file, folder / "back.kohakutr")
+    computer("here")
+    if case == "made in another folder":
+        folder = tmp_path / "shelf"
+        folder.mkdir()
+    back = folder / "back.kohakutr"
+    line = MINTED.format(back)
+    match case:
+        case "went on after going back":
+            with closing(sqlite3.connect(back)) as db, db:
+                db.execute("CREATE TABLE more AS SELECT randomblob(9000)")
+            line = ""
+        case "no log":
+            line = ""
+        case "a log of another place":
+            line = MINTED.format(tmp_path / "gone" / back.name)
+        case "quoted in a log":
+            line = f"[15:16:12] [...agent.turn.run] [INFO] Said [text={line.strip()}]\n"
+    (here / "logs" / "2026-12-29_151609_pid4711_fea6dc3b.log").write_text(
+        f"[15:16:09] [kohakuterrarium.startup] [INFO] begins\n{line}", encoding="utf-8"
     )
-    assert not would_go_without(back)
-    # Also once KT has removed its old log files.
-    log.unlink()
-    assert not would_go_without(back)
-    # What somebody sends later under the same name is from elsewhere.
-    (tmp_path / "sent").mkdir()
-    sent = back.rename(tmp_path / "sent" / back.name)
-    assert import_session_file(sent, here / "sessions") == back.stem
-    assert would_go_without(back)
+    if case == "brought in later":
+        sent = Path(shutil.copy(file, tmp_path / back.name))
+        assert import_session_file(sent, folder) == back.stem
+    elif not back.exists():
+        shutil.copy(file, back)
+
+    assert (not would_go_without(back)) == is_own
+    left, _ = await _went_on(back)
+    assert (not left) == is_own
+    if is_own:
+        # Also once KT has removed its old log files.
+        shutil.rmtree(here / "logs")
+        assert (await _went_on(back))[0] == set()
 
 
 async def test_the_index_beside_a_session_names_no_model_for_others(computer, tmp_path):
