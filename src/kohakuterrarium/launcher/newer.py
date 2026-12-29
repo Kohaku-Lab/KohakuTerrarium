@@ -22,6 +22,8 @@ from kohakuterrarium.launcher.versions import is_newer
 SHELL_ENV, TAURI = "KT_DESKTOP_SHELL", "tauri"
 # Written by the build (``scripts/shell_version.py``); a checkout has none.
 SHELL_VERSION = Path(__file__).resolve().parents[1] / "shell_version.txt"
+# The first desktop app that leaves out a version its user went back from.
+HEEDS_LEFT = "3.0.0rc1"
 
 
 def newer_release() -> str | None:
@@ -47,6 +49,18 @@ def newer_release() -> str | None:
         return newest
     unwanted = newest == left_version() or not is_newer(newest, active.version)
     return None if unwanted else newest
+
+
+def version_that_returns() -> str | None:
+    """The version the user went back from, when the desktop app they have is so old that
+    its "Install on launch" brings that one again; whether that is chosen is not looked at.
+    """
+    if os.environ.get(SHELL_ENV) != TAURI or package_install() is not None:
+        return None
+    shell = bundled_version()
+    if not shell or not is_newer(HEEDS_LEFT, shell) or _settings.load().pinned_version:
+        return None
+    return left_version()
 
 
 def update_command() -> str:
@@ -78,4 +92,4 @@ def _shell_changed_in() -> str:
         return ""
 
 
-__all__ = ["newer_release", "older_shell", "update_command"]
+__all__ = ["newer_release", "older_shell", "update_command", "version_that_returns"]

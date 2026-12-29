@@ -154,8 +154,6 @@ export default {
   "advanced.newFileHint": "这个文件还不存在，保存时会创建。",
   "advanced.saved": ({ name }) => `已保存 ${name}`,
   "advanced.notExist": "（未创建）",
-  "about.installWrapper": "（wrapper 管理的 venv）",
-  "about.installUser": "（用户安装）",
   "about.platform": "平台",
   "about.installKind": "安装类型",
   "about.uptime": "运行时间",
@@ -214,7 +212,6 @@ export default {
   "software.saveFailed": "无法保存更新设置。",
   "software.updateFailed": "无法开始更新。",
   "software.rollbackFailed": "无法回滚。",
-  "software.rolledBack": "已回滚到 {version}。重启应用后生效。",
   "software.progress.resolve": "正在查询新版本",
   "software.progress.download": "正在下载",
   "software.progress.extract": "正在解压",
@@ -247,6 +244,8 @@ export default {
   "software.action.update": "更新到 {version}",
   "software.action.install": "安装 {version}",
   "software.action.rollback": "回滚到 {version}",
+  "software.action.stay": "继续用 {version}",
+  "software.returns": "现在选的是“启动时自动安装”，这个桌面版下次启动时会再把 {version} 装回来。",
   "software.rollback.older":
     "{version} 会按它当时留下的样子打开你的对话。之后说过、做过的内容，回到 {current} 后会重新出现。",
   "software.rollback.unlimited": ({ version, count }) =>

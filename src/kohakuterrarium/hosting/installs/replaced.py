@@ -47,10 +47,11 @@ class RunningInstall:
         self._since: tuple[Replaced, float] | None = None
         self._told: Replaced | None = None
 
-    def look(self) -> Replaced | None:
-        """What took its place, once that has settled; None while nothing did."""
+    def look(self, *, at_once: bool = False) -> Replaced | None:
+        """What took its place, once that has settled; None while nothing did. ``at_once``:
+        also when it was looked at just now."""
         now = time.monotonic()
-        if self._own and now - self._looked_at >= LOOK_SECONDS:
+        if self._own and (at_once or now - self._looked_at >= LOOK_SECONDS):
             self._looked_at = now
             self._told = self._settled(self._found(), now)
         return self._told

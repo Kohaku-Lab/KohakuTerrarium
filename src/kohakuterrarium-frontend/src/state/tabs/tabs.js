@@ -111,12 +111,17 @@ export const useTabsStore = defineStore("tabs", {
       chat: state.byId[`attach:${target}`],
       inspector: state.byId[`inspect:${target}`],
     }),
+    /** The tabs on the screen, one of each group. */
+    shownTabs: (state) =>
+      [state.activeId, ...Object.values(state.tabGroups).map((group) => group.activeId)]
+        .map((id) => state.byId[id])
+        .filter(Boolean),
     /** Whether the chat of session `target` is on the screen. */
-    showsSession: (state) => (target) =>
-      Boolean(target) &&
-      [state.activeId, ...Object.values(state.tabGroups).map((group) => group.activeId)].some(
-        (id) => state.byId[id]?.kind === "attach" && state.byId[id].target === target,
-      ),
+    showsSession() {
+      return (target) =>
+        Boolean(target) &&
+        this.shownTabs.some((tab) => tab.kind === "attach" && tab.target === target)
+    },
     focusedGroup: (state) => state.tabGroups[state.focusedGroupId] ?? null,
     groupCount: (state) => Object.keys(state.tabGroups).length,
     /** Tab specs in a group, in the group's strip order. */

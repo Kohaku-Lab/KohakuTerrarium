@@ -76,8 +76,12 @@ def test_a_removed_kt_and_a_removed_python_are_told_apart(site):
 def test_a_newer_one_in_a_folder_of_its_own_harms_nothing(site, monkeypatch):
     site.holds("3.0.0")
     install = RunningInstall()
+    assert site.after(install, 0) is None
     monkeypatch.setattr(replaced, "_next_version", lambda: "3.0.1")
-    assert site.after(install, 0) == Replaced("3.0.1", harmed=False)
+    assert site.after(install, 1) is None
+    # who has just installed it is told without a wait
+    assert install.look(at_once=True) == Replaced("3.0.1", harmed=False)
+    assert site.after(install, 1) == Replaced("3.0.1", harmed=False)
 
 
 def test_a_checkout_is_never_called_replaced(site):

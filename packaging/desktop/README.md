@@ -162,8 +162,8 @@ in `bundle.windows.wix.language`.
 
 `packaging/icons/make_icons.py` writes the pictures in `setup/pictures/` from the figure of the icon: the tall one of
 the first and last page (`side.bmp`), the one in the head of the others (`head.bmp`) and the two of the `.msi`.
-They are made for a screen at 250 %, and `KT_FIT` draws them in the size a window has; NSIS alone would leave out
-lines of them.
+They are made for a screen at 250 %, and `KT_FIT` (`setup/pictures/fit.nsh`) draws them in the size a window has; NSIS alone would leave out
+lines of them. The setup of the terminal (`packaging/terminal/setup.nsi`) shows the same two pictures the same way.
 
 At the end the uninstaller says above its bar where the sessions and settings still are (`KtDone`); the `.msi` says it
 in a message after the removal, which closes itself after a minute (`KtSayStays`). What the browser in the window has cached goes with the app, what a person typed and

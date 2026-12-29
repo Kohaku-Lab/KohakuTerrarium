@@ -191,13 +191,14 @@ The same choice holds for the window of the desktop app, which is [a part of its
 ## Rollback
 
 Side-by-side installs keep prior versions on disk. Rollback rewrites
-the pointer to the most-recent non-active version. No re-download.
+the pointer to the most-recent non-active version. No re-download. Until KT is restarted, the version card says
+which version comes next, with a button that restarts KT and one that stays on the version that runs.
 
 The version you went back to stays. The one you left comes again when you press **Update** or run
 `kt self-update`; a newer one comes as usual. When a version is pinned, the app installs no other.
 
 If your desktop app itself is from before 3.0.0 and **Automatic updates** is on **Install on launch**, choose
-**Notify me on launch** before you restart. Then the older version stays; with **Install on launch**, that app
+**Notify me on launch** before you restart; the version card has a button for it. Then the older version stays; with **Install on launch**, that app
 installs 3.0 again at its next start.
 
 From 3.x back to 2.x, KT opens your conversations as 2.x left them: 3.0 keeps its own copy of each in a

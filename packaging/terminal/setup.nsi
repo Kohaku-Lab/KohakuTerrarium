@@ -1,6 +1,6 @@
 ; The setup program of KT for the terminal, which winget installs: what install.ps1 does,
 ; with the runtime and the release inside. Built by build_setup.py, which gives
-; VERSION, NUMBERS (x.x.x.x), ID (the folder of the runtime) and OUT.
+; VERSION, NUMBERS (x.x.x.x), ID (the folder of the runtime), ICON, PICTURES and OUT.
 ;
 ; It never replaces a file that a running KT uses: each runtime has its own folder, and
 ; the launcher deletes older ones once nothing runs from them.
@@ -33,6 +33,16 @@ Var Runtime
 Var Terminal
 Var Own
 
+; The pictures of the desktop app's setup.
+!define MUI_ICON "${ICON}"
+!define MUI_UNICON "${ICON}"
+!include "${PICTURES}\fit.nsh"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_BITMAP "${PICTURES}\head.bmp"
+!define MUI_HEADERIMAGE_UNBITMAP "${PICTURES}\head.bmp"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "${PICTURES}\side.bmp"
+!define MUI_CUSTOMFUNCTION_GUIINIT FitPictures
+!define MUI_CUSTOMFUNCTION_UNGUIINIT un.FitPictures
 !define MUI_FINISHPAGE_TITLE "KohakuTerrarium is installed"
 !define MUI_FINISHPAGE_TEXT "Open a new terminal and type:  kt$\r$\n$\r$\nA KT that is still open goes on with the version it was started with."
 !insertmacro MUI_PAGE_INSTFILES
@@ -52,9 +62,20 @@ Var Own
   !insertmacro SET "KT_PYTHON" "$Own\python\python.exe"
   !insertmacro SET "KT_BOOTSTRAP_DIR" "$Own\bootstrap"
   !insertmacro SET "KT_LAUNCHER_TERMINAL" "1"
+  ; what it says is shown line by line, not at its end
+  !insertmacro SET "PYTHONUNBUFFERED" "1"
   nsExec::ExecToLog '"$Own\python\python.exe" -m kohakuterrarium.launcher ${WORDS}'
   Pop $0
 !macroend
+
+Function FitPictures
+  !insertmacro KT_FIT_HEAD
+  !insertmacro KT_FIT_SIDE
+FunctionEnd
+
+Function un.FitPictures
+  !insertmacro KT_FIT_HEAD
+FunctionEnd
 
 Function .onInit
   ${IfNot} ${IsNativeAMD64}
@@ -148,6 +169,7 @@ Section "un.Remove"
   StrCpy $Own "$Terminal\$2"
   StrCpy $0 "error"
   ${If} $2 != ""
+    DetailPrint "Looking for what KohakuTerrarium put on this computer. This can take a few minutes..."
     !insertmacro LAUNCHER "self-uninstall --yes"
   ${EndIf}
   ${If} $0 == "error"

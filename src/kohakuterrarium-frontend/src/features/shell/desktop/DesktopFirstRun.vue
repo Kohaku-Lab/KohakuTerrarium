@@ -46,6 +46,7 @@ import { loadSetup, setup, unfinished } from "@/state/setup/state"
 import { useShellSettings } from "@/platform/desktop/useShellSettings"
 import { useTerminalCommand } from "@/platform/desktop/useTerminalCommand"
 import { openDesktopSettings } from "@/features/shell/desktop/desktopSettings"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { desktopCapabilities, getAutostart, setAutostart } from "@/platform/desktop/hostBridge"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -58,7 +59,9 @@ const terminal = useTerminalCommand({ sourceDevelopment })
 const settings = computed(() => shell.settings.value || {})
 // The app's own switches wait until a first session has answered.
 const settingUp = computed(() => !setup.failed && (!setup.view || unfinished(setup.view)))
-const visible = computed(() => shell.settings.value !== null && settings.value.firstRunDismissed !== true && !settingUp.value)
+// It would lie over the switches and buttons of the settings, which hold the same choices.
+const inSettings = computed(() => useTabsStore().shownTabs.some((tab) => tab.kind === "settings"))
+const visible = computed(() => shell.settings.value !== null && settings.value.firstRunDismissed !== true && !settingUp.value && !inSettings.value)
 watch(
   () => shell.settings.value !== null && settings.value.firstRunDismissed !== true && !setup.view,
   (unknown) => unknown && loadSetup(),

@@ -23,6 +23,8 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("setup.nsi")
 RUNTIME_PIN = Path(__file__).parents[1] / "desktop" / "python-runtime.json"
+PICTURES = Path(__file__).parents[1] / "desktop" / "src-tauri" / "setup" / "pictures"
+ICON = Path(__file__).parents[2] / "src" / "kohakuterrarium" / "app_icons" / "app.ico"
 PLATFORM = "win-x64"
 
 
@@ -64,6 +66,8 @@ def main(argv: list[str] | None = None) -> int:
             "VERSION": args.version,
             "NUMBERS": f"{numbers}.0",
             "ID": digest[:12],
+            "ICON": ICON.resolve(),
+            "PICTURES": PICTURES.resolve(),
             "OUT": target,
         }
         words = [f"-D{name}={value}" for name, value in defines.items()]
