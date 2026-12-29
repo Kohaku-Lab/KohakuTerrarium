@@ -164,9 +164,9 @@
   </div>
 
   <!-- Assistant message (parts-based: ordered text + tools + images).
-       Runs of ≥3 consecutive non-subagent tool calls collapse into a
-       single ToolCallBatch accordion (default collapsed). Sub-agent
-       parts, text, and images break the run — the batch identity is
+       Runs of ≥3 consecutive non-subagent tool calls, with the thoughts
+       between them, collapse into a single ToolCallBatch accordion (default
+       collapsed). Sub-agent parts, text, and images break the run — the batch identity is
        keyed on the first tool's id so streaming new tools into an
        in-progress batch doesn't reshuffle ``expandedTools`` state. -->
   <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="kt-conversation-row kt-answer-width max-w-[90%] group relative" :class="{ 'has-actions': hasActions, 'room-row--flash': flashing }" @pointerenter="showActions" @focusin="showActions">
@@ -443,19 +443,17 @@ function renderSharedAssistantPart(part) {
 function renderPart(part) {
   if (part.type === "tool") return renderSharedTool(part)
   if (part.type === "tool-batch") {
-    const isOpen = isBatchOpen(
-      expandedTools,
-      part.id,
-      part.tools.map((tool) => tool.id),
-    )
+    const isOpen = isBatchOpen(expandedTools, part.id, part.keys)
     return h(ToolCallBatch, {
       tools: part.tools,
+      parts: part.parts,
+      keys: part.keys,
       expanded: isOpen,
       toolExpanded: expandedTools,
       onToggle: () => (expandedTools[part.id] = !isOpen),
-      onToolToggle: (id) => {
+      onToolToggle: (key, open) => {
         expandedTools[part.id] = true
-        toggleTool(id)
+        expandedTools[key] = open
       },
     })
   }

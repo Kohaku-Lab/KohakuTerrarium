@@ -9,6 +9,13 @@ function tool(id, name = "read", { status = "done", kind = "tool", ...more } = {
 function text(id, content = "hi") {
   return { type: "text", id, content }
 }
+const thought = (id, content = "hm") => ({ type: "reasoning", id, text: content })
+
+/** The ids of what is drawn; a batch as the list of its own. */
+const drawn = (parts) =>
+  computeRenderGroups(parts).map((group) =>
+    group.type === "tool-batch" ? group.parts.map((part) => part.id) : group.part.id,
+  )
 
 describe("computeRenderGroups", () => {
   it("does not batch runs below threshold", () => {
@@ -50,6 +57,43 @@ describe("computeRenderGroups", () => {
     const out = computeRenderGroups(parts)
     expect(out.map((g) => g.type)).toEqual(["tool-batch", "part"])
     expect(out[0].tools.map((t) => t.id)).toEqual(["a", "b", "c"])
+  })
+
+  const [a, b, c] = ["a", "b", "c"].map((id) => tool(id))
+  const [t1, t2, t3] = ["t1", "t2", "t3"].map((id) => thought(id))
+  const question = tool("q", "ask", { kind: "question" })
+  const helper = tool("s", "explore", { kind: "subagent" })
+  const picture = { type: "image_url", id: "p", image_url: { url: "p.png" } }
+  it.each([
+    ["one between two calls", [a, t1, b, t2, c], [["a", "t1", "b", "t2", "c"]]],
+    ["several, and blank text", [a, t1, text("x", "\n"), t2, b, c], [["a", "t1", "t2", "b", "c"]]],
+    ["one before the first call", [t1, a, b, c], ["t1", ["a", "b", "c"]]],
+    ["one after the last call", [a, t1, b, c, t2], [["a", "t1", "b", "c"], "t2"]],
+    ["the same, once a call follows", [a, b, c, t2, tool("d")], [["a", "b", "c", "t2", "d"]]],
+    [
+      "blank text and thoughts at the end",
+      [a, b, c, t1, text("x", " "), t2],
+      [["a", "b", "c"], "t1", "x", "t2"],
+    ],
+    ["it does not count", [a, t1, t2, b, t3], ["a", "t1", "t2", "b", "t3"]],
+    ["words between", [a, t1, text("x", "Now b."), b, c], ["a", "t1", "x", "b", "c"]],
+    ["a sub-agent between", [a, b, t1, helper, t2, c], ["a", "b", "t1", "s", "t2", "c"]],
+    ["a question between", [a, b, t1, question, c], ["a", "b", "t1", "q", "c"]],
+    ["a picture between", [a, b, picture, t1, c], ["a", "b", "p", "t1", "c"]],
+  ])("a thought belongs to the calls around it: %s", (_, parts, expected) => {
+    expect(drawn(parts)).toEqual(expected)
+  })
+
+  it("counts calls only, and does not read a thought", () => {
+    const growing = { type: "reasoning", id: "t" }
+    Object.defineProperty(growing, "text", {
+      get: () => {
+        throw new Error("read")
+      },
+    })
+    const [batch] = computeRenderGroups([a, growing, b, c, growing])
+    expect(batch.tools).toEqual([a, b, c])
+    expect(batch.id).toBe("batch_a")
   })
 
   it("uses the first tool's id as the batch id (stable across streaming)", () => {

@@ -23,9 +23,12 @@
       </template>
     </div>
 
-    <!-- Expanded list: per-tool ToolCallBlock with its own expand state. -->
+    <!-- Expanded list: each call, and each thought between them, opens by itself. -->
     <div v-if="expanded" class="px-2 py-1.5 space-y-1 bg-warm-100 dark:bg-warm-800/80 border-t border-sapphire/15 dark:border-sapphire/20 max-h-72 overflow-y-auto overflow-x-hidden min-w-0">
-      <ToolCallBlock v-for="(tc, i) in tools" :key="toolKey(tc, i)" :tc="tc" :expanded="!!toolExpanded[toolKey(tc, i)]" @toggle="$emit('tool-toggle', toolKey(tc, i))" />
+      <template v-for="{ part, key } in rows" :key="key">
+        <ReasoningPart v-if="isThought(part)" :part="part" :open="!!toolExpanded[key]" @toggle="$emit('tool-toggle', key, $event)" />
+        <ToolCallBlock v-else :tc="part" :expanded="!!toolExpanded[key]" @toggle="$emit('tool-toggle', key, !toolExpanded[key])" />
+      </template>
     </div>
   </div>
 </template>
@@ -33,7 +36,7 @@
 <script setup>
 import { computed } from "vue"
 
-import { summarizeBatch } from "./chatToolGrouping.js"
+import { isThought, summarizeBatch } from "./chatToolGrouping.js"
 import { argsOf } from "./toolArgs.js"
 import { useMediaParts } from "@/features/markdown/media/mediaResolver.js"
 import { useI18n } from "../../../platform/i18n/i18n"
@@ -43,6 +46,7 @@ import { isMediaPinned } from "./pinnedMedia.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import { MediaImage } from "@/features/markdown/media/MediaPreview.js"
 import GivenFile from "../message/GivenFile.vue"
+import ReasoningPart from "../message/ReasoningPart.js"
 
 const { t } = useI18n()
 const shownMedia = useMediaParts()
@@ -52,17 +56,17 @@ const props = defineProps({
   tools: { type: Array, required: true },
   expanded: { type: Boolean, default: false },
   toolExpanded: { type: Object, default: () => ({}) },
-  // Optional caller-supplied disclosure keys aligned with ``tools``. Hosts that
-  // can see idless tools pass structural keys so those rows never collapse onto
-  // the shared ``undefined`` key; the Dashboard omits it and keeps ``tc.id``.
-  toolKeys: { type: Array, default: null },
+  // The calls with the thoughts between them, where there are any.
+  parts: { type: Array, default: null },
+  // Disclosure keys aligned with ``parts``, or with ``tools`` without them, so
+  // that rows without an id never collapse onto the shared ``undefined`` key.
+  keys: { type: Array, default: null },
 })
 
+// ``tool-toggle``: the key of a row, and whether it is open then.
 defineEmits(["toggle", "tool-toggle"])
 
-function toolKey(tc, i) {
-  return props.toolKeys?.[i] ?? tc.id
-}
+const rows = computed(() => (props.parts || props.tools).map((part, at) => ({ part, key: props.keys?.[at] ?? part.id })))
 
 const summary = computed(() => summarizeBatch(props.tools))
 // Only pinned media stays above the fold; the rest lives in each

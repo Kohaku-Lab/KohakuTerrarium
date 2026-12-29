@@ -1,23 +1,25 @@
 import { computed, inject, onUnmounted, provide, reactive, toRaw, watch } from "vue"
 
-import { isBlank, isPlainCall } from "./chatToolGrouping.js"
+import { isBlank, isPlainCall, isThought } from "./chatToolGrouping.js"
 
 const KEY = Symbol("joined-calls")
 
 const saysNothing = (part) => !part?.type || isBlank(part)
+const endsNoRun = (part) => isThought(part) || saysNothing(part)
 const sameTurn = (a, b) => a.turnIndex == null || b.turnIndex == null || a.turnIndex === b.turnIndex
 
-/** How many of `parts` are calls before anything else is said; a last text may still grow. */
+/** How many of `parts` are calls, and thoughts before them, before anything else is said; a last text may still grow. */
 function leadingCalls(parts) {
   let count = 0
   for (const [at, part] of parts.entries()) {
     if (isPlainCall(part)) count = at + 1
-    else if (part?.type && (at === parts.length - 1 || !isBlank(part))) break
+    else if (part?.type && !isThought(part) && (at === parts.length - 1 || !isBlank(part))) break
   }
   return count
 }
 
-const callsOf = ([row, count]) => row.parts.slice(0, count).filter(isPlainCall)
+const callsOf = ([row, count]) =>
+  row.parts.slice(0, count).filter((part) => isPlainCall(part) || isThought(part))
 
 /**
  * Which rows of `messages` draw the calls of others: calls that follow each other belong together,
@@ -36,22 +38,37 @@ export function joinedCalls(messages, isDecision) {
   }
   const endsInCall = (row) => {
     const own = row.parts.slice(found.get(toRaw(row))?.skip || 0)
-    return isPlainCall(own.findLast((part) => !saysNothing(part)))
+    return isPlainCall(own.findLast((part) => !endsNoRun(part)))
   }
   let first = null
   let asked = false
+  // `[row, by]`: only thoughts are left of `row`, whose calls `by` draws; the next call takes them along.
+  let thinking = null
+  const takeThoughts = ([row, by]) => {
+    entry(by).more.splice(-1, 1, [row, row.parts.length])
+    entry(row).skip = row.parts.length
+    entry(by).covers = row
+    return by
+  }
   messages.forEach((row, at) => {
     if (isDecision(row)) return void (asked = true)
-    const before = asked ? first : null
+    let before = asked ? first : null
+    const left = thinking
     asked = false
+    thinking = null
     first = row?.role === "assistant" && row.parts?.length ? row : null
     if (!first || !before || !sameTurn(before, row)) return
     const count = leadingCalls(row.parts)
-    if (!count || !endsInCall(before)) return
+    if (!count || !(left || endsInCall(before))) return
+    if (left) before = takeThoughts(left)
     entry(before).more.push([row, count])
     entry(row).skip = count
     const rest = row.parts.slice(count)
-    if (rest.length && (at === messages.length - 1 || !rest.every(saysNothing))) return
+    if (rest.length && at === messages.length - 1) return
+    if (!rest.every(saysNothing)) {
+      if (rest.every(endsNoRun)) thinking = [row, before]
+      return
+    }
     entry(before).covers = row
     first = before
   })

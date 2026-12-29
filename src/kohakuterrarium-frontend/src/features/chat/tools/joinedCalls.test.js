@@ -91,7 +91,30 @@ it.each([
     [["1", "a", "b"], ["ui-b"], ["2", "c"]],
   ],
   [
-    "not over words, a thought or a helper",
+    "over the thoughts between them, also those at the end of a row",
+    [
+      row("1", [a, thought]),
+      asked("a"),
+      row("2", [thought, b, thought]),
+      asked("b"),
+      row("3", [c, thought, words("Done.")]),
+    ],
+    [
+      ["1", "a+b+c"],
+      ["3", "Thinkinghm", "Done."],
+    ],
+  ],
+  [
+    "a thought no call follows stays in its row",
+    [row("1", [a, b]), asked("b"), row("2", [c, thought]), asked("c"), row("3", [words("Done.")])],
+    [
+      ["1", "a+b+c"],
+      ["2", "Thinkinghm"],
+      ["3", "Done."],
+    ],
+  ],
+  [
+    "not over words or a helper",
     [
       row("1", [a, words("Now b.")]),
       asked("a"),
@@ -104,8 +127,7 @@ it.each([
     [
       ["1", "a", "Now b."],
       ["2", "b", "s"],
-      ["3", "c"],
-      ["4", "Thinkinghm", "d"],
+      ["3", "c", "Thinkinghm", "d"],
     ],
   ],
   [

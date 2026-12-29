@@ -2,34 +2,38 @@
  * Group assistant-message parts into render-friendly chunks.
  *
  * Consecutive plain tool calls become one accordion only when the run
- * reaches the threshold. Sub-agents and every non-tool part break the run,
- * while shorter runs remain flat. A blank text between two calls is left out. Each batch ID comes from its first tool,
- * so the batch ID stays stable as streaming appends later tool calls and the
- * renderer can preserve expansion state.
+ * reaches the threshold. A thought between two calls belongs to their run and
+ * does not count; a blank text there is left out. Sub-agents and every other
+ * part break the run, while shorter runs remain flat. Each batch ID comes from
+ * its first tool, so the batch ID stays stable as streaming appends later tool
+ * calls and the renderer can preserve expansion state.
  */
 import { plainEnd } from "./callEnd.js"
 
 export const DEFAULT_TOOL_BATCH_THRESHOLD = 3
 
+/** `{type: "part", part}` or `{type: "tool-batch", id, tools, parts}`: its calls, and those with the thoughts between them. */
 export function computeRenderGroups(parts, options = {}) {
   const threshold = options.threshold ?? DEFAULT_TOOL_BATCH_THRESHOLD
   const groups = []
   if (!parts || parts.length === 0) return groups
 
   let run = []
-  let blank = null
+  // What follows the last call of the run: it belongs to it once another call comes.
+  let after = []
   // Its text may still grow, and reading it would redraw the whole message for every word.
   const last = parts[parts.length - 1]
   function flushRun() {
     if (run.length === 0) return
-    if (run.length >= threshold) {
-      groups.push({ type: "tool-batch", tools: run, id: `batch_${run[0].id}` })
+    const tools = run.filter(isPlainCall)
+    if (tools.length >= threshold) {
+      groups.push({ type: "tool-batch", tools, parts: run, id: `batch_${tools[0].id}` })
     } else {
-      for (const tool of run) groups.push({ type: "part", part: tool })
+      for (const part of run) groups.push({ type: "part", part })
     }
+    for (const part of after) groups.push({ type: "part", part })
     run = []
-    if (blank) groups.push(blank)
-    blank = null
+    after = []
   }
 
   for (const part of parts) {
@@ -37,10 +41,10 @@ export function computeRenderGroups(parts, options = {}) {
     // Dropping it is required because renderers dereference group.part.type.
     if (!part || typeof part !== "object" || !part.type) continue
     if (isPlainCall(part)) {
-      run.push(part)
-      blank = null
-    } else if (run.length && !blank && part !== last && isBlank(part)) {
-      blank = { type: "part", part }
+      run.push(...after.filter(isThought), part)
+      after = []
+    } else if (run.length && (isThought(part) || (part !== last && isBlank(part)))) {
+      after.push(part)
     } else {
       flushRun()
       groups.push({ type: "part", part })
@@ -52,6 +56,8 @@ export function computeRenderGroups(parts, options = {}) {
 
 export const isPlainCall = (part) => part?.type === "tool" && part.kind === "tool"
 
+export const isThought = (part) => part?.type === "reasoning"
+
 export const isBlank = (part) =>
   part.type === "text" && !String(part.content ?? part.text ?? "").trim()
 
@@ -60,7 +66,7 @@ export const toolName = (name) => String(name || "").replace(/\[[0-9a-f]{6}\]$/i
 
 /**
  * Whether the batch `key` is open, by what the user opened in its message: until they press
- * its head it is as soon as one of its calls, `keys`, is, or a smaller batch that began with one.
+ * its head it is as soon as one of its parts, `keys`, is, or a smaller batch that began with one.
  */
 export const isBatchOpen = (opened, key, keys) =>
   opened[key] ?? keys.some((one) => opened[one] || opened[`batch_${one}`])

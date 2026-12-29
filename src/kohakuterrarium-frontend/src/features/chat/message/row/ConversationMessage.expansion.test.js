@@ -64,6 +64,26 @@ describe("ConversationMessage idless tool expansion", () => {
     expect(shown()).toEqual([])
   })
 
+  it("keeps a thought open that moves into a batch when the next call comes", async () => {
+    const call = (id) => ({ type: "tool", kind: "tool", id, name: id, status: "done", result: "" })
+    const thought = (id) => ({ type: "reasoning", id, text: `${id} in full` })
+    const parts = [call("a"), thought("t1"), call("b"), call("c"), thought("t2"), call("d")]
+    const message = (count) => ({ id: "a", role: "assistant", parts: parts.slice(0, count) })
+    const wrapper = mount(ConversationMessage, { props: { message: message(5) } })
+    const inBatch = () => wrapper.findAll(".is-tool-batch details").map((one) => one.element.open)
+    expect(inBatch()).toEqual([])
+
+    const last = wrapper.get(".is-reasoning details")
+    last.element.open = true
+    await last.trigger("toggle")
+    expect(wrapper.get(".is-reasoning").text()).toContain("t2 in full")
+
+    await wrapper.setProps({ message: message(6) })
+    expect(wrapper.find(".is-reasoning").exists()).toBe(false)
+    expect(inBatch()).toEqual([false, true])
+    expect(wrapper.text()).toContain("4 tool calls")
+  })
+
   it("does not let two idless batches share an expansion key", async () => {
     const tool = (name, result) => ({ type: "tool", kind: "tool", name, status: "done", result })
     const wrapper = mount(ConversationMessage, {

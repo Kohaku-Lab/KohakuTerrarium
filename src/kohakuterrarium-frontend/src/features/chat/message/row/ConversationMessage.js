@@ -1,4 +1,4 @@
-import { computed, defineComponent, h, reactive, ref } from "vue"
+import { computed, defineComponent, h, ref } from "vue"
 
 import "./conversation-message.css"
 import TextPart from "./ConversationTextPart"
@@ -17,6 +17,7 @@ import { useJoinedCalls } from "@/features/chat/tools/joinedCalls.js"
 import ToolCallBatch from "@/features/chat/tools/ToolCallBatch.vue"
 import ToolCallBlock from "@/features/chat/tools/ToolCallBlock.vue"
 import GivenFile from "@/features/chat/message/GivenFile.vue"
+import ReasoningPart from "@/features/chat/message/ReasoningPart.js"
 import { isRecording } from "@/features/markdown/media/mediaRefs.js"
 import UIEventBlock from "@/features/chat/message/UIEventBlock.vue"
 import WidgetBlock from "@/features/chat/widgets/WidgetBlock.vue"
@@ -86,8 +87,7 @@ export default defineComponent({
             t("chat.fileNote.answerAgain"),
           )
         : null
-    const expandedReasoning = reactive(new Set())
-    // Which tools of the message are open, where the caller keeps no such list itself.
+    // Which tools and thoughts of the message are open, where the caller keeps no such list itself.
     const { partsOf, opened: expandedTools } = useJoinedCalls(() => props.message)
     const compactContentId = `kt-compact-summary-${++compactSummaryId}`
     const assistantParts = computed(() => {
@@ -98,12 +98,16 @@ export default defineComponent({
             ...(message.content ? [{ type: "text", content: message.content }] : []),
             ...(message.tool_calls || []).map((tool) => ({ ...tool, type: "tool" })),
           ]
-      return computeRenderGroups(partsOf(rawParts)).map((group) =>
-        group.type === "tool-batch"
-          ? { type: "tool-batch", id: group.id, tools: group.tools }
-          : group.part,
+      return computeRenderGroups(partsOf(rawParts)).map((group, index) =>
+        group.type === "tool-batch" ? { ...group, keys: keysIn(group, index) } : group.part,
       )
     })
+
+    /** The disclosure keys of what a batch holds, in its order. */
+    function keysIn(batch, index) {
+      const key = expansionKey(batch, index)
+      return batch.parts.map((part, at) => part.id ?? `${key}:${part.type}:${at}`)
+    }
 
     function toggleTool(key) {
       expandedTools[key] = !expandedTools[key]
@@ -146,73 +150,27 @@ export default defineComponent({
           assistant,
         })
       else if (!content && part.type === "reasoning") {
-        const reasoningKey = part.id ?? `reasoning_${index}`
-        const text = part.text || ""
-        const previewSlice = text.slice(0, 240)
-        const lastCodeUnit = previewSlice.charCodeAt(previewSlice.length - 1)
-        const safeSlice =
-          lastCodeUnit >= 0xd800 && lastCodeUnit <= 0xdbff
-            ? previewSlice.slice(0, -1)
-            : previewSlice
-        const preview = text.length > 240 ? `${safeSlice}…` : text
-        const fullText = part.signature
-          ? text
-            ? `${text}\n[signature: ${part.signature}]`
-            : `[signature: ${part.signature}]`
-          : text
-        content = h(
-          "details",
-          {
-            class: "kt-conversation-reasoning reasoning-details",
-            open: expandedReasoning.has(reasoningKey),
-            onToggle: (event) => {
-              if (event.currentTarget.open) expandedReasoning.add(reasoningKey)
-              else expandedReasoning.delete(reasoningKey)
-            },
-          },
-          [
-            h("summary", [
-              h(
-                "span",
-                {
-                  class:
-                    "reasoning-summary-row inline-flex items-center gap-2 min-w-0 align-middle",
-                },
-                [
-                  h("span", t("chat.row.thinking")),
-                  h(
-                    "span",
-                    {
-                      class:
-                        "reasoning-preview truncate flex-1 min-w-0 text-warm-600 dark:text-warm-400 font-mono",
-                    },
-                    preview,
-                  ),
-                ],
-              ),
-            ]),
-            expandedReasoning.has(reasoningKey)
-              ? h("pre", { class: "reasoning-full" }, fullText)
-              : null,
-          ],
-        )
+        content = h(ReasoningPart, {
+          part,
+          open: !!expandedTools[key],
+          onToggle: (open) => (expandedTools[key] = open),
+        })
       } else if (!content && part.type === "tool") content = renderTool(part, key)
       else if (!content && part.type === "tool-batch") {
         // The shared ToolCallBatch the Dashboard also renders — its own header
         // counters, media strip, and per-tool expand state — never a second
         // native batch.
-        const tools = part.tools || []
-        const toolKeys = tools.map((tool, i) => (tool.id == null ? `${key}:tool:${i}` : tool.id))
-        const isOpen = isBatchOpen(expandedTools, key, toolKeys)
+        const isOpen = isBatchOpen(expandedTools, key, part.keys)
         content = h(ToolCallBatch, {
-          tools,
-          toolKeys,
+          tools: part.tools,
+          parts: part.parts,
+          keys: part.keys,
           expanded: isOpen,
           toolExpanded: expandedTools,
           onToggle: () => (expandedTools[key] = !isOpen),
-          onToolToggle: (one) => {
+          onToolToggle: (one, open) => {
             expandedTools[key] = true
-            toggleTool(one)
+            expandedTools[one] = open
           },
         })
       } else if (!content && part.type === "image_url" && part.image_url?.url) {
