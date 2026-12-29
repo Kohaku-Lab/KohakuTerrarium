@@ -9,7 +9,7 @@
             <button class="kt-v2-float kt-v2-edge h-8 px-2.5 rounded-lg border flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:text-iolite" :title="t('members.show')" data-test="channel-members-show" @click="showMembers"><span class="i-carbon-user-multiple" />{{ t("room.members", { n: memberCount }) }}</button>
           </div>
           <div ref="columnHostEl" class="flex-1 min-h-0 relative" :style="place.column.value" data-test="v2-chat-column-host">
-            <ChatColumn ref="columnRef" :strip="false" :tab="ctx.sole.value" :place="!ctx.sole.value" :room-below="place.under.value">
+            <ChatColumn ref="columnRef" :strip="false" :tab="soleTab" :place="!ctx.sole.value" :room-below="place.under.value">
               <template v-if="$slots.above" #above="scope"><slot name="above" v-bind="scope" /></template>
             </ChatColumn>
             <MembersPanel v-if="activeChannel && !isCompact && !pinnedWindow && !second.roomForMembers.value && membersOver" class="absolute top-0 bottom-[var(--kt-v2-dock-floor,0px)] right-0 z-20 !h-auto border-b shadow-lg" :style="dockFloor" :channel="activeChannel" @hide="membersOver = false" />
@@ -75,6 +75,8 @@ const t = useV2T()
 const canvas = useSessionCanvas()
 const { isCompact } = useDensity()
 useFloatingWindowBack(ctx)
+// Before the chat knows its session, nothing can be written to it.
+const soleTab = computed(() => (ctx.chat._instanceId ? ctx.sole.value : ""))
 let release = null
 watch(
   ctx.sole,

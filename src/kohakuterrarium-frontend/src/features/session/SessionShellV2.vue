@@ -114,7 +114,7 @@ useEditorLink(ctx)
 // One press leads to the page of a creature, and the next key writes to it.
 if (props.creature && !byFinger.value)
   watch(
-    ctx.column.actions,
+    () => chat._instanceId && sole.value && ctx.column.actions.value,
     (actions, _, done) => {
       if (!actions || !props.focused) return
       const frame = requestAnimationFrame(() => actions.focus())

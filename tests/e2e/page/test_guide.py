@@ -110,7 +110,6 @@ def test_a_gem_shows_how_to_add_a_provider(tmp_path, browser):
         note.wait_for(state="hidden", timeout=SHOWN)
 
         page.goto(f"{server.url}/?open=gems")
-        page.locator("[data-test=gem-talk]").click(timeout=SHOWN)
         _ask(page, "the text is too small")
         note.get_by_text(LARGER[0][1], exact=True).wait_for(timeout=SHOWN)
         _is_framed(page, page.locator("[data-place='text-size']:visible"))
@@ -118,7 +117,6 @@ def test_a_gem_shows_how_to_add_a_provider(tmp_path, browser):
         note.wait_for(state="hidden", timeout=SHOWN)
 
         page.goto(f"{server.url}/?open=gems")
-        page.locator("[data-test=gem-talk]").click(timeout=SHOWN)
         _ask(page, "how does Studio work?")
         note.get_by_text("Say in one sentence").wait_for(timeout=SHOWN)
         _is_framed(page, page.locator("[data-control='studio.sentence']:visible"))
@@ -127,7 +125,6 @@ def test_a_gem_shows_how_to_add_a_provider(tmp_path, browser):
         assert "studio" in server.get("/api/lessons")["seen"]
 
         page.goto(f"{server.url}/?open=gems")
-        page.locator("[data-test=gem-talk]").click(timeout=SHOWN)
         _ask(page, "how do I add my own provider?")
         note.wait_for(timeout=SHOWN)
         words = next(json.loads(r)["words"] for r in reports if '"words"' in r)
@@ -170,7 +167,9 @@ def test_a_gem_shows_how_to_add_a_provider(tmp_path, browser):
 
 
 def _ask(page, question) -> None:
-    page.locator("textarea:visible").last.fill(question)
+    field = page.locator("textarea:visible").last
+    field.wait_for(timeout=SHOWN)
+    field.fill(question)
     page.get_by_role("button", name="Send message", exact=True).click()
 
 

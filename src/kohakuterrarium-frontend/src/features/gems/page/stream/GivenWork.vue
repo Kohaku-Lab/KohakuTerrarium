@@ -32,7 +32,7 @@ const { nameOf } = useSessionNames()
 const team = computed(() => conversationOptions(ctx.instance.value, ctx.chat._rootSourceName).filter((one) => one.kind === "creature" && one.key !== ctx.sole.value))
 const teamWorks = computed(() => team.value.filter((one) => isCreatureBusy(ctx.chat, one.key)).length)
 const begun = computed(() => conversations.liveRows.filter((row) => row.started_by === props.name && row.turn?.state === "running"))
-const text = (n, working) => t(working ? "gems.stream.givenWorks" : "gems.stream.given", { n, working })
+const text = (n, working) => t(`gems.stream.given${n === 1 ? "One" : ""}${working ? "Works" : ""}`, { n, working })
 
 const openSession = () => tabs.openSurface(ctx.instanceId.value, "chat", { whole: true })
 </script>

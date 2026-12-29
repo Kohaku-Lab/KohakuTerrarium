@@ -18,7 +18,7 @@
             </button>
           </li>
         </ul>
-        <MarkdownRenderer v-if="entry.said && !steps && (!told.length || open)" :class="told.length ? 'mt-1 text-warm-600 dark:text-warm-400' : ''" :content="entry.said" breaks :can-pin="false" />
+        <MarkdownRenderer v-if="entry.said && !steps && (!done.told.length || open)" :class="told.length ? 'mt-1 text-warm-600 dark:text-warm-400' : ''" :content="entry.said" breaks :can-pin="false" />
       </template>
       <p v-else-if="entry.outcome === 'interrupted'" class="m-0 text-warm-600 dark:text-warm-400">{{ t("gems.diary.stopped") }}</p>
       <p v-else class="m-0">

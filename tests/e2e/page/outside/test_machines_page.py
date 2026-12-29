@@ -101,7 +101,6 @@ def test_a_person_lets_another_machine_join(tmp_path, browser):
         _looks(page, "off")
 
         page.goto(f"{server.url}/?open=gems")
-        page.locator("[data-test=gem-talk]").click(timeout=SHOWN)
         page.locator("textarea:visible").last.fill("How do I use my other computer?")
         page.get_by_role("button", name="Send message", exact=True).click()
         page.locator("[data-test=point-note]").get_by_text(STEPS[0]["text"]).wait_for(

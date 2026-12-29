@@ -50,9 +50,9 @@ Android lets the app run. One that wakes every day belongs on a computer; the ap
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Set up a Gems | The **Gems** row of the sidebar → **Set up** | `/gems` → **Set up a Gems** | `kt gems new [name] --for "<what>"` |
-| See its diary and its list | Its row → **Diary**, **Its list** | `/gems` → the Gems → **Diary**, **Its list** | `kt gems diary <name>`, `kt gems work <name>` |
-| Talk to it | Its row → **Talk** | `/gems` → the Gems → **Talk** | `kt gems open <name>` |
-| See what it used in the last days | Its row, below its name: with the sessions it started | `/usage`, for all sessions | `kt usage` for all sessions |
+| See what it did, and its list | Its row: the conversation, **Only what it did**; the list stands beside it, on a phone behind its button at the top | `/gems` → the Gems → **Diary**, **Its list** | `kt gems diary <name>`, `kt gems work <name>` |
+| Talk to it | Its row, then write | `/gems` → the Gems → **Talk** | `kt gems open <name>` |
+| See what it used in the last days | Its row → the menu at the top right: with the sessions it started | `/usage`, for all sessions | `kt usage` for all sessions |
 | See about what it uses in a month | Its row → **Settings**, below the rhythms | `/gems` → the Gems → **Settings** → **Rhythm** | `kt gems show <name>` |
 | Wake it, or let it rest for today | Its row → **Wake now**, **Rest today** | `/gems` → the Gems → **Wake now**, **Rest today** | `kt gems wake <name>`, `kt gems rest <name>` |
 | Change picture, model, rhythm, times or quiet hours | Its row → **Settings** | `/gems` → the Gems → **Settings** | `kt gems set <name> <key>=<value>` |
@@ -68,15 +68,28 @@ yet, give it a folder to begin with.
 
 What it is for is also the place for its character: who it is and how it speaks.
 
-It wakes at once. **Watch it** opens the conversation in which it works. Its first diary entry
+## The page of a Gems
+
+A press on its row opens the conversation with it, and you can write at once. Its wakes stand among your
+messages, each with its time and why it woke, and with what it has to tell you. Wakes that found nothing are one
+line of their day. What came while you were away stands below a line **New messages**. Its questions are answered
+where they stand, and the browser or screen it works on is shown there live: press it to see it large, take over
+and give it back.
+
+- **Only what it did** leaves out the conversation and shows its diary alone.
+- Work that it gave to other sessions or creatures is one line at the end, which leads there.
+- The menu at the top right has **Open as an ordinary session**: the same conversation with its creatures,
+  channels, files and side views.
+
+It wakes at once after its setup, and you see it work. Its first diary entry
 says what it found and what comes next. What you write into its list, it begins within a
-minute or two. An entry of the diary opens to what that wake took: minutes, money where the
+minute or two. A wake opens to its steps and what it took: minutes, money where the
 price is known, and tokens, with those that came from the cache apart. Its sub-agents are
 counted; sessions it started count for themselves. The seven days on its page may be more than
 the entries added up, because they hold the sessions it started too.
 
-<img class="when-light" src="../pictures/gems-diary-light.webp#gh-light-mode-only" alt="The page of a Gems: when it wakes next, buttons to wake it, let it rest and talk, and its diary" width="390">
-<img class="when-dark" src="../pictures/gems-diary-dark.webp#gh-dark-mode-only" alt="The page of a Gems: when it wakes next, buttons to wake it, let it rest and talk, and its diary" width="390">
+<img class="when-light" src="../pictures/gems-diary-light.webp#gh-light-mode-only" alt="The page of a Gems: its wakes and the conversation with it in one stream, and the field to write to it" width="390">
+<img class="when-dark" src="../pictures/gems-diary-dark.webp#gh-dark-mode-only" alt="The page of a Gems: its wakes and the conversation with it in one stream, and the field to write to it" width="390">
 
 ## What it uses in a month
 
@@ -130,8 +143,7 @@ lets it sleep until the next morning. When you say it in the morning, before its
 it sleeps through that day too.
 
 An entry of the diary tells what is new since the one before; the one of Sunday evening looks
-back at the week. What still waits for your decision stands above the diary, and a click opens
-the card. Wakes that found nothing are one line of their day, which opens to each of them. A wake that
+back at the week. What still waits for your decision stands in the conversation as a card. Wakes that found nothing are one line of their day, which opens to each of them. A wake that
 ran commands belongs there only when no commit, branch or file of the projects is newer than
 the wake.
 

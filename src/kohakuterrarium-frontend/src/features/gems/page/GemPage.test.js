@@ -45,7 +45,8 @@ let wrapper
 async function open() {
   wrapper = mount(GemTab, {
     props: { tab: { kind: "gem", id: "gem:ruby" } },
-    global: { plugins: [ElementPlus] },
+    // The conversation itself is told by the journeys.
+    global: { plugins: [ElementPlus], stubs: { AttachTab: true } },
   })
   await flushPromises()
 }
@@ -117,7 +118,9 @@ it("shows the diary: results first seen now, quiet wakes as one line, sessions t
     ],
     more: false,
   })
-  gems.results.mockResolvedValue([{ id: "r1", text: "The tests pass again.", opened: null }])
+  gems.results.mockResolvedValue([
+    { id: "r1", at: 60, text: "The tests pass again.", opened: null },
+  ])
   await open()
   expect(part("diary-wake").text()).toContain("New")
   expect(part("diary-told").text()).toContain("run git merge gem/ruby.")
@@ -143,7 +146,7 @@ it("shows the diary: results first seen now, quiet wakes as one line, sessions t
 })
 
 it("leads from what waits for the user, below the diary, to its card", async () => {
-  const row = { ...gemRow(), session_id: "graph_1" }
+  const row = { ...gemRow(), session_id: "graph_1", creature_id: "c1" }
   gems.get.mockResolvedValue(row)
   const asked = { creature: "Ruby", id: "q_aaaaaa-1", text: "Merge it?", asked_at: 5, wait: false }
   const session = {

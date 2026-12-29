@@ -34,6 +34,7 @@
 </template>
 
 <script setup>
+import { useDocumentVisibility } from "@vueuse/core"
 import { ElMessageBox } from "element-plus"
 import { computed, h, nextTick, ref, watch } from "vue"
 
@@ -99,7 +100,7 @@ const auth = useAuthStore()
 const gems = useGemsStore()
 const node = useNodeProcessStore()
 const conversations = useConversationsStore()
-const { gem, entries: newestFirst, more, work, used, unopened, loaded, error, gone, loadOlder, act, leave, markOpened } = useGem(props.id)
+const { gem, entries: newestFirst, more, work, results, used, unopened, loaded, error, gone, loadOlder, act, leave, markOpened } = useGem(props.id)
 // An entry never changes, so each keeps the object it came as.
 const known = new Map()
 const entries = computed(() => [...newestFirst.value].reverse().map((entry) => known.get(entry.seq) || (known.set(entry.seq, entry), entry)))
@@ -170,16 +171,18 @@ const soon = computed(() => ["working", "waiting"].includes(gem.value?.state) &&
 
 watch(gone, () => emit("gone"))
 
-// What was new when the page was opened stays marked while it is open; all of it counts as seen now.
+// What came before the user looked, or looked again, is marked as new; what is on the screen counts as seen.
 const fresh = ref(new Set())
-let first = true
+const seeing = useDocumentVisibility()
+let since = Date.now()
 watch(
-  [unopened, loaded],
-  ([ids, ready]) => {
-    if (!ready) return
-    if (first) fresh.value = new Set(ids)
-    first = false
-    markOpened([...ids])
+  [unopened, seeing],
+  ([ids, now], [, before] = []) => {
+    if (now === "visible" && before === "hidden") since = Date.now()
+    if (now === "hidden" || !ids.size) return
+    const missed = results.value.filter((one) => ids.has(one.id) && one.at * 1000 < since)
+    if (missed.length) fresh.value = new Set(missed.map((one) => one.id))
+    void markOpened([...ids])
   },
   { immediate: true },
 )
