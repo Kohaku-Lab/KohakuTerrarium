@@ -2612,7 +2612,13 @@ class TestKtuiWorkflow:
             await asyncio.sleep(0.2)
             assert "#helper" not in "\n".join(app.screen()), "nor here"
             app.inject({"key": "esc"})
-            await _until(lambda: _page(app) == before, "the page as it was")
+            try:
+                await _until(lambda: _page(app) == before, "the page as it was")
+            except AssertionError as error:
+                differ = [
+                    rows for rows in zip(before, _page(app)) if rows[0] != rows[1]
+                ]
+                raise AssertionError(f"{error}\nbefore and now: {differ}") from None
             # a page picked in it: esc comes back here, not to the chat
             await pick("graph")
             await _until(lambda: shell.chrome.page == "graph", "the Graph page")
