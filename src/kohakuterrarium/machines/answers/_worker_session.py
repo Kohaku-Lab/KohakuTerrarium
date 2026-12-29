@@ -7,7 +7,7 @@ then until the controller has everything; stores remain available for resume.
 
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapping
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -31,7 +31,7 @@ from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.readonly.ends import has_more_than
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.lifecycle.open import open_owned_store
+from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
 from kohakuterrarium.session.sync.ask import (
     announce_copy,
     mirror_ends,
@@ -75,13 +75,20 @@ class _Ending:
 
     ``records`` is set once the controller has its records, or cannot get them.
     ``pump`` is what still sends the events of its last run. ``of`` is the session when
-    this is a part of one.
+    this is a part of one, once that is known. ``before`` is an earlier end of the same
+    session that this one waits for.
     """
 
     records: asyncio.Event = field(default_factory=asyncio.Event)
     task: asyncio.Task | None = None
     pump: asyncio.Task | None = None
     of: str = ""
+    before: "_Ending | None" = None
+
+    def work(self) -> list[asyncio.Task]:
+        """What still sends it, here and in the ends before it."""
+        earlier = self.before.work() if self.before is not None else []
+        return [*filter(None, (self.task, self.pump)), *earlier]
 
 
 class WorkerSessionAttacher:
@@ -224,13 +231,16 @@ class WorkerSessionAttacher:
         if part is None:
             return False
         known = part.get("known")
-        if known is None or await asyncio.to_thread(has_more_than, path, known):
+        if known is None or await finish_owned(
+            asyncio.to_thread(has_more_than, path, known)
+        ):
             await self.send_copy(
                 path, part["id"], {"session_id": part["id"], PART_KEY: part}
             )
         runs_id = runs_part(part["id"])
         self._listed.add(runs_id, path)
-        self._complete_runs(runs_id, path, behind=self._ending.get(part["id"]))
+        behind = self._ending.get(part["id"])
+        self._complete_runs(runs_id, path, behind=behind, of=session_id)
         self._listed.remove(session_id)
         return True
 
@@ -247,7 +257,7 @@ class WorkerSessionAttacher:
             return
         self._listed.remove(session_id)
         if taken and path is not None:
-            await asyncio.to_thread(settle_copy, path, session_id)
+            await finish_owned(asyncio.to_thread(settle_copy, path, session_id))
 
     def _keep_until_done(
         self,
@@ -332,6 +342,7 @@ class WorkerSessionAttacher:
                     # What it still sends is compared again here, behind the records.
                     before.task.cancel()
                 await asyncio.wait([before.task])
+                ending.before = None
                 if session_id in self._graph_tees:
                     return
                 self._listed.add(session_id, path)
@@ -351,10 +362,12 @@ class WorkerSessionAttacher:
                 elif session_id not in self._graph_tees:
                     await self._settled(session_id)
 
-        return self._keep_until_done(session_id, complete, records)
+        ending = self._keep_until_done(session_id, complete, records)
+        ending.before = before
+        return ending
 
     def _complete_runs(
-        self, part_id: str, path: Path, *, behind: _Ending | None = None
+        self, part_id: str, path: Path, *, behind: _Ending | None = None, of: str = ""
     ) -> _Ending:
         """Send the sub-agent runs of a session that another machine has now.
 
@@ -362,8 +375,7 @@ class WorkerSessionAttacher:
         """
 
         async def complete() -> None:
-            meta = await asyncio.to_thread(read_session_meta, path)
-            ending.of = str(meta.get("session_id") or "")
+            await self._know_whole(ending, path)
             if behind is not None:
                 await asyncio.wait([behind.task])
             if await send_left_runs(self._node, part_id, ending.of, path):
@@ -373,7 +385,14 @@ class WorkerSessionAttacher:
         records = asyncio.Event()
         records.set()
         ending = self._keep_until_done(part_id, complete, records)
+        ending.of = of
         return ending
+
+    async def _know_whole(self, ending: _Ending, path: Path) -> None:
+        """Read from its file which session an ending part belongs to."""
+        if not ending.of:
+            meta = await finish_owned(asyncio.to_thread(read_session_meta, path))
+            ending.of = str(meta.get("session_id") or "")
 
     def _session_at(self, path: str) -> str | None:
         """The session whose file is ``path``."""
@@ -698,11 +717,15 @@ class WorkerSessionAttacher:
         self._deleting.add(session_id)
         try:
             work = []
+            for one, at in list(self._ending.items()):
+                if is_part(one) and (path := self._listed.get(one)) is not None:
+                    with suppress(Exception):
+                        await self._know_whole(at, path)
             parts = [one for one, at in self._ending.items() if at.of == session_id]
             for one in (session_id, *parts):
                 if (ending := self._ending.pop(one, None)) is not None:
                     ending.records.set()
-                    work += filter(None, (ending.task, ending.pump))
+                    work += ending.work()
             if self._filling is not None and self._filling[0] == session_id:
                 work.append(self._filling[1])
             for task in work:

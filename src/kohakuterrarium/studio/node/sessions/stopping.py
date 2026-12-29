@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.session.store.lifecycle.open import close_owned
 from kohakuterrarium.studio.node.sessions.handles import has_session
 from kohakuterrarium.studio.persistence.resume.one_at_a_time import one_end
 from kohakuterrarium.studio.sessions import index_hooks
@@ -107,7 +108,7 @@ async def records_sent(service: Any, *, session_id: str) -> None:
 
 async def _close(store: Any, session_id: str) -> None:
     try:
-        await asyncio.to_thread(store.close, update_status=False)
+        await close_owned(store)
     except Exception as exc:  # noqa: BLE001 - the session itself has stopped
         logger.warning(
             "Failed to close session store on stop",

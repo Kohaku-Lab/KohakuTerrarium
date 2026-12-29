@@ -61,7 +61,7 @@ from kohakuterrarium.session.resume.async_flow import (
 )
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.lifecycle.open import open_owned_store
+from kohakuterrarium.session.store.lifecycle.open import close_owned, open_owned_store
 from kohakuterrarium.session.store.workspace_move import (
     PENDING_KEY,
     read_resume_workspace_meta,
@@ -194,7 +194,7 @@ async def resume_new_engine(
         workspace_overrides=workspace_overrides,
     )
     if isinstance(store, SessionStore):
-        await asyncio.to_thread(store.close, update_status=False)
+        await close_owned(store)
     saved = await asyncio.to_thread(
         read_session_meta, path, keys=(NODE_KEY, PENDING_KEY)
     )

@@ -345,13 +345,14 @@ async def delete_copy(service: Any, session_dir: Path, copy: WorkerCopy) -> bool
                 session_ids=ids,
             )
             return False
-    except Exception as exc:  # noqa: BLE001 - it is tried again at the next join
+    except Exception as exc:  # noqa: BLE001 - rejoined.keep_deleting tries it again
         logger.warning(
             "a machine did not delete its copy of a session",
             node_id=copy.node,
             session_ids=ids,
             error=str(exc),
         )
+        record_of(service).not_deleted[copy.node].set()
         return False
     await asyncio.to_thread(copy_deleted, session_dir, copy)
     metas = meta_for(service)
