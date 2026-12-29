@@ -97,7 +97,7 @@ MEMBERS = {
     "lead": [],
 }
 # Those that work until the test lets them go.
-HELD = ("slow", "silent", "hires")
+HELD = ("slow", "silent")
 DIRECT = ("writes", "forgets", "breaks", "leads")
 
 # Members whose parts touch: what each does with what it reads, then its last text.
@@ -192,7 +192,7 @@ def models(monkeypatch, tmp_path):
     def create(config, llm=None):
         kind = Reader if config.name in TALKING else ScriptedLLM
         kind = Broken if config.name == "breaks" else kind
-        kind = Held if config.name in HELD else kind
+        kind = Held if config.name in (*HELD, "hires") else kind
         kind = HeldAtTheEnd if config.name == "speaks" else kind
         return built.setdefault(config.name, kind(scripts[config.name]))
 
