@@ -24,7 +24,7 @@ tags:
 | 要做什么 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
 | 打开或关闭 | 设置 → **手机与远程** | | `kt serve tunnel`、`kt serve tunnel close` |
-| 换一种连接方式 | 设置 → **手机与远程** | | `kt serve tunnel --way <way>` |
+| 再打开一个地址，或只关其中一个 | 设置 → **手机与远程** | | `kt serve tunnel --way <way>`、`kt serve tunnel close --way <way>` |
 | 允许新设备 | 电脑上或已配对设备上弹出的询问 | | `kt serve tunnel` 里的询问 |
 | 查看、移除设备 | 设置 → **手机与远程** → **已配对的设备** | | `kt serve tunnel status`、`kt serve tunnel remove <id>` |
 | 让 ChatGPT 这类 Agent 进来、看它做了什么、移除它 | 设置 → **手机与远程** → **Agent** | | [`kt mcp-serve`](mcp-server.md) |
@@ -44,8 +44,8 @@ tags:
 kt serve tunnel                  # open, print the QR code, ask about the phone
 kt serve tunnel status           # address and paired devices
 kt serve tunnel remove <id>      # remove a device
-kt serve tunnel close            # close it
-kt serve tunnel --way ngrok      # open another way than the home network
+kt serve tunnel close            # close every address; --way ngrok: only that one
+kt serve tunnel --way ngrok      # open ngrok, beside what is open already
 kt serve tunnel allow-public     # let your own tunnel in without a login of KT
 kt serve tunnel refuse-public    # undo that
 kt serve tunnel page             # let the page of another KT use this one
@@ -124,9 +124,13 @@ KT 得在运行中（`kt serve start` 或桌面应用）。KT 要求登录时这
 | Cloudflare 上你自己的域名 | `https://<你选的名称>` | 是，到 Cloudflare 为止 |
 | ngrok | 你 ngrok 账号的固定网址 | 是，到 ngrok 为止 |
 
+这些可以同时打开好几个，各有自己的 **打开** 和 **关闭**，比如在家用家庭网络，出门用互联网上的网址。**关闭** 只关那一个网址，以及从那里连进来的设备。同一个配对码在每个开着的网址都能用；开着两个以上时，可以在卡片上选二维码通向哪一个。
+
+手机只要配对一次，列表里也只有一条。在手机浏览器里打开 **设置 → 手机与远程**，会列出其他开着的网址，点旁边的 **打开** 就过去，不用再配对。iPhone 主屏幕上的 KT 只用添加时的那个网址；想用另一个，就从那个网址再添加一次并输入配对码。有[账号](authentication.md)时，每个网址各登录一次。
+
 **家庭网络** 给同一个 Wi-Fi 或有线网络上的设备用。连接不加密：网络里的别人能偷看内容、复制配对信息。只在你信任的网络上用。手机连不到电脑时，检查一下电脑的防火墙有没有允许 Python 在专用网络上接受连接。
 
-打开过之后，KT 每次启动都会自己重新打开，直到你点 **关闭**，配对过的设备一直有效。电脑还没连上网络时，它会等到连上为止。它会在电脑当时所在的网络上打开，所以把笔记本带到你不信任的网络之前，请先关闭。中间改用临时网址不影响这件事；点了 **关闭** 之后就不会再自己打开，不管当时开着的是哪个网址。
+打开过之后，KT 每次启动都会自己重新打开，直到你点 **关闭**，配对过的设备一直有效。电脑还没连上网络时，它会等到连上为止。它会在电脑当时所在的网络上打开，所以把笔记本带到你不信任的网络之前，请先关闭。
 
 **Cloudflare 临时网址** 在哪儿都能用，不需要账号。在终端里：`kt serve tunnel --way cloudflare-quick`。
 
@@ -159,7 +163,7 @@ ngrok 免费套餐每月有限额（20,000 个请求和 1 GB），并且首次�
 
 你在电脑上能做的，它全能做：终端、API 密钥、账号、MCP 服务器、更新，还有这个开关本身，包括允许新设备。所以只允许那些你敢把键盘交给它的设备。
 
-设备要是关掉了自己正在用的网址，或换了另一种连接方式，就等于把自己踢下线了，得有人重新打开。还开着的页面在网址关闭时会提示；只是掉线的话，它会自己连回来。
+设备要是关掉了自己正在用的网址，在那里就断开了，得有人重新打开；其他网址照常能用。还开着的页面在网址关闭时会提示；只是掉线的话，它会自己连回来。
 
 KT 开了[账号](authentication.md)时，先配对，再登录。
 
@@ -167,7 +171,7 @@ KT 开了[账号](authentication.md)时，先配对，再登录。
 
 ## 已配对的设备
 
-列表显示每台设备和它最后一次连上的时间。**移除** 立刻断开它。不移除就一直保持配对；90 天没用过的会标出来。在设备本身上点 **设置 → 手机与远程 → 解除配对**，效果一样。
+列表显示每台设备和它最后一次连上的时间。**移除** 会在每个网址上立刻断开它。不移除就一直保持配对；90 天没用过的会标出来。在设备本身上点 **设置 → 手机与远程 → 解除配对**，效果一样。
 
 ## 让 Agent 使用这台电脑
 
@@ -175,7 +179,7 @@ ChatGPT、Claude、Claude Code 和其他支持 MCP 的 Agent，可以在这台�
 
 1. 选一个或几个文件夹。Agent 运行的命令也碰得到电脑的其他地方；文件夹只是它干活的位置，不是围墙。
 2. 选 Agent 怎么连进来：[连接方式](#连接方式)里通向互联网的那几种。家庭网络不在选项里，因为登录需要加密网址。
-3. 点 **打开**。页面上显示网址，以及 ChatGPT、Claude 等各自的步骤。
+3. 点 **打开**。页面上显示网址，以及 ChatGPT、Claude 等各自的步骤。可以同时打开好几个；Agent 一直用添加时的那个网址。
 4. Agent 打开一个带数字的页面，电脑上显示同一个数字并询问，点 **数字相同，允许**。每个 Agent 只需一次。
 
 点 **打开** 或 **显示步骤** 后的 15 分钟内，询问会自己弹出来；过了这段时间，它就是同一页面上的一行。发起请求的 Agent 最多等十分钟。

@@ -24,7 +24,7 @@ def entrance(tmp_path):
     agents = Agents(tmp_path, lambda: None, lambda: pytest.fail("no manager"))
     entrance.is_on = True
     entrance.gate = _Behind(
-        agents.door(entrance.gate, lambda: entrance.is_on), entrance
+        agents.door(entrance.gate, "ngrok", lambda: entrance.is_on), entrance
     )
     return entrance
 
@@ -73,7 +73,9 @@ def test_a_crowd_does_not_grow_and_a_refusal_keeps_the_user_waiting_for_theirs()
     now = [0.0]
     desk = AgentDesk(lambda: None, lambda: now[0])
     desk.expect()
-    crowd = [desk.knock(f"a{n}", "b.example", None) for n in range(30)]
+    crowd = [
+        desk.knock(f"a{n}", "b.example", None, "https://a.example") for n in range(30)
+    ]
     waiting = desk.waiting()
     assert len(waiting) == 10 and waiting[-1] is crowd[-1]
     assert desk.look(crowd[0].ticket) is None

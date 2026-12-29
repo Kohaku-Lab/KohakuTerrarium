@@ -6,10 +6,10 @@ export default {
       "Use the KT on this computer from your phone, or let an agent such as ChatGPT use this computer.",
     "remote.ways.title": "How other devices reach this computer",
     "remote.ways.hint":
-      "Closed until you open it. What you opened opens again by itself when KT restarts, until you close it. Only a temporary address does not.",
+      "Closed until you open them; several can be open at the same time. What you opened opens again by itself when KT restarts, until you close it. Only a temporary address does not.",
     "remote.cutOff": "This device is cut off now, until the address is opened again.",
     "remote.state.openHere":
-      "Open, and this device came in here. If you close it or open another way, this device is cut off until somebody opens it again.",
+      "Open, and this device came in here. If you close it, this device is cut off until somebody opens it again.",
     "remote.state.waiting": "Not reachable at the moment. KT tries again by itself.",
     "remote.reason.open_elsewhere": "Another KT on this computer has this address open.",
     "remote.shared":
@@ -68,6 +68,8 @@ export default {
     "remote.setup.key.do": "Save",
     "remote.experimental": "Experimental",
     "remote.open": "Open",
+    "remote.which": "By which address",
+    "remote.elsewhere.hint": "This device can come in here too, without pairing again.",
     "remote.close": "Close",
     "remote.state.opening": "Opening…",
     "remote.state.openingNew": "Opening… This takes up to a minute.",
@@ -159,10 +161,10 @@ export default {
     "settings.desc.remote": "用手機使用這台電腦上的 KT，或讓 ChatGPT 這類 agent 使用這台電腦。",
     "remote.ways.title": "其他裝置如何連到這台電腦",
     "remote.ways.hint":
-      "預設關閉，需要時再開啟。開過之後，KT 每次重新啟動都會自動再開啟，直到你關閉它；只有臨時網址不會。",
+      "預設關閉，需要時再開啟，也可以同時開好幾個。開過之後，KT 每次重新啟動都會自動再開啟，直到你關閉它；只有臨時網址不會。",
     "remote.cutOff": "這個裝置現在斷線了，要等網址再打開才連得上。",
     "remote.state.openHere":
-      "已開啟，這個裝置就是從這裡進來的。關閉它或改用其他方式後，這個裝置會斷線，要等有人再次開啟才能連上。",
+      "已開啟，這個裝置就是從這裡進來的。關閉它之後，這個裝置會斷線，要等有人再次開啟才能連上。",
     "remote.state.waiting": "目前連不到，KT 會自己再試。",
     "remote.reason.open_elsewhere": "這台電腦上的另一個 KT 已經開啟了這個網址。",
     "remote.shared":
@@ -218,6 +220,8 @@ export default {
     "remote.setup.key.do": "儲存",
     "remote.experimental": "實驗功能",
     "remote.open": "開啟",
+    "remote.which": "用哪個網址",
+    "remote.elsewhere.hint": "這個裝置也能從這裡進來，不用再配對。",
     "remote.close": "關閉",
     "remote.state.opening": "正在開啟…",
     "remote.state.openingNew": "正在開啟…最多要一分鐘。",
@@ -301,10 +305,10 @@ export default {
     "settings.desc.remote": "用手机使用这台电脑上的 KT，或让 ChatGPT 这类 Agent 使用这台电脑。",
     "remote.ways.title": "其他设备如何连到这台电脑",
     "remote.ways.hint":
-      "默认关闭，需要时再打开。打开过之后，KT 每次重新启动都会自动再打开，直到你关闭它；只有临时网址不会。",
+      "默认关闭，需要时再打开，也可以同时打开几个。打开过之后，KT 每次重新启动都会自动再打开，直到你关闭它；只有临时网址不会。",
     "remote.cutOff": "这个设备已经断开，要等网址再次打开才能连上。",
     "remote.state.openHere":
-      "已打开，这个设备就是从这里进来的。关闭它或改用其他方式后，这个设备会断开，要等有人再次打开才能连上。",
+      "已打开，这个设备就是从这里进来的。关闭它之后，这个设备会断开，要等有人再次打开才能连上。",
     "remote.state.waiting": "现在连不上，KT 会自己重试。",
     "remote.reason.open_elsewhere": "这台电脑上的另一个 KT 已经打开了这个网址。",
     "remote.shared":
@@ -360,6 +364,8 @@ export default {
     "remote.setup.key.do": "保存",
     "remote.experimental": "实验功能",
     "remote.open": "打开",
+    "remote.which": "用哪个网址",
+    "remote.elsewhere.hint": "这个设备也能从这里进来，不用再配对。",
     "remote.close": "关闭",
     "remote.state.opening": "正在打开…",
     "remote.state.openingNew": "正在打开…最多要一分钟。",
@@ -444,10 +450,10 @@ export default {
       "スマートフォンからこのコンピューターの KT を使ったり、ChatGPT のようなエージェントにこのコンピューターを使わせたりします。",
     "remote.ways.title": "ほかのデバイスからの接続方法",
     "remote.ways.hint":
-      "開くまでは閉じています。一度開くと、閉じるまでは KT を再起動しても自動でまた開きます。一時的なアドレスだけは開きません。",
+      "開くまでは閉じています。同時にいくつでも開けます。一度開くと、閉じるまでは KT を再起動しても自動でまた開きます。一時的なアドレスだけは開きません。",
     "remote.cutOff": "このデバイスは切断されました。アドレスがまた開かれるまで使えません。",
     "remote.state.openHere":
-      "開いています。このデバイスはここから入っています。閉じるか別の方法を開くと、誰かがまた開くまでこのデバイスは切断されます。",
+      "開いています。このデバイスはここから入っています。閉じると、誰かがまた開くまでこのデバイスは切断されます。",
     "remote.state.waiting": "今は接続できません。KT が自動でもう一度試します。",
     "remote.reason.open_elsewhere": "このコンピューターの別の KT がこのアドレスを開いています。",
     "remote.shared":
@@ -507,6 +513,8 @@ export default {
     "remote.setup.key.do": "保存",
     "remote.experimental": "実験的機能",
     "remote.open": "開く",
+    "remote.which": "使うアドレス",
+    "remote.elsewhere.hint": "このデバイスは、もう一度ペアリングしなくてもここから入れます。",
     "remote.close": "閉じる",
     "remote.state.opening": "開いています…",
     "remote.state.openingNew": "開いています…最長 1 分ほどかかります。",
@@ -604,10 +612,10 @@ export default {
       "휴대폰에서 이 컴퓨터의 KT를 쓰거나 ChatGPT 같은 에이전트가 이 컴퓨터를 쓰게 합니다.",
     "remote.ways.title": "다른 기기가 이 컴퓨터에 연결하는 방법",
     "remote.ways.hint":
-      "직접 열기 전에는 닫혀 있습니다. 한 번 열면 닫을 때까지 KT를 다시 시작해도 저절로 다시 열립니다. 임시 주소만 다시 열리지 않습니다.",
+      "직접 열기 전에는 닫혀 있고, 여러 개를 동시에 열 수 있습니다. 한 번 열면 닫을 때까지 KT를 다시 시작해도 저절로 다시 열립니다. 임시 주소만 다시 열리지 않습니다.",
     "remote.cutOff": "이 기기의 연결이 끊겼습니다. 주소가 다시 열릴 때까지 사용할 수 없습니다.",
     "remote.state.openHere":
-      "열려 있으며, 이 기기도 이 주소로 연결되어 있습니다. 닫거나 다른 방법을 열면 누군가 다시 열 때까지 이 기기의 연결이 끊깁니다.",
+      "열려 있으며, 이 기기도 이 주소로 연결되어 있습니다. 닫으면 누군가 다시 열 때까지 이 기기의 연결이 끊깁니다.",
     "remote.state.waiting": "지금은 연결할 수 없습니다. KT가 스스로 다시 시도합니다.",
     "remote.reason.open_elsewhere": "이 컴퓨터의 다른 KT가 이 주소를 열고 있습니다.",
     "remote.shared":
@@ -666,6 +674,8 @@ export default {
     "remote.setup.key.do": "저장",
     "remote.experimental": "실험 기능",
     "remote.open": "열기",
+    "remote.which": "사용할 주소",
+    "remote.elsewhere.hint": "이 기기는 다시 페어링하지 않고 여기로도 들어올 수 있습니다.",
     "remote.close": "닫기",
     "remote.state.opening": "여는 중…",
     "remote.state.openingNew": "여는 중… 최대 1분쯤 걸립니다.",
@@ -757,10 +767,10 @@ export default {
       "KT auf diesem Computer vom Handy aus nutzen oder einen Agenten wie ChatGPT diesen Computer nutzen lassen.",
     "remote.ways.title": "Wie andere Geräte diesen Computer erreichen",
     "remote.ways.hint":
-      "Geschlossen, bis du es öffnest. Was du geöffnet hast, öffnet sich nach jedem Neustart von KT von selbst wieder, bis du es schließt. Nur eine vorübergehende Adresse nicht.",
+      "Geschlossen, bis du sie öffnest; mehrere können gleichzeitig offen sein. Was du geöffnet hast, öffnet sich nach jedem Neustart von KT von selbst wieder, bis du es schließt. Nur eine vorübergehende Adresse nicht.",
     "remote.cutOff": "Dieses Gerät ist jetzt getrennt, bis die Adresse wieder geöffnet wird.",
     "remote.state.openHere":
-      "Offen, und dieses Gerät ist auf diesem Weg verbunden. Wenn du ihn schließt oder einen anderen öffnest, ist dieses Gerät getrennt, bis jemand ihn wieder öffnet.",
+      "Offen, und dieses Gerät ist auf diesem Weg verbunden. Wenn du ihn schließt, ist dieses Gerät getrennt, bis jemand ihn wieder öffnet.",
     "remote.state.waiting": "Gerade nicht erreichbar. KT versucht es von selbst erneut.",
     "remote.reason.open_elsewhere":
       "Ein anderes KT auf diesem Computer hat diese Adresse geöffnet.",
@@ -821,6 +831,9 @@ export default {
     "remote.setup.key.do": "Speichern",
     "remote.experimental": "Experimentell",
     "remote.open": "Öffnen",
+    "remote.which": "Über welche Adresse",
+    "remote.elsewhere.hint":
+      "Dieses Gerät kommt auch hier hinein, ohne erneut gekoppelt zu werden.",
     "remote.close": "Schließen",
     "remote.state.opening": "Wird geöffnet…",
     "remote.state.openingNew": "Wird geöffnet… Das dauert bis zu einer Minute.",

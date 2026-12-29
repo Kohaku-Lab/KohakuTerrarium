@@ -43,10 +43,15 @@ class AgentsDoor:
     """ASGI app of an entrance that agents may use as well."""
 
     def __init__(
-        self, gate: EntranceGate, agents: "Agents", is_on: Callable[[], bool]
+        self,
+        gate: EntranceGate,
+        agents: "Agents",
+        way_id: str,
+        is_on: Callable[[], bool],
     ) -> None:
         self._gate = gate
         self._agents = agents
+        self._way_id = way_id
         self._is_on = is_on
         self._sign_in: ASGIApp | None = None
 
@@ -66,8 +71,8 @@ class AgentsDoor:
             return gate
         if path in _SIGN_IN:
             if self._sign_in is None:
-                address = gate.address
-                self._sign_in = sign_in_app(self._agents.sign_in_at(address))
+                sign_in = self._agents.sign_in_at(self._way_id, gate.address)
+                self._sign_in = sign_in_app(sign_in)
             return self._sign_in
         place, store = gate.address.place, self._agents.store
         header = headers.get(SECRET_HEADER)
@@ -107,8 +112,8 @@ class AgentsDoor:
             await self._agents.workshop.serve(agent.id, scope, noted, send)
 
         async def run(scope: Scope, receive: Receive, send: Send) -> None:
-            connections = self._agents.connections
-            await connections.run(agent.id, tools, scope, receive, send)
+            connections, at = self._agents.connections, self._gate.address.origin
+            await connections.run(agent.id, tools, scope, receive, send, at)
 
         return run
 

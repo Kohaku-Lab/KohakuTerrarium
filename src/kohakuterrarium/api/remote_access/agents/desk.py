@@ -32,6 +32,8 @@ class Knock:
     expires_at: float
     # What the sign-in needs to go on.
     details: Any
+    # The address it came to.
+    at: str
     answer: Answer = "waiting"
 
 
@@ -54,8 +56,8 @@ class AgentDesk:
     def seconds_expected(self) -> int:
         return max(0, int(self._expected_until - self._clock()))
 
-    def knock(self, name: str, host: str, details: Any) -> Knock:
-        """Somebody wants in; the ticket is for their browser."""
+    def knock(self, name: str, host: str, details: Any, at: str) -> Knock:
+        """Somebody wants in at the address ``at``; the ticket is for their browser."""
         self._forget_old()
         while len(self._knocks) >= MAX_WAITING:
             del self._knocks[next(iter(self._knocks))]
@@ -67,6 +69,7 @@ class AgentDesk:
             host=host,
             expires_at=self._clock() + KNOCK_SECONDS,
             details=details,
+            at=at,
         )
         self._knocks[knock.ticket] = knock
         self._changed()
@@ -97,9 +100,12 @@ class AgentDesk:
             self._changed()
         return knock
 
-    def clear(self) -> None:
-        self._knocks.clear()
-        self._expected_until = 0.0
+    def leave(self, at: str | None, last: bool) -> None:
+        """The address ``at`` closes: who came to it waits no more. With the ``last``
+        one nobody is expected either."""
+        self._knocks = {t: k for t, k in self._knocks.items() if k.at != at}
+        if last:
+            self._expected_until = 0.0
         self._changed()
 
     def _forget_old(self) -> None:

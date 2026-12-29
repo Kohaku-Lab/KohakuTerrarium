@@ -156,7 +156,7 @@ export const WORDS = {
   "agents.set-up-again:": "remote.agents.setupAgain",
   "way.program": "remote.setup.tunnel.program",
   "agents.open": "remote.open",
-  "agents.close": "remote.close",
+  "agents.close:": "remote.close",
   "agents.add": "remote.agents.add.do",
   "agents.more:": "remote.agents.more",
   "agents.screen:": "remote.agents.screen",

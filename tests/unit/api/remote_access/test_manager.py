@@ -2,6 +2,7 @@
 
 import asyncio
 import dataclasses
+import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -14,6 +15,7 @@ from kohakuterrarium.api.remote_access import manager
 from kohakuterrarium.api.remote_access.manager import RemoteAccess, Timing
 from kohakuterrarium.api.remote_access.ways.base import Line, WayError
 from kohakuterrarium.api.remote_access.ways.home import HomeWay
+from kohakuterrarium.hosting.records import write_json
 
 QUICK = Timing(again=0.02)
 
@@ -32,7 +34,7 @@ class _Way:
     """Leads to whatever ``target`` answers for the entrance."""
 
     id = "fake"
-    serves = ("devices", "agents")
+    serves = ("devices", "agents", "machines")
     experimental = True
     download = setup = None
 
@@ -59,7 +61,7 @@ class _Way:
 
 def _gate_of(remote):
     """The gate behind the open address of the phones."""
-    return remote._phones.opening.gate
+    return remote._phones.main.gate
 
 
 @pytest.fixture
@@ -95,11 +97,18 @@ async def _until(remote, *states, seconds=5):
     return remote.status()
 
 
-async def _pair(remote) -> tuple[str, dict[str, str]]:
+async def _until_open(remote, count, seconds=5):
+    async with asyncio.timeout(seconds):
+        while [o["state"] for o in remote.status()["openings"]] != ["open"] * count:
+            await asyncio.sleep(0.01)
+
+
+async def _pair(remote, address="") -> tuple[str, dict[str, str]]:
     """Pair over the network, the way the page does it."""
     status = remote.status()
+    address = address or status["address"]
     code = status["code"]["link"].partition("#pair=")[2]
-    async with httpx.AsyncClient(base_url=status["address"], trust_env=False) as phone:
+    async with httpx.AsyncClient(base_url=address, trust_env=False) as phone:
         started = (await phone.post("/pair/start", json={"code": code})).json()
         asked = remote.status()["request"]
         assert asked["number"] == started["number"]
@@ -108,7 +117,7 @@ async def _pair(remote) -> tuple[str, dict[str, str]]:
         answer = await phone.post("/pair/wait", json=ticket)
         assert answer.json() == {"state": "allowed"}
         name, value = next(iter(phone.cookies.items()))
-        return status["address"], {"Cookie": f"{name}={value}"}
+        return address, {"Cookie": f"{name}={value}"}
 
 
 async def test_the_way_itself_says_whether_it_is_connected(remote_of):
@@ -174,21 +183,142 @@ async def test_a_start_with_nothing_to_reopen_makes_no_way(app, monkeypatch, tmp
     await remote.shut_down()
 
 
-@pytest.mark.parametrize("way", [_Way(), _Way(temporary=False), _fixed()])
-async def test_a_restart_opens_the_last_way_that_can_come_back(remote_of, way):
-    fixed = remote_of(_fixed())
-    await fixed.open("fake")
-    await _until(fixed, "open")
-    await fixed.shut_down()
-    way.id = "other"
-    remote = remote_of(way)
-    await remote.open("other")
-    await _until(remote, "open")
+async def test_a_restart_opens_every_way_that_was_opened_and_not_closed(
+    remote_of, tmp_path
+):
+    remembered = tmp_path / "remote-access" / "reopen.json"
+
+    def server():
+        home, own, quick = _fixed(), _fixed(), _Way()
+        home.id, own.id, quick.id = "home", "own", "quick"
+        return remote_of(home, more=[own, quick])
+
+    async def opened_by_a_start(count):
+        remote = server()
+        await remote.reopen()
+        await _until_open(remote, count)
+        return remote, {one["way"] for one in remote.status()["openings"]}
+
+    remote = server()
+    for way in ("home", "own", "quick"):
+        await remote.open(way)
+    await _until_open(remote, 3)
     await remote.shut_down()
-    for again, is_open in (way, way.reopens), (_fixed(), not way.reopens):
-        after = remote_of(again)
-        await after.reopen()
-        assert after.is_open is is_open
+    remote, ways = await opened_by_a_start(2)
+    assert ways == {"home", "own"}
+    # What a KT reads that opens one way only.
+    assert json.loads(remembered.read_text())["way"] == "own"
+    await remote.close(way_id="own")
+    assert remote.is_open
+    await remote.shut_down()
+    remote, ways = await opened_by_a_start(1)
+    assert ways == {"home"}
+    await remote.close()
+    await remote.shut_down()
+    assert await opened_by_a_start(0)
+
+    # Such a KT wrote the file, alone or after this one.
+    for written in ({"way": "own"}, {"way": "own", "ways": ["home"]}):
+        write_json(remembered, written)
+        remote, ways = await opened_by_a_start(1)
+        assert ways == {"own"}
+        await remote.shut_down()
+
+
+async def test_one_phone_uses_two_addresses_and_is_one_device(app, remote_of):
+    """paired at one → a ticket lets it in at the other, where neither the cookie nor a
+    used ticket of the first is worth anything → one closes, and only what came in there
+    ends → the other one's end takes nobody else along → removed: it is out everywhere
+    """
+
+    @app.websocket("/ws/news")
+    async def news(socket: WebSocket):
+        await socket.accept()
+        await socket.receive_text()
+
+    home, away = _Way(temporary=False), _Way()
+    away.id = "away"
+    remote = remote_of(home, more=[away])
+    for way in ("fake", "away"):
+        await remote.open(way)
+        await _until_open(remote, 1 if way == "fake" else 2)
+    links = {one["way"]: one for one in remote.status()["code"]["links"]}
+    at_home, outside = (links[way]["address"] for way in ("fake", "away"))
+    # The code leads to the address opened last, and is good at each.
+    assert remote.status()["address"] == outside
+    _, cookie = await _pair(remote, at_home)
+    (device,) = remote.status()["devices"]
+    assert [a["address"] for a in remote.elsewhere(at_home)] == [outside]
+
+    async def bring(address, ticket):
+        async with httpx.AsyncClient(base_url=address, trust_env=False) as phone:
+            answer = await phone.post("/pair/elsewhere", json={"ticket": ticket})
+            return [{"Cookie": f"{n}={v}"} for n, v in answer.cookies.items()]
+
+    async def gets_in(address, headers):
+        async with httpx.AsyncClient(base_url=address, trust_env=False) as phone:
+            answer = await phone.get("/api/sessions/active", headers=headers)
+        return answer.status_code == 200
+
+    def listen(address, headers):
+        url = address.replace("http", "ws") + "/ws/news"
+        return connect(url, additional_headers=headers, origin=address)
+
+    ticket = remote.ticket_for(device["id"], outside)
+    assert not await gets_in(outside, cookie) and not await bring(at_home, ticket)
+    (cookie_outside,) = await bring(outside, ticket)
+    assert not await bring(outside, ticket)
+    assert await gets_in(outside, cookie_outside) and await gets_in(at_home, cookie)
+    assert not await gets_in(at_home, cookie_outside)
+    (device,) = remote.status()["devices"]
+    assert len(device["places"]) == 2
+
+    async with (
+        listen(at_home, cookie) as here,
+        listen(outside, cookie_outside) as there,
+    ):
+        # A second phone waits at the address that stays.
+        remote.new_code()
+        code = remote.desk.code
+        async with httpx.AsyncClient(base_url=at_home, trust_env=False) as other:
+            started = (await other.post("/pair/start", json={"code": code})).json()
+            await remote.close(way_id="away")
+            async with asyncio.timeout(30):
+                await there.wait_closed()
+            assert there.close_code == 4410 and not away.listener.running
+            assert home.listener.running and await gets_in(at_home, cookie)
+            assert remote.desk.answer(remote.status()["request"]["id"], True)
+            answer = await other.post("/pair/wait", json={"ticket": started["ticket"]})
+            assert answer.json() == {"state": "allowed"}
+        # The temporary address is gone, the phone is not.
+        found = {one["id"]: one["places"] for one in remote.status()["devices"]}
+        assert found[device["id"]] == [device["place"]] and len(found) == 2
+        assert await remote.remove_device(device["id"])
+        async with asyncio.timeout(30):
+            await here.wait_closed()
+        assert here.close_code == 4401
+
+
+async def test_who_waits_at_an_address_hears_the_answer_there_only(remote_of):
+    first, second = _Way(), _Way()
+    second.id = "second"
+    remote = remote_of(first, more=[second])
+    for count, way in enumerate(("fake", "second"), 1):
+        await remote.open(way)
+        await _until_open(remote, count)
+    rows = {one["way"]: one["address"] for one in remote.status()["openings"]}
+    async with httpx.AsyncClient(trust_env=False) as phone:
+        body = {"code": remote.desk.code}
+        started = (await phone.post(f"{rows['fake']}/pair/start", json=body)).json()
+        assert remote.desk.answer(remote.status()["request"]["id"], True)
+        ticket = {"ticket": started["ticket"]}
+        answer = await phone.post(f"{rows['second']}/pair/wait", json=ticket)
+        assert (answer.status_code, answer.json()) == (401, {"state": "gone"})
+        # Its address closes: it waits no more, and the next code is good at the other.
+        await remote.close(way_id="fake")
+        assert remote.desk.request is None
+    remote.new_code()
+    assert remote.status()["code"]["link"].startswith(rows["second"])
 
 
 async def test_the_home_network_opens_again_until_somebody_closes_it(
@@ -211,9 +341,11 @@ async def test_the_home_network_opens_again_until_somebody_closes_it(
     await _until(remote, "open")
     address, cookie = await _pair(remote)
     assert await comes_in()
-    # A temporary address in between changes nothing, as long as nobody closes it.
+    # A temporary address beside it changes nothing.
     await remote.open("fake")
-    await _until(remote, "open")
+    await _until_open(remote, 2)
+    await remote.close(way_id="fake")
+    assert await comes_in()
     await remote.shut_down()
 
     remote = server()
@@ -309,6 +441,41 @@ async def test_a_second_server_waits_for_the_address_of_the_first(remote_of):
     await _until(second, "open")
 
 
+async def test_what_is_closed_at_one_server_stays_closed_at_the_one_that_waits(
+    remote_of,
+):
+    """Devices and machines at one address → closed for the devices only → that server
+    ends → the other one opens it for the machines, now and at every start."""
+
+    def sides(remote):
+        return remote.status()["state"], remote.status()["machines"]["state"]
+
+    async def until(remote, *states):
+        async with asyncio.timeout(30):
+            while sides(remote) != states:
+                await asyncio.sleep(0.01)
+
+    first = remote_of(_fixed())
+    second = remote_of(_fixed(), timing=dataclasses.replace(QUICK, again=0.2))
+    await first.open("fake")
+    await first.open("fake", first.machines)
+    await until(first, "open", "open")
+    await second.reopen()
+    await until(second, "waiting", "waiting")
+    await first.close()
+    await until(second, "closed", "waiting")
+    await first.shut_down()
+    await until(second, "closed", "open")
+    async with httpx.AsyncClient(trust_env=False) as phone:
+        address = second.status()["machines"]["address"]
+        started = await phone.post(f"{address}/pair/start", json={"code": "x"})
+        assert started.json()["detail"]["error"] == "pairing_required"
+    await second.shut_down()
+    third = remote_of(_fixed())
+    await third.reopen()
+    await until(third, "closed", "open")
+
+
 async def test_who_saw_the_other_program_hears_of_its_end(remote_of, monkeypatch):
     """It starts, is shown and ends, all between two looks of the switch."""
     runs, looked = [], asyncio.Event()
@@ -399,26 +566,26 @@ async def test_opening_again_closes_the_first(remote_of):
     assert way.listener is not first
 
 
-async def test_a_device_can_switch_the_way_it_came_in_through(app, remote_of):
-    """The switch cuts off the very request that asked for it, and still finishes."""
+async def test_a_device_can_close_the_way_it_came_in_through(app, remote_of):
+    """That cuts off the very request that asked for it, and still finishes."""
     first, second = _Way(temporary=False), _Way(temporary=False)
     second.id = "second"
     remote = remote_of(first, more=[second])
 
-    @app.post("/switch")
-    async def switch():
-        await remote.open("second")
+    @app.post("/close")
+    async def close():
+        await remote.close(way_id="fake")
 
-    await remote.open("fake")
-    await _until(remote, "open")
+    for count, way in enumerate(("second", "fake"), 1):
+        await remote.open(way)
+        await _until_open(remote, count)
     address, cookie = await _pair(remote)
     async with httpx.AsyncClient(base_url=address, trust_env=False) as phone:
         with pytest.raises(httpx.HTTPError):
-            (await phone.post("/switch", headers=cookie)).raise_for_status()
+            (await phone.post("/close", headers=cookie)).raise_for_status()
     async with asyncio.timeout(30):
         while remote.status()["way"] != "second":
             await asyncio.sleep(0.01)
-    await _until(remote, "open")
     assert second.listener.running and not first.listener.running
 
 
@@ -427,7 +594,7 @@ async def test_a_device_can_switch_the_way_it_came_in_through(app, remote_of):
     [
         (False, "close", 4410),
         (True, "close", 4410),
-        (True, "switch", 4410),
+        (True, "one of two", 4410),
         # A fixed address comes back: with the server, or with the lost connection.
         (False, "shut_down", 4410),
         (True, "shut_down", 1001),
@@ -451,8 +618,10 @@ async def test_an_open_page_hears_whether_the_address_comes_back(
     url = address.replace("http", "ws") + "/ws/news"
     async with connect(url, additional_headers=cookie, origin=address) as page:
         match end:
-            case "switch":
+            case "one of two":
                 await remote.open("other")
+                await _until_open(remote, 2)
+                await remote.close(way_id="fake")
             case "lost":
                 way.line.end("tunnel_ended")
             case _:

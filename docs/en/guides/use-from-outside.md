@@ -30,7 +30,7 @@ opens again by itself after every restart of KT, until you close it. To let crea
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Open or close it | Settings → **Phone and remote** | | `kt serve tunnel`, `kt serve tunnel close` |
-| Choose another way in | Settings → **Phone and remote** | | `kt serve tunnel --way <way>` |
+| Open one more address beside it, or close one of them | Settings → **Phone and remote** | | `kt serve tunnel --way <way>`, `kt serve tunnel close --way <way>` |
 | Allow a new device | The question on the computer or on a paired device | | The question of `kt serve tunnel` |
 | See and remove devices | Settings → **Phone and remote** → **Paired devices** | | `kt serve tunnel status`, `kt serve tunnel remove <id>` |
 | Let an agent such as ChatGPT in, see what it did, remove it | Settings → **Phone and remote** → **Agents** | | [`kt mcp-serve`](mcp-server.md) |
@@ -54,8 +54,8 @@ In a terminal, for example over SSH:
 kt serve tunnel                  # open, print the QR code, ask about the phone
 kt serve tunnel status           # address and paired devices
 kt serve tunnel remove <id>      # remove a device
-kt serve tunnel close            # close it
-kt serve tunnel --way ngrok      # open another way than the home network
+kt serve tunnel close            # close every address; --way ngrok: only that one
+kt serve tunnel --way ngrok      # open ngrok, beside what is open already
 kt serve tunnel allow-public     # let your own tunnel in without a login of KT
 kt serve tunnel refuse-public    # undo that
 kt serve tunnel page             # let the page of another KT use this one
@@ -94,7 +94,9 @@ Downloads the copy is a folder like any other. **Uninstalling KohakuTerrarium de
 sessions and settings; an update keeps them.
 
 When the computer does not answer, the app says so and offers the phone meanwhile; it goes back by itself once the
-computer answers again. A code scanned with the camera app of the phone opens in the browser, not in the app: the pairing
+computer answers again. When [several addresses](#the-ways-in) are open, the app learns each of them by itself while it is
+connected, and takes the one that answers, the home network first. If the connection is lost while you write, a button changes
+over, so that your text stays. A code scanned with the camera app of the phone opens in the browser, not in the app: the pairing
 of each is its own.
 
 What the app adds to the phone, for the KT it shows, on a computer or on the phone:
@@ -194,6 +196,16 @@ of devices in the folder `push` of the [config folder](settings.md).
 | Your own domain at Cloudflare | `https://<name you choose>` | Yes, up to Cloudflare |
 | ngrok | the fixed address of your ngrok account | Yes, up to ngrok |
 
+Several can be open side by side, each with its own **Open** and **Close**: the home network at
+home and an address on the internet for the way, for example. **Close** ends only that address,
+and what came in through it. One pairing code is good at every open address; with two or more
+open, the card lets you choose where its QR code leads.
+
+A phone is paired once and stands in the list once. In its browser, **Settings → Phone and
+remote** shows the other open addresses; **Open** beside one leads there without pairing again. KT on the home
+screen of an iPhone keeps to the address it was added from; add it once more from the other one
+and type its code. With [user accounts](authentication.md) you log in once at each address.
+
 **Home network** is for devices on the same Wi-Fi or cable network. The connection is not
 encrypted: somebody else on that network could read along and copy the pairing. Use it only
 on a network you trust. If the phone does not reach the computer, check that the firewall of
@@ -201,8 +213,7 @@ the computer lets Python accept connections on private networks.
 
 Once opened, it opens again by itself whenever KT starts, until you press **Close**, and paired devices
 stay paired. Without a network it waits for one, and it opens in whichever network the computer is in
-then: close it before you take a laptop to one you do not trust. Opening a temporary address in between
-does not end that. **Close** does, whichever address is open.
+then: close it before you take a laptop to one you do not trust.
 
 **Temporary Cloudflare address** works from anywhere and needs no account. In a terminal:
 `kt serve tunnel --way cloudflare-quick`.
@@ -258,8 +269,8 @@ For both fixed addresses:
 Everything you do at the computer: the terminal, API keys, accounts, MCP servers, updates, and
 this switch itself, allowing a new device included. So allow only devices you would hand your keyboard to.
 
-A device that closes the address it uses, or opens another way, cuts itself off until somebody
-opens it again. A page that is still open says so when its address was closed; after a lost
+A device that closes the address it uses cuts itself off there until somebody opens it again;
+at the other addresses it goes on. A page that is still open says so when its address was closed; after a lost
 connection it comes back by itself.
 
 If KT has [user accounts](authentication.md), pairing comes first and the login after it.
@@ -272,7 +283,7 @@ the page shows its own one, which works in the same network.
 
 ## Paired devices
 
-The list shows each device and when it was here last. **Remove** disconnects it at once. A
+The list shows each device and when it was here last. **Remove** disconnects it at once, at every address. A
 device stays paired until you remove it; one that was not used for 90 days is marked. On the device itself,
 **Settings → Phone and remote → Unpair** does the same.
 
@@ -286,7 +297,8 @@ computer: read and change files, and run commands. Everything is under
    a folder is where it works, not a wall around it.
 2. Choose how agents reach the computer: one of [the ways in](#the-ways-in) that lead to the
    internet. The home network is not offered, because a sign-in needs an encrypted address.
-3. Press **Open**. The address appears, with the steps for ChatGPT, Claude and others.
+3. Press **Open**. The address appears, with the steps for ChatGPT, Claude and others. More of
+   them can be open side by side; an agent stays with the address it was added with.
 4. The agent opens a page with a number. The computer shows the same number and asks; press
    **Same number, allow**. This happens once per agent.
 

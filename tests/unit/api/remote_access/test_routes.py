@@ -138,12 +138,18 @@ def test_a_device_learns_who_it_is_and_can_leave(app, tmp_path):
             "at_computer": False,
             "device": {"id": device.id, "name": "iPad, Safari"},
             "page": None,
+            "elsewhere": [],
         }
+        closed = {"address": "https://gone.example"}
+        there = client.post(f"{BASE}/self/elsewhere", headers=paired, json=closed)
+        assert there.json()["detail"]["error"] == "not_open"
         left = client.post(f"{BASE}/self/leave", headers=paired)
         assert left.json() == {"left": True}
         assert client.get(f"{BASE}/self", headers=paired).status_code == 401
     assert remote.devices.all() == []
     assert _client(app).post(f"{BASE}/self/leave").status_code == 409
+    at_the_computer = _client(app).post(f"{BASE}/self/elsewhere", json=closed)
+    assert at_the_computer.status_code == 409
 
 
 def test_a_paired_device_passes_the_desktop_and_host_token_gates(tmp_path, monkeypatch):

@@ -75,9 +75,16 @@ def test_an_open_address_counts_only_the_devices_that_get_in_there(
         ids = [f["id"] for f in client.get("/api/audit").json()["findings"]]
         assert finding not in ids
         opening = SimpleNamespace(
-            way=SimpleNamespace(id=way), state="open", origin=address, audiences=[]
+            way=SimpleNamespace(id=way),
+            state="open",
+            origin=address,
+            reason=None,
+            detail="",
+            is_open=True,
+            is_running=False,
+            audiences=[],
         )
-        remote._phones.use(opening)
+        remote._phones.enter(opening)
         for name, place in [("iPhone", "https://a.example"), ("iPad", "home")]:
             remote.devices.add(name, place)
         remote.devices.add("old phone", "https://gone.example")

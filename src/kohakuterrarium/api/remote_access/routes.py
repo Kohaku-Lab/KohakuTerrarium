@@ -28,6 +28,7 @@ from kohakuterrarium.api.remote_access.agents.routes import router as agents_rou
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.own_phones import router as own_phones_router
 from kohakuterrarium.api.remote_access.rules import (
+    CloseRequest,
     answers,
     may_answer,
     no_longer_waits,
@@ -70,6 +71,12 @@ class PageCodeRequest(BaseModel):
 
     page: str = Field(default="", max_length=300)
     here: str = Field(default="", max_length=300)
+
+
+class ElsewhereRequest(BaseModel):
+    """The other open address the asking device goes to."""
+
+    address: str = Field(max_length=300)
 
 
 class PublicRequest(BaseModel):
@@ -146,9 +153,11 @@ async def forget_setup(
 
 
 @router.post("/close", dependencies=_MANAGE)
-async def close_way(remote: RemoteAccess = Depends(remote_access)) -> dict[str, Any]:
-    """Close the tunnel and the entrance; every device is cut off."""
-    await remote.close()
+async def close_way(
+    body: CloseRequest | None = None, remote: RemoteAccess = Depends(remote_access)
+) -> dict[str, Any]:
+    """Close a way, or every one without a way; the devices that use it are cut off."""
+    await remote.close(way_id=body and body.way)
     return remote.status()
 
 
@@ -232,8 +241,12 @@ async def get_self(
     request: Request,
     can_manage: bool = Depends(_may_manage),
     known: bool = Depends(may_answer),
+    remote: RemoteAccess = Depends(remote_access),
 ) -> dict[str, Any]:
-    """How the asking page reaches this server: at the computer, paired, or neither."""
+    """How the asking page reaches this server: at the computer, paired, or neither.
+
+    A paired device also hears which other addresses are open.
+    """
     device, page = device_of(request.scope), page_of(request.scope)
     paired = device or page
     return {
@@ -242,7 +255,34 @@ async def get_self(
         "at_computer": is_at_the_computer(request),
         "device": {"id": paired.id, "name": paired.name} if paired else None,
         "page": page.origin if page else None,
+        **({"elsewhere": remote.elsewhere(device.address)} if device else {}),
     }
+
+
+@router.post("/self/elsewhere")
+async def go_elsewhere(
+    body: ElsewhereRequest,
+    request: Request,
+    remote: RemoteAccess = Depends(remote_access),
+) -> dict[str, str]:
+    """Let the paired device that asks use another open address too.
+
+    ``link`` opens it there; ``ticket`` is what the link carries. Both are good once and
+    for five minutes, at that address only.
+    """
+    device = device_of(request.scope)
+    if device is None:
+        raise _not_paired()
+    try:
+        ticket = remote.ticket_for(device.id, body.address)
+    except WayError as exc:
+        raise refused(exc) from exc
+    return {"ticket": ticket, "link": f"{body.address}/#elsewhere={ticket}"}
+
+
+def _not_paired() -> HTTPException:
+    message = "this page does not come from a paired device"
+    return HTTPException(409, {"error": "not_paired", "message": message})
 
 
 @router.post("/self/leave")
@@ -254,8 +294,7 @@ async def leave(
     """Forget the paired device or page that asks."""
     device = device_of(request.scope) or page_of(request.scope)
     if device is None:
-        message = "this page does not come from a paired device"
-        raise HTTPException(409, {"error": "not_paired", "message": message})
+        raise _not_paired()
     # Its connections end after this answer, which is one of them.
     after.add_task(remote.remove_device, device.id)
     return {"left": True}
@@ -278,10 +317,11 @@ async def open_for_machines(
 
 @router.post("/machines/close", dependencies=_MANAGE)
 async def close_for_machines(
-    remote: RemoteAccess = Depends(remote_access),
+    body: CloseRequest | None = None, remote: RemoteAccess = Depends(remote_access)
 ) -> dict[str, Any]:
-    """Close it; the machines are away until it opens again, and stay paired."""
-    await remote.close(remote.machines)
+    """Close one way, or every one without a way; the machines that came by it are away
+    until it opens again, and stay paired."""
+    await remote.close(remote.machines, body and body.way)
     return remote.status()
 
 

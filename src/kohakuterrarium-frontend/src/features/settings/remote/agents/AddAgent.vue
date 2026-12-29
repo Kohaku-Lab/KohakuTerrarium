@@ -4,6 +4,10 @@
       <KButton size="sm" :disabled="remote.busy" data-control="agents.add" data-action="add-agent" @click="begin">{{ t("remote.agents.add.do") }}</KButton>
     </SettingsRow>
     <div v-else class="px-4 py-3 flex flex-col gap-3">
+      <template v-if="open.length > 1">
+        <AddressChoice v-model="way" :ways="open.map((one) => one.way)" />
+        <CommandLine :command="at.address" data-chosen-address />
+      </template>
       <div v-if="!isTunnel" class="flex self-start rounded-lg bg-warm-200/60 dark:bg-warm-800/70 p-0.5" role="tablist">
         <button v-for="one in CLIENTS" :key="one" type="button" role="tab" :aria-selected="client === one" class="h-7 px-3 rounded-md border-none cursor-pointer kt-text-caption" :class="client === one ? 'bg-white dark:bg-warm-950 text-warm-800 dark:text-warm-100 shadow-sm' : 'bg-transparent text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :data-client="one" @click="client = one">{{ one === "other" ? t("remote.agents.client.other") : NAMES[one] }}</button>
       </div>
@@ -11,7 +15,7 @@
         <p class="kt-text-body text-warm-700 dark:text-warm-200">{{ t("remote.agents.other.signs") }}</p>
         <div class="flex flex-col gap-1">
           <p class="kt-text-caption text-warm-500">Claude Code</p>
-          <CommandLine :command="`claude mcp add --transport http kt ${agents.address}`" />
+          <CommandLine :command="`claude mcp add --transport http kt ${at.address}`" />
         </div>
         <div class="flex flex-col gap-2 pt-1">
           <p class="kt-text-body text-warm-700 dark:text-warm-200">{{ t("remote.agents.other.key") }}</p>
@@ -46,7 +50,9 @@ import { computed, ref, watch } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
 import CommandLine from "@/features/accounts/hosts/fields/CommandLine.vue"
+import AddressChoice from "@/features/settings/remote/AddressChoice.vue"
 import { remoteAgentsAPI } from "@/state/remote/api"
+import { openNow } from "@/state/remote/openings"
 import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
 import { useSecondsLeft } from "@/features/settings/remote/useSecondsLeft"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
@@ -65,7 +71,11 @@ const remote = useRemoteAccessStore()
 
 const agents = computed(() => remote.status.agents)
 const client = ref("chatgpt")
-const isTunnel = computed(() => agents.value.way === "openai")
+/** The addresses an agent can be given, and the one the steps are for. */
+const open = computed(() => openNow(agents.value))
+const way = ref("")
+const at = computed(() => open.value.find((one) => one.way === way.value) || open.value[0] || agents.value)
+const isTunnel = computed(() => at.value.way === "openai")
 const shown = computed(() => (isTunnel.value ? "openai" : client.value))
 const adding = ref(!agents.value.agents.length || agents.value.seconds_expected > 0)
 const name = ref("")
@@ -91,7 +101,7 @@ function begin() {
 async function make() {
   making.value = true
   try {
-    made.value = (await remoteAgentsAPI.addKey(name.value.trim())).address
+    made.value = (await remoteAgentsAPI.addKey(name.value.trim(), at.value.way)).address
     name.value = ""
   } catch (err) {
     remote.error = apiErrorDetail(err)
@@ -100,6 +110,9 @@ async function make() {
   }
   remote.refresh()
 }
+
+// The address with the key is of the way that was chosen then.
+watch(way, () => (made.value = ""))
 
 // One that signed in is what the steps were for.
 watch(

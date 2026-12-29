@@ -48,6 +48,33 @@ def test_a_device_is_known_by_its_secret_at_its_own_address(store, tmp_path):
         assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 
+def test_a_device_has_a_secret_of_its_own_for_every_address(store, tmp_path):
+    quick, own = "https://calm-owl.example", "https://kt.example"
+    device, cookie = store.add("iPhone, Safari", quick)
+    at_own, at_home = (store.take_along(device.id, p) for p in (own, "home"))
+    assert store.take_along("unknown", own) is None
+    for good, place in ((cookie, quick), (at_own, own), (at_home, "home")):
+        for other in (quick, own, "home"):
+            assert (store.find(good, other) is not None) == (other == place)
+    # A KT that knows one address of a device reads the same file.
+    path = tmp_path / "remote" / "devices.json"
+    (row,) = json.loads(path.read_text(encoding="utf-8"))["devices"]
+    known = {"id", "name", "place", "secret_hash", "added_at", "used_at"}
+    assert set(row) == known and row["place"] == quick
+
+    store.remove_place(quick)
+    beside = DeviceStore(path)
+    (left,) = beside.all()
+    assert (left.id, left.places) == (device.id, [own, "home"])
+    assert beside.find(cookie, quick) is None and beside.find(at_own, own)
+    # A new ticket for the same address takes the place of the secret of before.
+    again = store.take_along(device.id, own)
+    assert store.find(again, own) and store.find(at_own, own) is None
+    for place in (own, "home"):
+        store.remove_place(place)
+    assert store.all() == []
+
+
 def test_two_servers_of_one_folder_share_the_list(store, tmp_path, clock):
     beside = DeviceStore(tmp_path / "remote" / "devices.json", clock)
     assert beside.all() == []

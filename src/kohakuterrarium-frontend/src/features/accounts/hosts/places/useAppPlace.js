@@ -1,6 +1,6 @@
 /** Keeps the app of a phone and this page agreed about the computers the user has. */
 
-import { ref, watch } from "vue"
+import { ref, shallowRef, watch } from "vue"
 
 import {
   appPlace,
@@ -15,6 +15,9 @@ import { useHostsStore } from "@/platform/hosts/hosts"
 
 /** The computer this phone wanted to show and could not, as `{ url, name }`; null for none. */
 export const lostComputer = ref(null)
+
+/** Leads on at another address of the computer, which answers while this one does not; null for none. */
+export const goOver = shallowRef(null)
 
 const CHOSEN = "kt.place.phone"
 
@@ -58,6 +61,8 @@ function keepComputer() {
 export function useAppPlace() {
   if (!inPhoneApp()) return
   if (onThisPhone()) return keepComputer()
+  // Loaded while the computer answers: it is needed when that is over.
+  void import("@/features/accounts/hosts/places/otherAddress").then((it) => it.useOtherAddress())
   const auth = useAuthStore()
   watch(() => auth.hostName, tellComputerName, { immediate: true })
 }

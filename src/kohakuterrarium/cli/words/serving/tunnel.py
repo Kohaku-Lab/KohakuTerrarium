@@ -227,6 +227,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "닫았습니다. 이제 다른 기기에서 이 컴퓨터의 KT에 연결할 수 없습니다.",
         "Geschlossen. Kein anderes Gerät erreicht jetzt das KT dieses Computers.",
     ),
+    "Closed. Still open: {addresses}": (
+        "已關閉。還開著的：{addresses}",
+        "已关闭。还开着的：{addresses}",
+        "閉じました。まだ開いているもの: {addresses}",
+        "닫았습니다. 아직 열려 있는 주소: {addresses}",
+        "Geschlossen. Noch offen: {addresses}",
+    ),
     "Forgotten here. The address stays in your account there.": (
         "這裡已經忘記它。位址仍留在你那邊的帳號裡。",
         "这里已经忘记它。地址仍留在你那边的账号里。",

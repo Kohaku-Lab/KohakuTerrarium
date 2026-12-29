@@ -26,6 +26,22 @@ window.KohakuBridge = {
   forgetComputer: (url) => window.tellJava("forget", url),
 }
 """
+# An app that keeps several addresses of a computer.
+HANDS = """
+const known = %s
+window.KohakuBridge.hand = (what, json) => {
+  const given = JSON.parse(json || "{}")
+  if (what === "can") return JSON.stringify({ addresses: true })
+  if (what === "openNow")
+    return JSON.stringify({ missing: given.open.filter((one) => !known.includes(one)) })
+  if (["enter", "reach"].includes(what)) window.tellJava(what, json)
+  return "{}"
+}
+"""
+FIELD = ".kt-chat-composer textarea:visible"
+REACHED = """(address) => window.dispatchEvent(new CustomEvent("kt-hand", {
+  detail: { what: "reached", detail: { address } },
+}))"""
 
 
 class App:
@@ -34,6 +50,8 @@ class App:
     def __init__(self, browser, phone: str) -> None:
         self.browser, self.phone = browser, phone
         self.computer = self.name = ""
+        # The addresses it can come in by; None for an app that keeps only one.
+        self.known: list[str] | None = None
         self.told: list[tuple[str, str]] = []
         self.kept, self.page = None, None
 
@@ -52,6 +70,8 @@ class App:
         context.expose_function("tellJava", lambda *said: self.told.append(said))
         place = {"phone": self.phone, "computer": self.computer, "name": self.name}
         context.add_init_script(JAVA % json.dumps({**place, "lost": lost}))
+        if self.known is not None:
+            context.add_init_script(HANDS % json.dumps(self.known))
         self.page = context.new_page()
         self.page.set_default_timeout(SHOWN)
         # No event of Playwright tells of an address the browser cannot open.
@@ -217,3 +237,78 @@ def test_the_app_leads_to_the_computer_and_back(tmp_path, browser):
             cleared.close()
         app.page.context.close()
         monitor.close()
+
+
+def test_the_app_goes_on_at_another_address_of_the_computer(tmp_path, browser):
+    """Paired once at home, the app gets to know the address for outside. Each time the
+    address on its page closes, it goes on with the same conversation at the other one, and
+    waits with that for the user while there is text in a field."""
+    creature = tmp_path / "probe"
+    creature.mkdir()
+    (creature / "config.yaml").write_text("name: probe\nsystem_prompt: hi\n")
+    desk = Kt(tmp_path / "desk", [{"response": "Hello."}])
+    desk.command = "tests.helpers.network.kt.home_network"
+    ways = ("cloudflare_quick", "home")
+    with desk.serve() as there:
+
+        def addresses() -> dict[str, str]:
+            rows = there.get(OUTSIDE)["openings"]
+            return {
+                one["way"]: one["address"] for one in rows if one["state"] == "open"
+            }
+
+        def opened(way: str) -> str:
+            there.post(f"{OUTSIDE}/open", {"way": way})
+            return wait_until_sync(lambda: addresses().get(way), what=way, timeout=60)
+
+        there.post("/api/setup/approvals", {"choice": "free"})
+        made = there.post(
+            "/api/sessions/active/creature",
+            {"config_path": str(creature), "pwd": str(tmp_path), "name": "Tea"},
+        )
+        talk = f"/?open=session/{made['session_id']}"
+        outside, home = (opened(way) for way in ways)
+        app = App(browser, "http://127.0.0.1:9")
+        app.computer, app.known = home, [home]
+        app.show(there.get(OUTSIDE)["code"]["link"])
+        request = wait_until_sync(
+            lambda: there.get(OUTSIDE)["request"], what="the phone", timeout=30
+        )
+        there.post(f"{OUTSIDE}/requests/{request['id']}", {"allow": True})
+        app.part("place-line").wait_for()
+
+        # The app hears of the other address and brings the ticket there, as Java does.
+        entry = json.loads(app.heard("enter"))
+        assert (entry["address"], entry["stays"]) == (outside, False)
+        ticket = {"ticket": entry["ticket"]}
+        door = f"{outside}/pair/elsewhere"
+        assert app.page.context.request.post(door, data=ticket).ok
+        app.known.append(outside)
+        app.show(home + talk)
+        app.page.locator(FIELD).wait_for()
+
+        # Away from home: it goes over by itself, and nobody is asked again.
+        there.post(f"{OUTSIDE}/close", {"way": "home"})
+        assert json.loads(app.heard("reach")) == {"but": home}
+        app.page.evaluate(REACHED, outside)
+        where, wanted = app.goes()
+        assert (where, wanted) == ("over", {"address": outside, "path": talk})
+        app.show(outside + talk)
+        app.page.locator(FIELD).wait_for()
+        assert len(there.get(OUTSIDE)["devices"]) == 1
+
+        # What stands in a field is not left behind without a word.
+        home = opened("home")
+        app.page.locator(FIELD).fill("Not sent yet")
+        there.post(f"{OUTSIDE}/close", {"way": "cloudflare_quick"})
+        app.part("address-closed").wait_for()
+        app.heard("reach")
+        app.page.evaluate(REACHED, home)
+        app.part("other-address").wait_for()
+        assert not [said for said in app.told if said[0] == "open"]
+        app.part("other-address").tap()
+        where, wanted = app.goes()
+        assert (where, wanted) == ("over", {"address": home, "path": talk})
+        app.show(home + talk)
+        app.page.locator(FIELD).wait_for()
+        app.page.context.close()

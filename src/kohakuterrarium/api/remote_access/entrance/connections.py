@@ -25,7 +25,9 @@ LOOK_SECONDS = 3.0
 class _Connection:
     """One request or socket, which can be ended from outside of its handler."""
 
-    def __init__(self, scope: Scope, receive: Receive, send: Send) -> None:
+    def __init__(self, scope: Scope, receive: Receive, send: Send, at: str) -> None:
+        # The address it came in by.
+        self.at = at
         self._kind = scope["type"]
         self._receive = receive
         self._send = send
@@ -108,10 +110,16 @@ class Connections:
         return {device for device, count in self._sockets.items() if count > 0}
 
     async def run(
-        self, device_id: str, app: ASGIApp, scope: Scope, receive: Receive, send: Send
+        self,
+        device_id: str,
+        app: ASGIApp,
+        scope: Scope,
+        receive: Receive,
+        send: Send,
+        at: str = "",
     ) -> None:
-        """Hand one request or socket of a device to ``app``."""
-        connection = _Connection(scope, receive, send)
+        """Hand one request or socket of a device, come in by ``at``, to ``app``."""
+        connection = _Connection(scope, receive, send, at)
         self._open.setdefault(device_id, set()).add(connection)
         if self._looking is None and self._allowed is not None:
             self._looking = asyncio.create_task(self._end_removed())
@@ -153,9 +161,11 @@ class Connections:
         found = list(self._open.get(device_id, ()))
         await asyncio.gather(*(one.end(DEVICE_REMOVED) for one in found))
 
-    async def end_all(self, code: int = ENTRANCE_CLOSED) -> bool:
-        """End everything that is open: the entrance closes. False when nothing was."""
-        found = [one for device in self._open.values() for one in device]
+    async def end_all(self, code: int, at: str | None) -> bool:
+        """End everything that came in by the address ``at``, which closes. False when
+        nothing did."""
+        every = [one for device in self._open.values() for one in device]
+        found = [one for one in every if one.at == at]
         await asyncio.gather(*(one.end(code) for one in found))
         return bool(found)
 

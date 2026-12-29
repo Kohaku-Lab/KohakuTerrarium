@@ -40,6 +40,7 @@ export default {
       "Is the computer on, is KT open there, and is this phone in its network? This page tries again by itself.",
     "appPlace.stay": "Use this phone for now",
     "appPlace.go": "Open {name}",
+    "appPlace.over": "Go on at another address",
     "appPlace.setting.hint":
       "The app shows one KT at a time: the one on this phone, or that of a computer.",
   },
@@ -81,6 +82,7 @@ export default {
     "appPlace.lost": "電腦開著嗎？上面的 KT 開著嗎？手機連得到它的網路嗎？這一頁會自己再試。",
     "appPlace.stay": "先用這支手機",
     "appPlace.go": "打開 {name}",
+    "appPlace.over": "改用另一個網址",
     "appPlace.setting.hint": "這個 App 一次顯示一個 KT：這支手機上的，或某台電腦上的。",
   },
   "zh-CN": {
@@ -121,6 +123,7 @@ export default {
     "appPlace.lost": "电脑开着吗？上面的 KT 开着吗？手机连得到它的网络吗？这一页会自己再试。",
     "appPlace.stay": "先用这部手机",
     "appPlace.go": "打开 {name}",
+    "appPlace.over": "改用另一个网址",
     "appPlace.setting.hint": "应用一次只显示一个 KT：这部手机上的，或某台电脑上的。",
   },
   ja: {
@@ -164,6 +167,7 @@ export default {
       "コンピューターの電源と、そこの KT は入っていますか。スマホはそのネットワークにありますか。このページは自動でもう一度試します。",
     "appPlace.stay": "今はこのスマホを使う",
     "appPlace.go": "{name} を開く",
+    "appPlace.over": "別のアドレスで続ける",
     "appPlace.setting.hint":
       "このアプリが表示する KT は一度に 1 つ、このスマホのものか、コンピューターのものです。",
   },
@@ -207,6 +211,7 @@ export default {
       "컴퓨터가 켜져 있고 KT가 열려 있나요? 휴대폰이 그 네트워크에 있나요? 이 페이지가 스스로 다시 시도합니다.",
     "appPlace.stay": "지금은 이 휴대폰 사용",
     "appPlace.go": "{name} 열기",
+    "appPlace.over": "다른 주소로 계속하기",
     "appPlace.setting.hint":
       "이 앱은 한 번에 하나의 KT를 보여 줍니다. 이 휴대폰의 것이거나 컴퓨터의 것입니다.",
   },
@@ -250,6 +255,7 @@ export default {
       "Ist der Computer an, ist KT dort offen, und ist das Handy in seinem Netz? Diese Seite versucht es von selbst weiter.",
     "appPlace.stay": "Vorerst dieses Handy nutzen",
     "appPlace.go": "{name} öffnen",
+    "appPlace.over": "Über eine andere Adresse weiter",
     "appPlace.setting.hint":
       "Die App zeigt immer ein KT: das auf diesem Handy oder das eines Computers.",
   },

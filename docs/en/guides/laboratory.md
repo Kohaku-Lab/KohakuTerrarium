@@ -112,7 +112,8 @@ You pair it as you pair a phone: a code that works once, a number to compare, on
 
 1. Settings → **Machines** → **From another network** → **Open** beside a way. They are
    [those for a phone](use-from-outside.md#the-ways-in), with the same setup: the temporary Cloudflare address
-   (experimental), your own domain at Cloudflare, or ngrok.
+   (experimental), your own domain at Cloudflare, or ngrok. Several can be open side by side, each with its own
+   **Close**; a computer stays with the address it joined at.
 2. **Add a computer** shows a command with an address and a code. The code works for 5 minutes and for one
    computer.
 

@@ -23,6 +23,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
 import { useLayer } from "@/design/dom/useLayer"
 import { HINT, LINK, PRIMARY, SECONDARY } from "@/features/accounts/hosts/fields/styles"
+import { answersSomewhere } from "@/features/accounts/hosts/places/otherAddress"
 import { lostComputer, stayOnPhone } from "@/features/accounts/hosts/places/useAppPlace"
 import { openComputer } from "@/platform/device/phoneApp"
 import { shownAddress } from "@/platform/hosts/address"
@@ -41,7 +42,8 @@ const openList = () => window.dispatchEvent(new Event("kt-open-host-picker"))
 let timer = 0
 let here = true
 async function look() {
-  const back = !document.hidden && (await whatAnswers(lostComputer.value.url)) === "kt"
+  const { url } = lostComputer.value
+  const back = !document.hidden && ((await whatAnswers(url)) === "kt" || (await answersSomewhere(url)))
   if (!here) return
   if (back) openComputer(lostComputer.value)
   else timer = setTimeout(look, RETRY_MS)

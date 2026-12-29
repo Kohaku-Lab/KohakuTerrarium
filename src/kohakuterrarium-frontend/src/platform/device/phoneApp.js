@@ -45,6 +45,9 @@ const toQuery = (values) =>
 /** Show the page of the computer at `url`, which may carry a pairing code. */
 export const openComputer = ({ url, name = "" }) => ask("computer", { url, name })
 
+/** Go on with the computer on the page at another of its addresses, where `path` is shown. */
+export const changeOver = ({ address, path = "" }) => ask("over", { address, path })
+
 /** Show the KT of this phone; `show` is a page about places it begins with: `list`, `add`. */
 export const openThisPhone = (show = "chosen") => ask("phone", { show })
 

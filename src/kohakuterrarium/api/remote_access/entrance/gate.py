@@ -103,9 +103,8 @@ class EntranceGate:
         if self._devices.needs_touch(device):
             note_use(self._devices, device)
             send = self._with_new_cookie(send, device, headers)
-        await self._connections.run(
-            device.id, self._app, self._scope_for_app(scope, device), receive, send
-        )
+        inner, at = self._scope_for_app(scope, device), self.address.origin
+        await self._connections.run(device.id, self._app, inner, receive, send, at)
 
     def is_for_here(self, headers: Headers) -> bool:
         """Whether the request names this entrance's own address."""
@@ -142,6 +141,7 @@ class EntranceGate:
         steps: dict[str, Callable[[dict, Headers], Awaitable[Response]]] = {
             "/pair/start": self._start_pairing,
             "/pair/wait": self._wait_for_answer,
+            "/pair/elsewhere": self._bring_ticket,
         }
         step = steps.get(scope["path"])
         if (
@@ -182,7 +182,9 @@ class EntranceGate:
 
     async def _start_pairing(self, body: dict[str, Any], headers: Headers) -> Response:
         agent = device_name(headers.get("user-agent", ""))
-        request = self._desks.claim(str(body.get("code", "")), agent)
+        request = self._desks.claim(
+            str(body.get("code", "")), agent, self.address.origin
+        )
         if request is None:
             logger.warning("A device tried a pairing code that is not valid")
             return JSONResponse({"error": "code_not_valid"}, 401)
@@ -191,7 +193,9 @@ class EntranceGate:
     async def _wait_for_answer(
         self, body: dict[str, Any], headers: Headers
     ) -> Response:
-        request, owner = self._desks.look(str(body.get("ticket", "")))
+        request, owner = self._desks.look(
+            str(body.get("ticket", "")), self.address.origin
+        )
         if request is None:
             return JSONResponse({"state": "gone"}, 401)
         answer = JSONResponse({"state": request.answer})
@@ -202,6 +206,19 @@ class EntranceGate:
             )
             logger.info("Device paired", device_name=device.name)
             self._set_cookie(answer, cookie)
+        return answer
+
+    async def _bring_ticket(self, body: dict[str, Any], headers: Headers) -> Response:
+        """Let a device in here that is paired at another address of this KT."""
+        address = self.address
+        device_id = self._desks.tickets.use(str(body.get("ticket", "")), address.origin)
+        cookie = device_id and await run_in_io_executor(
+            self._devices.take_along, device_id, address.place
+        )
+        if not cookie:
+            return JSONResponse({"state": "gone"}, 401)
+        answer = JSONResponse({"state": "allowed"})
+        self._set_cookie(answer, cookie)
         return answer
 
     def _set_cookie(self, answer: Response, cookie: str) -> None:
@@ -255,7 +272,9 @@ class EntranceGate:
             "headers": kept,
             "client": ("paired-device", 0),
             "scheme": kinds[scope["type"]][self.address.secure],
-            ENTRANCE_SCOPE_KEY: PairedDevice(device.id, device.name),
+            ENTRANCE_SCOPE_KEY: PairedDevice(
+                device.id, device.name, self.address.origin
+            ),
         }
 
 

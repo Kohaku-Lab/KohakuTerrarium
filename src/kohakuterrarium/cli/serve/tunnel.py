@@ -9,6 +9,7 @@ from typing import Any
 
 import httpx
 
+from kohakuterrarium.cli.parser.server import DEFAULT_WAY
 from kohakuterrarium.cli.program_download import (
     show_progress,
     tell_download,
@@ -147,7 +148,13 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
             case "status":
                 _print_status(status)
             case "close":
-                server.ask("POST", f"{server.side}/close")
+                way = args.closed_way or args.way
+                body = {"way": _way_id(way)} if way else None
+                now = server.ask("POST", f"{server.side}/close", body)
+                if still := [o["address"] for o in now["openings"] if o["address"]]:
+                    left = "Closed. Still open: {addresses}"
+                    print(say(left, addresses=", ".join(still)))
+                    return 0
                 devices = "Closed. No other device can reach this computer's KT now."
                 afar = "Closed. Computers in other networks are away until it opens."
                 print(say(afar if server.machines else devices))
@@ -179,7 +186,7 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
                 if now.get("knows_code"):
                     _print_wrapped(KNOWS_CODE)
             case _:
-                way = _way_id(args.way)
+                way = _way_id(args.way or DEFAULT_WAY)
                 if server.machines and way == "home":
                     way = "cloudflare_quick"
                 return _open_and_pair(server, status, way)
@@ -196,7 +203,8 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
 
 
 def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
-    if _is_not_there(status) or status["way"] != way:
+    now = _opening(status, way)
+    if _is_not_there(now):
         if not _have_program(server, status, way) or not _set_up(server, way):
             return 1
         if way == "cloudflare_quick":
@@ -208,23 +216,25 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
         is_new = way == "cloudflare_quick"
         print(say(temporary if is_new else "Opening the address ..."))
         status = server.ask("POST", f"{server.side}/open", {"way": way})
-    elif status["state"] == "waiting":
-        _print_reason(status)
-    while status["state"] != "open" and not _is_not_there(status):
+    elif now["state"] == "waiting":
+        _print_reason(now)
+    now = _opening(status, way)
+    while now["state"] != "open" and not _is_not_there(now):
         time.sleep(_POLL_SECONDS)
         status = server.ask("GET")
-    if _is_not_there(status):
-        reason = status["reason"]
-        said = _reason(reason, status["reason_detail"]) or say("it was closed")
+        now = _opening(status, way)
+    if _is_not_there(now):
+        said = _reason(now["reason"], now["reason_detail"]) or say("it was closed")
         print(say("Not open: {reason}.", reason=said))
-        _print_other_program(status)
+        _print_other_program(status, way)
         return 1
-    _print_other_program(status)
+    _print_other_program(status, way)
     if status["code"] is None and status["request"] is None:
         body = {} if server.machines else None
         status = server.ask("POST", f"{server.side}/code", body)
-    if status["code"]:
-        (_print_command if server.machines else _print_code)(status["code"])
+    if code := status["code"]:
+        link = next((one for one in code["links"] if one["way"] == way), code)
+        (_print_command if server.machines else _print_code)({**code, **link})
     if not is_terminal(sys.stdin):
         return 0
     if not _wait_and_ask(server, lambda now: now["code"]):
@@ -237,16 +247,24 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
     )
     stays = "It stays open until KT stops, or until: {command}"
     close = "kt serve tunnel --machines close" if server.machines else CLOSE
+    if len(server.ask("GET")["openings"]) > 1:
+        close += f" --way {way.replace('_', '-')}"
     print(say(stays, command=with_home(close)))
     if way in _REOPENING:
         print(say("When KT starts again, it opens by itself."))
     return 0
 
 
-def _is_not_there(status: dict[str, Any]) -> bool:
+def _opening(status: dict[str, Any], way: str) -> dict[str, Any]:
+    """What became of a way, which may be one of several."""
+    nothing = {"state": "closed", "address": None, "reason": None, "reason_detail": ""}
+    return next((one for one in status["openings"] if one["way"] == way), nothing)
+
+
+def _is_not_there(opening: dict[str, Any]) -> bool:
     """Whether there is no address, not even one that KT is just opening or has lost."""
-    lost = status["state"] == "waiting" and not status["address"]
-    return status["state"] == "closed" or lost
+    lost = opening["state"] == "waiting" and not opening["address"]
+    return opening["state"] == "closed" or lost
 
 
 def _allow_page(server: _Server, page: str) -> int:
@@ -406,10 +424,9 @@ def _wait_and_ask(server: _Server, code_of: Callable[[dict], Any]) -> bool:
     return allow
 
 
-def _print_other_program(status: dict[str, Any]) -> None:
-    """Say it when ``kt mcp-serve`` has the address open at the same time."""
-    way = status["way"]
-    stop = _part(status, way, "stop_other") if way else None
+def _print_other_program(status: dict[str, Any], way: str) -> None:
+    """Say it when ``kt mcp-serve`` has the address of a way open at the same time."""
+    stop = _part(status, way, "stop_other")
     if not stop:
         return
     either = (
@@ -423,20 +440,21 @@ def _print_other_program(status: dict[str, Any]) -> None:
     _print_wrapped(only_one if way == "ngrok" else either, command=stop)
 
 
-def _print_reason(status: dict[str, Any]) -> None:
-    said = _reason(status["reason"], status["reason_detail"])
+def _print_reason(opening: dict[str, Any]) -> None:
+    said = _reason(opening["reason"], opening["reason_detail"])
     again = "Not open because {reason}; trying again by itself."
-    waits = status["state"] == "waiting"
+    waits = opening["state"] == "waiting"
     print("  " + say(again if waits else "Not open: {reason}.", reason=said))
 
 
 def _print_status(status: dict[str, Any]) -> None:
     print(say(_STATES.get(status["state"], "Use from other devices is closed.")))
-    if status["address"]:
-        print("\n".join(facts([(say("address"), status["address"])])))
-    if status["reason"]:
-        _print_reason(status)
-    _print_other_program(status)
+    for one in status["openings"]:
+        if one["address"]:
+            print("\n".join(facts([(say("address"), one["address"])])))
+        if one["reason"]:
+            _print_reason(one)
+        _print_other_program(status, one["way"])
     for device in status["devices"]:
         used = time.strftime("%Y-%m-%d %H:%M", time.localtime(device["used_at"]))
         last = say("last used {time}", time=used)
@@ -473,8 +491,11 @@ def _print_status(status: dict[str, Any]) -> None:
 
 def _print_machines(side: dict[str, Any]) -> None:
     """The way for computers in other networks and those that were paired."""
-    if side["address"]:
-        print(say("Open for computers in other networks: {url}", url=side["address"]))
+    for one in side["openings"]:
+        if one["address"]:
+            print(
+                say("Open for computers in other networks: {url}", url=one["address"])
+            )
     for one in side["machines"]:
         now = say("connected" if one["connected"] else "away")
         print(f"  {one['id']}  {one['name']}  ({now})")

@@ -65,7 +65,8 @@ class MachinesDoor:
         return mine
 
     async def _start(self, scope: Scope, receive: Receive, send: Send) -> None:
-        request = self._machines.claim(await read_small_json(Request(scope, receive)))
+        body = await read_small_json(Request(scope, receive))
+        request = self._machines.claim(body, self._gate.address.origin)
         if request is None:
             logger.warning("A machine tried a pairing code that is not valid")
             answer = JSONResponse({"error": "code_not_valid"}, 401, _HEADERS)
