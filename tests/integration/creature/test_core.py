@@ -3059,8 +3059,13 @@ class TestCoreIntegration:
             # turn keyed on it.
             out_bg = await _drain_chat(creature, "fail bg now")
             assert "kicked off failing bg" in out_bg
-            await _settle(lambda: "noticed bg failure" in _assistant_text(agent))
+            # The answer stands in the conversation a moment before its turn is over.
+            await _settle(
+                lambda: "noticed bg failure" in _assistant_text(agent)
+                and not agent.works
+            )
             assert "noticed bg failure" in _assistant_text(agent)
+            assert not agent.works
             # The executor recorded an ERROR job for the raising bg tool.
             bgboom_status = next(
                 j
