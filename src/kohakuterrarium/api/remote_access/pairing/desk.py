@@ -13,7 +13,9 @@ from typing import Literal
 
 CODE_SECONDS = 5 * 60
 REQUEST_SECONDS = 5 * 60
-MAX_WRONG_CODES = 5
+# There are 31 ** 8 codes, and somebody still has to allow who brings the right one. So
+# few tries find none, and so many keep a stranger from voiding it again and again.
+MAX_WRONG_CODES = 1000
 # Without signs that are easily taken for one another.
 _SIGNS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 _CODE_CHARS = 8

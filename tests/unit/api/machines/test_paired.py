@@ -1,0 +1,302 @@
+"""Who gets in with a key of its own: what stands between a lost laptop, or a stranger at
+an address that KT had once, and the creatures."""
+
+import asyncio
+from contextlib import suppress
+from dataclasses import replace
+from types import SimpleNamespace
+
+import pytest
+
+from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.deps import shared_node, stop_shared
+from kohakuterrarium.api.machines.home_door import HomeDoor
+from kohakuterrarium.api.machines.paired import paired as paired_module
+from kohakuterrarium.api.machines.paired.paired import PairedMachines
+from kohakuterrarium.api.machines.paired.store import MachineStore
+from kohakuterrarium.laboratory._internal.client import (
+    ClientConnector,
+    LinkChange,
+    NameConflictError,
+)
+from kohakuterrarium.laboratory._internal.handshake import read_hello, refuse
+from kohakuterrarium.laboratory._internal.proof import is_at
+from kohakuterrarium.laboratory._internal.protocol import (
+    HelloPayload,
+    WelcomePayload,
+    build_welcome,
+)
+from kohakuterrarium.laboratory._internal.transport.base import ConnectionClosed
+from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
+from kohakuterrarium.laboratory.config import ClientConfig
+from kohakuterrarium.laboratory.pairing.address import line_of
+from kohakuterrarium.laboratory.pairing.joined import Joined, JoinedFile
+from kohakuterrarium.laboratory.pairing.keys import new_key, public_of
+from tests.helpers.machines.lab_sockets import TOKEN, join
+from tests.helpers.waiting import wait_until
+
+pytestmark = pytest.mark.timeout(60)
+
+HERE, OLD = "https://here.example", "https://old.example"
+
+
+class _Net:
+    """Addresses of the internet, each answered by what a test puts there."""
+
+    def __init__(self) -> None:
+        self.tasks: list[asyncio.Task] = []
+        # What came to an address after the first words of a machine.
+        self.heard: list[bytes] = []
+
+    async def put(self, origin: str, answer) -> None:
+        server = await InProcTransport().serve(line_of(origin))
+
+        async def serve() -> None:
+            async for conn in server.connections():
+                self.tasks.append(asyncio.create_task(answer(conn)))
+
+        self.tasks.append(asyncio.create_task(serve()))
+
+
+class _Host:
+    """A KT and one machine that it let in."""
+
+    def __init__(self, folder) -> None:
+        self.folder = folder
+        self.paired = PairedMachines(create_app().state, folder / "host")
+
+    async def answer(self, conn) -> None:
+        hello = await read_hello(conn)
+        await self.paired.let_in(conn, hello, HERE)
+
+    async def pair(self, name: str = "desk") -> JoinedFile:
+        key = new_key()
+        kept = await self.paired.pair(name, public_of(key), None, HERE, ())
+        file = JoinedFile(self.folder / name)
+        host_key = public_of(await self.paired.host_key())
+        file.write(Joined(kept.id, HERE, "host", host_key, key))
+        return file
+
+    def connected(self) -> list[str]:
+        return [one["name"] for one in self.paired.rows() if one["connected"]]
+
+
+@pytest.fixture
+async def net():
+    InProcTransport._clear_registry()
+    net = _Net()
+    yield net
+    for task in net.tasks:
+        task.cancel()
+    await asyncio.gather(*net.tasks, return_exceptions=True)
+    InProcTransport._clear_registry()
+
+
+@pytest.fixture
+async def host(net, tmp_path):
+    host = _Host(tmp_path)
+    await shared_node().open()
+    await net.put(HERE, host.answer)
+    yield host
+    await host.paired.stop()
+    await stop_shared()
+
+
+@pytest.fixture
+async def starts():
+    """Starts the worker of a pairing; what became of it is in ``told``."""
+    workers = []
+
+    def start(file: JoinedFile, name: str = "desk", computer="") -> SimpleNamespace:
+        told, soon = [], {"reconnect_initial_delay_seconds": 0.01}
+        config = ClientConfig(name, "", "", machine=computer, **soon)
+        worker = ClientConnector(
+            config,
+            InProcTransport(),
+            on_change=lambda change, why: told.append(change),
+            joined=file,
+        )
+        workers.append((worker, asyncio.create_task(worker.start())))
+        return SimpleNamespace(told=told)
+
+    yield start
+    for worker, task in workers:
+        await worker.stop()
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+
+async def test_a_machine_gets_in_until_it_is_removed_also_by_another_server(
+    host, starts, monkeypatch, tmp_path
+):
+    """Else a lost laptop goes on until the server that holds its line starts again."""
+    monkeypatch.setattr(paired_module, "LOOK_SECONDS", 0.01)
+    desk = starts(await host.pair())
+    lamp = starts(await host.pair("lamp"), "lamp")
+    await wait_until(lambda: host.connected() == ["desk", "lamp"], what="both")
+    other_server = MachineStore(tmp_path / "host" / "machines.json")
+    other_server.remove(other_server.all()[0].id)
+    await wait_until(lambda: desk.told[-1] is LinkChange.REMOVED, what="its end")
+    assert host.connected() == ["lamp"] and lamp.told == [LinkChange.CONNECTED]
+
+
+async def test_a_lost_machine_that_knows_the_pass_code_is_told(host, starts, tmp_path):
+    """Also under another name, after a restart, and until there is a new code."""
+    laboratory = shared_node().laboratory
+    with_code = InProcTransport()
+    server = await with_code.serve("home")
+    ends = asyncio.create_task(with_code.connect("home"))
+    conn = await anext(aiter(server.connections()))
+    hello = HelloPayload("1.1", "3.0", "laptop", "code", machine="the-laptop")
+    await laboratory.accept(conn, hello)
+    await (await ends).close()
+
+    async def pairs(name: str, computer: str) -> str:
+        """Its id, once it was in."""
+        starts(await host.pair(name), name, computer)
+        await wait_until(lambda: name in host.connected(), what=name)
+        (known,) = [one for one in host.paired.store.all() if one.name == name]
+        await wait_until(
+            lambda: host.paired.store.get(known.id).computers == [computer],
+            what="its id",
+        )
+        return known.id
+
+    lost = await pairs("desk", "the-laptop")
+    again = await pairs("again", "the-laptop")
+    other = await pairs("lamp", "another")
+    known = await host.paired.remove(lost)
+    assert await host.paired.knows_code(known)
+    assert not await host.paired.knows_code(await host.paired.remove(other))
+    laboratory.knows_code.keep_only(())
+    assert not await host.paired.knows_code(await host.paired.remove(again))
+
+
+async def test_a_pairing_has_the_name_it_was_given_and_no_other(host, starts):
+    """Else the holder of one key goes on as another machine that is off: it gets the
+    conversations of that one, and what the user writes there."""
+    await host.pair("desk")
+    evil = await host.pair("evil")
+    for name in ("desk", "other", "evil"):
+        starts(evil, name)
+        await wait_until(lambda: host.connected() == ["evil"], what="evil")
+        assert shared_node().laboratory.alive_clients() == {"evil"}
+
+
+async def test_a_name_that_another_machine_had_is_not_given_again(host, tmp_path):
+    """Whoever has the name of a machine has its conversations. The same computer, which
+    shows its id, goes on under the name it had."""
+    laboratory = shared_node().laboratory
+    laboratory.names.add("lamp", "the-lamp")
+    laboratory.names.add("old", "")
+
+    async def name_of(name: str, *again: str) -> str:
+        paired = host.paired.pair(name, "key", None, HERE, (), (), again)
+        return (await paired).name
+
+    assert await name_of("lamp", "another", "") == "lamp-2"
+    assert await name_of("old", "") == "old-2"
+    assert await name_of("lamp", "the-lamp") == "lamp"
+    assert await name_of("new") == "new"
+    # Two that want the same name at the same time get two.
+    both = await asyncio.gather(name_of("twin"), name_of("twin"))
+    assert sorted(both) == ["twin", "twin-2"]
+
+
+async def test_the_pass_code_does_not_give_the_name_of_a_paired_machine(
+    host,
+):
+    """Not while that one is off either; any other name joins as it always did."""
+    app = create_app()
+    app.state.lab_token, app.state.lab_mode = TOKEN, "lab-host"
+    app.state.remote_access = SimpleNamespace(
+        machines=SimpleNamespace(paired=host.paired)
+    )
+    await host.pair("desk")
+    door = HomeDoor(app.state)
+    await door.open("127.0.0.1", 0)
+    try:
+        with pytest.raises(NameConflictError):
+            await join(door, "desk")
+        lamp = await join(door, "lamp")
+        assert shared_node().laboratory.alive_clients() == {"lamp"}
+        await lamp.stop()
+    finally:
+        await door.close()
+
+
+async def test_two_servers_at_the_first_use_have_one_key(tmp_path):
+    """Else the machines of one of them never find their host again."""
+    servers = [PairedMachines(create_app().state, tmp_path) for _ in range(6)]
+    keys = await asyncio.gather(*(one.host_key() for one in servers))
+    assert len(set(keys)) == 1
+
+
+async def test_since_when_a_host_is_not_reached_outlives_a_restart(tmp_path):
+    file = JoinedFile(tmp_path)
+    file.tell("connected")
+    file.tell("lost")
+    since = file.state()["at"]
+    for why in ("no answer", "no such name"):
+        JoinedFile(tmp_path).tell("not_yet", why)
+    assert file.state()["at"] == since
+    file.tell("connected")
+    file.tell("lost")
+    assert file.state()["at"] > since
+
+
+async def test_the_id_of_a_pairing_without_its_key_opens_nothing(host, starts):
+    file = await host.pair()
+    file.write(replace(file.read(), key=new_key()))
+    thief = starts(file)
+    await wait_until(lambda: thief.told, what="the answer")
+    assert thief.told == [LinkChange.REMOVED] and host.connected() == []
+
+
+async def _welcomes(conn) -> None:
+    hello = await read_hello(conn)
+    welcome = WelcomePayload("1.1", "3.0", "_host", hello.client_name, ())
+    await conn.send_frame(build_welcome(welcome, to_node=hello.client_name).encode())
+
+
+async def _says_removed(conn) -> None:
+    await refuse(conn, await read_hello(conn), reason="removed", detail="host")
+
+
+@pytest.mark.parametrize("stranger", [_welcomes, _says_removed, "a host", "between"])
+async def test_a_stranger_at_an_old_address_is_told_nothing_and_ends_nothing(
+    net, host, starts, tmp_path, stranger
+):
+    """``between``: it passes all messages on to the real host, and back."""
+    file = await host.pair()
+    known = file.read()
+    file.write(replace(known, address=OLD))
+    other = PairedMachines(create_app().state, tmp_path / "other")
+
+    async def is_another_host(conn) -> None:
+        await other.let_in(conn, await read_hello(conn), OLD)
+
+    async def stands_between(conn) -> None:
+        there = await InProcTransport().connect(line_of(HERE))
+
+        async def carry(one, to, heard) -> None:
+            with suppress(ConnectionClosed):
+                while data := await one.recv_frame():
+                    heard.append(data)
+                    await to.send_frame(data)
+
+        await asyncio.gather(carry(conn, there, net.heard), carry(there, conn, []))
+
+    known_ones = {"a host": is_another_host, "between": stands_between}
+    await net.put(OLD, known_ones.get(stranger, stranger))
+    assert not await is_at(InProcTransport(), file.read(), "desk")
+    net.heard.clear()
+    desk = starts(file)
+    await wait_until(lambda: desk.told, what="the answer")
+    assert desk.told == [LinkChange.NOT_YET] and host.connected() == []
+    # Nothing but the first words of each try went on.
+    assert not [data for data in net.heard if b"signature" in data]
+
+    # It asks its own host as soon as it is given that one's address.
+    file.move(HERE)
+    await wait_until(lambda: host.connected() == ["desk"], what="desk")

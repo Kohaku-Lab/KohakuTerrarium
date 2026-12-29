@@ -155,6 +155,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "다른 사이트의 페이지가 코드로 이 KT를 쓰게 하기",
         "Einer anderen Website mit einem Code erlauben, dieses KT zu nutzen",
     ),
+    "Let in another computer that runs creatures of this KT, not a phone; before close: end that": (
+        "讓另一台電腦加入，執行這個 KT 的生物（不是給手機用）；放在 close 前面則是關閉它",
+        "让另一台电脑加入，运行这个 KT 的生物（不是给手机用）；放在 close 前面则是关闭它",
+        "スマートフォンではなく、この KT の生物を動かす別のコンピューターを入れる。close の前に置くと終わらせる",
+        "휴대폰이 아니라 이 KT의 생물을 실행할 다른 컴퓨터를 들이기. close 앞에 쓰면 끝냄",
+        "Einen anderen Computer hereinlassen, der Kreaturen dieses KT laufen lässt, kein Handy; vor close: das beenden",
+    ),
     "Let your own tunnel or proxy reach KT without a login": (
         "讓你自己的 tunnel 或 reverse proxy 不用登入就能連到 KT",
         "让你自己的隧道或反向代理不用登录就能连到 KT",

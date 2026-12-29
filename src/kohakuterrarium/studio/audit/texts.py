@@ -28,6 +28,12 @@ TEXTS: dict[str, tuple[str, str]] = {
         "there, with their conversations and the model logins they need. Creatures on "
         "other machines now: {creatures}; they go on there when you switch this off.",
     ),
+    "reach.machines_afar": (
+        "Paired computers can come in from other networks",
+        "At {address} a computer gets in only with a key that somebody here allowed; the "
+        "page of KT is not there. Paired: {machines}. Creatures can run on them, with "
+        "their conversations and the model logins they need.",
+    ),
     "devices.unused": (
         "Paired devices not used for {days} days",
         "They can still get in. The date is the last use; remove a device you no "

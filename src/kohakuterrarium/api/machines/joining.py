@@ -8,19 +8,9 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Literal
 
-from kohakuterrarium.api.auth.accounts.first_admin import COMMAND
-from kohakuterrarium.api.auth.nodes.scopes import AccountShutError
-from kohakuterrarium.api.auth.nodes.worker_tokens import (
-    NoOwnerError,
-    UnknownTokenError,
-    WorkerTokens,
-)
-from kohakuterrarium.api.deps import awake_services, node_of
+from kohakuterrarium.api.deps import awake_services
 from kohakuterrarium.api.machines.choice import HERE, HOME, Choice, ChoiceFile
 from kohakuterrarium.api.machines.former_address import FormerAddress
-from kohakuterrarium.laboratory._internal.door import Door
-from kohakuterrarium.laboratory._internal.handshake import NotYetError
-from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory.host_token import load_or_make_host_token
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.utils.deferred import deferred
@@ -28,9 +18,7 @@ from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.network import host_api
 from kohakuterrarium.utils.network.lan_address import is_own_address, lan_address
 
-WebSocketTransport = deferred(
-    "kohakuterrarium.laboratory._internal.transport.ws:WebSocketTransport"
-)
+make_door = deferred("kohakuterrarium.api.machines.home_door:HomeDoor")
 
 logger = get_logger(__name__)
 
@@ -80,6 +68,8 @@ class Joining:
         # Rises with every change of what :meth:`overview` tells.
         self.version = 0
         self._app = app_state
+        # Whether paired machines come in from another network.
+        self._from_afar = False
         self._file = ChoiceFile(path)
         self._former = FormerAddress(path.with_name(f"{path.stem}_address.json"))
         self._choice = Choice()
@@ -129,6 +119,18 @@ class Joining:
             self._choice = choice
             await self._follow()
             await self._note_address()
+
+    def let_in_from_afar(self, on: bool) -> None:
+        """Note whether paired machines may come through a tunnel, whatever the switch
+        says."""
+        if on != self._from_afar:
+            self._from_afar = on
+            self._note_mode()
+            self.version += 1
+
+    def _note_mode(self) -> None:
+        may_join = self.given or self._choice.on or self._from_afar
+        self._app.lab_mode = "lab-host" if may_join else "standalone"
 
     @property
     def address(self) -> str | None:
@@ -211,12 +213,11 @@ class Joining:
         """Make the door what the choice says; one that is right already stays."""
         before = (self.state, self.reason, self.detail, self.address)
         choice = self._choice
+        self._note_mode()
         if not choice.on:
             await self._shut()
-            self._app.lab_mode = "standalone"
             self._tell("closed")
         else:
-            self._app.lab_mode = "lab-host"
             await self._take_token()
             try:
                 host = self._host(choice)
@@ -257,22 +258,7 @@ class Joining:
             self._app.lab_token_made = True
 
     async def _listen(self, host: str, port: int) -> None:
-        tokens = WorkerTokens(self._app)
-
-        async def host_of(token: str) -> HostEngine | None:
-            try:
-                user = await asyncio.to_thread(tokens.account_of, token)
-            except NoOwnerError:
-                raise NotYetError(f"no administrator yet: {COMMAND}") from None
-            except UnknownTokenError:
-                return None
-            try:
-                node = await asyncio.to_thread(node_of, self._app, user)
-            except AccountShutError:
-                return None
-            return await node.open()
-
-        door = Door(WebSocketTransport(), host_of)
+        door = make_door(self._app)
         await door.open(_in_url(host), port)
         self._app.lab_door = door
         if not self.given:

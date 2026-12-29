@@ -2,6 +2,7 @@
 
 import asyncio
 import ipaddress
+from typing import Any
 
 from websockets.asyncio.client import (
     ClientConnection as _WSClientConnection,
@@ -35,6 +36,11 @@ _log = get_logger(__name__)
 # Session transfer and deployment frames exceed the library's 1 MiB default;
 # retain a finite ceiling to bound malformed or pathological messages.
 LAB_WS_MAX_SIZE = 64 * 1024 * 1024
+
+# What somebody who did not say yet who it is may send in all, as it came and unpacked.
+MOST_OF_A_STRANGER = 64 * 1024
+# So much of it is unpacked at a time; it can grow a thousandfold.
+STRANGERS_PIECE = 1024
 
 # Each end pings this often, so that the other hears it while it sends nothing.
 PING_SECONDS = 20.0
@@ -81,8 +87,40 @@ class _Heard:
         super().data_received(data)
 
 
+def limit_messages(protocol: Any, most: int | None) -> None:
+    """Have a protocol of ``websockets`` take no message that is longer unpacked."""
+    # The name in version 15, and since then.
+    for name in ("max_size", "max_message_size"):
+        if hasattr(protocol, name):
+            setattr(protocol, name, most)
+
+
 class _HeardByServer(_Heard, _WSServerConnection):
-    pass
+    """Cuts off a stranger who sends more than it takes to say who it is."""
+
+    _is_stranger = True
+    _came = 0
+
+    def data_received(self, data: bytes) -> None:
+        start = 0
+        while self._is_stranger and start < len(data):
+            piece = data[start : start + STRANGERS_PIECE]
+            start += len(piece)
+            self._came += len(piece)
+            super().data_received(piece)
+            if self._came > MOST_OF_A_STRANGER:
+                self.transport.abort()
+                return
+        if not self._is_stranger:
+            super().data_received(data[start:])
+
+    def process_event(self, event: Any) -> None:
+        self._came += len(getattr(event, "data", b""))
+        super().process_event(event)
+
+    def trust(self) -> None:
+        self._is_stranger = False
+        limit_messages(self.protocol, LAB_WS_MAX_SIZE)
 
 
 class _HeardByClient(_Heard, _WSClientConnection):
@@ -111,6 +149,10 @@ class WebSocketConnection:
             return True
         ends = self._ws.local_address, self._ws.remote_address
         return all(ends) and on_one_computer(ends[0][0], ends[1][0])
+
+    def trust(self) -> None:
+        if isinstance(self._ws, _HeardByServer):
+            self._ws.trust()
 
     async def send_frame(self, data: bytes) -> None:
         if self._closed_event.is_set():
@@ -248,7 +290,7 @@ class WebSocketTransport:
             handler,
             host,
             port,
-            max_size=LAB_WS_MAX_SIZE,
+            max_size=MOST_OF_A_STRANGER,
             create_connection=_HeardByServer,
             ping_interval=PING_SECONDS,
             # The answer to a ping waits behind a long message; heard_at judges.
@@ -285,7 +327,10 @@ class WebSocketTransport:
 
 
 __all__ = [
+    "MOST_OF_A_STRANGER",
+    "STRANGERS_PIECE",
     "WebSocketConnection",
     "WebSocketServer",
     "WebSocketTransport",
+    "limit_messages",
 ]

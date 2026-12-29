@@ -6,6 +6,14 @@ from urllib.parse import quote
 
 from kohakutui.ui import Picker, Prompt
 
+from kohakuterrarium.terminal.ktui.around.afar import (
+    add_from_afar,
+    lines_of,
+    offer_new_code,
+    paired_names,
+    side_of,
+    ways_of,
+)
 from kohakuterrarium.terminal.ktui.around.gems.telling import when
 from kohakuterrarium.terminal.ktui.around.moving import offer_server
 from kohakuterrarium.terminal.ktui.around.reading import read
@@ -86,22 +94,30 @@ async def show_machines(shell: "KtuiShell") -> None:
     try:
         while True:
             status, joining = await kt.get("/api/lab/status"), await _joining(shell)
-            keys = {}
+            afar, keys = await side_of(shell), {}
             if joining:
                 keys["a"] = "add a machine"
                 if joining["state"] != CLOSED and not joining["given"]:
                     keys["c"] = "let no other join"
+            if afar:
+                keys["f"] = "add one from another network"
             if shell.kt.session is None:
                 keys["s"] = "go on in the KT server"
-            if joining and (ways := _ways(status)):
+            if ways := [
+                *(_ways(status, paired_names(afar)) if joining else ()),
+                *ways_of(afar),
+            ]:
                 keys["m"] = "change one"
             keys["b"] = "more on the page"
-            text = _standing(status, joining, kt.session is None)
+            text = _standing(status, joining, kt.session is None, paired_names(afar))
+            text = "\n".join((text, *lines_of(afar)))
             match await read(shell, say("Machines"), text, keys):
                 case "a":
                     await _add(shell, joining)
                 case "c":
                     await kt.put(JOINING, {"on": False})
+                case "f":
+                    await add_from_afar(shell)
                 case "m":
                     await _change(shell, ways)
                 case "s":
@@ -126,7 +142,9 @@ async def _joining(shell: "KtuiShell") -> dict[str, Any]:
         return {}
 
 
-def _standing(status: dict[str, Any], joining: dict[str, Any], alone: bool) -> str:
+def _standing(
+    status: dict[str, Any], joining: dict[str, Any], alone: bool, paired: list[str]
+) -> str:
     """``alone``: this session runs in ktui itself."""
     lines = [say(ABOUT), ""]
     for one in status["clients"]:
@@ -147,6 +165,10 @@ def _standing(status: dict[str, Any], joining: dict[str, Any], alone: bool) -> s
         if n := len(one["sessions"]):
             said.append(many(n, "1 session waits", "{n} sessions wait"))
         lines.append(f"- **{literal(one['node_id'])}**: {' · '.join(said)}")
+    told = {one["node_id"] for one in (*status["clients"], *away, *status["newer"])}
+    lines += [
+        f"- **{literal(name)}**: {say('away')}" for name in paired if name not in told
+    ]
     newer = (
         "Has a newer KohakuTerrarium. Update the one here, then start it there again."
     )
@@ -166,25 +188,37 @@ def _standing(status: dict[str, Any], joining: dict[str, Any], alone: bool) -> s
     return "\n".join(lines)
 
 
-def _ways(status: dict[str, Any]) -> list[tuple[str, str, str, tuple[str, str, str]]]:
-    """What can be done now: the method, the path, the machine and the words."""
+def _ways(
+    status: dict[str, Any], paired: list[str]
+) -> list[tuple[str, str, str, tuple[str, str, str]]]:
+    """What can be done now: the method, the path, the machine and the words. One that is
+    ``paired`` is not taken off the list but removed for good."""
     found = []
     for one in status["clients"]:
-        words = PART if one["stays_off"] else PART_OLDER
-        found.append(("post", "/disconnect", one["node_id"], words))
+        words, name = PART if one["stays_off"] else PART_OLDER, one["node_id"]
+        found.append(("post", f"{_path_of(name)}/disconnect", name, words))
     parted = [one["node_id"] for one in status["disconnected"]]
     found += [
-        ("post", "/connect-again", name, AGAIN)
+        ("post", f"{_path_of(name)}/connect-again", name, AGAIN)
         for name in parted
         if name not in status["unlisted"]
     ]
     gone = dict.fromkeys([*(one["node_id"] for one in status["away"]), *parted])
     found += [
-        ("delete", "", name, TAKE_OFF_PARTED if name in parted else TAKE_OFF)
+        (
+            "delete",
+            _path_of(name),
+            name,
+            TAKE_OFF_PARTED if name in parted else TAKE_OFF,
+        )
         for name in gone
-        if name not in status["unlisted"]
+        if name not in status["unlisted"] and name not in paired
     ]
     return found
+
+
+def _path_of(name: str) -> str:
+    return f"{CLIENTS}/{quote(name, safe='')}"
 
 
 async def _change(
@@ -203,8 +237,10 @@ async def _change(
     if picked is None:
         return
     method, path, name, words = ways[int(picked)]
-    await getattr(shell.kt, method)(f"{CLIENTS}/{quote(name, safe='')}{path}")
+    answer = await getattr(shell.kt, method)(path)
     shell.app.notify(say(words[2], machine=name), "success")
+    if isinstance(answer, dict) and answer.get("knows_code"):
+        await offer_new_code(shell, answer["knows_code"])
 
 
 def _why(joining: dict[str, Any], reason: str) -> str:

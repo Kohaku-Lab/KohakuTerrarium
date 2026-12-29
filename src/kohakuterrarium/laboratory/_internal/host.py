@@ -65,7 +65,7 @@ from kohakuterrarium.laboratory._internal.handshake import (
     refuse_disconnected,
     refuse_newer,
     refuse_token,
-    tell_disconnected,
+    tell_parted,
 )
 from kohakuterrarium.laboratory._internal.membership import Membership
 from kohakuterrarium.laboratory._internal.parted import NamedMachines
@@ -125,6 +125,8 @@ class ConnectedClient:
     instance: str = field(default_factory=new_request_id)
     # The id of its computer, empty when it sent none.
     machine: str = ""
+    # The pairing it proved, empty for one that came with a token.
+    pairing: str = ""
     # Its laboratory version, and its KohakuTerrarium version when it sent one.
     lab_version: str = ""
     kt_version: str = ""
@@ -158,6 +160,10 @@ class HostEngine:
         # machines until they join again.
         self.parted = NamedMachines()
         self.unlisted = NamedMachines()
+        # Those that joined with the pass code that is good now.
+        self.knows_code = NamedMachines()
+        # Every name that a machine had here, with the machine that had it last.
+        self.names = NamedMachines()
         self._membership = Membership(
             heartbeat_timeout_seconds=config.heartbeat_timeout_seconds
         )
@@ -341,11 +347,25 @@ class HostEngine:
         stays = stays_off(client.lab_version)
         if stays:
             self.parted.add(client_id, client.machine)
-            with suppress(ConnectionClosed, asyncio.TimeoutError):
-                telling = tell_disconnected(client.connection, client_id)
-                await asyncio.wait_for(telling, _TELL_SECONDS)
+            await self._tell_parted(client, "disconnected")
         await self._disconnect_client(client, reason="operator-disconnect")
         return stays
+
+    @staticmethod
+    async def _tell_parted(client: ConnectedClient, reason: str) -> None:
+        with suppress(ConnectionClosed, asyncio.TimeoutError):
+            telling = tell_parted(client.connection, client.client_id, reason)
+            await asyncio.wait_for(telling, _TELL_SECONDS)
+
+    def paired_clients(self) -> dict[str, str]:
+        """The connected clients with a pairing: its id to the name of the client."""
+        return {one.pairing: n for n, one in self._clients.items() if one.pairing}
+
+    async def remove_paired(self, pairing: str) -> None:
+        """Part from the client of a pairing that is over, if it is connected."""
+        for client in [c for c in self._clients.values() if c.pairing == pairing]:
+            await self._tell_parted(client, "removed")
+            await self._disconnect_client(client, reason="pairing removed")
 
     def take_back(self, client_id: str) -> bool:
         """Let a client that was disconnected join at its next try; False for another."""
@@ -626,11 +646,29 @@ class HostEngine:
             except Exception:
                 pass
 
-    async def accept(self, conn: Connection, hello: HelloPayload) -> None:
-        """Let a client join whose token was checked, or refuse its name."""
+    async def accept(
+        self, conn: Connection, hello: HelloPayload, *, pairing: str = ""
+    ) -> None:
+        """Let a client join whose token, or whose ``pairing``, was checked, or refuse
+        its name."""
+        if not pairing:
+            self.note_code(hello)
         if not await self._may_join(conn, hello):
             return
-        await self._let_in(conn, hello)
+        await self._let_in(conn, hello, pairing)
+
+    def note_code(self, hello: HelloPayload) -> None:
+        """Know that this machine has the pass code."""
+        # By its id where it has one: two of the same name are two.
+        known = hello.machine or hello.client_name
+        if known not in self.knows_code.since():
+            self.knows_code.add(known, hello.machine)
+
+    def code_changed(self) -> None:
+        """There is a new pass code, which only the machines that are here get to know."""
+        self.knows_code.keep_only(
+            {one.machine or n for n, one in self._clients.items() if not one.pairing}
+        )
 
     async def accept_own_node(self, conn: Connection, hello: HelloPayload) -> None:
         """Let the node process of this computer in, whose token was checked.
@@ -644,10 +682,12 @@ class HostEngine:
             await self._disconnect_client(old, reason="its process connected again")
         await self._let_in(conn, hello)
 
-    async def _let_in(self, conn: Connection, hello: HelloPayload) -> None:
+    async def _let_in(
+        self, conn: Connection, hello: HelloPayload, pairing: str = ""
+    ) -> None:
         self._joining.add(hello.client_name)
         try:
-            await self._welcome(conn, hello)
+            await self._welcome(conn, hello, pairing)
         finally:
             self._joining.discard(hello.client_name)
 
@@ -709,9 +749,12 @@ class HostEngine:
             return False
         return True
 
-    async def _welcome(self, conn: Connection, hello: HelloPayload) -> None:
+    async def _welcome(
+        self, conn: Connection, hello: HelloPayload, pairing: str
+    ) -> None:
         """Send the Welcome and register the client."""
         client_id = hello.client_name
+        conn.trust()
         welcome = WelcomePayload(
             protocol_version=LAB_PROTOCOL_VERSION,
             framework_version=self._framework_version,
@@ -740,6 +783,7 @@ class HostEngine:
                 maxsize=self._config.backpressure_buffer_size
             ),
             machine=hello.machine,
+            pairing=pairing,
         )
         if hello.instance:
             client.instance = hello.instance
@@ -747,6 +791,8 @@ class HostEngine:
         self._clients[client.client_id] = client
         self._newer.pop(client_id, None)
         self.unlisted.remove(client_id)
+        if client_id != HOST_NODE_ID and self.names.had_by(client_id) != hello.machine:
+            self.names.add(client_id, hello.machine)
         if client_id == HOST_NODE_ID:
             self._own_node_joined.set()
         is_new = client_id != HOST_NODE_ID and self._membership.join(

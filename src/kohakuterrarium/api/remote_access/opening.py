@@ -69,7 +69,7 @@ class Entrance:
 
 
 class Opening:
-    """A way that is open, or was, for one audience or for both."""
+    """A way that is open, or was, for one audience or for several."""
 
     def __init__(
         self,
@@ -292,6 +292,7 @@ class Opening:
     def _let_in(self) -> None:
         if self.gate is not None:
             self.gate.for_devices = any(a.wants_kt for a in self.audiences)
+            self.gate.for_hands = any(a.lends_hands for a in self.audiences)
 
     def _hearing(self, entrance: Entrance) -> ASGIApp:
         """The entrance's app; a request that names the address proves that it leads here."""

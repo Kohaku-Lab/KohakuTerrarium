@@ -378,6 +378,9 @@ no page needs a code.
   listens on is never exposed.
 - A device that is not paired gets the pairing page and nothing else, whatever path it asks
   for.
+- [Computers of another network](laboratory.md#let-a-computer-of-another-network-join) that run creatures have an entrance
+  of their own. Opening one does not open the other: where only they may come in, a phone gets nothing, not even
+  the pairing page.
 - KT stores only a hash of a device's secret.
 
 ## A login of Cloudflare in front

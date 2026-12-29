@@ -57,6 +57,18 @@ class WorkerTokens:
                 return user
         raise UnknownTokenError
 
+    def account_of_pairing(self, user_id: int | None) -> User | None:
+        """The account a paired machine works for; ``None`` on a server without accounts.
+
+        ``user_id`` is the account that let it in, ``None`` before there were accounts.
+        Raises :class:`LookupError` while that account is not there. Reads files.
+        """
+        if self._accounts:
+            return self.owner(user_id)
+        if user_id is not None and user_id != getattr(first_admin(), "id", None):
+            raise LookupError(f"no account {user_id} while accounts are off")
+        return None
+
     def owner(self, user_id: int | None) -> User:
         """The active account ``user_id``, or for ``None`` the one of the main token.
 
@@ -92,6 +104,8 @@ class WorkerTokens:
             if owner != first_admin():
                 write_private_text(_path(user_id), token + "\n")
                 return token
+        # Without one the kept token was not read yet: the new one takes its place.
+        self._state.lab_token_made |= not self._state.lab_token
         self._state.lab_token = token
         # A token given by the operator applies again at the next start.
         if self._state.lab_token_made:

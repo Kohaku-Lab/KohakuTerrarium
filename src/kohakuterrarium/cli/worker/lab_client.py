@@ -25,9 +25,11 @@ from kohakuterrarium.cli.serve.config_layers import load_layered_config
 from kohakuterrarium.cli.worker.login_service import TO_JOIN, login_note
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.worker.address import address_meant
+from kohakuterrarium.cli.worker.standing import NEW_ADDRESS
 from kohakuterrarium.laboratory import ClientConfig
 from kohakuterrarium.laboratory._internal.client import ClientConnector, LinkChange
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
+from kohakuterrarium.laboratory.pairing.joined import JoinedFile
 from kohakuterrarium.machines.answers import (
     StudioCatalogAdapter,
     StudioIdentityAdapter,
@@ -84,6 +86,12 @@ from kohakuterrarium.utils.process.limits import lift_process_limits
 from kohakuterrarium.utils.wording.template import values_of
 
 logger = get_logger(__name__)
+
+
+def _pairing_of(args: argparse.Namespace) -> JoinedFile | None:
+    """The pairing in the worker's folder, unless a host or a token is given."""
+    file = JoinedFile(config_path())
+    return None if args.host or args.token or file.read() is None else file
 
 
 def _lacks_settings(args: argparse.Namespace) -> bool:
@@ -144,7 +152,8 @@ def lab_client_cli(args: argparse.Namespace) -> int:
     if args.home_dir:
         os.environ["KT_CONFIG_DIR"] = args.home_dir
 
-    if _lacks_settings(args):
+    args.joined = _pairing_of(args)
+    if args.joined is None and _lacks_settings(args):
         return 2
     set_worker(RunningHere(config_path(), _settings_to_keep(args), environment))
     # A person at a terminal gets the lines of :func:`_tell`.
@@ -191,12 +200,14 @@ async def running_worker(
     on_change: Callable[[LinkChange, str], None] = lambda _change, _reason: None,
     wants_back: Callable[[], bool] = lambda: False,
     on_made: Callable[[ClientConnector], None] = lambda _client: None,
+    joined: JoinedFile | None = None,
 ) -> AsyncIterator[RunningWorker]:
     """A worker of the host that ``config`` names, connected while the block runs.
 
     ``drive_kwargs`` are the engine's Drive settings, else those of this machine.
     ``wants_back`` says whether the user here wants to join again after the worker was
-    disconnected there; ``on_made`` gets its connector before it connects.
+    disconnected there; ``on_made`` gets its connector before it connects. With
+    ``joined`` it comes by its pairing, and address and token of ``config`` do not count.
     """
     client = ClientConnector(
         config,
@@ -204,6 +215,7 @@ async def running_worker(
         framework_version=__version__,
         on_change=on_change,
         wants_back=wants_back,
+        joined=joined,
     )
     on_made(client)
     # Drive settings are node-local; invalid or disabled settings resolve to a
@@ -347,7 +359,13 @@ class _JoinsAgain:
 
 
 def _tell(
-    host: str, change: LinkChange, why: str, *, first: bool, back: str = ""
+    host: str,
+    change: LinkChange,
+    why: str,
+    *,
+    first: bool,
+    back: str = "",
+    paired: bool = False,
 ) -> None:
     """Say at the terminal what happened to the connection to ``host``."""
     match change:
@@ -359,13 +377,19 @@ def _tell(
             said = f"{said[:1].upper()}{said[1:]}".rstrip(".。 ")
             again = "{reason}. KT tries again until it works; Ctrl+C stops."
             text = say(again, reason=said)
-            if why.startswith("could not connect"):
+            if paired:
+                new = say(NEW_ADDRESS, host=host, command="kt join <address>")
+                text = f"{text}\n{new}"
+            elif why.startswith("could not connect"):
                 text = f"{text}\n{say(_OTHER_ADDRESS)}"
         case LinkChange.PARTED:
             parts = [say("Disconnected at {host} by its user.", host=why)]
             if not first:
                 parts.append(say("What runs here goes on."))
             text = " ".join((*parts, back)).replace("。 ", "。")
+        case LinkChange.REMOVED:
+            gone = "The user of {host} removed this computer. To join again it needs a new code: {command}"
+            text = say(gone, host=why, command="kt join <address> <code>")
         case LinkChange.CONNECTED if not first:
             text = say("Connected to {host} again.", host=host)
         case _:
@@ -373,16 +397,27 @@ def _tell(
     print(text, file=sys.stderr, flush=True)
 
 
+def _host_name(args: argparse.Namespace) -> str:
+    """What to call the host in a sentence: its name if it was paired, else its address."""
+    file: JoinedFile | None = getattr(args, "joined", None)
+    joined = file.read() if file is not None else None
+    return joined.host if joined is not None else args.host
+
+
 async def _work(
     args: argparse.Namespace, config: ClientConfig, joined: asyncio.Event
 ) -> None:
     """Connect to the host and serve it until this is cancelled."""
     again = _JoinsAgain(args.name)
+    pairing: JoinedFile | None = getattr(args, "joined", None)
 
     def on_change(change: LinkChange, reason: str) -> None:
         again.changed(change, reason)
-        first = not joined.is_set()
-        _tell(args.host, change, reason, first=first, back=again.how())
+        if pairing is not None:
+            pairing.tell(change.value, reason)
+        first, paired = not joined.is_set(), pairing is not None
+        host = _host_name(args)
+        _tell(host, change, reason, first=first, back=again.how(), paired=paired)
         if change is LinkChange.CONNECTED:
             joined.set()
 
@@ -393,11 +428,13 @@ async def _work(
         on_change=on_change,
         wants_back=again.parted.wants_back,
         on_made=again.belongs_to,
+        joined=pairing,
     ):
         # ``name`` is reserved by LogRecord, so the context uses client_name.
-        logger.info("lab-client connected", client_name=args.name, host=args.host)
+        host = _host_name(args)
+        logger.info("lab-client connected", client_name=args.name, host=host)
         there = "Worker '{name}' is connected to {host}."
-        print(say(there, name=args.name, host=args.host), flush=True)
+        print(say(there, name=args.name, host=host), flush=True)
         if sys.stdout.isatty() and (note := login_note(args.name, bool(args.home_dir))):
             print(note)
         # For as long as it serves: what is newer than the packages of this machine.
@@ -450,7 +487,7 @@ async def _run_worker(args: argparse.Namespace) -> None:
         loop.add_signal_handler(signal.SIGTERM, _on_signal_posix)
         loop.add_signal_handler(signal.SIGINT, _on_signal_posix)
 
-    if meant := address_meant(args.host):
+    if args.host and (meant := address_meant(args.host)):
         print(
             say(
                 "Nothing listens at {address}. If this is the computer of the host, use "

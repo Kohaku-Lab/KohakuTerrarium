@@ -1,5 +1,6 @@
 """Which connected machines join again when their user logs in."""
 
+from collections.abc import Collection
 from typing import Any
 from weakref import WeakKeyDictionary
 
@@ -31,10 +32,12 @@ async def switch(service: TerrariumService, node: str, on: bool) -> dict[str, An
     return now
 
 
-async def renew_token(service: TerrariumService, token: str) -> None:
-    """Give the connected machines the token their next start needs."""
+async def renew_token(
+    service: TerrariumService, token: str, nodes: Collection[str]
+) -> None:
+    """Give the machines ``nodes``, which came with a token, the one of their next start."""
     await service.node_call_each(
-        "login.renew_token", {"token": token}, timeout=ANSWER_SECONDS
+        "login.renew_token", {"token": token}, nodes=nodes, timeout=ANSWER_SECONDS
     )
 
 

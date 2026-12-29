@@ -49,7 +49,7 @@ def test_only_the_waiting_device_can_be_answered_and_only_once():
     assert desk.look(second.ticket).answer == "refused"
 
 
-def test_five_wrong_codes_void_the_right_one():
+def test_only_very_many_wrong_codes_void_the_right_one():
     desk, _, _ = _desk()
     code = desk.new_code()
     for _ in range(MAX_WRONG_CODES - 1):

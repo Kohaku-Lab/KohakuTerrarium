@@ -272,7 +272,8 @@ ClientConfig(
 ## Locked design decisions
 
 - **WebSocket only.** No QUIC, no TCP+TLS planned.
-- **Shared token auth.** No mTLS, no per-user tokens.
+- **Two ways to be let in.** A shared token, or a key pair of the machine that was paired
+  (`pairing/`, see "Paired machines"). No mTLS.
 - **Static config discovery.** No mDNS, no service registry.
 - **Per-channel FIFO**, at-most-once by default, at-least-once with
   `ack=True` (5-minute dedupe window).
@@ -292,6 +293,18 @@ ClientConfig(
   duration (`expires_in` of a lent login); times in records are those of the
   node that wrote them.
 - **Naive bounded-buffer backpressure** (default 1000 envelopes).
+
+## Paired machines
+
+`pairing/keys.py` makes the Ed25519 pairs and signs, `pairing/address.py` knows the paths of the
+entrance for machines, `pairing/joined.py` keeps the worker's side: `joined.json` with its key
+and that of the host, `joined-state.json` with how the connection stands.
+
+`HELLO` of a paired machine has `pairing` and `nonce` in place of a token. The host answers with
+the control message `prove`, signed over both nonces and its own address; a worker whose stored host key does not fit,
+or that went to another address, raises `OtherHostError` and shows nothing. It answers `proof`, and `WELCOME` follows, or `REJECT` with the reason
+`removed`, which a worker believes only of a host that proved itself (`_internal/proof.py`). A
+host without this knows no empty token and refuses it; the laboratory version is the same.
 
 ## Error types
 

@@ -473,6 +473,20 @@ class TestCredentials:
         assert _ask(client, "POST", "/api/auth/login/x")[0] == 401
 
 
+@pytest.mark.parametrize("path", ["login", "register", "first-admin"])
+def test_who_signs_in_sends_no_more_than_a_name_and_a_password(accounts, path):
+    """Anybody may send there, and all of it was kept in memory and compared."""
+    client = TestClient(_app(), client=("127.0.0.1", 5))
+
+    def answers(**changed) -> int:
+        body = {"username": "ann", "password": "wrong", **changed}
+        return client.post(f"/api/auth/{path}", json=body).status_code
+
+    assert answers() not in (413, 422)
+    assert answers(username="a" * 300) == answers(password="a" * 5000) == 422
+    assert answers(password="a" * 100_000) == 413
+
+
 class _MultiNodeService:
     """Any service that is not the local one is treated as multi-node."""
 

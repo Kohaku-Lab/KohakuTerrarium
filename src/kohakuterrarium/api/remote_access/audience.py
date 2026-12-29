@@ -1,4 +1,4 @@
-"""Who an address was opened for: the user's own devices, or agents."""
+"""Who an address was opened for: the user's own devices, agents, or machines."""
 
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
@@ -24,6 +24,8 @@ class Audience:
 
     #: Whether they are let through to KT itself.
     wants_kt = False
+    #: Whether a machine that lends its hands may come in at their address.
+    lends_hands = True
     #: What a way calls them in ``serves``.
     kind: str
 

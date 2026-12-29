@@ -30,6 +30,9 @@ all of them together are the **laboratory**.
 |---|---|---|---|
 | Let other machines join | Settings → **Machines** → **Let other machines join** | `/machines` | `kt serve start --mode lab-host` on the first machine |
 | Join a machine | Settings → **Machines** → **Copy command** | `/machines` → **add a machine** gives the line for it | `kt lab-client` on the second machine |
+| [Let one of another network join](#let-a-computer-of-another-network-join) | Settings → **Machines** → **From another network** → **Open** | `/machines` → **add one from another network** | `kt serve tunnel --machines` |
+| Join from another network | Settings → **Machines** → **Join another KohakuTerrarium**, on that computer | | `kt join <address> <code>` there |
+| Remove such a computer for good | Settings → **Machines** → **Remove** in its row | `/machines` → **change one** | `kt serve tunnel remove <id>` |
 | Start a creature on it | **New session** → **Run on** | | |
 | Add one there to a session | **Add to session** → **Creature** | Graph page → `a` | |
 | Give it its own keys | Settings → **Providers** → **Manage on** | | `kt login` on that machine, with its `KT_CONFIG_DIR` |
@@ -99,6 +102,71 @@ With user accounts only an administrator sees the switch and may change it. Sett
 
 A KT started with `--mode lab-host` is open as its flags say until it starts without
 them, and the page shows no switch.
+
+## Let a computer of another network join
+
+A laptop at the office, a server in a data centre or the computer of a friend joins over a tunnel that KT runs.
+You pair it as you pair a phone: a code that works once, a number to compare, one press.
+
+**On this computer**
+
+1. Settings → **Machines** → **From another network** → **Open** beside a way. They are
+   [those for a phone](use-from-outside.md#the-ways-in), with the same setup: the temporary Cloudflare address
+   (experimental), your own domain at Cloudflare, or ngrok.
+2. **Add a computer** shows a command with an address and a code. The code works for 5 minutes and for one
+   computer.
+
+**On the other computer**, where KT is installed
+
+3. Run the command, `kt join <address> <code>`, or enter both in its Settings → **Machines** → **Join another
+   KohakuTerrarium**. It shows a number.
+4. The same number is asked about here. Press **Same number, allow**. The number says that it is your computer
+   that asks, and not another one that has the code. It does not tell whether the company of the tunnel, which can
+   read the line, changed something in the moment of pairing.
+
+It works for this KT from then on. As with `kt client`, it does so in the terminal the command runs in, and
+`kt client` alone starts it again. With **Join again whenever you log in to that computer** ticked, the
+command ends in `--at-login`: the computer works in the background and
+[starts at every login](#start-a-worker-when-you-log-in). When the page of the other computer joins, it works in the
+background at once, and a switch in its row has it start at login.
+
+**What joining allows.** The creatures of this KT run on the other computer, with its files and programs, and
+whoever uses this KT can open a terminal there. This computer sends it the conversations of those creatures and
+[the model logins they need](#per-worker-provider-credentials).
+
+**What the address allows.** Only computers you paired get in, and only to work for this KT. The page and its API
+cannot be reached there, and the pass code of the home network is not accepted. An address you opened for a phone
+lets no computer join until you open the way here too; if both use the same way, they share the address.
+Cloudflare or ngrok carries what is sent and can read it.
+
+**When the address changes.** A computer keeps its key and comes back by itself after a break or a restart, as
+long as the address stays. With your own domain or ngrok nothing has to be done: the way also opens again by
+itself when KT starts. The temporary address is a new one each time it opens, and somebody has to open it after a
+restart of KT. The computers then need the new address, without pairing anew: run
+`kt join <new address>` there, or press **New address…** in the row on its page Settings → **Machines**.
+The row on that page and `kt join` say since when this KT is not reached, and where the new address stands.
+**Your machines** here shows the command under each one that looks at an old address. The other computer first makes
+sure that the same KT answers and shows its key to no other one. Its creatures go on meanwhile.
+
+**Take one away.** **Remove** in its row under **Your machines**, for a lost laptop for example, ends the connection at once,
+and that computer cannot come back, whether it was on or off at that moment. The others notice nothing. The
+conversations of its creatures stay on its disk, and a worker that runs has the logins it was lent in its memory: for a
+lost computer, change the keys of the providers too. If it also joined
+once with the pass code that is good now, it can still come in with that in your home network: KT says so at that
+moment and has a button for a new pass code.
+
+**Leave.** On the other computer: **Leave** on its page, or `kt join --leave`. Its folder with the sessions stays.
+
+- One computer can work for several KTs: join each of them. Each has a folder of its own there.
+- With user accounts, administrators pair computers. A computer belongs to the account of who allows it, or to
+  the one chosen under **Whose machine**, and is removed with that account.
+- A paired computer has one name, which it gets here. A name that another machine of this KT ever had is not given
+  again, because the conversations of that one belong to it: the new one becomes `laptop-2`. The same computer
+  keeps its name when it is paired again.
+- Machines that joined with the pass code stay as they are. You need no pairing in your own network.
+- [Disconnect](#disconnect-a-machine) and **Block** work as with every machine.
+- Both computers need KohakuTerrarium with this function; a host that is older refuses the connection.
+- Settings → **Security check** lists the way while it is open.
 
 ## Spawn a creature on a worker
 
@@ -313,7 +381,8 @@ computers, others on the network between can read what is sent: the token, the
 conversations and the model logins the host lends. Such a connection works; the
 host and the worker write a warning to their logs, Settings lists the machine
 among the things that are open, and its row in `GET /api/lab/status` says
-`private: false`.
+`private: false`. The addresses of
+[Cloudflare and ngrok](#let-a-computer-of-another-network-join) are encrypted up to that company.
 
 It makes no difference on one computer, inside a VPN or through an SSH tunnel.
 Otherwise put TLS in front of the host, as in
@@ -738,6 +807,8 @@ won't appear in the host's logs.
 | `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | The saved file does not say which creature it belongs to. Start the creature again. |
 | `The host has no valid Codex login to lend to this machine` | The worker has no Codex login of its own, and the one of the host is missing or has expired. Log in on the host (`kt login codex`), then choose the model again; or [log in on the worker](#codex-on-a-worker). |
 | `Codex subscription login expired. Run: kt login codex` | The worker's own login ended. [Log in on the worker](#codex-on-a-worker) again. |
+| `kt join` says that nothing answers at this address | The temporary address is another one since the way opened again. The page of the host shows the one of now. |
+| `kt join` says that another KohakuTerrarium answers there | The address belongs to another KT. Copy it again from the host this computer was paired with. |
 | `worker 'X' is not a connected lab node` (resume) | Worker disconnected. Reconnect via `kt lab-client …` and retry. |
 | Path-form `add_creature("./creature/")` fails on a remote spawn | The worker can't see that path. Either share the filesystem or `studio.deploy.deploy_creature_to_node(...)` first. |
 

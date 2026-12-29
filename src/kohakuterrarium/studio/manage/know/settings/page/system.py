@@ -106,9 +106,20 @@ def _joining_lines(here: Here) -> list[str]:
     return lines
 
 
+def _from_afar(here: Here) -> str:
+    side = here.server.get("remote", {}).get("machines")
+    if side is None:
+        return NOT_KNOWN
+    paired = f"; paired: {counted(side['names'])}" if side["names"] else ""
+    if side["state"] == "closed":
+        return f"closed{paired}"
+    return f"{side['state']}, address {side['address'] or 'not there yet'}{paired}"
+
+
 def _has_machines(here: Here) -> bool:
     lab = here.server.get("machines", {})
-    return bool(lab.get("takes") or lab.get("away"))
+    side = here.server.get("remote", {}).get("machines") or {}
+    return bool(lab.get("takes") or lab.get("away") or side.get("names"))
 
 
 async def machines(here: Here) -> list[str]:
@@ -333,6 +344,34 @@ ENTRIES = (
         words=("second computer", "worker", "lab-host", "laboratory", "pairing token"),
         cards=("machines-add",),
         matters_in=("use-from-outside", "concepts/laboratory"),
+        by_user=ACCESS,
+    ),
+    setting(
+        "sites",
+        "machines-afar",
+        "The way in for computers of other networks over a tunnel, each paired with a code "
+        "and a number and removed by itself. The page of KT cannot be reached there.",
+        _from_afar,
+        "laboratory",
+        words=(
+            "another network",
+            "cloudflare",
+            "ngrok",
+            "pair a computer",
+            "lost laptop",
+        ),
+        cards=("machines-pair",),
+        matters_in=("use-from-outside",),
+        by_user=ACCESS,
+    ),
+    setting(
+        "sites",
+        "machines-joined",
+        "This computer as a machine of another KohakuTerrarium, whose creatures then run "
+        "here: `kt join` in a terminal lists them.",
+        lambda here: "`kt join` tells",
+        "laboratory",
+        words=("join another", "work for another KT", "kt join"),
         by_user=ACCESS,
     ),
     setting(

@@ -9,6 +9,7 @@ from kohakuterrarium.laboratory._internal.envelope import (
 )
 from kohakuterrarium.laboratory._internal.protocol import (
     LAB_PROTOCOL_VERSION,
+    BadNameError,
     HelloPayload,
     ProtocolError,
     RejectPayload,
@@ -39,6 +40,9 @@ async def read_hello(conn: Connection) -> HelloPayload | None:
     except EnvelopeDecodeError as exc:
         _log.warning("malformed first envelope: %s", exc)
         await conn.close()
+        return None
+    except BadNameError as exc:
+        await _send_refusal(conn, "", "invalid_name", str(exc))
         return None
     except ProtocolError as exc:
         _log.warning("invalid Hello: %s", exc)
@@ -80,9 +84,11 @@ async def refuse(
     conn: Connection, hello: HelloPayload, *, reason: str, detail: str
 ) -> None:
     """Tell a client why it may not join, and close its connection."""
-    reject = build_reject(
-        RejectPayload(reason=reason, detail=detail), to_node=hello.client_name
-    )
+    await _send_refusal(conn, hello.client_name, reason, detail)
+
+
+async def _send_refusal(conn: Connection, node: str, reason: str, detail: str) -> None:
+    reject = build_reject(RejectPayload(reason=reason, detail=detail), to_node=node)
     try:
         await conn.send_frame(reject.encode())
     except ConnectionClosed:
@@ -90,9 +96,9 @@ async def refuse(
     await conn.close()
 
 
-async def tell_disconnected(conn: Connection, node: str) -> None:
-    """Tell a client that the user disconnected it here, and that it is to stay off."""
-    reject = RejectPayload(reason="disconnected", detail=platform.node())
+async def tell_parted(conn: Connection, node: str, reason: str) -> None:
+    """Tell a client that the user disconnected or removed it here, so that it stays off."""
+    reject = RejectPayload(reason=reason, detail=platform.node())
     await conn.send_frame(build_reject(reject, to_node=node).encode())
 
 
@@ -100,6 +106,12 @@ async def refuse_disconnected(conn: Connection, hello: HelloPayload) -> None:
     """Refuse a client that the user disconnected here."""
     _log.debug("a disconnected client stays off", client_name=hello.client_name)
     await refuse(conn, hello, reason="disconnected", detail=platform.node())
+
+
+async def refuse_removed(conn: Connection, hello: HelloPayload) -> None:
+    """Refuse a machine whose pairing is not known here any more."""
+    _log.warning("rejecting client: removed", client_name=hello.client_name)
+    await refuse(conn, hello, reason="removed", detail=platform.node())
 
 
 class NotYetError(Exception):
@@ -125,6 +137,7 @@ __all__ = [
     "refuse",
     "refuse_disconnected",
     "refuse_newer",
+    "refuse_removed",
     "refuse_token",
-    "tell_disconnected",
+    "tell_parted",
 ]

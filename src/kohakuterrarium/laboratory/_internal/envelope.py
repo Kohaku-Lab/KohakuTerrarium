@@ -183,18 +183,19 @@ class Envelope:
         try:
             kind = EnvelopeKind(header["kind"])
         except ValueError as exc:
-            raise EnvelopeDecodeError(f"unknown kind: {header['kind']!r}") from exc
+            raise EnvelopeDecodeError("unknown kind") from exc
 
-        try:
-            stream_id = int(header["stream_id"])
-            seq = int(header["seq"])
-        except (TypeError, ValueError) as exc:
+        numbers = (
+            header["stream_id"],
+            header["seq"],
+            header.get("payload_len", 0),
+            header.get("sig_len", 0),
+        )
+        if not all(isinstance(one, int) for one in numbers):
             raise EnvelopeDecodeError(
-                f"stream_id and seq must be integers: {exc}"
-            ) from exc
-
-        payload_len = int(header.get("payload_len", 0))
-        sig_len = int(header.get("sig_len", 0))
+                "stream_id, seq, payload_len and sig_len must be integers"
+            )
+        stream_id, seq, payload_len, sig_len = numbers
         if payload_len < 0 or sig_len < 0:
             raise EnvelopeDecodeError(
                 f"payload_len and sig_len must be non-negative; "

@@ -823,6 +823,20 @@ class TestSockets:
             assert not changes.compare(conn)
         assert ended == [ANN, BEN]
 
+    def test_what_a_deleted_account_has_open_ends_also_when_a_file_is_busy(self, host):
+        app, ended = _app(), []
+        app.state.open_sockets = SimpleNamespace(end=ended.append)
+
+        def is_busy(_account) -> None:
+            raise TimeoutError("machines.json is locked")
+
+        store = SimpleNamespace(remove_account=is_busy)
+        machines = SimpleNamespace(paired=SimpleNamespace(store=store))
+        app.state.remote_access = SimpleNamespace(machines=machines)
+        with pytest.raises(TimeoutError):
+            account_changes.account_changes(app).apply(ANN, None)
+        assert ended == [ANN]
+
     async def test_an_ended_socket_that_only_sends_closes_once(self):
         sockets, passed = OpenSockets(), []
 

@@ -3,9 +3,11 @@
 Ada runs it, Mira may do everything, Jo is limited. Mira gives Jo a page, a text with a
 picture, and a session that runs; each goes on alone from there. Mira's new password ends
 her other browsers, everybody has a Studio project, and Ada says whom to ask. The phone of
-Mira comes in through the address that Ada opened.
+Mira comes in through the address that Ada opened, and so does a computer that runs her
+creatures.
 """
 
+import asyncio
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -26,11 +28,17 @@ from kohakuterrarium.api.auth.db import (
 from kohakuterrarium.api.auth.namespace import user_session_dir
 from kohakuterrarium.api.remote_access.ways.home import HomeWay
 from kohakuterrarium.bootstrap import agent_init, llm as bootstrap_llm
+from kohakuterrarium.laboratory._internal.client import ClientConnector
+from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
+from kohakuterrarium.laboratory.config import ClientConfig
+from kohakuterrarium.laboratory.pairing.joined import JoinedFile
 from kohakuterrarium.llm.media.stored import artifacts_folder
+from kohakuterrarium.machines.joined.asking import answer_to, ask
 from kohakuterrarium.packages.locations import project_dir
 from kohakuterrarium.session.files import newest_sessions
 from kohakuterrarium.studio.usage.spent import spent
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from tests.helpers.network.kt.tunnel import Way
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(120)
@@ -441,3 +449,52 @@ def test_somebody_without_rights_brings_their_own_phone(client, people, tmp_path
         mira.does(gone, method="DELETE")
         assert phone.get("/api/auth/capabilities").status_code == 401
     ada.does(f"{base}/close")
+
+
+def test_a_paired_machine_works_for_one_account(client, people, monkeypatch, tmp_path):
+    """Ada lets one in for Mira, one for herself, and nobody else may; with the account
+    of Mira its machine goes."""
+    ways = client.app.state.remote_access._ways
+    monkeypatch.setitem(ways, "cloudflare_quick", Way("cloudflare_quick", 0))
+    ada, mira = (Browser(client, people[name]).signs_in() for name in ("ada", "mira"))
+    remote = "/api/remote-access"
+    assert mira.asks("POST", f"{remote}/machines/code", json={}).status_code == 403
+    assert mira.asks("GET", "/api/lab/joined").status_code == 403
+    ada.does(f"{remote}/machines/open", {"way": "cloudflare_quick"})
+
+    def side() -> dict:
+        return ada.get(remote)["machines"]
+
+    wait_until_sync(lambda: side()["state"] == "open", what="the address")
+
+    async def joins(name: str, code: str) -> ClientConnector:
+        asked = await ask(side()["address"], code, name)
+        request = ada.get(remote)["request"]
+        assert request["number"] == asked.number
+        allow = f"{remote}/requests/{request['id']}"
+        assert mira.asks("POST", allow, json={"allow": True}).status_code == 403
+        ada.does(allow, {"allow": True})
+        joined, given = await answer_to(asked)
+        file = JoinedFile(tmp_path / name)
+        file.write(joined)
+        config = ClientConfig(given, "", "")
+        machine = ClientConnector(config, WebSocketTransport(), joined=file)
+        await asyncio.wait_for(machine.start(), 20)
+        return machine
+
+    def here(browser: Browser) -> list[str]:
+        clients = browser.get("/api/lab/status")["clients"]
+        return [one["node_id"] for one in clients]
+
+    async def day() -> None:
+        shown = ada.does(f"{remote}/machines/code", {"account": mira.id})
+        attic = await joins("attic", shown["machines"]["code"]["text"])
+        shown = ada.does(f"{remote}/machines/code", {})
+        cellar = await joins("cellar", shown["machines"]["code"]["text"])
+        assert (here(ada), here(mira)) == (["cellar"], ["attic"])
+        ada.does(f"/api/auth/users/{mira.id}", method="DELETE")
+        assert [one["name"] for one in side()["machines"]] == ["cellar"]
+        assert here(ada) == ["cellar"]
+        await asyncio.gather(attic.stop(), cellar.stop())
+
+    asyncio.run(day())

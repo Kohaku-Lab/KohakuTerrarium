@@ -399,7 +399,8 @@ through any more. Such a test waits with `page.wait_for_timeout` or has no liste
 | `command/test_kt_command.py` | the `kt` command, each step a process: doctor → marketplace → install → run a task → search the history → go on in a background server → uninstall |
 | `command/test_kt_not_whole.py` | a checkout is pulled and not installed again: every door names the library that is missing or too old, and the command that brings it |
 | `page/outside/test_machines_page.py` | the page Machines in Chromium: a Gems frames the switch → a port in use → another port → the copied command run by a second `kt` → off → on, at the width of a phone too |
-| `machines/test_join.py` | multi-node, real processes: machines join by the switch, are away while it is off with their creatures at work, come back, also after a restart; `--mode lab-host` wins |
+| `machines/joining/test_paired.py` | multi-node, real processes, a tunnel that leads to this computer: computers of another network are paired with `kt join`, get a new address after a restart, know another host apart, are removed while on and while off; with a fixed address they come back by themselves; the same in ktui |
+| `machines/joining/test_join.py` | multi-node, real processes: machines join by the switch, are away while it is off with their creatures at work, come back, also after a restart; `--mode lab-host` wins |
 | `machines/test_host_killed.py` | multi-node, real processes: messages between two workers and from the user while the host is killed twice; each arrives once |
 | `machines/test_journey.py` | multi-node: lab-host + subprocess lab-client → spawn-on-worker → cross-node chat streaming → remote ops → session sync → resume on a different node |
 | `machines/test_real.py` | multi-node: real uvicorn + WebSocket Lab transport API journeys, including worker spawn/chat/control, identity sync, resume, and topology |

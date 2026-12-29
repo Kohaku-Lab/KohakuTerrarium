@@ -292,6 +292,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "다른 컴퓨터를 연결할 수 있는 KT 실행(`kt serve start --mode lab-host --foreground`와 같음)",
         "Ein KT für mehrere Maschinen starten (wie `kt serve start --mode lab-host --foreground`)",
     ),
+    "Let this computer work for a KT in another network (with a code)": (
+        "讓這台電腦替別的網路裡的 KT 工作（用配對碼）",
+        "让这台电脑为别的网络里的 KT 工作（用配对码）",
+        "このコンピューターを別のネットワークの KT のために働かせる（コードで）",
+        "이 컴퓨터가 다른 네트워크의 KT를 위해 일하게 하기(코드로)",
+        "Diesen Computer für ein KT in einem anderen Netz arbeiten lassen (mit Code)",
+    ),
+    "The other KT shows the address and the code under Settings > Machines. Its creatures then run here too, with the files and programs of this computer. Without a code: the new address of a KT this computer has joined. Without anything: which ones it has joined.": (
+        "另一個 KT 在 設定 > 電腦 顯示位址和配對碼。之後它的生物也會在這裡執行，用這台電腦的檔案和程式。不給配對碼：告訴這台電腦它加入的 KT 換了新位址。什麼都不給：列出它加入了哪些 KT。",
+        "另一个 KT 在 设置 > 机器 显示地址和配对码。之后它的生物也会在这里运行，用这台电脑的文件和程序。不给配对码：告诉这台电脑它加入的 KT 换了新地址。什么都不给：列出它加入了哪些 KT。",
+        "もう一方の KT の 設定 > マシン にアドレスとコードが表示されます。その生物はここでも、このコンピューターのファイルとプログラムを使って動きます。コードなし：参加済みの KT の新しいアドレス。何もなし：参加している KT の一覧。",
+        "다른 KT의 설정 > 머신에 주소와 코드가 나옵니다. 그 뒤 그곳의 생물이 이 컴퓨터의 파일과 프로그램으로 여기서도 실행됩니다. 코드 없이: 이미 참여한 KT의 새 주소. 아무것도 없이: 참여한 KT 목록.",
+        "Das andere KT zeigt Adresse und Code unter Einstellungen > Maschinen. Seine Kreaturen laufen dann auch hier, mit den Dateien und Programmen dieses Computers. Ohne Code: die neue Adresse eines KT, bei dem dieser Computer mitmacht. Ohne alles: bei welchen er mitmacht.",
+    ),
     "Run a lab-client worker (alias for `kt lab-client`)": (
         "讓這台電腦當 Lab worker（同 `kt lab-client`）",
         "让这台电脑成为另一个 KT 的机器（同 `kt lab-client`）",

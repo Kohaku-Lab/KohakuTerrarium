@@ -9,7 +9,7 @@ import { watchRuntimeScope } from "@/platform/scope/runtimeScope"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { translate } from "@/platform/i18n/i18n"
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
-import { remoteAccessAPI, remoteAgentsAPI } from "@/state/remote/api"
+import { remoteAccessAPI, remoteAgentsAPI, remoteMachinesAPI } from "@/state/remote/api"
 import { reasonOf } from "@/platform/api/refusals"
 import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 
@@ -64,7 +64,9 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
     if (!(await refresh())) waiting.stop()
   }, OPENING_MS)
   const isOpening = computed(() =>
-    [status.value, status.value?.agents].some((side) => side?.state === "opening"),
+    [status.value, status.value?.agents, status.value?.machines].some(
+      (side) => side?.state === "opening",
+    ),
   )
   watch(isOpening, (now) => (now ? waiting.start() : waiting.stop()))
 
@@ -154,6 +156,15 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
     answer: (id, allow) => act(() => remoteAccessAPI.answer(id, allow)),
     setPublic: (allow) => act(() => remoteAccessAPI.setPublic(allow)),
     removeDevice: (id) => act(() => remoteAccessAPI.removeDevice(id)),
+    openForMachines: (way) => act(() => remoteMachinesAPI.open(way)),
+    closeForMachines: () => act(() => remoteMachinesAPI.close()),
+    newMachineCode: (account) => act(() => remoteMachinesAPI.newCode(account)),
+    /** Resolves to the answer, whose `knows_code` says that it can still come in at home. */
+    async removeMachine(id) {
+      let answer = null
+      await act(async () => (answer = await remoteMachinesAPI.remove(id)))
+      return answer
+    },
     openForAgents: (way) => act(() => remoteAgentsAPI.open(way)),
     closeForAgents: () => act(() => remoteAgentsAPI.close()),
     expectAgent: () => act(() => remoteAgentsAPI.expect()),

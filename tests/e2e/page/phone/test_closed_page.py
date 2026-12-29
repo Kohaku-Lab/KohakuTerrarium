@@ -126,7 +126,7 @@ def test_a_closed_phone_hears_what_waits(tmp_path, browser):
         {"response": "Hello."},
     ]
     kt = Kt(tmp_path / "home", script)
-    kt.command = "tests.helpers.network.kt_push_service"
+    kt.command = "tests.helpers.network.kt.push_service"
     creature = _painter(tmp_path)
     service, mine, theirs = PushService(), Subscription("phone"), Subscription("tablet")
     anew = Subscription("phone-again")
@@ -328,7 +328,7 @@ def test_what_ends_unanswered_goes_from_the_phone(tmp_path, browser):
             {"response": "Done."},
         ],
     )
-    kt.command = "tests.helpers.network.kt_push_service"
+    kt.command = "tests.helpers.network.kt.push_service"
     service, mine = PushService(), Subscription("phone")
     # What the first one asks for is refused when nobody answers in time.
     for name, limit in (("fern", 5), ("moss", "null"), ("reed", "null")):
@@ -435,7 +435,7 @@ def test_a_question_is_answered_from_its_notification(tmp_path):
         {"response": "I asked."},
     ]
     kt = Kt(tmp_path / "home", script)
-    kt.command = "tests.helpers.network.kt_push_service"
+    kt.command = "tests.helpers.network.kt.push_service"
     service, phone, tablet = PushService(), Subscription("app"), Subscription("tablet")
     with serving(service) as push_url:
         kt.env["KT_TEST_PUSH_SERVICE"] = push_url
@@ -530,7 +530,7 @@ def test_a_question_is_answered_from_its_notification(tmp_path):
 def test_each_account_hears_of_its_own_also_after_a_restart(tmp_path):
     asks = {"match": "Paint", "response": ASKS}
     kt = Kt(tmp_path / "home", [asks, asks, {"response": "Hello."}])
-    kt.command = "tests.helpers.network.kt_push_service"
+    kt.command = "tests.helpers.network.kt.push_service"
     kt.env["KT_AUTH_MULTI_USER"] = "required"
     creature, port = _painter(tmp_path), free_port()
     service, phones = PushService(), {
@@ -657,7 +657,7 @@ def test_somebody_opens_a_copy_from_a_closed_phone(tmp_path, browser):
         {"response": "Here it is."},
     ]
     kt = Kt(tmp_path / "home", script)
-    kt.command = "tests.helpers.network.kt_push_service"
+    kt.command = "tests.helpers.network.kt.push_service"
     kt.env["KT_AUTH_MULTI_USER"] = "required"
     service, mine, errors = PushService(), Subscription("phone"), []
     with serving(service) as push_url:
@@ -768,7 +768,7 @@ def test_two_servers_of_one_kt_tell_a_phone_each_thing_once(tmp_path, browser):
     asks = {"match": "Paint", "response": ASKS.replace("@@wait=true\n", "")}
     looks = {"match": "Look around", "response": "Looked."}
     kt = Kt(tmp_path / "home", [looks, *[asks, {"response": "Asked."}] * 2])
-    kt.command = "tests.helpers.network.kt_push_service"
+    kt.command = "tests.helpers.network.kt.push_service"
     kt.env |= {"KT_AUTH_MULTI_USER": "required", "KT_NODE_PROCESS": "separate"}
     # The process of an account that has nothing to do ends after ten seconds.
     (tmp_path / "home/kt/node.json").write_text('{"idle_minutes": 0.17}')

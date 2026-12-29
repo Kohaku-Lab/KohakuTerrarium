@@ -89,6 +89,7 @@ async def test_a_closing_end_waits_for_what_has_not_left_yet(monkeypatch):
         wire.pace = (400_000, 0.02)
         sender = await transport.connect(wire.address)
         receiver = await anext(server.connections())
+        receiver.trust()
         # Else the system takes the whole message over at once.
         line = sender._ws.transport.get_extra_info("socket")
         line.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 16_384)

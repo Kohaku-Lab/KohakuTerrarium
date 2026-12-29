@@ -28,6 +28,7 @@ from kohakuterrarium.cli.words import (
 from kohakuterrarium.cli.words.help import admin as admin_help
 from kohakuterrarium.cli.words.help import commands, daily, gem, running, server, tools
 from kohakuterrarium.cli.words.serving import (
+    join,
     link,
     mcp_serve,
     serve,
@@ -73,6 +74,7 @@ WORDS: Table = (
     | errors.WORDS
     | history.WORDS
     | installs_words.WORDS
+    | join.WORDS
     | keys.WORDS
     | link.WORDS
     | machine_words.WORDS
@@ -101,6 +103,7 @@ say = speaker(WORDS)
 _REASONS: Table = (
     damage.WORDS
     | errors.WORDS
+    | join.WORDS
     | mcp_serve.WORDS
     | packages.WORDS
     | pictures.WORDS

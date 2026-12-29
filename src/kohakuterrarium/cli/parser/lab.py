@@ -123,6 +123,40 @@ def add_client_alias(subparsers) -> None:
     _worker_options(parser)
 
 
+def add_join_subparser(subparsers) -> None:
+    """Register ``kt join``: this computer works for a KT in another network."""
+    parser = subparsers.add_parser(
+        "join",
+        help="Let this computer work for a KT in another network (with a code)",
+        description=(
+            "The other KT shows the address and the code under Settings > Machines. "
+            "Its creatures then run here too, with the files and programs of this "
+            "computer. Without a code: the new address of a KT this computer has "
+            "joined. Without anything: which ones it has joined."
+        ),
+    )
+    parser.add_argument(
+        "address", nargs="?", default="", help="as the other KT shows it"
+    )
+    parser.add_argument("code", nargs="?", default="", help="good once, for 5 minutes")
+    parser.add_argument(
+        "--name", default="", help="name of this computer there (default: its own)"
+    )
+    parser.add_argument(
+        "--at-login",
+        action="store_true",
+        help="run in the background, and join again whenever you log in to this computer",
+    )
+    parser.add_argument(
+        "--leave", action="store_true", help="work for that KT no more (--name: which)"
+    )
+    parser.add_argument(
+        "--home-dir",
+        default="",
+        help="config folder of KT (default ~/.kohakuterrarium)",
+    )
+
+
 def add_service_subparser(subparsers) -> None:
     """Register ``kt service`` and its subcommands."""
     service = subparsers.add_parser(

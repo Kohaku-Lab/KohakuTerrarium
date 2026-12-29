@@ -222,7 +222,7 @@ async def set_start_at_login(
 @router.post(
     "/pairing-tokens/rotate",
     response_model=RotateResult,
-    dependencies=[Depends(require_operator), Depends(takes_workers)],
+    dependencies=[Depends(require_operator)],
 )
 async def rotate_pairing_token(
     request: Request,
@@ -230,12 +230,13 @@ async def rotate_pairing_token(
     service: Any = Depends(known_workers),
     user: User | None = Depends(get_optional_user),
 ) -> RotateResult:
-    """Install a fresh token for new joins, for the caller or for ``account``.
+    """Install a fresh token for new joins, for the caller or for ``account``, also
+    while no address is open.
 
     A worker belongs to the account of its token. Connected workers stay; only
     subsequent handshakes must present the new token. A token this server made is
-    kept for its next start, and by the workers that start at login; one given by
-    the operator applies again then.
+    kept for its next start, and by the workers that joined with one and start at login;
+    one given by the operator applies again then. Paired machines never get to know it.
     """
     state = request.app.state
     owner = account if account is not None else getattr(user, "id", None)
@@ -246,7 +247,10 @@ async def rotate_pairing_token(
     # A given main token comes back when the server starts again.
     lasts = state.lab_token_made or token != state.lab_token
     if service is not None and lasts:
-        await at_login.renew_token(service, token)
+        paired = service.host.paired_clients().values()
+        shown = service.host.alive_clients() - set(paired)
+        service.host.code_changed()
+        await at_login.renew_token(service, token, shown)
     return RotateResult(
         token=token,
         note=(

@@ -14,7 +14,7 @@ In `required` mode `login_gate.UserLoginMiddleware` closes every `/api/*` and
 that must work before login is added to `PUBLIC_PATHS` there and to the table in
 `tests/unit/api/auth/gates/test_login_gate.py`. Each account has a node of its own in every
 mode (`nodes/scopes.py`), and workers of its own: `nodes/worker_tokens.py` finds the account of
-the token a worker shows.
+the token a worker shows, and of a paired machine by whoever allowed it.
 
 `accounts/first_admin.py` says who the first administrator is and what is theirs. While accounts
 are on and there is none, the console, the log and the login page name the command, and

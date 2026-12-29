@@ -1,14 +1,16 @@
 # `api.remote_access`: use KT from outside
 
 A switch at the computer opens a second port, the **entrance**, and leads an address to it: the
-home network, or a tunnel. Two **audiences** come in there, each opened and closed by itself:
+home network, or a tunnel. Three **audiences** come in there, each opened and closed by itself:
 the user's own devices, allowed once by QR code and number, get all of KT; agents such as
-ChatGPT, allowed once by a number or let in by a key, get tools and nothing of KT.
+ChatGPT, allowed once by a number or let in by a key, get tools and nothing of KT; machines of
+another network, allowed once by code and number, get a line of the laboratory and nothing else.
 Closed by default. A restart opens only a fixed address (`Way.reopens`) that was open.
 
 ```
-device --> address --> entrance (own port) --> agents' door --> gate --> the app object
-agent  --> address --> entrance (own port) --> agents' door --> sign-in, or the tools
+device  --> address --> entrance (own port) --> machines' door --> agents' door --> gate --> the app object
+agent   --> address --> entrance (own port) --> machines' door --> agents' door --> sign-in, or the tools
+machine --> address --> entrance (own port) --> machines' door --> pairing, or its line
 ```
 
 | Part | What it does |
@@ -18,6 +20,7 @@ agent  --> address --> entrance (own port) --> agents' door --> sign-in, or the 
 | `shared_address.py` | whether the page has a fixed address open, for `kt mcp-serve`, which can have the same one |
 | `audience.py` | what an audience does when its address opens and closes, and the way it uses; `Devices` is the one of phones |
 | `agents/` | the other audience: `agents.py` (all of it together), `door.py` (in front of the gate), `desk.py` (who waits), `store.py` (who was allowed), `routes.py` |
+| `machines/` | the third audience: `machines.py` (all of it together), `door.py` (in front of the agents' door), `line.py` (a socket as a connection of the laboratory); who was allowed is in `api/machines/paired/` |
 | `agents/signin/` | KT as an OAuth server: the steps (`provider.py`, `app.py`), which programs there are (`clients.py`), the page with the number |
 | `agents/tools/` | what agents use: the tools of `kt mcp-serve` in this server (`workshop.py`), the shared list of folders, a screen, KT as a manager |
 | `remembered.py` | the fixed address that was open, for the next start |
@@ -76,6 +79,13 @@ agent  --> address --> entrance (own port) --> agents' door --> sign-in, or the 
 - The agents' door answers its own few paths (`agents/paths.py`) and only while agents are an
   audience of that address; everything else is the gate's. A token or key of an agent opens no
   route of KT. While an address is open for agents only, a paired device is a stranger there.
+- The machines' door answers three paths (`laboratory/pairing/address.py`) and only while machines
+  are an audience of that address. It refuses requests with an `Origin`, which only a browser sends,
+  and the pass code of the laboratory. While an address is open for machines only, a paired device
+  is a stranger there, and `/hand/` and the pairing page are not there.
+- A machine is known by the public half of its key; the host signs first (`laboratory/README.md`,
+  "Paired machines"). A removed one loses its line at once, on every server of the folder
+  within three seconds.
 - Who may let a device, page or agent in (`rules.py`, `may_answer`): somebody at the computer, a
   paired device or page, or an administrator who signed in, each only if they may use the switch.
   Everybody else with an account lets in phones of their own (`own_phones.py`,

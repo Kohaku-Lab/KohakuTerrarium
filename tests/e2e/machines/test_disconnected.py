@@ -13,7 +13,7 @@ import pytest
 
 from tests.e2e._kt import Server, free_port
 from tests.e2e.machines.test_comes_back import _has_all
-from tests.e2e.machines.test_join import WHOLE, _begin, _machine
+from tests.e2e.machines.joining.test_join import WHOLE, _begin, _machine
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(300)

@@ -53,7 +53,7 @@ class Way(Protocol):
     """One of the ways of the switch."""
 
     id: str
-    # Which audiences can come in here: "devices", "agents".
+    # Which audiences can come in here: "devices", "agents", "machines".
     serves: tuple[str, ...]
     # Not promised to work well; the pages say so.
     experimental: bool

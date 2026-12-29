@@ -11,6 +11,7 @@ from starlette.types import ASGIApp
 
 from kohakuterrarium.hosting.page_socket import PageSocket
 from kohakuterrarium.hosting.quiet_server import QuietServer
+from kohakuterrarium.laboratory._internal.transport.ws import LAB_WS_MAX_SIZE
 from kohakuterrarium.utils.network.host_api import announce, withdraw
 
 _START_SECONDS = 10
@@ -63,6 +64,8 @@ class Listener:
                 proxy_headers=False,
                 server_header=False,
                 ws=PageSocket,
+                # The machines of a laboratory send whole sessions.
+                ws_max_size=LAB_WS_MAX_SIZE,
                 timeout_graceful_shutdown=_DRAIN_SECONDS,
             )
         )

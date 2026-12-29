@@ -59,7 +59,7 @@ class TunneledWay:
     """A way whose address a tunnel program leads to the entrance."""
 
     id: str
-    serves = ("devices", "agents")
+    serves = ("devices", "agents", "machines")
     experimental = False
     temporary = False
     reopens = True
