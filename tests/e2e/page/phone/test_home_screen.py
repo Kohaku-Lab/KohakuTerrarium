@@ -76,4 +76,17 @@ def test_kt_is_opened_from_the_home_screen(tmp_path, browser):
         assert chrome.send("Page.getAppManifest")["errors"] == []
         errors = chrome.send("Page.getInstallabilityErrors")["installabilityErrors"]
         assert {error["errorId"] for error in errors} <= {"in-incognito"}
+
+    # KT starts again: the phone gets in as before, until somebody closes the address.
+    with kt.serve() as server:
+
+        def state():
+            return server.get(OUTSIDE)["state"]
+
+        wait_until_sync(lambda: state() == "open", what="the address", timeout=60)
+        page.goto(address)
+        page.get_by_text("Tea").first.wait_for(timeout=SHOWN)
+        server.post(f"{OUTSIDE}/close", {})
         android.close()
+    with kt.serve() as server:
+        assert state() == "closed"

@@ -42,7 +42,7 @@ class HomeWay:
     serves = ("devices",)
     experimental = False
     temporary = False
-    reopens = False
+    reopens = True
     download = None
     setup = None
 
@@ -74,7 +74,9 @@ class HomeWay:
 
     async def connect(self, listener: "Listener") -> Line:
         # The same port next time keeps the address, and with it the paired devices.
-        await asyncio.to_thread(write_json, self._port_file, {"port": listener.port})
+        if not listener.beside:
+            port = {"port": listener.port}
+            await asyncio.to_thread(write_json, self._port_file, port)
         host = f"[{listener.host}]" if ":" in listener.host else listener.host
         return _HomeLine(
             f"http://{host}:{listener.port}",

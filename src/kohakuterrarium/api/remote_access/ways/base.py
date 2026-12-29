@@ -59,7 +59,7 @@ class Way(Protocol):
     experimental: bool
     # The address is a new one every time, so its devices end with it.
     temporary: bool
-    # Opens again after a restart, when it was open.
+    # Opens again after a restart, until somebody closes it.
     reopens: bool
     # Gets the program the way needs, when it needs one.
     download: "ProgramDownload | None"

@@ -5,7 +5,7 @@ from kohakuterrarium.api.remote_access.ways.home import FIRST_PORT, HomeWay
 
 
 class _Listener:
-    host, port = "192.168.1.5", 9123
+    host, port, beside = "192.168.1.5", 9123, False
 
 
 async def test_the_address_is_this_computers_and_its_port_stays(tmp_path):

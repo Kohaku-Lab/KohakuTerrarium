@@ -6,7 +6,7 @@ export default {
       "Use the KT on this computer from your phone, or let an agent such as ChatGPT use this computer.",
     "remote.ways.title": "How other devices reach this computer",
     "remote.ways.hint":
-      "Closed until you open it. Your own domain and ngrok open again by themselves when KT restarts; the others do not.",
+      "Closed until you open it. What you opened opens again by itself when KT restarts, until you close it. Only a temporary address does not.",
     "remote.cutOff": "This device is cut off now, until the address is opened again.",
     "remote.state.openHere":
       "Open, and this device came in here. If you close it or open another way, this device is cut off until somebody opens it again.",
@@ -159,7 +159,7 @@ export default {
     "settings.desc.remote": "用手機使用這台電腦上的 KT，或讓 ChatGPT 這類 agent 使用這台電腦。",
     "remote.ways.title": "其他裝置如何連到這台電腦",
     "remote.ways.hint":
-      "預設關閉，需要時再開啟。KT 重新啟動後，你自己的網域和 ngrok 會自動再開啟，其他的不會。",
+      "預設關閉，需要時再開啟。開過之後，KT 每次重新啟動都會自動再開啟，直到你關閉它；只有臨時網址不會。",
     "remote.cutOff": "這個裝置現在斷線了，要等網址再打開才連得上。",
     "remote.state.openHere":
       "已開啟，這個裝置就是從這裡進來的。關閉它或改用其他方式後，這個裝置會斷線，要等有人再次開啟才能連上。",
@@ -301,7 +301,7 @@ export default {
     "settings.desc.remote": "用手机使用这台电脑上的 KT，或让 ChatGPT 这类 Agent 使用这台电脑。",
     "remote.ways.title": "其他设备如何连到这台电脑",
     "remote.ways.hint":
-      "默认关闭，需要时再打开。KT 重新启动后，你自己的域名和 ngrok 会自动再打开，其他的不会。",
+      "默认关闭，需要时再打开。打开过之后，KT 每次重新启动都会自动再打开，直到你关闭它；只有临时网址不会。",
     "remote.cutOff": "这个设备已经断开，要等网址再次打开才能连上。",
     "remote.state.openHere":
       "已打开，这个设备就是从这里进来的。关闭它或改用其他方式后，这个设备会断开，要等有人再次打开才能连上。",
@@ -444,7 +444,7 @@ export default {
       "スマートフォンからこのコンピューターの KT を使ったり、ChatGPT のようなエージェントにこのコンピューターを使わせたりします。",
     "remote.ways.title": "ほかのデバイスからの接続方法",
     "remote.ways.hint":
-      "開くまでは閉じています。KT を再起動すると、自分のドメインと ngrok は自動でまた開きます。ほかは開きません。",
+      "開くまでは閉じています。一度開くと、閉じるまでは KT を再起動しても自動でまた開きます。一時的なアドレスだけは開きません。",
     "remote.cutOff": "このデバイスは切断されました。アドレスがまた開かれるまで使えません。",
     "remote.state.openHere":
       "開いています。このデバイスはここから入っています。閉じるか別の方法を開くと、誰かがまた開くまでこのデバイスは切断されます。",
@@ -604,7 +604,7 @@ export default {
       "휴대폰에서 이 컴퓨터의 KT를 쓰거나 ChatGPT 같은 에이전트가 이 컴퓨터를 쓰게 합니다.",
     "remote.ways.title": "다른 기기가 이 컴퓨터에 연결하는 방법",
     "remote.ways.hint":
-      "직접 열기 전에는 닫혀 있습니다. KT를 다시 시작하면 내 도메인과 ngrok은 저절로 다시 열리고 나머지는 열리지 않습니다.",
+      "직접 열기 전에는 닫혀 있습니다. 한 번 열면 닫을 때까지 KT를 다시 시작해도 저절로 다시 열립니다. 임시 주소만 다시 열리지 않습니다.",
     "remote.cutOff": "이 기기의 연결이 끊겼습니다. 주소가 다시 열릴 때까지 사용할 수 없습니다.",
     "remote.state.openHere":
       "열려 있으며, 이 기기도 이 주소로 연결되어 있습니다. 닫거나 다른 방법을 열면 누군가 다시 열 때까지 이 기기의 연결이 끊깁니다.",
@@ -757,7 +757,7 @@ export default {
       "KT auf diesem Computer vom Handy aus nutzen oder einen Agenten wie ChatGPT diesen Computer nutzen lassen.",
     "remote.ways.title": "Wie andere Geräte diesen Computer erreichen",
     "remote.ways.hint":
-      "Geschlossen, bis du es öffnest. Deine eigene Domain und ngrok öffnen sich nach einem Neustart von KT von selbst wieder, die anderen nicht.",
+      "Geschlossen, bis du es öffnest. Was du geöffnet hast, öffnet sich nach jedem Neustart von KT von selbst wieder, bis du es schließt. Nur eine vorübergehende Adresse nicht.",
     "remote.cutOff": "Dieses Gerät ist jetzt getrennt, bis die Adresse wieder geöffnet wird.",
     "remote.state.openHere":
       "Offen, und dieses Gerät ist auf diesem Weg verbunden. Wenn du ihn schließt oder einen anderen öffnest, ist dieses Gerät getrennt, bis jemand ihn wieder öffnet.",
