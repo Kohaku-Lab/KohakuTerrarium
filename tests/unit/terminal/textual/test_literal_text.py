@@ -24,6 +24,7 @@ from kohakuterrarium.terminal.textual.widgets.panels import (
 )
 from kohakuterrarium.terminal.textual.widgets.ui_event_modals import BusConfirmModal
 from tests.helpers.terminal.full_terminal import HOSTILE, words
+from tests.helpers.waiting import wait_until
 
 CARD = {
     **{key: HOSTILE for key in ("title", "subtitle", "footer")},
@@ -110,8 +111,7 @@ async def test_a_long_question_scrolls_and_its_buttons_stay(lines):
         scroll = screen.query_one("#bus-confirm-scroll")
         for _ in range(12):
             await pilot.press("pagedown")
-        await pilot.pause()
-        assert scroll.scroll_y == scroll.max_scroll_y
+        await wait_until(lambda: scroll.scroll_y == scroll.max_scroll_y)
         assert (scroll.max_scroll_y > 50) is (lines > 1)
         hint = screen.query_one("#bus-confirm-container").border_subtitle
         assert bool(hint) is (lines > 1)
