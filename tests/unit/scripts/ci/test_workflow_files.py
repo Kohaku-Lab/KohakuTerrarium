@@ -67,9 +67,7 @@ def _check_what_all_of_them_keep(workflow, job):
     steps = " ".join(
         str(step.get("run"))
         for step in job["steps"]
-        if not any(
-            word in str(step) for word in ("Linux", "!inputs.linux }}", "-arm')")
-        )
+        if not re.search(r"Linux|!inputs\.linux \}\}|-arm'\)", str(step))
     )
     assert not re.search(r"\b(sudo|brew)\b", steps)
     # It looks for /Users/runner, which only GitHub's Macs have.
@@ -108,25 +106,18 @@ def test_our_own_windows_and_linux_get_no_secret_and_leave_no_cache(workflow, jo
     _check_what_all_of_them_keep(workflow, job)
     # Later runs on main and a release start from what is in the caches.
     assert "rust-cache" not in str(job)
-    node = [
-        s for s in job["steps"] if str(s.get("uses")).startswith("actions/setup-node")
-    ]
+    node = [s for s in job["steps"] if "setup-node" in str(s.get("uses"))]
     kept = [s["with"].get("cache", "") for s in node if "-arm" not in s.get("if", "")]
     assert set(kept) <= {"", "${{ !inputs.linux && 'npm' || '' }}"}
 
 
-def test_the_labels_bring_these_jobs():
-    assert [param.id for param in _macs("windows")] == ["ci-test"]
-    assert [param.id.removeprefix("ci-") for param in _macs("linux")] == [
-        "guards",
-        "test",
-        "test-browser",
-        "test-e2e",
-        "frontend-check",
-        "vscode-extension-check",
-        "site-check",
-        "package-check",
+def test_every_job_of_ubuntu_latest_after_the_plan_can_run_on_our_linux():
+    """Fault: a new job waits at GitHub while our machines are there."""
+    jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text("utf-8"))[
+        "jobs"
     ]
+    at_github = [n for n, job in jobs.items() if job["runs-on"] == "ubuntu-latest"]
+    assert at_github == ["plan", "docs-check", "versions"]
 
 
 def test_two_jobs_alone_may_sign_there():

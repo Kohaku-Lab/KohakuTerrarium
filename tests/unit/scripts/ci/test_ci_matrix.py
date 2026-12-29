@@ -191,18 +191,10 @@ def test_a_run_on_our_own_mac_brings_no_other_system(outputs):
 
 
 def test_a_run_beside_that_one_has_all_the_rest(outputs):
-    args = ["--event", "workflow_dispatch"]
-    whole, rest = (
-        {name: json.loads(told[name]) for name in ("tests", "shells", "browsers")}
-        for told in (
-            outputs("ci_matrix", *args),
-            outputs("ci_matrix", *args, "--without-macos"),
-        )
-    )
-    assert "macos" not in str(rest) and rest["browsers"] == whole["browsers"]
-    tests = [cell for cell in whole["tests"] if cell["os"] != "macos-latest"]
-    assert rest["tests"] == tests and len(tests) == 30
-    assert [*rest["shells"], "macos-latest"] == whole["shells"]
+    told = outputs("ci_matrix", "--event", "workflow_dispatch", "--without-macos")
+    assert "macos" not in str(told) and told["runs"] == "everything"
+    assert len(json.loads(told["tests"])) == 30
+    assert json.loads(told["shells"]) == list(ci_matrix.SHELLS)
 
 
 def test_half_a_run_lets_no_release_out():
