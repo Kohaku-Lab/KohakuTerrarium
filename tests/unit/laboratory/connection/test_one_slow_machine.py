@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request
 
 from kohakuterrarium.api.answers.errors import kt_error_handler
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.routes.gems.looks import get_looks
 from kohakuterrarium.api.link import door
 from kohakuterrarium.api.routes.sessions_v2 import active, guests
@@ -33,6 +34,7 @@ pytestmark = pytest.mark.timeout(60)
 
 def pages(service):
     app = FastAPI()
+    app.state.remote_access = RemoteAccess(app)
     app.dependency_overrides[get_service] = lambda: service
     app.dependency_overrides[get_looks] = lambda: MadeLooks([])
     app.add_exception_handler(KTError, kt_error_handler)

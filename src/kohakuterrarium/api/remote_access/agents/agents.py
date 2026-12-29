@@ -121,11 +121,13 @@ class Agents(Audience):
 
     async def welcome(self, opening: "Opening", asked: bool) -> None:
         await self.workshop.start()
-        guest = opening.way.guest()
-        if asked and guest is None:
+        if not asked:
+            return
+        if guest := opening.way.guest():
+            name, key = guest
+            await self._seat(name, key, opening.place)
+        else:
             self.desk.expect()
-        elif asked:
-            await self._seat(*guest, opening.place)
 
     async def say_goodbye(self, opening: "Opening", code: int) -> bool:
         await self.connections.end_all(code, opening.origin)

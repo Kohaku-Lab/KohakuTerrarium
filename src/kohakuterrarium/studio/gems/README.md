@@ -69,8 +69,8 @@ gems/
   Results of `NOTES` stay whole, what was shortened stays as it is, and the wake says so.
   Of the texts of earlier wakes `wake_text.shorter` leaves out the list and what ran then.
 - The loaded session has the choice of the model (`Agent.chosen_model`), wherever it was
-  made; the card reads it there (`host/choice.py`). `Gem.model` is what a new session starts
-  with. A model saved while a turn runs or the session is not loaded waits
+  made; the card reads it there (`host/choice.py`). `model` in its record is what a new session
+  starts with. A model saved while a turn runs or the session is not loaded waits
   (`GemState.model_waits`) for the end of the turn (`GemsPlugin.on_turn_end`) or the load.
 - `host/session.py` makes the creature of the saved session anew from its present files
   (`take_files` of `studio/node/sessions/changing/remaking.py`) whenever it loads the session, and has it loaded

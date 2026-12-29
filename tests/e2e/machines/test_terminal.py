@@ -195,8 +195,8 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
             stop(server, bay)
 
             listed = host.run("resume")
-            [row] = [line for line in listed.stdout.splitlines() if TITLE in line]
-            assert row.endswith("on desk"), listed.stdout
+            [row] = [line for line in listed.stderr.splitlines() if TITLE in line]
+            assert row.endswith("on desk"), listed.stderr
             assert homes(server) == {solo: "_host"}
 
             with at_the_terminal(from_another_session, asks):

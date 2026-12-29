@@ -139,7 +139,7 @@ class OwnRooms:
             return Outcome(ONLY_WORDS.format(to=to), failed=True)
         if target is not None:
             given = {"to": target.creature_id, "message": text}
-            result = await GroupSendTool()._execute(given, context)
+            result = await GroupSendTool().execute(given, context)
             said = f"{target.name} has it. An answer comes to you as a message."
         else:
             if channel not in group.graph.channels:
@@ -154,7 +154,7 @@ class OwnRooms:
                 )
             answers = str(args.get("reply_to") or "").strip().removeprefix("#")
             given = {"channel": channel, "message": text, "reply_to": answers}
-            result = await SendChannelTool()._execute(given, context)
+            result = await SendChannelTool().execute(given, context)
             said = f"It stands in {name}."
         if result.error:
             return Outcome(result.error, failed=True)
