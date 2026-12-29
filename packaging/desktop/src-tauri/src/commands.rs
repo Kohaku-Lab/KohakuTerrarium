@@ -81,7 +81,7 @@ pub fn capabilities() -> Value {
         "shellUpdateAhead": crate::updater::ahead::supported(),
         "diagnostics": true,
         "keepAwake": true,
-        "contextMenus": true,
+        "contextMenus": crate::context_menu::supported(),
         "windowChrome": cfg!(windows),
         "recentSessions": cfg!(windows),
         "explorerVerbs": cfg!(windows) && !crate::development::active(),

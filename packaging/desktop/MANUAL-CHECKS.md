@@ -107,6 +107,11 @@ On a Mac somebody works at, with Settings -> Computer and browser -> Mac program
 - Install the `.deb` (Ubuntu 22.04 or later) and the `.rpm` (Fedora) on a real desktop: the app starts from the launcher entry, opens a window, and a `.kohakutr` file and a `kt://` link open in it.
 - Run the `.AppImage` directly: Settings -> Desktop app -> Check for updates offers the install button; on a `.deb` or `.rpm` install the same row offers "Open the releases page" instead.
 - On a Wayland session (KDE) right-click a tab, a project, a running and a saved session in the left rail: KT's own menu opens at the pointer, stays inside the window at its edges, and a click beside it or Escape closes it. Shift+F10 and the menu key open it at the item that has the focus. The same on X11.
+- On Wayland right-click a text field and marked text: the menu of the WebView opens at the pointer, and Copy and Paste work. Right-click a picture: Copy image, Save image as... and Open in a new window work.
+- On Wayland drag a session tab out of the window: a window opens where the desktop puts it, and no text of the page is marked meanwhile. Quit with it open and start again: it comes back, and the main window has its size.
+- Drag a file from the Workspace tree into Dolphin and into an editor, one with a space and a non-ASCII name too: the file arrives. The same on X11.
+- On Wayland show the creatures window from the search: it can be dragged by its head; other windows can cover it. The settings of a desktop pet offer no switch for the desktop.
+- On KDE right-click the tray icon: its menu opens at the icon, and "Show KohakuTerrarium" brings the window back.
 - On a Wayland session the Shortcuts section of Settings -> Desktop app is absent; on X11 the summon shortcut works.
 - Turn on close-to-tray on GNOME without the AppIndicator extension: the window closes with no icon to bring it back, so leave it off there.
 
