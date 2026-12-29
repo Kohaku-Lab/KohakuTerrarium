@@ -4,7 +4,7 @@ import { nameOf } from "@/features/gems/model/diary"
 import { toolName } from "@/features/chat/tools/chatToolGrouping"
 import { argsOf } from "@/features/chat/tools/toolArgs"
 
-// So many different steps are named; the others are counted.
+// So many kinds of steps are named, and so many subjects of each; the others are counted.
 const NAMED = 2
 const LONGEST = 80
 
@@ -53,15 +53,39 @@ const KINDS = {
   info: () => ["learned", "other"],
   skill: () => ["learned", "other"],
   search_history: () => ["past", "other"],
+  memory: (args) =>
+    (args.action || "read") === "read" ? ["recalled", "other"] : ["remembered", "other", args.name],
+  scratchpad: (args) =>
+    args.action === "set" ? ["remembered", "other", args.key] : ["recalled", "other"],
+  notebook_read: (args) => ["read", "read", fileOf(args)],
+  notebook_edit: (args) => ["changed", "write", fileOf(args)],
+  group_add_node: (args) => ["invited", "given", args.name],
+  group_send: (args) => ["sent", "writes", args.message],
+  send_channel: (args) => ["sent", "writes", args.message],
+  send_message: (args) => ["sent", "writes", args.message],
+  image_gen: () => ["picture", "other"],
+  video_gen: () => ["video", "other"],
+  adjust_view: () => ["view", "other"],
+  wake_later: () => ["wake", "list"],
+  delete_trigger: () => ["wake", "list"],
 }
+
+// The families of the other tools, by how their names begin.
+const FAMILIES = [
+  ["browser_", ["browser", "browser"]],
+  ["computer_", ["computer", "computer"]],
+  ["group_drive", ["goal", "other"]],
+  ["drive_", ["goal", "other"]],
+  ["group_", ["team", "other"]],
+  ["mcp_", ["service", "other"]],
+]
 
 function kindOf(call) {
   if (call.kind === "subagent") return ["helper", "helper"]
   const name = toolName(call.name)
   if (Object.hasOwn(KINDS, name)) return KINDS[name](argsOf(call) || {})
-  if (name.startsWith("browser_")) return ["browser", "browser"]
-  if (name.startsWith("computer_")) return ["computer", "computer"]
-  return ["other", "other", name]
+  const family = FAMILIES.find(([begins]) => name.startsWith(begins))
+  return family ? family[1] : ["other", "other", name]
 }
 
 // What its row, a card or the text already shows, or what is nobody's concern.
@@ -77,16 +101,23 @@ function said(group, kind, what, t) {
   return words ? text : text.replace(/\s*[:：]?\s*$/u, "")
 }
 
-/** What `calls` did, in one line; "" for none that is worth words. */
+/** What `calls` did, in one line, those of one kind together; "" for none that is worth words. */
 export function stepsText(calls, t) {
-  const all = calls.filter(isStep).map((call) => {
+  const kinds = new Map()
+  for (const call of calls.filter(isStep)) {
     const [kind, , what] = kindOf(call)
-    return said("step", kind, what, t)
+    const subjects = kinds.get(kind) || new Set()
+    kinds.set(kind, subjects.add(short(what)))
+  }
+  if (!kinds.size) return ""
+  const and = t("gems.diary.and")
+  let more = 0
+  const texts = [...kinds].map(([kind, subjects], at) => {
+    const named = at < NAMED ? [...subjects].filter(Boolean).slice(0, NAMED) : []
+    more += at < NAMED ? subjects.size - Math.max(1, named.length) : subjects.size
+    return said("step", kind, named.join(and), t)
   })
-  const kinds = [...new Set(all)]
-  if (!kinds.length) return ""
-  const text = kinds.slice(0, NAMED).join(t("gems.diary.and"))
-  const more = kinds.length - NAMED
+  const text = texts.slice(0, NAMED).join(and)
   return more > 0 ? t("gems.step.more", { text, n: more }) : text
 }
 

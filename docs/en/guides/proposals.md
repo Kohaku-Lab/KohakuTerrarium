@@ -86,6 +86,8 @@ again, if it is exactly the one on the card. Everything else follows
 The plain terminal has no buttons: there the card says which words to type, and typing just `yes` is the button.
 An agent from outside KT, a [symbiont](symbionts.md), runs the commands on its card itself, in its own
 program.
+Commands stand on the card as they are. Calls of other tools are behind **Details**, because the card already says in
+a sentence what your yes does; without such a sentence they stand open.
 
 ## Who else may answer
 
