@@ -191,6 +191,29 @@ async def test_a_question_is_answered_before_and_after_the_creature_went_on(tmp_
     await talk.hears("Moss it is.")
     assert 'Fern or moss?"] picked "Moss"' in talk.heard()
 
+    # Work without a word on what a yes does is shown at once, with a plain yes; and
+    # options beside a yes are shown as options, and the creature is told.
+    await talk.rests()
+    (tmp_path / "shelf.txt").write_text("oak\n", encoding="utf-8")
+    talk.llm.script += ScriptedLLM(
+        [
+            _ask(title="Is the shelf right?", show=["shelf.txt"]),
+            _ask(title="Oak or ash?", options=["Oak", "Ash"], yes="I buy it."),
+            "Both are shown.",
+            "The shelf is right.",
+            "Ash it is.",
+        ]
+    ).script
+    await talk.say("a shelf")
+    shelf = await talk.asked("Is the shelf right?")
+    wood = await talk.asked("Oak or ash?")
+    assert "a plain Yes and No" in talk.heard() and "no Yes on it" in talk.heard()
+    assert talk.press(shelf.id, "yes") == "accepted"
+    await talk.hears("The shelf is right.")
+    assert talk.press(wood.id, "submit", selected="2") == "accepted"
+    await talk.hears("Ash it is.")
+    assert 'Oak or ash?"] picked "Ash"' in talk.heard()
+
     # What it says it ran stands beside how that ended, the newest run of each.
     await talk.rests()
     ran = [

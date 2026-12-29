@@ -10,6 +10,7 @@ from kohakuterrarium.builtins.tools.ask.shown import SentFile, Shelf
 from kohakuterrarium.builtins.tools.ask.spec import (
     left_out,
     question_event,
+    shown_as,
     title_of,
 )
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
@@ -83,7 +84,9 @@ async def ask_from_outside(
     if former is not None:
         desk.replaced(former)
     await put(event)
-    return {"id": event.payload["question_id"], "version": event.payload["number"]}
+    put_as = {"id": event.payload["question_id"], "version": event.payload["number"]}
+    remark = shown_as(args, event.payload)
+    return {**put_as, "remark": _as_typed(remark)} if remark else put_as
 
 
 def _as_typed(reason: str) -> str:
