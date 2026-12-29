@@ -2,6 +2,8 @@
 
 import asyncio
 
+import pytest
+
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.plugin.base import BasePlugin
@@ -130,3 +132,21 @@ async def test_open_questions_end_with_the_terminal():
         session.stop()
         answers = await asyncio.wait_for(asyncio.gather(*open_still), 5)
         assert answers == [None, False]
+
+
+@pytest.mark.parametrize("steps", [1, 2, 3])
+@pytest.mark.parametrize("kind", ["selection", "confirm"])
+async def test_the_terminal_ends_in_the_moment_a_question_opens(kind, steps):
+    """Fault: it ended with an error, for the question did not find its own parts."""
+    async with full_terminal() as screen:
+        session = screen.session
+        if kind == "confirm":
+            asked, unanswered = session.show_confirm_modal("Continue?"), False
+        else:
+            options = [{"value": "one", "label": "One"}]
+            asked, unanswered = session.show_selection_modal("Pick", options), None
+        answer = asyncio.create_task(asked)
+        for _ in range(steps):
+            await asyncio.sleep(0)
+        session.stop()
+        assert await asyncio.wait_for(answer, 5) is unanswered
