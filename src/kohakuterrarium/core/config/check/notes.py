@@ -14,7 +14,7 @@ sandbox_profile = deferred_module("kohakuterrarium.modules.sandbox.profile")
 # What a creature may write under ``controller:`` as well as beside it.
 CONTROLLER_KEYS = frozenset("""
 llm llm_profile model provider variation_selections variation auth_mode api_key_env
-base_url temperature max_tokens reasoning_effort service_tier extra_body retry_policy
+key_name base_url temperature max_tokens reasoning_effort service_tier extra_body retry_policy
 outage tool_doc_mode background_jobs mcp_tool_listing include_tools_in_prompt
 include_hints_in_prompt max_messages ephemeral pwd_guard sanitize_orphan_tool_calls
 tool_format

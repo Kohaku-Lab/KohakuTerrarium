@@ -285,8 +285,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         if self._ws_session is not None:
             await self._ws_session.close()
             self._ws_session = None
-        if not self._borrowed_client:
-            await self._client_slot.close()
+        await self._close_clients()
 
     def bind_ephemeral_session(self, session_id: str) -> None:
         """Use the owning chat's ID when Go needs routing without a saved session."""
@@ -350,6 +349,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
             clone._credential_provider = credential_provider
             if hasattr(self, "_credential_env"):
                 clone._credential_env = self._credential_env
+        clone.keys = self.keys
         clone.told_window = self.told_window
         if hasattr(self, "_profile_max_context"):
             clone._profile_max_context = self._profile_max_context
@@ -357,6 +357,8 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
 
     def reload_credentials(self) -> bool:
         """Rotate profile-backed credentials and rebuild the SDK client in place."""
+        if self.keys is not None:
+            return self._take_first_key()
         # Profile identity is authoritative; inline providers have no reload source.
         lookup_key = getattr(self, "_credential_provider", "") or self.provider_name
         if not lookup_key:
@@ -386,6 +388,17 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
             provider=lookup_key,
         )
         return True
+
+    def _use_key(self, secret: str) -> None:
+        super()._use_key(secret)
+        old, self._ws_session = self._ws_session, None
+        if old is None:
+            return
+        try:
+            asyncio.get_running_loop().create_task(old.close())
+        except RuntimeError:
+            # Without a loop the session goes with its last reference.
+            pass
 
     def _ws_session_for_turn(self) -> ResponsesWSSession | None:
         """Return the WS session, or ``None`` when a turn is already in flight."""

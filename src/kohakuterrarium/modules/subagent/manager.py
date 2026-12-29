@@ -141,6 +141,8 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         )
         if model is not self.llm:
             models.append(model)
+        if (follow := getattr(self._host_agent, "follow_key_choice", None)) is not None:
+            follow(model)
         return model
 
     def _model_follower(

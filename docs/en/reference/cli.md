@@ -654,7 +654,9 @@ Manage stored API keys.
 #### `kt config key list`
 
 Columns: provider, api_key_env, source (`stored`/`env`/`missing`),
-masked value.
+masked value, and whether the key rests, has nothing left or is not accepted. A provider
+with [several keys](../guides/models-and-keys.md#several-keys-for-one-provider) has a line for each, by
+its name and in the order of use.
 
 #### `kt config key set`
 
@@ -664,15 +666,30 @@ its next turn. `<provider>` may also be a name such as `session-key:…` that a
 line in the chat gives for a [key a session lacks](../guides/sessions.md#keys-and-passwords-in-a-session).
 
 ```
-kt config key set <provider> [value]
+kt config key set <provider> [value] [--name NAME]
 ```
+
+Without `--name` it is the first key, in place of the one before. With `--name` it changes the key of
+that name, or adds one behind the others.
 
 #### `kt config key delete`
 
 Clear the stored key (the provider entry itself stays intact).
 
 ```
-kt config key delete <provider>
+kt config key delete <provider> [--name NAME]
+```
+
+With several keys, `--name` says which one; without it, `kt` lists their names and deletes nothing.
+
+#### `kt config key first`, `kt config key rotate`
+
+`first` uses one of several keys before the others. `rotate off` has KT stay with the first key
+when it is refused; `on` is the default.
+
+```
+kt config key first <provider> <name>
+kt config key rotate <provider> {on | off}
 ```
 
 ### `kt config login`

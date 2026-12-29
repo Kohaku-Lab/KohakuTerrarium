@@ -13,7 +13,7 @@ from kohakuterrarium.llm.presets.store import (
     model_settings,
     serialize_user_data,
 )
-from kohakuterrarium.llm.profiles.api_keys import save_api_key
+from kohakuterrarium.llm.profiles.api_keys import drop_api_keys
 from kohakuterrarium.llm.profiles.backends import (
     is_builtin_backend,
     load_backends,
@@ -74,7 +74,7 @@ def presets_of(provider: str) -> list[str]:
 def delete_backend(
     name: str, *, presets: bool = False, uses: Iterable[ModelUse] = ()
 ) -> DeletedProvider | None:
-    """Delete the user's provider ``name`` and its key; ``None`` when there is none.
+    """Delete the user's provider ``name`` and its keys; ``None`` when there is none.
 
     With ``presets`` its presets go in the same write, and so does every model
     setting of this file that named one of them. ``uses`` are settings kept
@@ -129,7 +129,7 @@ def delete_backend(
             voice["voice_model"] = ""
     store = serialize_user_data(saved, backends, **settings)
     write_yaml_locked(without_outage(store, name))
-    save_api_key(name, "")
+    drop_api_keys(name)
     return DeletedProvider(
         name,
         presets=own if presets else (),

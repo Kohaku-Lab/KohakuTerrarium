@@ -112,6 +112,14 @@ export default {
       `${service} refused ${count === 1 ? "a recording" : `${count} recordings`}, so the sub-agent ${agent} goes on without ${count === 1 ? "it" : "them"}.`,
     "chat.fileNote.recordingLeftOutSide": ({ service, count }) =>
       `${service} refused ${count === 1 ? "a recording" : `${count} recordings`}, so the side question goes on without ${count === 1 ? "it" : "them"}.`,
+    "chat.fileNote.key.limited": "The key “{key}” rests for a moment, because {service} limits it.",
+    "chat.fileNote.key.limitedUntil": "{service} limits the key “{key}” until {time}.",
+    "chat.fileNote.key.spent": "The key “{key}” of {service} has nothing left.",
+    "chat.fileNote.key.spentUntil": "The key “{key}” of {service} has nothing left until {time}.",
+    "chat.fileNote.key.wrong": "{service} does not accept the key “{key}”.",
+    "chat.fileNote.key.gone": "The key “{key}” that was chosen for {service} is no longer there.",
+    "chat.fileNote.key.now": "KT goes on with the key “{key}”.",
+    "chat.fileNote.key.nowBy": "The sub-agent {agent} goes on with the key “{key}”.",
     "chat.fileNote.littleRoom":
       "{program} gives {model} only {room} tokens of context. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}",
     "chat.fileNote.lessRoom":
@@ -319,6 +327,14 @@ export default {
       "{service} 拒絕了 {count} 段錄音或影片，所以 sub-agent {agent} 略過它們，繼續做下去。",
     "chat.fileNote.recordingLeftOutSide":
       "{service} 拒絕了 {count} 段錄音或影片，所以「順便問」略過它們，繼續做下去。",
+    "chat.fileNote.key.limited": "{service} 對金鑰「{key}」限流，所以它先休息一下。",
+    "chat.fileNote.key.limitedUntil": "{service} 對金鑰「{key}」限流到 {time}。",
+    "chat.fileNote.key.spent": "{service} 的金鑰「{key}」額度用完了。",
+    "chat.fileNote.key.spentUntil": "{service} 的金鑰「{key}」額度用完了，{time} 恢復。",
+    "chat.fileNote.key.wrong": "{service} 不接受金鑰「{key}」。",
+    "chat.fileNote.key.gone": "替 {service} 選的金鑰「{key}」已經不在了。",
+    "chat.fileNote.key.now": "KT 改用金鑰「{key}」繼續。",
+    "chat.fileNote.key.nowBy": "sub-agent {agent} 改用金鑰「{key}」繼續。",
     "chat.fileNote.littleRoom":
       "{program} 只給 {model} {room} token 的 context。放不下的 KT 會省略，所以這隻生物一次記得的比較少。要給它更多，這樣設定：{setting}",
     "chat.fileNote.lessRoom":
@@ -515,6 +531,14 @@ export default {
       "{service} 拒绝了 {count} 段录音或视频，所以子代理 {agent} 跳过它们，继续做下去。",
     "chat.fileNote.recordingLeftOutSide":
       "{service} 拒绝了 {count} 段录音或视频，所以“顺便问一下”跳过它们，继续做下去。",
+    "chat.fileNote.key.limited": "{service} 对密钥“{key}”限流，所以它先休息一下。",
+    "chat.fileNote.key.limitedUntil": "{service} 对密钥“{key}”限流到 {time}。",
+    "chat.fileNote.key.spent": "{service} 的密钥“{key}”额度已用完。",
+    "chat.fileNote.key.spentUntil": "{service} 的密钥“{key}”额度已用完，{time} 恢复。",
+    "chat.fileNote.key.wrong": "{service} 不接受密钥“{key}”。",
+    "chat.fileNote.key.gone": "为 {service} 选择的密钥“{key}”已经不在了。",
+    "chat.fileNote.key.now": "KT 改用密钥“{key}”继续。",
+    "chat.fileNote.key.nowBy": "子代理 {agent} 改用密钥“{key}”继续。",
     "chat.fileNote.littleRoom":
       "{program} 只给 {model} {room} Token 的上下文。放不下的 KT 会省略，所以这只生物一次知道得比较少。这样可以给它更多：{setting}",
     "chat.fileNote.lessRoom":
@@ -714,6 +738,15 @@ export default {
       "{service} が音声・動画 {count} 件を拒否したため、サブエージェント {agent} はそれなしで続けます。",
     "chat.fileNote.recordingLeftOutSide":
       "{service} が音声・動画 {count} 件を拒否したため、「ちなみに」の質問はそれなしで続けます。",
+    "chat.fileNote.key.limited":
+      "{service} がキー「{key}」を制限しているため、しばらく休ませます。",
+    "chat.fileNote.key.limitedUntil": "{service} はキー「{key}」を {time} まで制限しています。",
+    "chat.fileNote.key.spent": "{service} のキー「{key}」は残高がありません。",
+    "chat.fileNote.key.spentUntil": "{service} のキー「{key}」は {time} まで残高がありません。",
+    "chat.fileNote.key.wrong": "{service} がキー「{key}」を受け付けません。",
+    "chat.fileNote.key.gone": "{service} 用に選んだキー「{key}」はもうありません。",
+    "chat.fileNote.key.now": "KT はキー「{key}」で続けます。",
+    "chat.fileNote.key.nowBy": "サブエージェント {agent} はキー「{key}」で続けます。",
     "chat.fileNote.littleRoom":
       "{program} は {model} に {room} トークンのコンテキストしか与えていません。入りきらないものは KT が省くため、このクリーチャーが一度に把握できることは少なくなります。増やす設定：{setting}",
     "chat.fileNote.lessRoom":
@@ -923,6 +956,14 @@ export default {
       "{service}에서 음성·동영상 {count}개를 거부해 하위 에이전트 {agent}이(가) 그것 없이 계속합니다.",
     "chat.fileNote.recordingLeftOutSide":
       "{service}에서 음성·동영상 {count}개를 거부해 곁가지 질문이 그것 없이 계속합니다.",
+    "chat.fileNote.key.limited": "{service}에서 키 ‘{key}’을(를) 제한하여 잠시 쉽니다.",
+    "chat.fileNote.key.limitedUntil": "{service}에서 키 ‘{key}’을(를) {time}까지 제한합니다.",
+    "chat.fileNote.key.spent": "{service}의 키 ‘{key}’은(는) 잔액이 없습니다.",
+    "chat.fileNote.key.spentUntil": "{service}의 키 ‘{key}’은(는) {time}까지 잔액이 없습니다.",
+    "chat.fileNote.key.wrong": "{service}에서 키 ‘{key}’을(를) 받아들이지 않습니다.",
+    "chat.fileNote.key.gone": "{service}용으로 고른 키 ‘{key}’이(가) 더 이상 없습니다.",
+    "chat.fileNote.key.now": "KT는 키 ‘{key}’(으)로 계속합니다.",
+    "chat.fileNote.key.nowBy": "하위 에이전트 {agent}이(가) 키 ‘{key}’(으)로 계속합니다.",
     "chat.fileNote.littleRoom":
       "{program}이(가) {model}에 주는 컨텍스트는 {room} 토큰뿐입니다. 들어가지 않는 내용은 KT가 빼므로 크리처가 한 번에 파악할 수 있는 내용이 줄어듭니다. 늘리는 설정: {setting}",
     "chat.fileNote.lessRoom":
@@ -1137,6 +1178,15 @@ export default {
       `${service} hat ${count === 1 ? "eine Aufnahme" : `${count} Aufnahmen`} abgelehnt, darum macht der Sub-Agent ${agent} ohne sie weiter.`,
     "chat.fileNote.recordingLeftOutSide": ({ service, count }) =>
       `${service} hat ${count === 1 ? "eine Aufnahme" : `${count} Aufnahmen`} abgelehnt, darum geht die Nebenfrage ohne sie weiter.`,
+    "chat.fileNote.key.limited": "Der Schlüssel „{key}“ ruht kurz, weil {service} ihn begrenzt.",
+    "chat.fileNote.key.limitedUntil": "{service} begrenzt den Schlüssel „{key}“ bis {time}.",
+    "chat.fileNote.key.spent": "Der Schlüssel „{key}“ von {service} ist aufgebraucht.",
+    "chat.fileNote.key.spentUntil":
+      "Der Schlüssel „{key}“ von {service} ist bis {time} aufgebraucht.",
+    "chat.fileNote.key.wrong": "{service} nimmt den Schlüssel „{key}“ nicht an.",
+    "chat.fileNote.key.gone": "Der für {service} gewählte Schlüssel „{key}“ ist nicht mehr da.",
+    "chat.fileNote.key.now": "KT macht mit dem Schlüssel „{key}“ weiter.",
+    "chat.fileNote.key.nowBy": "Der Sub-Agent {agent} macht mit dem Schlüssel „{key}“ weiter.",
     "chat.fileNote.littleRoom":
       "{program} gibt {model} nur {room} Tokens Kontext. Was nicht hineinpasst, lässt KT weg; die Kreatur weiß also weniger auf einmal. Damit bekommt es mehr: {setting}",
     "chat.fileNote.lessRoom":

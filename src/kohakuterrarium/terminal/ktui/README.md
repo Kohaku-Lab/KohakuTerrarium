@@ -53,6 +53,7 @@ creature in it, `kt resume` goes on with a session.
 | `given.py` | `/give`: a copy of the attached session for another account of the server, and the word that somebody gave the user one |
 | `asked/` | A question as ktui shows it (`card`: dialog, answers, remarks, the next version; `lines`: the lines a remark can be about) and `managers`: what every Gems and Symbiont asks the user, read from the server into the same queue as the questions of creatures; `elsewhere`: what waits in the other sessions of that server, those in which Studio makes a creature included, going on there and the way back; `from_here`: such a question answered without going there |
 | `settings/sign_in.py` | `/login`, provider keys and the Codex sign-in card (esc cancels it) |
+| `settings/keys.py` | `ProviderKeyList`: the keys of a provider: add, name, order, change, remove, and the switch to go on with the next one |
 | `start/sessions.py` | The saved sessions, those of other machines included (`/resume`, the launcher), `/rename`, `/export` |
 | `said_search.py` | `SaidSearch`: what was said in the listed sessions, looked for while the user types; `/resume` and the launcher |
 | `palette/` | ctrl+k and `/`: what is listed (`sources`), places of the web page (`elsewhere`), other words for the same (`also`), what words find (`rank`), a row (`entry`), the list on screen (`palette`) |

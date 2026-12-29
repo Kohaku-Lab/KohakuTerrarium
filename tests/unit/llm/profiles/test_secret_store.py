@@ -7,6 +7,8 @@ from keyring.backend import KeyringBackend  # noqa: E402
 from keyring.backends import fail  # noqa: E402
 from keyring.errors import PasswordDeleteError  # noqa: E402
 
+from kohakuterrarium.errors import ConfigError  # noqa: E402
+from kohakuterrarium.llm.keys import editing  # noqa: E402
 from kohakuterrarium.llm.profiles import api_keys, secret_store  # noqa: E402
 
 
@@ -48,7 +50,7 @@ def vault():
 
 
 def _file_text():
-    path = api_keys._keys_path()
+    path = secret_store.keys_path()
     return path.read_text(encoding="utf-8") if path.exists() else ""
 
 
@@ -93,12 +95,40 @@ class TestSwitchingToTheKeychain:
         assert not api_keys.has_api_key("openai")
         assert secret_store.stored_providers() == []
 
+    def test_all_keys_of_a_provider_move_and_go_together(self, vault):
+        api_keys.save_api_key("openai", "sk-one-secret")
+        second = editing.add("openai", "sk-two-secret", "Two")
+
+        def keys():
+            return [key.secret for key in api_keys.local_key_list("openai").keys]
+
+        assert api_keys.switch_secret_store(secret_store.MODE_KEYCHAIN) == 2
+        assert keys() == ["sk-one-secret", "sk-two-secret"]
+        assert _file_text().strip() == "{}"
+        editing.add("openai", "sk-three-secret", "Three")
+        editing.put_in_order("openai", [second])
+        # Where a KT that knows one key looks for it.
+        assert vault.items[("KohakuTerrarium", "openai")] == "sk-two-secret"
+        api_keys.switch_secret_store(secret_store.MODE_FILE)
+        assert keys() == ["sk-two-secret", "sk-one-secret", "sk-three-secret"]
+        assert vault.items == {}
+
+        api_keys.switch_secret_store(secret_store.MODE_KEYCHAIN)
+        # One that the keychain does not give is not lost with a change of another.
+        name = next(name for name in vault.items if name[1] != "openai")
+        kept = vault.items.pop(name)
+        with pytest.raises(ConfigError):
+            editing.rename("openai", second, "New")
+        vault.items[name] = kept
+        api_keys.drop_api_keys("openai")
+        assert vault.items == {} and secret_store.stored_providers() == []
+
     def test_a_leftover_plaintext_copy_is_removed_when_the_key_is_saved_again(
         self, vault
     ):
         api_keys.save_api_key("openai", "sk-old")
         api_keys.switch_secret_store(secret_store.MODE_KEYCHAIN)
-        api_keys._write_file_keys({"openai": "sk-stale"})
+        secret_store.write_file_keys({"openai": "sk-stale"})
 
         api_keys.save_api_key("openai", "sk-fresh")
 

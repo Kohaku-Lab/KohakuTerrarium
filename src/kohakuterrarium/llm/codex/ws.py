@@ -21,6 +21,7 @@ class CodexWSMixin:
     _ws_connection_options: dict[str, Any]
     _ws_session_options: dict[str, Any]
     _borrowed_client: bool
+    keys: Any
     _address: str
     _api_key: str | None
 
@@ -65,6 +66,8 @@ class CodexWSMixin:
         await self._reset_ws_session()
         if self._borrowed_client:
             return
-        if self._client:
-            await self._client.close()
+        others = self.keys.clients.values() if self.keys is not None else ()
+        for client in dict.fromkeys((self._client, *others)):
+            if client:
+                await client.close()
         self._client = None

@@ -95,6 +95,7 @@ tags:
 | `variation` | str | `""` | 只選一個選項時的簡短寫法，KT 會自己找出它屬於哪一組。 |
 | `auth_mode` | str | `""` | 用於沒有任何 preset 描述的 inline `model`：`codex-oauth` 用 ChatGPT 訂閱登入，`anthropic` 用原生 Anthropic client，留空則用 OpenAI 相容的 client。 |
 | `api_key_env` | str | `""` | 裝 key 的環境變數，用於沒有任何 preset 描述的 inline `model`。Profile 用自己的。 |
+| `key_name` | str | `""` | 供應商有[好幾把金鑰](../guides/models-and-keys.md#一家供應商用好幾把金鑰)時，優先使用的那把的名稱。 |
 | `base_url` | str | `""` | Endpoint URL，用於沒有任何 preset 描述的 inline `model`。Profile 用自己的。 |
 | `temperature` | float | 模型的值 | Sampling temperature。寫在這裡的值一定算數，`0` 也是。 |
 | `outage` | bool \| dict | 供應商的 | [服務沒有回應時](#服務沒有回應時)怎麼做：`enabled`、`tries`、`first_wait`，或只寫 `false`。 |
@@ -1333,6 +1334,8 @@ anthropic: sk-ant-...
 ```
 
 解析順序：儲存的檔案 → 環境變數 (`api_key_env`) → 空。
+
+有[好幾把金鑰](../guides/models-and-keys.md#一家供應商用好幾把金鑰)時，第一把放在供應商的名稱底下，舊版的 KT 也找得到；其他每一把放在 `<provider>/keys/<id>`。名稱和順序寫在旁邊的 `key-lists.json`；哪些在休息、額度用完或不被接受，寫在 `key-states.json`。這兩個檔案裡都沒有金鑰。
 
 在 Linux 與 macOS 上，存放密鑰的檔案（`api_keys.yaml`、`codex-auth.json`、`mcp_servers.yaml`、`config.toml` 與 `auth.db`）只有擁有者能讀寫（權限 `0600`）；既有檔案若權限更寬，KT 下次讀取時會收緊。在 Windows 上，它們沿用使用者資料夾的存取規則。
 

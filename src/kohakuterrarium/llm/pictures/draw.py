@@ -20,8 +20,11 @@ from kohakuterrarium.llm.pictures.order import (
     fitted,
 )
 from kohakuterrarium.llm.profiles.api_keys import usable_key
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
 from kohakuterrarium.utils.policies import host_switched_at
+
+ask_with_keys = deferred("kohakuterrarium.llm.keys.using:ask_with_keys")
 
 # How many requests run beside each other for a model that draws one picture each.
 _AT_ONCE = 4
@@ -72,13 +75,15 @@ def _address(choice: PictureChoice, endpoint: tuple[str, str] | None) -> str:
     return interpolate_env_vars(choice.backend.base_url)
 
 
-def _codex(choice: PictureChoice, endpoint: tuple[str, str] | None) -> CodexImageClient:
+def _codex(
+    choice: PictureChoice, endpoint: tuple[str, str] | None, key: str = ""
+) -> CodexImageClient:
     if endpoint:
         return CodexImageClient(base_url=endpoint[0], api_key=endpoint[1])
     if not choice.backend.base_url:
         return CodexImageClient()
     base = interpolate_env_vars(choice.backend.base_url)
-    return CodexImageClient(base_url=base, api_key=_key(choice))
+    return CodexImageClient(base_url=base, api_key=key or _key(choice))
 
 
 def _key(choice: PictureChoice) -> str:
@@ -95,20 +100,27 @@ async def _one(
     refuses: Refuses,
     endpoint: tuple[str, str] | None,
 ) -> Drawn:
-    if choice.form == CODEX:
+    if choice.form == CODEX and (endpoint or not choice.backend.base_url):
         return await _by_codex(_codex(choice, endpoint), choice.model, order)
     if choice.form == GROK:
         return await _by_grok(choice.model, order)
-    given: dict[str, Any] = {
-        "model": choice.model,
-        "base_url": interpolate_env_vars(choice.backend.base_url),
-        "key": _key(choice),
-        "refuses": refuses,
-    }
-    if choice.form == GEMINI:
-        return await gemini.draw(order, **given)
-    manner = images_api.manner_of(host_of(choice.backend))
-    return await images_api.draw(order, manner=manner, **given)
+
+    async def ask(key: str) -> Drawn:
+        if choice.form == CODEX:
+            return await _by_codex(_codex(choice, None, key), choice.model, order)
+        given: dict[str, Any] = {
+            "model": choice.model,
+            "base_url": interpolate_env_vars(choice.backend.base_url),
+            "key": key,
+            "refuses": refuses,
+        }
+        if choice.form == GEMINI:
+            return await gemini.draw(order, **given)
+        manner = images_api.manner_of(host_of(choice.backend))
+        return await images_api.draw(order, manner=manner, **given)
+
+    env_var = choice.backend.api_key_env
+    return await ask_with_keys(ask, _key(choice), choice.provider, env_var)
 
 
 async def _by_codex(client: CodexImageClient, model: str, order: PictureOrder) -> Drawn:

@@ -517,22 +517,35 @@ kt config llm default [name]
 
 #### `kt config key list`
 
-列：provider、api_key_env、来源（`stored`/`env`/`missing`）、打码后的值。
+列：provider、api_key_env、来源（`stored`/`env`/`missing`）、打码后的值，以及密钥是否在休息、额度用完或不被接受。有[多个密钥](../guides/models-and-keys.md#一家供应商用多个密钥)的供应商，每个密钥一行，写出名称，按使用顺序排列。
 
 #### `kt config key set`
 
 把 API 密钥存到 `~/.kohakuterrarium/api_keys.yaml`。不给 `value` 时提示你输入（输入内容打码）。这台电脑上运行着的 KT 从下一轮起就用上。`<provider>` 也可以是 `session-key:…` 这样的名字：聊天里会有一行给出它，用来补上[某个对话缺的密钥](../guides/sessions.md#记录里的密钥和密码)。
 
 ```
-kt config key set <provider> [value]
+kt config key set <provider> [value] [--name NAME]
 ```
+
+不写 `--name` 时是第一个密钥，会替换原来那个。写了 `--name`，就更换那个名称的密钥；没有这个名称时，加在其他密钥后面。
 
 #### `kt config key delete`
 
 清除保存的密钥（供应商条目本身不动）。
 
 ```
-kt config key delete <provider>
+kt config key delete <provider> [--name NAME]
+```
+
+有多个密钥时，用 `--name` 指定删哪个；不写的话，`kt` 只列出名称，什么都不删。
+
+#### `kt config key first`、`kt config key rotate`
+
+`first` 让某个密钥排在最前面。`rotate off` 之后，第一个密钥被拒绝时 KT 不会改用别的；默认是 `on`。
+
+```
+kt config key first <provider> <name>
+kt config key rotate <provider> {on | off}
 ```
 
 ### `kt config login`

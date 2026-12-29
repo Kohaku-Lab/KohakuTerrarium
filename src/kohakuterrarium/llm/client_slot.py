@@ -1,9 +1,10 @@
 """The SDK client of a provider, made at its first use instead of with the provider."""
 
 import asyncio
+import copy
 import importlib
 import threading
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 _imported: set[str] = set()
@@ -67,6 +68,9 @@ class SdkClientMixin:
 
     _client_slot: ClientSlot
     _borrowed_client: bool
+    _api_key: str | None
+    keys: Any
+    _key_ready: Callable[[], Awaitable[None]]
 
     def _new_client(self) -> Any:
         """Build an SDK client for the current key and endpoint."""
@@ -97,10 +101,34 @@ class SdkClientMixin:
         self._open_client()
 
     async def _client_ready(self) -> None:
-        """Have the client made without holding up the event loop."""
+        """Have the client made without holding up the event loop, for the key in turn."""
+        await self._key_ready()
         slot = self._client_slot
         if slot.is_closed() or not slot.made:
             await asyncio.to_thread(self.prepare_client)
+
+    def _use_key(self, secret: str) -> None:
+        """Send the next requests with ``secret``.
+
+        Each key has one client, which all providers that share the keys use; requests
+        under way go on with that of the key before.
+        """
+        slots = self.keys.clients
+        slots.setdefault(self._api_key, self._client_slot)
+        self._api_key = secret
+        slot = slots.get(secret)
+        if slot is None or slot.is_closed():
+            maker = copy.copy(self)
+            slot = slots[secret] = ClientSlot(maker._new_client)
+        self._client_slot = slot
+
+    async def _close_clients(self) -> None:
+        """Shut the clients of all keys, unless they belong to another provider."""
+        if self._borrowed_client:
+            return
+        others = self.keys.clients.values() if self.keys is not None else ()
+        for slot in dict.fromkeys((self._client_slot, *others)):
+            await slot.close()
 
     def _replace_client(self) -> ClientSlot | None:
         """Take a new client for changed credentials; answers the own old one."""

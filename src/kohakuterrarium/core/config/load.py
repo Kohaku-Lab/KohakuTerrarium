@@ -631,6 +631,9 @@ def _construct_agent_config(
         api_key_env=controller_data.get(
             "api_key_env", config_data.get("api_key_env", "")
         ),
+        key_name=str(
+            controller_data.get("key_name", config_data.get("key_name")) or ""
+        ),
         base_url=controller_data.get("base_url", config_data.get("base_url", "")),
         temperature=controller_data.get("temperature", config_data.get("temperature")),
         max_tokens=controller_data.get(

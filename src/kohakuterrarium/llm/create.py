@@ -6,10 +6,10 @@ from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.base import LLMConfig, LLMProvider
 from kohakuterrarium.llm.demo.profile import demo_language
 from kohakuterrarium.llm.profiles import api_keys as _api_keys
+from kohakuterrarium.llm.profiles import secret_store
 from kohakuterrarium.llm.profiles.api_keys import (
     PROVIDER_KEY_MAP,
     backend_api_key,
-    check_keys_readable,
     usable_key,
 )
 from kohakuterrarium.llm.profiles.backend_registry import (
@@ -35,6 +35,7 @@ from kohakuterrarium.utils.env_interp import interpolate_env_vars
 from kohakuterrarium.utils.logging import get_logger
 
 DemoProvider = deferred("kohakuterrarium.llm.demo.provider:DemoProvider")
+_ProviderKeys = deferred("kohakuterrarium.llm.keys.using:ProviderKeys")
 
 logger = get_logger(__name__)
 
@@ -136,6 +137,8 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
             output_limit=profile.output_limit,
         )
         provider._profile_max_context = profile.max_context
+        if codex_key:
+            _take_from_list(provider, profile, key_env)
         _apply_backend_native_identity(provider, profile)
         return provider
 
@@ -165,7 +168,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
                 f"{profile.provider or 'openai'}`` (on the host).  The "
                 f"worker's own env / file is intentionally NOT consulted."
             )
-        check_keys_readable()
+        secret_store.check_keys_readable()
         login = to_run(f"kt login {profile.provider or 'openai'}", "'")
         raise ValueError(
             f"API key not found for profile '{profile.name}'. "
@@ -188,6 +191,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
             ),
         )
         provider._profile_max_context = profile.max_context
+        _take_from_list(provider, profile, key_env)
         _apply_backend_native_identity(provider, profile)
         return provider
 
@@ -223,8 +227,15 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
     if profile.provider:
         provider._credential_provider = profile.provider
         provider._credential_env = key_env
+        _take_from_list(provider, profile, key_env)
     _apply_backend_native_identity(provider, profile)
     return provider
+
+
+def _take_from_list(provider: LLMProvider, profile: LLMProfile, env_var: str) -> None:
+    """Have ``provider`` take its key from the list of the profile's provider."""
+    if profile.provider:
+        provider.keys = _ProviderKeys(profile.provider, env_var)
 
 
 def _apply_backend_native_identity(provider: LLMProvider, profile: LLMProfile) -> None:

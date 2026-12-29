@@ -10,6 +10,7 @@ import { ElMessage } from "element-plus"
 
 import ModelSwitcherShared from "@/features/models/switcher/ModelSwitcherShared.vue"
 import { provideModelSwitcherContext } from "@/features/models/switcher/modelSwitcherContext"
+import { useCreatureKeys } from "@/features/models/keys/useCreatureKeys"
 import { usePictures } from "@/features/models/pictures/usePictures"
 import { useModelInventory } from "@/features/models/inventory/useModelInventory"
 import { useGraphLiveStore } from "@/features/graph/store/live"
@@ -93,6 +94,11 @@ provideModelSwitcherContext({
   pictures: usePictures(
     () => props.creature.sessionId,
     () => selectedTarget.value,
+  ),
+  keys: useCreatureKeys(
+    () => props.creature.sessionId,
+    () => selectedTarget.value,
+    () => currentModel.value,
   ),
   forNew: useForNewCreatures,
   inventory: useModelInventory(),

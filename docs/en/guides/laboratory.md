@@ -139,7 +139,9 @@ its OpenAI key in:
 1. `worker-gpu-1`'s `<--home-dir>/api_keys.yaml`
 2. `OPENAI_API_KEY` env on the worker
 3. The host's identity store (via the Lab APP `studio.identity`
-   namespace), only if (1) and (2) miss.
+   namespace), only if (1) and (2) miss. Of
+   [several keys](models-and-keys.md#several-keys-for-one-provider) it gives all with their order, and
+   both machines know which of them rest or are used up.
 
 The host lends a login while it starts a creature, applies a recipe,
 resumes a session or switches a model on that worker: the logins of the models

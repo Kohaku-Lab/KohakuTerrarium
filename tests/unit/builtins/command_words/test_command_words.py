@@ -27,7 +27,7 @@ from kohakuterrarium.utils.wording.language import LANGUAGES
 
 ROOT = Path(kohakuterrarium.__file__).parent
 SOURCES = [
-    *(ROOT / "builtins/user_commands").glob("*.py"),
+    *(ROOT / "builtins/user_commands").rglob("*.py"),
     *(ROOT / "builtins/plugins").rglob("*.py"),
     *(ROOT / "terrarium/commands").glob("*.py"),
     *(ROOT / "terrarium/drive/goal_plugin").rglob("*.py"),

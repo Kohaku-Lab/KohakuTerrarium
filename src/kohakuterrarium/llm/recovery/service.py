@@ -48,6 +48,7 @@ class ServiceAnswer(RuntimeError):
         super().__init__(f"HTTP {status_code}" if status_code else str(body or ""))
         self.status_code = status_code
         self.body = body
+        self.response: "Response | None" = None
 
 
 def answer_of(response: "Response") -> ServiceAnswer:
@@ -58,7 +59,10 @@ def answer_of(response: "Response") -> ServiceAnswer:
         body = None
     except ValueError:
         body = response.text
-    return ServiceAnswer(response.status_code, body)
+    answer = ServiceAnswer(response.status_code, body)
+    # Its headers may say when to ask again.
+    answer.response = response
+    return answer
 
 
 def service_refusal(

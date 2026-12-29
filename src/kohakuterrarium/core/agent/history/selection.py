@@ -15,6 +15,7 @@ from typing import Any
 from kohakuterrarium.builtins.plugin_catalog import NEW_SINCE_2, ONCE_OPT_IN
 from kohakuterrarium.core.agent.notes.limits import check_lost_limits
 from kohakuterrarium.core.config.settings import (
+    KEY_CHOICE_STATE_KEY,
     MODEL_SELECTION_STATE_KEY,
     keep_setting,
 )
@@ -65,6 +66,35 @@ def persist_model_selection(agent: Any, selector: str) -> None:
         keep_setting(store, key, str(selector))
     except Exception:  # pragma: no cover - persistence must never break a switch
         logger.warning("model selection persist skipped", exc_info=True)
+
+
+def persist_key_choice(agent: Any, choice: dict[str, str]) -> None:
+    """Snapshot which key of its provider the user chose; empty for none."""
+    store = _store_of(agent)
+    key = _state_key(agent, KEY_CHOICE_STATE_KEY)
+    if store is None or key is None:
+        return
+    try:
+        keep_setting(store, key, json.dumps(choice))
+    except Exception:  # pragma: no cover - persistence must never break a choice
+        logger.warning("choice of a key not saved", exc_info=True)
+
+
+def restore_key_choice(agent: Any, store: Any | None = None) -> None:
+    """Give a rebuilt agent the key that the user chose for its conversation."""
+    store = _store_of(agent, store)
+    key = _state_key(agent, KEY_CHOICE_STATE_KEY)
+    raw = store.state.get(key) if store is not None and key is not None else None
+    if not raw or not hasattr(agent, "key_choice"):
+        return
+    try:
+        saved = json.loads(str(raw))
+    except ValueError:
+        logger.warning("unusable choice of a key ignored", exc_info=True)
+        return
+    if isinstance(saved, dict):
+        agent.key_choice = {str(name): str(value) for name, value in saved.items()}
+        agent.follow_key_choice()
 
 
 def persist_plugin_selection(agent: Any, enabled_names: list[str]) -> None:
@@ -267,6 +297,7 @@ def restore_selections(
                 )
                 unusable = selector, str(exc)
 
+    restore_key_choice(agent, store)
     disabled_tools, tools_ok = load_tool_selection(agent, store)
     restore_tools = getattr(agent, "restore_disabled_tools", None)
     if tools_ok and callable(restore_tools):

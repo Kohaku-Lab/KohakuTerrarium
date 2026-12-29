@@ -7,11 +7,13 @@ from kohakuterrarium.session.store.identity import CACHE_KEY
 
 # The model picked last, and the one named when the creature was started.
 MODEL_SELECTION_STATE_KEY = "model_selection"
+KEY_CHOICE_STATE_KEY = "key_choice"
 STARTED_WITH_STATE_KEY = "llm_profile"
 
 # The end of the key ``<creature>:<setting>`` in the state of a session.
 SETTINGS = (
     MODEL_SELECTION_STATE_KEY,
+    KEY_CHOICE_STATE_KEY,
     STARTED_WITH_STATE_KEY,
     "plugin_selection",
     "plugins_known",

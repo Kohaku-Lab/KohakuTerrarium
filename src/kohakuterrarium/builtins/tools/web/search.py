@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from functools import partial
 from types import SimpleNamespace
 from typing import Any
 
@@ -41,7 +42,7 @@ from kohakuterrarium.builtins.tools.web.search_types import (
     SearchBackendUnavailable,
     SearchResponse,
 )
-from kohakuterrarium.llm.profiles.api_keys import get_api_key
+from kohakuterrarium.llm.profiles.api_keys import PROVIDER_KEY_MAP, get_api_key
 from kohakuterrarium.llm.codex.image.budget import CODEX_HOST
 from kohakuterrarium.llm.codex.web_search import (
     CODEX_SEARCH_ALIASES,
@@ -51,14 +52,15 @@ from kohakuterrarium.llm.codex.web_search import (
     CodexSearchUnavailable,
     CodexSubscriptionSearchBackend,
 )
-from kohakuterrarium.llm.recovery.service import service_refusal, told_of
+from kohakuterrarium.llm.recovery.service import answer_of, service_refusal, told_of
 from kohakuterrarium.llm.responses.usage import responses_usage
 from kohakuterrarium.modules.plugin.usage import record_usage
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
-from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.outside.clients import async_client
 
+ask_with_keys = deferred("kohakuterrarium.llm.keys.using:ask_with_keys")
 httpx = deferred_module("httpx")
 
 logger = get_logger(__name__)
@@ -159,20 +161,8 @@ class DeepSeekSearchBackend:
             "tools": [{"type": "web_search"}],
             "tool_choice": {"type": "web_search"},
         }
-        headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
-        try:
-            async with async_client(timeout=60.0) as client:
-                response = await client.post(
-                    DEEPSEEK_RESPONSES_URL, headers=headers, json=payload
-                )
-        except (httpx.TimeoutException, httpx.TransportError) as exc:
-            told = told_of(service_refusal(exc, NAME, PROVIDER), exc)
-            raise SearchBackendOperationalError(told) from exc
-
-        if response.status_code in {408, 429} or response.status_code >= 500:
-            raise SearchBackendOperationalError(said_no(response.status_code))
-        if response.status_code >= 400:
-            raise SearchBackendUnavailable(said_no(response.status_code))
+        ask, env_var = partial(self._ask, payload), PROVIDER_KEY_MAP[PROVIDER]
+        response = await ask_with_keys(ask, key, PROVIDER, env_var)
         try:
             data = response.json()
         except ValueError as exc:
@@ -205,6 +195,27 @@ class DeepSeekSearchBackend:
         ):
             raise SearchBackendUnavailable("DeepSeek returned no web search call.")
         return normalized
+
+    @staticmethod
+    async def _ask(payload: dict[str, Any], key: str) -> Any:
+        headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+        try:
+            async with async_client(timeout=60.0) as client:
+                response = await client.post(
+                    DEEPSEEK_RESPONSES_URL, headers=headers, json=payload
+                )
+        except (httpx.TimeoutException, httpx.TransportError) as exc:
+            told = told_of(service_refusal(exc, NAME, PROVIDER), exc)
+            raise SearchBackendOperationalError(told) from exc
+
+        status = response.status_code
+        if status in {408, 429} or status >= 500:
+            raise SearchBackendOperationalError(said_no(status)) from answer_of(
+                response
+            )
+        if status >= 400:
+            raise SearchBackendUnavailable(said_no(status)) from answer_of(response)
+        return response
 
 
 @register_builtin("web_search")

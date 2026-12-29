@@ -40,6 +40,12 @@ NEW_CONVERSATION = "new_conversation"
 # ``side`` when that answers a side question.
 PICTURE_LEFT_OUT = "picture_left_out"
 
+# ``service`` refused a key, so the creature, or its sub-agent ``subagent``, goes on with
+# the one called ``key``. ``passed`` are those that come before it, each with its ``name``
+# and ``why``: "limited", "spent", "wrong", or "gone" for a chosen one that is no longer
+# there; ``until`` when the service said it. A key without a name is the first one ever.
+KEY_CHANGED = "key_changed"
+
 # The sounds and videos ``names`` were not played, since the machine of the creature has
 # nothing that opens them; what does has ``size_mb``, 0 where there is none to download.
 # ``turn`` is the turn that did without, ``subagent`` who did when it was a sub-agent.
@@ -226,7 +232,7 @@ def other_branch(note: Mapping[str, Any]) -> tuple[str, bool] | None:
 # What a running session sends once its file takes writes again. It is not recorded.
 SAVED_AGAIN = "session_saved"
 
-_OF_A_TURN = frozenset({PICTURE_LEFT_OUT, NEEDS_CONVERTER})
+_OF_A_TURN = frozenset({KEY_CHANGED, PICTURE_LEFT_OUT, NEEDS_CONVERTER})
 
 
 def is_of_a_turn(activity: str, note: Mapping[str, Any] | None) -> bool:
@@ -312,6 +318,51 @@ def began_with_text(note: dict) -> str:
     )
 
 
+# How a key is called that has no name of its own.
+FIRST_KEY = "Key 1"
+
+
+def time_of(ts: float) -> str:
+    """A time for a line that is read on that day, or with its date."""
+    at = datetime.fromtimestamp(ts)
+    today = at.date() == datetime.now().date()
+    return at.strftime("%H:%M" if today else "%Y-%m-%d %H:%M")
+
+
+# Why a key was passed over, by the ``why`` of the note.
+KEY_PASSED = {
+    "limited": "The key “{key}” rests for a moment, because {service} limits it.",
+    "limited_until": "{service} limits the key “{key}” until {time}.",
+    "spent": "The key “{key}” of {service} has nothing left.",
+    "spent_until": "The key “{key}” of {service} has nothing left until {time}.",
+    "wrong": "{service} does not accept the key “{key}”.",
+    "gone": "The key “{key}” that was chosen for {service} is no longer there.",
+}
+KEY_NOW = "KT goes on with the key “{key}”."
+KEY_NOW_BY = "The sub-agent {agent} goes on with the key “{key}”."
+
+
+def key_change_parts(
+    note: Mapping[str, Any], nameless: str = FIRST_KEY
+) -> Iterator[tuple[str, dict[str, str]]]:
+    """The sentences of a ``key_changed`` note, each with what stands in it."""
+    service = str(note["service"])
+    for one in note["passed"]:
+        values = {"key": one["name"] or nameless, "service": service}
+        until = one.get("until")
+        why = f"{one['why']}_until" if until else one["why"]
+        yield KEY_PASSED[why], values | ({"time": time_of(until)} if until else {})
+    values = {"key": note["key"] or nameless}
+    if agent := note.get("subagent"):
+        yield KEY_NOW_BY, values | {"agent": str(agent)}
+    else:
+        yield KEY_NOW, values
+
+
+def _key_changed(note: Mapping[str, Any]) -> str:
+    return " ".join(line.format(**values) for line, values in key_change_parts(note))
+
+
 def file_note_text(note: dict) -> str:
     """The line of a note, in English."""
     file = str(note.get("file") or "")
@@ -371,6 +422,8 @@ def file_note_text(note: dict) -> str:
                 f"{note['service']} refused {what}, so the {who} goes on without "
                 f"{'it' if count == 1 else 'them'}.{why}"
             )
+        case "key_changed":
+            return _key_changed(note)
         case "needs_converter":
             return _needs_converter(note)
         case "mcp_missing":

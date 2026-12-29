@@ -6,6 +6,7 @@ speaks, and the creature gets the text.
 """
 
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any
 
 from kohakuterrarium.llm.endpoint import is_local_endpoint
@@ -16,7 +17,7 @@ from kohakuterrarium.llm.presets.store import (
     model_settings,
     serialize_user_data,
 )
-from kohakuterrarium.llm.profiles.api_keys import NO_KEY, usable_key
+from kohakuterrarium.llm.profiles.api_keys import NO_KEY, has_several, usable_key
 from kohakuterrarium.llm.profiles.backends import (
     load_backends,
     profile_update,
@@ -41,7 +42,10 @@ from kohakuterrarium.llm.voice.service import (
     VoiceService,
 )
 from kohakuterrarium.llm.voice.transcriptions import LONGEST_S, transcribe
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
+
+ask_with_keys = deferred("kohakuterrarium.llm.keys.using:ask_with_keys")
 
 # The provider of the models on this computer.
 HERE = "this-computer"
@@ -62,11 +66,25 @@ class ProviderVoice(VoiceService):
         key = usable_key(backend.name, backend.api_key_env, backend.base_url)
         if not key:
             raise VoiceError(f"There is no key for {info(backend.name).name}", "no_key")
+        if not has_several(backend.name):
+            return await self._ask(heard, key)
+        ask = partial(self._ask, heard, waits_most=0)
+        try:
+            return await ask_with_keys(ask, key, backend.name, backend.api_key_env)
+        except VoiceError as exc:
+            if not exc.wait:
+                raise
+        # Each key rests: the first that comes back is waited for.
+        key = usable_key(backend.name, backend.api_key_env, backend.base_url)
+        return await self._ask(heard, key)
+
+    async def _ask(self, heard: Heard, key: str, **how: Any) -> str:
         return await transcribe(
             heard,
-            base_url=interpolate_env_vars(backend.base_url),
-            host=host_of(backend),
+            base_url=interpolate_env_vars(self._backend.base_url),
+            host=host_of(self._backend),
             key="" if key == NO_KEY else key,
+            **how,
         )
 
 

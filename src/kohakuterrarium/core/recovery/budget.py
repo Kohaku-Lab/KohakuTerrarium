@@ -6,6 +6,7 @@ from typing import Any
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.file_note import (
     FILE_NOTE,
+    KEY_CHANGED,
     PICTURE_LEFT_OUT,
     file_note_text,
 )
@@ -80,6 +81,10 @@ def attach_recovery_hooks(agent: Any, llm: Any) -> None:
         llm.on_emergency_drop(drop_sync)
     if hasattr(llm, "on_context_repair"):
         llm.on_context_repair(lambda repair: repair_controller(agent, repair))
+    if hasattr(llm, "on_key_change"):
+        llm.on_key_change(
+            lambda news: tell_note(agent.output_router, key_note(llm, news))
+        )
 
 
 def repair_controller(agent: Any, repair: ContextRepair) -> int:
@@ -105,6 +110,11 @@ def picture_note(llm: Any, count: int, reason: str) -> dict[str, Any]:
         "said": said_words(reason),
         **({"recording": True} if names_recording(reason) else {}),
     }
+
+
+def key_note(llm: Any, news: dict[str, Any]) -> dict[str, Any]:
+    """The note that ``llm`` goes on with another key, from what its keys tell."""
+    return {"kind": KEY_CHANGED, "service": service_name(llm), **news}
 
 
 def tell_note(router: Any, note: dict[str, Any]) -> None:

@@ -19,6 +19,7 @@ new creatures use, and change the model of a running creature in the middle of a
 |---|---|---|---|
 | Add the first provider | Settings → **Providers** | `/setup` | `kt setup` |
 | Enter a key | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config key set <provider>` |
+| Use [several keys](#several-keys-for-one-provider) of one provider | Settings → **Providers** → **Add another key** in the menu of the provider | `ctrl+k` → **Providers** → the provider → **its keys** | `kt config key set <provider> --name <name>` |
 | Sign in with a subscription | Settings → **Providers** | `/login <provider>` | `kt login codex` |
 | Add a provider or your own model server | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config provider add` |
 | Delete a provider; each place asks whether its models go too | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config provider delete <name>` |
@@ -189,6 +190,32 @@ or from a picture it made or you gave it.
 A key you stored counts before one in the environment, such as `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`.
 `kt config key list` shows which providers have one. A creature that runs takes a changed key at its
 next turn.
+
+## Several keys for one provider
+
+A provider can have several keys, each with a name you give it. KT uses the first one of the list
+that works:
+
+- A key with no credit or quota left is passed over, and the request goes on with the next one.
+- A key that is limited for a moment rests for the time the service names; then it is used again.
+- A key the service does not accept is passed over too.
+- When every key rests or is used up, KT does [what it does when a service does not answer](#when-the-model-does-not-answer).
+
+The chat says once that KT changed the key, with the name of the one in use. Settings → **Providers** shows
+the keys with the last characters of each and how it is, and there you put them in order, rename, change,
+test or remove them. **Go on with the next key** turns the change off for a provider: then only the first key is used.
+
+To use one key for a conversation, choose it under **Key** in the model picker of the chat, or with
+`/model key <name>`. A creature names its key with `key_name` in [its config](../reference/configuration.md).
+Such a key comes before the others; when it is refused, the same rules hold.
+
+- Every creature of this computer knows which keys rest or are used up, and creatures on [other machines](laboratory.md)
+  that use the keys of the host do too. Without a time from the service, KT tries a limited key again
+  after a minute, a used-up one after an hour and a wrong one after a day; **Test** tries it at once.
+- A key in the environment is the first one when you add another, and stays outside KT.
+- Model calls, sub-agents, compaction, pictures, voice and the web search with a DeepSeek key all take
+  their key from this list. Subscriptions are no keys and are not in it.
+- An older KT uses the first key of the list.
 
 ## What the provider gets to see: privacy and training
 

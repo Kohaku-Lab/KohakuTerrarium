@@ -45,6 +45,8 @@ from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import (
 from kohakuterrarium.terminal.ktui.history.turns import versions_at
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.llm.profiles.access import normalize_capabilities
+from kohakuterrarium.builtins.user_commands.model import KEY
+from kohakuterrarium.builtins.user_commands.model_pictures import WORD as PICTURES
 from kohakuterrarium.modules.user_command.base import ui_notify
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.skills.registry import Skill, SkillRegistry
@@ -55,6 +57,9 @@ from kohakuterrarium.utils.wording.language import system_language
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
+
+# What ``/model`` does besides switching the model.
+_OF_MODEL = (KEY, PICTURES)
 
 logger = get_logger(__name__)
 
@@ -569,7 +574,8 @@ class RemoteAgent:
         name, _, args = text.strip().lstrip("/").partition(" ")
         if not name:
             return None
-        if name in ("model", "llm") and args.strip():
+        words = args.split()
+        if name in ("model", "llm") and words and words[0] not in _OF_MODEL:
             return await self._switch_model(args.strip())
         if self._is_skill(name):
             # the server puts the instructions in place of the line

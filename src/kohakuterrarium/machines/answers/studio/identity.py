@@ -28,10 +28,14 @@ from kohakuterrarium.llm.profiles.compaction.idle import get_compact_when_idle
 from kohakuterrarium.llm.profiles.compaction.model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import get_default_model, unresolved_model
 from kohakuterrarium.studio.identity.api_keys import (
-    get_existing_key,
+    add_key,
+    change_keys,
     keys_place,
+    get_existing_key,
+    key_of_id,
     list_keys_payload,
     remove_key,
+    several_to_lend,
     set_key,
 )
 from kohakuterrarium.studio.identity.llm.profiles import list_profiles_payload
@@ -61,6 +65,13 @@ codex_login_async = deferred("kohakuterrarium.studio.identity.codex.oauth:login_
 listed_mcp_servers = deferred("kohakuterrarium.studio.identity.mcp.managed:listed")
 change_mcp_server = deferred("kohakuterrarium.studio.identity.mcp.managed:change")
 try_mcp_server = deferred("kohakuterrarium.studio.identity.mcp.managed:try_server")
+
+key_state_of = deferred("kohakuterrarium.llm.keys.states:KeyState.of_dict")
+note_refused = deferred("kohakuterrarium.llm.keys.states:note_refused")
+note_works = deferred("kohakuterrarium.llm.keys.states:note_works")
+
+# What the request ``add_key`` has.
+_ADDED = ("provider", "key", "name")
 
 logger = get_logger(__name__)
 
@@ -161,6 +172,19 @@ class StudioIdentityAdapter:
                 return {"providers": list_keys_payload(), "stored_in": keys_place()}
             case "save_key":
                 return self._op_save_key(msg.body)
+            case "add_key":
+                key_id = add_key(*(str(msg.body[one]) for one in _ADDED))
+                return {
+                    "status": "saved",
+                    "provider": msg.body["provider"],
+                    "id": key_id,
+                }
+            case "change_keys":
+                change_keys(str(msg.body["provider"]), **msg.body["change"])
+                return {"status": "saved", "provider": msg.body["provider"]}
+            case "note_key":
+                self._check_lent(msg, msg.body.get("provider"))
+                return self._op_note_key(msg.body)
             case "remove_key":
                 return self._op_remove_key(msg.body)
             case "codex_login":
@@ -194,7 +218,17 @@ class StudioIdentityAdapter:
         key = get_existing_key(provider)
         if not key:
             raise KeyError(f"no API key configured for provider {provider!r}")
-        return {"key": key}
+        return {"key": key, **several_to_lend(provider)}
+
+    def _op_note_key(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Take over what a worker found out about a key it was lent."""
+        key = key_of_id(str(body["provider"]), str(body.get("id") or ""))
+        if (state := key_state_of(body.get("state"))) is None:
+            note_works(body["provider"], key)
+        else:
+            until = state.until if state.told else None
+            note_refused(body["provider"], key, state.kind, until)
+        return {"status": "noted"}
 
     async def _op_get_codex_token(self) -> dict[str, Any]:
         """Return a valid Codex access token, without what could renew it."""
@@ -236,7 +270,7 @@ class StudioIdentityAdapter:
         provider = body.get("provider")
         if not isinstance(provider, str) or not provider:
             raise ValueError("provider is required")
-        remove_key(provider)
+        remove_key(provider, str(body.get("id") or ""))
         return {"status": "removed", "provider": provider}
 
     async def _op_codex_login(self) -> dict[str, Any]:

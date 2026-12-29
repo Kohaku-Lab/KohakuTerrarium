@@ -13,6 +13,8 @@ _keys_delete_cli = deferred("kohakuterrarium.cli.identity.keys:delete_cli")
 _keys_list_cli = deferred("kohakuterrarium.cli.identity.keys:list_cli")
 _downloads_set_cli = deferred("kohakuterrarium.cli.identity.downloads:set_cli")
 _downloads_show_cli = deferred("kohakuterrarium.cli.identity.downloads:show_cli")
+_keys_first_cli = deferred("kohakuterrarium.cli.identity.keys:first_cli")
+_keys_rotate_cli = deferred("kohakuterrarium.cli.identity.keys:rotate_cli")
 _keys_set_cli = deferred("kohakuterrarium.cli.identity.keys:set_cli")
 _llm_add_cli = deferred("kohakuterrarium.cli.identity.llm:add_or_update_cli")
 _llm_default_cli = deferred("kohakuterrarium.cli.identity.llm:default_cli")
@@ -108,11 +110,16 @@ def _dispatch_key(args):
         case "set":
             if not provider:
                 return _lacks("PROVIDER")
-            return _keys_set_cli(provider, getattr(args, "value", None))
+            value, name = getattr(args, "value", None), getattr(args, "name", None)
+            return _keys_set_cli(provider, value, name)
         case "delete":
             if not provider:
                 return _lacks("PROVIDER")
-            return _keys_delete_cli(provider)
+            return _keys_delete_cli(provider, getattr(args, "name", None))
+        case "first":
+            return _keys_first_cli(provider, args.name)
+        case "rotate":
+            return _keys_rotate_cli(provider, args.switch == "on")
     return _usage("kt config key")
 
 

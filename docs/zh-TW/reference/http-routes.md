@@ -102,6 +102,8 @@ tags:
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/interrupt` |  | `{send_now}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output` | What a job has written from byte `after` on (without it: its last lines). | `?after` |
+| `GET /api/sessions/{session_id}/creatures/{creature_id}/keys` | The `keys` of its model's `provider` by `id`, `name` and `state`, the `wanted` one, and `whose` choice that is: made `here`, by the `creature`'s config or by `nobody`. |  |
+| `PUT /api/sessions/{session_id}/creatures/{creature_id}/keys` | Use `key_id` before the others; empty follows the order of the settings. | `{key_id}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/mcp` | For whom the caller may add a server to this creature (`for_whom`), its `project`, and its name in `studio` when its config can be opened there. |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/mcp` | Give servers to whom they are for; the answer lists all this creature has then. | `{servers*, whose}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/mcp/read` | The servers a pasted text describes, and what it leaves open; nothing is saved. | `{text*}` |
@@ -493,7 +495,7 @@ tags:
 | `GET /api/settings/backends` | Return all configured LLM backends, and the file they and the presets are in. |  |
 | `POST /api/settings/backends` | Validate and persist an LLM backend record. | `{name*, backend_type, base_url, api_key_env, provider_name, provider_native_tools, api_dialect, parallel}` |
 | `DELETE /api/settings/backends/{name}` | Delete a user's LLM backend, with `presets` its presets too. | `?presets` |
-| `POST /api/settings/backends/{name}/look` | Say whether the address, the key and a model of a provider are right. | `?lang` `{model}` |
+| `POST /api/settings/backends/{name}/look` | Say whether the address, the key and a model of a provider are right. | `?lang` `{model, key_id}` |
 | `POST /api/settings/backends/{name}/models` | Read the named host provider's catalog without saving presets. | `?refresh, revalidate, lang` |
 | `PUT /api/settings/backends/{name}/outage` | Change how a provider that does not answer is asked again. | `{enabled, tries, first_wait}` |
 | `GET /api/settings/browser` | The switch, the state of the program, and what is kept of logins. | `?node` |
@@ -537,8 +539,9 @@ tags:
 | `GET /api/settings/grok-status` | Return Grok subscription status from the node that will execute calls. | `?node` |
 | `GET /api/settings/grok-usage` | Return live Grok CLI billing from the node that owns the credentials. | `?node` |
 | `GET /api/settings/keys` | List configured provider keys on the targeted node without exposing secrets. | `?node` |
-| `POST /api/settings/keys` | Persist a provider key on the target and refresh affected live providers. | `?node` `{provider*, key*}` |
-| `DELETE /api/settings/keys/{provider}` | Remove a provider key on the target and refresh credential fallbacks. | `?node` |
+| `POST /api/settings/keys` | Persist a provider key on the target and refresh affected live providers. | `?node` `{provider*, key*, name}` |
+| `DELETE /api/settings/keys/{provider}` | Remove a provider key on the target and refresh credential fallbacks. | `?node, id` |
+| `PATCH /api/settings/keys/{provider}` | Change one key by its `id`, the `order` of all, or whether KT may `rotate` them. | `?node` `{id, key, name, order, rotate}` |
 | `GET /api/settings/logs` | After how many days KT deletes a log file; 0 is never. |  |
 | `PUT /api/settings/logs` | Store `keep_days`; null brings the default back. |  |
 | `GET /api/settings/mcp` | Return all registered MCP server configurations. | `?node` |

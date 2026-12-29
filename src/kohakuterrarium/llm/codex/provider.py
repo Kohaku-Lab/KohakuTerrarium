@@ -6,7 +6,7 @@ import importlib
 import importlib.util
 import inspect
 import logging
-from contextlib import aclosing
+from contextlib import aclosing, suppress
 from copy import deepcopy
 from typing import Any, AsyncIterator
 
@@ -247,21 +247,46 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             event_hooks=sign_hooks(response=[_capture_rate_limit_headers]),
             timeout=self.timeout,
         )
+        # The SDK would ask a key that is refused again before the next one gets its turn.
+        several = self.keys is not None and self.keys.matters
         self._client = client_class(
             api_key=key,
             base_url=self._address,
             timeout=self.timeout,
-            max_retries=self.max_retries,
+            max_retries=0 if several else self.max_retries,
             http_client=http_client,
         )
         self._borrowed_client = False
+
+    def _use_key(self, secret: str) -> None:
+        """Send the next requests with ``secret``, each key by a client of its own."""
+        clients = self.keys.clients
+        if self._client is not None:
+            clients.setdefault(self._api_key, self._client)
+        self._api_key = secret
+        client = clients.get(secret)
+        self._client = None if client is None or client.is_closed() else client
+        if (old := self._ws_session) is not None:
+            self._ws_session = None
+            with suppress(RuntimeError):  # Without a loop nothing is open any more.
+                asyncio.get_running_loop().create_task(old.close())
+
+    def _rebuild_client_of_key(self) -> None:
+        """A client for the present key, which all that share the keys use and the first
+        of them closes."""
+        borrowed = self._borrowed_client
+        self._rebuild_client()
+        if self.keys is not None:
+            self.keys.clients[self._api_key] = self._client
+            self._borrowed_client = borrowed
 
     async def _ensure_valid_token(self) -> None:
         """Adopt a newer on-disk login or refresh the expired access token."""
         await self._sdk_ready()
         if self._api_key:
+            await self._key_ready()
             if not self._client:
-                self._rebuild_client()
+                self._rebuild_client_of_key()
             return
         async with self._token_lock:
             if not self._tokens:
@@ -350,6 +375,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             websocket_mode=self._websocket_mode,
             output_limit=self.output_limit,
         )
+        clone.keys = self.keys
         clone._tokens = self._tokens
         clone._request_image_limit = self._request_image_limit
         clone.sealed_refused = self.sealed_refused

@@ -63,7 +63,7 @@ from kohakuterrarium.terminal.ktui.settings.sign_in import KEYLESS
 from kohakuterrarium.terminal.ktui.words import many, reason_of, say
 from kohakuterrarium.core.config.types import UNLIMITED
 from kohakuterrarium.studio.identity.node_settings import SAME, SEPARATE
-from kohakuterrarium.llm.profiles.api_keys import NO_KEY, get_api_key
+from kohakuterrarium.llm.profiles.api_keys import NO_KEY
 from kohakuterrarium.llm.profiles.compaction.model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.studio.identity.codex.oauth import get_status
@@ -71,6 +71,7 @@ from kohakuterrarium.studio.identity.llm.default import (
     choose_compact_model,
     resolve_and_set_default,
 )
+from kohakuterrarium.studio.identity.api_keys import get_existing_key
 from kohakuterrarium.studio.identity.llm.backends import list_backends
 from kohakuterrarium.studio.identity.session_summary import LLM, OFF, SOURCES
 from kohakuterrarium.terrarium.spawn.settings import SpawnSettings
@@ -350,7 +351,7 @@ class Settings:
                 known = bool(get_status()["authenticated"])
                 state = say("signed in") if known else say("not signed in")
             else:
-                key = get_api_key(name)
+                key = get_existing_key(name)
                 state = mask(key) if key or not known else say("needs no key")
                 known = known or bool(key)
             where = row["base_url"] if known else row["api_key_env"]

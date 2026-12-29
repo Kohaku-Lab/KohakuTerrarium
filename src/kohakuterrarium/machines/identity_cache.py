@@ -15,14 +15,20 @@ from kohakuterrarium.laboratory._internal.client import RequestRefusedError
 from kohakuterrarium.laboratory.protocols import LabSender
 from kohakuterrarium.llm.profiles.api_keys import (
     PROVIDER_KEY_MAP,
-    local_backend_key,
+    ApiKey,
+    KeyList,
+    local_key_list,
 )
 from kohakuterrarium.llm.presets.store import load_presets
 from kohakuterrarium.llm.profiles.backends import load_backends
 from kohakuterrarium.llm.codex.auth import CodexTokens, _default_token_path
 from kohakuterrarium.llm.profiles.resolve import _builtin_preset_definitions
 from kohakuterrarium.machines.profile_record import profile_record
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+_first_usable = deferred("kohakuterrarium.llm.keys.choosing:first_usable")
+_known = deferred("kohakuterrarium.llm.keys.states:KeyState.of_dict")
 
 logger = get_logger(__name__)
 
@@ -75,6 +81,8 @@ class IdentityCache:
         self._profile_ttl = profile_ttl
         self._mcp_ttl = mcp_ttl
         self._keys: dict[str, _Entry] = {}
+        # All keys of the providers of which the host lent several.
+        self._key_lists: dict[str, KeyList] = {}
         self._profiles: dict[str, _Entry] = {}
         self._mcp: dict[str, _Entry] = {}
         # A host has one ChatGPT subscription, so Codex tokens use a fixed key.
@@ -208,6 +216,32 @@ class IdentityCache:
         key = self._lent("key", provider, self._keys)
         return key if isinstance(key, str) else ""
 
+    def sync_key_list(self, provider: str) -> KeyList | None:
+        """All keys of ``provider`` without blocking; None unless it has several."""
+        own = _local_keys(provider)
+        if not own.keys and self._lent("key", provider, self._keys):
+            own = self._key_lists.get(provider, own)
+        return own if len(own.keys) > 1 else None
+
+    def tell_host(self, provider: str, key: ApiKey, state: Any) -> None:
+        """Let the host know what became of a key it lent; callable from any thread."""
+        lent = self._key_lists.get(provider)
+        if self._loop is None or lent is None or key.id not in _ids(lent):
+            return
+        told = {"state": state.to_dict() if state is not None else None}
+        note = self._note_key({"provider": provider, "id": key.id, **told})
+        try:
+            asyncio.run_coroutine_threadsafe(note, self._loop)
+        except RuntimeError:  # The loop closed during shutdown.
+            note.close()
+
+    async def _note_key(self, body: dict[str, Any]) -> None:
+        try:
+            await self._request("note_key", body)
+        except Exception as exc:
+            # A host of an older version keeps its own account of the keys.
+            logger.debug("the host was not told of a key", error=str(exc))
+
     def _lent(self, kind: str, name: str, cache: dict[str, _Entry]) -> Any:
         """The login the host lent, renewed in the background when it has run out."""
         entry = cache.get(name)
@@ -231,6 +265,8 @@ class IdentityCache:
             await (self.get_api_key(name) if kind == "key" else self.get_codex_token())
         except (IdentityNotFound, RequestRefusedError) as exc:
             cache.pop(name, None)
+            if kind == "key":
+                self._key_lists.pop(name, None)
             logger.warning("the host lends a login no more", login=name, error=str(exc))
         except Exception as exc:
             logger.debug("login not renewed", login=name, error=str(exc))
@@ -311,6 +347,14 @@ class IdentityCache:
         if local:
             return local
         body = await self._request("get_api_key", {"provider": provider})
+        self._key_lists.pop(provider, None)
+        if rows := body.get("keys"):
+            keys = tuple(
+                ApiKey(row["key"], row["id"], row["name"], _known(row.get("state")))
+                for row in rows
+            )
+            rotate = body.get("rotate") is not False
+            self._key_lists[provider] = KeyList(provider, keys, rotate)
         return body["key"]
 
     async def _fetch_profile(self, name: str) -> dict[str, Any]:
@@ -392,9 +436,21 @@ class IdentityCache:
 
 def _read_local_api_key(provider: str) -> str:
     """Read a worker-local API key without invoking the resolver."""
+    own = _local_keys(provider)
+    if len(own.keys) > 1:
+        return _first_usable(own).secret
+    return own.keys[0].secret if own.keys else ""
+
+
+def _local_keys(provider: str) -> KeyList:
+    """The keys that this machine has itself."""
     backend = load_backends().get(provider)
     env = backend.api_key_env if backend else PROVIDER_KEY_MAP.get(provider, "")
-    return local_backend_key(provider, env)
+    return local_key_list(provider, env)
+
+
+def _ids(found: KeyList) -> set[str]:
+    return {key.id for key in found.keys}
 
 
 def _read_local_codex_tokens():

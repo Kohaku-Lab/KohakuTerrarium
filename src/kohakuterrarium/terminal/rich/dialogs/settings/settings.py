@@ -33,7 +33,6 @@ from kohakuterrarium.terminal.ktui.words import reason_of, say
 from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.llm.profiles.api_keys import (
     PROVIDER_KEY_MAP,
-    get_api_key,
     save_api_key,
 )
 from kohakuterrarium.llm.profiles.removal import presets_of
@@ -51,6 +50,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     set_default_model,
 )
 from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES
+from kohakuterrarium.studio.identity.api_keys import get_existing_key
 from kohakuterrarium.studio.identity.llm.backends import remove_backend
 from kohakuterrarium.studio.identity.llm.uses import told
 from kohakuterrarium.studio.identity.mcp.form import (
@@ -183,7 +183,7 @@ class SettingsOverlay:
                     }
                 )
                 continue
-            key = get_api_key(name)
+            key = get_existing_key(name)
             masked = _mask_key(key) if key else ""
             rows.append(
                 {
@@ -195,7 +195,7 @@ class SettingsOverlay:
                 }
             )
         for name in sorted(set(PROVIDER_KEY_MAP) - set(backends)):
-            key = get_api_key(name)
+            key = get_existing_key(name)
             rows.append(
                 {
                     "provider": name,

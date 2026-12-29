@@ -10,7 +10,6 @@ from kohakuterrarium.builtins.plugins.permgate.asking import host_file
 from kohakuterrarium.launcher import paths as launcher
 from kohakuterrarium.llm.codex.image.budget import image_count_path
 from kohakuterrarium.llm.profiles import secret_store
-from kohakuterrarium.llm.profiles.api_keys import _keys_path
 from kohakuterrarium.llm.profiles.backends import profiles_path
 from kohakuterrarium.llm.profiles.login_consent import login_files
 from kohakuterrarium.packages.marketplace import marketplace
@@ -31,18 +30,21 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.look import stat_of
 
 codex_login_path = deferred("kohakuterrarium.llm.codex.auth:_default_token_path")
+key_states_path = deferred("kohakuterrarium.llm.keys.states:states_path")
 order_of_the_server = deferred("kohakuterrarium.hosting.at_login.server:order_path")
 computer_settings_path = deferred("kohakuterrarium.computer.settings:settings_path")
 
 _FILES = (
-    _keys_path,
+    secret_store.keys_path,
     attention.settings_path,
     codex_login_path,
     computer_settings_path,
     drive_settings_path,
     host_file,
     image_count_path,
+    key_states_path,
     launcher.settings_path,
+    secret_store.lists_path,
     log_files.settings_path,
     mcp_config_path,
     module_defaults.defaults_path,

@@ -926,12 +926,21 @@ Response：`{"undone": ["<change id>:<number>"]}`，目前已復原的位置。
 
 回 `{"providers": [{"provider", "backend_type", "env_var", "has_key", "masked_key", "available", "built_in"}]}`。
 
+每一列還有 `keys`：依使用順序排列的 `[{"id", "name", "masked", "source", "used", "state"}]`。`source` 是 `stored` 或 `env`；`state` 是 null 或 `{"kind": "limited" | "spent" | "wrong", "left_s", "told"}`。`rotate` 表示金鑰被拒絕時 KT 會不會改用下一把。
+
 #### `POST /api/settings/keys`
 
-- Body：`ApiKeyRequest` (`provider`、`key`)。
+- Body：`ApiKeyRequest`（`provider`、`key`，可加 `name`）。沒有 `name` 時是第一把金鑰，取代原本那把；有的話，加在其他金鑰後面。
+- Response：`{"status": "saved", "provider"}`，新加的金鑰還有 `id`。
+
+#### `PATCH /api/settings/keys/{provider}`
+
+- Body：`id` 加上新的 `key` 或 `name`、`order`（id 的清單，沒列到的排在後面）、`rotate`。
 - Response：`{"status": "saved", "provider"}`。
 
 #### `DELETE /api/settings/keys/{provider}`
+
+`?id=` 刪除那一把；沒有的話刪除第一把，由下一把遞補。
 
 Response：`{"status": "removed", "provider"}`。
 

@@ -131,12 +131,13 @@ async def ask(
         why = str(exc) or type(exc).__name__
         raise PictureError(f"the picture was not drawn: {why}") from exc
     if not response.is_success:
-        said = answer_of(response).body
+        answer = answer_of(response)
+        said = answer.body
         raise PictureError(
             f"the picture was not drawn (HTTP {response.status_code}): {_words(said)}",
             response.status_code,
             said,
-        )
+        ) from answer
     try:
         data = response.json()
     except ValueError as exc:
