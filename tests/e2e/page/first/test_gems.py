@@ -246,4 +246,13 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
         part("gem-whole").click()
         part("gem-page").wait_for(state="hidden")
         page.get_by_text("Mina").first.wait_for()
+
+        # The search leads there too, with the cursor in the field once its dialog is gone.
+        page.keyboard.press("Control+k")
+        page.keyboard.type("Ruby")
+        page.locator("[data-find='gem:ruby']").click()
+        part("gem-page").wait_for()
+        page.wait_for_function(
+            "document.activeElement?.closest('[data-test=gem-page] textarea')"
+        )
         assert not errors
