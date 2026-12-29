@@ -10,6 +10,7 @@ from typing import Any
 from kohakuterrarium.builtins.command_words import away
 from kohakuterrarium.builtins.command_words import standing as standing_words
 from kohakuterrarium.builtins.command_words import translations
+from kohakuterrarium.terminal.ktui.words import afar
 from kohakuterrarium.terminal.ktui.words import around
 from kohakuterrarium.terminal.ktui.words import asked
 from kohakuterrarium.terminal.ktui.words import blocks
@@ -51,6 +52,7 @@ from kohakuterrarium.utils.wording.template import values_of
 # the order of the translations of a sentence
 LANGUAGES = ("zh-TW", "zh-CN", "ja", "ko", "de")
 TABLES = (
+    afar,
     around,
     budding,
     gems,
