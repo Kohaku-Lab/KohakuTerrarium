@@ -43,6 +43,7 @@ MOUNT_OWNER_KINDS: dict[str, tuple[str, ...]] = {
     "graph-panel": ("package",),
     "tray-item": ("package",),
     "notification-channel": ("package",),
+    "voice-recognizer": ("package",),
 }
 GRAPH_NODE_KINDS: tuple[str, ...] = ("creature", "channel", "group")
 FILE_PATTERN_MAX = 16
@@ -300,6 +301,8 @@ def _parse_contribution(
     isolation = raw.get("isolation", "inline")
     if isolation not in ISOLATION_MODES:
         raise _SlotError(f"{where}.isolation must be one of {list(ISOLATION_MODES)}")
+    if kind == "voice-recognizer" and isolation != "inline":
+        raise _SlotError(f"{where}: a voice-recognizer must be inline")
     density = raw.get("minDensity", raw.get("min_density", "compact"))
     if density not in DENSITIES:
         raise _SlotError(f"{where}.minDensity must be one of {list(DENSITIES)}")

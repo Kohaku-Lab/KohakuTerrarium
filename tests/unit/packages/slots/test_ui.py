@@ -141,6 +141,10 @@ HEADER = {"position": "header", "maxHeight": 40, "roles": ["assistant", "tool"]}
         ),
         ({"kind": "tray-item", "label": "Pause"}, {"owner": "package:pkg"}),
         ({"kind": "notification-channel"}, {"owner": "package:pkg"}),
+        (
+            {"kind": "voice-recognizer", "label": "TinyASR"},
+            {"owner": "package:pkg", "label": "TinyASR"},
+        ),
         ({"kind": "overlay"}, {"overlay": OVERLAY}),
         ({"kind": "overlay", **OWN_OVERLAY}, {"overlay": OWN_OVERLAY}),
         ({"kind": "command"}, {"shortcut": "", "keywords": ""}),
@@ -201,6 +205,14 @@ def test_what_the_page_is_told_of_a_contribution(tmp_path, contribution, shown):
         (
             {"kind": "notification-channel", "id": "x", "owner": "plugin:qq_feed"},
             "owned by",
+        ),
+        (
+            {"kind": "voice-recognizer", "id": "x", "owner": "plugin:qq_feed"},
+            "must be owned by",
+        ),
+        (
+            {"kind": "voice-recognizer", "id": "x", "isolation": "frame"},
+            "must be inline",
         ),
         ({"kind": "panel", "id": "c", "owner": "plugin:undeclared"}, "not declare"),
         ({"kind": "tool-renderer", "id": "c", "owner": "tool:other"}, "not declare"),
@@ -346,6 +358,10 @@ FRAME = {"kind": "tab", "id": "t", "isolation": "frame"}
         ({"styles": "ui/a.css"}, "list of paths"),
         ({"i18n": ["en"]}, "locale -> path"),
         ({"contributes": [{"kind": "tab", "id": "t"}]}, "entry is required"),
+        (
+            {"contributes": [{"kind": "voice-recognizer", "id": "ear"}]},
+            "entry is required",
+        ),
         (
             {
                 "entry": "ui/index.js",
