@@ -56,11 +56,14 @@ request has passed a stronger check than L2 and the launch cookie, and still mee
 one device from another, to give each its own look back (`studio/identity/ui_prefs/`); it opens
 nothing.
 
-`gates/launch_token.py` keeps the server of the desktop app to its window. `gates/program_pass.py` lets
-other programs of the user in, such as the VS Code extension: a request signed with the key
-file, for this port and once, gets a pass that ends with the server. It stands in for the
-launch cookie alone; L2 to L4 are checked after it. The extension's side is
-`extensions/vscode/src/host/connect/app.cjs`.
+`gates/launch_token.py` keeps the server of the desktop app to its window. Whatever comes under
+another name than this computer's or through a proxy is treated there as `public_requests.py` treats
+the internet: refused until the user says that something else guards the server, or met by L2 or L4
+if one is set. The three paths of `kt-link` (`gates/link_paths.py`) pass every gate: an invitation
+or a key is checked where it is used. `gates/program_pass.py` lets other programs of the user in,
+such as the VS Code extension: a request signed with the key file, for this port and once, gets a
+pass that ends with the server. It stands in for the launch cookie alone; L2 to L4 are checked after
+it. The extension's side is `extensions/vscode/src/host/connect/app.cjs`.
 
 `gates/page_folder.py` lets the page of a file, which runs in a closed frame without a login, load what lies
 beside it. Whoever opens the page asks for a key to its folder (`POST /api/files/page-folder`); the key stands in

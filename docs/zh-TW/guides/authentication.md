@@ -99,7 +99,7 @@ refuse_public_without_login = true  # 見「來自網際網路的請求」
 - 主機 token
 - 使用者帳號，且 ``multi_user = "required"``
 
-家中網路、VPN 位址，以及 ``my-pc``、``my-pc.local`` 這類名稱不受影響。要用手機連 KT，請用[在外面使用](use-from-outside.md)，不要自己架 tunnel。
+家中網路、VPN 位址，以及 ``my-pc``、``my-pc.local`` 這類名稱不受影響。桌面版更嚴：沒設登入時，它只回應自己的視窗，用別的名稱或經過 proxy 來的請求都同樣拒絕，Tailscale 的名稱也算。agent 用的 [`kt-link`](symbionts.md) 在哪裡都不會被拒絕，因為它帶著代碼或金鑰。要用手機連 KT，請用[在外面使用](use-from-outside.md)，不要自己架 tunnel。
 
 如果有別的機制檢查訪客（例如 Cloudflare Access、反向代理的登入或 IP 允許清單），請在電腦上的「設定」→ **手機與遠端**按**我已自行保護**，或跑 `kt serve tunnel allow-public`。兩個都會寫這項設定：
 

@@ -422,6 +422,7 @@ def create_app(
         app.add_middleware(
             LaunchTokenMiddleware,
             gate=launch_gate,
+            requests=public_requests,
             programs=ProgramPasses(app.state.remote_access.folder),
         )
         app.state.remote_access.pages.reachable = False

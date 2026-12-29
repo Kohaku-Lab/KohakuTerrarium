@@ -2,8 +2,8 @@
 
 It is a real process. Another program of the same user joins it with the key file, as the VS
 Code extension does; the signature is written out here once more, so that both sides cannot
-change it together. An agent of another computer comes in with an invitation, through a
-proxy of the user.
+change it together. An agent of another computer comes in with an invitation, and the page
+once the user allows it, both through a proxy of the user.
 """
 
 import asyncio
@@ -281,7 +281,8 @@ class TestAppJoinedIntegration:
     def test_another_computer_comes_through_the_users_own_address(
         self, tmp_path, monkeypatch
     ):
-        """Fault: behind Tailscale Serve every call of ``kt-link`` was refused."""
+        """Fault: behind Tailscale Serve every call of ``kt-link`` was refused, and so was
+        the page, with words that named no way in."""
         _home(tmp_path, monkeypatch)
         app = _App(tmp_path)
         window = app.http
@@ -337,6 +338,44 @@ class TestAppJoinedIntegration:
                 assert all(
                     "invitation" in one.json()["detail"]["message"] for one in refused
                 )
+
+                # The page is refused with the way in, which is offered in the window.
+                page = {"Accept": "text/html", "Origin": f"https://{name}"}
+                socket = {"Origin": f"https://{name}"}
+                api = "/api/settings/ui-prefs"
+                shown = outside.get("/", headers=page)
+                assert shown.status_code == 403 and name in shown.text
+                assert "Settings > Phone and remote" in shown.text
+                assert outside.get(api).status_code == 403
+                assert not asyncio.run(_hears(own.url, socket))
+                public = window.get("/api/remote-access").json()["public"]
+                assert public["refused"]["name"] == name
+
+                def allow(yes):
+                    pressed = {"json": {"allow": yes}}
+                    return window.post("/api/remote-access/public", **pressed)
+
+                assert allow(True).status_code == 200
+                assert "<html" in outside.get("/", headers=page).text
+                assert outside.get(api, headers=socket).status_code == 200
+                assert asyncio.run(_hears(own.url, socket))
+
+                # At the computer itself nobody comes in without the window's cookie, and
+                # it does not count for the page of another program there.
+                cookie = "; ".join(f"{k}={v}" for k, v in window.cookies.items())
+                other = {"Cookie": cookie, "Origin": "http://127.0.0.1:9999"}
+                with httpx.Client(base_url=at_home, trust_env=False) as stranger:
+                    for headers in ({}, {"Origin": f"https://{name}"}, other):
+                        answer = stranger.get(api, headers=headers)
+                        assert answer.status_code == 401
+                        assert "kt web" in answer.text
+                        assert not asyncio.run(_hears(at_home, headers))
+                    own_page = {"Cookie": cookie, "Origin": at_home}
+                    assert stranger.get(api, headers=own_page).status_code == 200
+
+                assert allow(False).status_code == 200
+                assert outside.get(api).status_code == 403
+                assert "#plans" in kt_link(agent, "who")
         finally:
             app.end()
 

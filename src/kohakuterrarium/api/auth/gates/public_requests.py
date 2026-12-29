@@ -5,6 +5,9 @@ like a program on this computer. What gives such a request away is the public na
 it asked for, or the headers the tunnel adds. A server with a host token or with
 required accounts answers it; a server without either refuses, until its owner says
 that something else guards it (``refuse_public_without_login`` is then off).
+
+The server of the desktop app treats every address but the one of this computer so
+(``launch_token.py``), because it otherwise answers its own window only.
 """
 
 import dataclasses
@@ -22,6 +25,7 @@ from kohakuterrarium.api.auth.config_write import write_auth_section
 from kohakuterrarium.api.auth.gates.entrance_mark import device_of
 from kohakuterrarium.api.auth.gates.link_paths import LINK_PATHS
 from kohakuterrarium.utils.config_dir import for_strangers
+from kohakuterrarium.utils.network.host_api import is_loopback
 
 _UNGATED_PATHS = frozenset({"/healthz", "/readyz", *LINK_PATHS})
 # Headers that only a public tunnel or content network adds.
@@ -45,8 +49,8 @@ _PRIVATE_SUFFIXES = (
     ".ts.net",
 )
 REFUSAL = (
-    "This KohakuTerrarium has no login, so it does not answer requests from the "
-    "internet. If something else already checks who gets in, open Settings > Phone "
+    "This KohakuTerrarium has no login, so it does not answer requests {whence}. "
+    "If something else already checks who gets in, open Settings > Phone "
     "and remote on the computer and press 'I protect it myself', or run "
     "`{command}`. Otherwise use 'Phone and remote' there, or set a "
     "login. {hint}"
@@ -109,12 +113,14 @@ def came_from_public(scope: Scope) -> bool:
     )
 
 
-def _public_name(scope: Scope) -> str:
-    """The public name a request asked for; empty when it names none."""
+def _asked_name(scope: Scope) -> str:
+    """The name a request asked for, a public one first; empty for this computer's own."""
     headers = Headers(scope=scope)
     names = headers.getlist("x-forwarded-host") + headers.getlist("host")
     parts = [part for name in names for part in name.split(",")]
-    return next((host_name(p) for p in parts if is_public_name(p)), "")[:_MAX_NAME]
+    others = [p for p in parts if p.strip() and not is_loopback(host_name(p))]
+    public = (p for p in others if is_public_name(p))
+    return host_name(next(public, others[0] if others else ""))[:_MAX_NAME]
 
 
 def refusal(
@@ -154,6 +160,17 @@ class PublicRequests:
         self._refused = {"name": name, "at": now}
         self.on_change()
 
+    def refuse(self, scope: Scope) -> Response:
+        """The answer to a request that is not let in, which is noted."""
+        name = _asked_name(scope)
+        self.note_refused(name)
+        whence = "from the internet"
+        if not came_from_public(scope):
+            whence = f"that come through another address ({name or 'a proxy'})"
+        command, hint = for_strangers("kt serve tunnel allow-public")
+        said = REFUSAL.format(whence=whence, command=command, hint=hint).strip()
+        return refusal(scope, "public_without_login", said)
+
     def allow(self, allowed: bool) -> None:
         """Let such requests in, or refuse them again; kept in ``config.toml``."""
         change = {"refuse_public_without_login": not allowed}
@@ -181,11 +198,7 @@ class PublicRequestMiddleware:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] in ("http", "websocket") and self._refuses(scope):
-            self._requests.note_refused(_public_name(scope))
-            command, hint = for_strangers("kt serve tunnel allow-public")
-            said = REFUSAL.format(command=command, hint=hint).strip()
-            answer = refusal(scope, "public_without_login", said)
-            await answer(scope, receive, send)
+            await self._requests.refuse(scope)(scope, receive, send)
             return
         await self._app(scope, receive, send)
 

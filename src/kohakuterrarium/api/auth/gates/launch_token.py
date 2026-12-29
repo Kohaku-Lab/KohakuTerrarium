@@ -12,6 +12,10 @@ not installed.
 The cookie counts only for the page of this server: a browser also sends it for the page
 of another program of this computer, whose port it does not tell apart.
 
+A request without a cookie that came under another name or through a proxy of the user is
+answered as ``public_requests.py`` says: once the user has said that something else guards
+this server, or when it has a login, which is then asked for.
+
 A server that goes on without its window is shut: no token and no cookie opens it, and
 only programs that joined go on. The next window gets a token of its own, which works
 once like the first. A program that joined may ask for a page in the browser
@@ -21,15 +25,17 @@ once like the first. A program that joined may ask for a page in the browser
 import os
 import secrets
 from http.cookies import SimpleCookie
-from urllib.parse import parse_qsl, urlencode, urlsplit
+from urllib.parse import parse_qsl, urlencode
 
+from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from kohakuterrarium.api.auth.gates.caller import came_another_way
 from kohakuterrarium.api.auth.gates.entrance_mark import device_of
 from kohakuterrarium.api.auth.gates.link_paths import LINK_PATHS
 from kohakuterrarium.api.auth.gates.program_pass import JOIN_PATH, ProgramPasses
-from kohakuterrarium.api.auth.gates.public_requests import refusal
+from kohakuterrarium.api.auth.gates.public_requests import PublicRequests, refusal
 from kohakuterrarium.hosting.desktop_launch import (
     COOKIE_NAME,
     LAUNCH_ENV,
@@ -121,20 +127,26 @@ def _cookie(scope: Scope) -> str:
 def _is_own_page(scope: Scope) -> bool:
     """Whether no page of another address sent the request."""
     origin = _header(scope, b"origin")
-    return not origin or urlsplit(origin).netloc == _header(scope, b"host")
+    return not origin or origin.partition("//")[2] == _header(scope, b"host")
 
 
 class LaunchTokenMiddleware:
     """Enforce :class:`LaunchGate` on HTTP requests and WebSocket handshakes.
 
     ``programs`` lets other programs of this user in; without it none can join.
+    ``requests`` says whether those that came another way may.
     """
 
     def __init__(
-        self, app: ASGIApp, gate: LaunchGate, programs: ProgramPasses | None = None
+        self,
+        app: ASGIApp,
+        gate: LaunchGate,
+        requests: PublicRequests,
+        programs: ProgramPasses | None = None,
     ):
         self._app = app
         self._gate = gate
+        self._requests = requests
         self._programs = programs
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -166,7 +178,14 @@ class LaunchTokenMiddleware:
             if session is not None:
                 await self._redirect(scope, send, session)
                 return
-        await self._refuse(scope, receive, send, _WINDOW_ONLY)
+        if not came_another_way(HTTPConnection(scope)):
+            await self._refuse(scope, receive, send, _WINDOW_ONLY)
+        elif self._requests.refuses():
+            await self._requests.refuse(scope)(scope, receive, send)
+        else:
+            # A proxy runs on this computer; whoever asks through it does not sit there.
+            seen = {**scope, "client": ("another-address", 0)}
+            await self._app(seen, receive, send)
 
     def _exchange(self, scope: Scope) -> str | None:
         query = scope.get("query_string", b"").decode("latin-1")

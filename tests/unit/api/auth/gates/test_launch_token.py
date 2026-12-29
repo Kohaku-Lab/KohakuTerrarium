@@ -4,10 +4,13 @@ import os
 
 import pytest
 from starlette.applications import Starlette
+from starlette.datastructures import State
 from starlette.responses import PlainTextResponse
 from starlette.routing import Route, WebSocketRoute
 from starlette.testclient import TestClient, WebSocketDenialResponse
 
+from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.gates.launch_token import (
     COOKIE_NAME,
     LAUNCH_ENV,
@@ -15,9 +18,11 @@ from kohakuterrarium.api.auth.gates.launch_token import (
     LaunchGate,
     LaunchTokenMiddleware,
 )
+from kohakuterrarium.api.auth.gates.public_requests import PublicRequests
 
 TOKEN = "launch-secret"
 BASE = "http://127.0.0.1:8001"
+HERE = ("127.0.0.1", 5000)
 WS_URL = "ws://127.0.0.1:8001/ws/echo"
 
 
@@ -31,7 +36,7 @@ async def _socket(websocket):
     await websocket.close()
 
 
-def _client(base="http://127.0.0.1:8001"):
+def _client(base=BASE):
     app = Starlette(
         routes=[
             Route("/", _page),
@@ -40,8 +45,9 @@ def _client(base="http://127.0.0.1:8001"):
             WebSocketRoute("/ws/echo", _socket),
         ]
     )
-    wrapped = LaunchTokenMiddleware(app, LaunchGate(TOKEN))
-    return TestClient(wrapped, base_url=base, follow_redirects=False)
+    requests = PublicRequests(State({"auth_config": AuthConfig()}))
+    wrapped = LaunchTokenMiddleware(app, LaunchGate(TOKEN), requests)
+    return TestClient(wrapped, base_url=base, client=HERE, follow_redirects=False)
 
 
 def _exchange(client):
@@ -73,13 +79,13 @@ def test_the_token_becomes_a_cookie_once_and_leaves_the_address():
     assert client.get("/api/ping").text == "page"
     with client.websocket_connect(WS_URL) as socket:
         assert socket.receive_text() == "hello"
-    other = TestClient(client.app, base_url=BASE)
+    other = TestClient(client.app, base_url=BASE, client=HERE)
     assert other.get(f"/?{QUERY_PARAM}={TOKEN}").status_code == 401
 
 
 def test_a_shut_gate_lets_nobody_in_until_a_new_token_is_used_once():
     app = _client().app
-    first, second = (TestClient(app, base_url=BASE) for _ in range(2))
+    first, second = (TestClient(app, base_url=BASE, client=HERE) for _ in range(2))
     for client in (first, second):
         client.follow_redirects = False
     _exchange(first)
@@ -112,6 +118,46 @@ def test_the_cookie_counts_for_this_page_only(header, status):
     client = _client()
     _exchange(client)
     assert client.get("/api/ping", headers=header).status_code == status
+
+
+@pytest.mark.parametrize(
+    "way",
+    [
+        {"Host": "my-pc.example.ts.net", "X-Forwarded-For": "100.101.102.103"},
+        # A proxy that tells nothing but the name, and one that tells no name.
+        {"Host": "kt.example.com"},
+        {"X-Forwarded-For": "192.168.1.9"},
+    ],
+)
+@pytest.mark.parametrize(
+    "cfg, status, wanted",
+    [
+        (AuthConfig(), 403, None),
+        (AuthConfig(multi_user="optional"), 403, None),
+        (AuthConfig(refuse_public_without_login=False), 200, None),
+        # A proxy runs on this computer, and still has to bring the token.
+        (AuthConfig(host_token="h"), 401, "host"),
+        (AuthConfig(host_token="h", refuse_public_without_login=False), 401, "host"),
+        (AuthConfig(multi_user="required"), 401, "user"),
+    ],
+)
+def test_through_a_proxy_the_app_is_as_open_as_any_server(
+    monkeypatch, way, cfg, status, wanted
+):
+    monkeypatch.setenv(LAUNCH_ENV, TOKEN)
+    app = create_app()
+    app.state.auth_config = cfg
+    client = TestClient(app, base_url=BASE, client=HERE)
+    answer = client.get("/api/configs/server-info", headers=way)
+    assert (answer.status_code, answer.headers.get("x-auth-required")) == (
+        status,
+        wanted,
+    )
+    refused = app.state.remote_access.public.status()["refused"]
+    assert (refused is not None) == (status == 403)
+    # Another user of this computer who asks straight needs the cookie as ever.
+    answer = client.get("/api/configs/server-info")
+    assert (answer.status_code, answer.headers["x-auth-required"]) == (401, "launch")
 
 
 def test_the_token_of_the_environment_is_taken_out_of_it(monkeypatch):

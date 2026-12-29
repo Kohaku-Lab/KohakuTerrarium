@@ -400,8 +400,8 @@ anybody sees KT (Cloudflare Access, part of Zero Trust).
    public hostname**: choose the address of KT.
 4. Add a policy with the action **Allow** for **Emails**, and enter your own.
 5. For agents, open the application again: **Edit → Destinations → Manage public paths**. Add
-   `/agents/*` and `/.well-known/*`. There KT checks alone; the page with the number stays
-   behind the login.
+   `/agents/*` and `/.well-known/*`, and `/api/link/*` for agents that come with `kt-link`. There KT
+   checks alone; the page with the number stays behind the login.
 
 ## Tunnels you run yourself
 
@@ -413,3 +413,9 @@ reach your KT, or anybody with the address can use your computer. See
 If your tunnel or proxy already checks who gets in, open **Settings → Phone and remote** at the
 computer after such a request was refused, and press **I protect it myself**. On a server
 without a screen, run `kt serve tunnel allow-public`. **Refuse again** undoes it.
+
+With Tailscale, on the computer of KT:
+
+1. Run `tailscale serve --bg 8001`. It prints an address such as `https://my-pc.tail1234.ts.net`; `8001` is the port in the address that KT shows.
+2. Open that address on the other device. A KT from `kt serve` is there at once.
+3. The desktop app refuses the first time and says so: press **I protect it myself** there, as above. From then on, every device of your Tailscale network that may reach this computer can use KT.

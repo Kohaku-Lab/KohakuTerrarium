@@ -248,10 +248,16 @@ KT 自己检查每个请求。用你自己的域名时，还可以让 Cloudflare
 2. 到 [dash.cloudflare.com](https://dash.cloudflare.com) 打开 **Zero Trust**。第一次会让你起团队名、选套餐；免费套餐也要填付款信息，但不收费。
 3. **Access controls → Applications → Create new application → Self-hosted and private → Add public hostname**：选 KT 的网址。
 4. 添加一条策略，动作选 **Allow**，对象选 **Emails**，填你自己的邮箱。
-5. 要给 Agent 用，再打开这个应用：**Edit → Destinations → Manage public paths**，添加 `/agents/*` 和 `/.well-known/*`。这两处只由 KT 自己检查；带数字的那个页面仍然挡在登录后面。
+5. 要给 Agent 用，再打开这个应用：**Edit → Destinations → Manage public paths**，添加 `/agents/*` 和 `/.well-known/*`，用 `kt-link` 的 Agent 还要 `/api/link/*`。这几处只由 KT 自己检查；带数字的那个页面仍然挡在登录后面。
 
 ## 你自己运行的隧道
 
 没设登录时，KT 拒绝经过隧道（比如你自己的 `cloudflared` 或 `ngrok`）或用公网域名过来的请求。这不能代替登录：要让别人能连到，请先设登录，否则任何知道网址的人都能用你的电脑。见[来自互联网的请求](authentication.md#来自互联网的请求)。
 
 如果你的隧道或代理本身已经控制谁能进来，在这种请求被拒绝过之后，到电脑上打开 **设置 → 手机与远程**，点 **我已自行保护**。没有屏幕的服务器上运行 `kt serve tunnel allow-public`。**改回拒绝** 撤销它。
+
+用 Tailscale 时，在 KT 所在的电脑上：
+
+1. 运行 `tailscale serve --bg 8001`。它会印出像 `https://my-pc.tail1234.ts.net` 这样的地址；`8001` 是 KT 显示的地址里的端口。
+2. 在另一台设备上打开那个地址。用 `kt serve` 跑的 KT 马上就能用。
+3. 桌面版第一次会拒绝，并说明原因：照上面的方法在那里点 **我已自行保护**。之后，你的 Tailscale 网络里连得到这台电脑的每台设备都能用 KT。

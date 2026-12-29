@@ -119,7 +119,10 @@ a tunnel or public proxy, such as a public host name, unless one of these is set
 - user accounts with ``multi_user = "required"``
 
 The home network, a VPN address and names such as ``my-pc`` or ``my-pc.local`` are not
-affected. To reach KT from a phone, use [Use from outside](use-from-outside.md) instead of a
+affected. The desktop app is stricter: without a login it answers its own window, and refuses in the
+same way whatever comes under another name or through a proxy, a Tailscale name too. The command
+[`kt-link`](symbionts.md) of an agent is refused nowhere, because it brings an invitation or a key.
+To reach KT from a phone, use [Use from outside](use-from-outside.md) instead of a
 tunnel of your own.
 
 If something else checks the visitors, for example Cloudflare Access, a login at your reverse

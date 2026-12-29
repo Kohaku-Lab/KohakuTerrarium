@@ -141,7 +141,9 @@ Without a [login](authentication.md), anyone reaching port `8001`
 sees the UI, and KT refuses requests that arrive under a public host
 name. If the rules of your proxy are the login, run
 `kt serve tunnel allow-public`; see
-[Requests from the internet](authentication.md#requests-from-the-internet). The recommended pattern: keep `/` and `/api/*` reachable
+[Requests from the internet](authentication.md#requests-from-the-internet).
+Agents with [`kt-link`](symbionts.md) bring an invitation or a key of their own: let `/api/link/`
+through without the login of the proxy. The recommended pattern: keep `/` and `/api/*` reachable
 only via WireGuard / Tailscale (or `allow … deny all;` for a fixed
 IP), but expose `/lab` publicly so workers can reach it. Both can
 share the same `server { }` block; just split `location` rules:
