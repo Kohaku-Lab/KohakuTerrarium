@@ -21,6 +21,7 @@ from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.vault.apart.program import is_corruption
 from kohakuterrarium.session.vault.lenient import is_damage
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.gems.host import earlier
 from kohakuterrarium.studio.gems.host.choice import GemModel
 from kohakuterrarium.studio.gems.host.desk import Desk
 from kohakuterrarium.studio.gems.host.screens import give
@@ -112,6 +113,8 @@ class GemSession:
         self._wakes_at = wakes_at
         self._lock = asyncio.Lock()
         self._replaced = ""
+        # What it remembers of earlier things needs a package that is not here yet.
+        self._waits_for_memory = False
         self._fault = ""
         # What starts or loads its session now, and whether the Gem goes away.
         self._coming: asyncio.Future[None] | None = None
@@ -268,6 +271,8 @@ class GemSession:
                 return
             store = self._engine._session_stores[session_id]
             await clear_started(store)
+            if self.creature is not None:
+                await earlier.part(self.creature.agent, self._gem)
             if len(residents(self._service, session_id)) == 1:
                 await store.run(self._entitle, store)
                 await lifecycle.stop_session(self._service, session_id)
@@ -468,12 +473,28 @@ class GemSession:
             plugins = agent.plugins
             if plugins.get_plugin(name) and plugins.is_enabled(name) != wanted:
                 await agent_toggle_plugin(agent, name, wanted, by_hand=False)
+        await self._remember(agent)
         learnt = learn(agent.skills)
         if self._gem.state.prompt_form != FORM:
             agent.renew_system_prompt()
             self._gem.state.prompt_form = FORM
         elif learnt or self._desk.prompt() not in agent.get_system_prompt():
             agent.refresh_system_prompt()
+
+    async def remember(self) -> None:
+        """Begin to remember earlier things once the package for it has come."""
+        if not self._waits_for_memory or self._lock.locked():
+            return
+        async with self._lock:
+            if (creature := self.creature) is not None:
+                await self._remember(creature.agent)
+
+    async def _remember(self, agent: Any) -> None:
+        try:
+            self._waits_for_memory = not await earlier.follow(agent, self._gem)
+        except Exception:  # noqa: BLE001 - it lives without it and tries again
+            self._waits_for_memory = True
+            logger.exception("A Gems cannot remember", gem=self._gem.name)
 
     def _is_resting(self) -> bool:
         until = self._gem.state.rest_until

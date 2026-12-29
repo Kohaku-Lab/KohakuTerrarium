@@ -7,10 +7,17 @@ from pydantic import BaseModel
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.accounts.models import User
-from kohakuterrarium.api.auth.dependencies import get_optional_user, refuse_anonymous
+from kohakuterrarium.api.auth.dependencies import (
+    get_optional_user,
+    may_change_host,
+    refuse_anonymous,
+)
 from kohakuterrarium.api.managers.answers import AnswerBody
 from kohakuterrarium.api.managers.keeper import AccountManagers
 from kohakuterrarium.api.routing import Router
+from kohakuterrarium.utils.deferred import deferred_module
+
+installs = deferred_module("kohakuterrarium.studio.setup.installs")
 
 router = Router()
 
@@ -60,11 +67,22 @@ async def list_gems(gems: AccountManagers = Depends(get_gems)) -> list[dict[str,
 
 @router.post("")
 async def create_gem(
-    body: NewGemBody, gems: AccountManagers = Depends(get_gems)
+    body: NewGemBody,
+    gems: AccountManagers = Depends(get_gems),
+    may_install: bool = Depends(may_change_host),
 ) -> dict[str, Any]:
     values = body.model_dump(exclude_none=True)
     zone = values.pop("page_zone")
-    return await gems.ask("create", values=values, zone=zone)
+    made = await gems.ask("create", values=values, zone=zone)
+    await _bring_memory(values, may_install)
+    return made
+
+
+async def _bring_memory(values: dict[str, Any], may_install: bool) -> None:
+    """Install what a Gems needs to remember earlier things, when that was just chosen by
+    somebody who may install; it begins as soon as that is here."""
+    if may_install and (values.get("settings") or {}).get("remembers"):
+        await installs.need(installs.STARTER)
 
 
 @router.get("/options")
@@ -92,10 +110,15 @@ async def show_gem(
 
 @router.patch("/{gem_id}")
 async def change_gem(
-    gem_id: str, body: GemBody, gems: AccountManagers = Depends(get_gems)
+    gem_id: str,
+    body: GemBody,
+    gems: AccountManagers = Depends(get_gems),
+    may_install: bool = Depends(may_change_host),
 ) -> dict[str, Any]:
     values = body.model_dump(exclude_none=True)
-    return await gems.ask("change", gem_id=gem_id, values=values)
+    changed = await gems.ask("change", gem_id=gem_id, values=values)
+    await _bring_memory(values, may_install)
+    return changed
 
 
 @router.delete("/{gem_id}")

@@ -788,7 +788,7 @@ kt gems [--json] {list | new | show | open | wake | rest | diary | work | connec
 | 子指令 | 形式 | 說明 |
 |---|---|---|
 | `list` | `list` | 所有 Gems 與各自下次醒來的時間。預設子指令。 |
-| `new` | `new [name] [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | 設定一個新的，它立刻醒來。不給名稱時，用一種寶石的名字。它看得到整個 KT；`--folder` 是請它特別留意的資料夾，可以給多次。 |
+| `new` | `new [name] [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady] [--no-remember]` | 設定一個新的，它立刻醒來。不給名稱時，用一種寶石的名字。它看得到整個 KT；`--folder` 是請它特別留意的資料夾，可以給多次。`--no-remember`：不要讓它記得以前的事（kt-biome 的外掛，KT 會為它安裝）。 |
 | `show` | `show <name>` | 狀態與所有設定。 |
 | `open` | `open <name>` | 在終端 UI 裡和它說話。 |
 | `wake` | `wake <name>` | 立刻叫醒，休息中也一樣。 |

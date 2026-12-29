@@ -2,6 +2,7 @@
   <div class="max-w-xl flex flex-col gap-7 pb-6" data-test="gem-settings">
     <WhoPart v-model:draft="draft" />
     <WishPart v-model:draft="draft" />
+    <MemoryPart v-model:draft="draft" :memory="choices.memory" />
     <ScreensPart v-model:draft="draft" />
     <ModelPart v-model:draft="draft" :models="choices.models" :standard="choices.standard" :known="known.standard" />
     <BasePart v-model:draft="draft" :creatures="choices.creatures" />
@@ -32,6 +33,7 @@ import { computed, ref, watch } from "vue"
 
 import { canSend, draftOf, sameDraft } from "@/features/gems/model/draft"
 import LoadingLine from "@/design/LoadingLine.vue"
+import MemoryPart from "@/features/gems/setup/MemoryPart.vue"
 import ModelPart from "@/features/gems/setup/ModelPart.vue"
 import RhythmPart from "@/features/gems/setup/RhythmPart.vue"
 import ScreensPart from "@/features/gems/setup/ScreensPart.vue"

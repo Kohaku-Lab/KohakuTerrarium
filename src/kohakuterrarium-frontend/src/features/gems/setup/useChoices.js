@@ -22,6 +22,7 @@ export function useChoices() {
     slots: {},
     everywhere: true,
     git: false,
+    memory: "ready",
   })
   const known = reactive({
     creatures: false,
@@ -50,7 +51,8 @@ export function useChoices() {
         .filter((one) => !one.hidden && (one.node || LOCAL) === LOCAL)
         .map((one) => ({ path: one.path, name: projectLabel(one) || nameOf(one.path) }))
     })
-    ask("options", gemsAPI.options(), ({ rhythms, everywhere, git }) => {
+    ask("options", gemsAPI.options(), ({ rhythms, everywhere, git, memory }) => {
+      choices.memory = memory || "ready"
       choices.git = git === true
       choices.everywhere = everywhere !== false
       choices.slots = Object.fromEntries(rhythms.map((one) => [one.id, one.slots]))

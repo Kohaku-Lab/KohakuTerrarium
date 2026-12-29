@@ -15,6 +15,7 @@ export const gemRow = (values = {}) => ({
     slots: [],
     wakes_on: [],
     own_ideas: "branch",
+    remembers: false,
     browser: true,
     computer: "",
     steady_minutes: 60,

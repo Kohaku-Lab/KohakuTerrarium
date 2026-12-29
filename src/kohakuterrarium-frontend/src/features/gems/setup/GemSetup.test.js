@@ -103,6 +103,18 @@ it("starts from the first step with what is filled in already", async () => {
   expect(wrapper.emitted("made")[0][1]).toBe(false)
 })
 
+it("remembers earlier things unless that is taken off, and says what comes with it", async () => {
+  gems.options.mockResolvedValue({ rhythms: [], memory: "missing" })
+  await open()
+  await part("gem-next").trigger("click")
+  const memory = () => part("gem-memory").text()
+  const withPackage = memory()
+  await wrapper.findComponent('[data-test="gem-remembers"]').setValue(false)
+  expect(memory().length).toBeLessThan(withPackage.length)
+  await part("gem-start-now").trigger("click")
+  expect(gems.create.mock.calls[0][0].settings.remembers).toBe(false)
+})
+
 it("shows each step from its top", async () => {
   await open()
   part("gem-step").element.scrollTop = 300

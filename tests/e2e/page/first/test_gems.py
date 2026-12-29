@@ -4,8 +4,9 @@ lives with one.
 A phone, a KT without a key or a package, a person who comes by a link to a page of KT and
 reads it in their language. They look for "gem" in the search and get to the setup of a
 Gem. It needs a model: they connect their own server, and are back at the setup with the name
-they had typed, and nothing of the way there behind it. They want a chat app, install the
-package that brings it from where they stand, read the steps in their language, are told in it
+they had typed, and nothing of the way there behind it. The Gem shall remember earlier things, as
+the setup offers it, so the package for that comes by itself and brings the chat app they want
+too. They read the steps in their language, are told in it
 that they pasted a wrong token, and connect a bot. The model server, the marketplace and the
 chat app are of the test.
 
@@ -33,7 +34,15 @@ PHONE = {
 }
 
 CHAT = """\
+from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.testing.chat_app import FakeChat, FakeChatApp
+
+class Keeps(BasePlugin):
+    name = "agentic_memory"
+
+    @classmethod
+    def option_schema(cls):
+        return {"identity": {"type": "string", "default": "auto"}}
 
 class HelloChat(FakeChatApp):
     chat = FakeChat()
@@ -41,8 +50,11 @@ class HelloChat(FakeChatApp):
 HelloChat.chat.bot("its-token", "Hellobot", "")
 """
 APP = {"name": "hello", "title": "Hello", "module": "hello_chat", "class": "HelloChat"}
+KEEPS = {"name": "agentic_memory", "module": "hello_chat", "class": "Keeps"}
 PACKAGE = {
-    "kohaku.yaml": json.dumps({"name": "kt-biome", "chat_apps": [APP]}),
+    "kohaku.yaml": json.dumps(
+        {"name": "kt-biome", "chat_apps": [APP], "plugins": [KEEPS]}
+    ),
     "hello_chat.py": CHAT,
 }
 
@@ -135,14 +147,14 @@ def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
             page.locator("[data-test=look-preview] [data-playing=work]").wait_for()
             part("look-keep").tap()
             part("own-look").wait_for(state="detached")
-            for _ in range(2):
-                part("gem-next").tap()
+            assert server.get("/api/gems/options")["memory"] == "missing"
+            part("gem-next").tap()
+            part("gem-memory").get_by_text("kt-biome").wait_for()
+            part("gem-next").tap()
             part("gem-wants-chat").tap()
             part("gem-start").tap()
 
-            # The package with the chat apps is installed from here.
-            part("gem-chat-install").tap()
-            page.locator("[data-control='package.confirm']:visible").tap()
+            # The package is on its way, and the chat app is offered when it is here.
             steps = part("gem-chat-connect").locator("li")
             steps.first.wait_for()
             assert steps.all_inner_texts() == ["建立機器人。", "複製它的 token。"]
@@ -153,6 +165,7 @@ def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
             part("gem-chat-send").tap()
             part("gem-chat-connected").wait_for()
 
+            assert server.get("/api/gems/options")["memory"] == "ready"
             (gem,) = server.get("/api/gems")
             assert gem["name"] == "Shiro"
             links = server.get(f"/api/gems/{gem['id']}/chat")["links"]
