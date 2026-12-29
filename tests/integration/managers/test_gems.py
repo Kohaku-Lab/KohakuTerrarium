@@ -642,6 +642,7 @@ class TestGemsIntegration:
         assert [why["kind"] for why in diary_entry(life.wakes(since)[0])["why"]] == [
             "room"
         ]
+        assert not any(one.agent.reads_later.will_read for one in (ann, bob))
         await life.pass_time(HOUR / 2)
         assert turns() == before and await called() == []
         assert len(life.members(team)) == 2
