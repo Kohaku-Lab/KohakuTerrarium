@@ -18,6 +18,7 @@ from kohakuterrarium.skills.settings import (
     SkillRoots,
     app_skill_root,
     resolve_skill_roots,
+    user_skill_folders,
 )
 from kohakuterrarium.utils.config_dir import stands_for_place
 from kohakuterrarium.utils.limits import is_open
@@ -245,6 +246,7 @@ def discover_skills(
     """
     roots = roots or resolve_skill_roots()
     cwd = cwd or Path.cwd()
+    user_folders = user_skill_folders(roots.user, home)
     home = home or Path.home()
     declared = set(declared_package_skills or [])
     # ``*`` cannot collide with valid skill names.
@@ -296,8 +298,7 @@ def discover_skills(
         )
 
     folders = project_folders(cwd, home)
-    for rel in roots.user:
-        user_root = home / rel
+    for user_root in user_folders:
         _safe_extend(
             "user",
             str(user_root),
