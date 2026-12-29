@@ -231,9 +231,29 @@ class GroupHost:
             return {"refused": f"machine {machine!r} did not take the message: {exc}"}
         except RequestTimeoutError:
             return {"away": machine}
-        if refusal and (starting or is_starting(service, creature_id)):
+        if not refusal:
+            return {"to": creature_id}
+        starting = starting or is_starting(service, creature_id)
+        if starting or await self._starts_there(machine, creature_id):
             return {"away": machine}
-        return {"refused": refusal} if refusal else {"to": creature_id}
+        return {"refused": refusal}
+
+    async def _starts_there(self, machine: str, creature_id: str) -> bool:
+        """Whether a creature that did not run a moment ago does now, or is started by its
+        machine, which goes on with a resume when its connection ends."""
+        try:
+            part = await part_of(self.service, machine, creature_id=creature_id)
+        except (NodeLostError, RequestAbortedError):
+            return True
+        except (NodeOperationError, RequestEndedError):
+            return False
+        except RequestTimeoutError:
+            return True
+        if part is None:
+            return False
+        own = (one for one in part["creatures"] if one["creature_id"] == creature_id)
+        runs = any(one["status"] in ("busy", "idle") for one in own)
+        return runs or bool(part.get("coming"))
 
     async def money(
         self, machine: str, *, creature_id: str, to: str, word: str, value: Any

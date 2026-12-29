@@ -67,7 +67,10 @@ async def part(
     creature_id: str | None = None,
     graph_id: str | None = None,
 ) -> dict[str, Any] | None:
-    """This machine's part of a graph, or of the graph a creature is in."""
+    """This machine's part of a graph, or of the graph a creature is in.
+
+    While something still comes into it, ``coming`` is true: some may not run yet.
+    """
     engine = service.engine
     if creature_id is not None:
         graph_id = engine._topology.creature_to_graph.get(creature_id)
@@ -78,6 +81,7 @@ async def part(
     for one in told["creatures"]:
         if (creature := engine._creatures.get(one["creature_id"])) is not None:
             one["money"] = await engine.money.told(creature)
+    told["coming"] = engine.arrivals.is_coming(graph.graph_id)
     return told
 
 
