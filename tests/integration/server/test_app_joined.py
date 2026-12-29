@@ -348,7 +348,7 @@ class TestAppJoinedIntegration:
                 assert shown.status_code == 403 and name in shown.text
                 assert "Settings > Phone and remote" in shown.text
                 assert outside.get(api).status_code == 403
-                assert not asyncio.run(_hears(own.url, socket))
+                assert asyncio.run(_hears(own.url, socket)) == 403
                 public = window.get("/api/remote-access").json()["public"]
                 assert public["refused"]["name"] == name
 
@@ -359,7 +359,7 @@ class TestAppJoinedIntegration:
                 assert allow(True).status_code == 200
                 assert "<html" in outside.get("/", headers=page).text
                 assert outside.get(api, headers=socket).status_code == 200
-                assert asyncio.run(_hears(own.url, socket))
+                assert asyncio.run(_hears(own.url, socket)) is True
 
                 # At the computer itself nobody comes in without the window's cookie, and
                 # it does not count for the page of another program there.
@@ -370,7 +370,7 @@ class TestAppJoinedIntegration:
                         answer = stranger.get(api, headers=headers)
                         assert answer.status_code == 401
                         assert "kt web" in answer.text
-                        assert not asyncio.run(_hears(at_home, headers))
+                        assert asyncio.run(_hears(at_home, headers)) == 403
                     own_page = {"Cookie": cookie, "Origin": at_home}
                     assert stranger.get(api, headers=own_page).status_code == 200
 
