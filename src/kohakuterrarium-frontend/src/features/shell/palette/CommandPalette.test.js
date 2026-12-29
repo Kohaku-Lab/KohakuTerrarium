@@ -78,6 +78,29 @@ it("puts the cursor in the field at every opening", async () => {
   expect(document.activeElement).toBe(input())
 })
 
+it("takes what is typed before its field has the focus, and leaves it alone afterwards", async () => {
+  const message = document.body.appendChild(document.createElement("textarea"))
+  message.focus()
+  const typed = (key, at = message) => {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })
+    at.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  expect(typed("x")).toBe(false)
+  firePaletteOpen()
+  // Enter sends no message that waits below.
+  expect(["O", "p", "x", "Backspace", "e", "Enter"].map((key) => typed(key))).not.toContain(false)
+  await settle()
+  expect([input().value, document.activeElement]).toEqual(["Ope", input()])
+  expect(typed("n", input())).toBe(false)
+  palette.closePalette()
+  expect(typed("x")).toBe(false)
+  firePaletteOpen()
+  typed("Escape")
+  expect(palette.open).toBe(false)
+  message.remove()
+})
+
 it("shows how to begin where nothing happened yet, else the latest sessions", async () => {
   palette.openPalette()
   await settle()
