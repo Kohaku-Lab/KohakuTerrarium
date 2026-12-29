@@ -2,7 +2,7 @@
 
 [繁體中文](zh-TW.md) · [简体中文](zh-CN.md)
 
-A version of repairs for [3.0](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/tag/v3.0.0), with a few additions. Install with the files below or the line on [the website](https://terrarium.kohaku-lab.org).
+Your Gems becomes a personal assistant that you simply talk to, and [3.0](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/tag/v3.0.0) gets its first repairs. Install with the files below or the line on [the website](https://terrarium.kohaku-lab.org).
 
 ## Before you update
 
@@ -20,7 +20,7 @@ Only if one of these is yours:
 - A Gems is now your personal assistant, and KT, with the computers it can reach, is the home you share. It looks after your projects, files and sessions, and it lends a hand outside too, with a trip, an office or an appointment. [Guide](../../../docs/en/guides/gems.md)
 - Press it and talk. Its diary runs through the same conversation, and beside it stand the decisions that wait for you anywhere in KT (#862), the teams at work for you and the list you share. A team opens over the page, and all of this works on a phone too.
 - **What it knows of you** is one book for all your Gems, sorted by subject, where a birthday or a deadline comes up in time. You read it, correct it and take lines out.
-- It has a browser of its own, which you watch live in the conversation and can take over, and it asks you before it buys or sends anything. Choose a place for it to work and it has a computer of its own as well.
+- It has a browser of its own, which you watch live in the conversation and can take over at any moment. Choose a place for it to work and it has a computer of its own as well.
 - A new Gems starts with **Remember earlier things** on, which is Agentic Memory of kt-biome, and you can switch it on for one you already have. It uses tokens of its own.
 - It knows its way through an expense or insurance claim, a tax return or a refund: it reads the rules, fills in copies of the forms and tells you what only you can do.
 - Write `@` and its name in any chat room, or in a channel of its own conversation, and it comes and answers there (#872).
