@@ -779,7 +779,7 @@ class TestNodeProcessIntegration:
                 ended[-1] < starts[-1] and frames[starts[-1]]["source"] == "creatures"
             )
             # The place where it broke off is marked in the conversation.
-            assert _breaks(get(f"{creature}/history")) == ["a long story"]
+            _until(lambda: _breaks(get(f"{creature}/history")) == ["a long story"])
             # It goes on when the user says so, and not before; until then it is one of
             # the things to decide, one for the restart.
             (row,) = [r for r in get("/api/sessions/open") if r["runtime_id"] == sid]

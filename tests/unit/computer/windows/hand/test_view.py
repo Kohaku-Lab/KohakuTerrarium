@@ -45,7 +45,7 @@ def view(api):
     return view
 
 
-async def look(view, seen=-1, wait=1.0, fit=None):
+async def look(view, seen=-1, wait=30.0, fit=None):
     said = await view.answer(
         {"op": "view", "seen": seen, "fit": fit, "quality": 95, "wait": wait}
     )

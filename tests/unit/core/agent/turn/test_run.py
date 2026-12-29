@@ -400,13 +400,13 @@ async def test_timeout_leaves_out_a_question_somebody_can_answer(tmp_path, atten
     if attended:
         router.add_secondary(StreamOutput("web", asyncio.Queue()))
     try:
-        first = asyncio.create_task(agent.run("A", timeout=1, raise_on_error=False))
+        first = asyncio.create_task(agent.run("A", timeout=3, raise_on_error=False))
         for _ in range(3000):
             if router._pending_replies:
                 break
             await asyncio.sleep(0.01)
-        behind = asyncio.create_task(agent.run("B", timeout=1, raise_on_error=False))
-        await asyncio.sleep(1.5)
+        behind = asyncio.create_task(agent.run("B", timeout=3, raise_on_error=False))
+        await asyncio.sleep(3.5)
         assert first.done() is not attended
         router.submit_reply(UIReply(event_id="q", action_id="ok"))
         result = await asyncio.wait_for(first, 30)

@@ -25,8 +25,9 @@ from tests.helpers.waiting import wait_until
 class Typing:
     """ktui with one creature, of which only the model is scripted."""
 
-    def __init__(self, app, creature, llm):
-        self.app, self.agent, self.llm = app, creature.agent, llm
+    def __init__(self, shell, creature, llm):
+        self.shell, self.app = shell, shell.app
+        self.agent, self.llm = creature.agent, llm
 
     def screen(self) -> str:
         return "\n".join(self.app.screen())
@@ -40,7 +41,10 @@ class Typing:
     async def sends(self, text: str, key: str = "enter") -> None:
         self.app.inject({"text": text})
         await self.shows(text)
-        self.app.inject({"key": key})
+        if key == "send_queued":
+            self.shell.act(key)
+        else:
+            self.app.inject({"key": key})
 
     def box(self) -> str:
         """The input box: its border, which tells what is answered, and the text."""
@@ -76,7 +80,7 @@ async def _typing(folder, script, unsent=(), columns=100, model=""):
         running = asyncio.create_task(shell.run())
         try:
             await shell.mounted.wait()
-            yield Typing(app, creature, llm)
+            yield Typing(shell, creature, llm)
         finally:
             shell.exit()
             await asyncio.wait_for(running, 30)
@@ -99,7 +103,12 @@ async def test_the_input_names_the_model_however_narrow_it_is(columns, shown, tm
 
 @pytest.mark.parametrize(
     ("key", "then"),
-    [("ctrl+s", ["This now", "First waits"]), ("enter", ["First waits", "This now"])],
+    [
+        ("ctrl+s", ["This now", "First waits"]),
+        # The key was read while the input box still counted as empty.
+        ("send_queued", ["This now", "First waits"]),
+        ("enter", ["First waits", "This now"]),
+    ],
 )
 async def test_only_send_now_goes_before_what_waits(key, then, tmp_path):
     story = ScriptEntry("Once there was a newt. " * 500, delay_per_chunk=0.05)

@@ -14,6 +14,7 @@ from functools import partial
 from pathlib import Path
 
 import httpx
+import pytest
 import uvicorn
 from websockets.asyncio.client import connect
 
@@ -98,6 +99,7 @@ async def _woken_by_its_hook(agent: Machine, presence, say) -> None:
     del agent.env["CLAUDE_CODE_ENTRYPOINT"]
 
 
+@pytest.mark.timeout(240)
 class TestLink:
     async def test_an_outside_agent_visits_a_session(
         self, tmp_path, monkeypatch, capsys

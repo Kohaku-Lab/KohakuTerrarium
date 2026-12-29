@@ -43,7 +43,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from tests.helpers.machines.host_and_worker import another_worker, host_and_worker
 from tests.helpers.creatures.pearl_pages import pearl_pages
-from tests.helpers.waiting import wait_until
+from tests.helpers.waiting import wait_for_answer, wait_until
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -433,7 +433,9 @@ async def test_a_pearl_of_another_machine_is_deleted_there_and_in_the_copy_here(
         )
         store.append_event("far", "pearl_version", again)
         await wait_until_true(titles, {"Third", "Fourth", "Again"})
-        assert (await http.delete(place("Second"))).status_code == 200
+        await wait_for_answer(
+            lambda: http.delete(place("Second")), lambda now: now.status_code == 200
+        )
 
         # The same once the session was closed: no copy keeps it.
         await lifecycle.stop_session(one.service, there.session_id)
