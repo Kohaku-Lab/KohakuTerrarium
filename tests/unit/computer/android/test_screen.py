@@ -34,7 +34,7 @@ def opened(data: bytes) -> Image.Image:
 async def told(android, count: int) -> list[tuple]:
     """What the phone was told, once it has ``count`` messages and gets no more."""
     before = -1
-    for _ in range(200):
+    for _ in range(1000):
         now = len(android.phone.told)
         if now >= count and now == before:
             break

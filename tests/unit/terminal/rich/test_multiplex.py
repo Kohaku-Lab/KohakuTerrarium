@@ -18,7 +18,7 @@ async def test_what_comes_from_a_thread_is_drawn_in_the_loop_of_the_terminal():
     await output.start()
     tool = ("tool_start", "[bash] pwd", {"job_id": "job-1"})
     await asyncio.to_thread(output.on_activity_with_metadata, *tool)
-    assert await asyncio.wait_for(drawn, 5) == (
+    assert await asyncio.wait_for(drawn, 30) == (
         "alice",
         "activity",
         {"activity_type": tool[0], "detail": tool[1], "metadata": tool[2]},

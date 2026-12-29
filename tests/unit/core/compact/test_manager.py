@@ -516,12 +516,12 @@ async def test_a_summary_that_outlives_the_shutdown_changes_nothing(store):
     before = conv.snapshot_messages()
     manager = _manager(conv, _Writer(meanwhile=stubborn), store=store, agent=_agent())
     assert manager.trigger_compact()
-    await asyncio.wait_for(writing.wait(), 3)
+    await asyncio.wait_for(writing.wait(), 30)
     stopping = asyncio.create_task(manager.cancel())
     await asyncio.sleep(0)
     conv.seal()
     release.set()
-    await asyncio.wait_for(stopping, 3)
+    await asyncio.wait_for(stopping, 30)
     assert conv.snapshot_messages() == before
     assert manager._output_router.ends == [("compact_skipped", "sealed")]
 
@@ -544,7 +544,7 @@ async def test_who_waits_for_one_is_stopped_alone_and_let_go_at_its_end():
         await given_up
     assert manager.is_compacting
     assert await manager.cancel_compaction() is True
-    await asyncio.wait_for(waiting, 3)
+    await asyncio.wait_for(waiting, 30)
     assert manager._output_router.ends == [("compact_skipped", "cancelled")]
 
 

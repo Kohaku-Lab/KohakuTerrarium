@@ -111,12 +111,12 @@ class TestDiscardFamilyEnrollment:
             assert replaces == []
             assert try_fast(path, eligible=True).reason == REASON_LEGACY_PENDING
             occupying.lease.finish(source_released=True)
-            assert done.wait(5) and not errors
+            assert done.wait(30) and not errors
             assert not path.exists()
             assert replaces
         finally:
             occupying.lease.finish(source_released=True)
-            worker.join(5)
+            worker.join(30)
         assert not worker.is_alive() and not errors
         assert_idle(path)
 

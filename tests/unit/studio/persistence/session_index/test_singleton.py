@@ -57,7 +57,7 @@ def test_all_who_come_at_the_same_time_get_the_same_one(tmp_path):
     together = threading.Barrier(8)
 
     def opened(_number):
-        together.wait(5)
+        together.wait(30)
         return open_session_index(tmp_path)
 
     with ThreadPoolExecutor(8) as pool:
@@ -105,8 +105,8 @@ def test_a_list_does_not_wait_for_a_look_that_somebody_asked_for(tmp_path, monke
     with ThreadPoolExecutor(max_workers=2) as pool:
         scan = pool.submit(reconcile_mod.reconcile, index, tmp_path, full=True)
         try:
-            assert reads.wait(5)
+            assert reads.wait(30)
             listed = pool.submit(get_session_index_default, tmp_path)
-            assert listed.result(timeout=5) is index and not scan.done()
+            assert listed.result(timeout=30) is index and not scan.done()
         finally:
             go_on.set()

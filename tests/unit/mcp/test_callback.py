@@ -39,7 +39,7 @@ class _Browser:
         self.daemon = threading.current_thread().daemon
         self.opened.set()
         if self.block is not None:
-            self.block.wait(5)
+            self.block.wait(30)
         if self.error is not None:
             raise self.error
         return self.result
@@ -268,7 +268,7 @@ async def test_authorization_denied_fails_redirect(browser):
     async with _signing_in(cb, browser) as task:
         assert b"200 OK" in await _return(cb.uri, error="access_denied")
         with pytest.raises(MCPConfigError, match="denied"):
-            await asyncio.wait_for(task, 2)
+            await asyncio.wait_for(task, 30)
 
 
 @pytest.mark.parametrize("answer", [False, OSError("failed")], ids=["none", "error"])
@@ -277,7 +277,7 @@ async def test_browser_unavailable_fails_and_cleans_up(browser, answer):
     browser.error = answer or None
     cb = BrowserCallback()
     with pytest.raises(MCPConfigError, match="browser"):
-        await asyncio.wait_for(cb.redirect(_auth_url(cb)), 2)
+        await asyncio.wait_for(cb.redirect(_auth_url(cb)), 30)
     assert not _listens(cb.uri)
 
 

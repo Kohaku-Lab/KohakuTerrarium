@@ -25,7 +25,6 @@ from kohakuterrarium.api.auth.gates.entrance_mark import device_of
 from kohakuterrarium.api.auth.gates.page_mark import page_of
 from kohakuterrarium.api.auth.gates.caller import is_at_the_computer
 from kohakuterrarium.api.remote_access.agents.routes import router as agents_router
-from kohakuterrarium.api.remote_access.machines.routes import router as machines_router
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.own_phones import router as own_phones_router
 from kohakuterrarium.api.remote_access.rules import (
@@ -40,7 +39,6 @@ from kohakuterrarium.api.routing import Router
 
 router = Router()
 router.include_router(agents_router, prefix="/agents")
-router.include_router(machines_router, prefix="/machines")
 router.include_router(own_phones_router, prefix="/mine")
 
 
@@ -55,6 +53,12 @@ class SetupRequest(BaseModel):
     key: str = Field(default="", max_length=1000, repr=False)
     # Where a program lies that KT does not find by itself.
     program: str = Field(default="", max_length=4096)
+
+
+class MachineCodeRequest(BaseModel):
+    """``account``: whose machine it will be; without one that of who allows it."""
+
+    account: int | None = None
 
 
 class AnswerRequest(BaseModel):
@@ -255,6 +259,57 @@ async def leave(
     # Its connections end after this answer, which is one of them.
     after.add_task(remote.remove_device, device.id)
     return {"left": True}
+
+
+# Machines of another network.
+
+
+@router.post("/machines/open", dependencies=_MANAGE)
+async def open_for_machines(
+    body: OpenRequest, remote: RemoteAccess = Depends(remote_access)
+) -> dict[str, Any]:
+    """Start opening one way for paired machines; the page of KT is not reachable there."""
+    try:
+        await remote.open(body.way, remote.machines)
+    except WayError as exc:
+        raise refused(exc) from exc
+    return remote.status()
+
+
+@router.post("/machines/close", dependencies=_MANAGE)
+async def close_for_machines(
+    remote: RemoteAccess = Depends(remote_access),
+) -> dict[str, Any]:
+    """Close it; the machines are away until it opens again, and stay paired."""
+    await remote.close(remote.machines)
+    return remote.status()
+
+
+@router.post("/machines/code", dependencies=_MANAGE)
+async def new_code_for_machine(
+    body: MachineCodeRequest, remote: RemoteAccess = Depends(remote_access)
+) -> dict[str, Any]:
+    """Show a code for one more machine."""
+    if remote.machines.state != "open":
+        raise refused(WayError("not_open"))
+    remote.machines.new_code(body.account)
+    return remote.status()
+
+
+@router.delete("/machines/{machine_id}", dependencies=_MANAGE)
+async def remove_machine(
+    machine_id: str, remote: RemoteAccess = Depends(remote_access)
+) -> dict[str, Any]:
+    """Take a machine away: its connection ends now, and its key is good for nothing.
+
+    ``knows_code`` names it when its computer once joined with the pass code that is good
+    now: it can come in with that until a new one is made for ``account``.
+    """
+    removed = await remote.machines.remove(machine_id)
+    if removed is None:
+        message = "this machine is not in the list"
+        raise HTTPException(404, {"error": "device_unknown", "message": message})
+    return {**remote.status(), **removed}
 
 
 __all__ = ["router"]

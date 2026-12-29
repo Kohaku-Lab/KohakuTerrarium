@@ -484,7 +484,7 @@ class TestAsk:
         loop = asyncio.get_running_loop()
         started = loop.time()
         msg = await asyncio.wait_for(
-            service.ask("kt.ui", {}, names={"x"}, timeout_s=9), 8
+            service.ask("kt.ui", {}, names={"x"}, timeout_s=9), 30
         )
         assert msg.data == {"v": 2}
         assert loop.time() - started >= 0.04

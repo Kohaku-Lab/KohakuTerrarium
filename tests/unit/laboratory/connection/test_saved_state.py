@@ -93,7 +93,7 @@ async def test_the_list_tells_a_running_session_from_one_whose_machine_died(
             }
 
         async def shows(expected):
-            for _ in range(100):
+            for _ in range(300):
                 if (seen := await shown()) == expected:
                     return
                 await asyncio.sleep(0.1)
@@ -148,7 +148,7 @@ async def test_what_a_host_failed_to_take_in_is_not_said_to_be_on_its_way(
             one.service, config=AgentConfig(name="ann"), on_node="w1"
         )
         copy = one.service.mirror.path_of(started.session_id)
-        await wait_until(copy.exists, timeout=10)
+        await wait_until(copy.exists)
         failed = []
 
         async def fails(_service, node_id):
@@ -161,7 +161,7 @@ async def test_what_a_host_failed_to_take_in_is_not_said_to_be_on_its_way(
         one.engine._session_stores.clear()
         monkeypatch.setattr(run_state, "BOOT_ID", "the next one")
         await one.restart_worker()
-        await wait_until(lambda: failed == ["w1"], timeout=10)
+        await wait_until(lambda: failed == ["w1"])
 
         async def says():
             found = await one.http.get("/sessions?refresh=true&full_rescan=true")

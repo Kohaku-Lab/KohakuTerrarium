@@ -412,6 +412,7 @@ class TerrariumOutputWireAdapter:
             if result.get("delivered", False):
                 return {"delivered": True}
             starting = starting or self._is_starting(target_creature_id)
+            starting = starting or result.get("coming")
             return _away() if starting else {"delivered": False}
 
         if sender_node != "_host":
@@ -442,7 +443,10 @@ class TerrariumOutputWireAdapter:
         if await _was_given(target_agent, event, source_id):
             return {"delivered": True}
         if not getattr(target_agent, "_running", False):
-            return {"delivered": False, "error": "target not running"}
+            # Its machine goes on with a resume when its connection ends.
+            coming = self._engine.arrivals.is_coming(target_graph_id)
+            answer = {"delivered": False, "error": "target not running"}
+            return {**answer, "coming": True} if coming else answer
         event.notice = inbound_notice(
             source=str(event.context.get("source_name") or source_id),
             to=target_name,

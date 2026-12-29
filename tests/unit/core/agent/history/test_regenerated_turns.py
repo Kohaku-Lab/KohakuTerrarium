@@ -29,8 +29,13 @@ def store(tmp_path):
 
 
 def saved(store):
-    """Role and text of every message a resume gives the model."""
-    return _plain(SavedConversation(store, "queued").line["messages"])
+    """Role and text of every message a resume gives the model; read like one, on the
+    thread of the store, behind the rows that wait there."""
+
+    def read():
+        return SavedConversation(store, "queued").line["messages"]
+
+    return _plain(store.submit(read).result())
 
 
 def _plain(messages):

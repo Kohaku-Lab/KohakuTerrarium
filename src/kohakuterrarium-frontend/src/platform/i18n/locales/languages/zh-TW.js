@@ -148,8 +148,6 @@ export default {
   "advanced.newFileHint": "這個檔案還不存在，儲存時會建立。",
   "advanced.saved": ({ name }) => `已儲存 ${name}`,
   "advanced.notExist": "（未建立）",
-  "about.installWrapper": "（wrapper 管理的 venv）",
-  "about.installUser": "（使用者安裝）",
   "about.platform": "平台",
   "about.installKind": "安裝類型",
   "about.uptime": "執行時間",
@@ -207,7 +205,6 @@ export default {
   "software.saveFailed": "無法儲存更新設定。",
   "software.updateFailed": "無法開始更新。",
   "software.rollbackFailed": "無法回復。",
-  "software.rolledBack": "已回復到 {version}。重新啟動應用程式後生效。",
   "software.progress.resolve": "正在查詢新版本",
   "software.progress.download": "正在下載",
   "software.progress.extract": "正在解開檔案",
@@ -240,6 +237,8 @@ export default {
   "software.action.update": "更新到 {version}",
   "software.action.install": "安裝 {version}",
   "software.action.rollback": "回復到 {version}",
+  "software.action.stay": "留在 {version}",
+  "software.returns": "現在選的是「啟動時自動安裝」，桌面版下次啟動時會再把 {version} 裝回來。",
   "software.rollback.older":
     "{version} 會照它當時留下的樣子打開你的對話。之後說過和做過的，回到 {current} 時就會再出現。",
   "software.rollback.unlimited": ({ version, count }) =>

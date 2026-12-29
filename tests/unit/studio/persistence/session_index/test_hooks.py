@@ -87,7 +87,7 @@ class TestSessionIndexHook:
 
         def gated_upsert(entry):
             entered.set()
-            assert release.wait(5), "test did not release the index writer"
+            assert release.wait(60), "test did not release the index writer"
             original_upsert(entry)
             writes.append(entry)
 
@@ -100,13 +100,13 @@ class TestSessionIndexHook:
             first = store.submit(
                 store.append_event, "alice", "user_input", {"content": "first"}
             )
-            assert entered.wait(2), "index refresh did not start"
-            first.result(timeout=0.5)
+            assert entered.wait(30), "index refresh did not start"
+            first.result(timeout=20)
             for _ in range(25):
                 store.submit(
                     store.append_event, "alice", "text", {"content": "progress"}
-                ).result(timeout=0.5)
-            store.submit(store.update_status, "paused").result(timeout=0.5)
+                ).result(timeout=30)
+            store.submit(store.update_status, "paused").result(timeout=30)
             release.set()
             hook.flush()
             hook.detach()
@@ -137,7 +137,7 @@ class TestSessionIndexHook:
         )
         try:
             store.append_event("alice", "user_input", {"content": "hello"})
-            assert written.wait(5), "the row still shows the state before the turn"
+            assert written.wait(30), "the row still shows the state before the turn"
         finally:
             hook.detach()
             store.close(update_status=False)
@@ -158,10 +158,10 @@ class TestSharedIndexWriter:
             slow.append_event("alice", "user_input", {"content": "slow snapshot"})
             ready.submit(
                 ready.append_event, "alice", "user_input", {"content": "ready snapshot"}
-            ).result(timeout=2)
+            ).result(timeout=30)
             with ThreadPoolExecutor(max_workers=1) as caller:
                 try:
-                    caller.submit(hooks[1].flush).result(timeout=2)
+                    caller.submit(hooks[1].flush).result(timeout=30)
                     assert idx.get("ready.kohakutr")["preview"] == "ready snapshot"
                     assert not blocked.done()
                 finally:

@@ -106,8 +106,8 @@ async def test_a_creature_goes_when_its_machine_is_back(subtree):
         late = await _child(w1, "late", a, graph=a.graph_id)
         await service.come_back()
         await service.list_creatures()
-        await wait_until(lambda: a.creature_id not in w1, timeout=10)
-        await wait_until(lambda: not service._record.removed_creatures, timeout=10)
+        await wait_until(lambda: a.creature_id not in w1)
+        await wait_until(lambda: not service._record.removed_creatures)
         await service.group.kin.settled()
         for below in (c, late):
             assert (below.creature_id in w1) is not subtree
@@ -131,7 +131,7 @@ async def test_one_the_user_made_privileged_meanwhile_stays(asked):
         a.is_privileged = True
         await service.come_back()
         await service.list_creatures()
-        await wait_until(lambda: not service._record.removed_creatures, timeout=10)
+        await wait_until(lambda: not service._record.removed_creatures)
         assert a.creature_id in engines["w1"] and a.is_running
 
 
@@ -145,7 +145,7 @@ async def test_one_made_privileged_below_a_removed_one_stays_too():
         c.is_privileged = True
         await service.come_back()
         await service.list_creatures()
-        await wait_until(lambda: not service._record.removed_creatures, timeout=10)
+        await wait_until(lambda: not service._record.removed_creatures)
         assert c.creature_id in engines["w1"] and c.is_running
         assert a.creature_id not in engines["w1"]
         assert beside.creature_id not in engines["w1"]
@@ -166,7 +166,7 @@ async def test_a_machine_lost_in_the_middle_deletes_the_channel_later(monkeypatc
         monkeypatch.undo()
         assert "Still to be deleted on 'w1'" in done
         await service.list_creatures()
-        await wait_until(lambda: "news" not in a.listen_channels, timeout=10)
+        await wait_until(lambda: "news" not in a.listen_channels)
 
 
 async def test_a_channel_is_deleted_when_its_machine_is_back():
@@ -182,8 +182,8 @@ async def test_a_channel_is_deleted_when_its_machine_is_back():
         assert "news" in a.listen_channels
         await service.come_back()
         await service.list_creatures()
-        await wait_until(lambda: "news" not in a.listen_channels, timeout=10)
-        await wait_until(lambda: not service._record.deleted_channels, timeout=10)
+        await wait_until(lambda: "news" not in a.listen_channels)
+        await wait_until(lambda: not service._record.deleted_channels)
 
 
 async def control(creature, action, *, ident="a"):
@@ -237,7 +237,7 @@ async def test_a_creature_is_held_back_when_its_machine_is_back(actions, done):
 
         await service.come_back()
         await service.list_creatures()
-        await wait_until(lambda: not service._record.removed_creatures, timeout=10)
+        await wait_until(lambda: not service._record.removed_creatures)
         assert (a.is_running, a.paused) == (done == "paused", done == "paused")
         assert a.killed is (done == "killed")
         assert c.is_running and a.creature_id in engines["w1"]
@@ -273,7 +273,7 @@ async def test_one_that_was_removed_after_it_was_stopped_is_gone():
         await use(b, GroupRemoveNodeTool(), creature_id="a")
         await service.come_back()
         await service.list_creatures()
-        await wait_until(lambda: a.creature_id not in engines["w1"], timeout=10)
+        await wait_until(lambda: a.creature_id not in engines["w1"])
 
 
 async def test_a_machine_lost_in_the_middle_stops_it_later(monkeypatch):
@@ -289,7 +289,7 @@ async def test_a_machine_lost_in_the_middle_stops_it_later(monkeypatch):
         monkeypatch.undo()
         assert done["later"].startswith("Still to be stopped: a on 'w1'")
         await service.list_creatures()
-        await wait_until(lambda: not a.is_running, timeout=10)
+        await wait_until(lambda: not a.is_running)
 
 
 @asynccontextmanager
@@ -334,7 +334,6 @@ async def test_what_a_creature_is_told_since_counts_and_not_its_note(slow, how):
             await wait_until(
                 lambda: told.done()
                 or all(note.name != "a" for note in notes.everything()),
-                timeout=10,
             )
             go_on.set()
             await told
@@ -360,7 +359,7 @@ async def test_a_note_holds_when_what_was_told_since_did_not_arrive(monkeypatch)
             monkeypatch.setattr(ClusterChanges, "_ask", lost)
             assert "was lost" in (await control(b, "start")).error
             monkeypatch.undo()
-        await wait_until(lambda: not a.is_running, timeout=10)
+        await wait_until(lambda: not a.is_running)
 
 
 async def test_a_session_that_runs_anew_is_not_stopped():
@@ -374,7 +373,7 @@ async def test_a_session_that_runs_anew_is_not_stopped():
         notes.add(replace(note, process="an earlier one"))
         await service.come_back()
         await service.list_creatures()
-        await wait_until(lambda: not notes, timeout=10)
+        await wait_until(lambda: not notes)
         assert a.is_running
 
 
@@ -405,9 +404,9 @@ async def test_the_session_page_stops_and_removes_on_a_machine_that_is_away(
         if restart:
             await one.restart_host()
         await one.come_back()
-        await wait_until(lambda: not kid.is_running, timeout=10)
-        await wait_until(lambda: gone.creature_id not in one.engine, timeout=10)
-        await wait_until(lambda: not one.service._record.removed_creatures, timeout=10)
+        await wait_until(lambda: not kid.is_running)
+        await wait_until(lambda: gone.creature_id not in one.engine)
+        await wait_until(lambda: not one.service._record.removed_creatures)
         assert first.is_running
 
 
@@ -438,10 +437,10 @@ async def test_the_session_page_removes_what_is_below_on_a_machine_that_is_away(
         if restart:
             await one.restart_host()
         await one.come_back()
-        await wait_until(lambda: last.creature_id not in one.engine, timeout=10)
-        await wait_until(lambda: direct.creature_id not in one.engine, timeout=10)
+        await wait_until(lambda: last.creature_id not in one.engine)
+        await wait_until(lambda: direct.creature_id not in one.engine)
         notes = one.service._record.removed_creatures
-        await wait_until(lambda: not notes, timeout=10)
+        await wait_until(lambda: not notes)
 
 
 @asynccontextmanager
@@ -525,7 +524,7 @@ async def test_the_page_shows_and_changes_creatures_whose_machine_is_away(
         assert away["creatures"] == {}
 
         await one.come_back()
-        await wait_until(lambda: not one.engine.list_creatures(), timeout=10)
+        await wait_until(lambda: not one.engine.list_creatures())
 
 
 @pytest.mark.parametrize("is_late", [False, True], ids=["in time", "late"])
@@ -546,5 +545,5 @@ async def test_a_machine_that_only_does_not_answer_removes_it_later(
             done = await use(b, GroupRemoveNodeTool(), creature_id="a")
         assert "a on 'w1'" in done
         await service.list_creatures()
-        await wait_until(lambda: a.creature_id not in engines["w1"], timeout=10)
-        await wait_until(lambda: not service._record.removed_creatures, timeout=10)
+        await wait_until(lambda: a.creature_id not in engines["w1"])
+        await wait_until(lambda: not service._record.removed_creatures)

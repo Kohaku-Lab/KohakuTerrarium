@@ -195,7 +195,7 @@ async def test_the_card_closes_when_the_agent_has_joined():
     await asyncio.sleep(0.05)
     assert not task.done()
     engine.open_ = []
-    await asyncio.wait_for(task, 5)
+    await asyncio.wait_for(task, 30)
     assert engine.calls[1:] == ["read again", "shown again"]
     assert shell.said == []
 

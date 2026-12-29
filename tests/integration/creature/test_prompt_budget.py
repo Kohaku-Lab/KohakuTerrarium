@@ -173,6 +173,8 @@ class TestPromptBudget:
             assert "allow_concurrent" not in prompt
             if "## Tool guidance" in prompt:
                 section = prompt.split("## Tool guidance", 1)[1].split("\n## ", 1)[0]
+                # The line about the folder follows without a heading.
+                section = section.split("\nWorking folder: ", 1)[0]
                 assert len(section) <= MAX_TOOL_GUIDANCE_CHARS
 
             # Descriptions are the always-loaded tier and stay capped.

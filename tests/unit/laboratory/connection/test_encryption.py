@@ -1,5 +1,6 @@
 """Which connections others on the network can read, through real sockets."""
 
+import asyncio
 import datetime
 import ipaddress
 import ssl
@@ -91,7 +92,7 @@ async def test_a_worker_without_encryption_works_and_is_named(
         assert ON_HOST in caplog.text
         assert "wss://" in caplog.text
         await worker.stop()
-        await wait_until(lambda: not host.alive_clients(), timeout=10)
+        await wait_until(lambda: not host.alive_clients())
         assert host.unencrypted_clients() == []
 
 
@@ -123,6 +124,10 @@ async def test_the_addresses_decide_for_a_worker_that_does_not_say(monkeypatch):
             await far.stop()
 
 
+async def _clients(page) -> list[dict]:
+    return (await page.get("/api/lab/status")).json()["clients"]
+
+
 async def test_the_status_names_it(between_computers):
     app = create_app(lab_mode="lab-host", lab_bind="127.0.0.1:0", lab_token="t")
     async with app.router.lifespan_context(app):
@@ -132,7 +137,11 @@ async def test_the_status_names_it(between_computers):
             async with httpx.AsyncClient(
                 transport=transport, base_url="http://127.0.0.1"
             ) as page:
-                [row] = (await page.get("/api/lab/status")).json()["clients"]
+                async with asyncio.timeout(30):
+                    # The host lists it a moment after it is welcome.
+                    while not (rows := await _clients(page)):
+                        await asyncio.sleep(0.01)
+                [row] = rows
         finally:
             await worker.stop()
     assert row["private"] is False

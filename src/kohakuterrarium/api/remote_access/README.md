@@ -20,7 +20,7 @@ machine --> address --> entrance (own port) --> machines' door --> pairing, or i
 | `shared_address.py` | whether the page has a fixed address open, for `kt mcp-serve`, which can have the same one |
 | `audience.py` | what an audience does when its address opens and closes, and the way it uses; `Devices` is the one of phones |
 | `agents/` | the other audience: `agents.py` (all of it together), `door.py` (in front of the gate), `desk.py` (who waits), `store.py` (who was allowed), `routes.py` |
-| `machines/` | the third audience: `machines.py` (all of it together), `door.py` (in front of the agents' door), `line.py` (a socket as a connection of the laboratory), `routes.py`; who was allowed is in `api/machines/paired/` |
+| `machines/` | the third audience: `machines.py` (all of it together), `door.py` (in front of the agents' door), `line.py` (a socket as a connection of the laboratory); who was allowed is in `api/machines/paired/` |
 | `agents/signin/` | KT as an OAuth server: the steps (`provider.py`, `app.py`), which programs there are (`clients.py`), the page with the number |
 | `agents/tools/` | what agents use: the tools of `kt mcp-serve` in this server (`workshop.py`), the shared list of folders, a screen, KT as a manager |
 | `remembered.py` | the fixed address that was open, for the next start |

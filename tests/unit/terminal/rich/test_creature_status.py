@@ -32,7 +32,7 @@ async def test_the_status_follows_a_creature_through_its_turn(tmp_path):
         assert derive_status(creature).model == "gpt-4o"
 
         turn = asyncio.create_task(creature.run("wait a minute"))
-        await wait_until(lambda: "bash" in status()[1], what="the status", timeout=8)
+        await wait_until(lambda: "bash" in status()[1], what="the status")
         assert status() == ("working", "bash")
 
         # a question goes before the work that it stops
@@ -44,7 +44,7 @@ async def test_the_status_follows_a_creature_through_its_turn(tmp_path):
             payload={"prompt": "Shall I go on with the " + "very " * 20 + "end?"},
         )
         asked = asyncio.create_task(router.emit_and_wait(question))
-        await wait_until(lambda: status()[0] == "waiting", what="the status", timeout=8)
+        await wait_until(lambda: status()[0] == "waiting", what="the status")
         assert status()[1].startswith("Shall I go on with the very")
         assert len(status()[1]) <= 50 and status()[1].endswith("…")
         router.submit_reply(UIReply(event_id="q1", action_id="yes"))
@@ -53,9 +53,7 @@ async def test_the_status_follows_a_creature_through_its_turn(tmp_path):
 
         creature.agent.interrupt()
         await turn
-        await wait_until(
-            lambda: status() == ("idle", "idle"), what="the status", timeout=8
-        )
+        await wait_until(lambda: status() == ("idle", "idle"), what="the status")
         await engine.stop(creature)
         assert status() == ("stopped", "stopped")
         assert derive_status(creature).model == "gpt-4o"

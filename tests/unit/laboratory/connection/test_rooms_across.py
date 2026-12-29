@@ -38,7 +38,7 @@ async def test_a_channel_goes_on_while_the_machine_that_names_the_team_is_away(
             return [row["text"] for row in rows["messages"]]
 
         sent = await service.send_channel_message(team, "news", "before")
-        await wait_until(lambda: all(recorded(store) for store in stores), timeout=15)
+        await wait_until(lambda: all(recorded(store) for store in stores))
         assert await said() == await found("before") == ["before"]
         await rooms.decide(service, team, "news", sent.message_id, True)
         [session] = (await rooms.rooms_of(service)).values()
@@ -49,7 +49,7 @@ async def test_a_channel_goes_on_while_the_machine_that_names_the_team_is_away(
         [kept] = await rooms.decisions_in(service, team, "news")
         assert kept["message_id"] == sent.message_id
         await service.send_channel_message(team, "news", "meanwhile")
-        await wait_until(lambda: "meanwhile" in recorded(stores[1]), timeout=15)
+        await wait_until(lambda: "meanwhile" in recorded(stores[1]))
         assert await said() == ["before", "meanwhile"]
         [session] = (await rooms.rooms_of(service)).values()
         assert list(session["news"]["waits_for"].values()) == [["w1"]]
@@ -73,7 +73,7 @@ async def test_a_channel_goes_on_while_the_machine_that_names_the_team_is_away(
         await rooms.decide(service, team, "news", meanwhile["message_id"], True)
 
         await service.come_back()
-        await wait_until(lambda: "meanwhile" in read_by(a), timeout=15)
+        await wait_until(lambda: "meanwhile" in read_by(a))
         assert await said() == ["before", "meanwhile"]
         [session] = (await rooms.rooms_of(service)).values()
         assert not session["news"].get("waits_for")
@@ -82,7 +82,6 @@ async def test_a_channel_goes_on_while_the_machine_that_names_the_team_is_away(
             await wait_until(
                 lambda: [m["text"] for m in store.room_decisions("news")]
                 == ["meanwhile"],
-                timeout=15,
             )
         for store in stores:
             store.close()

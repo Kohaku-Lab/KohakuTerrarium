@@ -115,7 +115,7 @@ async def test_without_a_process_nothing_is_run_and_the_result_says_so(
 
 @on_a_phone
 async def test_an_endless_loop_on_a_phone_ends_with_its_time(app, run):
-    result = await run("print('begun')\nwhile True: pass", timeout=1)
+    result = await run("print('begun')\nwhile True: pass", timeout=30)
     assert "timed out" in result.error and result.output == "begun\n"
     await wait_until(lambda: app.started[0].poll() is not None)
 

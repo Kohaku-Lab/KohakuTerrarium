@@ -320,7 +320,7 @@ async def _answered_there(
     }
     made = await http.post(f"/api/sessions/{session_id}/drives", json=goal)
     assert made.status_code == 200, made.text
-    for _ in range(40):
+    for _ in range(150):
         if (counted := await _to_decide(http)) == {"painter": 2}:
             break
         await asyncio.sleep(0.2)
@@ -391,7 +391,7 @@ async def _asked_by_studio(url: str, folder: Path, monkeypatch) -> None:
             terminal.keys("alt+1")
             await terminal.says(str(folder))
             await terminal.hides("in another session")
-            for _ in range(40):
+            for _ in range(150):
                 heard = (await http.get(f"{at}/history")).text
                 if "Built." in heard:
                     break

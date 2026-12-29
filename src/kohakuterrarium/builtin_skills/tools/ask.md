@@ -24,8 +24,8 @@ A card the user answers.
 | ran | array | no | Commands that prove it, as you ran them |
 | undo | string | no | How to undo it |
 | until | string | no | Latest time to answer |
-| id | string | no | An earlier question this renews |
-| close | string | no | Ends `id`: their answer, or why |
+| id | string | no | The question this renews or closes |
+| close | string | no | Ends it: their answer, or why |
 
 ## Behavior
 

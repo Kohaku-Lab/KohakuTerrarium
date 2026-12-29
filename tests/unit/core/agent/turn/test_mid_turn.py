@@ -65,11 +65,11 @@ async def _folded(tmp_path, *events, store=None, messages=1):
     ) as turns:
         await turns.start("TASK A")
         turns.send(*events)
-        await wait_until(lambda: turns.llm.call_count == 2, timeout=10)
+        await wait_until(lambda: turns.llm.call_count == 2)
         seen = user_contents(turns.llm.call_log[1])[1 : messages + 1]
         kept = typed_contents(turns.agent)[1 : messages + 1]
         turns.gate.release.set()
-        await wait_until(lambda: turns.llm.call_count == 3, timeout=10)
+        await wait_until(lambda: turns.llm.call_count == 3)
         await turns.settle()
         return (seen, kept) if messages > 1 else (seen[0], kept[0])
 
@@ -112,11 +112,11 @@ class TestFoldedMessageNotes:
             assert user_contents(turns.llm.call_log[1]) == ["TASK A", "TASK B"]
             assert len(turns.agent.running_turn.run) == 2
             turns.send("TASK C")
-            await wait_until(lambda: turns.llm.call_count == 3, timeout=10)
+            await wait_until(lambda: turns.llm.call_count == 3)
             contents = user_contents(turns.llm.call_log[2])
             assert contents[:3] == ["TASK A", "TASK B", WHILE_WORKING + "TASK C"]
             turns.gate.release.set()
-            await wait_until(lambda: turns.llm.call_count == 4, timeout=10)
+            await wait_until(lambda: turns.llm.call_count == 4)
             await turns.settle()
 
     async def test_other_events_are_neither_counted_nor_taken_for_the_user(
@@ -196,10 +196,10 @@ class TestFoldedMessageNotes:
         ) as turns:
             await turns.start("TASK A")
             turns.send("TASK B", "TASK C")
-            await wait_until(lambda: turns.llm.call_count == 2, timeout=10)
+            await wait_until(lambda: turns.llm.call_count == 2)
             second = turns.llm.call_log[1]
             turns.gate.release.set()
-            await wait_until(lambda: turns.llm.call_count == 3, timeout=10)
+            await wait_until(lambda: turns.llm.call_count == 3)
             await turns.settle()
             turns.send("TASK D")
             await turns.settle()

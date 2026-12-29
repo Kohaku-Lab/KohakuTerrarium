@@ -28,6 +28,7 @@ from kohakuterrarium.computer.places.protocol import (
     PlaceState,
 )
 from kohakuterrarium.utils.policies import FolderLimits
+from tests.helpers.waiting import wait_until
 
 OLDER = f"{image.REPOSITORY}:older"
 
@@ -159,7 +160,7 @@ async def test_set_up_tells_its_stage_and_survives_its_caller(fake):
     fake.images = []
     docker_place, stages = DockerPlace(), []
     caller = asyncio.create_task(docker_place.set_up(stages.append))
-    await asyncio.sleep(0.01)
+    await wait_until(lambda: stages)
     state = await docker_place.state()
     assert (state.status, state.detail) == (SETTING_UP, "step 2 of 7")
     assert not state.usable
@@ -192,7 +193,7 @@ async def test_an_older_desktop_works_on_until_and_while_it_is_set_up_again(fake
     await docker_place.open(Desk("s1", "alice"))
     assert fake.last("create")[-1] == OLDER
     work = asyncio.create_task(docker_place.set_up(lambda stage: None))
-    await asyncio.sleep(0.01)
+    await wait_until(lambda: "build" in fake.verbs())
     state = await docker_place.state()
     assert (state.status, state.usable) == (SETTING_UP, True)
     fake.build.set()

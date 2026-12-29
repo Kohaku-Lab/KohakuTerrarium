@@ -65,15 +65,17 @@ class GroupAddNodeTool(GroupTool):
     @property
     def description(self) -> str:
         return (
-            "Spawn a creature that works beside you, with an optional first task. Use "
-            "it to share out work too large for one, or work that goes on."
+            "Spawn a creature that stays and works beside you. Use it for work that "
+            "goes on or splits up, or views that should meet. Not for one answer - use "
+            "a sub-agent."
         )
 
     def get_parameters_schema(self) -> dict:
         properties = {
             "config_path": {
                 "type": "string",
-                "description": "Creature config path or @pkg/creatures/<name>",
+                "description": "Such as @kt-biome/creatures/general; "
+                "group_status lists them",
             },
             "bud_of": {
                 "type": "string",

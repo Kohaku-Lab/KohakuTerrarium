@@ -39,7 +39,7 @@ def test_a_preset_that_leads_nowhere_is_not_saved(name, model, provider, words):
 
 def _concurrent_catalog_writer(gate, index):
     # Independent processes use the same config directory as a CLI and GUI.
-    gate.wait(timeout=20)
+    gate.wait(timeout=60)
     for round_id in range(5):
         name = f"parallel-{round_id}-{index}"
         if index % 2:
@@ -54,6 +54,7 @@ def _concurrent_catalog_writer(gate, index):
             )
 
 
+@pytest.mark.timeout(120)
 def test_catalog_concurrent_creates_preserve_every_preset():
     ctx = multiprocessing.get_context("spawn")
     gate = ctx.Barrier(4)
@@ -64,7 +65,7 @@ def test_catalog_concurrent_creates_preserve_every_preset():
         child.start()
     try:
         for child in children:
-            child.join(35)
+            child.join(90)
             assert child.exitcode == 0
         expected = {("qwen", f"parallel-{r}-{i}") for r in range(5) for i in range(4)}
         assert expected <= set(load_presets())

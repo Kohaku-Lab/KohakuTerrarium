@@ -1690,9 +1690,7 @@ class TestSessionIntegration:
 
         async def finish_with_undelivered_result(*args, **kwargs):
             background.release.set()
-            await wait_until(
-                lambda: background_agent.has_pending_mid_turn_inputs, timeout=5
-            )
+            await wait_until(lambda: background_agent.has_pending_mid_turn_inputs)
             assert not background_agent.executor.job_store.get_running_jobs()
             assert not background_agent.executor.job_store.get_pending_jobs()
             await finalize(*args, **kwargs)

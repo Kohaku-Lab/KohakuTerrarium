@@ -57,8 +57,18 @@ async def test_nothing_said_meanwhile_is_lost_or_comes_twice(tmp_path, monkeypat
         }
         heard = {"lead": [], "far": []}
 
+        def on_the_way(speaker):
+            hearer = "far" if speaker == "lead" else "lead"
+            while (message := came[hearer].try_receive()) is not None:
+                if message.sender == speaker:
+                    heard[hearer].append(message.content)
+            return len(said[speaker]) - len(heard[hearer])
+
         async def talk(name):
             while going:
+                if on_the_way(name) > 20:
+                    await asyncio.sleep(0.01)
+                    continue
                 text = f"{name} {len(said[name])}"
                 said[name].append(text)
                 me, room = team[name], _room(engines[name], team[name])
@@ -72,18 +82,12 @@ async def test_nothing_said_meanwhile_is_lost_or_comes_twice(tmp_path, monkeypat
         for old, new in (("talk", "plans"), ("plans", "hall")):
             before = {name: len(texts) for name, texts in said.items()}
             assert await one.service.rename_channel(graph, old, new) == new
-            await wait_until(partial(more_was_said, before), timeout=10)
+            await wait_until(partial(more_was_said, before))
         going = False
         await asyncio.gather(*talks)
 
-        def all_came(hearer, speaker):
-            while (message := came[hearer].try_receive()) is not None:
-                if message.sender == speaker:
-                    heard[hearer].append(message.content)
-            return len(heard[hearer]) >= len(said[speaker])
-
         for hearer, speaker in (("lead", "far"), ("far", "lead")):
-            await wait_until(partial(all_came, hearer, speaker), timeout=10)
+            await wait_until(lambda: on_the_way(speaker) <= 0)
             assert sorted(heard[hearer]) == sorted(said[speaker])
         assert await _names(one, team) == [[("hall",)], [("hall",)]]
         assert {row.name for row in await one.service.list_channels(graph)} == {"hall"}
@@ -117,9 +121,7 @@ async def test_a_name_that_is_taken_changes_nothing(tmp_path, monkeypatch):
         room = _room(one.node.engine, team["lead"])
         await room.send(ChannelMessage("lead", "still here"))
         there = _room(one.engine, team["far"])
-        await wait_until(
-            lambda: "still here" in [m.content for m in there.history], timeout=10
-        )
+        await wait_until(lambda: "still here" in [m.content for m in there.history])
 
 
 async def _say(creature, channel, text):
@@ -137,7 +139,7 @@ async def _say(creature, channel, text):
 
 
 async def _hears(creature, text):
-    await wait_until(lambda: text in read_by(creature), timeout=15)
+    await wait_until(lambda: text in read_by(creature))
 
 
 def _channels(engine, creature):
@@ -194,7 +196,7 @@ async def test_a_host_started_again_still_has_the_worker_rename_it(
             await one.service.connect(ann, bob, channel=channel)
         record = one.service._record
         await wait_until(
-            lambda: "w1" in record.told_teams and "w1" not in record.joining, timeout=10
+            lambda: "w1" in record.told_teams and "w1" not in record.joining
         )
         await one.leave()
         await one.service.remove_channel(here, "ideas")
@@ -203,8 +205,6 @@ async def test_a_host_started_again_still_has_the_worker_rename_it(
         assert set(one.engine.get_graph(there).channels) == {"plans", "ideas"}
         plans = one.engine.environment(there).shared_channels.get("plans")
         await one.come_back()
-        await wait_until(
-            lambda: set(one.engine.get_graph(there).channels) == {"ideas"}, timeout=15
-        )
+        await wait_until(lambda: set(one.engine.get_graph(there).channels) == {"ideas"})
         assert one.engine.environment(there).shared_channels.get("ideas") is plans
-        await wait_until(lambda: not any(one.service._record.notes), timeout=10)
+        await wait_until(lambda: not any(one.service._record.notes))

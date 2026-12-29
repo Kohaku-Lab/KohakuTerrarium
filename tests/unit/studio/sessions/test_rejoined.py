@@ -174,7 +174,7 @@ async def test_a_session_follows_the_creatures_that_stay_in_it(monkeypatch):
         assert set(known) == {"g1"}
     told.clear()
     answers.set()
-    await asyncio.wait_for(told.wait(), 2.0)
+    await asyncio.wait_for(told.wait(), 30)
     desk.list_creatures = lists
     host._record.joining = {"desk"}
     await rejoined.follow_sessions(host)

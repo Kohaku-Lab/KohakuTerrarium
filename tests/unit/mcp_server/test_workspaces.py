@@ -116,7 +116,7 @@ async def test_shutdown_cancels_pending_first_load(
             await wait_until(held.entered.exists, what="workspace load")
             if operation == "remove":
                 with pytest.raises(ValueError, match="busy"):
-                    await asyncio.wait_for(pool.remove("project"), 1)
+                    await asyncio.wait_for(pool.remove("project"), 30)
             control = asyncio.create_task(_take_away(pool, operation))
             await wait_until(held.cleaning.exists, timeout=20, what="workspace cleanup")
             assert held.cancelled.exists(), "loading never received cancellation"

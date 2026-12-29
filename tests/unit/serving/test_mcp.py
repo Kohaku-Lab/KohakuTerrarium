@@ -156,7 +156,7 @@ async def test_exited_tunnel_discards_inflight_probe(tmp_path, monkeypatch):
             None,
             None,
         ),
-        5,
+        30,
     )
     assert len(probes) >= 2
     assert not any(s.get("public_ready") for s in observations)

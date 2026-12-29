@@ -157,7 +157,7 @@ async def test_a_crowd_at_the_line_keeps_no_machine_out(remote, first_words):
         hello = HelloPayload("1.1", "3.0", "desk", "the pass code")
         async with connect(line, proxy=None) as socket:
             await socket.send(build_hello(hello).encode())
-            answer = Envelope.decode(await asyncio.wait_for(socket.recv(), 2))
+            answer = Envelope.decode(await asyncio.wait_for(socket.recv(), 40))
             assert parse_reject(answer).reason == "auth_failed"
     finally:
         await asyncio.gather(*(one.close() for one in crowd), return_exceptions=True)

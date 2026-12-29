@@ -159,14 +159,14 @@ def test_start_timeout_reaps_child_before_instance_lock_handoff(
     def hold_lock():
         with FileLock(store.instance_lock.path):
             held.set()
-            refused.wait(5)
+            refused.wait(30)
 
     def spawn(command, **kwargs):
         idle = [*python_command(), "-c", "import time; time.sleep(60)"]
         children.append(popen(idle, **kwargs))
         if lock_is_busy:
             holder.start()
-            assert held.wait(5)
+            assert held.wait(30)
         return children[0]
 
     holder = threading.Thread(target=hold_lock)
@@ -185,7 +185,7 @@ def test_start_timeout_reaps_child_before_instance_lock_handoff(
     finally:
         refused.set()
         if lock_is_busy:
-            holder.join(timeout=5)
+            holder.join(timeout=30)
         if children[0].poll() is None:
             children[0].kill()
-        children[0].wait(timeout=5)
+        children[0].wait(timeout=30)

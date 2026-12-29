@@ -37,7 +37,7 @@ tags:
 
 ## 呈现你的回答
 
-只要开了任意一个插件，并且连着的客户端画得出来，系统提示词里就会在生物自己的提示词后面多一节 `## Presenting your answer`。这一节开头是“This chat shows more than text. Before you answer, choose the form that serves the user best.”（这个聊天能显示的不只是文字，回答前先选最适合用户的形式），接着每个插件各占一段，最后是“Plain Markdown is for short answers and prose.”（简短回答和成段文字用普通 Markdown）。
+只要开了任意一个插件，并且连着的客户端画得出来，系统提示词里就会在生物自己的提示词后面多一节 `## Presenting your answer`。这一节开头是“This chat shows more than text. Before you answer, choose the form that serves the user best.”（这个聊天能显示的不只是文字，回答前先选最适合用户的形式），接着每个插件各占一段，最后是“A single fact is one line; reasons and a conversation are prose.”（只答一件事就写一行，讲理由和聊天用普通文字）。
 
 - 有客户端报告 `kt.ui` 时，`ui.declarative` 加入行内组件那一段：每个组件什么时候用、标记怎么写、常用组件的属性，以及一个示例。其余组件用 `info("ui:<name>")` 查。
 - `canvas` 可见时（有客户端报告 `kt.app`），`ui.apps` 加入整页那一段。

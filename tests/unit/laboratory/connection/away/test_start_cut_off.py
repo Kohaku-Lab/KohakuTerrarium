@@ -90,7 +90,7 @@ async def test_a_creature_that_did_start_is_there_when_its_machine_is_back(
         assert (told["code"], told["machine"]) == ("start_cut_off", "w1")
         assert "w1" in told["detail"]
         await one.come_back()
-        await wait_until(lambda: lifecycle.list_sessions(one.service), timeout=10)
+        await wait_until(lambda: lifecycle.list_sessions(one.service))
         assert await _listed(one) == [{"new": True}]
 
 
@@ -106,7 +106,7 @@ async def test_the_creature_an_older_worker_did_not_reach_can_be_started(
                 one.service, config_path=team, on_node="w1", watched=True
             )
         await one.come_back()
-        await wait_until(lambda: lifecycle.list_sessions(one.service), timeout=10)
+        await wait_until(lambda: lifecycle.list_sessions(one.service))
         assert await _listed(one) == [{"one": True, "two": False}]
         [session] = lifecycle.list_sessions(one.service)
         two = next(c for c in one.engine.list_creatures() if c.name == "two")
@@ -146,7 +146,7 @@ async def test_what_starts_after_the_line_broke_asks_before_changes(
         monkeypatch.setattr(PluginManager, "load_pending", cut_then_load)
         with pytest.raises(UnansweredError):
             await _start(one, kind, team)
-        await wait_until(lambda: _runs(one) and all(_runs(one).values()), timeout=10)
+        await wait_until(lambda: _runs(one) and all(_runs(one).values()))
         for creature in one.engine.list_creatures():
             assert creature.agent.plugins.is_enabled("permgate")
 
@@ -164,7 +164,7 @@ async def test_a_start_that_cannot_ask_before_changes_leaves_nothing(
         monkeypatch.setattr(PluginManager, "load_pending", fail)
         with pytest.raises(Exception, match="no such plugin"):
             await _start(one, kind, team)
-        await wait_until(lambda: not _saved(one), timeout=10)
+        await wait_until(lambda: not _saved(one))
         assert not _runs(one)
         # A worker that answers one reading of the list late is asked again by the next.
         async with asyncio.timeout(10):
@@ -193,7 +193,7 @@ async def test_a_worker_that_only_adds_starts_nothing_without_the_approvals(
             await _start(one, kind, team)
         assert _runs(one) and not any(_runs(one).values())
         await one.come_back()
-        await wait_until(lambda: not _runs(one), timeout=10)
+        await wait_until(lambda: not _runs(one))
 
 
 @pytest.mark.parametrize("kind", ["creature", "team"])
@@ -219,7 +219,7 @@ async def test_a_start_that_takes_long_is_told_as_slow_and_listed_once_it_is_don
         assert str(told.value).startswith("w1 takes long to start this session")
         go_on.set()
         members = {"one": True, "two": True} if kind == "team" else {"new": True}
-        await wait_until(lambda: _runs(one) == members, timeout=10)
+        await wait_until(lambda: _runs(one) == members)
         assert await _listed(one) == [members]
 
 
@@ -245,7 +245,7 @@ async def test_a_creature_joining_a_session_there_is_told_of_as_one(
             )
         assert told.value.payload()["code"] == "add_cut_off"
         await one.come_back()
-        await wait_until(lambda: _runs(one).get("second"), timeout=10)
+        await wait_until(lambda: _runs(one).get("second"))
         await asyncio.sleep(0)
         assert await _listed(one) == [{"first": True, "second": True}]
 

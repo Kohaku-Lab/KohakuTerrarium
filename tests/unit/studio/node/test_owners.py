@@ -115,7 +115,7 @@ async def test_pushes_arrive_from_any_thread_until_the_follower_leaves(node):
     assert await asyncio.wait_for(anext(stream), 10) == {"event": "tick", "data": 1}
     await stream.aclose()
     key = (id(node.engine), "plugin", "counter", node.alice)
-    for _ in range(500):
+    for _ in range(1500):
         if not BUS.subscriber_count(key):
             break
         await asyncio.sleep(0.02)

@@ -26,6 +26,7 @@ from kohakuterrarium.core.config.types import AgentConfig, SpawnConfig
 from kohakuterrarium.terrarium.child_model import resolve_spawn_model
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder, _FakeAgent
+from tests.helpers.waiting import wait_until
 from tests.unit.terrarium.tools.team import family, living, living_family
 
 
@@ -263,13 +264,14 @@ class TestSpawnChildChannels:
                 {"config_path": "./kid", "task": "go", "channels": ["team", "ops"]},
                 context=_ctx_for(t, root),
             )
-            await asyncio.sleep(0.05)
             assert not result.error, result.error
             body = _parse(result)
             assert body["channels"] == ["team", "ops"]
             assert body["task_delivered"] is True
             assert seen == [(["ops", "team"], ["ops", "team"])]
-            assert len(t.get_creature("kid").agent.processed_events) == 1
+            kid = t.get_creature("kid").agent
+            await wait_until(lambda: kid.processed_events)
+            assert len(kid.processed_events) == 1
             graph = t.get_graph(root.graph_id)
             assert graph.listen_edges["kid"] == {"team", "ops"}
             assert graph.send_edges["kid"] == {"team", "ops"}

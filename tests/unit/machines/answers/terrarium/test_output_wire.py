@@ -233,7 +233,9 @@ class TestWorkerDelivery:
         target = _Creature("target-id", "worker", "graph-a")
         target.agent._running = running
         adapter = TerrariumOutputWireAdapter(
-            SimpleNamespace(_creatures={target.creature_id: target}),
+            SimpleNamespace(
+                _creatures={target.creature_id: target}, arrivals=Arrivals()
+            ),
             _Messenger("worker-b"),
         )
         exact = {"target_graph_id": "graph-a", "target_creature_id": "target-id"}

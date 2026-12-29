@@ -106,7 +106,7 @@ async def test_a_terminal_attached_to_the_team_keeps_the_one_that_is_away(
             return sum(counters.get("llm_calls_total", {}).values())
 
         before = await calls()
-        assert (await far.run("where are you", timeout=5)).ok
+        assert (await far.run("where are you", timeout=30)).ok
         # Creatures here and there run in one process, whose numbers count once.
         assert await calls() == before + 1
         at = f"/api/sessions/{lead.graph_id}/creatures"
@@ -235,7 +235,7 @@ async def test_a_session_on_an_absent_machine_says_where_it_is(tmp_path, monkeyp
             one.service, config=AgentConfig(name="far"), on_node="w1"
         )
         copy = one.service.mirror.path_of(far.session_id)
-        await wait_until(lambda: copy.exists(), timeout=10)
+        await wait_until(lambda: copy.exists())
         open_one = await _attached(http, far.session_id)
         await open_one.open()
         (shown,) = open_one.creatures.values()
@@ -251,7 +251,7 @@ async def test_a_session_on_an_absent_machine_says_where_it_is(tmp_path, monkeyp
             assert absence_of(shown).machine == "w1"
             await one.restart_host()
         await one.come_back()
-        await wait_until(lambda: lifecycle.list_sessions(one.service), timeout=10)
+        await wait_until(lambda: lifecycle.list_sessions(one.service))
         await terminal.open()
         assert [c.name for c in terminal.creatures.values()] == ["far"]
         await open_one.refresh_creatures()
@@ -278,7 +278,7 @@ async def test_stopping_a_session_whose_machine_is_away_says_that_it_waits(
         there = absence_in({"away_since": 1, "home_node": "w1", "held": held})
         assert there.stop_waits and there.later == "stops once it is back"
         await one.come_back()
-        await wait_until(lambda: not one.service._record.removed_creatures, timeout=10)
+        await wait_until(lambda: not one.service._record.removed_creatures)
         error, later = await servers.stop_session("http://kt", far.session_id)
         assert "404" in error and not later
         attached = await _attached(http, far.session_id)

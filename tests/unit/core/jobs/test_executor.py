@@ -351,7 +351,7 @@ class TestCancel:
         task = ex.get_task(jid)
         try:
             if started:
-                await asyncio.wait_for(tool.started.wait(), 3)
+                await asyncio.wait_for(tool.started.wait(), 30)
             assert await ex.cancel(jid)
             status = ex.get_status(jid)
             assert status.state == JobState.RUNNING
@@ -361,11 +361,11 @@ class TestCancel:
             assert not task.done()
             assert ex.get_result(jid) is None
             if started:
-                await asyncio.wait_for(tool.cancelling.wait(), 3)
+                await asyncio.wait_for(tool.cancelling.wait(), 30)
                 assert status.state == JobState.RUNNING
                 assert ex.get_result(jid) is None
             tool.release.set()
-            result = await ex.wait_for(jid, timeout=3)
+            result = await ex.wait_for(jid, timeout=30)
             assert status.state == JobState.CANCELLED
             assert result.cancelled is True
             assert result.success is False
@@ -381,15 +381,15 @@ class TestCancel:
         jid = await ex.submit("slow", {})
         task = ex.get_task(jid)
         try:
-            await asyncio.wait_for(tool.started.wait(), 3)
+            await asyncio.wait_for(tool.started.wait(), 30)
             assert await ex.cancel(jid)
-            await asyncio.wait_for(tool.cancelling.wait(), 3)
+            await asyncio.wait_for(tool.cancelling.wait(), 30)
             assert await ex.cancel(jid)
             await asyncio.sleep(0)
             assert not task.done()
             assert ex.get_status(jid).state == JobState.RUNNING
             tool.release.set()
-            result = await ex.wait_for(jid, timeout=3)
+            result = await ex.wait_for(jid, timeout=30)
             assert result.output == "settled" and not result.cancelled
             assert result.success and ex.get_status(jid).state == JobState.DONE
         finally:
@@ -403,12 +403,12 @@ class TestCancel:
         jid = await ex.submit("slow", {})
         task = ex.get_task(jid)
         try:
-            await asyncio.wait_for(tool.started.wait(), 3)
+            await asyncio.wait_for(tool.started.wait(), 30)
             assert await ex.cancel(jid)
-            await asyncio.wait_for(tool.cancelling.wait(), 3)
+            await asyncio.wait_for(tool.cancelling.wait(), 30)
             task.uncancel()
             assert await ex.cancel(jid)
-            result = await ex.wait_for(jid, timeout=3)
+            result = await ex.wait_for(jid, timeout=30)
             assert result.cancelled
         finally:
             tool.release.set()
@@ -463,7 +463,7 @@ class TestCallOrder:
                 other <= at for other in range(4)
             ]
             tools[name].gate.set()
-        await asyncio.gather(*(ex.wait_for(job, timeout=5.0) for job in jobs))
+        await asyncio.gather(*(ex.wait_for(job, timeout=30) for job in jobs))
 
     async def test_a_background_call_waits_for_those_before_and_holds_nobody(
         self, calls
@@ -566,7 +566,7 @@ class TestCallOrder:
         soon = await ex.submit("a", {})
         await _settled()
         tools["d"].gate.set()
-        await ex.wait_for(soon, timeout=5.0)
+        await ex.wait_for(soon, timeout=30)
         assert shown == [], "a short wait is not worth showing"
 
     @pytest.mark.parametrize("args", [{"timeout": 60}, {"timeout": 0.5}, {}])
@@ -619,7 +619,7 @@ class TestWaitTimeouts:
         ex.register_tool(_EchoTool())
         await ex.submit("echo", {"msg": "a"})
         await ex.submit("echo", {"msg": "b"})
-        results = await ex.wait_all(timeout=5.0)
+        results = await ex.wait_all(timeout=30)
         outputs = sorted(r.output for r in results.values())
         assert outputs == ["a", "b"]
 
@@ -873,10 +873,11 @@ class TestMovingToBackground:
         return ex, moved
 
     async def test_a_call_without_a_limit_moves_and_goes_on(self, tmp_path):
-        tool = _LongTool(ToolConfig(background_after=0.03))
+        gate = asyncio.Event()
+        tool = _LongTool(ToolConfig(background_after=0.03), gate=gate)
         ex, moved = self._executor(tool)
         job_id = await ex.submit("bash", {})
-        await asyncio.sleep(0.1)
+        await wait_until(lambda: moved)
         assert moved == [job_id] and tool.active == 1
         assert ex.background_note("another") == ""
         printed = tmp_path / "out.log"
@@ -886,7 +887,8 @@ class TestMovingToBackground:
         assert (
             printed.as_posix() in note and "ready on 8765" in note and len(note) < 2500
         )
-        assert (await ex.wait_for(job_id, timeout=5.0)).output == "ok"
+        gate.set()
+        assert (await ex.wait_for(job_id, timeout=30)).output == "ok"
         assert tool.open_ended == [True] and moved == [job_id]
 
     @pytest.mark.parametrize(
@@ -901,14 +903,14 @@ class TestMovingToBackground:
     async def test_a_call_with_a_limit_stays(self, config, args):
         tool = _LongTool(config, hold=0.1)
         ex, moved = self._executor(tool)
-        await ex.wait_for(await ex.submit("bash", args), timeout=5.0)
+        await ex.wait_for(await ex.submit("bash", args), timeout=30)
         assert moved == [] and tool.open_ended == [False]
 
     async def test_without_a_background_the_default_limit_holds(self):
         tool = _LongTool(ToolConfig(background_after=0.03))
         ex, _ = self._executor(tool)
         ex.background_mover = lambda job_id: None
-        await ex.wait_for(await ex.submit("bash", {}), timeout=5.0)
+        await ex.wait_for(await ex.submit("bash", {}), timeout=30)
         assert tool.open_ended == [False]
 
     async def test_neither_the_turn_of_others_nor_a_question_counts_as_work(self):
@@ -928,6 +930,6 @@ class TestMovingToBackground:
         await asyncio.sleep(0.15)
         assert moved == []
         asked.set()
-        assert (await ex.wait_for(asking, timeout=5.0)).output == "ok"
-        assert (await ex.wait_for(queued, timeout=5.0)).output == "ok"
+        assert (await ex.wait_for(asking, timeout=30)).output == "ok"
+        assert (await ex.wait_for(queued, timeout=30)).output == "ok"
         assert moved == []

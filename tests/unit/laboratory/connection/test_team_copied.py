@@ -165,9 +165,9 @@ async def test_the_limits_of_the_host_hold_on_a_worker(tmp_path, monkeypatch):
         _lead, scout = await _team(one, tmp_path / "scout")
         assert budget.spawn_limit(scout) == 16
         save_settings({"first": 3})
-        await wait_until(lambda: budget.spawn_limit(scout) == 3, timeout=10)
+        await wait_until(lambda: budget.spawn_limit(scout) == 3)
         # What is set while it is away holds as soon as it is back.
         await one.leave()
         save_settings({"first": 5})
         await one.come_back()
-        await wait_until(lambda: budget.spawn_limit(scout) == 5, timeout=10)
+        await wait_until(lambda: budget.spawn_limit(scout) == 5)

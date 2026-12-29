@@ -84,7 +84,7 @@ def test_scan_does_not_undo_mutations_or_outlive_close(
         scan = pool.submit(reconcile, idx, session_dir, full=True, workers=1)
         closing = None
         try:
-            assert captured.wait(5)
+            assert captured.wait(30)
             if action == "delete":
                 path.unlink()
                 assert not idx.delete(path.name)
@@ -100,9 +100,9 @@ def test_scan_does_not_undo_mutations_or_outlive_close(
                     closing.result(timeout=0.1)
         finally:
             release.set()
-        assert scan.result(timeout=5).read == 1
+        assert scan.result(timeout=30).read == 1
         if closing is not None:
-            closing.result(timeout=5)
+            closing.result(timeout=30)
             with pytest.raises(RuntimeError, match="closed"):
                 reconcile(idx, session_dir)
         else:

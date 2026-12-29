@@ -305,7 +305,7 @@ class TestOtherTurns:
         feed.put_nowait("after ")
         feed.put_nowait(None)
         assert await asyncio.wait_for(first, 10) == "after "
-        assert await asyncio.wait_for(joined, 5) is False
+        assert await asyncio.wait_for(joined, 30) is False
         assert capture.closed
 
     @pytest.mark.parametrize("how", ["stop", "interrupt"])

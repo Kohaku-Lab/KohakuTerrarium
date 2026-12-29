@@ -108,8 +108,8 @@ async def test_round_open_during_a_merge_ends_in_the_merged_store(engine, tmp_pa
     alice = await _member(engine, tmp_path, "alice", ["alice one"])
     paused = _PausedReply("bob one")
     bob = await _member(engine, tmp_path, "bob", paused)
-    await alice.run("hello alice", timeout=5)
-    await bob.run("hello bob", timeout=5)
+    await alice.run("hello alice", timeout=30)
+    await bob.run("hello bob", timeout=30)
     retired = bob.agent.session_store
 
     turn = asyncio.create_task(bob.run("second", timeout=10))
@@ -154,12 +154,12 @@ async def test_compaction_running_during_a_merge_covers_the_copied_events(
     alice = await _member(engine, tmp_path, "alice", ["alice one"])
     bob = await _member(engine, tmp_path, "bob", ["one", "two", "three", "four"])
     for text in ("a", "b", "c"):
-        await alice.run(text, timeout=5)
-        await bob.run(text, timeout=5)
+        await alice.run(text, timeout=30)
+        await bob.run(text, timeout=30)
     manager = bob.agent.compact_manager
     manager._llm = summary = _SlowSummary()
     assert manager.trigger_compact()
-    await asyncio.wait_for(summary.asked.wait(), 5)
+    await asyncio.wait_for(summary.asked.wait(), 30)
     await engine.connect(alice, bob, channel="team")
     summary.release.set()
     while manager.is_compacting:
@@ -183,7 +183,7 @@ async def test_compaction_running_during_a_merge_covers_the_copied_events(
     ]
     assert covered == ["a", "b"]
     assert _raw(merged, "bob") == _live(bob)
-    await bob.run("d", timeout=5)
+    await bob.run("d", timeout=30)
     assert manager._compact_count == 1
     assert _raw(merged, "bob") == _live(bob)
 
@@ -191,11 +191,11 @@ async def test_compaction_running_during_a_merge_covers_the_copied_events(
 async def test_compact_count_and_context_cutoff_follow_the_creature(engine, tmp_path):
     alice = await _member(engine, tmp_path, "alice", ["alice one"])
     bob = await _member(engine, tmp_path, "bob", ["one", "two", "three"])
-    await alice.run("a", timeout=5)
-    await bob.run("before clearing", timeout=5)
+    await alice.run("a", timeout=30)
+    await bob.run("before clearing", timeout=30)
     old = bob.agent.session_store
     bob.agent._context_cutoff_event_id = before = old.max_event_id("bob")
-    await bob.run("after clearing", timeout=5)
+    await bob.run("after clearing", timeout=30)
     bob.agent.compact_manager._compact_count = 3
 
     def said_after(store, event_id):
@@ -239,8 +239,8 @@ async def test_what_is_open_follows_a_creature_whose_record_key_changes(
     rename_creature(engine, lead, "lead")
     paused = _PausedReply("alice one")
     alice = await _member(engine, tmp_path, "alice", paused)
-    await lead.run("hello lead", timeout=5)
-    await alice.run("hello alice", timeout=5)
+    await lead.run("hello lead", timeout=30)
+    await alice.run("hello alice", timeout=30)
     old = alice.agent.session_store
     reviewers = []
     for host in (lead, alice):

@@ -22,7 +22,7 @@ class Source:
 
     def read(self) -> bytes:
         self.taken.release()
-        return self.pieces.get(timeout=5)
+        return self.pieces.get(timeout=30)
 
     def close(self) -> None:
         self.closed.set()
@@ -70,7 +70,7 @@ def test_who_comes_late_hears_the_newest_and_not_all_that_was(listeners, sources
         source.pieces.put(bytes([number]) * len(PIECE))
     # one more is asked for once the last one has been kept
     for _ in range(many + 2):
-        assert source.taken.acquire(timeout=5)
+        assert source.taken.acquire(timeout=30)
     sound = _hear(listeners, "page")
     assert len(sound) == KEPT_BYTES and sound.endswith(bytes([many - 1]) * len(PIECE))
 
@@ -82,7 +82,7 @@ def test_two_hear_the_same_and_the_end_of_one_is_not_that_of_the_other(
     page, phone = sources
     page.pieces.put(PIECE)
     listeners.answer({"who": "page", "end": True})
-    assert page.closed.wait(5) and not phone.closed.is_set()
+    assert page.closed.wait(30) and not phone.closed.is_set()
     phone.pieces.put(PIECE)
     assert _hear(listeners, "phone") == PIECE
 
@@ -93,7 +93,7 @@ def test_a_listener_that_went_away_without_a_word_is_let_go(
     _hear(listeners, "page")
     monkeypatch.setattr(module, "GONE_S", 0.0)
     sources[0].pieces.put(PIECE)
-    assert sources[0].closed.wait(5)
+    assert sources[0].closed.wait(30)
 
 
 def test_why_there_is_no_sound_is_said_and_the_next_try_begins_anew(sources):

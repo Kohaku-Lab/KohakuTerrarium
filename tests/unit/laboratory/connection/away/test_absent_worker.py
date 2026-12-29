@@ -71,7 +71,7 @@ async def test_a_team_is_one_again_when_its_absent_worker_is_back():
         await engines["w1"].remove_creature(a.creature_id)
         await service.come_back()
         await service.list_creatures()
-        assert cluster_groups(service) == {}
+        await wait_until(lambda: cluster_groups(service) == {})
 
 
 def _context(creature):
@@ -152,7 +152,7 @@ class TwoPairs:
 
     async def _talk(self, sender, hearer, others):
         text = await self.say(sender, min(sender.name, hearer.name, key=len))
-        await wait_until(lambda: text in read_by(hearer), timeout=10, what=text)
+        await wait_until(lambda: text in read_by(hearer), what=text)
         assert read_by(hearer).count(text) == 1
         assert not any(text in read_by(other) for other in others)
 
@@ -266,7 +266,7 @@ async def test_a_message_under_way_follows_a_graph_that_split_meanwhile(monkeypa
         try:
             # It goes out as soon as the line is there, before the host follows.
             service.wire.repair()
-            await wait_until(under_way.is_set, timeout=10)
+            await wait_until(under_way.is_set)
             await service.come_back()
             await learn_sessions(service, "w1")
             await service.group.kin.settled()
@@ -285,7 +285,7 @@ async def test_what_a_worker_joins_and_parts_while_it_is_away_holds_when_it_is_b
 
         async def leave():
             await pairs.service.leave()
-            await wait_until(lambda: not pairs.w1.link, timeout=10)
+            await wait_until(lambda: not pairs.w1.link)
             if restarts:
                 pairs.service = await pairs.service.restart_host()
 
@@ -401,7 +401,7 @@ async def test_a_sender_is_told_that_a_message_waits_and_that_nobody_listens_any
         assert "did not reach" not in read_by(b)
         await engines["w1"].remove_creature(a.creature_id)
         await service.come_back()
-        await wait_until(lambda: "did not reach" in read_by(b), timeout=10)
+        await wait_until(lambda: "did not reach" in read_by(b))
         assert answer["message_id"] in read_by(b)
         assert "while you are away" in read_by(b)
 
@@ -425,7 +425,7 @@ async def test_the_output_of_a_creature_waits_for_its_absent_target(monkeypatch)
         assert not await finish_turn("result two")
         assert not await finish_turn("result three")
         await service.come_back()
-        await wait_until(lambda: "result three" in read_by(a), timeout=15)
+        await wait_until(lambda: "result three" in read_by(a))
         await asyncio.sleep(0.5)
         told = read_by(a)
         assert [told.count(f"result {n}") for n in ("one", "two", "three")] == [1, 1, 1]
@@ -483,8 +483,8 @@ async def test_the_older_copy_stops_and_keeps_what_it_did_alone(tmp_path, caplog
         mirror.on_part = parts.append
         await service.come_back()
         await service.list_creatures()
-        await wait_until(lambda: not engines["w1"].list_graphs(), timeout=10)
-        await wait_until(lambda: parts, timeout=10)
+        await wait_until(lambda: not engines["w1"].list_graphs())
+        await wait_until(lambda: parts)
         [part] = [mirror.store_for(part_id) for part_id in parts]
         assert contents(part) == ["before", "alone"]
         assert part.load_meta()["part_of"]["session_id"] == graph_id
@@ -508,8 +508,8 @@ async def test_an_older_copy_that_did_nothing_alone_leaves_nothing(tmp_path):
         resumed_on(service, alice.graph_id, "w2", known)
         await service.come_back()
         await service.list_creatures()
-        await wait_until(lambda: not engines["w1"].list_graphs(), timeout=10)
-        await wait_until(lambda: not service._retiring, timeout=10)
+        await wait_until(lambda: not engines["w1"].list_graphs())
+        await wait_until(lambda: not service._retiring)
         files = [one.stem for one in (tmp_path / "mirror").glob("*.kohakutr")]
         assert files == [alice.graph_id]
 
@@ -535,7 +535,7 @@ async def test_no_copy_is_stopped_while_its_session_is_being_resumed(tmp_path):
 
         # The resume failed, so w2 still has it and the copy of w1 stops.
         await service.list_creatures()
-        await wait_until(lambda: not engines["w1"].list_graphs(), timeout=10)
+        await wait_until(lambda: not engines["w1"].list_graphs())
 
 
 async def test_the_saved_session_tells_which_copy_goes_on(tmp_path):
@@ -562,7 +562,7 @@ async def test_the_saved_session_tells_which_copy_goes_on(tmp_path):
             restarted.add_remote(name)
         for _ in range(2):
             await restarted.list_creatures()
-        await wait_until(lambda: not engines["w1"].list_graphs(), timeout=10)
+        await wait_until(lambda: not engines["w1"].list_graphs())
         await restarted.list_creatures()
         assert restarted._home[alice.creature_id] == "w2"
         assert await resolve_graph_home(restarted, alice.graph_id) == "w2"

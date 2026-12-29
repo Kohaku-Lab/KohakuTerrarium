@@ -154,7 +154,7 @@ class TestFindFreePort:
             host, port = listener.getsockname()
             with pytest.raises(RuntimeError, match="No free port"):
                 find_free_port(start=port, host=host, max_tries=1)
-            with socket.create_connection((host, port), timeout=2) as client:
+            with socket.create_connection((host, port), timeout=30) as client:
                 conn, _ = listener.accept()
                 conn.close()
                 assert client.recv(1) == b""

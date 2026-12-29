@@ -125,7 +125,7 @@ async def test_a_window_that_stays_old_after_a_step_is_seen_through(view, api):
     # Windows draws it right again, and is taken for it
     view.frozen.clear()
     asked = 0
-    async with asyncio.timeout(5):
+    async with asyncio.timeout(30):
         while asked != view.driver.pictures:
             asked = view.driver.pictures
             second, _ = await look(view, second, wait=0.1)

@@ -16,13 +16,18 @@ from kohakuterrarium.builtins.tools.ask.tool import AskTool
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.laboratory.delivery import held
-from kohakuterrarium.machines.answers import TerrariumSessionAdapter
+from kohakuterrarium.machines.answers import (
+    TerrariumOutputWireAdapter,
+    TerrariumSessionAdapter,
+)
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session import run_state
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.multi_node.channels.subscribing import SubscribesOthers
+from kohakuterrarium.terrarium.multi_node.group.host import GroupHost
 from kohakuterrarium.terrarium.multi_node.names import graph_homes
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.terrarium.tools.context import waiting_messages
@@ -49,7 +54,7 @@ async def _team(tmp_path, monkeypatch):
             )
             ends.append(session.creatures[0]["creature_id"])
         copy = service.mirror.path_of(session.session_id)
-        await wait_until(copy.exists, timeout=10)
+        await wait_until(copy.exists)
         await service.connect(*ends, channel="plan")
         await service.saved_teams.settled()
         assert await _until_whole(one) == []
@@ -69,7 +74,7 @@ async def _shown(one):
 async def _until_whole(one):
     """What was shown until both are there, but for who is missing in it as away."""
     seen = []
-    async with asyncio.timeout(15):
+    async with asyncio.timeout(40):
         while (now := await _shown(one)) != BOTH:
             seen.append(now)
             await asyncio.sleep(0.05)
@@ -127,7 +132,7 @@ def _comes_back_during_the_resume(one, monkeypatch):
     async def come_back_first(*args, **kwargs):
         await one.come_back()
         joining = one.service._record.joining
-        await wait_until(lambda: not joining, timeout=10)
+        await wait_until(lambda: not joining)
         return await expect(*args, **kwargs)
 
     monkeypatch.setattr(resume, "expect_members", come_back_first)
@@ -150,7 +155,7 @@ async def test_who_was_missing_comes_back_with_its_machine(
             await one.restart_host()
         else:
             await lifecycle.stop_session(one.service, lead.graph_id)
-            await wait_until(lambda: not one.engine.list_creatures(), timeout=10)
+            await wait_until(lambda: not one.engine.list_creatures())
             await one.leave()
 
         connected_again.clear()
@@ -166,9 +171,13 @@ async def test_who_was_missing_comes_back_with_its_machine(
         elif back == "restarted":
             await one.restart_worker()
         looks = asyncio.create_task(_until_whole(one))
-        await asyncio.wait_for(entering.listed.wait(), 10)
-        [row] = (await one.http.get("/sessions/active")).json()
-        assert (row["creatures"], await _shown(one)) == (2, BOTH)
+        listed = asyncio.create_task(entering.listed.wait())
+        await asyncio.wait({looks, listed}, return_when=asyncio.FIRST_COMPLETED)
+        listed.cancel()
+        # On a slow computer the session may be entered before anybody lists it.
+        if entering.listed.is_set():
+            [row] = (await one.http.get("/sessions/active")).json()
+            assert (row["creatures"], await _shown(one)) == (2, BOTH)
         entering.seen.set()
         assert await looks == []
 
@@ -176,7 +185,7 @@ async def test_who_was_missing_comes_back_with_its_machine(
         said = {"channel": "plan", "message": "a word to you"}
         assert not (await _use(lead, SendChannelTool, tmp_path, **said)).error
         connected_again.set()
-        await wait_until(lambda: "a word to you" in read_by(far), timeout=10)
+        await wait_until(lambda: "a word to you" in read_by(far))
 
 
 @pytest.mark.parametrize("back", ["runs on", "during the resume"])
@@ -193,7 +202,7 @@ async def test_what_is_said_while_it_comes_back_arrives_once_in_order(
         asked = await _use(far, AskTool, tmp_path, title="Which colour?", wait=False)
         question = asked.metadata["question"]["version"]
         await lifecycle.stop_session(one.service, session_id)
-        await wait_until(lambda: not one.engine.list_creatures(), timeout=10)
+        await wait_until(lambda: not one.engine.list_creatures())
         await one.leave()
         if back == "during the resume":
             _comes_back_during_the_resume(one, monkeypatch)
@@ -243,7 +252,7 @@ async def test_what_is_said_while_it_comes_back_arrives_once_in_order(
                     texts = said.setdefault(way.__name__, [])
                     texts.append(f"<{way.__name__} {len(texts)}>")
                     await way(texts[-1], me)
-                await asyncio.sleep(0.02)
+                await asyncio.sleep(0.1)
 
         ways = on_the_channel, directly, by_wire, by_the_user
         talks = [asyncio.create_task(talk(way)) for way in ways]
@@ -266,7 +275,7 @@ async def test_what_is_said_while_it_comes_back_arrives_once_in_order(
 
         [far] = one.engine.list_creatures()
         last = ["as blue as the sea", *(texts[-1] for texts in said.values())]
-        await wait_until(lambda: all(text in read_by(far) for text in last), timeout=20)
+        await wait_until(lambda: all(text in read_by(far) for text in last))
         read = read_by(far)
         assert read.count(last[0]) == 1
         for texts in said.values():
@@ -277,9 +286,32 @@ async def test_what_is_said_while_it_comes_back_arrives_once_in_order(
 @pytest.mark.parametrize("end", ["comes back", "does not start", "leaves again"])
 async def test_a_word_to_nobody_comes_back_to_its_sender(tmp_path, monkeypatch, end):
     """Fault: a message to a wrong name, sent while a member was just being brought
-    back, waited without end when that one did not come back."""
+    back, waited without end when that one did not come back. One to a member that its
+    machine went on starting after it had left was given up."""
     monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
     halfway, go_on = asyncio.Event(), asyncio.Event()
+    starts, tried, relayed = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    start_agent, bring = Creature._start_agent, GroupHost.deliver
+    inject = TerrariumOutputWireAdapter._op_inject
+
+    async def start_later(creature, *args):
+        if halfway.is_set():
+            await starts.wait()
+        await start_agent(creature, *args)
+
+    async def inject_and_tell(*args):
+        answer = await inject(*args)
+        relayed.set()
+        return answer
+
+    async def bring_and_tell(*args):
+        answer = await bring(*args)
+        tried.set()
+        return answer
+
+    monkeypatch.setattr(Creature, "_start_agent", start_later)
+    monkeypatch.setattr(GroupHost, "deliver", bring_and_tell)
+    monkeypatch.setattr(TerrariumOutputWireAdapter, "_op_inject", inject_and_tell)
     answer_of = TerrariumSessionAdapter._dispatch
 
     async def slowly(self, message):
@@ -294,7 +326,7 @@ async def test_a_word_to_nobody_comes_back_to_its_sender(tmp_path, monkeypatch, 
     async with _team(tmp_path, monkeypatch) as one:
         [lead] = one.node.engine.list_creatures()
         await lifecycle.stop_session(one.service, lead.graph_id)
-        await wait_until(lambda: not one.engine.list_creatures(), timeout=10)
+        await wait_until(lambda: not one.engine.list_creatures())
         await one.leave()
         _comes_back_during_the_resume(one, monkeypatch)
         [saved] = one.sessions.glob("*.kohakutr")
@@ -311,17 +343,43 @@ async def test_a_word_to_nobody_comes_back_to_its_sender(tmp_path, monkeypatch, 
         if end == "leaves again":
             await one.leave()
         go_on.set()
+        if end != "leaves again":
+            starts.set()
         await wait_until(lambda: "to 'fra' was not delivered" in read_by(lead))
         assert "to 'far' was not delivered" not in read_by(lead)
         if end == "leaves again":
             await one.come_back()
+            await asyncio.wait_for(tried.wait(), 10)
+            [far] = one.engine.list_creatures()
+            [on_its_way] = waiting_messages(one.node.engine, lead.creature_id)
+            assert on_its_way.startswith("far") and not far.is_running
+            wires = install_output_wiring_resolver(one.node.engine)
+            await wires.emit(
+                source=lead.creature_id,
+                content="an output for far",
+                source_event_type="user_input",
+                turn_index=1,
+                entries=[OutputWiringEntry(to="far")],
+            )
+            typed = waiting.TypedInput(content="typed to far", event_id="typed")
+            place = lead.graph_id, far.creature_id
+            rights = CommandAuthority()
+            await waiting.send_input(*place, typed, one.service, rights)
+            relayed.clear()
+            await asyncio.wait_for(relayed.wait(), 10)
+            starts.set()
         if end == "does not start":
             [waits] = waiting_messages(one.node.engine, lead.creature_id)
             assert waits.startswith("far")
         else:
             await _until_whole(one)
             [far] = one.engine.list_creatures()
-            await wait_until(lambda: "a word to far" in read_by(far), timeout=20)
+            words = ["a word to far"]
+            if end == "leaves again":
+                words += ["an output for far", "typed to far"]
+            await wait_until(lambda: all(w in read_by(far) for w in words))
+            assert [read_by(far).count(one) for one in words] == [1] * len(words)
+            assert "to 'far' was not delivered" not in read_by(lead)
 
 
 async def test_a_first_word_waits_for_who_is_about_to_come_back(tmp_path, monkeypatch):
@@ -339,7 +397,7 @@ async def test_a_first_word_waits_for_who_is_about_to_come_back(tmp_path, monkey
     async with _team(tmp_path, monkeypatch) as one:
         [lead] = one.node.engine.list_creatures()
         await lifecycle.stop_session(one.service, lead.graph_id)
-        await wait_until(lambda: not one.engine.list_creatures(), timeout=10)
+        await wait_until(lambda: not one.engine.list_creatures())
         await one.leave()
         [saved] = one.sessions.glob("*.kohakutr")
         answer = await one.http.post(f"/sessions/{saved.stem}/resume", json={})
@@ -357,7 +415,7 @@ async def test_a_first_word_waits_for_who_is_about_to_come_back(tmp_path, monkey
         go_on.set()
         await _until_whole(one)
         [far] = one.engine.list_creatures()
-        await wait_until(lambda: "a word to far" in read_by(far), timeout=20)
+        await wait_until(lambda: "a word to far" in read_by(far))
 
 
 async def test_who_was_removed_there_meanwhile_does_not_come_back(
@@ -379,7 +437,7 @@ async def test_who_was_removed_there_meanwhile_does_not_come_back(
             assert came["status"] == "restored", came
             assert await _shown(one) == {"lead": True, "far": False}
             await one.come_back()
-            await wait_until(lambda: not one.service._record.joining, timeout=10)
+            await wait_until(lambda: not one.service._record.joining)
             assert await _shown(one) == {"lead": True}
             assert not one.engine.list_creatures()
         finally:

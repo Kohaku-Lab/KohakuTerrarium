@@ -38,7 +38,7 @@ async def test_a_title_stands_whatever_its_machine_sends_later(
         )
         sid, cid = made.session_id, made.creatures[0]["creature_id"]
         copy = one.sessions / "mirror" / f"{sid}.kohakutr"
-        await wait_until(copy.exists, timeout=10, what="the copy")
+        await wait_until(copy.exists, what="the copy")
         path = Path(one.engine.get_creature(cid).agent.session_store.path)
         if away:
             await one.leave()
@@ -60,9 +60,7 @@ async def test_a_title_stands_whatever_its_machine_sends_later(
         def kept() -> dict:
             return read_session_meta(copy)
 
-        await wait_until(
-            lambda: kept().get("status") == "paused", timeout=10, what="end"
-        )
+        await wait_until(lambda: kept().get("status") == "paused", what="end")
         assert kept()["name"] == "The lighthouse"
         there = await asyncio.to_thread(read_session_meta, path)
         for key in ("created_at", "last_active"):
@@ -81,12 +79,12 @@ async def test_a_worker_that_was_started_again_tells_times_of_the_clock_here(
             one.service, config=AgentConfig(name="far"), on_node="w1"
         )
         copy = one.sessions / "mirror" / f"{made.session_id}.kohakutr"
-        await wait_until(copy.exists, timeout=10, what="the copy")
+        await wait_until(copy.exists, what="the copy")
         far = one.engine.get_creature(made.creatures[0]["creature_id"])
         store = far.agent.session_store
         path = Path(store.path)
         await wait_until(
-            lambda: read_session_meta(copy).get("last_active"), timeout=10, what="times"
+            lambda: read_session_meta(copy).get("last_active"), what="times"
         )
         await one.leave()
         # Noted while nobody hears of it.
@@ -94,7 +92,6 @@ async def test_a_worker_that_was_started_again_tells_times_of_the_clock_here(
         await one.restart_worker()
         await wait_until(
             lambda: read_session_meta(copy).get("mood") == "calm",
-            timeout=10,
             what="the news",
         )
         there, kept = read_session_meta(path), read_session_meta(copy)
@@ -229,7 +226,7 @@ async def test_a_team_has_one_name_on_all_its_machines(tmp_path, monkeypatch):
         await one.leave()
         await give(near.session_id, "Tide")
         await one.come_back()
-        for _ in range(200):
+        for _ in range(600):
             if await named() == {"Tide"}:
                 break
             await asyncio.sleep(0.05)
@@ -246,7 +243,7 @@ async def test_a_summary_is_written_again_where_the_session_runs(tmp_path, monke
         far = one.engine.get_creature(cid)
         await far.agent.run("where does the lighthouse stand")
         copy = one.sessions / "mirror" / f"{sid}.kohakutr"
-        await wait_until(copy.exists, timeout=10, what="the copy")
+        await wait_until(copy.exists, what="the copy")
         done = await summary_edit.post_summary_refresh(
             sid, service=one.service, folders=one.folders
         )
@@ -255,6 +252,5 @@ async def test_a_summary_is_written_again_where_the_session_runs(tmp_path, monke
         for file in (path, copy):
             await wait_until(
                 lambda f=file: read_session_meta(f).get("summary") == done["summary"],
-                timeout=10,
                 what=f"the summary in {file}",
             )

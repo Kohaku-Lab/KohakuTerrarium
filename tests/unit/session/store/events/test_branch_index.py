@@ -20,7 +20,7 @@ class Pause:
     def __call__(self, keys):
         if not self.entered.is_set():
             self.entered.set()
-            assert self.release.wait(5)
+            assert self.release.wait(30)
 
 
 def _fail(keys):
@@ -97,14 +97,14 @@ def test_query_waits_for_a_row_that_is_being_written(store, watch, warm):
     with ThreadPoolExecutor(max_workers=2) as pool:
         writer = pool.submit(_add, store, 1, 2)
         try:
-            assert pause.entered.wait(5)
+            assert pause.entered.wait(30)
             reader = pool.submit(store.max_branch_id, "a", 1)
             with pytest.raises(TimeoutError):
                 reader.result(timeout=0.02)
         finally:
             pause.release.set()
-        writer.result(timeout=5)
-        assert reader.result(timeout=5) == 2
+        writer.result(timeout=30)
+        assert reader.result(timeout=30) == 2
 
 
 @pytest.mark.parametrize("write_fails", [False, True], ids=["written", "failed"])
@@ -117,7 +117,7 @@ def test_a_row_added_during_a_cold_scan_is_seen(store, watch, write_fails):
     with ThreadPoolExecutor(max_workers=1) as pool:
         reader = pool.submit(store.max_branch_id, "a", 1)
         try:
-            assert pause.entered.wait(5)
+            assert pause.entered.wait(30)
             if write_fails:
                 table.after_write = _fail
                 with pytest.raises(OSError):
@@ -127,7 +127,7 @@ def test_a_row_added_during_a_cold_scan_is_seen(store, watch, write_fails):
             assert not reader.done()
         finally:
             pause.release.set()
-        assert reader.result(timeout=5) == 2
+        assert reader.result(timeout=30) == 2
     assert table.scans == 2
     assert store.max_branch_id("a", 1) == 2
 

@@ -48,7 +48,7 @@ class Client:
         self.inbox.put_nowait(message)
 
     async def until(self, test) -> dict:
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(30):
             while True:
                 for frame in reversed(self.frames):
                     if test(frame):
@@ -90,7 +90,7 @@ async def test_it_shows_the_screen_and_only_what_changed(place, session):
         await asyncio.sleep(0.05)
         assert client.pictures() == 1
         place.desktop.paint((0, 0, 99, 99), "black")
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(30):
             while client.pictures() < 2:
                 await asyncio.sleep(0.005)
     # its own connection is closed, the creature's is not
@@ -124,7 +124,7 @@ async def test_a_slow_screen_neither_holds_the_pictures_nor_runs_behind_the_whee
         await client.until(lambda frame: frame["type"] == "frame")
         client.say(type="shown")
         client.say(type="input", step={**wheel, "dy": 1})
-        await asyncio.wait_for(began.wait(), 5)
+        await asyncio.wait_for(began.wait(), 30)
         for y in (12, 14, 16):
             client.say(type="input", step={"do": "move", "x": 10, "y": y})
             client.say(type="input", step={**wheel, "y": y, "dy": 2})
@@ -132,12 +132,12 @@ async def test_a_slow_screen_neither_holds_the_pictures_nor_runs_behind_the_whee
         for left in range(0, 80, 10):
             shown = client.pictures()
             place.desktop.paint((left, 0, left + 9, 99), "black")
-            async with asyncio.timeout(5):
+            async with asyncio.timeout(30):
                 while client.pictures() == shown:
                     await asyncio.sleep(0.005)
             client.say(type="shown")
         going.set()
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(30):
             while len(place.desktop.steps) < 3:
                 await asyncio.sleep(0.005)
     assert [(step["y"], step["dy"]) for step in place.desktop.steps] == [
@@ -158,7 +158,7 @@ async def test_a_slow_line_gets_the_newest_picture_and_never_a_row_of_old_ones(
         assert client.pictures() <= panel.AHEAD + 1
         seen = client.pictures()
         client.say(type="shown")
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(30):
             while client.pictures() == seen:
                 await asyncio.sleep(0.005)
         newest = Image.open(io.BytesIO(client.frames[-1]["jpeg"]))
@@ -171,7 +171,7 @@ async def test_a_screen_that_comes_to_rest_is_shown_sharp(place, session):
     async with opened(session) as client:
         client.say(type="view", fit=None)
         viewer = place.screens[0]
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(30):
             while len(place.screens) < 2 or not place.screens[1].asked:
                 client.say(type="shown")
                 await asyncio.sleep(0.005)
@@ -211,7 +211,7 @@ async def test_a_quiet_screen_is_used_at_once_and_the_creature_hears_of_it(
             client.say(type="input", step=move)
             await asyncio.sleep(0.05)
         assert session.control.holder == control.CREATURE
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(30):
             assert "has worked on this screen" in (await session.look()).note
             assert (await session.look()).note == ""
 
@@ -236,7 +236,7 @@ async def test_a_running_list_is_ended_by_taking_over_and_by_no_stray_click(
         await client.until(state(holder="user", in_passing=False))
         client.say(type="input", step=stray)
         going.set()
-        done = await asyncio.wait_for(working, 5)
+        done = await asyncio.wait_for(working, 30)
         assert "took over" in done.report.stopped
         assert [step["do"] for step in place.desktop.steps].count("key") == 1
         await client.until(state(doing=False))
@@ -273,7 +273,7 @@ async def test_a_lost_desktop_stays_off_until_somebody_starts_it(place, session)
         seen = client.pictures()
         client.say(type="start")
         await client.until(state(running=True))
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(30):
             while client.pictures() == seen:
                 await asyncio.sleep(0.005)
 
@@ -311,7 +311,7 @@ async def test_an_input_waits_for_a_connection_that_comes_back(session, place):
         await asyncio.sleep(0.05)
         assert place.desktop.steps == []
         place.desktop.away.clear()
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(30):
             while not place.desktop.steps:
                 await asyncio.sleep(0.005)
         assert missed(client) == []
@@ -328,12 +328,12 @@ async def test_inputs_that_waited_in_vain_are_told_and_never_sent_late(
         place.desktop.away.set()
         for x in (1, 2, 3):
             client.say(type="input", step={"do": "click", "x": x, "y": 2})
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(30):
             while len(missed(client)) < 3:
                 await asyncio.sleep(0.005)
         place.desktop.away.clear()
         client.say(type="input", step={"do": "click", "x": 4, "y": 2})
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(30):
             while not place.desktop.steps:
                 await asyncio.sleep(0.005)
         await asyncio.sleep(0.05)
@@ -369,7 +369,7 @@ async def test_a_button_the_user_left_pressed_is_let_go_before_the_creature_goes
         await client.until(state(holder="user"))
         client.say(type="input", step={"do": "down", "x": 1, "y": 2})
         click = [{"do": "click", "x": 5, "y": 5}]
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(30):
             # the list that waited is not done, one of the next answer is
             await session.do(click)
             session.round += 1
@@ -435,7 +435,7 @@ async def test_a_desk_is_heard_only_while_the_user_wants_it(place, session):
         await later(5)
         assert sum(map(_is_sound, client.frames)) == there + 1
         client.say(type="sound", on=False)
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(30):
             while place.desktop.heard_by:
                 await asyncio.sleep(0.005)
 

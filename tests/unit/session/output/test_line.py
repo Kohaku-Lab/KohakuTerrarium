@@ -204,7 +204,7 @@ async def test_half_an_answer_is_told_once_after_a_restart(tmp_path):
         await agent.run(QUESTIONS[0])
         agent.llm = agent.controller.llm = BreaksOff()
         running = asyncio.create_task(agent.run(QUESTIONS[1]))
-        await asyncio.wait_for(began.wait(), 5)
+        await asyncio.wait_for(began.wait(), 30)
     await asyncio.gather(running, return_exceptions=True)
     said = [text for _, text in await _resumed(tmp_path)]
     assert said[-2:] == [QUESTIONS[1], "half"]

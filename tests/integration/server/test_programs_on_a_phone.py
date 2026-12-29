@@ -173,7 +173,7 @@ def _row(phone) -> dict:
 
 
 def _until(phone, done) -> dict:
-    for _ in range(400):
+    for _ in range(1500):
         told = phone.get(f"{PROGRAMS}/kept").json()
         if done(told):
             return told

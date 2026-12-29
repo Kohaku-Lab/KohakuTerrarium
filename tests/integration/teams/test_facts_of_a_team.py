@@ -4,6 +4,7 @@ What a session says of itself goes along: whose it is, which sessions it came fr
 left it, how the user arranged it, and that one of them is from elsewhere. What cannot be written is told in it.
 """
 
+import asyncio
 import json
 
 import pytest
@@ -90,7 +91,10 @@ async def test_what_a_session_says_of_itself_goes_along(two):
         assert not is_from_here(store)
     assert _missing(ann) == [] and _missing(bo) == []
     for one in (ann, bo):
-        assert (await _arranged(service, one))["creatures"] == [one.creature_id]
+        # The host hears of the two teams a moment after they parted.
+        async with asyncio.timeout(30):
+            while (await _arranged(service, one))["creatures"] != [one.creature_id]:
+                await asyncio.sleep(0.01)
     await service.connect(bo.creature_id, ann.creature_id, channel="talk")
     assert (await _arranged(service, ann))["creatures"] == ids
 

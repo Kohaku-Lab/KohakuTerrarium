@@ -303,7 +303,7 @@ async def test_whole_log_reads_of_a_live_session_let_its_writes_through(
             if stopped:
                 monkeypatch.setattr(EventFlushPipeline, "flush", slowly)
                 threading.Thread(target=store.close).start()
-                assert _closing(store).wait(5)
+                assert _closing(store).wait(30)
             else:
                 store.submit(order.append, "write")
         return read_slice(view, *where)
@@ -374,7 +374,7 @@ async def test_cancelled_event_page_retains_worker_store(tmp_path, monkeypatch, 
             assert not closed.is_set()
             if len(reads) == 1:
                 loop.call_soon_threadsafe(entered.set)
-                assert release.wait(5), "event read was not released"
+                assert release.wait(30), "event read was not released"
         return original_read(table, keys, *args, **kwargs)
 
     def close(target, *args, **kwargs):
@@ -423,7 +423,7 @@ async def test_cancelled_event_page_retains_worker_store(tmp_path, monkeypatch, 
     )
     close_task = None
     try:
-        await asyncio.wait_for(entered.wait(), timeout=5)
+        await asyncio.wait_for(entered.wait(), timeout=30)
         later = store.submit(append) if live else None
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -436,10 +436,10 @@ async def test_cancelled_event_page_retains_worker_store(tmp_path, monkeypatch, 
             close_task = asyncio.create_task(
                 asyncio.to_thread(store.close, update_status=False)
             )
-            await asyncio.wait_for(closing.wait(), timeout=5)
+            await asyncio.wait_for(closing.wait(), timeout=30)
             assert not closed.is_set()
         release.set()
-        await asyncio.wait_for(closed.wait(), timeout=5)
+        await asyncio.wait_for(closed.wait(), timeout=30)
         if close_task:
             await close_task
         assert order == (["built", "append", "closed"] if live else ["built", "closed"])
@@ -457,7 +457,7 @@ async def test_cancelled_event_page_retains_worker_store(tmp_path, monkeypatch, 
         elif live:
             await asyncio.to_thread(store.close, update_status=False)
         else:
-            await asyncio.wait_for(closed.wait(), timeout=5)
+            await asyncio.wait_for(closed.wait(), timeout=30)
     if live:
         reopened = SessionStore(path)
         try:

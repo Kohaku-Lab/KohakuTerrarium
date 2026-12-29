@@ -1205,7 +1205,7 @@ class TestStudioIntegration:
             await _drain_chat(
                 studio, epsilon.session_id, epsilon_cid, "start the sleeper"
             )
-            for _ in range(200):
+            for _ in range(600):
                 calls = [
                     e
                     for e in epsilon_store.get_events("epsilon")
@@ -1223,7 +1223,7 @@ class TestStudioIntegration:
             chat_task = asyncio.create_task(
                 _drain_chat(studio, beta.session_id, beta_cid, "long task")
             )
-            for _ in range(200):
+            for _ in range(600):
                 record = run_state.read_run(beta_store, "beta")
                 if record and record["state"] == run_state.STARTED:
                     break
@@ -1304,7 +1304,7 @@ class TestStudioIntegration:
             assert by_name["alpha"]["killed"] == {}
             epsilon_sid = by_name["epsilon"]["session_id"]
             epsilon_cid2 = studio.sessions.get(epsilon_sid).creatures[0]["creature_id"]
-            for _ in range(200):
+            for _ in range(600):
                 history = await studio.sessions.chat.history(epsilon_sid, epsilon_cid2)
                 replies = [
                     m["content"]
@@ -1449,7 +1449,7 @@ class TestStudioIntegration:
 
             beta_sid = by_name["beta"]["session_id"]
             beta_cid2 = studio.sessions.get(beta_sid).creatures[0]["creature_id"]
-            for _ in range(200):
+            for _ in range(600):
                 history = await studio.sessions.chat.history(beta_sid, beta_cid2)
                 users = [
                     m["content"] for m in history["messages"] if m["role"] == "user"

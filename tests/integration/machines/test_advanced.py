@@ -1041,14 +1041,15 @@ class TestLaboratoryRuntimePromptWorkflow:
             await engine._runtime_prompt.refresh_creature(ca)
             await engine._runtime_prompt.refresh_creature(cb)
 
-            # Alone in its graph, alpha has no block.
+            # Alone in its graph, alpha reads what a graph is and of no group.
             sys_alpha = (
                 ca.agent.controller.conversation.get_system_message().get_text_content()
                 if ca.agent.controller.conversation.get_system_message()
                 else ""
             )
             assert "You are alpha." in sys_alpha
-            assert "<!-- runtime-graph -->" not in sys_alpha
+            assert "## The graph" in sys_alpha
+            assert "## Your place in the group" not in sys_alpha
 
             # Add a channel and connect — engine events should fire and
             # be queued for refresh.
@@ -1097,8 +1098,8 @@ class TestLaboratoryRuntimePromptWorkflow:
                 if ca.agent.controller.conversation.get_system_message()
                 else ""
             )
-            # Alone again, alpha loses the block and keeps its own prompt.
-            assert "<!-- runtime-graph -->" not in sys_alpha4
+            # Alone again, alpha has the prompt it began with.
+            assert sys_alpha4 == sys_alpha
             assert "You are alpha." in sys_alpha4
 
             # Detach cleanly stops the listener.

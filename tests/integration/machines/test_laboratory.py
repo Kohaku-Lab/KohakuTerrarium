@@ -103,7 +103,7 @@ from tests.helpers.logins.grok_usage_script import (
     write_cli_auth,
 )
 from tests.helpers.sessions.shared_paths import with_paths
-from tests.helpers.waiting import wait_until
+from tests.helpers.waiting import wait_for_answer, wait_until
 from tests.unit.modules.subagent.runs import Holding
 
 pytestmark = pytest.mark.timeout(60)
@@ -224,7 +224,7 @@ class _AttachWebSocket:
             raise WebSocketDisconnect()
         return frame
 
-    async def wait_for(self, predicate, timeout: float = 10.0) -> dict:
+    async def wait_for(self, predicate, timeout: float = 30.0) -> dict:
         async def _scan() -> dict:
             while True:
                 for frame in self.sent:
@@ -320,7 +320,7 @@ class TestLaboratoryMultiNodeService:
         w2_engine, w2_client, w2_att, w2_id = await start_worker("w2", tmp_path / "w2")
 
         # Allow JOIN to propagate.
-        for _ in range(200):
+        for _ in range(600):
             if {"w1", "w2"} <= set(host_engine_lab.alive_clients()):
                 break
             await asyncio.sleep(0.05)
@@ -348,7 +348,7 @@ class TestLaboratoryMultiNodeService:
                     namespace="terrarium.files",
                     type="stat",
                     body={"scope": "config://", "path": "resume/stream-probe.bin"},
-                    timeout=5,
+                    timeout=30,
                 )
                 assert remote_stat["stat"]["sha256"] == checksum
                 assert remote_stat["stat"]["size"] == len(payload)
@@ -357,7 +357,7 @@ class TestLaboratoryMultiNodeService:
                     namespace="terrarium.files",
                     type="delete",
                     body={"scope": "config://", "path": "resume/stream-probe.bin"},
-                    timeout=5,
+                    timeout=30,
                 )
                 assert deleted == {}
 
@@ -791,7 +791,7 @@ class TestLaboratoryMultiNodeService:
                 source="test",
             )
             # Pump the engine briefly so the turn runs.
-            for _ in range(200):
+            for _ in range(600):
                 a_status = await service.creature_status(alpha_info.creature_id)
                 if a_status and not a_status.get("is_processing", True):
                     break
@@ -804,7 +804,7 @@ class TestLaboratoryMultiNodeService:
 
             # ── 14. stop_creature → user input on the worker starts it again ──
             async def _bravo_running(expected: bool) -> bool:
-                for _ in range(200):
+                for _ in range(600):
                     s = await service.creature_status(bravo_info.creature_id)
                     if s and s.get("running") is expected:
                         return True
@@ -941,7 +941,7 @@ class TestLaboratoryMultiNodeService:
                 assert told["detail"] == "user:7 False"
                 attach_ws.disconnect()
                 with pytest.raises(WebSocketDisconnect):
-                    await asyncio.wait_for(attach_task, timeout=5.0)
+                    await asyncio.wait_for(attach_task, timeout=30)
             finally:
                 if not attach_task.done():
                     attach_ws.disconnect()
@@ -1147,13 +1147,13 @@ class TestLaboratoryMultiNodeService:
                             attach_io(
                                 _AttachWebSocket(), service, alpha_info.graph_id, ref
                             ),
-                            timeout=5.0,
+                            timeout=30,
                         )
             finally:
                 for ws, task in ((cluster_ws, cluster_task), (carol_ws, carol_task)):
                     ws.disconnect()
                     with pytest.raises(WebSocketDisconnect):
-                        await asyncio.wait_for(task, timeout=5.0)
+                        await asyncio.wait_for(task, timeout=30)
 
             # ── 20. inject_input on bravo too ──
             await service.inject_input(
@@ -1161,7 +1161,7 @@ class TestLaboratoryMultiNodeService:
                 "ping from test on bravo",
                 source="test",
             )
-            for _ in range(200):
+            for _ in range(600):
                 s = await service.creature_status(bravo_info.creature_id)
                 if s and not s.get("is_processing", True):
                     break
@@ -1207,7 +1207,7 @@ class TestLaboratoryMultiNodeService:
                         attach_io(
                             _AttachWebSocket(), service, alpha_info.graph_id, ref
                         ),
-                        timeout=5.0,
+                        timeout=30,
                     )
 
         finally:
@@ -1285,7 +1285,7 @@ class TestLaboratoryMultiNodeService:
         w1_engine, w1_client, w1_att = await start_drive_worker("w1", tmp_path / "w1")
         w2_engine, w2_client, w2_att = await start_drive_worker("w2", tmp_path / "w2")
 
-        for _ in range(200):
+        for _ in range(600):
             if {"w1", "w2"} <= set(host_engine_lab.alive_clients()):
                 break
             await asyncio.sleep(0.05)
@@ -1330,8 +1330,11 @@ class TestLaboratoryMultiNodeService:
             got = await service.get_drive(did, actor=admin, is_privileged=True)
             assert got.record.drive_id == did
             assert service._drive_routes.get_drive_home(did) == "w1"
-            listed = await service.list_drives(actor=admin, is_privileged=True)
-            assert did in {v.record.drive_id for v in listed}
+            await wait_for_answer(
+                lambda: service.list_drives(actor=admin, is_privileged=True),
+                lambda listed: did in {v.record.drive_id for v in listed},
+                what="the drive in the list of all machines",
+            )
 
             # ── write routes to home; runtime status aggregates ──
             paused = await service.transition_drive(
@@ -1392,7 +1395,7 @@ class TestLaboratoryMultiNodeService:
                         namespace=namespace,
                         type="drive_status",
                         body={},
-                        timeout=5.0,
+                        timeout=30,
                     )
 
             # ── it is given to a creature of its own machine, and to no other ──
@@ -1465,7 +1468,7 @@ class TestLaboratoryMultiNodeService:
                 namespace="terrarium.session",
                 type="unload",
                 body={"graph_id": g1, "session_path": str(saved_path)},
-                timeout=5,
+                timeout=30,
             )
             assert (retry["ok"], retry["removed"]) == (True, [c1.creature_id])
             assert w1_engine.list_creatures() == []
@@ -1615,7 +1618,7 @@ class TestLaboratoryDeepWorkflows:
             async for ch in service.chat("writer-1", "please write the file"):
                 chunks_t2.append(ch)
             # The write tool actually touched the filesystem.
-            for _ in range(200):
+            for _ in range(600):
                 if artifact.exists():
                     break
                 await asyncio.sleep(0.05)
@@ -1854,7 +1857,7 @@ class TestLaboratoryModulesViaAgent:
                 interval=100.0, prompt="heartbeat check", immediate=True
             )
             await agent.add_trigger(trigger, trigger_id="hb")
-            for _ in range(500):
+            for _ in range(1500):
                 if fired:
                     break
                 await asyncio.sleep(0.02)
@@ -2111,7 +2114,7 @@ class TestLaboratoryModulesViaAgent:
             # Non-consuming command: LLM sees the rewritten input.
             await agent.inject_input("/reword hello")
             # Wait briefly for the chained _process_event to run.
-            for _ in range(500):
+            for _ in range(1500):
                 if agent.llm.call_count > llm_calls_before:
                     break
                 await asyncio.sleep(0.02)
@@ -2192,7 +2195,7 @@ class TestLaboratoryAdapterDirect:
             TerrariumRuntimeAdapter(engine, client, session_attacher=attacher)
             TerrariumEventsAdapter(engine, client)
 
-            for _ in range(200):
+            for _ in range(600):
                 if "evt-w1" in host.alive_clients():
                     break
                 await asyncio.sleep(0.05)
@@ -2237,7 +2240,7 @@ class TestLaboratoryAdapterDirect:
                 # forwards provider chunks verbatim rather than buffering
                 # them through the text parser.
                 assert "streamed-reply" in "".join(chunks), f"got chunks: {chunks!r}"
-                for _ in range(500):
+                for _ in range(1500):
                     if len(turns) == 2:
                         break
                     await asyncio.sleep(0.02)

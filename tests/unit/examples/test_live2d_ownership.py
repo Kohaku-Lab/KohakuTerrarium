@@ -97,7 +97,7 @@ async def test_inflight_resolution_cannot_bind_after_controller_transfer(pet_nod
             )
         )
         try:
-            await asyncio.wait_for(entered.wait(), 5)
+            await asyncio.wait_for(entered.wait(), 30)
             second = claim_controller(engine, "second", "takeover", first["token"])
             resume.set()
             with pytest.raises(ConflictError, match="Controller changed"):

@@ -13,6 +13,7 @@ import pytest
 from kohakuterrarium.core.config.types import AgentConfig, SpawnConfig
 from kohakuterrarium.laboratory import bundle
 from kohakuterrarium.laboratory._internal.app.rights import HOST
+from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.presets.usable import UsableModel, usable_models
 from kohakuterrarium.machines.answers.terrarium import files
@@ -28,13 +29,16 @@ from kohakuterrarium.terrarium.graph.manifest import capture_manifest
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.terrarium.multi_node.away.absent import expect_back
 from kohakuterrarium.terrarium.multi_node.channels.replication import forget_graphs
+from kohakuterrarium.terrarium.multi_node.group import looking
 from kohakuterrarium.terrarium.multi_node.group import node as group_node
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_context
+from kohakuterrarium.terrarium.multi_node.group.node import CHANGE
 from kohakuterrarium.terrarium.multi_node.record import awaited_graphs
 from kohakuterrarium.terrarium.multi_node.routing import may_return
 from kohakuterrarium.terrarium.runtime_prompt import build_runtime_graph_section
 from kohakuterrarium.terrarium.service.dto import creature_to_info
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
+from kohakuterrarium.terrarium.service.remote import RemoteTerrariumService
 from kohakuterrarium.terrarium.spawn import elsewhere
 from kohakuterrarium.terrarium.spawn.budget import Place, spawn_limit
 from kohakuterrarium.terrarium.spawn.cut_off import tell_creator
@@ -157,7 +161,7 @@ async def test_a_child_on_another_machine_is_part_of_the_team(scout):
         # Its folder and the one it builds on came along.
         prompt = child.agent.controller.conversation.get_system_message().content
         assert "You are thorough." in prompt and "You look around." in prompt
-        await wait_until(lambda: "find the logs" in read_by(child), timeout=10)
+        await wait_until(lambda: "find the logs" in read_by(child))
         assert "[direct from lead]" in read_by(child)
 
         # Without any channel both machines know of each other.
@@ -171,7 +175,7 @@ async def test_a_child_on_another_machine_is_part_of_the_team(scout):
         assert "Creatures below you: 1." in (await run(lead, GroupStatusTool())).output
 
         await use(child, GroupSendTool(), to="lead", message="found them")
-        await wait_until(lambda: "found them" in read_by(lead), timeout=10)
+        await wait_until(lambda: "found them" in read_by(lead))
         await use(lead, GroupControlNodeTool(), creature_id="scout", action="stop")
         assert not child.is_running
 
@@ -206,7 +210,7 @@ async def test_a_creator_hears_of_a_silent_end_over_machines(scout, monkeypatch)
         await use(lead, GroupSendTool(), to="child", message="find the logs")
         await wait_until(lambda: len(answers["child"]) == 1 and child.status == "idle")
         go_on.set()
-        await wait_until(lambda: "ALL DONE" in read_by(lead), timeout=15)
+        await wait_until(lambda: "ALL DONE" in read_by(lead))
         assert "BELOW" in read_by(child)
         assert read_by(lead).count("ALL DONE") == 1
         assert "TOO EARLY" not in read_by(lead)
@@ -241,11 +245,11 @@ async def test_a_word_from_another_machine_asks_for_a_new_one(scout, monkeypatch
         hears = partial(listeners_of, engines["w2"], child.graph_id, "pair")
         await wait_until(lambda: lead.creature_id in {one.id for one in hears()})
         await use(lead, GroupSendTool(), to="child", message="find the logs")
-        await wait_until(lambda: child.duty.word, timeout=10)
+        await wait_until(lambda: child.duty.word)
         await use(lead, SendChannelTool(), channel="pair", message="and the rest?")
-        await wait_until(lambda: not child.duty.word, timeout=10)
+        await wait_until(lambda: not child.duty.word)
         go_on.set()
-        await wait_until(lambda: "ALL DONE" in read_by(lead), timeout=15)
+        await wait_until(lambda: "ALL DONE" in read_by(lead))
 
 
 async def test_who_waits_for_one_on_another_machine_is_not_called_done(
@@ -280,7 +284,7 @@ async def test_who_waits_for_one_on_another_machine_is_not_called_done(
         await wait_until(lambda: waits.duty.held is not None)
         assert "NOBODY ANSWERED" not in read_by(lead)
         go_on.set()
-        await wait_until(lambda: "NOBODY ANSWERED" in read_by(lead), timeout=15)
+        await wait_until(lambda: "NOBODY ANSWERED" in read_by(lead))
         assert read_by(lead).count("NOBODY ANSWERED") == 1
 
 
@@ -298,7 +302,7 @@ async def test_a_cut_off_task_is_told_over_machines_up_to_who_waits(scout):
         )
         below.cut_off = CutOff("go on")
         await tell_creator(engines["w1"], below)
-        await wait_until(lambda: child.duty.failure_told, timeout=15)
+        await wait_until(lambda: child.duty.failure_told)
         await wait_until(lambda: lead.agent.waiting_slip("restart", child.creature_id))
         assert not child.agent.llm.call_log and not lead.agent.llm.call_log
         for one, member in ((child, "below"), (lead, "child")):
@@ -317,7 +321,7 @@ async def test_a_child_joins_channels_and_hears_the_team(scout):
         # On one machine with b it shares b's graph.
         assert far.graph_id == b.graph_id
         await use(b, GroupSendTool(), to="far", message="hello far")
-        await wait_until(lambda: "hello far" in read_by(far), timeout=10)
+        await wait_until(lambda: "hello far" in read_by(far))
         why = await refusal(a, ADD, config_path=scout, machine="w2", name="near")
         assert "near" in why
         why = await refusal(
@@ -457,8 +461,8 @@ async def test_a_stopped_spawn_leaves_no_child_on_the_other_machine(
                 lambda: any(one.called_off for one in spawns._orders.values())
             )
         go_on.set()
-        await wait_until(lambda: not service.group.spawns._places, timeout=10)
-        await wait_until(lambda: w2.list_creatures() == [], timeout=10)
+        await wait_until(lambda: not service.group.spawns._places)
+        await wait_until(lambda: w2.list_creatures() == [])
         await service.list_creatures()
         room = json.loads((await run(lead, ADD, config_path=scout, name="next")).output)
         assert room["creature_id"] in engines["w1"]._creatures
@@ -479,8 +483,8 @@ async def test_the_limits_of_a_line_reach_its_creatures_on_every_machine(scout, 
             await service.set_spawn_budget(middle.creature_id, ratio=0.2)
             await service.come_back()
             await service.list_creatures()
-            await wait_until(lambda: spawn_limit(last) == 2, timeout=10)
-            await wait_until(lambda: not service._record.line_limits, timeout=10)
+            await wait_until(lambda: spawn_limit(last) == 2)
+            await wait_until(lambda: not service._record.line_limits)
         await service.set_spawn_budget(lead.creature_id, first=4, ratio=0.5)
         assert [spawn_limit(one) for one in (middle, last)] == [4, 2]
         assert free.spawn == SpawnConfig()
@@ -528,7 +532,7 @@ async def test_the_user_removes_a_creator_or_a_whole_line(scout):
         assert lead.creature_id in engines["w1"]._creatures
         await service.come_back()
         await service.list_creatures()
-        await wait_until(lambda: not engines["w1"].list_creatures(), timeout=10)
+        await wait_until(lambda: not engines["w1"].list_creatures())
 
 
 async def test_a_creature_of_the_host_has_children_on_workers(scout):
@@ -539,7 +543,7 @@ async def test_a_creature_of_the_host_has_children_on_workers(scout):
             (await run(lead, ADD, config_path=scout, name="near")).output
         )["creature_id"]
         assert service.engine.get_creature(near).graph_id == lead.graph_id
-        await wait_until(lambda: "look" in read_by(far), timeout=10)
+        await wait_until(lambda: "look" in read_by(far))
         listed = (await run(lead, GroupStatusTool())).output
         assert "## Members (3)" in listed and "Creatures below you: 2." in listed
 
@@ -772,7 +776,50 @@ async def test_a_child_out_of_reach_goes_to_the_creator_above_later(scout, ended
         await service.remove_creature(lead.creature_id)
         await service.come_back()
         await settled(service)
-        assert alone.parent_creature_id is None and not service._cluster_links
+        await wait_until(
+            lambda: alone.parent_creature_id is None and not service._cluster_links,
+            what="the child alone",
+        )
+
+
+@pytest.mark.parametrize("fails", ["its first list", "the first telling"])
+async def test_a_machine_that_is_back_is_told_again_by_itself(
+    scout, monkeypatch, fails
+):
+    """Fault: what a machine did not hear the first time, a new creator or new limits,
+    it heard with the next list, and nobody asked for one while no page was open."""
+    monkeypatch.setattr(looking, "RETRY_SECONDS", 0.05)
+    async with lead_on_host() as (service, engines, lead):
+        middle = await child_of(engines, lead, "w2", scout, name="middle")
+        last = await child_of(engines, middle, "w1", scout, name="last")
+        await service.leave()
+        await service.set_spawn_budget(lead.creature_id, first=4, ratio=0.5)
+        await use(lead, GroupRemoveNodeTool(), creature_id="middle")
+        node_call, failed = service.node_call, []
+
+        async def call_fails_once(name, *args, **how):
+            if fails == "the first telling" and name == CHANGE and not failed:
+                failed.append(name)
+                raise RequestTimeoutError("too slow", node="w1")
+            return await node_call(name, *args, **how)
+
+        monkeypatch.setattr(service, "node_call", call_fails_once)
+        ask = RemoteTerrariumService.list_creatures
+
+        async def list_fails_once(remote):
+            is_first = remote._target_node == "w1" and not failed
+            if fails == "its first list" and is_first:
+                failed.append("list")
+                raise RequestTimeoutError("too slow", node="w1")
+            return await ask(remote)
+
+        monkeypatch.setattr(RemoteTerrariumService, "list_creatures", list_fails_once)
+        await service.come_back()
+        await wait_until(
+            lambda: last.parent_creature_id == lead.creature_id, timeout=10
+        )
+        await wait_until(lambda: spawn_limit(last) == 2, timeout=10)
+        assert failed
 
 
 @pytest.mark.parametrize("by", ["user", "lead"])

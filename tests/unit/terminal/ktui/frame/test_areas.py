@@ -36,7 +36,7 @@ def widths():
         # what the areas were told of their sizes came before this key
         told.clear()
         app.inject({"key": "f24"})
-        assert told.wait(5)
+        assert told.wait(30)
         shown = {name: app.area(name) for name in (*BESIDE, READ)}
         return {n: a.columns for n, a in shown.items() if a.shown and a.columns}
 

@@ -63,7 +63,7 @@ async def test_in_ktui():
                 )
             app.sync()
             app.inject({"key": "ctrl+o"})
-            await wait_until(lambda: PRINTED in "\n".join(app.screen()), timeout=5)
+            await wait_until(lambda: PRINTED in "\n".join(app.screen()))
             screens.append(_rows("\n".join(app.screen())))
         finally:
             app.stop()

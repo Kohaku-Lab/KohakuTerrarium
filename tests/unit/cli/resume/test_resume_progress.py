@@ -85,7 +85,9 @@ def test_a_conversion_shows_its_steps_in_one_line(quick, old_session, monkeypatc
     assert left.endswith("s.kohakutr stays as it was.")
 
 
-def test_a_quick_conversion_shows_nothing(old_session):
+def test_a_quick_conversion_shows_nothing(old_session, monkeypatch):
+    # However long it takes on this computer.
+    monkeypatch.setattr(resume_progress, "SHOWN_AFTER", 3600)
     terminal = Terminal()
     with progress_line(old_session, terminal):
         ensure_latest_version(old_session)

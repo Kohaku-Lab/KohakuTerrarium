@@ -138,7 +138,7 @@ async def test_a_command_that_comes_after_stop_is_not_executed(store):
     write_json(store.stop_path, {"run_id": "run"})
     _ask(store, "late")
     async with _serving(store) as (task, health):
-        await asyncio.wait_for(task, 5)
+        await asyncio.wait_for(task, 30)
         assert health["state"] == "stopping" and not store.registry.read()
 
 

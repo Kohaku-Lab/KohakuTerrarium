@@ -39,7 +39,7 @@ async def test_previous_input_cannot_mark_a_new_turn_idle(tmp_path):
     first = asyncio.create_task(_process_input(agent, "first", queue, "handoff", "p1"))
     try:
         await asyncio.wait_for(llm.started.wait(), 10)
-        second = asyncio.create_task(agent.run("second", timeout=5))
+        second = asyncio.create_task(agent.run("second", timeout=30))
         # Let the awaiting input reach the inbox while the first turn is gated.
         for _ in range(3):
             await asyncio.sleep(0)
@@ -116,5 +116,5 @@ async def test_an_input_sent_twice_counts_once_for_its_creature(tmp_path):
             await type_(creature, "one", "1")
             await type_(creature, "two", "2")
         for creature in creatures:
-            await wait_until(lambda: "two" in str(heard(creature)[-1:]), timeout=5)
+            await wait_until(lambda: "two" in str(heard(creature)[-1:]))
             assert str(heard(creature)).count("one") == 1

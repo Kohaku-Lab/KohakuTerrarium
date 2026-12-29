@@ -15,6 +15,7 @@ from kohakuterrarium.builtins.tools.ask.spec import (
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.desk import OpenQuestion
+from kohakuterrarium.modules.output.questions.model import named_question
 
 #: How it says that words of the user were the answer.
 CLOSES_WITH = 'run: kt-link ask user --id {id} --close "what was said"'
@@ -56,11 +57,12 @@ async def ask_from_outside(
     The answer comes as a message that names this id in ``reply_to``.
     """
     former = None
-    if asked := str(body.get("id") or "").strip():
+    asked, close = named_question(body)
+    if asked:
         former = await desk.last(asked)
         if former is None:
             raise NotFoundError(f"You asked no question {asked}.")
-    if close := str(body.get("close") or "").strip():
+    if close is not None:
         if former is None:
             raise InvalidRequestError("Say which question is answered, by its id.")
         desk.settle(former, close)

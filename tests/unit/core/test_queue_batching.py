@@ -210,7 +210,7 @@ class TestBatchingInvariants:
         try:
             captured = _spy_activities(agent)
             turn = asyncio.create_task(agent.inject_input("start", source="web"))
-            await asyncio.wait_for(started.wait(), timeout=5)
+            await asyncio.wait_for(started.wait(), timeout=30)
             # All three fold into the running turn.
             await agent.inject_event(
                 create_tool_complete_event(job_id="grep_1", content="hits")

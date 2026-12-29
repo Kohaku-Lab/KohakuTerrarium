@@ -13,7 +13,7 @@ OPENING = (
     "This chat shows more than text. Before you answer, choose the form that "
     "serves the user best."
 )
-CLOSING = "Plain Markdown is for short answers and prose."
+CLOSING = "A single fact is one line; reasons and a conversation are prose."
 
 
 def build_presentation_section(

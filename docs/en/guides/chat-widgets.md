@@ -46,8 +46,8 @@ This guide covers:
 With either plugin on and a client that can draw it, the system prompt gets a
 `## Presenting your answer` section right after the creature's own prompt. It
 opens with "This chat shows more than text. Before you answer, choose the
-form that serves the user best.", then one part per plugin, then "Plain
-Markdown is for short answers and prose."
+form that serves the user best.", then one part per plugin, then
+"A single fact is one line; reasons and a conversation are prose."
 
 - `ui.declarative` adds the inline-components part while a client reports
   `kt.ui`: when to use each component, the markup, the props of the common

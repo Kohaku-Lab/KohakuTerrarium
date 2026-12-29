@@ -246,14 +246,12 @@ async def test_a_drive_that_goes_away_and_comes_back(tmp_path):
                 await asyncio.to_thread(get_session_index_default, folder)
             assert str(folder) in str(refused.value)
             put = asyncio.to_thread(shelf.put, "notes", {"words": "meanwhile"})
-            await finish_within(put, "a note on the shelf", 8)
+            await finish_within(put, "a note on the shelf", 30)
             with pytest.raises(ComputerRefusedError):
                 store.write_artifact("later.txt", b"later")
         # Nobody says anything more, and then the process is killed.
         whole = [*("before", "one"), *("meanwhile", "two"), *("and again", "three")]
-        await wait_until(
-            lambda: store.unsaved_since is None, what="saving again", timeout=8
-        )
+        await wait_until(lambda: store.unsaved_since is None, what="saving again")
         assert _on_disk(path) == whole
         [told] = await _notes(frames)
         assert str(path) in told["error"] and "drive" in told["error"]

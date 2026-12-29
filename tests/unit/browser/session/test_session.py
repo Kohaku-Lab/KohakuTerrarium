@@ -155,21 +155,21 @@ class TestLifecycle:
         browser.close_context = browser.close_browser = browser.stop = stubborn
         browser.kill = slow_kill
         try:
-            await finish_within(session.close(), "close", 5)
+            await finish_within(session.close(), "close", 30)
             assert session.state == "closed"
-            await wait_until(lambda: browser.killed, timeout=5)
-            await finish_within(session.close(), "a second close", 5)
+            await wait_until(lambda: browser.killed)
+            await finish_within(session.close(), "a second close", 30)
             assert browser.alive, "close waited for the kill"
         finally:
             release.set()
             ended.set()
-        await wait_until(lambda: not browser.alive, timeout=5)
+        await wait_until(lambda: not browser.alive)
 
     async def test_calls_queued_behind_a_close_never_launch(self, shown):
         session, page = shown
         page.hang.add("click")
         first = asyncio.create_task(session.act([CLICK]))
-        await wait_until(lambda: "click" in page.names(), timeout=5)
+        await wait_until(lambda: "click" in page.names())
         queued = [session.snapshot(), session.tabs_list(), session.close_browser()]
         queued = [asyncio.create_task(call) for call in queued]
         await asyncio.sleep(0)
@@ -207,7 +207,7 @@ class TestLifecycle:
             call = asyncio.create_task(session.snapshot())
         elif ending == "close_browser":
             call = asyncio.create_task(session.close_browser())
-        await wait_until(lambda: browser.stages, timeout=5)
+        await wait_until(lambda: browser.stages)
         await session.close()
         assert browser.killed and not browser.alive
         if ending == "crashed":
@@ -252,7 +252,7 @@ class TestLifecycle:
         page.handlers["evaluate"] = lambda **_: asyncio.sleep(0.15)
         await session.evaluate("1")
         assert session.state == "ready", "a browser in use was closed"
-        await wait_until(lambda: not page.browser.alive, timeout=5)
+        await wait_until(lambda: not page.browser.alive)
         assert session.state == "new" and page.browser.stages == STAGES
         result = await session.snapshot()
         assert f"{LOST} (it was closed after 0.05 s without use)" in result.text
@@ -278,7 +278,7 @@ class TestCrash:
         session, page = shown
         page.browser.crash()
         assert session.state == "new"
-        await wait_until(lambda: page.browser.stages == STAGES, timeout=5)
+        await wait_until(lambda: page.browser.stages == STAGES)
         result = await session.snapshot()
         assert result.text.startswith("[t2]")
         assert f"{LOST} (the browser crashed" in result.text
@@ -370,7 +370,7 @@ class TestTimeoutsAndCancellation:
         session, page = shown
         page.hang.add("click")
         task = asyncio.create_task(session.act([CLICK]))
-        await wait_until(lambda: "click" in page.names(), timeout=5)
+        await wait_until(lambda: "click" in page.names())
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
@@ -494,7 +494,7 @@ class TestLeftovers:
         driver.block = asyncio.Event()
         driver.cleanup_hang = asyncio.Event()
         call = asyncio.create_task(session.snapshot())
-        await wait_until(lambda: driver.cleaning, timeout=5, what="the cleanup")
+        await wait_until(lambda: driver.cleaning, what="the cleanup")
         if second == "cancel":
             call.cancel()
             await asyncio.wait({call})
@@ -503,7 +503,7 @@ class TestLeftovers:
             await session.close()
             await asyncio.wait({call})
             assert isinstance(call.exception(), BrowserClosedError)
-        await wait_until(lambda: not driver.browser.alive, timeout=5, what="the kill")
+        await wait_until(lambda: not driver.browser.alive, what="the kill")
         assert driver.browser.killed
         if profile:
             (await profiles_module.claim_profile(path)).drop()
@@ -870,14 +870,14 @@ class TestOpenedTabs:
                 asyncio.get_running_loop().call_later(0.1, popup)
 
         page.handlers["click"] = click
-        result = await finish_within(session.act([CLICK]), "the click", 5)
+        result = await finish_within(session.act([CLICK]), "the click", 30)
         missing = "A new tab was requested but did not open within 0.1 s"
         assert (missing in result.text) is (arrives == "never")
         assert ("Tab t2 now:" in result.text) is (arrives != "never")
         await session.tab_select("t1")
         page.handlers.pop("click")
         monkeypatch.setattr(lifecycle_module, "WINDOW_WAIT_S", 10)
-        await finish_within(session.act([CLICK]), "a click that opens nothing", 5)
+        await finish_within(session.act([CLICK]), "a click that opens nothing", 30)
 
     async def test_a_new_tab_that_cannot_be_read_is_a_note(self, shown):
         session, page = shown

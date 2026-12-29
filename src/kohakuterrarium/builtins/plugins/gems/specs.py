@@ -93,8 +93,8 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
     {
         "name": "kt_change",
         "description": (
-            "Change a session, its graph or when creatures wake. Use it when work "
-            "must stop, repeat or move. More: info('gems:change')."
+            "Change a session, its graph or wake times. Use it when work "
+            "must stop, repeat, move or grow. More: info('gems:change')."
         ),
         "parameters": {
             "type": "object",
@@ -220,6 +220,10 @@ TOPICS = {
 | wire | to, remove? | every answer of the creature goes to another creature of the session |
 
 A creature that joins has no task yet. Write to it with kt_send.
+
+Several who talk: add_creature for each, channel with their names in listen and send, then
+kt_send to session/#channel with the question and @all. Steps in a fixed order:
+add_creature for each, wire each to the next, then kt_send the first piece to the first.
 
 "Make me a creature that does X every morning" is two calls: kt_start with a creature of
 the catalog and X as its task, then times. It wakes as long as its session runs: do not

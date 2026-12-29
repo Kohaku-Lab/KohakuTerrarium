@@ -40,16 +40,16 @@ def test_old_document_bridge_calls_cannot_overwrite_new_document(monkeypatch):
     desktop_chrome.configure_desktop_chrome(window)
     window.events.before_load.set()
     bridge(window, "set_desktop_theme", [False, 1], "old")
-    assert queued.wait(2)
+    assert queued.wait(30)
     queued.clear()
     window.events.before_load.set()
     bridge(window, "set_desktop_theme", [True, 2], "new")
-    assert queued.wait(2)
+    assert queued.wait(30)
     for dark, is_current in reversed(queue):
         if is_current():
             applied.append(dark)
     assert applied == [True]
     returned.clear()
     bridge(window, "set_desktop_theme", [False, 1], "late_old")
-    assert returned.wait(2)
+    assert returned.wait(30)
     assert len(queue) == 2

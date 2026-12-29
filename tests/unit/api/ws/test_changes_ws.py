@@ -58,6 +58,8 @@ class Lists:
 def lists(monkeypatch):
     lists = Lists()
     monkeypatch.setattr(changes_mod, "BEAT_SECONDS", 0.05)
+    # The first answer waits for every reading, however slow the computer is.
+    monkeypatch.setattr(changes_mod, "SETTLE_SECONDS", 20)
     monkeypatch.setattr(
         changes_mod,
         "KINDS",
@@ -149,9 +151,16 @@ class TestChanges:
         monkeypatch.setattr(changes_mod, "ALIVE_SECONDS", 0.4)
         with client.websocket_connect(URL) as ws:
             _watch(ws, "fast")
-            for _ in range(20):
+
+            def change():
                 lists.values["fast"] += 1
-                time.sleep(0.002)
+
+            async def changes():
+                for _ in range(20):
+                    change()
+                    await asyncio.sleep(0)
+
+            client.portal.call(changes)
             # The list itself is not in it.
             assert _told(ws) == {"type": "changed", "kinds": ["fast"]}
             assert ws.receive_json() == {"type": "alive"}

@@ -39,7 +39,11 @@ logger = get_logger(__name__)
 
 
 class LiteLLMProvider(BaseLLMProvider):
-    """Provider adapter for LiteLLM's provider/model routing interface."""
+    """Provider adapter for LiteLLM's provider/model routing interface.
+
+    ``base_url`` is where requests go instead of the usual service of the model; further
+    options go along with every request.
+    """
 
     provider_name: str = "litellm"
     plays = frozenset({SOUND})
@@ -49,6 +53,7 @@ class LiteLLMProvider(BaseLLMProvider):
         model: str = "openai/gpt-4o",
         api_key: str | None = None,
         config: LLMConfig | None = None,
+        base_url: str | None = None,
         **kwargs: Any,
     ) -> None:
         effective_config = config or LLMConfig(model=model)
@@ -56,6 +61,7 @@ class LiteLLMProvider(BaseLLMProvider):
             effective_config.model = model
         super().__init__(effective_config)
         self._api_key = api_key
+        self.base_url: str = base_url or ""
         self._extra_kwargs = kwargs
         self._last_assistant_extra_fields: dict[str, Any] = {}
 
@@ -75,6 +81,7 @@ class LiteLLMProvider(BaseLLMProvider):
             model=name,
             api_key=self._api_key,
             config=new_config,
+            base_url=self.base_url,
             **self._extra_kwargs,
         )
         sibling.keys = self.keys
@@ -294,6 +301,7 @@ class LiteLLMProvider(BaseLLMProvider):
         **kwargs: Any,
     ) -> dict[str, Any]:
         params: dict[str, Any] = {
+            **self._extra_kwargs,
             "model": self.config.model,
             "messages": strip_internal_message_fields(
                 chat_recordings(
@@ -309,6 +317,8 @@ class LiteLLMProvider(BaseLLMProvider):
 
         if self._api_key:
             params["api_key"] = self._api_key
+        if self.base_url:
+            params["base_url"] = self.base_url
 
         max_tokens = kwargs.get("max_tokens", self.config.max_tokens)
         if max_tokens is not None:

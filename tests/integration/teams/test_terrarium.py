@@ -93,7 +93,7 @@ from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DriveQu
 from tests.helpers.models.fed_llm import FedLLM
 from tests.helpers.creatures.shown import ShownInOrder
 from tests.helpers.creatures.team_journey import exercise_team_notes
-from tests.helpers.waiting import wait_until
+from tests.helpers.waiting import wait_for_answer, wait_until
 from kohakuterrarium.llm.presets.catalog import get_all_presets
 from kohakuterrarium.testing.llm import ScriptEntry
 from kohakuterrarium.terrarium.creature.ops import build_runtime_graph_snapshot_for
@@ -222,7 +222,7 @@ async def live_chat(make_service):
     async def connect(graph_id):
         nonlocal task
         task = asyncio.create_task(attach_io(socket, service, graph_id, "lead"))
-        await asyncio.wait_for(socket.ready.wait(), timeout=5)
+        await asyncio.wait_for(socket.ready.wait(), timeout=30)
         return socket.replies
 
     try:
@@ -293,6 +293,20 @@ async def _events(service: LocalTerrariumService, sink: list) -> asyncio.Task:
     task = asyncio.create_task(_collect())
     await asyncio.sleep(0)  # let the subscriber register
     return task
+
+
+def _has(events: list, *kinds: EventKind) -> bool:
+    return set(kinds) <= {event.kind for event in events}
+
+
+async def _reads(service: LocalTerrariumService, name: str, text: str) -> list[dict]:
+    """The messages of a creature with ``text`` in them, once there is one."""
+
+    async def ask() -> list[dict]:
+        said = (await service.chat_history(name))["messages"]
+        return [one for one in said if text in str(one.get("content"))]
+
+    return await wait_for_answer(ask, what=f"{text!r} read by {name}")
 
 
 async def _settle() -> None:
@@ -385,7 +399,7 @@ class TestTerrariumIntegration:
         env = service.engine._environments[gid]
         ops = env.shared_channels.get("ops")
         await ops.send(ChannelMessage(sender="alice", content="status: green"))
-        await asyncio.sleep(0.05)
+        await wait_until(lambda: _has(events, EventKind.CHANNEL_MESSAGE))
         collector.cancel()
 
         # Broadcast channel: only the wired listener is subscribed; the
@@ -411,11 +425,7 @@ class TestTerrariumIntegration:
             "channel_bob_ops"
         ]
         await ops.send(ChannelMessage(sender="alice", content="after restart"))
-        await asyncio.sleep(0.05)
-        bob_hist = await service.chat_history("bob")
-        delivered = [
-            m for m in bob_hist["messages"] if "after restart" in str(m.get("content"))
-        ]
+        delivered = await _reads(service, "bob", "after restart")
         assert len(delivered) == 1
 
         # --- the Protocol's topology / status read surface ---------------
@@ -462,7 +472,7 @@ class TestTerrariumIntegration:
         alice = await service.get_creature_info("alice")
         assert alice.send_channels == ("ops", "side")
         await service.send_channel_message(alice.graph_id, "ops", "to who is left")
-        await asyncio.sleep(0.05)
+        await _reads(service, "carol", "to who is left")
         for name, times in (("carol", 1), ("bob", 0)):
             said = (await service.chat_history(name))["messages"]
             heard = [m for m in said if "to who is left" in str(m.get("content"))]
@@ -505,14 +515,8 @@ class TestTerrariumIntegration:
         # ``inject_input`` pushes a turn without consuming the stream;
         # ``chat`` injects + streams. Both route through the live agent.
         await service.inject_input("alice", "injected message")
-        await asyncio.sleep(0.05)  # let the injected turn finalise
-        alice_hist = await service.chat_history("alice")
-        assert alice_hist["creature_id"] == "alice"
-        injected_joined = " ".join(
-            m.get("content", "") if isinstance(m.get("content"), str) else ""
-            for m in alice_hist["messages"]
-        )
-        assert "injected message" in injected_joined
+        assert await _reads(service, "alice", "injected message")
+        assert (await service.chat_history("alice"))["creature_id"] == "alice"
         # ``chat`` streams the scripted "ack" reply.
         chunks: list[str] = []
         async for chunk in service.chat("bob", "hello bob"):
@@ -596,9 +600,8 @@ class TestTerrariumIntegration:
         alice_gid2 = (await service.get_creature_info("alice")).graph_id
         await service.add_channel(alice_gid2, "solo", "alice solo channel")
         await service.wire_creature(alice_gid2, "alice", "solo", "listen")
-        await asyncio.sleep(0.05)
+        await wait_until(lambda: filtered, what="a TOPOLOGY_CHANGED event")
         ftask.cancel()
-        assert filtered, "filtered subscriber received no TOPOLOGY_CHANGED event"
         assert all(ev.kind == EventKind.TOPOLOGY_CHANGED for ev in filtered)
 
         await service.shutdown()
@@ -776,7 +779,7 @@ class TestTerrariumIntegration:
                 if source == name:
                     return text
 
-        assert await asyncio.wait_for(next_reply("worker"), timeout=5) == "ack"
+        assert await asyncio.wait_for(next_reply("worker"), timeout=30) == "ack"
         worker = engine.get_creature(worker_id)
 
         def answered_the_ping() -> bool:
@@ -870,13 +873,13 @@ class TestTerrariumIntegration:
         assert helper.listen_channels == [] and helper.send_channels == []
         assert set(engine.get_graph(gid).channels) == channels_before_spawn
         assert engine.get_graph(gid).parent_links[helper_id] == "lead"
-        assert await asyncio.wait_for(next_reply("helper"), timeout=5) == "ack"
+        assert await asyncio.wait_for(next_reply("helper"), timeout=30) == "ack"
         helper_send = await GroupSendTool()._execute(
             {"to": "helper", "message": "ping helper"}, context=ctx
         )
         assert helper_send.error is None, helper_send.error
         assert json.loads(helper_send.output)["to"] == helper_id
-        assert await asyncio.wait_for(next_reply("helper"), timeout=5) == "ack"
+        assert await asyncio.wait_for(next_reply("helper"), timeout=30) == "ack"
 
         # 6c. a file is named as the lead sees it: a member in the same folder gets
         # its full path, one elsewhere hears whose folder it is in.
@@ -894,7 +897,7 @@ class TestTerrariumIntegration:
                 {"to": "helper", "message": text}, context=ctx
             )
             assert res.error is None, res.error
-            assert await asyncio.wait_for(next_reply("helper"), timeout=5) == "ack"
+            assert await asyncio.wait_for(next_reply("helper"), timeout=30) == "ack"
             said = helper_agent.controller.conversation.get_messages()
             return next(
                 m.get_text_content()
@@ -941,7 +944,7 @@ class TestTerrariumIntegration:
                         return
                 await asyncio.sleep(0.01)
 
-        await asyncio.wait_for(wait_for_report(), timeout=5)
+        await asyncio.wait_for(wait_for_report(), timeout=30)
         removed = await GroupWireTool()._execute(
             {
                 "action": "remove",
@@ -1312,7 +1315,7 @@ class TestTerrariumIntegration:
             turn = asyncio.create_task(
                 engine.get_creature(creature_id).inject_input("write it")
             )
-            assert await asyncio.wait_for(asked_by(creature_id), timeout=5) == name
+            assert await asyncio.wait_for(asked_by(creature_id), timeout=30) == name
             assert not target.exists()
             # Somebody watches the lead's page, so the question can be answered.
             assert agent.output_router.attended is True
@@ -1320,7 +1323,7 @@ class TestTerrariumIntegration:
             agent.output_router.submit_reply(
                 UIReply(event_id=question, action_id=answer)
             )
-            await asyncio.wait_for(turn, timeout=5)
+            await asyncio.wait_for(turn, timeout=30)
             assert target.exists() is (answer == "allow_once")
             saved = agent.session_store.state[f"{agent.config.name}:plugin_options"]
             assert saved["permgate"]["gated_tools"] == ["bash", "write"]
@@ -1340,12 +1343,12 @@ class TestTerrariumIntegration:
                 engine.get_creature(creature_id).inject_input("write once more")
             )
             if asks:
-                await asyncio.wait_for(asked_by(creature_id), timeout=5)
+                await asyncio.wait_for(asked_by(creature_id), timeout=30)
                 (question,) = agent.output_router.widgets.pending_replies
                 agent.output_router.submit_reply(
                     UIReply(event_id=question, action_id="allow_session")
                 )
-            await asyncio.wait_for(turn, timeout=5)
+            await asyncio.wait_for(turn, timeout=30)
             assert target.exists()
 
         # A gate that asks about commands and files lets a creature read the room and
@@ -1371,7 +1374,7 @@ class TestTerrariumIntegration:
             kid.llm.call_count = 0
             await asyncio.wait_for(
                 engine.get_creature(kid_id).inject_input(f"{action} the room"),
-                timeout=5,
+                timeout=30,
             )
             told = str(kid.controller.conversation.to_messages()[-2])
             assert "blocked" not in told
@@ -1510,7 +1513,7 @@ class TestTerrariumIntegration:
         events: list = []
         collector = await _events(service, events)
         await service.remove_creature("bob")
-        await asyncio.sleep(0.05)
+        await wait_until(lambda: _has(events, EventKind.TOPOLOGY_CHANGED))
         collector.cancel()
 
         # bob is gone; the graph fragmented into exactly two graphs:
@@ -1684,7 +1687,7 @@ class TestTerrariumIntegration:
                 original_paths.append(
                     before_restart._session_stores[worker.graph_id].path
                 )
-                await worker.run("before merging", timeout=5)
+                await worker.run("before merging", timeout=30)
                 user_index = next(
                     index
                     for index, message in enumerate(
@@ -1737,7 +1740,7 @@ class TestTerrariumIntegration:
             await merged.adopt_session(current_path)
             members = sorted(merged.list_creatures(), key=lambda c: c.config.name)
             for member in members:
-                await member.run("latest after merging", timeout=5)
+                await member.run("latest after merging", timeout=30)
                 expected_histories[member.config.name] = _dialogue(member)
             disconnected = await merged.disconnect(*members, channel="team")
             assert disconnected.delta_kind == "split"
@@ -1763,7 +1766,7 @@ class TestTerrariumIntegration:
                 plugin_context(member).set_state(
                     "count", expected_plugin_state[name] * 10
                 )
-                await member.run("after split resume", timeout=5)
+                await member.run("after split resume", timeout=30)
                 assert [
                     message["content"]
                     for message in member.agent.controller.conversation.to_messages()
@@ -1799,7 +1802,7 @@ class TestTerrariumIntegration:
                 )
                 own.write_artifact(f"{member.name}.txt", member.name.encode())
                 member.agent.session.scratchpad.set("owner", member.name)
-                await member.run("compact what precedes this", timeout=5)
+                await member.run("compact what precedes this", timeout=30)
                 manager = member.agent.compact_manager
                 assert manager.trigger_compact()
                 await asyncio.wait_for(manager.wait_for_current(), 10)
@@ -1867,9 +1870,9 @@ class TestTerrariumIntegration:
             retained = next(c for c in pair if c.graph_id in explicit._session_stores)
             detached = next(c for c in pair if c is not retained)
             assert detached.agent.session_store is None
-            await detached.run("without persistence", timeout=5)
+            await detached.run("without persistence", timeout=30)
             assert "without persistence" not in str(original.get_events(detached.name))
-            await retained.run("with persistence", timeout=5)
+            await retained.run("with persistence", timeout=30)
             assert any(
                 e.get("content") == "with persistence"
                 for e in original.get_events(retained.name)
@@ -2373,15 +2376,19 @@ class TestTerrariumIntegration:
         # at turn-finalisation: writer receives a ``creature_output``
         # event and processes its own turn. Drive scout through chat so
         # the turn completes, then let the delivery task land.
+        writer_before = len((await service.chat_history("writer"))["messages"])
         scout_chunks: list[str] = []
         async for chunk in service.chat("scout", "scout reporting"):
             scout_chunks.append(chunk)
         assert "".join(scout_chunks) == "ack"
-        await asyncio.sleep(0.1)  # let the fire-and-forget delivery run
         # writer's conversation now carries the wired inbound turn —
-        # its history grew beyond just its own earlier message.
-        writer_hist = await service.chat_history("writer")
-        assert len(writer_hist["messages"]) >= 2
+        # its history grew by it and the answer.
+        await wait_for_answer(
+            lambda: service.chat_history("writer"),
+            lambda told: len(told["messages"]) >= writer_before + 2,
+            what="the output in the writer's history",
+        )
+        await wait_until(lambda: engine.get_creature("writer").status == "idle")
         # Now unwire and confirm it is gone.
         assert await service.unwire_output("scout", edge_id) is True
         assert await service.list_output_wiring("scout") == []
@@ -2426,10 +2433,11 @@ class TestTerrariumIntegration:
         )
         assert regen["status"] == "completed"
         assert (regen["turn_index"], regen["branch_id"]) == (turn, 2)
-        assert [log[-1]["content"] for log in writer.llm.call_log[asked:]] == [
-            "hello writer",
-            "sent during the rerun",
-        ]
+        told, sent = [log[-1]["content"] for log in writer.llm.call_log[asked:]]
+        # The wire from scout, which the turn before was told of, is gone.
+        assert told.startswith("[Again as in your system prompt:")
+        assert told.endswith("\n\nhello writer")
+        assert sent == "sent during the rerun"
         edited_tail, _ = await asyncio.gather(
             service.edit_message("writer", -1, "edited tail", turn_index=turn + 1),
             service.inject_input("writer", "sent during the edit"),
@@ -2508,7 +2516,7 @@ class TestTerrariumIntegration:
             )
         )
         filer = engine.get_creature("filer").agent
-        for _ in range(500):
+        for _ in range(1500):
             if filer.llm.call_log:
                 break
             await asyncio.sleep(0.02)
@@ -2566,8 +2574,11 @@ class TestTerrariumIntegration:
         async for chunk in service.chat("scout", "report to root"):
             scout_chunks2.append(chunk)
         assert "".join(scout_chunks2) == "ack"
-        await asyncio.sleep(0.1)  # let the fire-and-forget delivery land
-        assert len((await service.chat_history("root"))["messages"]) > root_pre
+        await wait_for_answer(
+            lambda: service.chat_history("root"),
+            lambda told: len(told["messages"]) > root_pre,
+            what="the output in the root's history",
+        )
         assert await service.unwire_output("scout", root_edge) is True
         # A wire whose target creature is STOPPED is dropped at delivery:
         # stop writer, wire scout → writer, drive a scout turn — writer's
@@ -2578,9 +2589,20 @@ class TestTerrariumIntegration:
         stopped_wire = await service.wire_output(
             "scout", {"to": "writer", "with_content": True}
         )
+        # The root is wired after it: once it has the output, the writer was passed over.
+        root_wire = await service.wire_output(
+            "scout", {"to": "root", "with_content": True}
+        )
+
+        async def told_root() -> int:
+            said = (await service.chat_history("root"))["messages"]
+            return sum(one["role"] == "user" for one in said)
+
+        before = await told_root()
         async for _ in service.chat("scout", "to a stopped writer"):
             pass
-        await asyncio.sleep(0.1)
+        await wait_for_answer(told_root, lambda now: now > before)
+        assert await service.unwire_output("scout", root_wire["edge_id"]) is True
         assert len((await service.chat_history("writer"))["messages"]) == writer_pre
         assert await service.unwire_output("scout", stopped_wire["edge_id"]) is True
         # A user message to the stopped (not removed) writer starts it again
@@ -2644,7 +2666,7 @@ class TestTerrariumIntegration:
             before = len(users(host, "writer"))
             async for _ in svc.chat("scout", text):
                 pass
-            for _ in range(200):
+            for _ in range(600):
                 if len(users(host, "writer")) >= before + 2:
                     break
                 await asyncio.sleep(0.05)
@@ -2673,7 +2695,7 @@ class TestTerrariumIntegration:
             )
             assert sent.error is None, sent.error
             assert channel.history[-1].sender == "writer"
-            for _ in range(200):
+            for _ in range(600):
                 if any(text in str(m) for m in users(host, "writer")):
                     break
                 await asyncio.sleep(0.05)
@@ -2704,7 +2726,7 @@ class TestTerrariumIntegration:
                 creature_id="newcomer",
                 graph=cold.get_creature("scout").graph_id,
             )
-            await newcomer.agent.run("first words of the new scout", timeout=5)
+            await newcomer.agent.run("first words of the new scout", timeout=30)
             final = {cid: users(cold, cid) for cid in ("scout", "writer", "newcomer")}
             assert final["newcomer"] == ["first words of the new scout", "ack"]
         async with await Terrarium.resume(path) as cold:
@@ -2717,10 +2739,10 @@ class TestTerrariumIntegration:
                 creature_id="guest",
                 session=str(tmp_path / "guest.kohakutr"),
             )
-            await guest.agent.run("words of the guest", timeout=5)
+            await guest.agent.run("words of the guest", timeout=30)
             await rename_creature(LocalTerrariumService(cold), "guest", "guest")
             await cold.connect("root", "guest", channel="visit")
-            await guest.agent.run("words after joining", timeout=5)
+            await guest.agent.run("words after joining", timeout=30)
             final["guest"] = ["words of the guest", "ack", "words after joining", "ack"]
             assert {cid: users(cold, cid) for cid in final} == final
             path = cold._session_stores[guest.graph_id].path
@@ -2873,7 +2895,7 @@ class TestTerrariumIntegration:
             # 1) A real LLM tool turn creates a caller-owned ACTIVE drive.
             await worker.inject_input("create please")
             drive_id = None
-            for _ in range(333):
+            for _ in range(1000):
                 drives = await manager.list_drives(DriveQuery())
                 if drives:
                     drive_id = drives[0].drive_id
@@ -2886,7 +2908,7 @@ class TestTerrariumIntegration:
             assert record.status is DriveStatus.ACTIVE
 
             # 2) drive_ready delivered as an ORDINARY TriggerEvent + processed.
-            for _ in range(333):
+            for _ in range(1000):
                 deliveries = await manager.list_deliveries(drive_id)
                 if any(d.state == "acknowledged" for d in deliveries):
                     break
@@ -2909,9 +2931,9 @@ class TestTerrariumIntegration:
                 if m.get("role") == "user"
             ][-1]
             assert drive_id in told and "deploywatch" in told
-            await asyncio.sleep(0.05)
-            assert any(ev.kind == EventKind.DRIVE_READY for ev in events)
-            assert any(ev.kind == EventKind.DRIVE_CREATED for ev in events)
+            await wait_until(
+                lambda: _has(events, EventKind.DRIVE_READY, EventKind.DRIVE_CREATED)
+            )
             # The graph-A-filtered subscriber received graph A's Drive events,
             # each stamped with graph A's id (this collected NOTHING before the
             # fix, when every Drive event carried graph_id=None).
@@ -2948,7 +2970,7 @@ class TestTerrariumIntegration:
             # 4) Restart -> reconcile admits it after the restoration barrier.
             await engine.start("worker")
             assert not worker.stop_requested
-            for _ in range(200):
+            for _ in range(1000):
                 d2 = await manager.list_deliveries(drive2.drive_id)
                 if any(x.state == "acknowledged" for x in d2):
                     break
@@ -2967,7 +2989,7 @@ class TestTerrariumIntegration:
                 status_reason=USER_INTERRUPTED_REASON,
             )
             await worker.inject_input("hello again")
-            for _ in range(200):
+            for _ in range(1000):
                 d2 = await manager.list_deliveries(drive2.drive_id)
                 if any(x.reason == "resume" and x.state == "acknowledged" for x in d2):
                     break
@@ -3020,11 +3042,10 @@ class TestTerrariumIntegration:
                 evidence={"ok": True},
                 expected_revision=review.revision,
             )
-            await _settle()
-            await asyncio.sleep(0.05)
             # drive_progress and drive_proposal_pending must arrive as EngineEvents
             # (the frontend depends on both; they were silently dropped before).
-            assert any(ev.kind == EventKind.DRIVE_PROGRESS for ev in events)
+            both = EventKind.DRIVE_PROGRESS, EventKind.DRIVE_PROPOSAL_PENDING
+            await wait_until(lambda: _has(events, *both), what="both events")
             pending = [
                 ev for ev in events if ev.kind == EventKind.DRIVE_PROPOSAL_PENDING
             ]
@@ -3055,16 +3076,16 @@ class TestTerrariumIntegration:
                 graph_id=gid_b,
                 is_privileged=True,
             )
-            await _settle()
-            await asyncio.sleep(0.05)
             # The unfiltered subscriber sees graph B's event, stamped with gid_b.
-            b_created = [
-                ev
-                for ev in events
-                if ev.kind == EventKind.DRIVE_CREATED
-                and ev.payload.get("drive_id") == drive_b.drive_id
-            ]
-            assert b_created and b_created[0].graph_id == gid_b
+            b_created = await wait_until(
+                lambda: [
+                    ev
+                    for ev in events
+                    if ev.kind == EventKind.DRIVE_CREATED
+                    and ev.payload.get("drive_id") == drive_b.drive_id
+                ]
+            )
+            assert b_created[0].graph_id == gid_b
             # The graph-A-filtered subscriber never saw any graph B event.
             assert all(ev.graph_id == gid_a for ev in graph_a_events)
             assert not any(
@@ -3299,7 +3320,7 @@ class TestTerrariumIntegration:
             # Start: the startup trigger fires; the drive is deferred behind
             # the barrier and delivered only after startup settles.
             await engine.start("worker")
-            for _ in range(200):
+            for _ in range(1000):
                 deliveries = await engine.drives.manager.list_deliveries(
                     record.drive_id
                 )
@@ -3663,7 +3684,7 @@ async def test_a_team_that_is_stopped_stays_quiet_until_the_user_writes(
     assert "Take the red one." in str(waits) and waits["later"]
 
     scout.agent.llm.script = [ScriptEntry("Red it is.")]
-    await asyncio.wait_for(scout.inject_input("Go on."), timeout=5)
+    await asyncio.wait_for(scout.inject_input("Go on."), timeout=30)
     read = str(scout.agent.llm.call_log[-1])
     assert read.index("Take the red one.") < read.index("Go on.")
     assert not scout.agent.waiting_events

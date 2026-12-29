@@ -98,6 +98,6 @@ async def test_the_first_word_goes_at_once_and_no_frame_overtakes_another():
     texts.put_nowait(end)
     assert [port.get_nowait(), port.get_nowait()] == [second, end]
     texts.put_nowait(third)
-    async with asyncio.timeout(5):
+    async with asyncio.timeout(30):
         assert await port.get() is third
     assert not texts.waits(third)

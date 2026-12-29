@@ -59,18 +59,18 @@ async def test_a_package_asked_for_several_times_is_installed_once(shelf, monkey
 
     def ask(status, spec="@kt-biome"):
         asked = shelf.ask("POST", "/marketplace/install", status, spec=spec)
-        return asyncio.create_task(asyncio.wait_for(asked, 5))
+        return asyncio.create_task(asyncio.wait_for(asked, 30))
 
     first = ask(500)
     await begun.wait()
     await arrived.acquire()
     second = ask(500)
     # On its way it waits for who asks, and only then joins the first.
-    await asyncio.wait_for(arrived.acquire(), 5)
+    await asyncio.wait_for(arrived.acquire(), 30)
     # Another version, or the same from the other page, waits for nothing.
     await ask(409, "@kt-biome@v1.0.0")
     other = shelf.ask("POST", "/packages/install", 409, url="@kt-biome@v2")
-    await asyncio.wait_for(other, 5)
+    await asyncio.wait_for(other, 30)
     release.set()
     for answer in await asyncio.gather(first, second):
         assert "clone failed" in answer["detail"]

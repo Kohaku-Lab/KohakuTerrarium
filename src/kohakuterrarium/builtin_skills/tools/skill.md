@@ -31,10 +31,9 @@ without `name`, list or search discoverable metadata without loading bodies.
 - Without `name` or `query`, browse all model-discoverable skills.
 - Discovery covers enabled skills not hidden from model invocation.
 - Each entry is one line with the full name and a capped one-line
-  description. Results include the total and a `Next page` call while more
-  remain.
+  description.
 
 ## Output
 
-- Results include a `Next page:` line with `offset`, `limit`, and a bounded
+- Results include the total and, while more remain, a `Next page:` line with `offset`, `limit`, and a bounded
   `query` echo or same-query instruction when searching.

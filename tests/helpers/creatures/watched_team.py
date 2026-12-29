@@ -217,7 +217,7 @@ class World:
     async def rest(self) -> None:
         """Until nobody does anything but wait for the user, for a while."""
         for _ in range(6):
-            await wait_until(self._rests, timeout=12, what="the end of all turns")
+            await wait_until(self._rests, what="the end of all turns")
             await asyncio.sleep(0.03)
 
     async def go_on(self) -> None:

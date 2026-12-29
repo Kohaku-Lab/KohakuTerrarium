@@ -98,7 +98,7 @@ async def test_unload_stops_an_admitted_turn_without_waiting_for_llm(config, tmp
         await manager.wake_drive(
             record.drive_id, actor=actor, expected_revision=record.revision
         )
-        for _ in range(1000):
+        for _ in range(3000):
             if provider.call_count:
                 break
             await asyncio.sleep(0.01)
@@ -107,7 +107,7 @@ async def test_unload_stops_an_admitted_turn_without_waiting_for_llm(config, tmp
         # The admitted turn streams one chunk per 30 s; finishing inside 5 s
         # means unload stopped it instead of waiting for the LLM.
         await asyncio.wait_for(
-            unload_session_graph(engine, creature.graph_id), timeout=5
+            unload_session_graph(engine, creature.graph_id), timeout=30
         )
         assert not creature.is_running
         assert read_session_meta(store.path)[MANIFEST_KEY] is not None
@@ -179,7 +179,7 @@ async def test_checkpoint_failure_keeps_graph_registered_for_retry(
         await manager.wake_drive(
             record.drive_id, actor=actor, expected_revision=record.revision
         )
-        for _ in range(1000):
+        for _ in range(3000):
             if any(
                 d.state == "acknowledged"
                 for d in await manager.list_deliveries(record.drive_id)

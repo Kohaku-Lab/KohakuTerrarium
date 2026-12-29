@@ -188,13 +188,13 @@ async def test_a_message_passes_a_large_row(tmp_path, at_host):
         async with running(tmp_path, worker) as (store, _):
             large = os.urandom(1_000_000).hex()
             plugin(store).set_state("large", large)
-            await wait_until(lambda: wire.carried > len(large) / 4, timeout=20)
+            await wait_until(lambda: wire.carried > len(large) / 4)
             store.append_event("alice", "user_message", {"content": "meanwhile"})
             await wait_until(lambda: at_host(lambda s: s.event_ends()) == {"alice": 1})
             assert at_host() == {}
             wire.cut()
             wire.repair()
-            await wait_until(lambda: at_host() == rows_for_copy(store), timeout=30)
+            await wait_until(lambda: at_host() == rows_for_copy(store))
         await worker.stop()
         mirror.close()
 
@@ -362,7 +362,7 @@ async def test_a_copy_is_open_only_while_something_comes(tmp_path, monkeypatch):
 
     async def arrives(*words: str) -> None:
         await wait_until(lambda: said() == [*words], timeout=20)
-        await wait_until(lambda: not _is_open(path), timeout=15)
+        await wait_until(lambda: not _is_open(path))
 
     async with laboratory("w1") as (host, worker):
         mirror = SessionMirrorWriter(host, tmp_path / "mirror")
@@ -387,7 +387,7 @@ async def test_a_copy_is_open_only_while_something_comes(tmp_path, monkeypatch):
                 assert said() == ["first", "second"]
                 full.undo()
                 await arrives("first", "second", "third", "fourth")
-                await wait_until(lambda: not kept(), timeout=5)
+                await wait_until(lambda: not kept())
 
                 _fill(path, True)
                 store.append_event("alice", "text", {"content": "fifth"})

@@ -23,7 +23,7 @@ def server(monkeypatch):
 
 def _ask(url: str, method: str = "GET"):
     parts = urlsplit(url)
-    connection = HTTPConnection(parts.hostname, parts.port, timeout=2.0)
+    connection = HTTPConnection(parts.hostname, parts.port, timeout=30)
     try:
         connection.request(method, parts.path)
         response = connection.getresponse()

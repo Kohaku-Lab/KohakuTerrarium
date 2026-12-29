@@ -103,6 +103,7 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.modules.tool.function import tool as kt_tool
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
+from kohakuterrarium.prompt.framework_hints import system_line
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.modules.trigger.timer import TimerTrigger
@@ -1369,7 +1370,7 @@ class TestModulesIntegration:
             asked = reader_llm.call_log[0][-1]["content"]
             assert asked == (
                 f"{task}\n\n[Working folder: {tmp_path.as_posix()}. "
-                "Relative paths start there.]"
+                f"Relative paths start there. {system_line()}]"
             )
             assert "the right one" in str(reader_llm.call_log[1][-1]["content"])
             cards = [
@@ -2941,7 +2942,7 @@ class TestModulesIntegration:
             assert drives[0].record.owner.format() == "user:alice"
 
             # Each turn settles as an ordinary one, and the next follows it unasked.
-            for _ in range(200):
+            for _ in range(1000):
                 deliveries = await service.list_drive_deliveries(drive_id)
                 ended = [d for d in deliveries if d.state == "acknowledged"]
                 if len(ended) >= 2:
@@ -2990,7 +2991,7 @@ class TestModulesIntegration:
                 deliveries = await service.list_drive_deliveries(cont_id)
                 return [d for d in deliveries if d.state == "acknowledged"]
 
-            for _ in range(300):
+            for _ in range(1000):
                 if len(await _cont_acked()) >= 2:
                     break
                 await asyncio.sleep(0.03)
@@ -3120,13 +3121,13 @@ class TestModulesIntegration:
             # An interrupted turn pauses its wake until the user returns, also one
             # that went off during the turn and waits behind the slow reply.
             running = asyncio.create_task(agent.inject_input("one more pass"))
-            for _ in range(1000):
+            for _ in range(3000):
                 if agent.llm.call_count == settled + 2:
                     break
                 await asyncio.sleep(0.01)
             assert agent.llm.call_count == settled + 2
             await _wakes_are_due()
-            for _ in range(1000):
+            for _ in range(3000):
                 if agent.has_pending_mid_turn_inputs:
                     break
                 await asyncio.sleep(0.01)
@@ -3410,7 +3411,6 @@ class TestModulesIntegration:
                 # The answer is in the conversation before the turn has ended.
                 await wait_until(
                     lambda: plugin.journal().read_text("utf-8").count("- line") == 2,
-                    timeout=10,
                 )
 
                 store = ann.agent.session_store

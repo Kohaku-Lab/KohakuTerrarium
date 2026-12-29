@@ -47,7 +47,7 @@ def ask_cmd(args: argparse.Namespace) -> None:
 
 
 def _ask_user(args: argparse.Namespace, said: dict[str, Any]) -> None:
-    if not (args.text or args.id):
+    if not (args.text or args.id or args.close):
         raise LinkError('The question is missing: kt-link ask user "Which colour?"')
     more = said.pop("say", "")
     if more == "-":

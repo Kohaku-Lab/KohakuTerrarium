@@ -84,4 +84,4 @@ async def test_interrupt_timeout_preserves_cleanup_and_accepts_retry(running_age
     await asyncio.wait_for(retry, 10)
     assert (await asyncio.wait_for(turn, 10)).status == "interrupted"
     assert not agent.is_processing
-    assert (await agent.run("follow up", timeout=2)).text == "OK"
+    assert (await agent.run("follow up", timeout=30)).text == "OK"

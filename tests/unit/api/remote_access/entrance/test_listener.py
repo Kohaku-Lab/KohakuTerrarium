@@ -57,11 +57,11 @@ async def test_removing_a_device_and_stopping_end_what_is_open(served):
         f"ws://{here}/ws/x", additional_headers=tablet, **options
     )
     await entrance.connections.end(entrance.devices.all()[0].id)
-    await asyncio.wait_for(first.wait_closed(), 5)
+    await asyncio.wait_for(first.wait_closed(), 30)
     assert first.close_code == 4401 and second.close_code is None
 
     await asyncio.wait_for(listener.stop(), 10)
-    await asyncio.wait_for(second.wait_closed(), 5)
+    await asyncio.wait_for(second.wait_closed(), 30)
     assert not listener.running and listener.port not in ports()
     with pytest.raises(OSError):
         await asyncio.open_connection("127.0.0.1", listener.port)

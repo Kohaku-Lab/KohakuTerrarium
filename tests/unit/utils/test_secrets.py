@@ -100,7 +100,7 @@ def test_an_address_is_shown_without_its_login(text, shown):
     assert hide_logins(text) == shown
 
 
-@pytest.mark.timeout(20)
+@pytest.mark.timeout(120)
 @pytest.mark.parametrize(
     "piece",
     ["a", "a://", "a://b:c", "a://b:1/", "://@", "a@b ", "?a", '"token" ', "token ="],

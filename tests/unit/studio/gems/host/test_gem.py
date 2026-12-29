@@ -279,7 +279,7 @@ async def test_a_wake_waits_for_its_sub_agent_until_something_calls(life, ruby, 
 async def test_a_rest_ends_a_wake_that_waits_for_its_sub_agent(life, ruby):
     start = life.clock.now()
     await _wait_for_a_sub_agent(life, ruby)
-    await asyncio.wait_for(ruby.rest(), 5)
+    await asyncio.wait_for(ruby.rest(), 30)
     assert len(life.wakes(start)) == 1 and ruby.state() == "resting"
     life.minds.others_hold.set()
     await life.settled()

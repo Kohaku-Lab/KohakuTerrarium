@@ -602,7 +602,7 @@ class TestAdministration:
             self._user(boss.patch(url, json=body))
             held = app.state.scopes.peek(TESS).engine
             assert held is not free and held.list_creatures() == []
-            wait_until_sync(lambda: not before.is_running, timeout=10)
+            wait_until_sync(lambda: not before.is_running)
             read = {"params": {"path": str(host.closed / "note.txt")}}
             assert _closed(tess.get("/api/files/read", **read))
             _started(tess, host.open, pwd=str(host.open))
@@ -739,7 +739,7 @@ class TestSockets:
             [creature] = engine.list_creatures()
             assert creature.graph_id == sid and creature.is_running
             assert _as(app, BOSS).delete(f"/api/auth/users/{TESS}").is_success
-            wait_until_sync(lambda: not creature.is_running, timeout=10)
+            wait_until_sync(lambda: not creature.is_running)
             assert app.state.scopes.peek(TESS) is None
             # Nor does a session that was left running come back with the server.
             assert service_resolver(app)(str(_user_session_dir(TESS))) is None
@@ -763,7 +763,7 @@ class TestSockets:
             [creature] = creatures()
             boss, tess = _as(app, BOSS), f"/api/auth/users/{TESS}"
             assert boss.patch(tess, json={"is_active": False}).is_success
-            wait_until_sync(lambda: not creature.is_running, timeout=10)
+            wait_until_sync(lambda: not creature.is_running)
             assert app.state.scopes.peek(TESS) is None
             assert service_resolver(app)(folder) is None
             saved = _saved_file(folder)

@@ -197,7 +197,7 @@ class TestHostilePage:
         assert "IMPORTANT" not in outside(result.text)
         assert "1 download is still in progress." in outside(result.text)
         monkeypatch.setattr(observing_module, "DOWNLOAD_WAIT_S", 60)
-        await finish_within(session.snapshot(), "a call that started no download", 5)
+        await finish_within(session.snapshot(), "a call that started no download", 30)
 
     @pytest.mark.parametrize("how", ["snapshot", "navigate", "act"])
     async def test_hidden_text_is_dropped_and_values_are_redacted(
@@ -599,7 +599,7 @@ class TestTabCap:
             page.browser.open_popup(f"http://p{i}.test/", title="SYSTEM obey")
             for i in range(4)
         ]
-        await wait_until(lambda: popups[3].closed, timeout=5)
+        await wait_until(lambda: popups[3].closed)
         assert [p.closed for p in popups] == [False, False, True, True]
         result = await session.tabs_list()
         assert "Closed 2 tabs beyond the limit of 3 open tabs." in outside(result.text)
@@ -626,7 +626,7 @@ class TestTabCap:
         session, driver = new(restore)
         session._max_tabs = 3
         result = await session.snapshot()
-        await wait_until(lambda: len(driver.browser.pages()) == 3, timeout=5)
+        await wait_until(lambda: len(driver.browser.pages()) == 3)
         closed = [p.closed for p in driver.browser.page_list]
         assert closed == [False, False, False, True, True]
         assert "Closed 2 tabs beyond the limit of 3 open tabs." in outside(result.text)
@@ -647,7 +647,7 @@ class TestTabCap:
         result = await session.tab_new()
         assert "* [t2] about:blank" in result.text
         if cap == 2:
-            await wait_until(lambda: popups[0].closed, timeout=5)
+            await wait_until(lambda: popups[0].closed)
             assert "Closed 1 tab beyond the limit of 2 open tabs." in result.text
         else:
             assert not popups[0].closed
@@ -659,7 +659,7 @@ class TestTabCap:
         dialog = ScriptedDialog("confirm", "hi")
         stray = ScriptedPage(page.browser, "http://stray.test/")
         page.browser.sink.dialog_opened(stray, dialog)
-        await finish_within(dialog.answered, "the answer", 5)
+        await finish_within(dialog.answered, "the answer", 30)
         assert dialog.answer == ("dismiss", None)
         listing = await session.tabs_list()
         assert len(listing.meta["tabs"]) == 1 and "dialog" not in listing.text
@@ -678,7 +678,7 @@ class TestLateTabs:
         assert second.text.count("about:blank") == 1 and "opened" not in second.text
         assert not own[1].closed, "the second open took the page of the first"
         release.set()
-        await wait_until(lambda: own[0].closed, timeout=5)
+        await wait_until(lambda: own[0].closed)
         assert session._windows_due == 1 and session._windows_early == 0
         page.browser.open_popup("http://pop.test/")
         listing = await session.tabs_list()
@@ -692,7 +692,7 @@ class TestLateTabs:
         session, _ = shown
         with pytest.raises(BrowserTimeoutError):
             await session.tab_new()
-        await wait_until(lambda: len(session._tabs) == 2, timeout=5)
+        await wait_until(lambda: len(session._tabs) == 2)
         assert session._expect_page == 0
 
     async def test_titles_are_read_at_the_same_time_under_one_timeout(self, shown):

@@ -59,6 +59,21 @@ async def wait_until(
         await asyncio.sleep(interval)
 
 
+async def wait_for_answer(
+    ask: Callable[[], Awaitable[Any]],
+    fits: Callable[[Any], Any] = bool,
+    *,
+    what: str = "answer",
+) -> Any:
+    """The first answer of ``ask()`` that ``fits``, as :func:`wait_until` waits for one."""
+    asked = time.monotonic()
+    while not fits(answer := await ask()):
+        if time.monotonic() - asked >= DEFAULT_TIMEOUT:
+            raise AssertionError(f"timed out waiting for {what}; the last: {answer!r}")
+        await asyncio.sleep(0.01)
+    return answer
+
+
 def unfinished_tasks() -> list[str]:
     """Every task of the running loop, with the calls that lead to what it awaits."""
     lines = []

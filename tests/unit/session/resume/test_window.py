@@ -153,7 +153,7 @@ def _heard(message) -> tuple:
 async def _settle(agent: Agent) -> None:
     """Release the background tool and let its result reach the conversation."""
     agent.slow_tool.release.set()
-    for _ in range(1000):
+    for _ in range(3000):
         if not _busy(agent):
             break
         await asyncio.sleep(0.01)

@@ -48,11 +48,12 @@ def _resize_image(block: dict[str, Any], limit: int) -> dict[str, Any]:
             format = "JPEG" if image.format == "MPO" else image.format
             if format not in _MIME_TYPES or max(image.size) <= limit:
                 return block
-            oriented = ImageOps.exif_transpose(image)
-            if oriented.mode == "P" or "transparency" in oriented.info:
-                oriented = oriented.convert("RGBA")
-            elif oriented.mode == "1":
-                oriented = oriented.convert("L")
+            ImageOps.exif_transpose(image, in_place=True)
+            oriented: Image.Image = image
+            if image.mode == "P" or "transparency" in image.info:
+                oriented = image.convert("RGBA")
+            elif image.mode == "1":
+                oriented = image.convert("L")
             width, height = oriented.size
             scale = limit / max(width, height)
             size = (max(1, round(width * scale)), max(1, round(height * scale)))

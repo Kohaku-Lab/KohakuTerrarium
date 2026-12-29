@@ -73,21 +73,27 @@ tools:
 | --- | --- | --- |
 | 1 | 生物的基础提示词 | 总是 |
 | 2 | `## Presenting your answer` | 有插件的 `presentation_contribution()` 返回了内容 |
-| 3 | `## Available Functions` | `tool_format != "native"` |
-| 4 | `## Function Documentation` | 有工具的层级是 `full` |
-| 5 | `## Tool guidance` | 有工具的 `prompt_contribution()` 返回了内容 |
-| 6 | 插件贡献 | 已注册的插件返回了内容 |
-| 7 | `## Skills` | 技能 registry 不为空 |
-| 8 | `## Working with the group` | 生物和别的生物同在一个团队，或者有频道或输出转发 |
-| 9 | `## Your place in the group` | 条件同 8：它的名字、频道和输出转发 |
-| 10 | `## Your team` | 生物和别的生物同在一个团队 |
-| 11 | `## Untrusted content` | `include_hints_in_prompt` |
-| 12 | `## Calling functions` | `tool_format != "native"` |
-| 13 | `## Output format` | `include_hints_in_prompt` 且 `tool_format != "native"` |
-| 14 | `## Execution model` | `include_hints_in_prompt`，且有可见的工具或子代理；见下文 |
-| 15 | 工作目录，一行 | `include_hints_in_prompt`，有在工作目录里干活的可见工具，且基础提示词没提过它 |
+| 3 | `## Execution model` | `include_hints_in_prompt`，且有可见的工具或子代理；见下文 |
+| 4 | `## Untrusted content` | `include_hints_in_prompt` |
+| 5 | `## Available Functions` | `tool_format != "native"` |
+| 6 | `## Function Documentation` | 有工具的层级是 `full` |
+| 7 | `## Tool guidance` | 有工具的 `prompt_contribution()` 返回了内容 |
+| 8 | 插件贡献 | 已注册的插件返回了内容 |
+| 9 | `## Skills` | 技能 registry 不为空 |
+| 10 | `## Calling functions` | `tool_format != "native"` |
+| 11 | `## Output format` | `include_hints_in_prompt` 且 `tool_format != "native"` |
+| 12 | 工作目录和操作系统，一行 | `include_hints_in_prompt`，且有在文件夹里干活的可见工具；基础提示词提过工作目录就不再写它，工具在别处干活时不写操作系统 |
+| 13 | 工具所在的另一处 | 生物的工具在另一台电脑上干活 |
+| 14 | `## The graph` | 生物能调用 `group_add_node`，或条件同 15 |
+| 15 | `## Working with the group` | 生物和别的生物在同一张关系图里，或者有频道或输出转发 |
+| 16 | `## Your place in the group` | 条件同 15：它的名字、频道和输出转发 |
+| 17 | `## Your team` | 生物和别的生物在同一张关系图里 |
 
-第 8 到第 10 区段由 `terrarium/runtime_prompt.py` 渲染进一个带哨兵标记的块，每次拓扑变化都重新组合，所以不会过时。单独一只生物在这几段上花 0 字节；一接上线，这块就出现。它们不重复团队工具描述里已经说过的内容；随每条频道或转发变化的部分单独成段，这样告知这类变化时不用带上其余内容。
+顺序从一般到具体：这只生物是谁、怎么回答、每次调用都要守什么、它能做什么，最后才是只属于这次对话的内容。最后这部分每个对话都不一样，所以它前面的文字保持不变，供应商的缓存用得上。
+
+每件事只说一次，说在用得到的地方：每次调用都适用的写在区段里，某个调用才需要的写在工具上，少见的情况放在 `## Reference` 之下。
+
+第 14 到第 17 区段由 `terrarium/runtime_prompt.py` 渲染进一个带哨兵标记的块，每次拓扑变化都重新组合，所以不会过时。`## The graph` 说清团队是什么：一张成员彼此平等的关系图，而不是一棵树；以及什么时候用消息、频道还是输出转发。单独一只生物，只要能创建帮手就带着这一段，因为它在有团队之前就要决定团队怎么组；不能创建帮手的，单独时在这几段上花 0 字节。一接上线，另外三段就出现在它旁边。它们不重复团队工具描述里已经说过的内容；随每条频道或转发变化的部分单独成段，这样告知这类变化时不用带上其余内容。
 
 <a id="对话进行中的改变"></a>
 
@@ -118,11 +124,12 @@ tools:
 
 `prompt/framework_hints.py` 里有六个标准、可覆盖的块：`framework.execution_model`、`framework.call_syntax`、`framework.output_model`、`framework.untrusted_content`、`framework.group_model`、`framework.group_growth`。`kohaku.yaml` 里包级别的 `framework_hints:` 合并在生物级别的 `framework_hint_overrides` 之下；空字符串表示整块不要。
 
-覆盖只换掉块的文字，不换它的条件：主题存在时这块才出现。`## Execution model` 由几个部分拼成，每个部分只在它讲的东西可见时保留（扣掉插件可见性、缺失的渲染器和关掉的工具之后）：
+覆盖只换掉块的文字，不换它的条件：主题存在时这块才出现。覆盖了 `framework.group_model` 的话，这一份同时顶替 `## The graph` 和 `## Working with the group`。`## Execution model` 由几个部分拼成，每个部分只在它讲的东西可见时保留（扣掉插件可见性、缺失的渲染器和关掉的工具之后）：
 
 | 部分 | 保留条件 |
 | --- | --- |
-| 工具结果在下一次调用时送达；调用纪律那一行 | 总是（只要这个区段存在） |
+| 工具结果在下一次调用时送达 | 总是（只要这个区段存在） |
+| 发调用时只写调用本身，旁边不写别的 | `tool_format != "native"` |
 | 子代理默认在后台运行 | 有可见的子代理 |
 | 接受 `run_in_background` 的工具 | 有声明了 `supports_background` 的可见工具 |
 | 后台工作只汇报一次；说一下启动了什么，不要轮询或重复做 | 上面两个条件任一成立 |

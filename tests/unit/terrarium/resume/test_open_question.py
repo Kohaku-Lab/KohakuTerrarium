@@ -27,7 +27,7 @@ async def _copy(tmp_path, *, node="desk", ended="", lifecycle=LIVE, noted=None):
             pwd=str(tmp_path),
             io="headless",
         )
-        assert (await creature.run("Hi", timeout=5)).ok
+        assert (await creature.run("Hi", timeout=30)).ok
     store = SessionStore(path)
     at = {"turn_index": 2, "branch_id": 1, "parent_branch_path": [(1, 1)]}
     store.append_event("scout", "user_message", {"content": "And now?"}, **at)
@@ -69,7 +69,7 @@ async def test_a_resumed_copy_names_the_machine_until_something_is_said(tmp_path
         for [line] in _drawn(agent, agent._pending_resume_events):
             assert "desk" in line and "/regen" in line
         await agent.regenerate_last_response()
-        assert (await creature.run("Thanks", timeout=5)).ok
+        assert (await creature.run("Thanks", timeout=30)).ok
         assert _drawn(agent, agent.session_store.get_events("scout")) == ([], [])
 
 

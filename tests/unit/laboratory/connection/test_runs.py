@@ -95,7 +95,7 @@ async def test_a_run_goes_on_where_the_line_broke_and_lets_a_message_pass(
             assert at_host(runs_of) == {} and wire.carried < size
             wire.cut()
             wire.repair()
-            await wait_until(lambda: at_host(runs_of) == runs_of(store), timeout=30)
+            await wait_until(lambda: at_host(runs_of) == runs_of(store))
             # From the start again would be another half of it.
             assert wire.carried < size * 1.4
         await worker.stop()

@@ -27,8 +27,9 @@ class Held(ScriptedLLM):
             await self.go.wait()
 
 
+@pytest.mark.parametrize("disk", ["quick", "slow"])
 @pytest.mark.parametrize("change", ["joins", "is joined", "splits"])
-async def test_the_work_is_given_once(tmp_path, change):
+async def test_the_work_is_given_once(tmp_path, monkeypatch, change, disk):
     folder = tmp_path / "probe"
     folder.mkdir()
     (folder / "config.yaml").write_text(
@@ -52,6 +53,17 @@ async def test_the_work_is_given_once(tmp_path, change):
             assignee_creature_id=worker.creature_id,
         )
         manager = team.drives.manager_for(worker.graph_id)
+        write = manager.repository.mark_delivery
+        together = worker.graph_id == other.graph_id
+
+        async def slowly(*args, **how):
+            """That the work was given is written after the graph has changed."""
+            await wait_until(lambda: together != (worker.graph_id == other.graph_id))
+            await asyncio.sleep(0.5)
+            return await write(*args, **how)
+
+        if disk == "slow":
+            monkeypatch.setattr(manager.repository, "mark_delivery", slowly)
         drive = await manager.create_drive(
             request, actor=USER, graph_id=worker.graph_id, is_privileged=True
         )

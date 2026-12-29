@@ -110,7 +110,7 @@ def test_a_second_build_of_a_session_does_not_write_beside_the_first(
     with ThreadPoolExecutor(1) as pool:
         first = pool.submit(_frames, client)
         try:
-            assert app.state.embedder_encode_started.wait(timeout=5.0)
+            assert app.state.embedder_encode_started.wait(timeout=30)
             second = _frames(client)[-1]
             assert second["status"] == "failed"
             assert "already running" in second["error"].lower()

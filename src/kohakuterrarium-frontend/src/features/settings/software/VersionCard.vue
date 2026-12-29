@@ -17,15 +17,21 @@
     <div v-if="auth.mayChangeHost" class="kt-v2-line border-t pt-3 flex items-center gap-3 flex-wrap" :data-status="update.status.value">
       <span :class="[statusIcon, statusTone]" class="kt-text-title shrink-0" />
       <div class="flex-1 min-w-48">
-        <div class="kt-text-body text-warm-800 dark:text-warm-100" :class="update.managed.value && 'font-medium'">{{ statusText }}</div>
+        <div class="kt-text-body text-warm-800 dark:text-warm-100" :class="(update.managed.value || waiting) && 'font-medium'">{{ statusText }}</div>
         <div v-if="checkedText" class="kt-text-caption text-warm-500">{{ checkedText }}</div>
       </div>
-      <div v-if="update.managed.value" class="flex items-center gap-2 flex-wrap">
+      <div v-if="update.managed.value || waiting" class="flex items-center gap-2 flex-wrap">
+        <KButton v-if="waiting && restart" variant="primary" size="sm" :disabled="asking" data-action="restart" @click="restart">{{ t("replaced.restart") }}</KButton>
         <KButton v-if="update.status.value === 'available'" variant="primary" size="sm" :disabled="update.busy.value || update.progress.running" data-action="update" @click="update.startUpdate()">{{ updateLabel }}</KButton>
-        <KButton size="sm" :disabled="update.busy.value" data-action="check" @click="update.checkNow()"><span v-if="update.busy.value" class="i-carbon-renew animate-spin" />{{ t("software.action.check") }}</KButton>
-        <KButton v-if="update.canRollback.value" size="sm" variant="ghost" data-action="rollback" @click="update.rollBack()">{{ t("software.action.rollback", { version: update.previous.value.version }) }}</KButton>
+        <KButton v-if="!waiting" size="sm" :disabled="update.busy.value" data-action="check" @click="update.checkNow()"><span v-if="update.busy.value" class="i-carbon-renew animate-spin" />{{ t("software.action.check") }}</KButton>
+        <KButton v-if="update.canRollback.value" size="sm" variant="ghost" data-action="rollback" @click="update.rollBack()">{{ t(staysWithIt ? "software.action.stay" : "software.action.rollback", { version: update.previous.value.version }) }}</KButton>
       </div>
       <KButton v-else-if="update.state.package" size="sm" :disabled="update.busy.value" data-action="check" @click="update.checkNow()"><span v-if="update.busy.value" class="i-carbon-renew animate-spin" />{{ t("software.action.check") }}</KButton>
+    </div>
+
+    <div v-if="auth.mayChangeHost && waiting && update.returns.value" class="flex items-center gap-3 flex-wrap" data-returns>
+      <p class="flex-1 min-w-48 kt-text-body text-warm-700 dark:text-warm-200">{{ t("software.returns", { version: update.returns.value }) }}</p>
+      <KButton size="sm" :disabled="update.busy.value" data-action="notify" @click="update.edit({ updateMode: 'notify-on-launch' })">{{ t("software.mode.notify-on-launch") }}</KButton>
     </div>
 
     <p v-if="auth.mayChangeHost && update.canRollback.value && update.previous.value.older_sessions" class="kt-text-caption text-warm-500" data-older-sessions>{{ t("software.rollback.older", { version: update.previous.value.version, current: version }) }}</p>
@@ -52,6 +58,7 @@ import { computed } from "vue"
 
 import BrandMark from "@/design/marks/BrandMark.vue"
 import KButton from "@/design/ActionButton.vue"
+import { useInstalledNext } from "@/features/update/installedNext"
 import CommandLine from "@/features/accounts/hosts/fields/CommandLine.vue"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { dateText } from "@/platform/time/dateText"
@@ -65,25 +72,31 @@ const props = defineProps({
 })
 
 const { t } = useI18n()
+const { replaced, asking, restart } = useInstalledNext()
+
+/** Whether another KT is installed and starts next; this one runs until then. */
+const waiting = computed(() => props.update.status.value === "waiting")
+/** Whether the version to go back to is the one that still runs. */
+const staysWithIt = computed(() => waiting.value && props.update.previous.value.version === props.diagnostics?.version)
 
 /** The release this server runs from; a checkout may share its home with one that it is not. */
-const release = computed(() => (props.update.managed.value || props.update.state.package || !props.diagnostics ? props.update.state.active : null))
+const release = computed(() => (!waiting.value && (props.update.managed.value || props.update.state.package || !props.diagnostics) ? props.update.state.active : null))
 const version = computed(() => release.value?.version || props.diagnostics?.version || "—")
 
 const meta = computed(() => {
   const parts = []
-  const kind = props.diagnostics?.install_kind
-  if (kind && kind !== "phone") parts.push(kind === "wrapper" ? t("about.installWrapper") : t("about.installUser"))
   if (props.update.state.platform) parts.push(props.update.state.platform)
   if (release.value?.build_id) parts.push(t("software.build", { id: release.value.build_id }))
   return parts
 })
 
-const statusIcon = computed(() => ({ current: "i-carbon-checkmark-filled", available: "i-carbon-upgrade", reinstall: "i-carbon-upgrade", unknown: "i-carbon-help", unmanaged: "i-carbon-information", container: "i-carbon-information" })[props.update.status.value])
-const statusTone = computed(() => ({ current: "text-aquamarine", available: "text-iolite dark:text-iolite-light", reinstall: "text-iolite dark:text-iolite-light" })[props.update.status.value] || "text-warm-400")
+const statusIcon = computed(() => ({ waiting: "i-carbon-renew", current: "i-carbon-checkmark-filled", available: "i-carbon-upgrade", reinstall: "i-carbon-upgrade", unknown: "i-carbon-help", unmanaged: "i-carbon-information", container: "i-carbon-information" })[props.update.status.value])
+const statusTone = computed(() => ({ waiting: "text-iolite dark:text-iolite-light", current: "text-aquamarine", available: "text-iolite dark:text-iolite-light", reinstall: "text-iolite dark:text-iolite-light" })[props.update.status.value] || "text-warm-400")
 
 const statusText = computed(() => {
   switch (props.update.status.value) {
+    case "waiting":
+      return replaced.value.harmed ? t("replaced.harmed") : t("replaced.newer", { version: replaced.value.version })
     case "current":
       return t("software.status.current")
     case "available":
@@ -107,7 +120,7 @@ const updatedBy = computed(() => {
 
 const checkedText = computed(() => {
   const at = props.update.checkedAt.value
-  if (!at || ["unmanaged", "container"].includes(props.update.status.value)) return ""
+  if (!at || ["waiting", "unmanaged", "container"].includes(props.update.status.value)) return ""
   const date = new Date(at)
   return Number.isNaN(date.getTime()) ? "" : t("software.status.checked", { time: dateText(date) })
 })

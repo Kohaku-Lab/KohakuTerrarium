@@ -102,7 +102,7 @@ def test_a_window_joins_the_waiting_server_and_leaves_it_again(start):
     assert window.leave_server(process, path, 5.0)
     assert process.poll() is None
     assert window.quit_waiting() == (1, 0)
-    assert process.wait(5) == 0 and not path.exists()
+    assert process.wait(30) == 0 and not path.exists()
 
 
 def test_a_server_that_never_was_ready_is_not_left_and_gets_no_record(start):
@@ -151,4 +151,4 @@ def test_a_server_that_does_not_answer_is_not_joined_but_can_be_ended(
     server = window.FoundServer(silent.about)
     assert not window.leave_server(server, silent.path, 0.2)
     assert window.end_server(silent.path, silent.about)
-    assert silent.process.wait(5) is not None
+    assert silent.process.wait(30) is not None

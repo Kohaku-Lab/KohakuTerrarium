@@ -28,7 +28,7 @@ async def test_a_tab_says_the_config_of_its_creature_also_without_a_model(model)
         screen.app.query_one("#chat-tabs").active = f"tab-{_safe_id('worker')}"
         panel = screen.app.query_one("#session-panel")
         config = "config: swe (@kt-biome/creatures/swe)"
-        await wait_until(lambda: config in words(panel), timeout=10, what=config)
+        await wait_until(lambda: config in words(panel), what=config)
         assert ("model: provider/model" in words(panel)) is bool(model)
 
 
@@ -52,7 +52,6 @@ async def test_after_a_merge_the_side_is_about_the_new_graph():
         panel = screen.app.query_one("#terrarium-panel")
         await wait_until(
             lambda: all(name in words(panel) for name in ("other", "talk")),
-            timeout=10,
             what="the other creature and the channel",
         )
         assert "focus" not in words(panel)

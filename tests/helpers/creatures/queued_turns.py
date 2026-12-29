@@ -86,7 +86,7 @@ class QueuedTurns:
         await self.settle()
         calls = self.llm.call_count
         self.gate.release.set()
-        await wait_until(lambda: self.llm.call_count > calls, timeout=10)
+        await wait_until(lambda: self.llm.call_count > calls)
         await self.settle()
 
     def background(self, work) -> asyncio.Task:

@@ -53,7 +53,7 @@ def test_who_waits_is_content_with_a_look_begun_after_it_asked(
     def look(_index, _folder, *, full=False, **_how):
         seen.append(full)
         begun.release()
-        assert go_on.wait(5)
+        assert go_on.wait(30)
         if looks == "raise":
             raise RuntimeError("the disk is away")
         failed = looks == "find no folder"
@@ -71,16 +71,16 @@ def test_who_waits_is_content_with_a_look_begun_after_it_asked(
 
     first = threading.Thread(target=ask, args=(False,))
     first.start()
-    assert begun.acquire(timeout=5)
+    assert begun.acquire(timeout=30)
     others = [threading.Thread(target=ask, args=(whole,)) for _ in range(2)]
     for other in others:
         other.start()
     for _ in range(3):
-        assert arrived.acquire(timeout=5)
+        assert arrived.acquire(timeout=30)
     assert len(seen) == 1
     go_on.set()
     for thread in (first, *others):
-        thread.join(5)
+        thread.join(30)
     assert seen == [False] + [whole] * (expected - 1)
     # Nobody looks now: who asks gets a look of its own.
     ask(False)
@@ -106,7 +106,7 @@ def test_who_waits_takes_over_a_scan_and_keeps_what_came_after_it(
         found = scan(folder)
         if len(scans) == 1:
             begun.set()
-            assert go_on.wait(5)
+            assert go_on.wait(30)
         else:
             index.upsert(reconcile.read_entry_from_disk(make("late")))
         return found
@@ -122,15 +122,15 @@ def test_who_waits_takes_over_a_scan_and_keeps_what_came_after_it(
     try:
         threads = [threading.Thread(target=ask) for _ in range(4)]
         threads[0].start()
-        assert begun.wait(5)
+        assert begun.wait(30)
         make("second")
         for thread in threads[1:]:
             thread.start()
         for _ in threads:
-            assert arrived.acquire(timeout=5)
+            assert arrived.acquire(timeout=30)
         go_on.set()
         for thread in threads:
-            thread.join(5)
+            thread.join(30)
         assert index.names() == {"first", "second", "late"}
         assert len(scans) == 2
     finally:

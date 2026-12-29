@@ -7,7 +7,6 @@ the first. What both used is counted once. A branch takes along what was done up
 whoever is given the session does not get it, and nobody finds it as words of the creature.
 """
 
-import shutil
 from contextlib import closing
 from pathlib import Path
 
@@ -21,6 +20,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.viewer.views import read_view
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from tests.helpers.sessions.live_copy import copy_of_live
 
 CREATURE = """\
 name: ann
@@ -108,8 +108,7 @@ async def test_an_agent_that_a_plugin_runs_is_in_the_session(tmp_path, monkeypat
             "subagent_token_usage"
         ] * 2, "only what it used is told to the creature's log"
         store.flush()
-        ignore = shutil.ignore_patterns("*.lock")
-        shutil.copytree(sessions, after, ignore=ignore)
+        copy_of_live(sessions, after)
         await beside.stop()
 
     (path,) = after.glob("*.kohakutr")

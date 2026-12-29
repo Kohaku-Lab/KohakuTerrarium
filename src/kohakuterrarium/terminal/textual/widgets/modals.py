@@ -50,7 +50,7 @@ class SelectionModal(ModalScreen[str | None]):
 
     def compose(self):
         items = []
-        self._highlight_idx = 0
+        highlighted = 0
         for i, opt in enumerate(self._options):
             label = opt.get("label", opt.get("value", ""))
             extra = opt.get("provider", "")
@@ -58,18 +58,16 @@ class SelectionModal(ModalScreen[str | None]):
             line = f"{label}  ({extra}){marker}" if extra else f"{label}{marker}"
             items.append(Option(line, id=opt.get("value", label)))
             if opt.get("selected"):
-                self._highlight_idx = i
-        yield Vertical(
-            OptionList(*items, id="select-list"),
+                highlighted = i
+        choices = OptionList(*items, id="select-list")
+        choices.highlighted = highlighted
+        container = Vertical(
+            choices,
             Static(say("enter select · esc cancel"), classes="hint"),
             id="select-container",
         )
-
-    def on_mount(self) -> None:
-        container = self.query_one("#select-container", Vertical)
         container.border_title = self._title
-        ol = self.query_one("#select-list", OptionList)
-        ol.highlighted = self._highlight_idx
+        yield container
 
     def on_option_list_option_selected(self, event: OptionList.OptionSelected):
         self.dismiss(event.option.id)
@@ -113,14 +111,13 @@ class ConfirmModal(ModalScreen[bool]):
         self._message = message
 
     def compose(self):
-        yield Vertical(
+        container = Vertical(
             Static(self._message),
             Static(f"y {say('Yes')}  n/Esc {say('No')}", classes="hint"),
             id="confirm-container",
         )
-
-    def on_mount(self) -> None:
-        self.query_one("#confirm-container", Vertical).border_title = say("Confirm")
+        container.border_title = say("Confirm")
+        yield container
 
     def action_confirm(self):
         self.dismiss(True)

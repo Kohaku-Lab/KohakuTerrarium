@@ -28,8 +28,8 @@ into the destination graph(s).
 """
 
 from contextlib import nullcontext
-from dataclasses import dataclass, replace
-from datetime import datetime
+from dataclasses import dataclass, field, replace
+from datetime import datetime, timezone
 from functools import partial
 from typing import Any
 
@@ -51,8 +51,10 @@ from kohakuterrarium.terrarium.drive.store.store import SqliteDriveRepository
 from kohakuterrarium.terrarium.drive.wire import (
     WIRE_SCHEMA_VERSION,
     pack_drive_assignment,
+    pack_drive_delivery,
     pack_drive_record,
     unpack_drive_assignment,
+    unpack_drive_delivery,
     unpack_drive_record,
 )
 from kohakuterrarium.utils.logging import get_logger
@@ -87,15 +89,30 @@ class _DriveSource:
     gid: str
     memory_repo: Any = None
     store_path: str | None = None
+    # Deliveries whose turn runs, also when their rows do not say so yet.
+    given: set[str] = field(default_factory=set)
 
     async def export(self) -> dict[str, Any]:
         if self.memory_repo is not None:
-            return await self.memory_repo.export_rows()
+            return self._with_given(await self.memory_repo.export_rows())
         repo = SqliteDriveRepository(self.store_path)
         try:
-            return await repo.export_rows()
+            return self._with_given(await repo.export_rows())
         finally:
             repo.close_blocking()
+
+    def _with_given(self, payload: dict[str, Any]) -> dict[str, Any]:
+        rows = [unpack_drive_delivery(one) for one in payload["deliveries"]]
+        now = datetime.now(timezone.utc)
+        payload["deliveries"] = [
+            pack_drive_delivery(
+                replace(row, state="admitted", admitted_at=now)
+                if row.delivery_id in self.given and row.state == "claimed"
+                else row
+            )
+            for row in rows
+        ]
+        return payload
 
 
 def _capture(runtime: Any, gid: str) -> _DriveSource | None:
@@ -157,13 +174,17 @@ async def drain(runtime: Any) -> None:
             keep_gid, sources = entry[1], entry[2]
             before, after = {keep_gid, *sources}, [keep_gid]
             apply = partial(_apply_merge, runtime, keep_gid, sources)
+            captured = [*sources.values()]
         else:
             before, after = {entry[1]}, entry[2]
             apply = partial(_apply_split, runtime, *entry[1:])
+            captured = [entry[3]]
         for gid in before:
             await runtime._drain_reconcile(gid)
         managers = [m for gid in before if (m := runtime.registry.peek(gid))]
         turns = [turn for m in managers for turn in m.dispatcher.give_up_turns()]
+        for source in captured:
+            source.given = {turn.delivery.delivery_id for turn in turns}
         try:
             await apply()
         finally:

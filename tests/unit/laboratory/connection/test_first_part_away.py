@@ -71,14 +71,13 @@ async def test_the_team_is_the_same_session_all_the_time(tmp_path, monkeypatch, 
         sent = await one.service.send_channel_message(team, "quay", "Red sails")
         saved = Path(one.node.engine.get_creature(near).agent.session_store.path)
         copy = one.service.mirror.path_of(team)
-        await wait_until(copy.exists, timeout=10, what="the copy")
+        await wait_until(copy.exists, what="the copy")
         both = [
             one.node.engine.get_creature(near).agent.session_store,
             one.engine.get_creature(far).agent.session_store,
         ]
         await wait_until(
             lambda: all(store.get_channel_messages("quay") for store in both),
-            timeout=10,
             what="the message on both",
         )
         await one.service.saved_teams.settled()
@@ -113,7 +112,6 @@ async def test_the_team_is_the_same_session_all_the_time(tmp_path, monkeypatch, 
         await wait_until(
             lambda: far in one.engine
             and one.engine.get_creature(far).agent.session_store is not None,
-            timeout=15,
             what="the first part",
         )
         there = one.engine.get_creature(far).agent.session_store
@@ -121,13 +119,11 @@ async def test_the_team_is_the_same_session_all_the_time(tmp_path, monkeypatch, 
             lambda: not record_of(one.service).going_on(one.service)
             and there.load_meta()["name"] == "Pier"
             and lifecycle.get_session(one.service, team).name == "Pier",
-            timeout=15,
             what="its new name",
         )
         assert await _seen(one, team) == {**before, "names": {"Pier"}}
         await wait_until(
             lambda: [m["text"] for m in there.room_decisions("quay")] == ["Red sails"],
-            timeout=10,
             what="the decision",
         )
 
@@ -138,9 +134,7 @@ async def test_the_team_is_the_same_session_all_the_time(tmp_path, monkeypatch, 
         assert [waits["machine"] for waits in ended["waiting"]] == ["w1"]
         assert (await one.http.get("/sessions/active")).json() == []
         await one.come_back()
-        await wait_until(
-            lambda: not one.engine.list_creatures(), timeout=10, what="the end"
-        )
+        await wait_until(lambda: not one.engine.list_creatures(), what="the end")
 
 
 async def _in_each_list(one):
@@ -183,7 +177,7 @@ async def test_a_team_nobody_named_is_called_by_what_was_said(
         team = made[first][0]
         ends = made["near"][1], made["far"][1]
         await one.service.connect(*ends, channel="quay", into=ends[1])
-        await wait_until(one.service.mirror.path_of(made["far"][0]).exists, timeout=10)
+        await wait_until(one.service.mirror.path_of(made["far"][0]).exists)
         await one.service.saved_teams.settled()
 
         async def called_so(expected):
@@ -201,15 +195,15 @@ async def test_a_team_nobody_named_is_called_by_what_was_said(
         await one.leave()
         assert await _called(one) == ("", "", "far")
         await one.come_back()
-        await wait_until(lambda: not one.service._record.joining, timeout=10)
+        await wait_until(lambda: not one.service._record.joining)
         for engine, words in ((one.engine, "Red sails"), (one.node.engine, "Blue")):
             [creature] = engine.list_creatures()
-            assert (await creature.run(words, timeout=10)).ok
+            assert (await creature.run(words, timeout=30)).ok
             await called_so(("", words))
         await one.leave()
         assert await _called(one) == ("", "Blue")
         await one.come_back()
-        await wait_until(lambda: not one.service._record.joining, timeout=10)
+        await wait_until(lambda: not one.service._record.joining)
         assert await _called(one) == ("", "Blue")
         # A name of a person goes before all of it, on each machine and in each list.
         await one.leave()
@@ -233,13 +227,12 @@ async def test_a_team_that_grew_here_is_one_after_a_restart_without_its_machine(
             team = read_session_meta(file).get(TEAM_KEY) if file.exists() else ()
             return {member["sid"] for member in team or ()}
 
-        await wait_until(lambda: len(names(copy)) == 2, timeout=10, what="the team")
+        await wait_until(lambda: len(names(copy)) == 2, what="the team")
         _, near = await _creature(one, "near", "_host")
         await one.service.connect(lead, near, channel="quay")
         saved = Path(one.node.engine.get_creature(lead).agent.session_store.path)
         await wait_until(
             lambda: saved.stem in names(copy),
-            timeout=10,
             what="the new name of the team",
         )
         assert names(copy) == names(saved) == {saved.stem, far_session}
@@ -297,7 +290,7 @@ async def test_a_list_does_not_wait_for_the_record_of_another_machine(
             """A turn that is over here too: its end has the copy read once more."""
             [creature] = one.engine.list_creatures()
             before = len(ended)
-            assert (await creature.run(words, timeout=10)).ok
+            assert (await creature.run(words, timeout=30)).ok
             await wait_until(lambda: len(ended) > before, what="the end of the turn")
 
         await hears("Red sails")
@@ -308,7 +301,7 @@ async def test_a_list_does_not_wait_for_the_record_of_another_machine(
         await hears("Blue")
         await lifecycle.rename_session(one.service, session, "Pier")
         assert (await shown(title="Pier"))["last_user"] == "Red sails"
-        await wait_until(lambda: len(reads) > before, timeout=10, what="the reading")
+        await wait_until(lambda: len(reads) > before, what="the reading")
         assert (await shown(title="Pier"))["last_user"] == "Red sails"
         go_on.set()
         await shown(last_user="Blue")

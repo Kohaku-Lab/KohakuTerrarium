@@ -161,7 +161,7 @@ class TestLifecycleOps:
                 _msg("apply_recipe", body | {"session_name": "Later"})
             )
             assert "error" not in out
-            await wait_until(lambda: told, timeout=5, what="the first word")
+            await wait_until(lambda: told, what="the first word")
             kind, first = told[0]
             assert kind == "meta" and first["meta"]["name"] == "Later"
         finally:
@@ -180,7 +180,7 @@ class TestLifecycleOps:
             engine, _MirrorLink(mirror), session_dir=tmp_path / "worker"
         )
         await engine.attach_session(graph_id, session_path)
-        await wait_until(copy.exists, timeout=5, what="mirror")
+        await wait_until(copy.exists, what="mirror")
         try:
             out = await adapter._dispatch(
                 _msg("discard_recipe", {"graph_id": graph_id})

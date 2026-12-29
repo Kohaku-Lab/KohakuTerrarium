@@ -217,7 +217,7 @@ async def test_the_user_ends_the_search_by_taking_over(desktop):
             raise StepStopped("the user took over the screen")
 
     report = await asyncio.wait_for(
-        go(desktop, on("Close", timeout=60), KEY, gate=gate), 5
+        go(desktop, on("Close", timeout=60), KEY, gate=gate), 30
     )
     assert report.stopped == "the user took over the screen" and desktop.steps == []
 

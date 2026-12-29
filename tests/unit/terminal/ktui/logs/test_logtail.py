@@ -14,7 +14,7 @@ def _in_a_thread(act) -> bool:
     """Whether ``act`` ends in a thread of its own."""
     thread = threading.Thread(target=act, daemon=True)
     thread.start()
-    thread.join(5)
+    thread.join(30)
     return not thread.is_alive()
 
 

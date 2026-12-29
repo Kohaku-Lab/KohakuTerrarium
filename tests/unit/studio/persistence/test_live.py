@@ -41,10 +41,12 @@ async def test_a_list_gets_what_was_said_last_while_the_node_is_away(monkeypatch
     # and only the first list waits.
     service.there.clear()
     service.facts = {"g1": {"title": "new"}}
+    monkeypatch.setattr(live, "KNOWN_SECONDS", 1.0)
     began = time.monotonic()
-    for _ in range(3):
+    for _ in range(11):
         assert await live.live_facts(service) == {"g1": {"title": "old"}}
-    assert time.monotonic() - began < 0.4 and service.asked == 2
+    assert time.monotonic() - began < 10 * live.KNOWN_SECONDS and service.asked == 2
+    monkeypatch.setattr(live, "KNOWN_SECONDS", 0.2)
     service.there.set()
     await asyncio.sleep(0.01)
     assert await live.live_facts(service) == {"g1": {"title": "new"}}

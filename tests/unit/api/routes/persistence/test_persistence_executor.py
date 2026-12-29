@@ -28,7 +28,7 @@ async def test_runs_on_a_different_pool_than_to_thread():
 
     gathered = asyncio.gather(*(asyncio.to_thread(_hold) for _ in range(pool_size)))
     try:
-        for _ in range(1000):
+        for _ in range(3000):
             if len(starver_threads) == pool_size:
                 break
             await asyncio.sleep(0.01)

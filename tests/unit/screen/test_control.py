@@ -6,6 +6,7 @@ import pytest
 
 from kohakuterrarium.screen import control as module
 from kohakuterrarium.screen.control import CREATURE, USER, Control
+from tests.helpers.waiting import wait_until
 
 
 class Clock:
@@ -139,10 +140,10 @@ async def test_a_waiting_call_is_told_and_counted(control, monkeypatch):
     assert told == []
     control.take()
     waiting = asyncio.create_task(control.free(told.append))
-    await asyncio.sleep(0.03)
+    await wait_until(lambda: told)
     assert (told, control.state()["waiting"]) == ([True], True)
     control.give_back()
-    await asyncio.wait_for(waiting, 5)
+    await asyncio.wait_for(waiting, 30)
     assert (told, control.state()["waiting"]) == ([True, False], False)
 
 

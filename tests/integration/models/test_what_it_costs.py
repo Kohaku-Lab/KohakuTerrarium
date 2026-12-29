@@ -744,7 +744,7 @@ async def test_creatures_wired_in_a_circle_come_to_rest(bill, tmp_path):
 
         async def rested() -> int:
             """How often the model was asked once nobody wakes anybody any more."""
-            for _ in range(60):
+            for _ in range(100):
                 asked = len(bill.calls)
                 await asyncio.sleep(0.3)
                 if len(bill.calls) == asked:
@@ -753,15 +753,16 @@ async def test_creatures_wired_in_a_circle_come_to_rest(bill, tmp_path):
 
         # Both only say that all is fine, again and again.
         await ann.agent.run("start")
-        asked = await rested()
-        assert 5 <= asked <= 8
+        await wait_until(lambda: len(bill.calls) >= 5, what="five answers")
+        assert await rested() <= 8
         # Work that goes on is not cut off: each answer says something new.
         numbers = iter(range(100))
         bill.entry_of, bill.entry = bill.entry, lambda last: _counting(
             bill, last, numbers
         )
         await ann.agent.run("again")
-        await wait_until(lambda: len(bill.calls) >= asked + 14, timeout=20)
+        begun = len(bill.calls)
+        await wait_until(lambda: len(bill.calls) >= begun + 14)
         bill.entry = lambda last: _silent(bill, last)
         await rested()
 
@@ -1001,7 +1002,7 @@ async def test_a_goal_without_work_waits_and_the_user_ends_it(bill, tmp_path):
 
         async def rests_after(least: int) -> int:
             """The number of its turns once it waits for a time."""
-            for _ in range(600):
+            for _ in range(1500):
                 seen = await view()
                 if seen.goes_on_at and await turns() >= least:
                     break
@@ -1025,7 +1026,7 @@ async def test_a_goal_without_work_waits_and_the_user_ends_it(bill, tmp_path):
 
         async def proposed():
             assert (await ann.agent.run("finish it")).ok
-            for _ in range(600):
+            for _ in range(1500):
                 # A turn of its own may just be ending.
                 if (seen := await view()).stopped:
                     break

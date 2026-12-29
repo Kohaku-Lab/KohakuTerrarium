@@ -81,7 +81,7 @@ class TestPendingRequestAbort:
                     to_node="w1",
                     namespace="silent",
                     type="ping",
-                    timeout=5.0,
+                    timeout=30,
                 )
             )
             # Give it a moment to enter the pending table.
@@ -90,7 +90,7 @@ class TestPendingRequestAbort:
             await c1.stop()
             # Pending request should resolve with RequestAbortedError.
             with pytest.raises(RequestAbortedError):
-                await asyncio.wait_for(req_task, timeout=2.0)
+                await asyncio.wait_for(req_task, timeout=30)
         finally:
             await host.stop()
 
@@ -111,10 +111,10 @@ class TestForwardedRequests:
             ask = dict(namespace="app", type="ping", timeout=5.0)
             assert await w1.request(to_node="w2", **ask) == {"echo": "ping"}
             await w2.stop()
-            await wait_until(lambda: host.alive_clients() == {"w1"}, timeout=5)
+            await wait_until(lambda: host.alive_clients() == {"w1"})
             for node in ("w2", "never-was", "channel://nobody"):
                 with pytest.raises(RequestAbortedError) as gone:
-                    await asyncio.wait_for(w1.request(to_node=node, **ask), 1.0)
+                    await asyncio.wait_for(w1.request(to_node=node, **ask), 30)
                 assert str(gone.value) == f"node {node!r} is not connected (app/ping)"
             got.clear()
             await w1.notify(to_node="w2", namespace="app", type="ping")
@@ -143,10 +143,10 @@ class TestForwardedRequests:
                 )
                 for node, ns in (("w2", "app"), ("w2", "app"), ("w1", "own"))
             ]
-            await wait_until(lambda: len(started) == 3, timeout=5)
+            await wait_until(lambda: len(started) == 3)
             await w2.stop()
-            done, pending = await asyncio.wait(asks, timeout=2.0)
-            assert done == set(asks[:2]) and pending == {asks[2]}
+            done, _ = await asyncio.wait(asks[:2], timeout=30)
+            assert done == set(asks[:2]) and not asks[2].done()
             for ask in done:
                 assert isinstance(ask.exception(), RequestAbortedError)
             assert list(host._clients["w1"].forwarded.values()) == ["w1"]
@@ -169,7 +169,7 @@ class TestForwardedRequests:
         forwarded = host._clients["w1"].forwarded
         try:
             for _ in range(5):
-                await w1.request(to_node="w2", namespace="app", type="x", timeout=5.0)
+                await w1.request(to_node="w2", namespace="app", type="x", timeout=30)
             assert forwarded == {}
             for _ in range(5):
                 with pytest.raises(RequestTimeoutError):

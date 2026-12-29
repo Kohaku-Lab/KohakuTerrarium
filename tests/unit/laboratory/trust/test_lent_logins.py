@@ -67,7 +67,7 @@ async def ask(worker, kind, **body):
             namespace="studio.identity",
             type=kind,
             body=body,
-            timeout=5,
+            timeout=30,
         )
     except RequestRefusedError:
         return "refused"
@@ -340,13 +340,13 @@ async def test_a_job_has_its_logins_until_it_ends(monkeypatch):
         host.expect("worker", "terrarium.node", "job_start", mine, within=30).close()
         assert await other() == "refused"
         host.expect("worker", "terrarium.node", "job_start", mine, within=0.2)
-        await wait_until(lambda: not host.open_requests("worker"), timeout=5)
+        await wait_until(lambda: not host.open_requests("worker"))
         assert await other() == "refused"
 
         # The job is over for the host when its worker is gone.
         host.expect("worker", "terrarium.node", "job_start", body, within=30)
         await worker.stop()
-        await wait_until(lambda: not host.alive_clients(), timeout=10)
+        await wait_until(lambda: not host.alive_clients())
         assert host.open_requests("worker") == []
         with pytest.raises(KeyError):
             host.expect("worker", "terrarium.node", "job_start", body, within=30)

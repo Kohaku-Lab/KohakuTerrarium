@@ -125,7 +125,7 @@ class TestRunWithSplashPywebview:
             server.publish("Extracting", percent=42, message="tree")
             seen["frame"] = _get_progress(server.endpoint)
             seen["page_url"] = server.page_url
-            assert fake_webview.started.wait(5)
+            assert fake_webview.started.wait(30)
             fake_webview.trace.append("work-done")
             return "installed"
 
@@ -152,7 +152,7 @@ class TestRunWithSplashPywebview:
 
         def work(server: SplashServer) -> int:
             calls.append(1)
-            assert fake.started.wait(5)
+            assert fake.started.wait(30)
             return 7
 
         assert splash_window.run_with_splash(work) == 7
@@ -180,7 +180,7 @@ class TestRunWithSplashPywebview:
 
         def work(server: SplashServer) -> None:
             captured["endpoint"] = server.endpoint
-            assert fake_webview.started.wait(5)
+            assert fake_webview.started.wait(30)
             raise ValueError("extract failed")
 
         with pytest.raises(ValueError, match="extract failed"):

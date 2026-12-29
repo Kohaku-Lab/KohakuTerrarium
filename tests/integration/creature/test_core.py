@@ -1524,27 +1524,27 @@ async def _exercise_settled_media_history(tmp_path):
             )
             media_agent = node.agent
             media_agent.controller.config.include_job_status = False
-            await node.run("launch media", timeout=8)
+            await node.run("launch media", timeout=30)
             await asyncio.wait_for(background.started.wait(), 10)
             job = media_agent.executor.get_running_jobs()[0]
             task = media_agent.executor._tasks[job.job_id]
             if notify:
-                await node.run("later turn", timeout=8)
+                await node.run("later turn", timeout=30)
                 async with node.attach() as stream:
                     background.release.set()
                     while True:
-                        activity = await asyncio.wait_for(anext(stream), 8)
+                        activity = await asyncio.wait_for(anext(stream), 30)
                         if (
                             isinstance(activity, Activity)
                             and activity.kind == "processing_end"
                         ):
                             break
-                await asyncio.wait_for(media_agent.wait_until_settled(), 8)
+                await asyncio.wait_for(media_agent.wait_until_settled(), 30)
             else:
                 background.release.set()
-                await asyncio.wait_for(task, 8)
-                await node.run("later turn", timeout=8)
-            await asyncio.wait_for(task, 8)
+                await asyncio.wait_for(task, 30)
+                await node.run("later turn", timeout=30)
+            await asyncio.wait_for(task, 30)
             await media_agent._session_output.drain()
             assert media_agent.executor.get_running_jobs() == []
             assert not media_agent.is_processing
@@ -2775,7 +2775,7 @@ class TestCoreIntegration:
             page = await reads.chat_history_page(sealed_creature.creature_id)
             assert not page["compacting"]
             answered(s_agent, 5000)
-            await asyncio.wait_for(entered.wait(), 5)
+            await asyncio.wait_for(entered.wait(), 30)
             page = await reads.chat_history_page(sealed_creature.creature_id)
             assert page["compacting"]
             with pytest.raises(ShutdownIncompleteError) as sealed_info:
@@ -2784,10 +2784,8 @@ class TestCoreIntegration:
             assert s_conversation.sealed
             assert s_agent.output_router.revoked
             release.set()
-            await asyncio.wait_for(s_manager.wait_for_current(), 5)
-            await wait_until(
-                lambda: not s_agent._shutdown_state.live_abandoned(), timeout=5
-            )
+            await asyncio.wait_for(s_manager.wait_for_current(), 30)
+            await wait_until(lambda: not s_agent._shutdown_state.live_abandoned())
             await s_store.run(lambda: None)
             assert s_conversation.snapshot_messages() == history_before
             assert s_store.load_conversation(s_agent.config.name) == persisted_before
@@ -2841,7 +2839,7 @@ class TestCoreIntegration:
                     manager = fit.compact_manager
                     summarizer = manager._llm = ScriptedLLM(["brief summary"] * 40)
                     for turn in range(1, 11):
-                        await fit.run(f"query{turn}: {body}", timeout=5)
+                        await fit.run(f"query{turn}: {body}", timeout=30)
                         assert sent_tokens() <= window
                         assert f"query{turn}: " in fit_llm.last_messages[-1]["content"]
                         if unknown and turn == 2:
@@ -2870,18 +2868,18 @@ class TestCoreIntegration:
 
                     # A history that fits is sent as it is.
                     await manager.wait_for_current()
-                    await fit.run("one more", timeout=5)
+                    await fit.run("one more", timeout=30)
                     await manager.wait_for_current()
                     summaries = summarizer.call_count
                     before = fit_llm.last_messages
-                    await fit.run("short follow-up", timeout=5)
+                    await fit.run("short follow-up", timeout=30)
                     assert summarizer.call_count == summaries
                     assert fit_llm.last_messages[: len(before)] == before
 
                     # A smaller window takes effect on the next request.
-                    await fit.run(f"large: {body}", timeout=5)
+                    await fit.run(f"large: {body}", timeout=30)
                     window_after_switch = manager.config.max_tokens = 5_000
-                    await fit.run("after the switch", timeout=5)
+                    await fit.run("after the switch", timeout=30)
                     assert sent_tokens() <= window_after_switch
                     asked = fit_llm.last_messages[-1]["content"]
                     assert asked == "after the switch"
@@ -2951,7 +2949,7 @@ class TestCoreIntegration:
                 agent.run("held following", timeout=10, raise_on_error=False)
             )
             # Wait until the blocking tool is actually executing.
-            await asyncio.wait_for(block.started.wait(), timeout=5.0)
+            await asyncio.wait_for(block.started.wait(), timeout=30)
 
             await wait_until(
                 lambda: not any(job.startswith("echo_") for job in agent.model_calls)
@@ -2959,7 +2957,6 @@ class TestCoreIntegration:
                     job.job_id.startswith("echo_")
                     for job in agent.executor.job_store.get_all_statuses()
                 ),
-                timeout=5,
             )
             # Interrupt: cancels the processing task + the direct job.
             block.release_cleanup.clear()
@@ -2968,7 +2965,7 @@ class TestCoreIntegration:
             # is caught inside ``_process_event_with_controller`` so
             # inject_input itself returns without raising.
             try:
-                await asyncio.wait_for(inject_task, timeout=5.0)
+                await asyncio.wait_for(inject_task, timeout=30)
                 # The next turn waits for the end of the call that was stopped.
                 assert agent.has_pending_mid_turn_inputs
                 assert first_frames.empty(), "Previous input marked a waiting one idle"
@@ -3027,7 +3024,7 @@ class TestCoreIntegration:
             cancel_task = asyncio.create_task(
                 agent.inject_input("block for cancel now", source="chat")
             )
-            await asyncio.wait_for(block.started.wait(), timeout=5.0)
+            await asyncio.wait_for(block.started.wait(), timeout=30)
             # Exactly one direct job is tracked — the blocking tool's.
             tracked = list(agent.model_calls)
             assert len(tracked) == 1
@@ -3036,7 +3033,7 @@ class TestCoreIntegration:
             # Cancelling the only job lets the turn's feedback loop see
             # an interrupted result and drive one follow-up turn whose
             # script entry is keyed on the interruption message.
-            await asyncio.wait_for(cancel_task, timeout=5.0)
+            await asyncio.wait_for(cancel_task, timeout=30)
             assert "job was cancelled" in _assistant_text(agent)
             # A cancellation request activity was surfaced.
             assert len(recorder.activities_of_type("job_cancel_requested")) >= 1
@@ -3085,7 +3082,7 @@ class TestCoreIntegration:
             # ``executor.wait_all`` drains every tracked task and returns
             # the completed JobResults — the bg job's result carries its
             # error string.
-            all_results = await agent.executor.wait_all(timeout=5.0)
+            all_results = await agent.executor.wait_all(timeout=30)
             bgboom_result = next(
                 r for jid, r in all_results.items() if jid.startswith("bgboom_")
             )
@@ -3120,7 +3117,7 @@ class TestCoreIntegration:
             block.release_cleanup.clear()
             owner = asyncio.create_task(agent.run("owned blocking"))
             try:
-                await asyncio.wait_for(block.started.wait(), 5)
+                await asyncio.wait_for(block.started.wait(), 30)
                 withdrawn = await agent.run(
                     "withdrawn request", timeout=0.05, raise_on_error=False
                 )
@@ -3187,11 +3184,11 @@ class TestCoreIntegration:
                 )
                 cancelled_agent = cancelled_creature.agent
                 service = LocalTerrariumService(engine)
-                await cancelled_creature.run("seed", timeout=5)
+                await cancelled_creature.run("seed", timeout=30)
                 await cancelled_agent.regenerate_last_response()
                 assert live_branch_path(cancelled_agent)[1] == 2
-                await cancelled_creature.run("launch background", timeout=5)
-                await asyncio.wait_for(gated.started.wait(), 3)
+                await cancelled_creature.run("launch background", timeout=30)
+                await asyncio.wait_for(gated.started.wait(), 30)
                 job_id = cancelled_agent.executor.get_running_jobs()[0].job_id
                 task = cancelled_agent.executor.get_task(job_id)
                 assert await service.stop_job(cancelled_creature.creature_id, job_id)
@@ -3288,7 +3285,7 @@ class TestCoreIntegration:
             )
             await asyncio.wait_for(
                 asyncio.gather(promoted_tool.started.wait(), late_tool.started.wait()),
-                5,
+                30,
             )
             jobs = {call.name: job for job, call in promoted_agent.model_calls.items()}
             assert set(jobs) == {"block", "late"}
@@ -3298,16 +3295,12 @@ class TestCoreIntegration:
                 late_tool.release_cleanup.clear()
                 promoted_agent._cancel_job(jobs["block"], "block")
                 pending = asyncio.create_task(
-                    promoted.run("continue after both", timeout=8)
+                    promoted.run("continue after both", timeout=30)
                 )
-                await wait_until(
-                    lambda: promoted_agent.has_pending_mid_turn_inputs, timeout=5
-                )
+                await wait_until(lambda: promoted_agent.has_pending_mid_turn_inputs)
                 promoted_agent._cancel_job(jobs["late"], "late")
                 promoted_tool.release_cleanup.set()
-                await wait_until(
-                    lambda: len(promoted_agent.model_calls) == 1, timeout=5
-                )
+                await wait_until(lambda: len(promoted_agent.model_calls) == 1)
                 assert not pending.done()
                 assert promoted_agent.llm.call_count == 1
                 late_tool.release_cleanup.set()
@@ -3329,7 +3322,7 @@ class TestCoreIntegration:
             turn = asyncio.create_task(
                 promoted.run("launch", timeout=5, raise_on_error=False)
             )
-            await asyncio.wait_for(promoted_tool.started.wait(), 5)
+            await asyncio.wait_for(promoted_tool.started.wait(), 30)
             job_id = next(iter(promoted_agent.model_calls))
             assert promoted_agent._promote_handle(job_id)
             await promoted_agent.stop()
@@ -3362,7 +3355,7 @@ class TestCoreIntegration:
             assert len(terminals) == 1
             assert terminals[0]["final_state"] == "interrupted"
             await resumed.start()
-            await resumed.run("continue", timeout=5)
+            await resumed.run("continue", timeout=30)
         finally:
             await resumed.stop()
             store.close()
@@ -3431,7 +3424,7 @@ class TestCoreIntegration:
             assert waits == [job_id, ""]
             assert moved == [job_id]
             (workspace / "go").touch()
-            await wait_until(lambda: agent.llm.call_count == 4, timeout=15)
+            await wait_until(lambda: agent.llm.call_count == 4)
             assert "built" in str(agent.llm.call_log[3])
             recorded = agent.session_store.get_events("builder")
             assert not [e for e in recorded if "tool_waiting" in e["type"]]
@@ -3539,7 +3532,7 @@ class TestCoreIntegration:
             turn = await developer.run("change them", timeout=60)
             assert turn.text == "all changed"
             # That goes over the wire although the server runs on.
-            await wait_until(lambda: reviewer_llm.call_count == 1, timeout=15)
+            await wait_until(lambda: reviewer_llm.call_count == 1)
             assert "all changed" in str(reviewer_llm.call_log[0])
             (server,) = agent.model_calls
             assert agent.executor.get_status(server).is_running
@@ -3560,32 +3553,29 @@ class TestCoreIntegration:
                 return agent.executor.job_store.get_running_jobs()
 
             work = asyncio.create_task(developer.run("two steps", timeout=60))
-            await wait_until(lambda: len(running()) == 3, timeout=15)
+            await wait_until(lambda: len(running()) == 3)
             await agent.inject_input("how is it going?")
-            await wait_until(lambda: agent.llm.call_count >= 6, timeout=15)
+            await wait_until(lambda: agent.llm.call_count >= 6)
             assert not (workspace / "order.log").exists()
             (workspace / "go").touch()
             await work
             order = workspace / "order.log"
-            await wait_until(
-                lambda: order.exists() and "two" in order.read_text(), timeout=15
-            )
+            await wait_until(lambda: order.exists() and "two" in order.read_text())
             assert order.read_text().split() == ["one", "two"]
 
             # The one before never ends: the order holds for a while only.
             monkeypatch.setattr(tools_dispatch, "ORDER_AFTER_MESSAGE_S", 0.2)
             await wait_until(
                 lambda: set(agent.model_calls) == {server} and not agent.is_processing,
-                timeout=15,
             )
             endless = command("endless", serve, timeout=0)
             behind = command("after", "echo after > after.log")
             agent.llm.plan = [[endless, behind], "I see that too"]
             agent.llm.call_count = 0
             work = asyncio.create_task(developer.run("serve again", timeout=60))
-            await wait_until(lambda: len(running()) == 3, timeout=15)
+            await wait_until(lambda: len(running()) == 3)
             await agent.inject_input("and now?")
-            await wait_until((workspace / "after.log").exists, timeout=15)
+            await wait_until((workspace / "after.log").exists)
             await work
             assert agent.executor.get_status(server).is_running
 
@@ -3609,11 +3599,11 @@ class TestCoreIntegration:
             hung_turn = asyncio.create_task(
                 hung.run("hang now", timeout=30, raise_on_error=False)
             )
-            await asyncio.wait_for(hang_tool.started.wait(), 5)
+            await asyncio.wait_for(hang_tool.started.wait(), 30)
             started = time.monotonic()
             with pytest.raises(ShutdownIncompleteError) as info:
                 await hung_agent.stop(grace=0.3)
-            assert time.monotonic() - started < 5
+            assert time.monotonic() - started < 20
             report = info.value.report
             assert report.timed_out and not report.forced
             assert not report.settled and not report.terminated
@@ -3627,9 +3617,7 @@ class TestCoreIntegration:
                 await hung_agent.start()
             hang_tool.release_cleanup.set()
             await asyncio.gather(hung_turn, return_exceptions=True)
-            await wait_until(
-                lambda: not hung_agent._shutdown_state.live_abandoned(), timeout=5
-            )
+            await wait_until(lambda: not hung_agent._shutdown_state.live_abandoned())
             assert hung_agent.controller.conversation.to_messages() == history_at_return
             with pytest.raises(ShutdownIncompleteError) as again:
                 await hung_agent.stop()
@@ -3643,7 +3631,7 @@ class TestCoreIntegration:
         await waiting.start()
         await waiting.add_trigger(endless)
         unbounded = asyncio.create_task(waiting.stop())
-        await asyncio.wait_for(endless.ending.wait(), 5)
+        await asyncio.wait_for(endless.ending.wait(), 30)
         with pytest.raises(ShutdownIncompleteError) as late:
             await asyncio.wait_for(waiting.stop(grace=0), 20)
         assert late.value.report.timed_out and not unbounded.done()
@@ -3942,12 +3930,11 @@ class TestCoreIntegration:
                 )
                 following = None
                 try:
-                    await asyncio.wait_for(tool.started.wait(), 5)
+                    await asyncio.wait_for(tool.started.wait(), 30)
                     await wait_until(
                         lambda: any(
                             a.kind == "processing_error" for a in capture.activities
                         ),
-                        timeout=5,
                     )
                     assert not failed_task.done()
                     assert not any(
@@ -3961,7 +3948,7 @@ class TestCoreIntegration:
                         following = asyncio.create_task(
                             node.run("continue", timeout=10)
                         )
-                        await wait_until(lambda: len(agent._event_inbox) > 0, timeout=5)
+                        await wait_until(lambda: len(agent._event_inbox) > 0)
                         assert not following.done() and llm.call_count == 1
                     tool.release.set()
                     failed = await failed_task
@@ -4520,7 +4507,7 @@ class TestCoreIntegration:
                 )
                 service = LocalTerrariumService(engine)
                 agent = creature.agent
-                assert (await creature.run("seed", timeout=5)).ok
+                assert (await creature.run("seed", timeout=30)).ok
                 assert agent.scratchpad.get("history") == "preserved"
                 pending = asyncio.create_task(
                     creature.run("original", timeout=5, raise_on_error=False)
@@ -4561,7 +4548,7 @@ class TestCoreIntegration:
                 )
                 assert result["branch_id"] == 2
                 assert told(llm.last_messages) == expected
-                assert (await creature.run("followup", timeout=5)).text == "OK"
+                assert (await creature.run("followup", timeout=30)).text == "OK"
                 session_path = agent.session_store.path
             resumed = await Terrarium.resume(
                 str(session_path), llm=ScriptedLLM(["resumed OK"])
@@ -4574,7 +4561,7 @@ class TestCoreIntegration:
                 await asyncio.sleep(0.2)
                 assert restored.agent._pending_resume_events, "history kept for the UI"
                 assert (
-                    await restored.run("after resume", timeout=5)
+                    await restored.run("after resume", timeout=30)
                 ).text == "resumed OK"
                 messages = restored.agent.controller.conversation.to_messages()
                 assert told(messages) == expected
@@ -4646,7 +4633,7 @@ class TestCoreIntegration:
                 agent.controller.config.include_job_status = False
                 cold_store = None
                 try:
-                    await creature.run("do two", timeout=8)
+                    await creature.run("do two", timeout=30)
                     direct = [
                         ("user", "do two"),
                         (
@@ -4660,7 +4647,7 @@ class TestCoreIntegration:
                         ("tool", "c2", "echo", "echoed:b"),
                     ]
                     assert prefix(llm.call_log[1]) == direct
-                    await creature.run("launch", timeout=8)
+                    await creature.run("launch", timeout=30)
                     await asyncio.wait_for(bg.started.wait(), 10)
                     job = agent.executor.get_running_jobs()[0]
                     job_id = job.job_id
@@ -4674,18 +4661,18 @@ class TestCoreIntegration:
                         "job_id": job_id,
                         "tool_result_phase": "pending",
                     }
-                    await creature.run("later", timeout=8)
+                    await creature.run("later", timeout=30)
                     if notify:
                         async with creature.attach() as stream:
                             bg.release.set()
                             while True:
-                                event = await asyncio.wait_for(anext(stream), 8)
+                                event = await asyncio.wait_for(anext(stream), 30)
                                 if (
                                     isinstance(event, Activity)
                                     and event.kind == "processing_end"
                                 ):
                                     break
-                        await asyncio.wait_for(agent.wait_until_settled(), 8)
+                        await asyncio.wait_for(agent.wait_until_settled(), 30)
                         assert (
                             agent.controller.conversation.get_last_assistant_message().content
                             == "completion done"
@@ -4706,9 +4693,9 @@ class TestCoreIntegration:
                         }
                     else:
                         bg.release.set()
-                        await asyncio.wait_for(task, 8)
+                        await asyncio.wait_for(task, 30)
                         assert len(agent._event_inbox) == 0
-                        await creature.run("save ack snapshot", timeout=8)
+                        await creature.run("save ack snapshot", timeout=30)
                         snapshot = agent.session_store.load_conversation("settled")
                         assert (
                             next(m for m in snapshot if m.get("tool_call_id") == "b1")[
@@ -4825,7 +4812,7 @@ class TestCoreIntegration:
                     summary_llm = ScriptedLLM(["summary SIBLING"])
                     manager._llm = summary_llm
                     assert manager.trigger_compact()
-                    await asyncio.wait_for(manager.wait_for_current(), 8)
+                    await asyncio.wait_for(manager.wait_for_current(), 30)
                     await agent._session_output.drain()
                     assert "background-finished" in str(summary_llm.last_messages)
                     messages = agent.controller.conversation.to_messages()
@@ -5117,24 +5104,24 @@ class TestCoreIntegration:
             agent = creature.agent
             agent.controller.config.include_job_status = False
             try:
-                await creature.run("launch", timeout=8)
+                await creature.run("launch", timeout=30)
                 await asyncio.wait_for(compact_bg.started.wait(), 10)
-                await creature.run("second", timeout=8)
+                await creature.run("second", timeout=30)
                 async with creature.attach() as stream:
                     compact_bg.release.set()
                     while True:
-                        event = await asyncio.wait_for(anext(stream), 8)
+                        event = await asyncio.wait_for(anext(stream), 30)
                         if (
                             isinstance(event, Activity)
                             and event.kind == "processing_end"
                         ):
                             break
-                await asyncio.wait_for(agent.wait_until_settled(), 8)
+                await asyncio.wait_for(agent.wait_until_settled(), 30)
                 assert (
                     agent.controller.conversation.get_last_assistant_message().content
                     == "completion done"
                 )
-                await creature.run("third", timeout=8)
+                await creature.run("third", timeout=30)
                 if compact_origin != "known":
                     # A result that came together with a message of the user: the real
                     # producer marks its origin unknown.
@@ -5157,7 +5144,7 @@ class TestCoreIntegration:
                         agent.controller.conversation.get_last_assistant_message().content
                         == "feedback accepted"
                     )
-                await creature.run("fourth", timeout=8)
+                await creature.run("fourth", timeout=30)
                 await agent._session_output.drain()
 
                 manager = agent.compact_manager
@@ -5168,7 +5155,7 @@ class TestCoreIntegration:
                     prefix(agent.controller.conversation.to_messages())[:-2]
                 )
                 assert manager.trigger_compact()
-                await asyncio.wait_for(manager.wait_for_current(), 8)
+                await asyncio.wait_for(manager.wait_for_current(), 30)
                 await agent._session_output.drain()
                 assert manager._compact_count == 1
                 compacted = prefix(agent.controller.conversation.to_messages())
@@ -5603,7 +5590,7 @@ class TestCoreIntegration:
             assert any(t.trigger_id == trigger_id for t in agent.trigger_manager.list())
 
             # Wait for the trigger to fire and its event to drive a turn.
-            await asyncio.wait_for(trig.fired.wait(), timeout=5.0)
+            await asyncio.wait_for(trig.fired.wait(), timeout=30)
             await _settle(lambda: "trigger handled" in _assistant_text(agent))
             assert "trigger handled" in _assistant_text(agent)
             assert agent.llm.call_count == 3

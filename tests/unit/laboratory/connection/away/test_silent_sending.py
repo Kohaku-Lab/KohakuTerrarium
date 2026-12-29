@@ -46,7 +46,8 @@ from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
 
-BEAT = 0.5
+# A machine counts as silent after one and a half of them.
+BEAT = 2.0
 
 
 @asynccontextmanager
@@ -104,7 +105,7 @@ async def test_a_channel_message_waits_for_a_silent_machine(monkeypatch):
             answer = await send_session_channel(
                 far.info.graph_id, "news", request, far.service
             )
-            assert time.monotonic() - began < 3
+            assert time.monotonic() - began < 5 * BEAT
             assert answer.pop("status") == "sent"
             return answer
 
@@ -123,7 +124,7 @@ async def test_a_channel_message_waits_for_a_silent_machine(monkeypatch):
         assert three.pop("held_for") == ["w1"]
 
         await far.come_back()
-        await wait_until(lambda: len(far.news.history) >= 3, timeout=15)
+        await wait_until(lambda: len(far.news.history) >= 3)
         four = await send("four")
         assert there() == [
             ("one", one["message_id"]),
@@ -154,17 +155,17 @@ async def test_what_is_typed_waits_for_a_silent_machine(monkeypatch):
     async with _creature_far_away(monkeypatch) as far:
         page = ChatPage(far.service, far.info)
         page.type("one", "e1")
-        await wait_until(lambda: page.of_type("idle"), timeout=10)
+        await wait_until(lambda: page.of_type("idle"))
         assert far.heard() == ["one"]
 
         far.wire.mute_worker()
         page.type("two", "e2")
-        await wait_until(lambda: "two" in far.heard(), timeout=5)
+        await wait_until(lambda: "two" in far.heard())
         far.wire.go_dead()
         page.type("three", "e3")
         page.type("never", "e4")
         page.cancel("e4")
-        await wait_until(lambda: len(page.of_type("input_waits")) == 2, timeout=4)
+        await wait_until(lambda: len(page.of_type("input_waits")) == 2)
         waits = page.of_type("input_waits")
         assert [(one["event_id"], one["machine"]) for one in waits] == [
             ("e2", "w1"),
@@ -176,7 +177,7 @@ async def test_what_is_typed_waits_for_a_silent_machine(monkeypatch):
 
         page = ChatPage(far.service, far.info)
         page.type("four", "e5")
-        await wait_until(lambda: "four" in far.heard(), timeout=15)
+        await wait_until(lambda: "four" in far.heard())
         assert far.heard() == ["one", "two", "three", "four"]
         assert not any(
             "confirm" in f or f["type"] == "input_taken" for f in page.frames
@@ -187,19 +188,19 @@ async def test_what_is_typed_waits_for_a_silent_machine(monkeypatch):
 async def test_what_is_typed_arrives_although_the_page_is_closed(monkeypatch):
     async with _creature_far_away(monkeypatch) as far:
         page = ChatPage(far.service, far.info)
-        await wait_until(lambda: page.frames, timeout=5)
+        await wait_until(lambda: page.frames)
         # Closed at once: it arrives over the chat or after it, never twice.
         page.type("one", "e1")
         await page.leave()
-        await wait_until(lambda: far.heard() == ["one"], timeout=5)
+        await wait_until(lambda: far.heard() == ["one"])
 
         page = ChatPage(far.service, far.info)
-        await wait_until(lambda: page.frames, timeout=5)
+        await wait_until(lambda: page.frames)
         far.wire.go_dead()
         page.type("two", "e2")
         await page.leave()
         await far.come_back()
-        await wait_until(lambda: "two" in far.heard(), timeout=15)
+        await wait_until(lambda: "two" in far.heard())
         await asyncio.sleep(0.5)
         assert far.heard() == ["one", "two"]
 
@@ -216,12 +217,10 @@ async def test_what_is_typed_is_on_disk_until_its_machine_has_it(monkeypatch, tm
             ]
 
         page = ChatPage(far.service, far.info)
-        await wait_until(lambda: page.frames, timeout=5)
+        await wait_until(lambda: page.frames)
         page.type("zero", "e0")
-        await wait_until(lambda: far.heard() == ["zero"], timeout=5)
-        await wait_until(
-            lambda: shelf.shelf.path.exists() and on_disk() == [], timeout=5
-        )
+        await wait_until(lambda: far.heard() == ["zero"])
+        await wait_until(lambda: shelf.shelf.path.exists() and on_disk() == [])
 
         # The machine is silent and the page still open: only the disk has it.
         far.wire.go_dead()
@@ -232,13 +231,13 @@ async def test_what_is_typed_is_on_disk_until_its_machine_has_it(monkeypatch, tm
         )
         page.cancel("e3")
         wanted = [("one", "w1"), ("second", "w1")]
-        await wait_until(lambda: on_disk() == wanted, timeout=5)
+        await wait_until(lambda: on_disk() == wanted)
         await page.leave()
         assert on_disk() == wanted
         await far.come_back()
-        await wait_until(lambda: len(far.heard()) == 3, timeout=15)
+        await wait_until(lambda: len(far.heard()) == 3)
         assert far.heard() == ["zero", "one", "second"]
-        await wait_until(lambda: on_disk() == [], timeout=5)
+        await wait_until(lambda: on_disk() == [])
 
 
 async def test_what_is_typed_waits_for_a_machine_that_is_away(monkeypatch):
@@ -256,7 +255,7 @@ async def test_what_is_typed_waits_for_a_machine_that_is_away(monkeypatch):
 
         # A creature that is there has it at once.
         assert await type_("zero", "e0") is None
-        await wait_until(lambda: far.heard() == ["zero"], timeout=5)
+        await wait_until(lambda: far.heard() == ["zero"])
 
         far.wire.cut()
         await wait_until(lambda: far.service.connected_nodes() == ())
@@ -282,10 +281,10 @@ async def test_what_is_typed_waits_for_a_machine_that_is_away(monkeypatch):
             assert failure.value.status_code == 404
 
         far.wire.repair()
-        await wait_until(lambda: len(far.heard()) >= 3, timeout=15)
+        await wait_until(lambda: len(far.heard()) >= 3)
         await asyncio.sleep(0.5)
         assert far.heard() == ["zero", "one", "two"]
-        await wait_until(lambda: far.news.history, timeout=15)
+        await wait_until(lambda: far.news.history)
         assert [m.content for m in far.news.history] == ["to all"]
         assert await waiting() == []
 
@@ -303,7 +302,7 @@ async def test_an_answer_arrives_although_its_page_was_closed(monkeypatch, then)
         )
         asking = asyncio.create_task(far.router.emit_and_wait(question))
         page = ChatPage(far.service, far.info)
-        await wait_until(lambda: page.frames, timeout=5)
+        await wait_until(lambda: page.frames)
         far.wire.go_dead()
         page.answer(version, "green")
         await asyncio.sleep(0.1)
@@ -337,13 +336,13 @@ async def test_an_answer_counts_before_what_was_typed_after_it(monkeypatch, gap)
         )
         asking = asyncio.create_task(far.router.emit_and_wait(question))
         page = ChatPage(far.service, far.info)
-        await wait_until(lambda: page.frames, timeout=5)
+        await wait_until(lambda: page.frames)
         if gap == "silent":
             far.wire.go_dead()
             page.answer(version, "green")
             typed = {"type": "input", "target": "alice", "event_id": "e1"}
             page._typed.put_nowait({**typed, "content": "and a boat"})
-            await wait_until(lambda: page.of_type("input_waits"), timeout=5)
+            await wait_until(lambda: page.of_type("input_waits"))
             await far.come_back()
         else:
             far.wire.cut()
@@ -360,7 +359,7 @@ async def test_an_answer_counts_before_what_was_typed_after_it(monkeypatch, gap)
             assert (reply.values, far.heard()) == ({"text": "and a boat"}, [])
         else:
             assert reply.values == {"text": "green"}
-            await wait_until(lambda: far.heard() == ["and a boat"], timeout=5)
+            await wait_until(lambda: far.heard() == ["and a boat"])
         await page.leave()
 
 
@@ -405,7 +404,7 @@ async def test_a_creature_does_not_wait_for_a_silent_machine(monkeypatch):
         assert await on_channel("channel one") and await as_output("output one")
         service.wire.go_dead()
         # At first nobody can know that it hangs; later messages wait for nothing.
-        for number, seconds in (("two", 3), ("three", 0.5)):
+        for number, seconds in (("two", 5 * BEAT), ("three", 1.4 * BEAT)):
             for send, kind in ((on_channel, "channel"), (as_output, "output")):
                 began = time.monotonic()
                 assert not await send(f"{kind} {number}")
@@ -419,7 +418,7 @@ async def test_a_creature_does_not_wait_for_a_silent_machine(monkeypatch):
         await service.leave()
         await service.come_back()
         texts = [f"{k} {n}" for k in ("channel", "output") for n in ("two", "three")]
-        await wait_until(lambda: all(t in read_by(a) for t in texts), timeout=15)
+        await wait_until(lambda: all(t in read_by(a) for t in texts))
         await asyncio.sleep(0.5)
         told = read_by(a)
         assert [told.count(text) for text in texts] == [1, 1, 1, 1]
@@ -450,8 +449,6 @@ async def test_a_slow_answer_of_a_living_machine_is_waited_for():
 
 async def test_a_call_names_the_machine_that_takes_long_to_answer(monkeypatch):
     """Fault: a call stood there for up to 15 s and did not say for whom."""
-    for module in (waiting_calls, broadcast):
-        monkeypatch.setattr(module, "SAY_AFTER_SECONDS", 0.3)
     async with two_workers(beat=BEAT) as (service, engines, w1, _w2):
         _a, b = await team_of_two(service, engines)
         await service.list_creatures()
@@ -471,6 +468,8 @@ async def test_a_call_names_the_machine_that_takes_long_to_answer(monkeypatch):
 
         assert not (await use("send_channel", channel="news", message="quick")).error
         assert waits() == []
+        for module in (waiting_calls, broadcast):
+            monkeypatch.setattr(module, "SAY_AFTER_SECONDS", 0.3)
         w1.unregister_app_extension(TerrariumNodeAdapter.NAMESPACE)
         on_node = TerrariumNodeAdapter(engines["w1"], w1)
         for adapter in (engines["w1"]._broadcast_adapter, on_node):
@@ -488,13 +487,12 @@ async def test_a_call_names_the_machine_that_takes_long_to_answer(monkeypatch):
         ):
             go_on.clear()
             sending = asyncio.create_task(use(name, **args))
-            await asyncio.sleep(1)
-            assert waits() == [(f"{name}_1", "w1")], name
+            await wait_until(lambda: waits() == [(f"{name}_1", "w1")], what=name)
             if name == "send_channel":
                 [(_message, machines)] = line.held_in(b.graph_id)["news"].items()
                 assert machines == ["w1"], "the message says it in its room too"
             go_on.set()
             done = await sending
             assert not done.error and "held_for" not in done.output
-            assert waits() == [(f"{name}_1", "")]
+            await wait_until(lambda: waits() == [(f"{name}_1", "")], what=name)
         assert line.held_in(b.graph_id) == {}

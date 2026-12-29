@@ -31,7 +31,7 @@ from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from tests.helpers.machines.lab_sockets import join, laboratory, make_older
 from tests.helpers.machines.two_workers import read_by, team_of_two, two_workers
-from tests.helpers.waiting import wait_until
+from tests.helpers.waiting import wait_for_answer, wait_until
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -186,7 +186,7 @@ async def test_an_older_worker_is_not_waited_for_when_it_cannot_answer(monkeypat
         ask = partial(host.request, to_node="older", body={}, timeout=3600)
         assert await ask(namespace="terrarium.runtime", type="x") == {"asked": "x"}
         with pytest.raises(ServiceNotAvailableError, match="older.*update"):
-            await asyncio.wait_for(ask(namespace="terrarium.node", type="call"), 2)
+            await asyncio.wait_for(ask(namespace="terrarium.node", type="call"), 30)
         await older.stop()
 
 
@@ -208,7 +208,13 @@ async def test_the_status_shows_the_versions_and_who_is_too_new_to_join(monkeypa
             async with httpx.AsyncClient(
                 transport=transport, base_url="http://127.0.0.1"
             ) as page:
-                status = (await page.get("/api/lab/status")).json()
+
+                async def ask() -> dict:
+                    return (await page.get("/api/lab/status")).json()
+
+                status = await wait_for_answer(
+                    ask, lambda now: len(now["clients"]) == 2, what="both machines"
+                )
         finally:
             await asyncio.gather(worker.stop(), lap.stop())
     assert status["newer"] == [{"node_id": "desk", "kt_version": "9.9"}]

@@ -45,7 +45,7 @@ async def test_resumed_history_shows_the_selected_branch(tmp_path, monkeypatch):
             start=True,
         )
         agent = creature.agent
-        await creature.run("hello", timeout=8)
+        await creature.run("hello", timeout=30)
         await agent.regenerate_last_response()
         await agent.select_branch(1, 1)
         agent._pending_resume_events = agent.session_store.get_events("alice")

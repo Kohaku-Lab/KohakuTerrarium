@@ -9,6 +9,7 @@ from kohakuterrarium.computer.session.session import ComputerSession
 from kohakuterrarium.computer.steps import beside, run
 from kohakuterrarium.computer.steps.beside import Tell
 from tests.helpers.computer.fake_computer import FakeDesktop, FakePlace
+from tests.helpers.waiting import wait_until
 
 CLICK = {"do": "click", "x": 50, "y": 50}
 
@@ -54,7 +55,7 @@ async def test_a_step_waits_until_the_user_has_stopped_and_is_done_once(
     await session.look(window="krita")
     desktop.user_in = "Heart - Krita"
     call = asyncio.create_task(session.do([CLICK, CLICK], tell=tell))
-    await asyncio.sleep(0.05)
+    await wait_until(lambda: said)
     assert not call.done() and desktop.steps == []
     assert said == [("you are working in Heart - Krita", "Heart - Krita")]
     desktop.user_in = ""

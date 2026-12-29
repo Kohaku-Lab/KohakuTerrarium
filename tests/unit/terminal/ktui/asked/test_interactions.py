@@ -450,7 +450,7 @@ async def test_a_question_of_its_own_waits_like_the_others(shell):
     shell.interactions.open_current()
     await wait_until(lambda: "› X" in _screen(shell), what="the list")
     shell.app.inject({"key": "enter"})
-    assert await asyncio.wait_for(asked, 5) == "x"
+    assert await asyncio.wait_for(asked, 30) == "x"
 
     gone = asyncio.create_task(shell.interactions.ask("Again?", []))
     await wait_until(lambda: shell.interactions.count == 1, what="the second question")

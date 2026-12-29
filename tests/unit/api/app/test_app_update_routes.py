@@ -13,6 +13,7 @@ from starlette.websockets import WebSocketDisconnect
 from kohakuterrarium.api.routes.app import update as app_update
 from kohakuterrarium.launcher import newer
 from kohakuterrarium.launcher import settings as launcher_settings
+from kohakuterrarium.launcher.pointer import ActivePointer, note_left
 from kohakuterrarium.launcher.update_runner import UpdateResult
 from tests.helpers.waiting import wait_until
 
@@ -134,6 +135,29 @@ def test_the_page_is_told_of_a_newer_release_and_of_an_app_that_changed(
     assert told == {"mode": mode, "release": release, "shell": shell}
 
 
+@pytest.mark.parametrize(
+    "app, left, pinned, returns",
+    [
+        ("2.2.7", "3.0.0", None, "3.0.0"),
+        ("2.2.7", "", None, None),
+        ("2.2.7", "3.0.0", "2.2.7", None),
+        ("3.0.0rc1", "3.0.0", None, None),
+        ("3.0.0", "3.0.1", None, None),
+    ],
+)
+def test_the_page_is_told_what_an_old_desktop_app_installs_again(
+    client, monkeypatch, tmp_path, app, left, pinned, returns
+):
+    kt = {"runs": "3.0.0", "app": app, "changed": "", "newest": "3.0.0"}
+    _kt_with(monkeypatch, tmp_path, mode="auto-on-launch", **kt)
+    if left:
+        note_left(ActivePointer(version=left, build_id="", installed_at=""))
+    client.put("/api/app/settings", json={"pinned_version": pinned})
+    assert client.get("/api/app/state").json()["returns"] == returns
+    monkeypatch.delenv("KT_DESKTOP_SHELL")
+    assert client.get("/api/app/state").json()["returns"] is None
+
+
 class _Page:
     """The page's end of the socket; ``at_frame`` runs for every frame that arrives."""
 
@@ -184,7 +208,7 @@ async def test_nothing_is_left_waiting_however_the_update_ends(monkeypatch, end)
     page = _Page(leave)
     task = asyncio.create_task(app_update._stream_update(page))
     try:
-        await wait_until(started.is_set, timeout=10)
+        await wait_until(started.is_set)
         if end == "cancel":
             task.cancel()
         release.set()

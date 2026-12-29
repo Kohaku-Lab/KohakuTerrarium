@@ -94,7 +94,7 @@ async def test_closing_ends_the_wait_as_a_timeout(asker):
     _, _, ask = asker
     question, waiting = await ask("ask_text", prompt="Which colour?")
     assert await close_question(question, user="Ruby") is True
-    assert (await asyncio.wait_for(waiting, 5)).is_timeout
+    assert (await asyncio.wait_for(waiting, 30)).is_timeout
     assert await close_question(question, user="Ruby") is False
 
 

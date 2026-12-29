@@ -229,7 +229,7 @@ class TestWaitingMessages:
             node.answers["p"] = {"ok": True}
             await self._hear(adapter, "p")
             await adapter._dispatch(_app_msg("try_now", {}, HOST_NODE_ID))
-            await wait_until(lambda: node.told() == [("p", "one")], timeout=5)
+            await wait_until(lambda: node.told() == [("p", "one")])
 
     @pytest.mark.parametrize("kind", ["not_running", "not_found"])
     async def test_who_subscribes_while_an_old_answer_is_on_its_way_hears(
@@ -244,11 +244,11 @@ class TestWaitingMessages:
                 "p": {"error": {"kind": kind}},
                 HOST_NODE_ID: {"awaited": False},
             }
-            await wait_until(lambda: node.is_asked, timeout=5)
+            await wait_until(lambda: node.is_asked)
             await self._hear(adapter, "p")
             node.answers["p"] = {"ok": True}
             node.gate.set()
-            await wait_until(lambda: node.told() == [("p", "one")], timeout=5)
+            await wait_until(lambda: node.told() == [("p", "one")])
 
     async def test_a_host_of_an_older_version_loses_nothing(self, tmp_path):
         async with self._process(tmp_path) as (adapter, node):
@@ -275,13 +275,11 @@ class TestWaitingMessages:
             assert await self._send(adapter, "one") == {"p": Delivery.HELD}
             node.answers |= {"q": {"ok": True}, "t": {"ok": True}}
             await self._hear(adapter, "q", graph="r")
-            await wait_until(lambda: node.told() == [("q", "one")], timeout=5)
+            await wait_until(lambda: node.told() == [("q", "one")])
             assert adapter.waiting_of("a") == ["channel news on p"]
             await self._hear(adapter, "t", graph="s")
-            await wait_until(
-                lambda: node.told() == [("q", "one"), ("t", "one")], timeout=5
-            )
-            await wait_until(lambda: adapter.waiting_of("a") == [], timeout=5)
+            await wait_until(lambda: node.told() == [("q", "one"), ("t", "one")])
+            await wait_until(lambda: adapter.waiting_of("a") == [])
             assert adapter.peers_for("g", "news") == {"q", "t"}
 
     async def test_they_follow_a_session_that_moves_on_before_they_arrive(
@@ -293,7 +291,7 @@ class TestWaitingMessages:
                 await self._send(adapter, f"for {machine}")
             node.answers["t"] = {"ok": True}
             await self._hear(adapter, "t")
-            await wait_until(lambda: adapter.waiting_of("a") == [], timeout=5)
+            await wait_until(lambda: adapter.waiting_of("a") == [])
             assert sorted(node.told()) == [("t", "for p"), ("t", "for q")]
 
     async def test_they_follow_one_that_moved_while_the_speaker_did_not_run(

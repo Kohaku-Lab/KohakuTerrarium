@@ -23,6 +23,7 @@ from kohakuterrarium.session.sync import (
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.session.coord import apply_merge
 from kohakuterrarium.terrarium.graph.topology import TopologyDelta
+from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -150,10 +151,11 @@ class TestNoBackfillAfterTransientLinkDown:
         tee.attach()
         worker_store.append_event("alice", "user_message", {"content": "a"})
         worker_store.append_event("alice", "user_message", {"content": "b"})
-        await asyncio.sleep(0.05)
-        # 1 meta + 2 events through; record them.
-        baseline = [t for t, _ in node.notified if t == "event"]
-        assert len(baseline) == 2
+
+        def arrived() -> int:
+            return [t for t, _ in node.notified].count("event")
+
+        await wait_until(lambda: arrived() == 2)
 
         # Now: link goes down — the pump's notify will raise.
         node.fail = True
@@ -165,7 +167,7 @@ class TestNoBackfillAfterTransientLinkDown:
         # events — no backfill mechanism exists.
         node.fail = False
         worker_store.append_event("alice", "user_message", {"content": "c"})
-        await asyncio.sleep(0.05)
+        await wait_until(lambda: arrived() >= 5, what="all five in the mirror")
 
         recorded_contents = [
             body["data"].get("content") for t, body in node.notified if t == "event"
