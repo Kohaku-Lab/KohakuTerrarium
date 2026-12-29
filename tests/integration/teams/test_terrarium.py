@@ -2426,10 +2426,11 @@ class TestTerrariumIntegration:
         )
         assert regen["status"] == "completed"
         assert (regen["turn_index"], regen["branch_id"]) == (turn, 2)
-        assert [log[-1]["content"] for log in writer.llm.call_log[asked:]] == [
-            "hello writer",
-            "sent during the rerun",
-        ]
+        told, sent = [log[-1]["content"] for log in writer.llm.call_log[asked:]]
+        # The wire from scout, which the turn before was told of, is gone.
+        assert told.startswith("[Again as in your system prompt:")
+        assert told.endswith("\n\nhello writer")
+        assert sent == "sent during the rerun"
         edited_tail, _ = await asyncio.gather(
             service.edit_message("writer", -1, "edited tail", turn_index=turn + 1),
             service.inject_input("writer", "sent during the edit"),

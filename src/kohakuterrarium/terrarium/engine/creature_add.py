@@ -173,7 +173,6 @@ async def add_creature(
         if getattr(other, "parent_creature_id", None) == creature.creature_id:
             _topo.link_parent(engine._topology, other.creature_id, creature.creature_id)
     engine._creatures[creature.creature_id] = creature
-    engine._runtime_prompt.follow(creature)
     engine.money.follow(creature)
     if (executor := getattr(creature.agent, "executor", None)) is not None:
         executor.left_running = engine.left_running
@@ -190,6 +189,7 @@ async def add_creature(
         with one_prompt_refresh(creature.agent):
             if sync_tools is not None:
                 sync_tools(creature)
+            engine._runtime_prompt.follow(creature)
             if engine._drive_runtime is not None and not is_guest(creature):
                 await engine._drive_runtime.attach_creature(creature, graph_env)
         engine._emit(

@@ -93,7 +93,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
     {
         "name": "kt_change",
         "description": (
-            "Change a session, its graph or when creatures wake. Use it when work "
+            "Change a session, its graph or wake times. Use it when work "
             "must stop, repeat, move or grow. More: info('gems:change')."
         ),
         "parameters": {

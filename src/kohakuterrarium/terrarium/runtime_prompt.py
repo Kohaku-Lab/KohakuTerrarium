@@ -7,11 +7,14 @@ the prompt consistently.
 Sentinel-bounded by ``<!-- runtime-graph -->`` ... ``<!-- /runtime-graph -->``
 so repeated refreshes replace the previous block instead of stacking.
 
+It is composed when a creature joins and before each of its requests, in every engine;
+an engine that is attached also follows what changes in between.
+
 The block has a section for each thing that changes by itself, so that a change
 repeats no other:
 
 - ``## The graph``: what a graph is and how its creatures reach each other; also for a
-  creature alone that can spawn others
+  creature alone that can spawn others, unless its prompt was replaced
 - ``## Working with the group``: what holds in every group, and the tags of arrivals
 - ``## Your place in the group``: the name every other creature reads for the caller
   (``— privileged`` suffix when applicable), its id where that differs, the channels
@@ -122,17 +125,18 @@ class RuntimeGraphPrompt:
             logger.warning("RuntimeGraphPrompt listener crashed", error=str(exc))
 
     def follow(self, creature: "Creature") -> None:
-        """Have the agent ask for its section before each request.
+        """Write the section of ``creature``, and have its agent ask for it before each request.
 
         A turn may start sooner than the refresh that follows an event.
         """
         sources = getattr(creature.agent, "prompt_sources", None)
         if sources is not None:
             sources[_OWNER] = lambda: self._section_now(creature.creature_id)
+            self._do_refresh(creature.creature_id)
 
     def _section_now(self, creature_id: str) -> str | None:
         creature = self._engine._creatures.get(creature_id)
-        if creature is None or not self._attached:
+        if creature is None or self._engine._shutting_down:
             return None
         try:
             return _marked(build_runtime_graph_section(self._engine, creature))
@@ -265,7 +269,8 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
     if is_default_hint(HINT_GROUP_MODEL, model):
         picture = graph_block(may_spawn=can_spawn)
     if not (listens or sends or output_in or output_out or grouped):
-        return picture if can_spawn else ""
+        replaced = getattr(creature.agent, "prompt_is_replaced", False)
+        return picture if can_spawn and not replaced else ""
 
     privileged_suffix = " — privileged" if creature.is_privileged else ""
 
@@ -315,13 +320,16 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
 
 
 def _can_spawn(creature: "Creature") -> bool:
-    """Whether the model of ``creature`` is offered the tool that spawns another."""
+    """Whether the model of ``creature`` may call the tool that spawns another."""
     agent = creature.agent
     get_tool = getattr(getattr(agent, "registry", None), "get_tool", None)
     if not callable(get_tool) or get_tool(SPAWN_TOOL_NAME) is None:
         return False
     catalog = getattr(agent, "_visible_catalog", None)
-    return is_tool_visible(SPAWN_TOOL_NAME, catalog() if callable(catalog) else None)
+    # One put aside for a small context counts: what is put aside depends on the prompt.
+    return is_tool_visible(
+        SPAWN_TOOL_NAME, catalog(aside=True) if callable(catalog) else None
+    )
 
 
 def _hint_overrides(creature: "Creature") -> dict[str, str] | None:

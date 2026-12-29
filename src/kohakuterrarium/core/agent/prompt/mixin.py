@@ -113,6 +113,11 @@ class AgentPromptMixin:
             self._managed_prompt_sections.pop(owner, None)
         self.refresh_system_prompt()
 
+    @property
+    def prompt_is_replaced(self) -> bool:
+        """Whether ``update_system_prompt(replace=True)`` gave it a prompt of its own."""
+        return self._system_prompt_override is not None
+
     def has_system_prompt_section(self, owner: str, content: str) -> bool:
         """Whether the section of ``owner`` is ``content`` already."""
         return self._managed_prompt_sections.get(owner, "") == content
