@@ -103,6 +103,23 @@ describe("what a creature says of itself later", () => {
   const info = (chat, name, said) =>
     chat._handleActivity(name, { activity_type: "session_info", ...said })
 
+  it("takes the name of the model away with another model that has none, for its own tab and the first", () => {
+    const chat = openChat({ tabs: ["root", "bob"], activeTab: "root", _rootSourceName: "chief" })
+    for (const name of ["chief", "bob"]) info(chat, name, { model: "m-1", llm_name: "acme/one" })
+    info(chat, "chief", { model: "m-1" })
+    expect(chat.modelDisplay).toBe("acme/one")
+    info(chat, "chief", { model: "m-2" })
+    expect(["chief", "root", "bob"].map((tab) => chat.modelByTab[tab].llmName)).toEqual([
+      ...["", "", "acme/one"],
+    ])
+    expect([chat.modelDisplay, chat.sessionInfo.llmName]).toEqual(["m-2", ""])
+    // Another creature's name is no stand-in either.
+    info(chat, "chief", { model: "m-3", llm_name: "acme/three" })
+    info(chat, "bob", { model: "m-2" })
+    chat.activeTab = "bob"
+    expect(chat.modelDisplay).toBe("m-2")
+  })
+
   it("is of that creature alone; the first one also speaks for the session", () => {
     const chat = openChat({ tabs: ["alice", "bob"], activeTab: "alice" })
     chat.sessionInfo.llmName = "seed/model"
