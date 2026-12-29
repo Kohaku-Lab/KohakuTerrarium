@@ -140,10 +140,6 @@ def _wake(entry: dict[str, Any], unopened: set[str]) -> list[str]:
             new = f"**{say('New')}** " if did.get("result") in unopened else ""
             told.append(f"{new}{inline_ui_text(did.get('text') or '')}")
             told += [f"- `{path}`" for path in did.get("files") or ()]
-    if entry.get("outcome") == "interrupted":
-        lines += ["", say("You stopped it.")]
-    elif failed := entry.get("trouble"):
-        lines += ["", f"! {literal(trouble(failed))}"]
     last = (
         []
         if entry.get("repeats") or not entry.get("said")
@@ -151,6 +147,10 @@ def _wake(entry: dict[str, Any], unopened: set[str]) -> list[str]:
     )
     for text in (*told, *last):
         lines += ["", text]
+    if entry.get("outcome") == "interrupted":
+        lines += ["", say("You stopped it.")]
+    elif failed := entry.get("trouble"):
+        lines += ["", f"! {literal(trouble(failed))}"]
     small = [f"◆ {name}" for name in sessions_of([entry]).values()]
     small += [
         deed(did) for did in entry["did"] if did["do"] not in ("told", *_SESSIONS)

@@ -346,6 +346,22 @@ async def test_a_rest_stops_a_wake_that_has_only_begun(life, ruby, opening, rest
     assert life.minds.given.count('> "help"') == 1, "neither lost nor told twice"
 
 
+async def test_what_it_sent_in_a_wake_that_a_crash_ended_is_in_the_diary(life, ruby):
+    ruby.desk.tell("From an earlier wake.", [])
+    life.clock._now += 60
+    await _hang(life, ruby)
+    ruby.desk.tell("The dentist moved to 17:00.", [])
+    # Nobody wrote down what it did when its process ended.
+    gem = ruby.folder.path / "gem.json"
+    left = gem.read_bytes()
+    await life.end()
+    gem.write_bytes(left)
+    life.minds.release()
+    await life.begin()
+    cut = [one for one in life.wakes() if one["outcome"] == "failed"][-1]
+    assert [one["text"] for one in cut["did"]] == ["The dentist moved to 17:00."]
+
+
 WHO = {"session": "s", "creature": "Friend", "path": ""}
 
 

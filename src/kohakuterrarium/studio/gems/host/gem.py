@@ -147,7 +147,8 @@ class LivingGem:
         self.gem.state.boot_id = run_state.BOOT_ID
         self.gem.state.loads = self.gem.state.last_wake is not None
         if cut is not None:
-            self._note(cut["at"], cut["reasons"], TurnReport("failed", CUT), [])
+            did = self.folder.results.as_deeds(cut["at"])
+            self._note(cut["at"], cut["reasons"], TurnReport("failed", CUT), did)
             self._failed(CUT, cut["reasons"])
         self.save()
         self.watcher.start()
