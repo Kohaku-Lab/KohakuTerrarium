@@ -233,7 +233,8 @@ class TestGemsIntegration:
         sizes = [e["context_limit"] for e in told if "context_limit" in e]
         assert sizes[-2:] == [200_000, 900]
         # The page joins each turn of a wake with its entry in the diary by this.
-        turns = [e["wake"] for e in told if e.get("trigger_id") == "gem"]
+        notices = [e["notice"] for e in told if e.get("notice")]
+        turns = [n["wake"] for n in notices if n.get("trigger_id") == "gem"]
         assert turns and set(turns) <= {e["started"] for e in life.wakes()}
         await life.host.change("ruby", {"settings": {"compact_at": 0}})
         await life.pass_time(6 * DAY)

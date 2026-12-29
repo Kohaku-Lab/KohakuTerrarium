@@ -7,11 +7,8 @@ export function quietText({ quiet, days }, t) {
   if (quiet.length === 1) return t("gems.diary.quiet")
   const text = t("gems.diary.quietMany", { n: quiet.length })
   if (days) return text
-  return t("gems.diary.within", {
-    from: clockTime(quiet.at(-1).started),
-    to: clockTime(quiet[0].started),
-    text,
-  })
+  const [from, to] = [quiet.at(-1), quiet[0]].map((one) => clockTime(one.started))
+  return from === to ? `${to} ${text}` : t("gems.diary.within", { from, to, text })
 }
 
 /** What a wake told the user, what it asked them, its sessions, the settings it changed, and everything else it did. */

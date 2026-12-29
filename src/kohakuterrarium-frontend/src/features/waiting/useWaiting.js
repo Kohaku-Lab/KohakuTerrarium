@@ -23,6 +23,7 @@ import { useLocaleStore } from "@/platform/i18n/locale"
 import { setAppMode, useAppMode } from "@/state/tabs/useAppMode"
 import { openCreatureInStudio, placeIn } from "@/state/tabs/studioDoor"
 import { tellNotResumed } from "@/state/resume/notResumed"
+import { homeOfSession } from "@/state/tabs/sessionHome"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { translate } from "@/platform/i18n/i18n"
 import { lastingWatch } from "@/platform/ws/lastingWatch"
@@ -127,7 +128,7 @@ function create() {
   const isHere = (item) =>
     inSight.value &&
     !isPatient(item) &&
-    (onScreen(item.scope, item.tab) || onScreen(item.sessionId, item.tab))
+    [item.scope, item.sessionId].some((id) => onScreen(id, item.tab || item.who))
   const elsewhere = computed(() => all.value.filter((item) => !isHere(item)))
   const count = computed(() => openCount(elsewhere.value))
   const held = computed(() => elsewhere.value.some((item) => !isPatient(item)))
@@ -255,7 +256,11 @@ function create() {
     if (!target) return
     const question = questionId(item)
     if (question) wantedQuestions[target] = { id: question, show: shown }
-    if (!asleep) void tabs.openSurface(target, "chat", item.tab ? { initialTab: item.tab } : {})
+    if (!asleep) {
+      // The page of a Gems shows its own questions; those of the others stand in the session.
+      const initialTab = item.tab || (homeOfSession(target) && item.who)
+      void tabs.openSurface(target, "chat", initialTab ? { initialTab } : {})
+    }
     const chat = (await loadChatStores())(target)
     // A session opened just now names its conversations once it is loaded.
     const loaded = watch(

@@ -97,6 +97,7 @@ import JumpToLatest from "@/features/chat/column/JumpToLatest.vue"
 import { addReference } from "@/features/files/reference/fileReference"
 import { isSavingNote } from "@/features/chat/message/refused/fileNote"
 import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
+import { focusWhenFree } from "@/platform/keyboard/focus/covers"
 import { popupOpen } from "@/platform/keyboard/focus/popups"
 import { openModel } from "@/features/session/chat/slash/commandPages"
 import { useOutage } from "@/features/session/chat/turn/useOutage"
@@ -358,7 +359,8 @@ async function showFrom(id) {
   if (below <= el.clientHeight) viewport.followAfterSend()
   else row.scrollIntoView({ block: "start" })
 }
-const form = useTranscriptForm({ messages: viewport.messages, working: () => viewport.processing.value, whole: () => !conversation.canLoadEarlier.value, show: showFrom, beside: () => !!ctx.side.value, focus: () => composer.composerEl.value?.focus() })
+const focusComposer = () => focusWhenFree(composer.composerEl.value?.textarea)
+const form = useTranscriptForm({ messages: viewport.messages, working: () => viewport.processing.value, whole: () => !conversation.canLoadEarlier.value, show: showFrom, beside: () => !!ctx.side.value, focus: focusComposer })
 const turnEndedBy = endedTurns(viewport.messages, () => viewport.processing.value)
 
 function draw(drawn, message, { lastMessage }) {
@@ -420,7 +422,7 @@ function onGlobalKeydown(e) {
 }
 
 // The shown column's actions serve the pages and sheets that lie over it.
-const columnActions = { composer, compact: () => composer.compact(), clear: () => composer.clear(), focus: () => composer.composerEl.value?.focus(), toEnd: () => conversation.jumpToLatest(), sendBeside: composer.sendBeside }
+const columnActions = { composer, compact: () => composer.compact(), clear: () => composer.clear(), focus: focusComposer, toEnd: () => conversation.jumpToLatest(), sendBeside: composer.sendBeside }
 const listen = () => {
   window.addEventListener("keydown", onGlobalKeydown)
   column.actions.value = columnActions

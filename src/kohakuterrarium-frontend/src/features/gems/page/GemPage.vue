@@ -19,8 +19,8 @@
     <div class="flex-1 min-h-0 flex">
       <div class="flex-1 min-w-0 relative" data-test="gem-view">
         <AttachTab v-if="session" v-show="view === 'chat' && !only" :key="session" :tab="{ ...tab, target: session, config_name: gem.name }" :creature="gem.creature_id" class="absolute inset-0" />
-        <div v-if="pages" :key="shows" ref="pageEl" class="absolute inset-0 overflow-y-auto overscroll-contain" :class="shows === 'diary' ? 'px-4 py-4' : 'px-6 tight:px-4 py-5'" data-region>
-          <div v-if="shows === 'diary'" class="max-w-[var(--kt-v2-read-width)] mx-auto lg:px-4">
+        <div v-if="pages" :key="shows" ref="pageEl" class="absolute inset-0 overflow-y-auto overscroll-contain" :class="shows === 'diary' ? 'px-4 py-4' : 'px-6 tight:px-4 py-5'" data-region @scroll.passive="onScroll">
+          <div v-if="shows === 'diary'" ref="diaryEl" class="max-w-[var(--kt-v2-read-width)] mx-auto lg:px-4">
             <GemDiary :entries="entries" :more="more" :working="gem.state === 'working'" :loaded="loaded" :unopened="fresh" @open="openSession" @file="fetchFile" @older="older" />
             <GemAsks class="mt-5" :session="session" @shown="only = false" />
           </div>
@@ -34,7 +34,7 @@
 </template>
 
 <script setup>
-import { useDocumentVisibility } from "@vueuse/core"
+import { useDocumentVisibility, useResizeObserver } from "@vueuse/core"
 import { ElMessageBox } from "element-plus"
 import { computed, h, nextTick, ref, watch } from "vue"
 
@@ -143,8 +143,8 @@ watch(
   },
   { immediate: true },
 )
-/** What it asks stands in the conversation. */
-const isHere = (item) => item.sessionId === session.value
+/** What it asks stands in the conversation, while that is shown. */
+const isHere = (item) => !shows.value && item.sessionId === session.value && tabs.showsSession(item.sessionId, item.tab || item.who)
 const shows = computed(() => (view.value !== "chat" ? view.value : only.value || !session.value ? "diary" : ""))
 const pages = computed(() => gem.value && gem.value.state !== "elsewhere" && shows.value)
 
@@ -216,9 +216,14 @@ watch([stream.since, () => newestFirst.value.length], async ([since]) => {
 })
 
 const pageEl = ref(null)
-// The diary opens at its newest entry; what is put above it moves nothing.
-watch([pageEl, () => shows.value === "diary" && entries.value.length > 0], ([el, some]) => el && some && (el.scrollTop = el.scrollHeight), { flush: "post" })
+const diaryEl = ref(null)
+// The diary opens at its newest entry and stays there until it is scrolled; what is put above it moves nothing.
+let atEnd = true
+watch(shows, () => (atEnd = true))
+const onScroll = ({ target: el }) => (atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 4)
+useResizeObserver(diaryEl, () => atEnd && pageEl.value && (pageEl.value.scrollTop = pageEl.value.scrollHeight))
 async function older() {
+  atEnd = false
   const el = pageEl.value
   const below = el.scrollHeight - el.scrollTop
   await loadOlder().catch((err) => (error.value = apiErrorDetail(err)))
