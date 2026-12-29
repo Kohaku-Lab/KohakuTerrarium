@@ -3,8 +3,10 @@
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.agent.turn.later import AT_ONCE, Pace
+from kohakuterrarium.core.events import WITH_NEXT
 from kohakuterrarium.core.host_resources import engine_of
 from kohakuterrarium.terrarium.attention.asked import is_asked
+from kohakuterrarium.terrarium.attention.outside import OUTSIDE
 from kohakuterrarium.terrarium.attention.rule import pace_of, reads_at_once, rule_of
 from kohakuterrarium.terrarium.attention.stamp import also_read_by
 from kohakuterrarium.terrarium.spawn.answer import is_expected
@@ -35,11 +37,13 @@ def follow_rule(agent: Any, trigger: "ChannelTrigger") -> None:
             AT_ONCE if engine is None else pace_of(rule_of(engine, creature, channel))
         )
 
-    def is_for_later(message: Any) -> bool:
+    def is_for_later(message: Any) -> bool | str:
         engine, creature = _creature_of(agent)
         if engine is None:
             return False
-        return not reads_at_once(engine, creature, trigger.channel_name, message)
+        if reads_at_once(engine, creature, trigger.channel_name, message):
+            return False
+        return WITH_NEXT if OUTSIDE in (message.attention or {}) else True
 
     def others(message: Any) -> list[str]:
         engine, creature = _creature_of(agent)

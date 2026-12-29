@@ -352,7 +352,7 @@ async def _channel(
         path = await saved_file(reach, view.word if view else session)
         if path is None:
             raise NotFoundError(f"No session is called {session!r}")
-        rows = await asyncio.to_thread(_saved_channel, path, name, last)
+        rows = await asyncio.to_thread(saved_channel, path, name, last)
     elif name not in view.channels:
         raise _no_channel(name, view.channels)
     elif view.far:
@@ -365,7 +365,7 @@ async def _channel(
     return "\n".join(map(_channel_line, rows)) or f"Nothing was said in #{name} yet."
 
 
-def _saved_channel(path: Path, name: str, last: int) -> list[dict[str, Any]]:
+def saved_channel(path: Path, name: str, last: int) -> list[dict[str, Any]]:
     store = SessionStore.open_readonly(path)
     try:
         rows = store.read_channel_messages(name, last)[0]

@@ -22,7 +22,7 @@ node owns the creature (chat) or fan out across all nodes
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Callable, Collection
+from collections.abc import AsyncIterator, Callable, Collection, Mapping
 from functools import partial
 from typing import Any
 
@@ -160,6 +160,8 @@ async def _send_to_channel(worker: TerrariumService, message: Message) -> Any:
         sender=body["sender"],
         message_id=body["message_id"],
         reply_to=body.get("reply_to"),
+        sender_id=body.get("sender_id"),
+        outside=body.get("outside"),
     )
 
 
@@ -672,6 +674,8 @@ class MultiNodeTerrariumService(
         sender: str = "human",
         message_id: str = "",
         reply_to: str | None = None,
+        sender_id: str | None = None,
+        outside: Mapping[str, str] | None = None,
     ) -> SentToChannel:
         """Send to a channel; for a worker that is silent or away the message waits."""
         graph_id = await part_with_channel(self, graph_id, name)
@@ -687,6 +691,8 @@ class MultiNodeTerrariumService(
                     sender=sender,
                     message_id=message_id,
                     reply_to=reply_to,
+                    sender_id=sender_id,
+                    outside=outside,
                 )
         message_id = message_id or generate_message_id()
         body = {
@@ -696,6 +702,8 @@ class MultiNodeTerrariumService(
             "sender": sender,
             "message_id": message_id,
             "reply_to": reply_to,
+            "sender_id": sender_id,
+            "outside": dict(outside or {}),
         }
         message = Message("channel", (graph_id, name), body, node_id, rights_here())
         if await self.messages.put(message) is Delivery.HELD:

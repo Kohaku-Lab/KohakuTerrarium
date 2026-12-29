@@ -116,7 +116,7 @@ const { named } = props.composer
 const pick = useMentionPick({
   box,
   write,
-  members: (word) => mentionable(room.members.value, room.rows.value, word),
+  members: (word) => mentionable(room.members.value, room.rows.value, word, room.outside.value),
   files: named,
   attach: (file) => addReference(attachments, named.label(file.path)),
 })

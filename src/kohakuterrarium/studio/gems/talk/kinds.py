@@ -18,6 +18,7 @@ WHY = {
     "failedText": "A session failed: {text}",
     "asksText": "A session has a question: {text}",
     "chat": "Somebody wrote in a chat",
+    "room": "You called it into a chat room",
     "letter": "A creature wrote to it",
     "talk": "In a conversation",
     "chosen": "A time it chose",
@@ -199,6 +200,13 @@ WORDS = {
         "セッションからの質問：{text}",
         "세션의 질문: {text}",
         "Eine Sitzung hat eine Frage: {text}",
+    ),
+    "You called it into a chat room": (
+        "你在聊天室裡叫了它",
+        "你在聊天室里叫了它",
+        "あなたがチャットルームに呼んだ",
+        "대화방에서 당신이 부름",
+        "Du hast es in einen Chatraum gerufen",
     ),
     "Somebody wrote in a chat": (
         "聊天軟體裡有人說話",

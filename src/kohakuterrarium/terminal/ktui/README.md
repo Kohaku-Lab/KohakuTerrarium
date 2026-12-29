@@ -59,7 +59,7 @@ creature in it, `kt resume` goes on with a session.
 | `palette/` | ctrl+k and `/`: what is listed (`sources`), places of the web page (`elsewhere`), other words for the same (`also`), what words find (`rank`), a row (`entry`), the list on screen (`palette`) |
 | `shell/prompt_history.py` | `PromptHistory`: what was typed, per creature, across runs (`history/` in the config directory) |
 | `channels.py` | `ChannelView`: one channel as a conversation: its messages by day, who came and went, the line over what is new; answering a message, marking it as a decision |
-| `room/` | What a channel is to the user: `rooms` (new messages and decisions, as the session has them, here or in a server), `finding` (`/find`), `lines` (what stands between the messages) |
+| `room/` | What a channel is to the user: `rooms` (new messages and decisions, as the session has them, here or in a server), `finding` (`/find`), `lines` (what stands between the messages), `called` (Gems and Symbionts named from outside the team) |
 | `history/gone.py` | `Gone`: the creatures that left the session: what each used, kept as it leaves or read from the record, and its conversation in a box over the input |
 | `messages.py` | Message actions: copy, answer, edit, retry, branch versions; loading older turns |
 | `shell/attach.py` | `ComposerHelper`: `@` completion, file and image attachments, the external editor |

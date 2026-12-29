@@ -100,6 +100,8 @@ class TriggerEvent:
 
 # In the context of a channel message: it waits and opens no turn when it arrives.
 LATER = "later"
+# As its value: also no time that passes opens one for it, only what else happens.
+WITH_NEXT = "with_next"
 
 
 class EventType:

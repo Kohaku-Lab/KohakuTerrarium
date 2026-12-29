@@ -205,6 +205,8 @@ class TerrariumRuntimeAdapter:
                 sender=body.get("sender", "human"),
                 message_id=message_id,
                 reply_to=body.get("reply_to"),
+                sender_id=body.get("sender_id"),
+                outside=body.get("outside"),
             )
         return sent.to_dict()
 

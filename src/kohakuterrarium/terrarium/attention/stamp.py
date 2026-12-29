@@ -1,11 +1,17 @@
 """Marking a channel message with who reads it at once when it is sent."""
 
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.channel import UNREAD, ChannelMessage, plain_text
 from kohakuterrarium.core.config.attention import EVERYONE, NAMED
 from kohakuterrarium.terrarium.attention.hearers import Listener, listeners_of
 from kohakuterrarium.terrarium.attention.named import EVERYBODY, meant_by, names_in
+from kohakuterrarium.terrarium.attention.outside import (
+    OUTSIDE,
+    is_outside,
+    outside_of,
+)
 from kohakuterrarium.terrarium.attention.rule import ALL, reads_at_once
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.spawn.answer import (
@@ -13,6 +19,7 @@ from kohakuterrarium.terrarium.spawn.answer import (
     note_heard,
     note_said,
 )
+from kohakuterrarium.terrarium.tools.hooks import outside_names
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -36,7 +43,11 @@ def stamp(
     if message.attention is None or message.attention.get(OPEN):
         before = (message.attention or {}).get("now")
         message.attention = _attention(engine, graph_id, channel, message)
-        if before and before != ALL and not message.attention["named"]:
+        if (
+            before
+            and before != ALL
+            and not (message.attention["named"] or OUTSIDE in message.attention)
+        ):
             # Whoever sent it knows best who waits for it.
             message.attention["now"] = before
     desk = getattr(sender.agent, "reads_later", None) if sender is not None else None
@@ -67,7 +78,12 @@ def _attention(
         for one in listeners_of(engine, graph_id, channel)
         if one.id != message.sender_id
     ]
-    named, others = _named(listeners, message)
+    outside = outside_of(message)
+    named, others = _named(listeners, message, outside.values())
+    if outside:
+        # Nobody of the graph is called by it alone.
+        marks = {"named": named, "now": [], OUTSIDE: outside}
+        return marks | ({OPEN: True} if others and not named else {})
     if named:
         return {"named": named, "now": []}
     if others and any(one.is_unknown for one in listeners):
@@ -145,22 +161,31 @@ def _only_one(listeners: list[Listener]) -> list[str] | str:
 
 
 def _named(
-    listeners: list[Listener], message: ChannelMessage
+    listeners: list[Listener], message: ChannelMessage, outside: Iterable[str]
 ) -> tuple[list[str] | str, list[str]]:
     """The listeners a message is for by an ``@`` or as an answer to theirs, and
-    whom it means that is not among them."""
+    whom it means that is neither among them nor ``outside``."""
     ids = {one.id for one in listeners}
     meant = meant_by({one.id: (one.name, one.names) for one in listeners})
-    called, others = names_in(plain_text(message.content), meant)
+    called, others = names_in(plain_text(message.content), [*meant, *outside])
+    called -= {*outside} - meant.keys()
     if EVERYBODY in called and EVERYBODY not in meant:
         return ALL, others
     found = {meant[name] for name in called}
     answered = (message.quote or {}).get("sender_id")
-    if answered and answered != message.sender_id:
+    if answered and answered != message.sender_id and not is_outside(answered):
         who = meant.get(answered, answered)
         found |= {who} & ids
         others += {who} - ids
     return sorted(found), others
+
+
+def not_heard_outside(name: str) -> str:
+    """What a creature is told that writes to a manager in a channel."""
+    return (
+        f"{name} is no member here and reads a channel only when the user calls it. "
+        f'To reach it: group_send(to="{name}").'
+    )
 
 
 def misnamed(engine: "Terrarium", graph_id: str, channel: str, content: Any) -> str:
@@ -175,9 +200,14 @@ def misnamed(engine: "Terrarium", graph_id: str, channel: str, content: Any) -> 
             for one in members
         }
     )
-    called, others = names_in(plain_text(content), {**everybody, **hearing})
+    managers = [one for one in outside_names(engine) if one not in everybody]
+    known = {**dict.fromkeys(managers), **everybody, **hearing}
+    called, others = names_in(plain_text(content), known)
+    called_outside = sorted(called.intersection(managers))
+    called -= {*managers}
     deaf = sorted(called - hearing.keys() - {EVERYBODY})
     lines = [f"{name} does not listen to this channel." for name in deaf]
+    lines += map(not_heard_outside, called_outside)
     if others and not any(one.is_unknown for one in listeners):
         names = ", ".join(sorted(one.name for one in listeners)) or "nobody"
         unknown = ", ".join(f"@{name}" for name in dict.fromkeys(others))
@@ -188,4 +218,10 @@ def misnamed(engine: "Terrarium", graph_id: str, channel: str, content: Any) -> 
     return " ".join(lines)
 
 
-__all__ = ["also_read_by", "misnamed", "stamp", "who_reads_at_once"]
+__all__ = [
+    "also_read_by",
+    "misnamed",
+    "not_heard_outside",
+    "stamp",
+    "who_reads_at_once",
+]

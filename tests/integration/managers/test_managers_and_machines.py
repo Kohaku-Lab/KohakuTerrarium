@@ -24,7 +24,9 @@ from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.studio.gems.host.host import GemHost
 from kohakuterrarium.studio.gems.ops import happened
 from kohakuterrarium.studio.happenings import Happenings
+from kohakuterrarium.studio.manage import calling
 from kohakuterrarium.studio.manage.caller import Reach
+from kohakuterrarium.studio.manage.rooms import manager_id
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.registry import session_pwd
@@ -228,11 +230,12 @@ async def _changed(shop, word, helper):
     args = '{"name": "news", "listen": ["helper"], "send": ["helper"]}'
     said = await shop.gem("kt_change", action="channel", at=word, args=args)
     assert "#news is ready" in said, said
-    said = await shop.gem("kt_send", to=f"{word}/#news", text="all hear this")
+    said = await shop.gem("kt_send", to=f"{word}/#news", text="@all hear this")
     assert "Sent to #news" in said, said
     await wait_until(lambda: "all hear this" in shop.said_to(shop.far()))
     assert "Ruby" in (said := await shop.gem("kt_look", at=f"{word}/#news"))
     assert "all hear this" in said
+    await _called_there(shop, word)
 
     args = f'{{"with": "{helper}", "name": "second", "listen": ["news"]}}'
     args = args.replace("\\", "\\\\")
@@ -445,6 +448,27 @@ async def _outside_agent(shop, word):
     await turn
 
 
+async def _called_there(shop, word):
+    """The user names the Gems in the channel: its creature on the worker sleeps on."""
+    await wait_until(lambda: not shop.far().agent.in_turn)
+    began = shop.far().turn_status()["started_at"]
+    await _calls(shop, word, "@Ruby what is new?", "Nothing.")
+    rows = shop.far().agent.environment.shared_channels.get("news").history
+    await wait_until(lambda: rows[-1].content == "Nothing.")
+    assert rows[-1].sender_id == manager_id("gems", shop.life.ruby.id)
+    await asyncio.sleep(0.1)
+    assert shop.far().turn_status()["started_at"] == began
+
+
+async def _calls(shop, word, text, answer):
+    """The user writes ``text`` in the channel, and the Gems sends its answer there."""
+    there = f"{word}/#news"
+    shop.minds.gem = [call("kt_send", to=there, text=answer), "Told."]
+    await calling.send(shop.cluster.service, [shop.life], word, "news", text)
+    await wait_until(lambda: not shop.minds.gem, timeout=30, what=text)
+    await wait_until(lambda: not shop.life.ruby.is_busy())
+
+
 async def _machine_away(shop, word):
     """While the machine is away words wait, and nothing begins a second copy here."""
     async with shop.away():
@@ -457,6 +481,11 @@ async def _machine_away(shop, word):
         said = await shop.gem("kt_send", to=word, text="when you are back")
         assert "is on w1, which is away now. The message waits" in said, said
         assert "a message waits for it" in await shop.gem("kt_look")
+        # Called into its channel, the Gems answers, and the user sees who has it later.
+        await _calls(shop, word, "@Ruby and now?", "It is away.")
+        rooms = await calling.rooms(shop.cluster.service, [shop.life])
+        (called,) = rooms[word]["news"]["called"]
+        assert (called["state"], called["machines"]) == ("held", ["w1"])
         shop.only_there(word)
         assert "when you are back" not in shop.said_to(shop.far())
     await wait_until(

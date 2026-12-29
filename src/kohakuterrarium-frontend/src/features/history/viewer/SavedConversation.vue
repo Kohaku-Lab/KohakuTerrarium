@@ -24,6 +24,7 @@ import { useChatStore } from "@/features/chat/store/chat"
 import { provideSavedFiles } from "@/features/history/viewer/saved/savedFiles"
 import { provideSavedPearls } from "@/features/history/viewer/saved/savedPearls"
 import { provideLookByName } from "@/features/looks/figure/lookByName"
+import { useGemsStore } from "@/state/gems/gems"
 import { useLanding } from "@/features/history/viewer/useLanding"
 import { isOpenPrompt } from "@/features/questions/open"
 import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
@@ -56,7 +57,9 @@ const { t } = useI18n()
 const { isCompact } = useDensity()
 const chat = useChatStore(props.scope)
 provide("chatStore", chat)
-provideLookByName((name) => props.lookOf(name))
+const gems = useGemsStore()
+// A Gems that wrote there was no creature of the session.
+provideLookByName((name) => props.lookOf(name) || gems.gems.find((one) => one.name === name)?.look || "")
 const session = () => props.scope.replace(/^session:/, "")
 const creature = () => creatureNameFor(chat.activeTab || "", chat._rootSourceName)
 provideSavedFiles(

@@ -21,8 +21,23 @@ class Reader(Protocol):
     def creature_id(self) -> str:
         """The creature of KT that it is; empty for an agent from outside."""
 
+    @property
+    def id(self) -> str: ...
+
+    @property
+    def look(self) -> str:
+        """The id of its picture; empty for one that has none."""
+
     def hear(self, entry: dict[str, Any]) -> None:
         """Take in one piece of news."""
+
+    def calls(self) -> list[dict[str, Any]]:
+        """What became of the messages that called it into a room: ``message``,
+        ``channel``, the ``path`` of the session, and as ``state``: ``waits`` (it comes
+        at once), ``works``, ``model`` (that does not answer; asked again ``at``),
+        ``failed`` (``trouble``; it tries again ``at``), ``later`` (it reads it ``at``),
+        ``away`` (it is not connected), ``silent``, ``stopped``, or ``held`` (its answer
+        waits for ``machines``)."""
 
 
 class House(Protocol):

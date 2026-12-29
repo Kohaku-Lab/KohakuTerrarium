@@ -14,6 +14,7 @@ The rule itself, its fields and what may stand in a config are in
 | `stamp.py` | writes `ChannelMessage.attention` when a message is sent |
 | `rule.py` | the rule of one creature in one channel, and whether it reads a message at once |
 | `watch.py` | puts the rule on the channel triggers of an engine and follows its changes |
+| `outside.py` | who writes in a channel, or is called there, without being of the graph |
 | `own_ways.py` | how a creature answers that has other tools for it than those of a group |
 | `earlier.py` | what a new listener is given of the messages from before it came |
 | `settings.py` | the default of the whole KT (`attention.json`) |
@@ -40,6 +41,16 @@ Machines tell each other their listeners with the message `listeners`
 once it subscribes again, or once the graph here has ended. Whoever connects, parts or starts
 a listener, by a tool too, goes on once the other machines know it (`tell_listeners`), so
 that a message sent after that is marked by who listens then.
+
+## Whom the user calls from outside
+
+A Gems or a Symbiont that looks after the whole KT is no member of a graph. What it writes in
+a channel has a `sender_id` of its own (`outside.py`), and a message of the user that names or
+answers one has `"outside": {id: name}` in its mark. On both, `now` is empty: who is named
+beside it reads at once, everyone else with whatever turn comes next, and no quiet time opens one for
+it (`core/events.py:WITH_NEXT`). A listener whose mode is `everyone` reads it at once as well. The
+server says whom the user calls (`studio/manage/calling.py`); a graph does not know the names.
+A creature that names such a one is told in the result to use `group_send`.
 
 ## Who comes later
 

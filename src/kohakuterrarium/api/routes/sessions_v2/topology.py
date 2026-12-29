@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import ChannelRenameError, ConfigError, error_text
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.managers.keeper import AccountManagers, managers_of
 from kohakuterrarium.api.routes.sessions_v2._helpers import (
     resolve_connect_target_id,
     resolve_creature_id,
@@ -19,6 +20,7 @@ from kohakuterrarium.api.schemas import (
     ChannelUpdate,
     WireChannel,
 )
+from kohakuterrarium.studio.manage import calling
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions import topology as topology_lib
 from kohakuterrarium.studio.sessions.cluster import order as order_lib
@@ -280,10 +282,12 @@ async def send_session_channel(
     channel: str,
     req: ChannelSend,
     service: TerrariumService = Depends(get_service),
+    managers: list[AccountManagers] = Depends(managers_of),
 ):
     """Send a message to a channel of the session, wherever it runs.
 
-    ``reply_to`` is the id of the message this one answers.
+    ``reply_to`` is the id of the message this one answers. A Gems or Symbiont of the
+    account that it names or answers is called.
     ``held_for`` names machines that are away and get the message when they are
     back, ``not_delivered_to`` those that will not get it.
     """
@@ -293,8 +297,9 @@ async def send_session_channel(
         else [part.model_dump() for part in req.content]
     )
     try:
-        sent = await topology_lib.send_to_channel(
+        sent = await calling.send(
             service,
+            managers,
             session_id,
             channel,
             content,

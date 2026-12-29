@@ -6,7 +6,10 @@ const of = (session, room) =>
   `/sessions/rooms/${encodeURIComponent(session)}/${encodeURIComponent(room)}`
 
 export const roomsAPI = {
-  /** `{ [session]: { [room]: { last, new, first_new, decisions, decided_last } } }` */
+  /**
+   * `{ [session]: { [room]: { last, new, first_new, decisions, decided_last, callable, called } } }`;
+   * `callable` are the Gems and Symbionts to name there, `called` what became of that.
+   */
   async list() {
     return (await api.get("/sessions/rooms")).data
   },

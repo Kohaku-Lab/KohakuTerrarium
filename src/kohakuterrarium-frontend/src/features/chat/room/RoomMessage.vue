@@ -10,7 +10,7 @@
         <div v-if="!mine && opens" class="room-name">
           <RoomFace v-if="phone" class="room-name-face" :name="message.sender" />
           <div class="room-who">
-            <button v-if="room" type="button" class="room-name-button kt-tap-around truncate" :title="t('room.openChat', { name: message.sender })" data-test="room-sender" @click="room.openCreature(message.sender)">{{ message.sender }}</button>
+            <button v-if="room" type="button" class="room-name-button kt-tap-around truncate" :title="t('room.openChat', { name: message.sender })" data-test="room-sender" @click="room.openCreature(message.sender, message.senderId)">{{ message.sender }}</button>
             <span v-else class="truncate">{{ message.sender }}</span>
             <span v-if="message.model" class="room-model kt-text-micro truncate" :title="message.model" data-test="room-model"
               ><span aria-hidden="true">{{ bareModelName(message.model) }}</span
@@ -36,6 +36,7 @@
     <button v-if="touch" type="button" class="room-touch-acts" :aria-label="it('said.message')" aria-haspopup="dialog" data-test="room-message-more" @click="room.openMenu(message)"><span class="i-carbon-overflow-menu-horizontal" /></button>
     <div v-if="unheard" class="room-unheard" data-test="room-unheard">{{ t("room.unheard") }}</div>
     <div v-if="without.length" class="room-unheard" data-test="room-waits">{{ it("machine.messageWaits", { machines: listText(without, locale) }) }}</div>
+    <RoomCall v-for="one in room?.callsOf(message) || []" :key="one.id" class="room-answered" :call="one" @open="room.openCreature(one.name, one.id)" />
     <div v-if="later.length" class="room-answered room-later" data-test="room-later">
       <button type="button" class="room-more kt-tap-around" :title="it('attention.readNowAll')" data-test="room-read-now" @click="room.readNow(later)">{{ it("attention.later") }}</button>
       <template v-for="(member, i) in later" :key="member.id"
@@ -60,6 +61,7 @@ import { computed, nextTick, ref } from "vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { isSticker, useStickers } from "@/features/markdown/stickers"
 import { mayHaveMarkup } from "@/features/chat/widgets/ktui/markup"
+import RoomCall from "@/features/chat/room/RoomCall.vue"
 import RoomContent from "@/features/chat/room/RoomContent.vue"
 import RoomFace from "@/features/chat/room/RoomFace.vue"
 import RoomQuote from "@/features/chat/room/RoomQuote.vue"

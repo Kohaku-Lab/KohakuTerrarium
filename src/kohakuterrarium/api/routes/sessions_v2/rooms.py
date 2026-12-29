@@ -6,7 +6,9 @@ from fastapi import Depends, Query
 from pydantic import BaseModel
 
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.managers.keeper import AccountManagers, managers_of
 from kohakuterrarium.api.routing import Router
+from kohakuterrarium.studio.manage import calling
 from kohakuterrarium.studio.sessions import rooms
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
@@ -28,11 +30,13 @@ class ReadNow(BaseModel):
 @router.get("")
 async def list_rooms(
     service: TerrariumService = Depends(get_service),
+    managers: list[AccountManagers] = Depends(managers_of),
 ) -> dict[str, dict[str, dict[str, Any]]]:
     """Per running session and channel: its ``last`` message, how many are ``new`` to the
     user from ``first_new`` on, how many of those speak ``to_you``, and how many
-    ``decisions`` it has."""
-    return await rooms.rooms_of(service)
+    ``decisions`` it has. ``callable`` are the Gems and Symbionts that the user can name
+    there from outside the team, and ``called`` is what became of that."""
+    return await calling.rooms(service, managers)
 
 
 @router.post("/{session_id}/{channel}/read")

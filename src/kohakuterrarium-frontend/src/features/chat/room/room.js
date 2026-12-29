@@ -23,6 +23,7 @@ import {
   laterReaders,
   machineOfSender,
   messageId,
+  pageOfOutside,
   reaches,
   saidAt,
 } from "@/features/chat/room/rows"
@@ -35,6 +36,7 @@ import { useRoomsStore } from "@/state/rooms/rooms"
 import { roomsAPI } from "@/state/rooms/roomsApi"
 import { isPatient } from "@/features/questions/model"
 import { useNotificationsStore } from "@/state/attention/notifications"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { copyText } from "@/platform/clipboard/clipboard"
 
@@ -62,10 +64,21 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, leftBy = () => [], lan
   const viewport = shallowRef(null)
 
   // ── Names ────────────────────────────────────────────────────────
+  const rooms = useRoomsStore()
   const creatures = computed(() => (ctx.instance.value?.creatures || []).map((c) => c.name))
-  const openCreature = (name) => ctx.showConversation(tabKeyFor(name, chat._rootSourceName))
+  /** The Gems and Symbionts the user can name here, who are no members of the team. */
+  const outside = computed(() =>
+    rooms.outside.filter(({ name }) => !creatures.value.includes(name)),
+  )
+  /** Open the chat with a creature, or the page of one from outside: `id` is that of a sender. */
+  function openCreature(name, id = outside.value.find((one) => one.name === name)?.id) {
+    const page = pageOfOutside(id, name)
+    if (page) useTabsStore().openTab(page)
+    else ctx.showConversation(tabKeyFor(name, chat._rootSourceName))
+  }
   provideMentions({
-    names: () => (channel.value ? creatures.value : []),
+    names: () =>
+      channel.value ? [...creatures.value, ...outside.value.map(({ name }) => name)] : [],
     me: () => t("room.you"),
     open: openCreature,
   })
@@ -246,7 +259,6 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, leftBy = () => [], lan
   }
 
   // ── What was decided ─────────────────────────────────────────────
-  const rooms = useRoomsStore()
   const decisions = computed(() => rooms.decisionsOf(ctx.sessionId.value, channel.value))
   const decidedIds = computed(() => new Set(decisions.value.map((one) => one.message_id)))
   watch(
@@ -266,6 +278,10 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, leftBy = () => [], lan
       notes.push({ level: "error", title: apiErrorDetail(error) })
     }
   }
+
+  // ── Whom the user called from outside the team ────────────────────
+  const called = computed(() => rooms.stateOf(ctx.sessionId.value, channel.value)?.called || [])
+  const callsOf = (row) => called.value.filter((one) => one.message === messageId(row))
 
   // ── Who has not got a message yet ────────────────────────────────
   const waitsFor = computed(
@@ -319,7 +335,8 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, leftBy = () => [], lan
   // The user's last message when nobody in the channel takes it.
   const unheard = computed(() => {
     const last = rows.value.at(-1)
-    if (!last || !isMine(last) || people.members.value.some((member) => member.listens)) return ""
+    if (!last || !isMine(last) || callsOf(last).length) return ""
+    if (people.members.value.some((member) => member.listens)) return ""
     return messageId(last)
   })
 
@@ -392,6 +409,9 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, leftBy = () => [], lan
     isDecided: (row) => decidedIds.value.has(messageId(row)),
     decide,
     unheard,
+    outside,
+    /** What became of `row` for those it calls from outside the team, until they answer. */
+    callsOf,
     /** The members that read `row` later, where that is said. */
     laterOf: (row) => later.value.get(messageId(row)) || [],
     readNow,

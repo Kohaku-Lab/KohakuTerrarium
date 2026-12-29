@@ -13,6 +13,7 @@ from kohakuterrarium.looks.made import MadeLooks, looks_folder
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.stickers import shelf, without_marks
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.gems.places.asked import answered
 from kohakuterrarium.studio.gems.places.rooms import OwnRooms
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.record.model import Gem
@@ -178,6 +179,9 @@ class Desk:
             outcome = here or await self._manage.call(
                 caller, name, args, book=self, worker=self._gem.settings.worker
             )
+        if outcome.room:
+            state, room = self._gem.state, outcome.room
+            answered(state, room["room"], room["held_for"])
         if outcome.did:
             did = dict(outcome.did)
             if manager := did.pop("letter_to", ""):

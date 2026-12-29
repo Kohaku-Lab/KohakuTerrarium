@@ -9,7 +9,7 @@ import kohakuterrarium.core.agent.turn.later as later
 from kohakuterrarium.core.agent.turn.choosing import joining, opening
 from kohakuterrarium.core.agent.turn.later import Pace, ReadsLater
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.core.events import LATER, TriggerEvent
+from kohakuterrarium.core.events import LATER, WITH_NEXT, TriggerEvent
 from kohakuterrarium.core.incoming.inbox import EventEnvelope, EventInbox
 from tests.helpers.creatures.quiet_loop import held_loop
 
@@ -22,9 +22,9 @@ class _Desk:
         self.desk.pace_of = lambda channel: paces[channel]
         self.inbox.on_change = self.desk.look
 
-    def come(self, text, channel="shop"):
+    def come(self, text, channel="shop", later=True):
         event = TriggerEvent(type="channel_message", content=text)
-        event.context = {LATER: True, "channel": channel}
+        event.context = {LATER: later, "channel": channel}
         env = EventEnvelope(event)
         env.queued_at = self.clock.now
         self.desk.hold(env)
@@ -96,6 +96,16 @@ async def test_what_waits_for_a_name_opens_no_turn_but_joins_one(clock):
     assert joining(one.inbox.envelopes(), aside_alone=False) == []
     one.inbox.put(EventEnvelope(TriggerEvent(type="user_input", content="hello")))
     assert one.opened(9999) == ["a", "b", "c", "hello"]
+
+
+async def test_what_is_for_somebody_outside_the_team_waits_for_another_turn(clock):
+    one = _Desk(clock, {"shop": Pace(60, 2, 0)})
+    for text in "abc":
+        one.come(text, later=WITH_NEXT)
+    assert one.opened(9000) == [] and not one.desk.will_read
+    # It counts not towards the messages that are enough, and is read with them.
+    one.come("d")
+    assert one.opened(9000) == [] and one.opened(9060) == ["a", "b", "c", "d"]
 
 
 async def test_after_a_restart_nothing_opens_a_turn_until_something_new_comes(clock):

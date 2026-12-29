@@ -50,7 +50,9 @@ from kohakuterrarium.studio.gems.talk.reasons import TALKED
 from kohakuterrarium.studio.gems.view import diary_entry
 from kohakuterrarium.studio.identity.llm.voice import add_model, change_model
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
+from kohakuterrarium.studio.manage import calling
 from kohakuterrarium.studio.manage.point.pages import pages_of
+from kohakuterrarium.studio.manage.rooms import manager_id
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
@@ -340,6 +342,7 @@ class TestGemsIntegration:
         await self._work_in_a_talk(life, minds)
         await self._others(life, minds)
         await self._in_its_own_room(life, minds)
+        await self._called_into_a_room(life, minds)
         await self._asked_about_it(life, minds)
         await self._two_gems(life, minds)
         await self._no_default_model(life, minds, monkeypatch)
@@ -583,6 +586,102 @@ class TestGemsIntegration:
         await life.pass_time(60)
         await lifecycle.remove_creature(life.service, home, general.creature_id)
         await life.service.remove_channel(home, "team")
+
+    async def _called_into_a_room(self, life: Life, minds: Minds) -> None:
+        """The user names it in the room of a team that it is no member of."""
+        ann = await life.creature("helper", "Shop")
+        team, engine = ann.graph_id, life.engine
+        config = CreatureConfig(
+            "Bob", {"base_config": str(life.folder / "helper")}, life.folder
+        )
+        bob = engine.get_creature(
+            await lifecycle.add_creature(life.service, team, config)
+        )
+        await life.service.add_channel(team, "team")
+        for one in (ann, bob):
+            await life.service.toggle_plugin(one.creature_id, "permgate", False)
+            for way in ("listen", "send"):
+                await life.service.wire_creature(team, one.creature_id, "team", way)
+        room = engine._environments[team].shared_channels.get("team")
+        place, me = f"{life.file_of(ann)}/#team", manager_id("gems", life.ruby.id)
+        here = call("kt_send", to=place, text="On Friday.")
+
+        async def say(text: str, *answers: Any, **how: Any) -> list[str]:
+            """The user writes there; what the Gems read since."""
+            read, minds.gem = len(minds.read), list(answers)
+            await calling.send(life.service, [life], team, "team", text, **how)
+            await life.settled()
+            return minds.read[read:]
+
+        async def called() -> list[tuple[str, str]]:
+            """What the room says of the calls: whom, and how it stands."""
+            state = (await calling.rooms(life.service, [life]))[team]["team"]
+            assert [one["name"] for one in state["callable"]] == ["Ruby"]
+            return [(one["name"], one["state"]) for one in state["called"]]
+
+        def turns() -> list[Any]:
+            return [(one.turn_status() or {}).get("started_at") for one in (ann, bob)]
+
+        def knows(one: Any, text: str) -> bool:
+            history = one.agent.controller.conversation.snapshot_messages()
+            return any(text in str(one).replace("\\", "") for one in history)
+
+        # It comes, knows what was said before, and answers there; nobody else wakes.
+        assert await say("We ship on Friday.", "x") == []
+        before, since = turns(), life.clock.now()
+        minds.hold, minds.held = asyncio.Event(), False
+        asking = asyncio.create_task(say("@Ruby when do we ship?", here, "Told."))
+        await until(lambda: minds.held)
+        assert await called() == [("Ruby", "works")]
+        minds.release()
+        read, _result = await asking
+        assert "We ship on Friday." in read and "@Ruby when do we ship?" in read
+        assert f'kt_send(to="{place}"' in read
+        answer = room.history[-1]
+        assert (answer.sender_id, answer.content) == (me, "On Friday.")
+        assert [why["kind"] for why in diary_entry(life.wakes(since)[0])["why"]] == [
+            "room"
+        ]
+        assert not any(one.agent.reads_later.will_read for one in (ann, bob))
+        await life.pass_time(HOUR / 2)
+        assert turns() == before and await called() == []
+        assert len(life.members(team)) == 2
+
+        # The team reads it with its next turn, and who is named beside it at once.
+        await say("@Ruby and @Bob thanks", here, "Told.")
+        assert knows(bob, "On Friday.") and not knows(ann, "On Friday.")
+        assert turns()[0] == before[0] != turns()[1]
+        await say("@Shop go on", "x")
+        assert knows(ann, "On Friday.")
+
+        # An answer to its words calls it too, and once however often it is sent.
+        again = {"reply_to": answer.message_id, "message_id": "msg_again"}
+        assert "On Friday." in (await say("Sure?", here, "Told.", **again))[0]
+        assert await say("Sure?", "x", **again) == []
+        # The word of a creature does not.
+        result = await ann.agent.run("shout for the gem")
+        await life.settled()
+        assert minds.gem == ["x"] and result is not None
+        assert knows(ann, 'group_send(to="Ruby")'), "it is told the way that works"
+
+        # One that writes nothing there is told once, and the user sees that.
+        assert len(await say("@Ruby thanks", "Welcome.", "They know.", "x")) == 2
+        assert await called() == [("Ruby", "silent")]
+
+        # Its model refuses: the user sees it, and the answer comes with the next try.
+        minds.fails = 1
+        await say("@Ruby once more?", here, "Told.")
+        assert (await called())[-1] == ("Ruby", "failed")
+        await life.pass_time(HOUR)
+        assert await called() == [("Ruby", "silent")]
+
+        # It comes out of a rest for that alone.
+        await life.ruby.rest()
+        count = len(room.history)
+        await say("@Ruby are you there?", here, "Told.")
+        assert len(room.history) == count + 2 and life.ruby.state() == "resting"
+        await life.pass_time(life.ruby.gem.state.rest_until - life.clock.now() + 60)
+        await lifecycle.end_session(life.service, team)
 
     async def _asked_about_it(self, life: Life, minds: Minds) -> None:
         """The user comes from a session and says "it": the Gems hears which one it is."""

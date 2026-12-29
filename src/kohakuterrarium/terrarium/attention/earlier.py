@@ -14,6 +14,7 @@ from kohakuterrarium.core.events import LATER
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
 from kohakuterrarium.session.history.speaker import USER_NAMES
 from kohakuterrarium.terrarium.attention.named import EVERYBODY, names_in
+from kohakuterrarium.terrarium.attention.outside import OUTSIDE
 from kohakuterrarium.terrarium.attention.rule import ALL
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.session.reading import readable_store
@@ -164,6 +165,8 @@ def _open_to(
         )
         marked = (row.get("attention") or {}).get("named")
         for_others = bool(called) or (bool(marked) and marked != ALL)
+        # What the user and somebody outside say to each other is for nobody here.
+        for_others = for_others or OUTSIDE in (row.get("attention") or {})
         if calls_it or not (row.get("reply_to") or for_others):
             found.append((row, calls_it))
     uncalled = [row for row, calls_it in found if not calls_it]

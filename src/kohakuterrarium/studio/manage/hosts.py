@@ -4,7 +4,8 @@ Every operation takes ``account``, which is the :class:`Reach` as plain data: it
 ``folders`` are a :attr:`FolderScope.given`, None when every path may be named, and its
 ``server`` what the server knows of the settings the account sees; ``own_server`` is a
 :attr:`RunningServer.given`, None for an account that does not run this KT. The
-answer comes with the number of managers that are there and the ids of what they ask.
+answer comes with the number of managers that are there, the ids of what they ask, and
+how the calls into rooms stand.
 """
 
 import asyncio
@@ -14,9 +15,18 @@ from typing import Any, Protocol
 from weakref import WeakKeyDictionary
 
 from kohakuterrarium.hosting.running_server import RunningServer
+from kohakuterrarium.studio.manage import rooms
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.utils.file.scope import FolderScope
+
+# What the rooms of all sessions ask of every kind.
+OF_ROOMS = {
+    "callable": rooms.callable_now,
+    "named": rooms.named,
+    "call": rooms.call,
+    "calls": rooms.calls,
+}
 
 
 class Host(Protocol):
@@ -24,6 +34,9 @@ class Host(Protocol):
 
     def living(self) -> Sequence[Any]:
         """Those who are there now."""
+
+    def everyone(self) -> Sequence[Any]:
+        """Those, and who is away for now."""
 
     def asks(self) -> Sequence[str]:
         """The ids of the questions they put to the user in no session."""
@@ -85,7 +98,8 @@ class Hosts:
     """The hosts of one kind, one in each engine of this process.
 
     ``make`` gives a host that has not started, from the service and the reach. The
-    operations are ``<kind>.<name>``; every kind has ``tend`` and ``stop``.
+    operations are ``<kind>.<name>``; every kind has ``tend``, ``stop`` and those of
+    :mod:`~kohakuterrarium.studio.manage.rooms`.
     """
 
     _kinds: list["Hosts"] = []
@@ -97,6 +111,8 @@ class Hosts:
         self._kinds.append(self)
         node_op(f"{kind}.stop")(self._stop)
         self.op("tend")(_tend)
+        for name, run in OF_ROOMS.items():
+            self.op(name)(run)
 
     async def _host_in(self, service: Any, account: Mapping[str, Any]) -> Host:
         place = self._places.setdefault(service.engine, _Place())
@@ -117,8 +133,17 @@ class Hosts:
             ) -> dict[str, Any]:
                 host = await self._host_in(service, account)
                 answer = await run(host, **args)
-                there = {"living": len(host.living()), "asks": list(host.asks())}
-                return {"answer": answer, **there}
+                calls = [
+                    [call["message"], call["state"]]
+                    for one in host.everyone()
+                    for call in one.calls()
+                ]
+                return {
+                    "answer": answer,
+                    "living": len(host.living()),
+                    "asks": list(host.asks()),
+                    "calls": calls,
+                }
 
             # The registry tells two operations of the same name apart by these.
             ask.__module__, ask.__qualname__ = run.__module__, run.__qualname__
@@ -151,4 +176,4 @@ async def _tend(host: Host) -> None:
     await host.tend()
 
 
-__all__ = ["Host", "Hosts", "Operation"]
+__all__ = ["OF_ROOMS", "Host", "Hosts", "Operation"]

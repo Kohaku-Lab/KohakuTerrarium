@@ -113,6 +113,7 @@ It also wakes when
 - a message in a channel it listens to names it with `@`, answers it, or has no other
   listener. What others talk about there does not wake it: it reads that at its next wake.
   While it rests, only its name, an answer to it or `@all` wakes it;
+- you call it into any channel with `@Ruby`. While it rests, it comes for that alone and rests on;
 - something happens on your phone that you chose under **When it wakes** or that an entry of its list waits for: the
   phone begins to charge, is unplugged, touches an NFC tag, or arrives at a place you named or leaves it. The [KT app](use-from-outside.md#the-android-app) tells it;
 - you wake it.
@@ -299,8 +300,9 @@ kinds; KT picks the likely one and you can change it:
   talk it joins in only when it has something to say. What you ask there it does as if
   you had asked in KT; what others ask it takes as a wish.
 
-A Gems can also be in a [channel](channel-rooms.md) of KT: open its conversation, add a creature and
-a channel, and let it listen and write there. Name it with `@Ruby`, and it answers in the channel.
+In any [channel](channel-rooms.md#call-your-gems) of KT, name it with `@Ruby` or answer a message of its own, and
+it comes and answers there. It can also be a member: open its conversation, add a creature and a channel, and let
+it listen and write there.
 
 You are heard everywhere, others only where you add them; who is not heard gets no answer.
 To let a whole group be heard, turn on **Listen to everybody here** for that place on its

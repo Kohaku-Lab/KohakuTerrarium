@@ -25,7 +25,8 @@ gems/
 - What the tools do is in `studio/manage/`, which knows no Gems: its caller brings a
   `Book` (list, user, whom it follows). What any manager needs is there too: `record/`
   (list, numbered entries), `watch/` (which sessions did something, their news, questions
-  nobody answered) and `letters.py` (group_send to a manager by its name).
+  nobody answered), `letters.py` (group_send to a manager by its name), and `rooms.py` with
+  `calling.py` (the user calls a manager into a room).
 - `rhythm/plan.py:next_wake` is a pure function of the record and the present time. It
   returns a time for every state, at the latest on the local day after the last wake.
 - What happens on a device (`studio/happenings.py`) wakes a Gems when a rule of `GemSettings.wakes_on` or of an open
@@ -54,6 +55,11 @@ gems/
   `Creature.own_ways` has the words that its group section and what it reads there name
   instead. A turn that answered such a message in its own conversation (`answered` of
   `processing_complete`) is followed by one telling, as for a group.
+- In a room of any other session it is no member. The user calls it there (`studio/manage/rooms.py`,
+  sent by `calling.py`): a letter `by_user` with the last messages of the room, answered with
+  `kt_send` like one from a group, with the same telling. It is the only news that wakes it out of a rest, and that
+  wake (`LivingGem._answer_call`) tells nothing else and leaves the rest as it is. What became of a call is in
+  `GemState.called_into` (`studio/manage/record/calls.py`), and the room shows it under the message.
 - In a letter from a group `(your user)` stands beside the name of the owner of the bot. Only
   the id counts (`ChatRecord.owner_in`); what people write or are called can bring no such mark
   to the beginning of a line (`GemPlaces._line`). The rule for it is `talk/ways.py:USER_THERE`.

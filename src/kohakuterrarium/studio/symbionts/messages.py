@@ -24,6 +24,7 @@ _NEWS = {
     "interrupted": "was interrupted by the user",
     "cut_off": "was at work when KT ended on its machine; a message has it go on",
 }
+_IN_ROOM = 'they see your answer when you send it: kt-link send "{place}" "text"'
 _DEEDS = {
     "started": 'started with the title "{title}"',
     "continued": 'continued "{title}"',
@@ -116,6 +117,8 @@ def _words(entry: dict[str, Any], name: str) -> tuple[str, str, str]:
             return entry["session"], name, ended
         case "stopped":
             return entry["session"], name, "was stopped by the user"
+        case "message" if entry.get("by_user"):
+            return _address(entry), name, f"{text}\n({_IN_ROOM.format(**entry)})"
         case _ if kind in _NEWS:
             said = f": {text}" if text else ""
             return _address(entry), name, _NEWS[kind] + said

@@ -5,15 +5,6 @@ import { clockTime } from "@/platform/time/clockTime"
 
 const isQuiet = (entry) => entry.nothing && !entry.error
 
-/** The words for what kept a wake from its end; `whole` adds what the error itself says. */
-export function troubleText(trouble, t, { whole = false } = {}) {
-  if (!trouble) return ""
-  const said = (trouble.text || "").replace(/[.\s]+$/, "")
-  if (trouble.kind === "other") return said
-  const words = t(`gems.trouble.${trouble.kind}`)
-  return whole && said ? `${words} · ${said}` : words
-}
-
 /** The rows of one day, its wakes that found nothing together at the end. */
 function quietLast(rows) {
   const quiet = rows.flatMap((row) => row.quiet || [])

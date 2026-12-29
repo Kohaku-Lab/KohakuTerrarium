@@ -75,7 +75,7 @@ def _kept_mail(mail_id: str, event: TriggerEvent) -> dict[str, Any]:
     return {
         "id": mail_id,
         "text": text,
-        LATER: True,
+        LATER: context[LATER],
         "channel": context.get("channel") or "",
         "message_id": context.get("message_id") or "",
         "sender": context.get("sender") or "",

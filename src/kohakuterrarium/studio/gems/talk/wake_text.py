@@ -40,6 +40,9 @@ _WEEK = """
 Your user reads the end of your turn as the look back at their week, {language}: in three
 or four sentences what became better for them, what they decided, and what is still open,
 also where you have said it before."""
+_RESTS = """
+Your user has you rest until {until} and calls you for this alone. Answer there; you
+rest on after it, and everything else is for later."""
 _LIST = "\nYour list:"
 # From the list on, a text says how things stand and what to do at that moment.
 _OF_ITS_MOMENT = re.compile(
@@ -96,6 +99,7 @@ def wake_text(
     unopened: Sequence[str] = (),
     around: tuple[str, str] = ("", ""),
     language: str = "en",
+    rests_until: float | None = None,
 ) -> str:
     """The text of one wake: time, why, what happened, and the list.
 
@@ -105,7 +109,8 @@ def wake_text(
     of what its tools returned earlier only the first lines are left. ``around`` is
     what runs, and which sessions have something new since ``looked_at``; ``changed``
     tells the same of the projects, line by line. ``language`` is the one in which
-    KT speaks to the user.
+    KT speaks to the user. ``rests_until`` is the end of a rest that goes on after this
+    wake: the user called it into a room.
     """
     spoken = (
         f"in {_NAMES.get(language, language)} unless they write in another language"
@@ -148,7 +153,9 @@ def wake_text(
             lines.append(f"- and {len(unopened) - UNOPENED_SHOWN} older ones")
     if shortened:
         lines.append(_SHORTENED)
-    if FIRST in reasons:
+    if rests_until is not None:
+        lines.append(_RESTS.format(until=say_time(rests_until, zone)))
+    elif FIRST in reasons:
         lines.append(_FIRST.format(language=spoken))
     elif not news and _FREE.issuperset(reasons):
         lines.append(

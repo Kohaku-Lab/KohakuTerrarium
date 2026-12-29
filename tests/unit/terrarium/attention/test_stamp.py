@@ -6,6 +6,7 @@ import pytest
 
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.terrarium.attention.hearers import Listener
+from kohakuterrarium.terrarium.attention.outside import outside_id
 from kohakuterrarium.terrarium.attention.stamp import misnamed, stamp
 
 ANN, BOB = Listener("ann", "ann", active=True), Listener("bob", "bob", ("ben",))
@@ -58,6 +59,45 @@ def test_who_reads_a_message_at_once(listeners, sender, text, named, now):
     message = ChannelMessage(sender=sender or "human", content=text, sender_id=sender)
     stamp(_engine(*listeners), "g", "shop", message)
     assert (message.attention["named"], message.attention["now"]) == (named, now)
+
+
+RUBY = outside_id("gem", "ruby")
+
+
+@pytest.mark.parametrize(
+    ("sender", "text", "answers", "named", "is_outside"),
+    [
+        # The user calls somebody from outside: nobody here begins a turn for it.
+        (None, "@Ruby when?", None, NOBODY, True),
+        (None, "@Ruby and @bob when?", None, ["bob"], True),
+        (None, "sure?", RUBY, NOBODY, True),
+        # So it is with the answer, but for whom that one names.
+        (RUBY, "On Friday.", None, NOBODY, True),
+        (RUBY, "@ann on Friday", None, ["ann"], True),
+        (RUBY, "@all on Friday", None, ALL, True),
+        # A creature calls nobody from outside.
+        ("ann", "@Ruby when?", None, NOBODY, False),
+        ("ann", "thanks", RUBY, NOBODY, False),
+    ],
+)
+def test_who_is_called_from_outside_wakes_nobody_here(
+    sender, text, answers, named, is_outside
+):
+    message = ChannelMessage(sender=sender or "human", content=text, sender_id=sender)
+    if answers:
+        message.quote = {"sender": "Ruby", "sender_id": answers, "text": "Friday"}
+    if sender is None and "@Ruby" in text:
+        message.attention = {"outside": {RUBY: "Ruby"}, "open": True}
+    cem = Listener("cem", "cem", active=True)
+    for _machine in range(2):
+        stamp(_engine(ANN, BOB, cem), "g", "shop", message)
+    marks = message.attention
+    assert (marks["named"], marks["now"]) == (named, NOBODY)
+    # Another machine may have a creature of the name that a creature writes.
+    assert ("outside" in marks, "open" in marks) == (
+        is_outside,
+        "@Ruby" in text and not is_outside,
+    )
 
 
 def test_a_name_only_the_other_machine_knows_is_found_there():
