@@ -6,6 +6,7 @@ from typing import Any
 
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.files import same_session
+from kohakuterrarium.session.given import GIVEN_KEY, is_only_a_pearl
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.repair.check import looks_broken
 from kohakuterrarium.session.repair.damage import damage_told, shows_damage
@@ -175,11 +176,17 @@ def resolve_resume_path(
                     SUCCESSOR_KEY,
                     "live_graph_manifest",
                     "agents",
+                    GIVEN_KEY,
                 )
             }
         if expected_identity and meta.get("conversation_id") != expected_identity:
             raise SessionNotResumableError(
                 "Resume successor conversation identity changed"
+            )
+        if is_only_a_pearl(meta):
+            raise SessionNotResumableError(
+                "This file holds a Pearl that somebody gave; there is no conversation"
+                " in it to go on with"
             )
         successor = _in_force(meta.get(SUCCESSOR_KEY), current.parent)
         if successor is None:
