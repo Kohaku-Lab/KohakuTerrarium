@@ -266,7 +266,7 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
     here = host.run("resume", "Pier plan", "--here", "--pwd", ".", lines="Hello\n")
     assert here.returncode == 0 and "Noted here." in here.stdout, here.stderr
     [row] = [
-        line for line in host.run("resume").stdout.splitlines() if "Pier plan" in line
+        line for line in host.run("resume").stderr.splitlines() if "Pier plan" in line
     ]
     assert "on desk" not in row
 
