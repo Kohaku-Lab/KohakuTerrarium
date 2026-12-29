@@ -56,6 +56,10 @@ class Hosts:
         except (LookupError, AccountShutError):
             raise NotYetError("the account it belongs to is not there now") from None
 
+    def main_account(self) -> int | None:
+        """The account whose the machines without one are. Requires blocking."""
+        return self._tokens.main_account()
+
     async def names_of(self, account: int | None) -> dict[str, str]:
         """Every name that a machine of this account ever had here, with the id of that
         machine, empty where it is not known.

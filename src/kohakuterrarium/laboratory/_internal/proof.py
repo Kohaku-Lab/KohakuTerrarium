@@ -7,7 +7,9 @@ the line.
 """
 
 import secrets
-from collections.abc import Callable
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.laboratory._internal.control import (
@@ -19,18 +21,41 @@ from kohakuterrarium.laboratory._internal.envelope import Envelope, EnvelopeDeco
 from kohakuterrarium.laboratory._internal.protocol import (
     HOST_NODE_ID,
     LAB_PROTOCOL_VERSION,
+    LEFT,
     HelloPayload,
     OtherHostError,
+    ProtocolError,
     build_hello,
+    parse_reject,
 )
 from kohakuterrarium.laboratory._internal.transport.base import Connection, Transport
 from kohakuterrarium.laboratory.pairing.address import line_of
 from kohakuterrarium.laboratory.pairing.joined import Joined
-from kohakuterrarium.laboratory.pairing.keys import HOST, MACHINE, is_signed, sign
+from kohakuterrarium.laboratory.pairing.keys import (
+    HOST,
+    LEAVING,
+    MACHINE,
+    is_signed,
+    sign,
+)
 
 _FROM_HOST = "prove"
 _FROM_MACHINE = "proof"
 _FEWEST_SIGNS = 16
+
+
+@dataclass(frozen=True)
+class Proof:
+    """What a machine answered; with ``leaves`` it only ends its pairing."""
+
+    signature: str
+    said: tuple[str, ...]
+    leaves: bool
+
+    def is_by(self, public: str) -> bool:
+        """Whether it was made with the key of this public half."""
+        side = LEAVING if self.leaves else MACHINE
+        return is_signed(public, self.signature, side, *self.said)
 
 
 def new_nonce() -> str:
@@ -40,11 +65,10 @@ def new_nonce() -> str:
 
 async def ask_proof(
     conn: Connection, hello: HelloPayload, host_key: str, address: str
-) -> Callable[[str], bool]:
+) -> Proof:
     """Prove the host at ``address`` to a machine and take its answer.
 
-    Returns whether that answer was made with the key of a given public half. Raises
-    :class:`ControlError` or ``EnvelopeDecodeError`` for another message.
+    Raises :class:`ControlError` or ``EnvelopeDecodeError`` for another message.
     """
     if len(hello.nonce) < _FEWEST_SIGNS:
         raise ControlError("the machine sent no random number")
@@ -53,8 +77,7 @@ async def ask_proof(
     proof = {"nonce": nonce, "signature": sign(host_key, HOST, *said)}
     await _send(conn, HOST_NODE_ID, hello.client_name, _FROM_HOST, proof)
     answer = _read(Envelope.decode(await conn.recv_frame()), _FROM_MACHINE)
-    signature = _word(answer, "signature")
-    return lambda public: is_signed(public, signature, MACHINE, *said)
+    return Proof(_word(answer, "signature"), said, answer.get("leaves") is True)
 
 
 async def answer_proof(
@@ -89,6 +112,34 @@ async def is_at(transport: Transport, joined: Joined, name: str) -> bool:
 
     Raises :class:`ConnectionRefused` or :class:`ConnectionClosed` when nobody does.
     """
+    async with _called(transport, joined, name) as (_conn, said):
+        return bool(said)
+
+
+async def end_pairing(transport: Transport, joined: Joined, name: str) -> bool:
+    """Have the host of a pairing end it; False when another one answers, or one that is
+    too old to do so.
+
+    Raises :class:`ConnectionRefused` or :class:`ConnectionClosed` when nobody does.
+    """
+    async with _called(transport, joined, name) as (conn, said):
+        if not said:
+            return False
+        proof = {"signature": sign(joined.key, LEAVING, *said), "leaves": True}
+        await _send(conn, name, HOST_NODE_ID, _FROM_MACHINE, proof)
+        try:
+            answer = parse_reject(Envelope.decode(await conn.recv_frame()))
+        except (ProtocolError, EnvelopeDecodeError):
+            return False
+        return answer.reason == LEFT
+
+
+@asynccontextmanager
+async def _called(
+    transport: Transport, joined: Joined, name: str
+) -> AsyncIterator[tuple[Connection, tuple[str, ...]]]:
+    """A line to the address of a pairing, and what both ends said; empty when it is
+    another host."""
     conn = await transport.connect(line_of(joined.address))
     nonce = new_nonce()
     hello = HelloPayload(
@@ -101,12 +152,14 @@ async def is_at(transport: Transport, joined: Joined, name: str) -> bool:
     )
     try:
         await conn.send_frame(build_hello(hello).encode())
-        checked_host(Envelope.decode(await conn.recv_frame()), joined, nonce)
-    except (OtherHostError, EnvelopeDecodeError):
-        return False
+        try:
+            first = Envelope.decode(await conn.recv_frame())
+            said = checked_host(first, joined, nonce)
+        except (OtherHostError, EnvelopeDecodeError):
+            said = ()
+        yield conn, said
     finally:
         await conn.close()
-    return True
 
 
 async def _send(
@@ -132,9 +185,11 @@ def _word(fields: dict[str, Any], name: str) -> str:
 
 
 __all__ = [
+    "Proof",
     "answer_proof",
     "ask_proof",
     "checked_host",
+    "end_pairing",
     "is_at",
     "new_nonce",
 ]

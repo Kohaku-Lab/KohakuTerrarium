@@ -9,6 +9,7 @@ from kohakuterrarium.laboratory._internal.envelope import (
 )
 from kohakuterrarium.laboratory._internal.protocol import (
     LAB_PROTOCOL_VERSION,
+    LEFT,
     BadNameError,
     HelloPayload,
     ProtocolError,
@@ -114,6 +115,12 @@ async def refuse_removed(conn: Connection, hello: HelloPayload) -> None:
     await refuse(conn, hello, reason="removed", detail=platform.node())
 
 
+async def say_ended(conn: Connection, hello: HelloPayload) -> None:
+    """Answer a machine that leaves: its pairing is good for nothing here."""
+    _log.info("a machine left", client_name=hello.client_name)
+    await refuse(conn, hello, reason=LEFT, detail=platform.node())
+
+
 class NotYetError(Exception):
     """A client whose token will open a host here, once the server is set up."""
 
@@ -138,6 +145,7 @@ __all__ = [
     "refuse_disconnected",
     "refuse_newer",
     "refuse_removed",
+    "say_ended",
     "refuse_token",
     "tell_parted",
 ]

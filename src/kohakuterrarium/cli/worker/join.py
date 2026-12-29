@@ -11,10 +11,10 @@ from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.words.layout import wrapped
 from kohakuterrarium.cli.worker.lab_client import lab_client_cli
 from kohakuterrarium.cli.worker.login_service import install_worker
-from kohakuterrarium.cli.worker.standing import LINE, stands, to_do
+from kohakuterrarium.cli.worker.standing import LINE, NO_MORE, stands, to_do
 from kohakuterrarium.machines.joined.asking import answer_to, ask
 from kohakuterrarium.machines.joined.errors import JoinError
-from kohakuterrarium.machines.joined.joining import move
+from kohakuterrarium.machines.joined.joining import leave, move
 from kohakuterrarium.machines.joined.places import (
     Place,
     goes_on_as,
@@ -38,6 +38,10 @@ REASONS = {
     "not_reached": "nothing answers at this address: {detail}",
     "refused": "the user of the other KT refused",
 }
+REMOVE_THERE = (
+    "{host} could not be told: press Remove beside this computer there, under Settings > "
+    "Machines."
+)
 
 
 def join_cli(args: argparse.Namespace) -> int:
@@ -147,9 +151,11 @@ def _leave(name: str) -> int:
         print(say("Several are joined; name one with --name:"), file=sys.stderr)
         _status()
         return 2
-    row, ended = found[0].row() or {}, found[0].leave()
-    left = "This computer works for {host} no more."
-    print(say(left, host=row.get("host", "")))
+    host = (found[0].row() or {}).get("host", "")
+    ended, is_told = asyncio.run(leave(found[0]))
+    print(say(NO_MORE, host=host))
+    if not is_told:
+        print("\n".join(wrapped(say(REMOVE_THERE, host=host), LINE)))
     if not ended:
         print(say("It still runs in a terminal; end it there with Ctrl+C."))
     print(say("Kept: {folder}", folder=found[0].home))

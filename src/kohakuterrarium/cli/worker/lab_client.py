@@ -25,7 +25,7 @@ from kohakuterrarium.cli.serve.config_layers import load_layered_config
 from kohakuterrarium.cli.worker.login_service import TO_JOIN, login_note
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.worker.address import address_meant
-from kohakuterrarium.cli.worker.standing import NEW_ADDRESS
+from kohakuterrarium.cli.worker.standing import NEW_ADDRESS, NO_MORE
 from kohakuterrarium.laboratory import ClientConfig
 from kohakuterrarium.laboratory._internal.client import ClientConnector, LinkChange
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
@@ -366,6 +366,7 @@ def _tell(
     first: bool,
     back: str = "",
     paired: bool = False,
+    has_left: bool = False,
 ) -> None:
     """Say at the terminal what happened to the connection to ``host``."""
     match change:
@@ -387,6 +388,8 @@ def _tell(
             if not first:
                 parts.append(say("What runs here goes on."))
             text = " ".join((*parts, back)).replace("。 ", "。")
+        case LinkChange.REMOVED if has_left:
+            text = say(NO_MORE, host=why)
         case LinkChange.REMOVED:
             gone = "The user of {host} removed this computer. To join again it needs a new code: {command}"
             text = say(gone, host=why, command="kt join <address> <code>")
@@ -417,7 +420,15 @@ async def _work(
             pairing.tell(change.value, reason)
         first, paired = not joined.is_set(), pairing is not None
         host = _host_name(args)
-        _tell(host, change, reason, first=first, back=again.how(), paired=paired)
+        _tell(
+            host,
+            change,
+            reason,
+            first=first,
+            back=again.how(),
+            paired=paired,
+            has_left=paired and pairing.read() is None,
+        )
         if change is LinkChange.CONNECTED:
             joined.set()
 

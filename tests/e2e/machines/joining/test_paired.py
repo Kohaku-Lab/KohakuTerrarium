@@ -6,8 +6,9 @@ All ends are real ``kt`` processes with homes of their own; the seams are the mo
 code of its own. The server starts again and its temporary address is another one: each
 computer gets it by one command, after it saw that another KT is not its host, and its
 creature goes on. A lost one is taken away while it is off and stays out; the other one
-notices nothing, until it is taken away as well. With a fixed address nobody has to do
-anything after a restart. In ktui the same is done without the page.
+notices nothing, until it is taken away as well; later it leaves and comes back as itself.
+With a fixed address nobody has to do anything after a restart. In ktui the same is done
+without the page.
 """
 
 import re
@@ -132,6 +133,14 @@ def test_computers_of_another_network_are_paired_and_taken_away(tmp_path):
                     _joins(server, desk, "desk").process.wait(30)
                     assert at_desk.process.poll() is None
                     assert "desk" not in _names(server, "away")
+
+                    # Who left and comes back is no second computer.
+                    desk.run("join", "--leave")
+                    assert _side(server)["machines"] == []
+                    at_desk.kill()
+                    with _joins(server, desk, "desk"):
+                        rows = _side(server)["machines"]
+                        assert [m["name"] for m in rows] == ["desk"]
 
 
 def test_a_fixed_address_brings_the_computers_back_by_itself(tmp_path):

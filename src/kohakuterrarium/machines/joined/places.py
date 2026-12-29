@@ -121,10 +121,11 @@ def place_of(pairing: str) -> Place | None:
     return next(found, None)
 
 
-def pairings() -> list[str]:
-    """The ids of the pairings that this computer has."""
-    kept = (one.file.read() for one in places())
-    return [joined.id for joined in kept if joined is not None]
+def pairings() -> list[Joined]:
+    """The pairings that this computer has, then those it had until it left."""
+    files = [JoinedFile(home) for home in _homes()]
+    kept = [joined for one in files if (joined := one.read()) is not None]
+    return [*kept, *(joined for one in files for joined in one.left())]
 
 
 def keep(joined: Joined, name: str, home: Path | None = None) -> Place:

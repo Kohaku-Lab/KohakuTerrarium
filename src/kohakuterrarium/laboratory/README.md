@@ -298,12 +298,22 @@ ClientConfig(
 
 `pairing/keys.py` makes the Ed25519 pairs and signs, `pairing/address.py` knows the paths of the
 entrance for machines, `pairing/joined.py` keeps the worker's side: `joined.json` with its key
-and that of the host, `joined-state.json` with how the connection stands.
+and that of the host, `joined-state.json` with how the connection stands, `joined-before.json`
+with the last pairings before that one.
+
+A computer that joins a host anew shows what it was there (`pairing/earlier.py`). It signs the
+host's key, the id of the earlier pairing, the code and its new key with the key of that pairing:
+the host then ends that pairing and gives it the name it had. An id proves nothing, as hosts hear
+the ids of machines and pairings. The name of a machine that only ever came with the pass code has
+no key behind it: it goes to who shows the id of that worker, as a mark that is good for one code
+and one key and tells another host nothing.
 
 `HELLO` of a paired machine has `pairing` and `nonce` in place of a token. The host answers with
 the control message `prove`, signed over both nonces and its own address; a worker whose stored host key does not fit,
 or that went to another address, raises `OtherHostError` and shows nothing. It answers `proof`, and `WELCOME` follows, or `REJECT` with the reason
 `removed`, which a worker believes only of a host that proved itself (`_internal/proof.py`). A
+`proof` with `leaves`, signed for that alone, ends the pairing instead: `REJECT` with `left` says
+so, and any other answer, such as that of a KohakuTerrarium 3.0.0, that it still has to be removed. A
 host without this knows no empty token and refuses it; the laboratory version is the same.
 
 ## Error types

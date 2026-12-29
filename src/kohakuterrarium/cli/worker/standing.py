@@ -12,6 +12,8 @@ NEW_ADDRESS = (
     "If it has a new address now, that stands on {host} under Settings > Machines. "
     "Then run here: {command}"
 )
+NO_MORE = "This computer works for {host} no more."
+MOVE = "kt join <address>"
 _SINCE = "not reachable since {time}, it tries again"
 _STATES = {
     "connected": "connected",
@@ -34,8 +36,8 @@ def to_do(row: dict[str, Any]) -> list[str]:
     """What the user can do about a host that is not reached, as indented lines."""
     if not row["runs"] or row["state"] not in AWAY:
         return []
-    told = say(NEW_ADDRESS, host=row["host"], command="kt join <address>")
-    return [f"  {line}" for line in wrapped(told, LINE - 2)]
+    told = say(NEW_ADDRESS, host=row["host"], command=MOVE)
+    return [f"  {line}" for line in wrapped(told, LINE - 2, whole=MOVE)]
 
 
-__all__ = ["LINE", "NEW_ADDRESS", "stands", "to_do"]
+__all__ = ["LINE", "MOVE", "NEW_ADDRESS", "NO_MORE", "stands", "to_do"]

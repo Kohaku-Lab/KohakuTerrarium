@@ -11,6 +11,7 @@ from kohakuterrarium.machines.joined.asking import (
     answer_to,
     ask,
     check,
+    tell_left,
 )
 from kohakuterrarium.machines.joined.errors import JoinError
 from kohakuterrarium.machines.joined.places import (
@@ -97,16 +98,29 @@ class JoiningOthers:
         place = await self._place(pairing)
         await asyncio.to_thread(place.switch_login, on)
 
-    async def leave(self, pairing: str) -> None:
-        """Be no machine of that host any more."""
-        place = await self._place(pairing)
-        await asyncio.to_thread(place.leave)
+    async def leave(self, pairing: str) -> bool:
+        """Be no machine of that host any more; whether the host ended the pairing too."""
+        _ended, is_told = await leave(await self._place(pairing))
+        return is_told
 
     async def _place(self, pairing: str) -> Place:
         place = await asyncio.to_thread(place_of, pairing)
         if place is None:
             raise JoinError("not_joined")
         return place
+
+
+async def leave(place: Place) -> tuple[bool, bool]:
+    """Be no machine of a host any more: whether the worker ended, which one in a terminal
+    does there, and whether the host ended the pairing. Else its user has to remove it.
+    """
+    row = await asyncio.to_thread(place.row)
+    joined = await asyncio.to_thread(place.file.read)
+    # First here: a worker that goes on hears from the host that it is over.
+    ended = await asyncio.to_thread(place.leave)
+    if joined is None or row is None or row["state"] == "removed":
+        return ended, True
+    return ended, await tell_left(joined, row["name"])
 
 
 async def move(place: Place, typed: str, *, start: bool = True) -> None:
@@ -122,4 +136,4 @@ async def move(place: Place, typed: str, *, start: bool = True) -> None:
         await asyncio.to_thread(place.run)
 
 
-__all__ = ["JoiningOthers", "move"]
+__all__ = ["JoiningOthers", "leave", "move"]

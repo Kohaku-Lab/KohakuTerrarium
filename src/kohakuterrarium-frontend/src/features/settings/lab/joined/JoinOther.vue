@@ -1,6 +1,7 @@
 <template>
   <SettingsGroup v-if="joined.status.value" data-place="machines-joined" :title="t('joined.title')" data-test="join-other">
     <JoinedHost v-for="host in joined.status.value.hosts" :key="host.id" :host="host" :busy="joined.busy.value" @again="joined.again(host.id)" @at-login="(on) => joined.atLogin(host.id, on)" @leave="leave(host)" @move="(to) => joined.move(host.id, to)" />
+    <p v-if="untold" class="m-0 px-4 py-3 kt-text-caption text-[var(--kg-ink-coral)]" role="alert" data-test="left-untold">{{ t("joined.left.untold", { host: untold }) }}</p>
     <div v-if="asking" class="px-4 py-3 flex flex-col gap-3" data-test="join-asking">
       <p class="m-0 kt-text-body text-warm-600 dark:text-warm-300">{{ t("joined.compare", { host: asking.host }) }}</p>
       <p class="m-0 text-center font-mono text-4xl tracking-[0.3em] pl-[0.3em] py-2 font-semibold text-[var(--kg-ink-amber)]" data-number>{{ asking.number }}</p>
@@ -46,6 +47,8 @@ const joined = useJoined()
 const open = ref(false)
 const address = ref("")
 const code = ref("")
+/** The host this computer left last, when that one did not hear it. */
+const untold = ref("")
 
 const asking = computed(() => joined.status.value?.asking)
 const problem = computed(() => {
@@ -63,7 +66,10 @@ async function ask() {
   if (await joined.join(address.value, code.value)) code.value = ""
 }
 async function leave(host) {
-  if (await joined.leave(host.id)) ElMessage.success(t("joined.left", { host: host.host }))
+  untold.value = ""
+  if (!(await joined.leave(host.id))) return
+  if (!joined.status.value.told) untold.value = host.host
+  ElMessage.success(t("joined.left", { host: host.host }))
 }
 watch(asking, (now, before) => {
   if (!before || now || problem.value) return

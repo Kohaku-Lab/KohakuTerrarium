@@ -5,7 +5,11 @@ import api from "@/platform/api/api"
 const PATH = "/lab/joined"
 const one = (id) => `${PATH}/${encodeURIComponent(id)}`
 
-/** All answer `{ hosts, asking: { number, host } | null, failed: { reason, detail } | null }`. */
+/**
+ * `leave` also answers `told`: false when the other KT did not hear it, so that its user has to
+ * remove this computer. All answer `{ hosts, asking: { number, host } | null,
+ * failed: { reason, detail } | null }`.
+ */
 export const joinedAPI = {
   read: async () => (await api.get(PATH)).data,
   join: async (address, code) => (await api.post(PATH, { address, code })).data,
