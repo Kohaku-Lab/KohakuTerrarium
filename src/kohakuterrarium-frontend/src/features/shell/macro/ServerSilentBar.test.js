@@ -82,6 +82,7 @@ it("says how to go on once KT was started again and lets the page in no more", a
   expect(bar.find("[data-test=page-again]").exists()).toBe(false)
   // `kt web` lets this browser in again: the page goes on by itself.
   const refused = FakeSocket.last
+  refused.onclose()
   server.wants = ""
   await pass(NEXT_LOOK_MS)
   expect(bar.text()).toBe("")

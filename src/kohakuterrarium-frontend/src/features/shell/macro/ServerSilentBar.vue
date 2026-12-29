@@ -3,8 +3,8 @@
     <span class="i-carbon-connection-signal-off inline-block align-[-2px] mr-1.5 text-amber" aria-hidden="true" />{{ says
     }}<template v-if="wayOn"
       >{{ " " }}<span data-test="server-silent-start">{{ wayOn }}</span></template
-    ><template v-if="waiting.unsentCount.value"
-      >{{ " " }}<b class="font-medium" data-test="server-silent-unsent">{{ t("remote.silentUnsent", { n: waiting.unsentCount.value }) }}</b></template
+    ><template v-if="unsentCount"
+      >{{ " " }}<b class="font-medium" data-test="server-silent-unsent">{{ t("remote.silentUnsent", { n: unsentCount }) }}</b></template
     >
     <template v-if="inApp && !failed">
       <button type="button" class="ml-2 px-3 py-0.5 rounded-md bg-iolite text-white font-medium hover:bg-iolite-shadow disabled:opacity-60" :disabled="opening" data-test="page-again" @click="reload">{{ losing ? t("update.reloadAnyway") : t("update.reload") }}</button>
@@ -21,7 +21,6 @@ import { computed, ref, watch } from "vue"
 import { backendState } from "@/features/shell/desktop/backendState"
 import { useTopBar } from "@/design/dom/useTopBar"
 import OtherAddressButton from "@/features/shell/macro/OtherAddressButton.vue"
-import { useWaiting } from "@/features/waiting/useWaiting"
 import { computersOf } from "@/features/accounts/hosts/places/useAppPlace"
 import { inPhoneApp, onThisPhone, openComputer, openThisPhone } from "@/platform/device/phoneApp"
 import { useHostsStore } from "@/platform/hosts/hosts"
@@ -31,10 +30,10 @@ import { appNotice } from "@/platform/desktop/vscode/app"
 import { useI18n } from "@/platform/i18n/i18n"
 import { addressClosed } from "@/platform/ws/addressClosed"
 import { pageShutOut, serverSilent } from "@/platform/ws/serverSilent"
+import { unsentCount } from "@/state/waiting/unsent"
 
 /** Over every page while KT does not answer: what is shown is how it was before, and what the user said since waits. */
 const { t } = useI18n()
-const waiting = useWaiting()
 const bar = ref(null)
 useTopBar(bar)
 /** In the app of a phone, the KT to go on with meanwhile: the phone's own, or that of a computer. */
