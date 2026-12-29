@@ -68,7 +68,7 @@ kt run <agent_path> [flags]
 | `--task` | str | （无） | 把这段输入交给生物（配方则交给 root），做完就退出。见下文和[在脚本里使用 KT](../guides/scripts.md)。 |
 | `--task-file` | path | （无） | 和 `--task` 一样，只是从文件读输入（`-` = stdin）。按 UTF-8 读，读不了就按系统编码。同时给了 `--task` 时，文件内容接在它的文字后面。 |
 | `--task-foreground` | flag | （无） | 配合 `--task`：所有工具和子代理调用都在前台执行，也不向模型提供后台执行。等同于在生物配置里写 `background_jobs: false`。 |
-| `--task-timeout` | 秒 | （无） | 超过这个时间就放弃任务，后台任务和它们引出的后续几轮都算在内。等一个没人能回答的问题也算时间。 |
+| `--task-timeout` | 秒 | （无） | 超过这个时间就放弃任务，后台任务和它们引出的后续几轮都算在内。等一个没人能回答的问题也算时间。`inf` 表示不限时间。 |
 | `--task-background-wait` | 秒 | 见下文 | 只剩后台任务在跑的时间超过这个值就放弃。`0` 表示第一轮结束就退出，`inf` 表示不管多久都等每个任务跑完。 |
 | `--json` | flag | （无） | 跑任务时用：[以 JSON 打印回答](../guides/scripts.md#json-格式的回答)，附带退出码、错误、Session ID、模型、提问、工具、Token 和耗时秒数。 |
 
@@ -138,7 +138,8 @@ kt resume [session] [flags]
 行为：
 
 - `.kohakutr` 和旧的 `.kt` 扩展名都接受，并自动去掉。
-- 匹配到好几个时（比如两个标题相同），会列出来让你选。
+- 匹配到好几个时（比如两个标题相同），会列出来让你选。列表和问题都写到 stderr，所以 stdout 上只有 `--json` 的结果。不在终端里运行时不会问，也不会读标准输入：命令把匹配到的列在 stderr，以 `2` 退出。其他要指定对话的命令也一样。
+- 别人送你的珍珠里没有对话，所以不会列在里面。
 - worker 上的对话也在列表里，并标着它在哪台机器（`在 bay 上`）。它由这台电脑上运行着的 KT（`kt serve` 或应用）在那个 worker 上继续，ktui 里的显示方式和 `kt attach` 一样：离开 ktui 后它接着运行。`cli` 和 `plain` 以行内布局打开 ktui，`tui` 打开全屏；任务和标准输入的各行也在那边执行。`--pwd` 指的是 worker 上的文件夹。worker 离线或没有 KT 在运行时，打印一句话说明，退出码为 `1`。
 - 如果这台电脑上的某个 KT 正开着这个对话，`--task` 或标准输入的各行就交给那个 KT 执行，输出和退出码与 `kt run` 相同。对话保持打开；Ctrl+C 停掉这次的工作。
 
@@ -922,17 +923,17 @@ kt serve logs [--follow] [--lines 80] [--home-dir PATH]
 在手机上使用运行中的服务器；见[在外面使用](../guides/use-from-outside.md)。不带动作时，它开一个对外地址、打印二维码，并问你是否允许设备接入。
 
 ```
-kt serve tunnel [--way <way>] [--machines] [--home-dir PATH] [status | close | remove <id> | forget <way> | page [<address>] | allow-public | refuse-public]
+kt serve tunnel [--way <way>] [--machines] [--home-dir PATH] [status | close | remove <id> | forget <way> | page [<address>] | allow-public [<address>] | refuse-public [<address>]]
 ```
 
 | 参数 | 说明 |
 |---|---|
 | `status` | 地址、已配对的设备和页面，以及最近一次拒绝了什么。 |
-| `close` | 关掉地址。在家庭网络里配对的设备留在列表里；临时地址上的设备会移除。 |
+| `close [--way <way>]` | 关掉所有地址，或只关指定的那一个。在家庭网络里配对的设备留在列表里；只能用临时地址的设备会一起移除；也能用其他地址的设备会留着，直到你移除它。 |
 | `remove <id>` | 移除一台已配对的设备或电脑，并断开它。 |
 | `forget <way>` | 忘掉 `cloudflare-fixed` 或 `ngrok` 的设置和它的设备。已经在对方公司账号里创建的东西仍留在那里。 |
 | `page [<address>]` | 打印一个验证码，让另一个 KT 的页面能使用这个 KT，并问你是否同意。带上那个页面的地址时，还会给出一个链接，打开即带好验证码。只用于没有设登录的 KT。 |
-| `allow-public`、`refuse-public` | 让经过隧道或用公网域名过来的请求访问没有设登录的 KT，因为你自己的隧道或反向代理会检查谁能进来；`refuse-public` 撤销这一项。 |
+| `allow-public [<address>]`、`refuse-public [<address>]` | 让经过隧道或用公网域名过来的请求访问没有设登录的 KT，因为你自己的隧道或反向代理会检查谁能进来；`refuse-public` 撤销这一项。桌面版要加上你的反向代理的网址：`allow-public my-pc.tail1234.ts.net`；`refuse-public` 不写网址就全部收回。 |
 | `--way` | 设备怎样连到这台电脑。`home`：家庭网络。`cloudflare-quick`：经 Cloudflare 的互联网临时地址（实验功能）；没有 `cloudflared` 时会下载。`cloudflare-fixed`：你自己在 Cloudflare 上的域名下的名称。`ngrok`：你 ngrok 账号的地址。后两种第一次使用时会问你设置。 |
 | `--machines` | 打开或关掉给别的网络的电脑用的入口（让生物在那些电脑上运行），而不是给设备用的：打印一台电脑要用的 `kt join` 命令，并问你是否允许。 |
 | `--home-dir` | 服务器的配置文件夹，用于它启动时带了 `--home-dir` 的情况。 |
@@ -976,7 +977,7 @@ kt lab-client --host <ws-url> --token <token> [flags]
 | `--name` | str | 这台电脑的名称 | 这个 worker 的名称，在主机上不能重复。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 这个 worker 的配置文件夹：密钥、OAuth Token、模型配置、对话记录。 |
 | `--session-dir` | path | `<home-dir>/sessions` | 记录文件放哪里。 |
-| `--heartbeat-interval` | 秒 | `5.0` | 心跳间隔。 |
+| `--heartbeat-interval` | 秒 | `5.0` | 心跳间隔，要大于 0。 |
 | `--log-level` | 同 `kt run` | | |
 
 主机地址、Token 和名称也可以从 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_NAME` 读取，或写在配置文件夹的 `client.yaml` 里：见[不靠命令行参数给服务器做设置](#不靠命令行参数给服务器做设置)。
@@ -1258,7 +1259,7 @@ kt mcp logout <name> [--agent <path>]
 - `2`：参数错误或缺参数。
 - 跑任务（`--task`）和管道输入还会用到 `124`、`130`、`143`、`129`；见 [`kt run`](#kt-run)。
 - `kt edit` / `kt config edit` 返回编辑器的退出码。
-- `kt drive` 用一套扩展的退出码，方便脚本分支判断：`0` 正常，`1` 错误，`2` 用法错误，`3` 冲突（revision 已变化，重新读取），`4` 找不到，`5` 没有权限。
+- `kt drive` 用一套扩展的退出码，方便脚本分支判断：`0` 正常，`1` 错误，`2` 用法错误，`3` 冲突（revision 已变化，重新读取），`4` 找不到，`5` 没有权限。出错的原因写到 stderr。
 
 ## 会停下来问你的命令
 

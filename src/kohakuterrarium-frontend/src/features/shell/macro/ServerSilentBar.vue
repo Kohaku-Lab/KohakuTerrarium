@@ -10,6 +10,7 @@
       <button type="button" class="ml-2 px-3 py-0.5 rounded-md bg-iolite text-white font-medium hover:bg-iolite-shadow disabled:opacity-60" :disabled="opening" data-test="page-again" @click="reload">{{ losing ? t("update.reloadAnyway") : t("update.reload") }}</button>
       <button v-if="losing" type="button" class="ml-1 px-2 py-0.5 rounded-md text-warm-700 dark:text-warm-200 hover:bg-amber/15 transition-colors" @click="stay">{{ t("update.stay") }}</button>
     </template>
+    <OtherAddressButton />
     <button v-if="other" type="button" class="ml-2 min-h-8 px-2 rounded-md border-none bg-transparent kt-text-body font-medium text-iolite dark:text-iolite-light underline" data-test="server-silent-other" @click="other.go">{{ other.text }}</button>
   </div>
 </template>
@@ -19,6 +20,7 @@ import { computed, ref, watch } from "vue"
 
 import { backendState } from "@/features/shell/desktop/backendState"
 import { useTopBar } from "@/design/dom/useTopBar"
+import OtherAddressButton from "@/features/shell/macro/OtherAddressButton.vue"
 import { useWaiting } from "@/features/waiting/useWaiting"
 import { computersOf } from "@/features/accounts/hosts/places/useAppPlace"
 import { inPhoneApp, onThisPhone, openComputer, openThisPhone } from "@/platform/device/phoneApp"

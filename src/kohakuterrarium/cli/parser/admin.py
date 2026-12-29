@@ -3,6 +3,7 @@
 import argparse
 
 from kohakuterrarium.cli.parser.base import add_home_dir
+from kohakuterrarium.cli.parser.numbers import from_one
 
 _ROLE = (
     "What the person may be: user, or admin who also runs the server (default: user)"
@@ -127,7 +128,7 @@ def add_admin_subparser(subparsers: argparse._SubParsersAction) -> None:
     _add_kind_arguments(create)
     create.add_argument(
         "--expires-in-hours",
-        type=int,
+        type=from_one,
         default=None,
         help="How many hours it is valid (default: until it is used)",
     )

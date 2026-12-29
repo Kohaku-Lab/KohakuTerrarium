@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.agent.turn.later import AT_ONCE, Pace
 from kohakuterrarium.core.host_resources import engine_of
+from kohakuterrarium.terrarium.attention.asked import is_asked
 from kohakuterrarium.terrarium.attention.rule import pace_of, reads_at_once, rule_of
 from kohakuterrarium.terrarium.attention.stamp import also_read_by
 from kohakuterrarium.terrarium.spawn.answer import is_expected
@@ -46,6 +47,13 @@ def follow_rule(agent: Any, trigger: "ChannelTrigger") -> None:
             return []
         return also_read_by(engine, creature, trigger.channel_name, message)
 
+    def hint(message: Any) -> str:
+        _engine, creature = _creature_of(agent)
+        ways = creature.own_ways if creature is not None else None
+        if ways is None or not is_asked(message, creature.creature_id):
+            return ""
+        return f"[{ways.answers(f'#{trigger.channel_name}')}]"
+
     def is_awaited() -> bool:
         _engine, creature = _creature_of(agent)
         return creature is not None and agent.turn_over and is_expected(creature)
@@ -54,6 +62,7 @@ def follow_rule(agent: Any, trigger: "ChannelTrigger") -> None:
     desk.is_awaited = is_awaited
     trigger.reads_later = is_for_later
     trigger.read_with = others
+    trigger.hint = hint
 
 
 def look_again(engine: "Terrarium", graph_id: str | None = None) -> None:

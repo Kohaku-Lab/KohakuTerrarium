@@ -21,7 +21,8 @@ from kohakuterrarium.terrarium.session.reading import readable_store
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
-HOW_TO_READ = "read them with `group_channel`, action `read`"
+HOW_TO_READ = "read them with {way}"
+OF_GROUP = "`group_channel`, action `read`"
 BEFORE = "Said before you joined."
 # How many of the last messages are looked at, and how many are given that call nobody.
 LOOK_BACK = 200
@@ -66,13 +67,16 @@ def give_earlier(engine: "Terrarium", creature: Any, channel: str) -> None:
         rows = _joined(rows, joining.rows)
         count = max(count, len(rows))
 
+    ways = creature.own_ways
+    how = HOW_TO_READ.format(way=ways.reads(channel) if ways else OF_GROUP)
+
     def note() -> str:
         # Another machine may have more than is recorded here.
         if joining.rows is None and _is_shared(engine, creature.graph_id, channel):
-            return f"The channel may have earlier messages; {HOW_TO_READ}."
+            return f"The channel may have earlier messages; {how}."
         if not count:
             return ""
-        return f"Earlier messages in the channel: {count}; {HOW_TO_READ}."
+        return f"Earlier messages in the channel: {count}; {how}."
 
     def first_note() -> str:
         return f"({said})" if (said := note()) else ""

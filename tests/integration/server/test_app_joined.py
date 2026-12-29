@@ -2,8 +2,8 @@
 
 It is a real process. Another program of the same user joins it with the key file, as the VS
 Code extension does; the signature is written out here once more, so that both sides cannot
-change it together. An agent of another computer comes in with an invitation, through a
-proxy of the user.
+change it together. An agent of another computer comes in with an invitation, and the page
+once the user allows it, both through a proxy of the user.
 """
 
 import asyncio
@@ -164,6 +164,20 @@ async def _hears(url, headers):
         return refused.response.status_code
 
 
+async def _open_until(url, headers, act):
+    """What ``act`` gives, which has to end a WebSocket that is open at ``url``."""
+    async with websockets.connect(
+        f"{url.replace('http', 'ws')}/ws/changes",
+        additional_headers=headers,
+        proxy=None,
+    ) as socket:
+        done = await asyncio.to_thread(act)
+        with pytest.raises(websockets.ConnectionClosed):
+            while True:
+                await asyncio.wait_for(socket.recv(), 20)
+        return done
+
+
 async def _shown_in_ktui():
     """The running sessions a terminal finds that open there, each with the port of its KT."""
     opened = {}
@@ -292,7 +306,8 @@ class TestAppJoinedIntegration:
     def test_another_computer_comes_through_the_users_own_address(
         self, tmp_path, monkeypatch
     ):
-        """Fault: behind Tailscale Serve every call of ``kt-link`` was refused."""
+        """Fault: behind Tailscale Serve every call of ``kt-link`` was refused, and so was
+        the page, with words that named no way in."""
         _home(tmp_path, monkeypatch)
         app = _App(tmp_path)
         window = app.http
@@ -348,6 +363,68 @@ class TestAppJoinedIntegration:
                 assert all(
                     "invitation" in one.json()["detail"]["message"] for one in refused
                 )
+
+                # The page is refused with the way in, which is offered in the window.
+                page = {"Accept": "text/html", "Origin": f"https://{name}"}
+                socket = {"Origin": f"https://{name}"}
+                api = "/api/settings/ui-prefs"
+                shown = outside.get("/", headers=page)
+                assert shown.status_code == 403 and name in shown.text
+                assert "Settings > Phone and remote" in shown.text
+                assert outside.get(api).status_code == 403
+                assert asyncio.run(_hears(own.url, socket)) == 403
+                public = window.get("/api/remote-access").json()["public"]
+                assert public["refused"]["name"] == name
+
+                def allow(yes, name=name):
+                    pressed = {"json": {"allow": yes, "name": name}}
+                    answer = window.post("/api/remote-access/public", **pressed)
+                    assert answer.status_code == 200, answer.text
+                    return answer.json()["public"]
+
+                def website_gets_nothing():
+                    """A site that gives a name of its own the address 127.0.0.1."""
+                    site = f"evil.example:{app.port}"
+                    asks = {"Host": site, "X-Forwarded-Host": name}
+                    asks["Origin"] = f"http://{site}"
+                    answer = httpx.get(f"{at_home}{api}", headers=asks, trust_env=False)
+                    assert answer.status_code == 403 and "port" in answer.text
+                    assert asyncio.run(_hears(at_home, asks)) == 403
+
+                website_gets_nothing()
+                public = window.get("/api/remote-access").json()["public"]
+                assert public["refused"]["address"] == f"https://{name}"
+                assert allow(True)["names"] == [name]
+                website_gets_nothing()
+                assert "<html" in outside.get("/", headers=page).text
+                assert outside.get(api, headers=socket).status_code == 200
+                assert asyncio.run(_hears(own.url, socket)) is True
+                assert name in window.get("/api/audit").text
+                # Another name of the same proxy is offered by itself.
+                with OwnAddress(app.port, "kt.example.com") as other_name:
+                    answer = httpx.get(f"{other_name.url}{api}", trust_env=False)
+                    assert answer.status_code == 403
+                public = window.get("/api/remote-access").json()["public"]
+                assert public["refused"]["name"] == "kt.example.com"
+
+                # At the computer itself nobody comes in without the window's cookie, and
+                # it does not count for the page of another program there.
+                cookie = "; ".join(f"{k}={v}" for k, v in window.cookies.items())
+                other = {"Cookie": cookie, "Origin": "http://127.0.0.1:9999"}
+                with httpx.Client(base_url=at_home, trust_env=False) as stranger:
+                    for headers in ({}, {"Origin": f"https://{name}"}, other):
+                        answer = stranger.get(api, headers=headers)
+                        assert answer.status_code == 401
+                        assert "kt web" in answer.text
+                        assert asyncio.run(_hears(at_home, headers)) == 403
+                    own_page = {"Cookie": cookie, "Origin": at_home}
+                    assert stranger.get(api, headers=own_page).status_code == 200
+
+                # Taken away, it loses what it has open too.
+                taken = asyncio.run(_open_until(own.url, socket, lambda: allow(False)))
+                assert taken["names"] == []
+                assert outside.get(api).status_code == 403
+                assert "#plans" in kt_link(agent, "who")
         finally:
             app.end()
 

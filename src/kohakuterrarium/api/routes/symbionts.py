@@ -16,7 +16,6 @@ from kohakuterrarium.api.auth.dependencies import (
     get_optional_user,
     refuse_anonymous,
 )
-from kohakuterrarium.api.link.invitation import for_the_agent
 from kohakuterrarium.api.link.keys import Link, LinkKeys
 from kohakuterrarium.api.managers.answers import AnswerBody
 from kohakuterrarium.api.managers.keeper import AccountManagers
@@ -24,6 +23,9 @@ from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.symbionts.keeper import symbionts_of
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.studio.attach.workspace.source import file_here
+from kohakuterrarium.utils.deferred import deferred
+
+for_the_agent = deferred("kohakuterrarium.api.link.invitation:for_the_agent")
 
 router = Router()
 

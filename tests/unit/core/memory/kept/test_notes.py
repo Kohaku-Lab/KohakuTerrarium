@@ -1,6 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.core.memory.kept.notes`."""
 
 import asyncio
+import os
 from types import SimpleNamespace
 
 import pytest
@@ -13,6 +14,7 @@ from kohakuterrarium.core.memory.model import (
     subagent_author,
 )
 from kohakuterrarium.core.memory.store import NoteConflict, Notes, NotesHost
+from kohakuterrarium.utils.config_dir import config_dir
 
 
 class _Session:
@@ -105,9 +107,12 @@ async def test_of_two_writes_at_once_one_is_told_of_the_other(two):
 
 
 async def test_a_text_that_comes_back_is_news_again(two):
+    """Also when all are written within one step of the clock."""
     ada, bob = two
     for text in ("A", "B", "A"):
         await ada.kept_notes.write("plan", text, CREATURE)
+        for file in config_dir().rglob("*.md"):
+            os.utime(file, (1, 1))
         assert await bob.news() == [("plan", text)]
     await ada.kept_notes.delete("plan", USER)
     assert await bob.news() == [("plan", None)]

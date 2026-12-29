@@ -92,6 +92,7 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
         # WebSocket upgrade headers; Studio's chat WS uses them.
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
@@ -121,6 +122,8 @@ server {
 }
 ```
 
+Whatever proxy you use, have it set `X-Forwarded-Host` itself, as above, and never pass on the one a visitor sent.
+
 Then on the workers, point `KT_HOST_URL` at the public TLS URL:
 
 ```
@@ -141,7 +144,9 @@ Without a [login](authentication.md), anyone reaching port `8001`
 sees the UI, and KT refuses requests that arrive under a public host
 name. If the rules of your proxy are the login, run
 `kt serve tunnel allow-public`; see
-[Requests from the internet](authentication.md#requests-from-the-internet). The recommended pattern: keep `/` and `/api/*` reachable
+[Requests from the internet](authentication.md#requests-from-the-internet).
+Agents with [`kt-link`](symbionts.md) bring an invitation or a key of their own: let `/api/link/`
+through without the login of the proxy. The recommended pattern: keep `/` and `/api/*` reachable
 only via WireGuard / Tailscale (or `allow … deny all;` for a fixed
 IP), but expose `/lab` publicly so workers can reach it. Both can
 share the same `server { }` block; just split `location` rules:

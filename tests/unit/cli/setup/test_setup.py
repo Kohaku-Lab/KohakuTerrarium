@@ -239,7 +239,7 @@ def test_who_is_connected_is_asked_before_starting_over(server, answers, capsys)
     answers += [""]
     state.update(creature="")
     assert _setup("--source", "key", "--key-env", "UNSET_VARIABLE") == 2
-    assert "UNSET_VARIABLE is empty" in capsys.readouterr().out
+    assert "UNSET_VARIABLE is empty" in capsys.readouterr().err
 
 
 def test_flags_connect_without_a_question(server, monkeypatch, capsys):
@@ -264,7 +264,7 @@ def test_flags_connect_without_a_question(server, monkeypatch, capsys):
 )
 def test_a_missing_flag_is_named(server, capsys, flags, missing):
     assert _setup(*flags) == 2
-    assert missing in capsys.readouterr().out
+    assert missing in capsys.readouterr().err
 
 
 def test_a_server_with_several_models_needs_the_model_flag(server, capsys):

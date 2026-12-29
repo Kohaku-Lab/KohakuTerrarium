@@ -119,7 +119,10 @@ a tunnel or public proxy, such as a public host name, unless one of these is set
 - user accounts with ``multi_user = "required"``
 
 The home network, a VPN address and names such as ``my-pc`` or ``my-pc.local`` are not
-affected. To reach KT from a phone, use [Use from outside](use-from-outside.md) instead of a
+affected. The desktop app is stricter: without a login it answers its own window, and at the
+addresses you let in one by one; it refuses every other name, a Tailscale name too. The command
+[`kt-link`](symbionts.md) of an agent is refused nowhere, because it brings an invitation or a key.
+To reach KT from a phone, use [Use from outside](use-from-outside.md) instead of a
 tunnel of your own.
 
 If something else checks the visitors, for example Cloudflare Access, a login at your reverse
@@ -130,6 +133,19 @@ the computer, or run `kt serve tunnel allow-public`. Both write this setting:
 [auth]
 refuse_public_without_login = false
 ```
+
+Websites open in a browser that know the address are then let in too. The desktop app does not
+look at this setting. There the button lets in the one address that was refused, and
+**Remove** beside it takes the address away; the command takes the address,
+`kt serve tunnel allow-public my-pc.tail1234.ts.net`. It is kept as `app_names`:
+
+```toml
+[auth]
+app_names = ["my-pc.tail1234.ts.net"]
+```
+
+Your proxy has to pass on the `Host`, or send it as `X-Forwarded-Host`, and to listen at another
+port than the app does.
 
 ### Pages of other websites
 

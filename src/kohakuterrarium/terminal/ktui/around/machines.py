@@ -221,9 +221,7 @@ def _path_of(name: str) -> str:
     return f"{CLIENTS}/{quote(name, safe='')}"
 
 
-async def _change(
-    shell: "KtuiShell", ways: list[tuple[str, str, str, tuple[str, str, str]]]
-) -> None:
+async def _change(shell: "KtuiShell", ways: list[tuple]) -> None:
     """Lets one of ``ways`` be chosen, each with what follows from it, and does it."""
     items = [
         {
@@ -231,13 +229,13 @@ async def _change(
             "value": str(at),
             "detail": say(words[1]),
         }
-        for at, (_method, _path, name, words) in enumerate(ways)
+        for at, (_method, _path, name, words, *_body) in enumerate(ways)
     ]
     picked = await shell.panel(Picker(items=items, title=say("Machines")))
     if picked is None:
         return
-    method, path, name, words = ways[int(picked)]
-    answer = await getattr(shell.kt, method)(path)
+    method, path, name, words, *body = ways[int(picked)]
+    answer = await getattr(shell.kt, method)(path, *body)
     shell.app.notify(say(words[2], machine=name), "success")
     if isinstance(answer, dict) and answer.get("knows_code"):
         await offer_new_code(shell, answer["knows_code"])

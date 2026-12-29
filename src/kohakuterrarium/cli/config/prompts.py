@@ -5,6 +5,7 @@ consistent across provider, preset, key, and MCP commands.
 """
 
 import json
+import math
 from typing import Any
 
 from kohakuterrarium.builtins.tool_catalog import list_provider_native_tools
@@ -51,9 +52,12 @@ def prompt_optional_float(label: str, default: float | None) -> float | None:
         if value.lower() in {"none", "null", "-"}:
             return None
         try:
-            return float(value)
+            number = float(value)
         except ValueError:
-            print(say("Please enter a number, nothing, or 'none'."))
+            number = math.nan
+        if math.isfinite(number):
+            return number
+        print(say("Please enter a number, nothing, or 'none'."))
 
 
 def prompt_optional_json(

@@ -6,6 +6,7 @@ import sys
 from collections.abc import Callable
 from functools import partial
 
+from kohakuterrarium.cli.asking import NobodyToAsk
 from kohakuterrarium.cli.commands import COMMANDS, build_parser
 from kohakuterrarium.cli.first_use import note_first_use
 from kohakuterrarium.cli.words import reason, say
@@ -92,7 +93,7 @@ def _told(command: Callable[[], int]) -> int:
             raise
         logger.warning("the command failed", error=str(exc), exc_info=True)
         print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
-        return 1
+        return 2 if isinstance(exc, NobodyToAsk) else 1
 
 
 def _run(args: argparse.Namespace) -> int:

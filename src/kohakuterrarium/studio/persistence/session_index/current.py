@@ -5,17 +5,21 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.session.given import is_only_a_pearl
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY, merged_into
+from kohakuterrarium.studio.persistence.listed.rows import last_active_in
 from kohakuterrarium.studio.persistence.session_index import (
     SessionIndex,
     get_session_index_default,
+    has_session_index,
     open_session_index,
 )
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
 from kohakuterrarium.studio.persistence.session_index.folding import went_into
 from kohakuterrarium.studio.persistence.session_index.only import is_studios
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
+    is_unchanged,
     read_entry_from_disk,
 )
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
@@ -25,6 +29,8 @@ from kohakuterrarium.utils.moment import moment
 
 logger = get_logger(__name__)
 
+# So many files are read sooner than the index is opened.
+_FEW = 8
 _WITH_OTHERS = ("merged_into", "team", "workers", "damage", "given")
 
 
@@ -103,31 +109,71 @@ class CurrentEntries:
                 rows.append(entry.to_dict())
         return rows
 
+    def _row(self, file: Path) -> dict[str, Any] | None:
+        """What the index has of ``file``."""
+        return self._rows.get(file.name)
+
     def of(self, file: Path) -> SessionIndexEntry | None:
         """The entry of ``file``; None when the file cannot be read."""
-        row = self._rows.get(file.name)
+        row = self._row(file)
         return SessionIndexEntry.from_dict(row) if row else read_entry_from_disk(file)
 
     def of_user(self, files: Iterable[Path]) -> Iterator[Path]:
-        """``files`` without the sessions that Studio began."""
+        """``files`` without the sessions that Studio began, and without the pearls that
+        somebody gave: a person goes on with neither."""
         for file in files:
-            row = self._rows.get(file.name)
+            row = self._row(file)
             if row is None and (saved := self.of(file)) is not None:
                 row = saved.to_dict()
-            if row is None or not is_studios(row):
+            if row is None or not (is_studios(row) or is_only_a_pearl(row)):
                 yield file
 
     def last_active(self, file: Path) -> float | None:
         """When the session in ``file`` was last talked to; None when it does not say."""
-        if row := self._rows.get(file.name):
+        if row := self._row(file):
             return moment(row.get("last_active"))
         saved = self.of(file)
         return moment(saved.last_active) if saved else None
 
     def alone(self, file: Path) -> bool:
         """Whether the index knows that ``file`` is a whole row of a list by itself."""
-        row = self._rows.get(file.name)
+        row = self._row(file)
         return row is not None and not any(row.get(key) for key in _WITH_OTHERS)
 
 
-__all__ = ["CurrentEntries", "current_index"]
+class EntriesSoFar(CurrentEntries):
+    """The entries for who needs few of them: the index is used as it is, without a look at
+    what changed, and only for files that are as they were when it read them. Any other
+    file is read itself."""
+
+    def __init__(self, folder: Path) -> None:
+        super().__init__(folder)
+        self._asked: set[Path] = set()
+
+    @cached_property
+    def _rows(self) -> dict[str, dict[str, Any]]:
+        try:
+            if has_session_index(self._folder):
+                index = open_session_index(self._folder)
+                return {row["filename"]: row for row in index.rows()}
+        except Exception as error:  # noqa: BLE001 - the files say the same, slower
+            logger.warning("Session index not used", error=str(error), exc_info=True)
+        return {}
+
+    def _row(self, file: Path) -> dict[str, Any] | None:
+        self._asked.add(file)
+        if len(self._asked) <= _FEW:
+            return None
+        row = super()._row(file)
+        # The row of a damaged file has what was known before.
+        if row is None or row.get("damage"):
+            return None
+        return row if is_unchanged(row, file) else None
+
+    def last_active(self, file: Path) -> float | None:
+        if row := self._row(file):
+            return moment(row.get("last_active"))
+        return last_active_in(file)
+
+
+__all__ = ["CurrentEntries", "EntriesSoFar", "current_index"]

@@ -20,6 +20,8 @@ _NOW_TOO = re.compile(r"\s*\([^\n()]+ reads? this now too\.\)")
 _NOT_READ = re.compile(
     r"\s*\([^\n()]+ had not read your last message here when writing this\.\)"
 )
+# How a creature with tools of its own answers, in ``studio/gems/talk/ways.py``.
+_ANSWERS = re.compile(r"\s*\[they see your answer when you send it: [^\n]*\]")
 
 
 def not_read_yet(sender: str) -> str:
@@ -55,6 +57,6 @@ def said_in_channel(text: str) -> str:
     """
     if not _STARTS.search(text):
         return text
-    for pattern in (_HEADING, _NOW_TOO, _NOT_READ, _EARLIER):
+    for pattern in (_HEADING, _NOW_TOO, _NOT_READ, _EARLIER, _ANSWERS):
         text = pattern.sub("", text)
     return text.strip()

@@ -4,6 +4,7 @@ import sys
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.cli.asking import asked, tell
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.utils.console import is_terminal
 
@@ -20,7 +21,7 @@ class NotRepaired(Exception):
 
 
 def agreed(question: str) -> bool:
-    return input(say(question)).strip().lower() in {"y", "yes"}
+    return asked(say(question)).lower() in {"y", "yes"}
 
 
 def ask_about(
@@ -49,7 +50,7 @@ def ask_about(
             return None
     elif agreed("Put a note in place of the missing pictures and go on? [y/N] "):
         return confirmation
-    print(say("Resume cancelled."))
+    tell(say("Resume cancelled."))
     raise NotRepaired(0)
 
 

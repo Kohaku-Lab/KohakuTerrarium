@@ -6,6 +6,7 @@ import json
 import os
 from typing import Any
 
+from kohakuterrarium.cli.asking import tell
 from kohakuterrarium.cli.setup.attempt import print_problem, run_attempt
 from kohakuterrarium.cli.setup.prompts import Prompts
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
@@ -33,10 +34,10 @@ def connect(
 ) -> int:
     """Connect the source the flags name; 2 when a flag is missing."""
     if missing := _missing(args):
-        prompts.say(prompts.text("cli.missing_flag", source=args.source, flag=missing))
+        tell(prompts.text("cli.missing_flag", source=args.source, flag=missing))
         return 2
     if args.source == "key" and not os.environ.get(args.key_env, "").strip():
-        prompts.say(prompts.text("problem.key_empty.title", variable=args.key_env))
+        tell(prompts.text("problem.key_empty.title", variable=args.key_env))
         return 2
     event = run_attempt(flow, _request(args), prompts, lang, quiet=args.json)
     if event["type"] == "done" and args.start:

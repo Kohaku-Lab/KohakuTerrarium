@@ -8,11 +8,13 @@ The rule itself, its fields and what may stand in a config are in
 
 | Module | What it is |
 |---|---|
+| `asked.py` | whether a message is for one creature, which is to answer it |
 | `named.py` | whom a text names with `@`, not in code or quotes, also under a former name |
 | `hearers.py` | who listens to a channel, on this machine and on the others, and who is active there |
 | `stamp.py` | writes `ChannelMessage.attention` when a message is sent |
 | `rule.py` | the rule of one creature in one channel, and whether it reads a message at once |
 | `watch.py` | puts the rule on the channel triggers of an engine and follows its changes |
+| `own_ways.py` | how a creature answers that has other tools for it than those of a group |
 | `earlier.py` | what a new listener is given of the messages from before it came |
 | `settings.py` | the default of the whole KT (`attention.json`) |
 

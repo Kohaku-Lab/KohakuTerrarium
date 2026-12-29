@@ -226,9 +226,13 @@ class TestReconcile:
                 store.flush()
                 assert reconcile(idx, session_dir).read == 0
             assert reconcile(idx, session_dir, full=True).read == 1
-        # Nobody writes it any more.
+            assert idx.get(path.name)["title"] == "Fern"
+            store.meta["name"] = "Reed"
+        # Nobody writes it any more; its last change is a while after that reading.
+        later = time.time() + 5
+        os.utime(path, (later, later))
         assert reconcile(idx, session_dir).read == 1
-        assert idx.get(path.name)["title"] == "Fern"
+        assert idx.get(path.name)["title"] == "Reed"
 
     def test_the_file_of_a_running_session_is_left_to_it(self, idx, session_dir):
         """In whichever format it is, and it counts as there."""

@@ -90,6 +90,8 @@ class Opening:
         self.reason: str | None = None
         self.detail = ""
         self.audiences: list[Audience] = []
+        # Those for whom somebody pressed Open, until the address leads here.
+        self._asked: set[Audience] = set()
         self._entrance = entrance
         self._folder = folder
         self._timing = timing
@@ -112,6 +114,11 @@ class Opening:
         return self._running is not None and not self._running.done()
 
     @property
+    def is_open(self) -> bool:
+        """Whether somebody comes in here, or may again without anybody's help."""
+        return self.state != "closed" and self.reason != "open_elsewhere"
+
+    @property
     def place(self) -> str | None:
         """What the address is to those who were allowed there."""
         return self._line.place if self._line else None
@@ -119,17 +126,26 @@ class Opening:
     @property
     def _kept(self) -> bool:
         """Whether it opens again by itself, for any audience."""
-        return any(a.remembered.get() == self.way.id for a in self.audiences)
+        return any(self._is_kept_for(audience) for audience in self.audiences)
+
+    def _is_kept_for(self, audience: Audience) -> bool:
+        return self.way.id in audience.remembered.all()
+
+    def admit(self, audience: Audience, asked: bool) -> None:
+        """Open for one more audience; ``asked`` says that somebody pressed Open."""
+        self.audiences.append(audience)
+        if asked:
+            self._asked.add(audience)
 
     def start(self) -> None:
-        self._by_hand = any(audience.asked for audience in self.audiences)
+        self._by_hand = bool(self._asked)
         self.reason, self.detail = None, ""
         self._set_state("opening")
         self._running = asyncio.create_task(self._hold())
 
-    async def join(self, audience: Audience) -> None:
+    async def join(self, audience: Audience, asked: bool) -> None:
         """Let one more audience in; at once when the address works already."""
-        self.audiences.append(audience)
+        self.admit(audience, asked)
         self._now.set()
         self._let_in()
         if self.state == "open":
@@ -139,10 +155,11 @@ class Opening:
         """Close for one audience while another one stays."""
         self.audiences.remove(audience)
         self._let_in()
+        self._asked.discard(audience)
         if audience in self._welcomed:
             self._welcomed.remove(audience)
         await self._say_goodbye([audience], ADDRESS_CLOSED)
-        await audience.gone(self._lost_place())
+        await audience.gone(self, self._lost_place())
 
     async def stop(self, *, comes_back: bool) -> None:
         """End it; the open pages wait for it when it ``comes_back`` by itself."""
@@ -169,20 +186,19 @@ class Opening:
                     if waited and self.reason == "open_elsewhere":
                         # Closed at the server that has it, before that let go.
                         self.reason = None
-                    await self._end()
+                    await self._end(self.audiences)
                     return
                 pause = self._timing.again if self._welcomed else pause
                 self._welcomed = []
-                for audience in self.audiences:
-                    audience.asked = False
+                # It is not open yet for somebody who pressed Open: that still holds.
+                self._asked = {a for a in self._asked if not self._is_kept_for(a)}
                 self._now.clear()
                 self._set_state("waiting")
                 with suppress(asyncio.TimeoutError):
                     await asyncio.wait_for(self._now.wait(), pause)
-                if not self._kept and not any(a.asked for a in self.audiences):
-                    # Somebody closed it at another server of the folder.
+                await self._leave_out_closed()
+                if not self.audiences:
                     self.reason, self.detail = None, ""
-                    await self._end()
                     return
                 waited = True
                 pause = min(pause * 2, self._timing.longest_again)
@@ -194,9 +210,24 @@ class Opening:
                 lock.release()
             self._set_state("closed")
 
-    async def _end(self) -> None:
-        """It does not open again by itself; closing it meanwhile must not cut this off."""
-        ends = (audience.closed() for audience in self.audiences)
+    async def _leave_out_closed(self) -> None:
+        """Open no more for those for whom somebody closed it at another server of the
+        folder meanwhile."""
+        wanted = [a for a in self.audiences if a in self._asked or self._is_kept_for(a)]
+        closed = [a for a in self.audiences if a not in wanted]
+        # At once: the switch may let one of them in again while the others are told.
+        self.audiences[:] = wanted
+        for audience in closed:
+            audience.leave(self.way.id)
+        self._let_in()
+        if closed:
+            await self._end(closed)
+            self._changed()
+
+    async def _end(self, audiences: list[Audience]) -> None:
+        """It does not open again by itself for them; closing it meanwhile must not cut
+        this off."""
+        ends = (audience.closed(self) for audience in audiences)
         await asyncio.shield(asyncio.gather(*ends, return_exceptions=True))
 
     async def _look_for_another(self) -> None:
@@ -267,7 +298,7 @@ class Opening:
         for audience in audiences:
             # A device that takes nothing more does not hold up the closing.
             with suppress(asyncio.TimeoutError):
-                if await asyncio.wait_for(audience.say_goodbye(code), pause * 2):
+                if await asyncio.wait_for(audience.say_goodbye(self, code), pause * 2):
                     await asyncio.sleep(pause)
 
     async def _shut(self, listener: "Listener | None") -> None:
@@ -280,7 +311,7 @@ class Opening:
             self._line = None
             try:
                 for audience in self.audiences:
-                    await audience.gone(place)
+                    await audience.gone(self, place)
             finally:
                 if listener is not None:
                     await listener.stop()
@@ -292,7 +323,7 @@ class Opening:
 
     async def _watch(self, gate: EntranceGate, listener: "Listener", line: Line) -> str:
         """Follow what the way says of itself until it has to close; returns why."""
-        gate.address = Address(line.origin, line.place)
+        gate.address = Address(line.origin, line.place, self.way.temporary)
         self.origin = line.origin
         ended = asyncio.create_task(_first_end(listener, line))
         try:
@@ -319,8 +350,9 @@ class Opening:
             self._welcomed.append(audience)
             if self.way.reopens:
                 audience.remembered.keep(self.way.id)
-            asked, audience.asked = audience.asked, False
-            await audience.welcome(asked)
+            asked = audience in self._asked
+            self._asked.discard(audience)
+            await audience.welcome(self, asked)
 
     def _let_in(self) -> None:
         if self.gate is not None:

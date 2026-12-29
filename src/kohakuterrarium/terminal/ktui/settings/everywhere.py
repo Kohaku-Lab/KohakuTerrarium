@@ -20,7 +20,7 @@ from kohakuterrarium.studio.identity.ui_prefs import (
 from kohakuterrarium.terminal.ktui.frame.look import AUTO
 from kohakuterrarium.terminal.ktui.frame.look import paint
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
-from kohakuterrarium.utils.file.look import stat_of
+from kohakuterrarium.utils.file.look import stat_of, state_of
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell
@@ -55,7 +55,7 @@ class Everywhere:
             self.take((await engine.session.get(_PATH) or {}).get("values") or {})
         else:
             stat = await asyncio.to_thread(stat_of, ui_prefs_path())
-            seen = None if stat is None else (stat.st_mtime_ns, stat.st_size)
+            seen = None if stat is None else state_of(stat)
             if seen != self._seen:
                 self._seen = seen
                 self.take(await asyncio.to_thread(load_prefs))

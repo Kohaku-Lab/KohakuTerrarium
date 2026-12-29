@@ -98,7 +98,10 @@ async def send(
     target = await targets.resolve(to, views)
     view = target.view
     if caller.home and caller.home in view.graphs:
-        raise InvalidRequestError("That is your own session. To the user: to='user'")
+        raise InvalidRequestError(
+            "That is your own session. To the user: to='user'; to another creature or a "
+            "channel in it, if there is one: its name or '#name' alone"
+        )
     if target.member is not None:
         lives = letters.manager_of(as_engine(service), target.member.id)
         if written := _to_manager(service, caller, lives, text):

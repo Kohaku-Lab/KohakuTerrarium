@@ -223,7 +223,10 @@ def _require_admin(user: User) -> None:
     if user.role != "admin":
         raise HTTPException(
             status_code=403,
-            detail={"error": "admin_only", "message": "admin role required"},
+            detail={
+                "error": "admin_only",
+                "message": "Only an administrator of this KohakuTerrarium may do this.",
+            },
         )
 
 

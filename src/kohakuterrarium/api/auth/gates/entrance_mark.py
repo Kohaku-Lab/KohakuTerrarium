@@ -14,10 +14,12 @@ ENTRANCE_SCOPE_KEY = "kohakuterrarium.entrance"
 
 @dataclass(frozen=True)
 class PairedDevice:
-    """A phone or computer that was allowed on this computer."""
+    """A phone or computer that was allowed on this computer, and the address by which
+    the request came."""
 
     id: str
     name: str
+    address: str = ""
 
 
 def device_of(scope: Scope) -> PairedDevice | None:

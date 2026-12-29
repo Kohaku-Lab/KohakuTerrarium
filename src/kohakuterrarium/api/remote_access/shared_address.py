@@ -1,4 +1,4 @@
-"""One fixed address that the page and ``kt mcp-serve`` have open at the same time."""
+"""Fixed addresses that the page and ``kt mcp-serve`` have open at the same time."""
 
 from pathlib import Path
 

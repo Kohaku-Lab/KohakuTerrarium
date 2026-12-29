@@ -18,6 +18,7 @@ from kohakuterrarium.core.memory.model import NoteChange
 from kohakuterrarium.core.memory.shared import Make
 from kohakuterrarium.utils.file.atomic import remove_file, write_atomic
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
+from kohakuterrarium.utils.file.look import state_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -39,8 +40,8 @@ class KeptFolder:
     def __init__(self, path: Path, about: str = "") -> None:
         self.path = path
         self._about = about
-        # Path -> (time, size, note or None) as last read.
-        self._read: dict[Path, tuple[int, int, NoteChange | None]] = {}
+        # Path -> (state of the file, note or None) as last read.
+        self._read: dict[Path, tuple[tuple, NoteChange | None]] = {}
         self._earlier = EarlierTexts(path)
 
     def earlier(self) -> dict[str, Past]:
@@ -53,7 +54,7 @@ class KeptFolder:
 
     def unread(self) -> list[str]:
         """The files that were no readable note when the folder was read last."""
-        bad = [path for path, (_, _, note) in self._read.items() if note is None]
+        bad = [path for path, (_, note) in self._read.items() if note is None]
         return [path.relative_to(self.path).as_posix() for path in bad]
 
     def change(self, name: str, make: Make) -> NoteChange | None:
@@ -126,18 +127,18 @@ class KeptFolder:
 
     def _files(self) -> dict[Path, NoteChange]:
         """Every file that is a note, read again only when it changed."""
-        found: dict[Path, tuple[int, int, NoteChange | None]] = {}
+        found: dict[Path, tuple[tuple, NoteChange | None]] = {}
         for path in self._paths():
             try:
                 stat = path.stat()
                 known = self._read.get(path)
-                if known is None or known[:2] != (stat.st_mtime_ns, stat.st_size):
-                    known = (stat.st_mtime_ns, stat.st_size, self._note(path, stat))
+                if known is None or known[0] != state_of(stat):
+                    known = (state_of(stat), self._note(path, stat))
                 found[path] = known
             except OSError:  # deleted since it was listed
                 continue
         self._read = found
-        return {path: note for path, (_, _, note) in found.items() if note is not None}
+        return {path: note for path, (_, note) in found.items() if note is not None}
 
     def _note(self, path: Path, stat: os.stat_result) -> NoteChange | None:
         label = path.relative_to(self.path).as_posix().removesuffix(SUFFIX)

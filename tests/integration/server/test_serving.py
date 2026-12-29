@@ -725,7 +725,7 @@ class TestServingIntegration:
                             "/api/settings/ui-prefs",
                             headers={"Origin": "http://foreign.test"},
                         ).status_code
-                        == 403
+                        == 401
                     )
                     # the page last built, or how to build it; another device sees it
                     assert client.get("/").status_code in (200, 503)

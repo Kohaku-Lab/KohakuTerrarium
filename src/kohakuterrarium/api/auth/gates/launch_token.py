@@ -12,6 +12,10 @@ not installed.
 The cookie counts only for the page of this server: a browser also sends it for the page
 of another program of this computer, whose port it does not tell apart.
 
+A request without a cookie that came under another name or through a proxy of the user is
+judged by ``let_in_names.py``: it passes under a name that the user let in, or when the
+server has a login, which is then asked for.
+
 A server that goes on without its window is shut: no token and no cookie opens it, and
 only programs that joined go on. The next window gets a token of its own, which works
 once like the first. A program that joined may ask for a page in the browser
@@ -21,12 +25,15 @@ once like the first. A program that joined may ask for a page in the browser
 import os
 import secrets
 from http.cookies import SimpleCookie
-from urllib.parse import parse_qsl, urlencode, urlsplit
+from urllib.parse import parse_qsl, urlencode
 
+from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from kohakuterrarium.api.auth.gates.caller import came_another_way
 from kohakuterrarium.api.auth.gates.entrance_mark import device_of
+from kohakuterrarium.api.auth.gates.let_in_names import LetInNames
 from kohakuterrarium.api.auth.gates.link_paths import LINK_PATHS
 from kohakuterrarium.api.auth.gates.program_pass import JOIN_PATH, ProgramPasses
 from kohakuterrarium.api.auth.gates.public_requests import refusal
@@ -123,20 +130,26 @@ def _cookie(scope: Scope) -> str:
 def _is_own_page(scope: Scope) -> bool:
     """Whether no page of another address sent the request."""
     origin = _header(scope, b"origin")
-    return not origin or urlsplit(origin).netloc == _header(scope, b"host")
+    return not origin or origin.partition("//")[2] == _header(scope, b"host")
 
 
 class LaunchTokenMiddleware:
     """Enforce :class:`LaunchGate` on HTTP requests and WebSocket handshakes.
 
     ``programs`` lets other programs of this user in; without it none can join.
+    ``names`` judges those that came another way.
     """
 
     def __init__(
-        self, app: ASGIApp, gate: LaunchGate, programs: ProgramPasses | None = None
+        self,
+        app: ASGIApp,
+        gate: LaunchGate,
+        names: LetInNames,
+        programs: ProgramPasses | None = None,
     ):
         self._app = app
         self._gate = gate
+        self._names = names
         self._programs = programs
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -168,7 +181,10 @@ class LaunchTokenMiddleware:
             if session is not None:
                 await self._redirect(scope, send, session)
                 return
-        await self._refuse(scope, receive, send, _WINDOW_ONLY)
+        if came_another_way(HTTPConnection(scope)):
+            await self._names(self._app, scope, receive, send)
+        else:
+            await self._refuse(scope, receive, send, _WINDOW_ONLY)
 
     def _exchange(self, scope: Scope) -> str | None:
         query = scope.get("query_string", b"").decode("latin-1")

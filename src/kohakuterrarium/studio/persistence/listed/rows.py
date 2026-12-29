@@ -115,7 +115,9 @@ def saved_files(folder: Path) -> list[Path]:
     return files
 
 
-def _last_active(path: Path) -> float | None:
+def last_active_in(path: Path) -> float | None:
+    """When the session at ``path`` was last talked to, as its file says; None when that
+    does not say it."""
     try:
         return moment(read_session_meta(path, keys=("last_active",)).get("last_active"))
     except Exception as error:  # noqa: BLE001 - who opens the file says what is wrong
@@ -124,7 +126,7 @@ def _last_active(path: Path) -> float | None:
 
 
 def last_use(
-    path: Path, active: Callable[[Path], float | None] = _last_active
+    path: Path, active: Callable[[Path], float | None] = last_active_in
 ) -> float:
     """When the session at ``path`` was last talked to: what it says of itself, as
     ``active`` reads it, and else when its file was changed."""
@@ -133,7 +135,7 @@ def last_use(
 
 
 def by_last_use(
-    files: Iterable[Path], active: Callable[[Path], float | None] = _last_active
+    files: Iterable[Path], active: Callable[[Path], float | None] = last_active_in
 ) -> Iterator[Path]:
     """``files`` with the session that was last talked to first.
 
@@ -198,6 +200,7 @@ __all__ = [
     "Row",
     "by_last_use",
     "files_here",
+    "last_active_in",
     "last_use",
     "listed",
     "row_in",

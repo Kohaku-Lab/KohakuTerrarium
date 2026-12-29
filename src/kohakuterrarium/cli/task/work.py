@@ -37,8 +37,11 @@ _LATE_SECONDS = 30
 
 @contextmanager
 def _ended_by(timeout: float | None) -> Iterator[None]:
-    """End the process if the block is far beyond ``timeout``, whatever holds it up."""
-    if timeout is None:
+    """End the process if the block is far beyond ``timeout``, whatever holds it up.
+
+    A timer has a longest time, some weeks; nobody watches over a longer one.
+    """
+    if timeout is None or timeout + _LATE_SECONDS > threading.TIMEOUT_MAX:
         yield
         return
     last = threading.Timer(timeout + _LATE_SECONDS, _leave, args=(timeout,))

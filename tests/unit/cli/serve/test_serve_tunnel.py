@@ -178,6 +178,17 @@ def test_a_fixed_address_is_set_up_by_answering(served, monkeypatch, capsys):
     assert _run(url, "--way", "cloudflare-fixed") == 0
     assert "https://kt.example.com/#pair=" in capsys.readouterr().out
     assert about(folder)["pid"] == program_id
+
+    # The home network opens beside it, and is closed without it.
+    assert _run(url) == 0
+    said = capsys.readouterr().out
+    assert "http://127.0.0.1:" in said and "https://kt.example.com" not in said
+    assert _run(url, "status") == 0
+    said = capsys.readouterr().out
+    assert "http://127.0.0.1:" in said and "https://kt.example.com" in said
+    assert _run(url, "close", "--way", "home") == 0
+    assert "Still open: https://kt.example.com" in capsys.readouterr().out
+    assert [one["way"] for one in remote.status()["openings"]] == [way.id]
     assert _run(url, "forget", "cloudflare-fixed") == 0
     assert not remote.is_open and way.setup.address() is None
 
@@ -232,6 +243,29 @@ def test_public_requests_are_allowed_and_refused_again(served, capsys):
     assert "without a login (allow-public)" in capsys.readouterr().out
     assert _run(url, "refuse-public") == 0
     assert httpx.get(page, headers=public).status_code == 403
+
+
+def test_the_app_is_told_which_address_may_reach_it(served, capsys):
+    url, remote = served
+    remote.public._state.auth_config = AuthConfig()
+    # A name is nothing for a server that lets in every address or none.
+    assert _run(url, "allow-public", "my-pc.example.ts.net") == 1
+    assert "allow-public" in capsys.readouterr().out and remote.public.refuses()
+
+    remote.public.is_app = True
+    assert _run(url, "allow-public") == 1
+    assert "allow-public my-pc." in capsys.readouterr().out
+    assert _run(url, "allow-public", "https://My-PC.example.ts.net/") == 0
+    assert "refuse-public my-pc.example.ts.net" in capsys.readouterr().out
+    assert _run(url, "allow-public", "127.0.0.1") == 1
+    assert _run(url, "allow-public", "other.example.com") == 0
+    assert remote.public.names == ("my-pc.example.ts.net", "other.example.com")
+    assert _run(url, "refuse-public", "other.example.com") == 0
+    _run(url, "status")
+    said = capsys.readouterr().out
+    assert "at my-pc.example.ts.net without a login" in said
+    assert _run(url, "refuse-public") == 0
+    assert remote.public.names == () and remote.public.refuses()
 
 
 def test_it_says_what_is_wrong(served, tmp_path, monkeypatch, capsys):

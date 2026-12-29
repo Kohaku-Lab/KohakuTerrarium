@@ -10,8 +10,10 @@ from typing import Any, Callable
 from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.looks.made import MadeLooks, looks_folder
+from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.stickers import shelf, without_marks
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.gems.places.rooms import OwnRooms
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.rhythm.plan import GIVEN
@@ -95,6 +97,8 @@ class Desk:
         self._acts: tuple[str, dict[str, str]] = ("", {})
         # Its chat apps; set by the Gem.
         self.places: Any = None
+        # The channels and creatures of its own session.
+        self.rooms = OwnRooms(service, gem.state, self._is_chat, changed)
         # When the user wrote to it last, since KT runs.
         self.talked_at = 0.0
         # What it did that is not in the diary yet.
@@ -154,12 +158,18 @@ class Desk:
             return str(Path(reach.folder) / ".gems" / self._gem.id)
         return own
 
-    async def call(self, name: str, args: dict[str, Any]) -> Outcome:
-        """Carry out one tool call of the Gem."""
+    def _is_chat(self, address: str) -> bool:
+        return self.places.door.find(address) is not None
+
+    async def call(
+        self, name: str, args: dict[str, Any], context: ToolContext | None = None
+    ) -> Outcome:
+        """Carry out one tool call of the Gem; ``context`` is that of its creature."""
         gem, model = self._gem, model_of(self.agent)
         caller = Caller("gem", gem.id, gem.name, home=self._home(), model=model)
+        here = await self.rooms.send(args, context) if name == "kt_send" else None
         with clock_of(zone_of(self._gem.settings.timezone)):
-            outcome = await self._manage.call(
+            outcome = here or await self._manage.call(
                 caller, name, args, book=self, worker=self._gem.settings.worker
             )
         if outcome.did:

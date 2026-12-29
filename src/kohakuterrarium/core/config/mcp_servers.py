@@ -16,6 +16,7 @@ from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.atomic import open_to_read
 from kohakuterrarium.utils.file.computer import why_unreadable
+from kohakuterrarium.utils.file.look import state_of
 from kohakuterrarium.utils.file.private import restrict_to_owner
 from kohakuterrarium.utils.moved import follow
 
@@ -31,7 +32,7 @@ def mcp_registry_stamp() -> tuple[Any, ...]:
         found = mcp_config_path().stat()
     except OSError:
         return ()
-    return found.st_mtime_ns, found.st_size
+    return state_of(found)
 
 
 def load_global_mcp_servers() -> list[dict[str, Any]]:
