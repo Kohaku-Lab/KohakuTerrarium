@@ -83,9 +83,9 @@ export default {
   ],
   'ses.later': ['later', '後來', '后来'],
   'ses.note': [
-    'Recorded on 27 December 2026 from the development version, on one computer. The phone pictures are the web page at phone size. What the creatures say was scripted; the screens, channels, files, tests and times are real.',
-    '2026 年 12 月 27 日用開發版在同一台電腦上錄製。手機畫面是手機尺寸的網頁。生物說的話是預先寫好的；畫面、頻道、檔案、測試和時間都是真的。',
-    '2026 年 12 月 27 日用开发版在同一台电脑上录制。手机画面是手机尺寸的网页。生物说的话是预先写好的；画面、频道、文件、测试和时间都是真的。',
+    'Recorded on 27 December 2026, on one computer. The phone pictures are the web page at phone size. What the creatures say was scripted; the screens, channels, files, tests and times are real.',
+    '2026 年 12 月 27 日在同一台電腦上錄製。手機畫面是手機尺寸的網頁。生物說的話是預先寫好的；畫面、頻道、檔案、測試和時間都是真的。',
+    '2026 年 12 月 27 日在同一台电脑上录制。手机画面是手机尺寸的网页。生物说的话是预先写好的；画面、频道、文件、测试和时间都是真的。',
   ],
   'ses.back': ['[See the other examples](/examples)', '[看其他範例](/examples)', '[看其他示例](/examples)'],
   'ses.get': ['[Install it](/download)', '[把它裝起來](/download)', '[把它装起来](/download)'],

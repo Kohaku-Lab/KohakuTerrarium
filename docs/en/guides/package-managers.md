@@ -12,7 +12,7 @@ tags:
 There are two packages. Both can be installed side by side; they share your sessions and
 settings in `~/.kohakuterrarium`.
 
-The packages come with KT 3.0; winget has them as soon as Microsoft has accepted them.
+winget has the packages as soon as Microsoft has accepted them.
 
 | Package | What you get |
 |---|---|

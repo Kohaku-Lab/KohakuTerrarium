@@ -14,8 +14,8 @@ KohakuTerrarium by themselves:
 the launcher downloads a ready-made release for your system, checks it, puts it beside the version you
 have, and switches over at the next start. An install made with `pip`, `pipx` or `git` is updated with
 that tool instead. `kt` from apt, dnf or Homebrew, and the desktop app from apt or dnf, are updated by
-[that package manager](package-managers.md). These packages come with KT 3.0, to winget as soon as
-Microsoft has accepted them.
+[that package manager](package-managers.md). winget has KT as soon as Microsoft has
+accepted it.
 
 An update runs no `pip`, `venv` or `git` on your machine.
 
@@ -91,7 +91,7 @@ quit and relaunch the app; the new pointer is read on next launch.
 | Channel | What | When you'd pick it |
 |---|---|---|
 | `stable` | Tested releases | default, recommended |
-| `beta` | Candidates (`3.0.0rc1`), and every release | helping us try the next version |
+| `beta` | Candidates (such as `3.1.0rc1`), and every release | helping us try the next version |
 | `nightly` | Daily automatic builds | cutting-edge / contributors |
 
 Choose it in **Settings → Version and updates → Which versions** or with

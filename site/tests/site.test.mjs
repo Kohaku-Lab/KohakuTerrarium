@@ -14,7 +14,7 @@ import recordings from '../src/data/recordings.json' with { type: 'json' }
 import { replayOf } from '../src/data/replays.mjs'
 import release from '../src/data/release.json' with { type: 'json' }
 import teams from '../src/data/teams.json' with { type: 'json' }
-import { candidate, soon } from '../src/coming.mjs'
+import { candidate } from '../src/coming.mjs'
 import { NEWS } from '../src/menu.mjs'
 import { install } from '../src/pages/install.mjs'
 import { systemOf } from '../src/system.mjs'
@@ -340,19 +340,9 @@ test('the website lists every page of the docs, and the settings of the docs alo
   assert.equal(docs.pages, undefined)
 })
 
-test('until 3.0 is released every page says so and leads to the docs of the release, and what works only then says it too', async () => {
-  const pages = [...files].filter((name) => /^(?:en|zh-TW|zh-CN)(?:\/|\.html)/.test(name) && name.endsWith('.html'))
-  assert.ok(pages.length > 300)
-  for (const name of pages) {
-    const code = name.split(/[/.]/)[0]
-    const lines = [...(await read(name)).matchAll(/<p class="(?:coming|site-notice)"[^>]*>([\s\S]*?)<\/p>/g)].map((match) => match[1])
-    assert.equal(lines.length, soon ? 1 : 0, name)
-    if (soon) assert.ok(lines[0].includes('3.0') && lines[0].includes(`href="https://github.com/Kohaku-Lab/KohakuTerrarium/tree/v${release.version}/docs/${code}"`), name)
-  }
+test('what installs a candidate says so, with the way to the last release', async () => {
   for (const code of LANGUAGES) {
     for (const name of [`${code}.html`, `${code}/download.html`]) {
-      const folded = [...(await read(name)).matchAll(/<details class="managers"><summary>(.*?)<\/summary>/g)].map((match) => match[1])
-      assert.ok(folded.length >= 4 && folded.every((summary) => summary.includes('class="soon"') === (soon || candidate)), name)
       const trials = [...(await read(name)).matchAll(/<p class="small trial">(.*?)<\/p>/g)].map((match) => match[1])
       assert.equal(trials.length, candidate ? 1 : 0, name)
       if (candidate) assert.ok(trials[0].includes(release.version) && trials[0].includes(`href="${release.stable.notes}"`), name)
@@ -395,9 +385,6 @@ test('the story of 3.0 has all its pictures and both views, and every other lang
     const pictures = [...page.matchAll(/ (?:src|data-play)="\/([^"]+\.webp)"/g)].map((match) => match[1])
     assert.ok(pictures.length > 300 && pictures.every((name) => files.has(name)), pictures.find((name) => !files.has(name)))
     assert.equal(page.split('<div class="page"').length - 1, 2)
-    assert.equal(page.includes('class="until"'), soon || candidate)
-    const source = await fs.readFile(path.join(site, `src/story/${code}.html`), 'utf8')
-    for (const [, id] of source.matchAll(/<!--from-->(?:(?!<!--\/from-->).)*? id="([\w-]+)"/gs)) assert.equal(page.includes(`id="${id}"`), !(soon || candidate), id)
   }
 })
 

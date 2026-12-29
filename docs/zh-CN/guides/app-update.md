@@ -9,7 +9,7 @@ tags:
 
 # 应用更新
 
-桌面应用和[一行命令安装](terminal-commands.md)版（包括用 winget 装的）自己更新 KohakuTerrarium：启动器下载适合你系统的现成发布包，校验后放在现有版本旁边，下次启动时切过去。用 `pip`、`pipx` 或 `git` 装的，用那个工具更新。用 apt、dnf 或 Homebrew 装的 `kt`，以及用 apt 或 dnf 装的桌面应用，由[对应的包管理器](package-managers.md)更新。这些包从 KT 3.0 起提供；winget 上的要等微软审核通过后才有。
+桌面应用和[一行命令安装](terminal-commands.md)版（包括用 winget 装的）自己更新 KohakuTerrarium：启动器下载适合你系统的现成发布包，校验后放在现有版本旁边，下次启动时切过去。用 `pip`、`pipx` 或 `git` 装的，用那个工具更新。用 apt、dnf 或 Homebrew 装的 `kt`，以及用 apt 或 dnf 装的桌面应用，由[对应的包管理器](package-managers.md)更新。winget 上的要等微软审核通过后才有。
 
 更新过程不会在你的机器上运行 `pip`、`venv` 或 `git`。
 
@@ -74,7 +74,7 @@ tags:
 | 通道 | 内容 | 什么时候选它 |
 |---|---|---|
 | `stable` | 测试过的正式版 | 默认，推荐 |
-| `beta` | 候选版（`3.0.0rc1`），以及每个正式版 | 帮我们试用下一个版本 |
+| `beta` | 候选版（例如 `3.1.0rc1`），以及每个正式版 | 帮我们试用下一个版本 |
 | `nightly` | 每天自动构建 | 尝鲜、贡献代码 |
 
 在 **设置 → 版本与更新 → 要哪种版本** 里选，或运行 `kt self-update --channel <name>`；选了会记住。

@@ -4,7 +4,7 @@
 
 import { existsSync } from "node:fs"
 import docs from "../docs/docs.config.js"
-import { candidate, line, soon } from "./src/coming.mjs"
+import { candidate } from "./src/coming.mjs"
 import { FRAMEWORK, menu, news, NEWS, SOURCE } from "./src/menu.mjs"
 import { plain, wordsFor } from "./src/words/index.mjs"
 
@@ -290,7 +290,6 @@ function around(locale, settings) {
       description: plain(wordsFor(locale)("home.lead")),
       image: `./src/assets/cards/home-${locale}.png`,
       nav: nav(locale),
-      notice: soon ? line(locale) : undefined,
     },
     sidebar: sidebar(locale),
   }
