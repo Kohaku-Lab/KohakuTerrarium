@@ -65,6 +65,7 @@ LABELS = {
     "gems.computer": "A computer of its own",
     "gems.compact_at": "Length of its conversation",
     "gems.stickers": "Stickers",
+    "gems.remembers": "Remember earlier things",
     "tray.tray": "Keep running in the tray",
     "tray.start_at_login": "Start at login",
     "tray.start_hidden": "Start in the tray",

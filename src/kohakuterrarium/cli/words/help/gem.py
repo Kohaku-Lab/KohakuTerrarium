@@ -134,6 +134,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "하루의 리듬",
         "Wie seine Tage verlaufen",
     ),
+    "Leave out what remembers earlier things, a plugin of kt-biome": (
+        "不要讓它記得以前的事（kt-biome 的外掛）",
+        "不要让它记得以前的事（kt-biome 的插件）",
+        "以前のことを覚える kt-biome のプラグインを使わない",
+        "예전 일을 기억하는 kt-biome 플러그인을 쓰지 않음",
+        "Ohne das Plugin von kt-biome, das sich an Früheres erinnert",
+    ),
     "End the rest now": (
         "現在就結束休息",
         "现在就结束休息",

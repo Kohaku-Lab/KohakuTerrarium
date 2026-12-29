@@ -75,6 +75,7 @@ export const LABELS = {
   "gems.computer": "gems.setup.computer",
   "gems.compact_at": "gems.setup.length",
   "gems.stickers": "stickers.gems",
+  "gems.remembers": "gems.setup.remembers",
   "tray.tray": "settings.desktop.trayTitle",
   "tray.start_at_login": "settings.desktop.autostartTitle",
   "tray.start_hidden": "settings.desktop.startHiddenTitle",

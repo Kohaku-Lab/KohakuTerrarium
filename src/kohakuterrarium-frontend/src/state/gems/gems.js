@@ -58,7 +58,9 @@ export const useGemsStore = defineStore("gems", {
     /** Resolves to `false` when the server gave no answer. */
     async _read() {
       try {
-        this.gems = await gemsAPI.list()
+        const rows = await gemsAPI.list()
+        if (!Array.isArray(rows)) return false
+        this.gems = rows
         this.gems.forEach(nameTab)
         this.missing = false
         this.loaded = true

@@ -66,6 +66,8 @@ class GemState:
     # days in it, as ``told.coming`` marks them.
     book_seen: float | None = None
     days_told: list[str] = field(default_factory=list)
+    # Whether KT has switched on what it remembers of earlier things.
+    remembers: bool = False
     # Machines that could not be asked then, and since when nothing is known of them.
     silent: dict[str, float] = field(default_factory=dict)
     # When, on the last day, another manager wrote to it, and when it wrote to that one.

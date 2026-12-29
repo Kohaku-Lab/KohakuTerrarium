@@ -13,6 +13,7 @@ from kohakuterrarium.studio.gems import view
 from kohakuterrarium.studio.gems.book import told
 from kohakuterrarium.studio.gems.book.store import LineChangedError
 from kohakuterrarium.studio.gems.host.gem import LivingGem
+from kohakuterrarium.studio.gems.host.earlier import standing
 from kohakuterrarium.studio.gems.host.host import GemHost
 from kohakuterrarium.studio.gems.rhythm.times import (
     parse_wake,
@@ -64,7 +65,9 @@ async def happened(host: GemHost, *, happening: dict[str, Any]) -> list[dict[str
 @hosts.op("options")
 async def options(host: GemHost) -> dict[str, Any]:
     git = await asyncio.to_thread(host.looks_after_git)
-    return view.options(everywhere=host.engine.limits is None, git=git)
+    memory = await asyncio.to_thread(standing)
+    everywhere = host.engine.limits is None
+    return view.options(everywhere=everywhere, git=git, memory=memory)
 
 
 @hosts.op("month")

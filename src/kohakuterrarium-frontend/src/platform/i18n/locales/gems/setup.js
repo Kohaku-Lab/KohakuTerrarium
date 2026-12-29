@@ -43,6 +43,13 @@ export default {
     "gems.setup.wish.talk": "Just talk with me",
     "gems.setup.more": "More",
     "gems.setup.screens": "Browser and computer",
+    "gems.setup.remembers": "Remember earlier things",
+    "gems.setup.remembersHint":
+      "A small second model writes down what happened and brings it up when it matters again, in every project.",
+    "gems.setup.remembersInstalls": "KT installs the package kt-biome for it.",
+    "gems.setup.remembersAdmin":
+      "Begins once the administrator has installed the package kt-biome.",
+    "gems.setup.remembersOld": "Begins once the package kt-biome is updated.",
     "gems.setup.browser": "A browser of its own",
     "gems.setup.browserHint":
       "For the web, and for websites you sign in to for it. You see its screen and can take over.",
@@ -133,6 +140,12 @@ export default {
     "gems.setup.wish.talk": "陪我聊聊",
     "gems.setup.more": "更多",
     "gems.setup.screens": "瀏覽器和電腦",
+    "gems.setup.remembers": "記得以前的事",
+    "gems.setup.remembersHint":
+      "另一個小模型會把發生過的事寫下來，之後用得上時再提起，不管在哪個專案。",
+    "gems.setup.remembersInstalls": "KT 會為它安裝 kt-biome 套件。",
+    "gems.setup.remembersAdmin": "等管理員裝好 kt-biome 套件就會開始。",
+    "gems.setup.remembersOld": "等 kt-biome 套件更新後就會開始。",
     "gems.setup.browser": "它自己的瀏覽器",
     "gems.setup.browserHint": "上網用，也能進你替它登入的網站。畫面你看得到，隨時能接手。",
     "gems.setup.computer": "它自己的電腦",
@@ -220,6 +233,12 @@ export default {
     "gems.setup.wish.talk": "陪我聊聊",
     "gems.setup.more": "更多",
     "gems.setup.screens": "浏览器和电脑",
+    "gems.setup.remembers": "记得以前的事",
+    "gems.setup.remembersHint":
+      "另一个小模型会把发生过的事写下来，之后用得上时再提起，不管在哪个项目。",
+    "gems.setup.remembersInstalls": "KT 会为它安装 kt-biome 包。",
+    "gems.setup.remembersAdmin": "等管理员装好 kt-biome 包就会开始。",
+    "gems.setup.remembersOld": "等 kt-biome 包更新后就会开始。",
     "gems.setup.browser": "它自己的浏览器",
     "gems.setup.browserHint": "上网用，也能进你替它登录的网站。画面你看得到，随时能接手。",
     "gems.setup.computer": "它自己的电脑",
@@ -309,6 +328,12 @@ export default {
     "gems.setup.wish.talk": "話し相手になって",
     "gems.setup.more": "その他",
     "gems.setup.screens": "ブラウザーとコンピューター",
+    "gems.setup.remembers": "以前のことを覚えておく",
+    "gems.setup.remembersHint":
+      "小さなもう一つのモデルが起きたことを書き留め、また必要になったときに伝えます。どのプロジェクトでも同じです。",
+    "gems.setup.remembersInstalls": "そのためのパッケージ kt-biome は KT がインストールします。",
+    "gems.setup.remembersAdmin": "管理者がパッケージ kt-biome を入れると始まります。",
+    "gems.setup.remembersOld": "パッケージ kt-biome を更新すると始まります。",
     "gems.setup.browser": "専用のブラウザー",
     "gems.setup.browserHint":
       "ウェブと、あなたがログインしておいたサイトのために。画面はいつでも見られ、代わって操作できます。",
@@ -399,6 +424,12 @@ export default {
     "gems.setup.wish.talk": "그냥 나와 이야기해 줘",
     "gems.setup.more": "더 보기",
     "gems.setup.screens": "브라우저와 컴퓨터",
+    "gems.setup.remembers": "예전 일 기억하기",
+    "gems.setup.remembersHint":
+      "작은 두 번째 모델이 있었던 일을 적어 두었다가 다시 필요할 때 알려 줍니다. 어느 프로젝트에서든 같습니다.",
+    "gems.setup.remembersInstalls": "필요한 패키지 kt-biome은 KT가 설치합니다.",
+    "gems.setup.remembersAdmin": "관리자가 패키지 kt-biome을 설치하면 시작합니다.",
+    "gems.setup.remembersOld": "패키지 kt-biome을 업데이트하면 시작합니다.",
     "gems.setup.browser": "자기만의 브라우저",
     "gems.setup.browserHint":
       "웹과, 당신이 대신 로그인해 둔 사이트에 씁니다. 화면을 보고 언제든 직접 할 수 있습니다.",
@@ -490,6 +521,13 @@ export default {
     "gems.setup.wish.talk": "Unterhalte dich einfach mit mir",
     "gems.setup.more": "Mehr",
     "gems.setup.screens": "Browser und Computer",
+    "gems.setup.remembers": "Sich an Früheres erinnern",
+    "gems.setup.remembersHint":
+      "Ein kleines zweites Modell schreibt auf, was war, und bringt es zur Sprache, wenn es wieder wichtig ist, in jedem Projekt.",
+    "gems.setup.remembersInstalls": "KT installiert dafür das Paket kt-biome.",
+    "gems.setup.remembersAdmin":
+      "Beginnt, sobald der Administrator das Paket kt-biome installiert hat.",
+    "gems.setup.remembersOld": "Beginnt, sobald das Paket kt-biome aktualisiert ist.",
     "gems.setup.browser": "Ein eigener Browser",
     "gems.setup.browserHint":
       "Fürs Web und für Websites, auf denen du es anmeldest. Du siehst seinen Bildschirm und kannst übernehmen.",

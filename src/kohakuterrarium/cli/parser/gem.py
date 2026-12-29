@@ -40,6 +40,11 @@ def add_gem_subparser(subparsers: Any) -> None:
     new.add_argument("--model", help="Its model (default: your default model)")
     new.add_argument("--creature", help="Creature it is made from")
     new.add_argument("--rhythm", choices=RHYTHMS, help="How its days run")
+    new.add_argument(
+        "--no-remember",
+        action="store_true",
+        help="Leave out what remembers earlier things, a plugin of kt-biome",
+    )
 
     for name, about in (
         ("show", "Its state and settings"),

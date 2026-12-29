@@ -119,6 +119,10 @@ gems/
   (`Agent.prompt_sources`), so that a change is told as one slip with that heading alone. A wake
   tells what others wrote since the last one (`GemState.book_seen`), and at its own times the days
   that come; each such line has one reader, its writer if that one lives (`told.coming`).
+- What it remembers of earlier things (`settings.remembers`) is the plugin `agentic_memory` of
+  kt-biome; `host/earlier.py` switches it on with `identity` = the id of the Gems and the moment it
+  was made. The API begins the installation for somebody who may install; a Gems takes the plugin
+  up at its next wake or at `GemHost.tend`, whichever comes first.
 - `host/screens.py` gives its creature the browser and the computer of its settings: the
   plugins `browser` and `computer` take them as `given`, before the settings for every creature. The
   prompt names only what can start here.

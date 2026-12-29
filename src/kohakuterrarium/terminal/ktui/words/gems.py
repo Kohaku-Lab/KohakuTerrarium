@@ -232,6 +232,27 @@ WORDS = {
         "고르지 않음. 그래도 모두 볼 수 있습니다",
         "keine gewählt; es sieht trotzdem alles",
     ),
+    "Remember earlier things": (
+        "記得以前的事",
+        "记得以前的事",
+        "以前のことを覚えておく",
+        "예전 일 기억하기",
+        "Sich an Früheres erinnern",
+    ),
+    "with the package kt-biome, which KT installs for it": (
+        "需要 kt-biome 套件，KT 會為它安裝",
+        "需要 kt-biome 包，KT 会为它安装",
+        "パッケージ kt-biome を使います。KT がインストールします",
+        "kt-biome 패키지를 씁니다. KT가 설치합니다",
+        "mit dem Paket kt-biome, das KT dafür installiert",
+    ),
+    "begins once the package kt-biome is updated": (
+        "等 kt-biome 套件更新後開始",
+        "等 kt-biome 包更新后开始",
+        "パッケージ kt-biome を更新すると始まります",
+        "kt-biome 패키지를 업데이트하면 시작합니다",
+        "beginnt, sobald das Paket kt-biome aktualisiert ist",
+    ),
     "Settings of {name}": (
         "{name} 的設定",
         "{name} 的设置",

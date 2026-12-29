@@ -85,7 +85,8 @@ class GemHost:
         await self.tend()
 
     async def tend(self) -> None:
-        """Let every saved Gem live that does not live yet."""
+        """Let every saved Gem live that does not live yet, and give those that live what
+        they waited for."""
         async with self._lock:
             saved = await asyncio.to_thread(self._saved)
             for gem in self._elsewhere.values():
@@ -94,6 +95,8 @@ class GemHost:
             for path in saved:
                 if path not in {gem.folder.path for gem in self._living.values()}:
                     self._wake_up(path)
+        for living in self.living():
+            await living.session.remember()
 
     async def stop(self) -> None:
         """End every life in this process; another one may go on with them."""

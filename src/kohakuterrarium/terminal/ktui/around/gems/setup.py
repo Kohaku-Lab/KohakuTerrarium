@@ -80,6 +80,7 @@ class Desk:
         self.shell = shell
         self.slots = {one["id"]: one["slots"] for one in options["rhythms"]}
         self.defaults: Values = options["defaults"]
+        self.memory: str = options.get("memory", "")
         # what a month uses by rhythm, and the model that was told of
         self._month: dict[str, Any] | None = None
         self._asked: str | None = None
@@ -462,10 +463,21 @@ def _quiet_text(_desk: Desk, values: Values) -> str:
     return f"{settings['quiet_from']}–{settings['quiet_to']}"
 
 
+def _memory_text(desk: Desk, values: Values) -> str:
+    said = say("on" if values["settings"]["remembers"] else "off")
+    needs = _MEMORY_NEEDS.get(desk.memory, "")
+    return f"{said} · {say(needs)}" if needs else said
+
+
 def _on(name: str) -> Callable[[Desk, Values], str]:
     return lambda _, values: say("on" if values["settings"][name] else "off")
 
 
+# What stands beside the switch while the package for it is not here.
+_MEMORY_NEEDS = {
+    "missing": "with the package kt-biome, which KT installs for it",
+    "old": "begins once the package kt-biome is updated",
+}
 _IDEAS = "What you ask for, it changes directly."
 _COMPUTER = "you make others ready on the page, in Settings > Computer and browser"
 _LENGTH = "every wake reads it again, so a shorter one costs less"
@@ -484,6 +496,7 @@ ITEMS = (
             empty=True,
         ),
     ),
+    Item("remembers", "Remember earlier things", _memory_text, _switched("remembers")),
     Item("model", "Model", lambda _, v: v["model"] or say("The default model"), _model),
     Item(
         "rhythm",
