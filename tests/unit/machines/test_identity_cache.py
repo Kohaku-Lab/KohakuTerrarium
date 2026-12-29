@@ -118,7 +118,7 @@ class TestSyncApiKey:
         await asyncio.sleep(0.02)
         sender.error = {"kind": "not_found", "message": "no key"}
         assert c.sync_api_key("openai") == "old"
-        await wait_until(lambda: c.sync_api_key("openai") == "", timeout=5)
+        await wait_until(lambda: c.sync_api_key("openai") == "")
 
     async def test_a_host_that_is_away_takes_no_key_back(self):
         sender = _FakeSender(responses={"get_api_key": {"key": "old"}})

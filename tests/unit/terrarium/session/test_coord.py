@@ -411,7 +411,7 @@ async def test_copy_includes_accepted_writes_before_appending(tmp_path, queued_o
 
     def blocked():
         entered.set()
-        assert release.wait(5)
+        assert release.wait(30)
 
     selected.submit(blocked)
     try:
@@ -457,7 +457,7 @@ async def test_split_without_session_dir_detaches_other_child(tmp_path):
         await engine.attach_session(members[0].graph_id, tmp_path / "parent.kohakutr")
         parent = members[0].agent.session_store
         for member in members:
-            await member.run("before split", timeout=5)
+            await member.run("before split", timeout=30)
         await engine.disconnect(*members, channel="bridge")
         kept = next(m for m in members if m.graph_id in engine._session_stores)
         detached = next(m for m in members if m is not kept)
@@ -470,16 +470,16 @@ async def test_split_without_session_dir_detaches_other_child(tmp_path):
         assert agent.trigger_manager._session_store is None
         assert agent.compact_manager._session_store is None
         before = parent.get_events(detached.name)
-        assert (await detached.run("unpersisted turn", timeout=5)).ok
+        assert (await detached.run("unpersisted turn", timeout=30)).ok
         assert parent.get_events(detached.name) == before
-        assert (await kept.run("persisted turn", timeout=5)).ok
+        assert (await kept.run("persisted turn", timeout=30)).ok
         assert any(
             e.get("content") == "persisted turn" for e in parent.get_events(kept.name)
         )
         await engine.attach_session(detached.graph_id, tmp_path / "child.kohakutr")
         child = detached.agent.session_store
         assert child is not parent
-        assert (await detached.run("reattached turn", timeout=5)).ok
+        assert (await detached.run("reattached turn", timeout=30)).ok
         assert any(
             e.get("content") == "reattached turn"
             for e in child.get_events(detached.name)

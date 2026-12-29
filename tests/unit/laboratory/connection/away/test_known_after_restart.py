@@ -34,7 +34,7 @@ async def _session(one, name):
         one.service, config=AgentConfig(name=name), on_node="w1"
     )
     copy = one.service.mirror.path_of(session.session_id)
-    await wait_until(lambda: copy.exists(), timeout=10)
+    await wait_until(lambda: copy.exists())
     return session.session_id
 
 
@@ -67,7 +67,7 @@ async def test_a_session_is_there_again_with_its_machine(tmp_path, monkeypatch):
         await one.restart_host()
         assert _away(one) == {"w1": machine}
         await one.come_back()
-        await wait_until(lambda: _listed(one) == {session_id}, timeout=10)
+        await wait_until(lambda: _listed(one) == {session_id})
         assert _away(one) == {}
 
 
@@ -115,7 +115,7 @@ async def test_who_comes_back_a_moment_before_the_team_is_brought_to_it(
                 )
                 ends.append(session.creatures[0]["creature_id"])
                 copy = one.service.mirror.path_of(session.session_id)
-                await wait_until(lambda: copy.exists(), timeout=10)
+                await wait_until(lambda: copy.exists())
             await one.service.connect(*ends, channel="plan")
         await one.leave()
         await one.restart_host()
@@ -182,7 +182,7 @@ async def test_its_team_can_see_it_and_write_to_it(tmp_path, monkeypatch, hearer
         assert json.loads(sent.get_text_output())["held_for"] == "w1"
 
         await one.come_back()
-        await wait_until(lambda: "a word to you" in read_by(far), timeout=10)
+        await wait_until(lambda: "a word to you" in read_by(far))
         assert read_by(far).count("a word to you") == 1
 
 
@@ -210,7 +210,7 @@ async def test_a_worker_sends_what_waited_once_another_is_back(tmp_path, monkeyp
         sent = await SendChannelTool()._execute(args, context=context)
         assert json.loads(sent.get_text_output())["held_for"] == ["w1"]
         await one.come_back()
-        await wait_until(lambda: "a word to you" in read_by(far), timeout=10)
+        await wait_until(lambda: "a word to you" in read_by(far))
 
 
 async def test_the_time_of_a_quiet_machine_is_kept_up(tmp_path, monkeypatch):
@@ -219,10 +219,10 @@ async def test_the_time_of_a_quiet_machine_is_kept_up(tmp_path, monkeypatch):
     async with host_and_worker(tmp_path, monkeypatch) as one:
         await _session(one, "far")
         file = one.sessions / ".kt-machines.json"
-        await wait_until(file.exists, timeout=10)
+        await wait_until(file.exists)
         for _again in range(2):
             now = time.time()
-            await wait_until(lambda: read_json(file)[0]["seen"] > now, timeout=10)
+            await wait_until(lambda: read_json(file)[0]["seen"] > now)
 
 
 async def test_the_sessions_of_a_machine_are_kept_as_they_come_and_go(
@@ -237,13 +237,13 @@ async def test_the_sessions_of_a_machine_are_kept_as_they_come_and_go(
             return {session_id for row in rows for session_id in row["sessions"]}
 
         first = await _session(one, "far")
-        await wait_until(lambda: kept() == {first}, timeout=10)
+        await wait_until(lambda: kept() == {first})
         # What was asked when the machine joined is answered by now.
         second = await _session(one, "farther")
-        await wait_until(lambda: kept() == {first, second}, timeout=10)
+        await wait_until(lambda: kept() == {first, second})
         (gone,) = [c for c in one.engine.list_creatures() if c.graph_id == second]
         await one.service.remove_creature(gone.creature_id)
-        await wait_until(lambda: kept() == {first}, timeout=10)
+        await wait_until(lambda: kept() == {first})
 
 
 @pytest.mark.parametrize("what", ["ended", "deleted", "taken"])
@@ -283,7 +283,7 @@ async def test_another_server_on_the_same_folder_keeps_its_machines(
         await one.restart_host()
         assert _away(one) == {}
         await one.come_back()
-        await wait_until(lambda: session_id in _listed(one), timeout=10)
+        await wait_until(lambda: session_id in _listed(one))
         await one.leave()
         await one.restart_host()
         rows = json.loads((one.sessions / ".kt-machines.json").read_text("utf-8"))

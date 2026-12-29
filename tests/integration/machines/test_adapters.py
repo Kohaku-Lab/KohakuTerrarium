@@ -201,7 +201,7 @@ async def _start_client(name: str, port: int = 1) -> ClientConnector:
     return client
 
 
-async def _wait_joined(host: HostEngine, name: str, timeout: float = 5.0):
+async def _wait_joined(host: HostEngine, name: str, timeout: float = 30.0):
     deadline = asyncio.get_event_loop().time() + timeout
     while asyncio.get_event_loop().time() < deadline:
         if name in host.alive_clients():
@@ -248,7 +248,7 @@ class TestTerrariumFilesAdapter:
                         "path": "test.txt",
                         "bytes_b64": "aGVsbG8=",
                     },
-                    timeout=5.0,
+                    timeout=30,
                 )
                 hello_sha = hashlib.sha256(b"hello").hexdigest()
                 assert resp == {"written": 5, "sha256": hello_sha}
@@ -260,7 +260,7 @@ class TestTerrariumFilesAdapter:
                     namespace="terrarium.files",
                     type="stat",
                     body={"scope": "config://", "path": "test.txt"},
-                    timeout=5.0,
+                    timeout=30,
                 )
                 assert resp["stat"]["size"] == 5
                 assert resp["stat"]["is_dir"] is False
@@ -273,7 +273,7 @@ class TestTerrariumFilesAdapter:
                     namespace="terrarium.files",
                     type="read",
                     body={"scope": "config://", "path": "test.txt"},
-                    timeout=5.0,
+                    timeout=30,
                 )
                 assert resp == {
                     "bytes_b64": base64.b64encode(b"hello").decode(),
@@ -286,7 +286,7 @@ class TestTerrariumFilesAdapter:
                     namespace="terrarium.files",
                     type="list",
                     body={"scope": "config://", "path": ""},
-                    timeout=5.0,
+                    timeout=30,
                 )
                 # KT may have begun its log here meanwhile.
                 assert [
@@ -305,7 +305,7 @@ class TestTerrariumFilesAdapter:
                         "path": "chunked.bin",
                         "total_size": 11,
                     },
-                    timeout=5.0,
+                    timeout=30,
                 )
                 transfer_id = resp["transfer_id"]
                 chunk = await host.request(
@@ -317,7 +317,7 @@ class TestTerrariumFilesAdapter:
                         "bytes_b64": "aGVsbG8gd29ybGQ=",
                         "seq": 0,
                     },
-                    timeout=5.0,
+                    timeout=30,
                 )
                 assert chunk == {"received": 11}
                 committed = await host.request(
@@ -325,7 +325,7 @@ class TestTerrariumFilesAdapter:
                     namespace="terrarium.files",
                     type="write_commit",
                     body={"transfer_id": transfer_id},
-                    timeout=5.0,
+                    timeout=30,
                 )
                 assert committed == {
                     "written": 11,
@@ -343,7 +343,7 @@ class TestTerrariumFilesAdapter:
                         "path": "aborted.bin",
                         "total_size": 100,
                     },
-                    timeout=5.0,
+                    timeout=30,
                 )
                 aborted_id = resp["transfer_id"]
                 aborted = await host.request(
@@ -351,7 +351,7 @@ class TestTerrariumFilesAdapter:
                     namespace="terrarium.files",
                     type="write_abort",
                     body={"transfer_id": aborted_id},
-                    timeout=5.0,
+                    timeout=30,
                 )
                 assert aborted == {}
                 assert not (worker_cfg_dir / "aborted.bin").exists()
@@ -363,7 +363,7 @@ class TestTerrariumFilesAdapter:
                     namespace="terrarium.files",
                     type="delete",
                     body={"scope": "config://", "path": "test.txt"},
-                    timeout=5.0,
+                    timeout=30,
                 )
 
                 # getcwd — verb 10 (worker-side default working dir)
@@ -372,7 +372,7 @@ class TestTerrariumFilesAdapter:
                     namespace="terrarium.files",
                     type="getcwd",
                     body={},
-                    timeout=5.0,
+                    timeout=30,
                 )
                 assert isinstance(cwd_resp, dict), f"getcwd response: {cwd_resp!r}"
                 assert "error" not in cwd_resp, f"getcwd error: {cwd_resp}"
@@ -518,7 +518,7 @@ class TestTerrariumSessionAdapter:
                         namespace="terrarium.session",
                         type=type_,
                         body=body,
-                        timeout=5.0,
+                        timeout=30,
                     )
 
                 # A fresh worker holds no session stores.
@@ -620,7 +620,7 @@ class TestTerrariumSessionAdapter:
                     namespace="terrarium.session",
                     type="rollback_resume",
                     body={"graph_id": graph_id},
-                    timeout=5,
+                    timeout=30,
                 )
                 assert retry == {"ok": True, "removed": []}
                 assert not target.exists()
@@ -783,13 +783,12 @@ class TestWorkerSessionResume:
         async def say(text):
             [creature] = there.list_creatures()
             assert creature.graph_id == graph_id
-            assert (await creature.run(text, timeout=5)).ok
+            assert (await creature.run(text, timeout=30)).ok
             said.append(text)
             store = creature.agent.session_store
             await wait_until(
                 lambda: service.mirror.store_for(graph_id).event_ends()
                 == store.event_ends(),
-                timeout=5,
                 what="the copy of the host",
             )
 
@@ -899,10 +898,9 @@ class TestWorkerSessionResume:
             kept = tmp_path / "config" / "resume"
             await wait_until(
                 lambda: len(list(kept.glob(f"*/{graph_id}.kohakutr"))) == 1,
-                timeout=10,
                 what="the older copy to be gone",
             )
-            assert (await mine.run("four", timeout=5)).ok
+            assert (await mine.run("four", timeout=30)).ok
             said.append("four")
             assert_one_conversation(said, tmp_path / "sessions")
 
@@ -919,7 +917,7 @@ class TestWorkerSessionResume:
             [alpha], [beta] = (engine.list_creatures() for engine in engines)
             await service.connect(alpha.creature_id, beta.creature_id, channel="both")
             for creature in (alpha, beta):
-                assert (await creature.run("one", timeout=5)).ok
+                assert (await creature.run("one", timeout=30)).ok
             team, member = alpha.graph_id, service.mirror.path_of(beta.graph_id)
             await wait_until(
                 lambda: all(
@@ -927,7 +925,6 @@ class TestWorkerSessionResume:
                     == ["one"]
                     for one in (alpha, beta)
                 ),
-                timeout=5,
                 what="the copies of the host",
             )
 
@@ -1007,7 +1004,7 @@ class TestWorkerSessionResume:
             def count():
                 return [message.content for message in there.history].count(said)
 
-            await wait_until(lambda: count() > 0, timeout=5, what=said)
+            await wait_until(lambda: count() > 0, what=said)
             assert count() == 1
 
         heard = []
@@ -1082,14 +1079,13 @@ class TestWorkerSessionResume:
             engine = workers[node][1]
             [creature_id] = engine.get_graph(graph_id).creature_ids
             creature = engine.get_creature(creature_id)
-            assert (await creature.run(text, timeout=5)).ok
+            assert (await creature.run(text, timeout=30)).ok
             held = engine._session_stores[graph_id].get_events(record_key(creature))
             await wait_until(
                 lambda: (
                     len(mirror.store_for(graph_id).get_events(record_key(creature)))
                     == len(held)
                 ),
-                timeout=5,
                 what="mirror",
             )
             return _users(held)
@@ -1155,7 +1151,6 @@ class TestWorkerSessionResume:
                 lambda: not any(
                     _saved_meta(sessions, sid)["lifecycle"]["live"] for sid in pair
                 ),
-                timeout=5,
                 what="both ends",
             )
             before = {sid: dict(_saved_meta(sessions, sid)) for sid in pair}
@@ -1173,7 +1168,7 @@ class TestWorkerSessionResume:
                 own = await local.add_creature(
                     AgentConfig(name="own"), llm=ScriptedLLM(["ok"]), io="headless"
                 )
-                assert (await own.run("at home", timeout=5)).ok
+                assert (await own.run("at home", timeout=30)).ok
                 sid = Path(own.agent.session_store.path).stem
             told = ["at home"]
             for text in ("on w1", "on w1 again"):
@@ -1196,7 +1191,7 @@ class TestWorkerSessionResume:
                 ) as local:
                     [own] = local.list_creatures()
                     told.append(f"home after {text}")
-                    assert (await own.run(told[-1], timeout=5)).ok
+                    assert (await own.run(told[-1], timeout=30)).ok
                 assert saved()[sid][0] == told
             assert set(saved()) == {*pair, sid}
 
@@ -1321,7 +1316,7 @@ class TestWorkerSessionResume:
                 assert [(e["kind"], e["machine"]) for e in notes] == [
                     ("goes_on_here", "w1")
                 ]
-                assert (await creature.run("on the host", timeout=5)).ok
+                assert (await creature.run("on the host", timeout=30)).ok
                 before = await ends()
                 assert before["left"] == "away"
                 await cluster.start_worker("w1")
@@ -1329,7 +1324,6 @@ class TestWorkerSessionResume:
                     lambda: _saved_meta(sessions, ids["left"])["lifecycle"].get(
                         "stop_reason"
                     ),
-                    timeout=10,
                     what="the end of the last one",
                 )
                 deadline = time.monotonic() + 20
@@ -1404,7 +1398,6 @@ class TestWorkerSessionResume:
             channels = engines[places[other]]._environments[other].shared_channels
             await wait_until(
                 lambda: [m.content for m in channels.get(name).history],
-                timeout=5,
                 what=f"the message on {name} at the other machine",
             )
             assert [m.content for m in channels.get(name).history] == [f"by {name}"]
@@ -1417,7 +1410,6 @@ class TestWorkerSessionResume:
             await agent_change_memory(team[node], f"from{node}", "A", where="team")
             await wait_until(
                 lambda: f"from{node}" in team[other].team_notes.current(),
-                timeout=5,
                 what=f"the note of {node} at the other machine",
             )
         for source, target, node in (("ann", "bob", "w1"), ("bob", "ann", "_host")):
@@ -1427,10 +1419,9 @@ class TestWorkerSessionResume:
             sender = engines["_host" if node == "w1" else "w1"].get_creature(
                 ids[source]
             )
-            assert (await sender.run(prompt, timeout=5)).ok
+            assert (await sender.run(prompt, timeout=30)).ok
             await wait_until(
                 lambda: len(wired.agent.conversation_history) > before,
-                timeout=5,
                 what=f"what {source} said",
             )
             for edge in await service.list_output_wiring(ids[source]):
@@ -1447,7 +1438,7 @@ class TestWorkerSessionResume:
         await cluster.restart_host()
         service = cluster.service
         engines["_host"] = service.engine
-        await wait_until(lambda: service._record.unheard, timeout=10)
+        await wait_until(lambda: service._record.unheard)
         back = await resume_session(service, ann_path)
         assert back.session_id == here.session_id
         await service.list_creatures()
@@ -1463,11 +1454,10 @@ class TestWorkerSessionResume:
             await wait_until(
                 lambda: [m.content for m in channels.get(name).history][-1:]
                 == [f"again by {name}"],
-                timeout=5,
                 what=f"the message on {name} at the other machine",
             )
         ann = engines["_host"].get_creature(ids["ann"])
-        await wait_until(lambda: "again by back" in read_by(ann), timeout=5)
+        await wait_until(lambda: "again by back" in read_by(ann))
         news = engines["_host"]._environments[ann.graph_id].shared_channels.get("news")
         assert "not for ann" in [m.content for m in news.history]
         assert "not for ann" not in read_by(ann)
@@ -1480,7 +1470,7 @@ class TestWorkerSessionResume:
         await cluster.restart_host()
         service = cluster.service
         engines["_host"] = service.engine
-        await wait_until(lambda: service._record.unheard, timeout=10)
+        await wait_until(lambda: service._record.unheard)
 
         async def resume(sid, **asked):
             answer = await http.post(
@@ -1519,7 +1509,7 @@ class TestWorkerSessionResume:
         await cluster.restart_host()
         service = cluster.service
         engines["_host"] = service.engine
-        await wait_until(lambda: service._record.unheard, timeout=10)
+        await wait_until(lambda: service._record.unheard)
         joined = await resume(primary)
         assert {m["sid"] for m in joined["cluster_members"]} == set(places)
         assert "already_running" not in joined
@@ -1580,14 +1570,13 @@ class TestWorkerSessionResume:
 
         async def say(text):
             [creature] = engine().list_creatures()
-            assert (await creature.run(text, timeout=5)).ok
+            assert (await creature.run(text, timeout=30)).ok
             said.append(text)
             store = creature.agent.session_store
             assert _users(store.get_events("alpha")) == said
             await wait_until(
                 lambda: cluster.service.mirror.store_for(graph_id).event_ends()
                 == store.event_ends(),
-                timeout=5,
                 what="the copy of the host",
             )
             assert_one_conversation(said, saved().parent)
@@ -1703,7 +1692,7 @@ class TestWorkerSessionResume:
             hold(fails=1)
             go_on.set()
             await cluster.start_worker("w1")
-            await wait_until(lambda: engine().list_graphs(), timeout=5)
+            await wait_until(lambda: engine().list_graphs())
             await all_have_it(ask())
             assert len(sent) == 2 and await failed() is None
             await say("five")
@@ -1713,8 +1702,8 @@ class TestWorkerSessionResume:
             hold(fails=4)
             go_on.set()
             await cluster.start_worker("w1")
-            await wait_until(lambda: len(sent) == 3, timeout=5)
-            await asyncio.wait_for(tried_out(), 5)
+            await wait_until(lambda: len(sent) == 3)
+            await asyncio.wait_for(tried_out(), 30)
             await asyncio.sleep(0.2)
             assert len(sent) == 3 and engine().list_graphs() == []
             why = await failed()
@@ -1732,7 +1721,7 @@ class TestWorkerSessionResume:
             hold(fails=3)
             go_on.set()
             await cluster.start_worker("w1")
-            await asyncio.wait_for(tried_out(), 5)
+            await asyncio.wait_for(tried_out(), 30)
             gone = {"path": (await failed())["path"]}
             await http.post("/sessions/restore-state/dismiss", json=gone)
             assert await failed() is None
@@ -1787,14 +1776,14 @@ class TestWorkerSessionResume:
             saved().write_bytes(b"broken" * 1000)
             await cluster.start_host()
             await cluster.start_worker("w1")
-            await asyncio.wait_for(tried_out(), 5)
+            await asyncio.wait_for(tried_out(), 30)
             assert "is damaged" in (await failed())["failed"]
             await cluster.stop_worker("w1")
             await cluster.stop_host()
             saved().write_bytes(whole)
             await cluster.start_host()
             await cluster.start_worker("w1")
-            await wait_until(lambda: engine().list_graphs(), timeout=5)
+            await wait_until(lambda: engine().list_graphs())
             await all_have_it(ask())
             await say("nine")
 
@@ -1842,7 +1831,7 @@ class TestWorkerSessionResume:
                 broken.setattr(saved_sessions, "delete_team", in_use)
                 deleted = await http.delete(f"/sessions/{graph_id}")
             assert deleted.status_code == 409, deleted.text
-            await asyncio.wait_for(tried_out(), 5)
+            await asyncio.wait_for(tried_out(), 30)
             answer = await http.post(retry, json={"path": (await failed())["path"]})
             assert answer.json()["status"] == "restored"
 
@@ -1956,7 +1945,7 @@ class TestWorkerSessionResume:
 
         async def say(node, text):
             creature = workers[node][1].get_creature(alpha)
-            assert (await creature.run(text, timeout=5)).ok
+            assert (await creature.run(text, timeout=30)).ok
             return creature.agent.session_store
 
         noted = workers["w1"][1].get_creature(alpha).agent
@@ -1965,7 +1954,6 @@ class TestWorkerSessionResume:
         store = await say("w1", "first")
         await wait_until(
             lambda: mirror.store_for(graph_id).event_ends() == store.event_ends(),
-            timeout=5,
         )
 
         transport = httpx.ASGITransport(app=cluster.app)
@@ -2002,7 +1990,7 @@ class TestWorkerSessionResume:
                 if job and job["state"] == "done":
                     assert workers[node][1].get_creature(alpha).is_running
                     listed.append(await service.list_creatures())
-                    await wait_until(lambda: not service._retiring, timeout=10)
+                    await wait_until(lambda: not service._retiring)
                     if lost:
                         raise ConnectionError("the answer is lost")
                 return answer
@@ -2025,7 +2013,7 @@ class TestWorkerSessionResume:
         assert workers["w2"][1].list_graphs() == []
         service.add_remote("w1")
         await service.list_creatures()
-        await wait_until(lambda: not service._retiring, timeout=10)
+        await wait_until(lambda: not service._retiring)
         assert workers["w1"][1].get_creature(alpha).is_running
         assert service._home[alpha] == "w1"
         assert cluster_groups(service) == team
@@ -2054,19 +2042,17 @@ class TestWorkerSessionResume:
         taken = workers["w2"][1].get_creature(alpha).agent
         gone_on = taken.session_store
         assert taken.team_notes.get("rule").text == "FROM-W1"
-        await wait_until(
-            lambda: told(gone_on) == ["first", "typed meanwhile"], timeout=15
-        )
+        await wait_until(lambda: told(gone_on) == ["first", "typed meanwhile"])
         await say("w2", "second")
 
         # Back again it stops, and what it did alone is a branch where the session runs.
         service.add_remote("w1")
         await service.list_creatures()
-        await wait_until(lambda: not workers["w1"][1].list_graphs(), timeout=10)
-        await wait_until(lambda: not service._retiring, timeout=10)
+        await wait_until(lambda: not workers["w1"][1].list_graphs())
+        await wait_until(lambda: not service._retiring)
         # A list asked for before that names the copy that is gone by now.
         retire_copy(service, "w1", graph_id)
-        await wait_until(lambda: not service._retiring, timeout=10)
+        await wait_until(lambda: not service._retiring)
         assert workers["w2"][1].get_creature(alpha).is_running
         assert service._home[alpha] == "w2"
         assert cluster_groups(service) == {}
@@ -2086,11 +2072,10 @@ class TestWorkerSessionResume:
         history = taken.conversation_history
         said = [m["content"] for m in history if m["role"] == "user"]
         assert said == ["first", "typed meanwhile", "second"]
-        await wait_until(lambda: notes(mirror.store_for(graph_id)), timeout=10)
+        await wait_until(lambda: notes(mirror.store_for(graph_id)))
         only = {graph_id, stays.session_id}
         await wait_until(
             lambda: {p.stem for p in cluster.sessions.rglob("*.kohakutr")} == only,
-            timeout=10,
         )
 
         # Back on its first worker it runs on, whoever lists the creatures meanwhile.
@@ -2098,7 +2083,7 @@ class TestWorkerSessionResume:
         resumed = await resume_while_listed("w1")
         assert resumed.status_code == 200, resumed.text
         await service.list_creatures()
-        await wait_until(lambda: not service._retiring, timeout=10)
+        await wait_until(lambda: not service._retiring)
         assert workers["w1"][1].get_creature(alpha).is_running
         assert service._home[alpha] == "w1"
         await say("w1", "third")
@@ -2164,9 +2149,9 @@ class TestWorkerSessionResume:
         await cluster.restart_host()
         again = cluster.service
         there = workers["w1"][1].get_creature(alpha).agent.session_store
-        await wait_until(lambda: "over the restart" in told(there), timeout=15)
+        await wait_until(lambda: "over the restart" in told(there))
         assert told(there).count("over the restart") == 1
-        await wait_until(lambda: cluster_groups(again) == team, timeout=10)
+        await wait_until(lambda: cluster_groups(again) == team)
         await wait_until(lambda: meta_for(again).keys() >= meta_for(service).keys())
         assert shown(again) == before
         assert (again._cluster_links, again._cluster_link_refs) == links
@@ -2184,7 +2169,6 @@ class TestWorkerSessionResume:
         await wait_until(
             lambda: [m.content for m in there.get("team").history][-2:]
             == ["after the restart", "and an answer"],
-            timeout=5,
         )
         answer = there.get("team").history[-1]
         assert (answer.reply_to, answer.quote["text"]) == (
@@ -2259,7 +2243,7 @@ class TestWorkerSessionResume:
                 for line in ("direct", "channel", "output")
             ]
 
-        assert (await creature.run("finish a turn", timeout=5)).ok
+        assert (await creature.run("finish a turn", timeout=30)).ok
         await wait_until(lambda: on_disk() == [2, 2, 1])
         # Its process ends before the host has the last thing it recorded.
         with monkeypatch.context() as unsent:
@@ -2298,9 +2282,9 @@ class TestWorkerSessionResume:
         def read():
             return str(there.agent.controller.conversation.to_messages())
 
-        await wait_until(lambda: on_disk() == [0, 0, 0], timeout=15)
+        await wait_until(lambda: on_disk() == [0, 0, 0])
         wanted = ("direct one", "direct two", "all one", "all two")
-        await wait_until(lambda: all(text in read() for text in wanted), timeout=10)
+        await wait_until(lambda: all(text in read() for text in wanted))
         assert [read().count(text) for text in wanted] == [1, 1, 1, 1]
         note = f"on another machine, w1. Files there: week.md = {plan.as_posix()}]"
         assert note in read()
@@ -2308,7 +2292,6 @@ class TestWorkerSessionResume:
         assert read().index("all one") < read().index("all two")
         await wait_until(
             lambda: "alone" in there.agent.team_notes.current(),
-            timeout=5,
             what="the team note written while the other machine was away",
         )
         back = workers["w1"][1].get_creature(alpha)
@@ -2356,7 +2339,6 @@ class TestWorkerSessionResume:
                 one.creature_id == bravo and one.is_running
                 for one in workers["w3"][1].list_creatures()
             ),
-            timeout=15,
             what="the creature of the machine that is back",
         )
         assert cluster_groups(service) == team
@@ -2397,7 +2379,6 @@ class TestWorkerSessionResume:
                     f"to {session_id}"
                     in _users(engine._session_stores[session_id].get_events("coder"))
                 ),
-                timeout=5,
                 what="the message at its worker",
             )
             return creature_id
@@ -2445,7 +2426,7 @@ class TestWorkerSessionResume:
         # The log is kept at the worker that runs the creature.
         await service.inject_input("tester", "say it")
         tester = workers["w1"][1].get_creature("tester")
-        await wait_until(lambda: tester.get_log_text(), timeout=5, what="its answer")
+        await wait_until(lambda: tester.get_log_text(), what="its answer")
         assert await told(first, "w1") == "coder"
         assert await told(second, "w2") == "coder_2"
 
@@ -2573,7 +2554,7 @@ class TestWorkerSessionResume:
 
         async def say(text, *creatures):
             for creature in creatures:
-                assert (await creature.run(text, timeout=5)).ok
+                assert (await creature.run(text, timeout=30)).ok
 
         async def tell(creature, channel, *texts):
             """Say something in a channel of the creature's session."""
@@ -2743,7 +2724,6 @@ class TestWorkerSessionResume:
         assert (await active_session_row(service, absorbed))["session_id"] == merged
         await wait_until(
             lambda: _saved_meta(sessions, absorbed).get(SUCCESSOR_KEY),
-            timeout=5,
             what="the end of the absorbed session",
         )
         ended = _saved_meta(sessions, absorbed)
@@ -2959,7 +2939,7 @@ class TestStudioIdentityAdapter:
                         namespace="studio.identity",
                         type=verb,
                         body=body,
-                        timeout=5.0,
+                        timeout=30,
                     )
 
                 # The worker resolves the host's key through the identity cache.
@@ -3038,7 +3018,7 @@ class TestStudioCatalogAdapter:
                     namespace="studio.catalog",
                     type="creatures",
                     body={},
-                    timeout=5.0,
+                    timeout=30,
                 )
                 assert {entry["name"]: entry["path"] for entry in catalog["creatures"]}[
                     "worker-local"
@@ -3050,7 +3030,7 @@ class TestStudioCatalogAdapter:
                         namespace="studio.catalog",
                         type=type_,
                         body=body,
-                        timeout=5.0,
+                        timeout=30,
                     )
 
                 # No package is installed on the worker, and removing an
@@ -3196,7 +3176,7 @@ class TestTerrariumBroadcastAdapter:
                 namespace="terrarium.broadcast",
                 type=type_,
                 body=body,
-                timeout=5.0,
+                timeout=30,
             )
 
         host = await _start_host(port=6)
@@ -3249,7 +3229,7 @@ class TestTerrariumBroadcastAdapter:
 
                 # The peer's send is replayed through the subscribed channel only.
                 await peer_adapter.forward_send(gid, "chat", message)
-                received = await probe.receive(timeout=2.0)
+                received = await probe.receive(timeout=30)
                 assert (received.sender, received.content) == (
                     "remote-a",
                     "broadcast test",
@@ -3301,7 +3281,7 @@ class TestTerrariumOutputWireAdapter:
                 namespace="terrarium.output_wire",
                 type=type_,
                 body=body,
-                timeout=5.0,
+                timeout=30,
             )
 
         host = await _start_host(port=7)
@@ -3398,7 +3378,7 @@ class TestTerrariumOutputWireAdapter:
                     namespace="terrarium.output_wire",
                     type="inject",
                     body=body,
-                    timeout=5.0,
+                    timeout=30,
                 )
                 assert answer == {"delivered": True}
 

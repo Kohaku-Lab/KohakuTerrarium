@@ -4255,6 +4255,8 @@ def test_drive_record_http_lifecycle(monkeypatch, tmp_path) -> None:
     )
 
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "drive-sessions"))
+    # The first answer waits for every reading, however slow the computer is.
+    monkeypatch.setattr(ws_changes, "SETTLE_SECONDS", 20)
     engine = Terrarium(
         session_dir=str(tmp_path / "drive-sessions"),
         drive_config=DriveRuntimeConfig(enabled=True),

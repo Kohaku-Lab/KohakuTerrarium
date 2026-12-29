@@ -14,7 +14,7 @@ from tests.helpers.waiting import wait_until
 
 
 async def _next(trigger):
-    return await asyncio.wait_for(trigger.wait_for_trigger(), timeout=5)
+    return await asyncio.wait_for(trigger.wait_for_trigger(), timeout=30)
 
 
 async def test_an_immediate_timer_fires_at_once_and_then_at_its_interval():
@@ -36,7 +36,7 @@ async def test_a_sleep_counts_for_a_timer_and_a_clock_that_is_set_does_not():
     await clock.advance(60, lambda: asyncio.sleep(0.01))
     assert not waiting.done()
     clock.sleep(7200)
-    assert (await asyncio.wait_for(waiting, 5)).content == "tick"
+    assert (await asyncio.wait_for(waiting, 30)).content == "tick"
 
 
 async def test_a_change_of_the_context_fires_once():
@@ -51,7 +51,7 @@ async def test_a_change_of_the_context_fires_once():
     await asyncio.sleep(0.01)
     assert not again.done(), "the same again is no change"
     trigger.trigger_now({"manual": True})
-    assert (await asyncio.wait_for(again, 5)).context["manual"] is True
+    assert (await asyncio.wait_for(again, 30)).context["manual"] is True
 
 
 @pytest.mark.parametrize(
@@ -68,7 +68,7 @@ async def test_a_stop_ends_the_wait_and_a_stopped_trigger_never_waits(trigger):
     waiting = asyncio.create_task(trigger.wait_for_trigger())
     await asyncio.sleep(0)
     await trigger.stop()
-    assert await asyncio.wait_for(waiting, 5) is None
+    assert await asyncio.wait_for(waiting, 30) is None
     assert await _next(trigger) is None
 
 

@@ -90,7 +90,7 @@ class _World:
         await wait_until(lambda: self.keeper.status.crashes > before)
         if self.keeper.status.state != "stopped":
             await wait_until(lambda: len(self.started) > n)
-            await asyncio.wait_for(self.keeper.ready(), 5)
+            await asyncio.wait_for(self.keeper.ready(), 30)
             await wait_until(lambda: self.keeper.status.state == "ready")
 
     async def pass_time(self, seconds):
@@ -122,7 +122,7 @@ async def test_a_process_that_ends_starts_again_until_it_ends_too_often(monkeypa
     keeper = world.keeper
     keeper.start()
     keeper.start()
-    await asyncio.wait_for(keeper.ready(), 5)
+    await asyncio.wait_for(keeper.ready(), 30)
     await wait_until(lambda: keeper.status.state == "ready")
     assert world.seen == ["starting", "starting", "ready"]
 
@@ -135,7 +135,7 @@ async def test_a_process_that_ends_starts_again_until_it_ends_too_often(monkeypa
         await keeper.ready()
     # A second start of a running one does nothing, of a stopped one it starts it.
     keeper.start()
-    await asyncio.wait_for(keeper.ready(), 5)
+    await asyncio.wait_for(keeper.ready(), 30)
     assert len(world.started) == 4 and world.started[-1].why == AFTER_CRASH
     assert keeper.status.crashes == 0
     await keeper.stop()
@@ -153,13 +153,13 @@ async def test_a_stopped_process_is_tried_again_later_and_later(monkeypatch):
         await world.pass_time(seconds - 1)
         assert len(world.started) == n
         await world.pass_time(1)
-        await asyncio.wait_for(keeper.ready(), 5)
+        await asyncio.wait_for(keeper.ready(), 30)
         await wait_until(lambda: keeper.status.state == "ready")
         assert len(world.started) == n + 1 and keeper.status.next_try is None
         assert world.started[-1].why == AFTER_CRASH
 
     keeper.start()
-    await asyncio.wait_for(keeper.ready(), 5)
+    await asyncio.wait_for(keeper.ready(), 30)
     for _ in range(3):
         await world.crash()
     await tried_after(600)
@@ -176,7 +176,7 @@ async def test_a_stopped_process_is_tried_again_later_and_later(monkeypatch):
     # So has one that somebody starts before its time.
     assert keeper.status.next_try == world.clock.now() + 600
     keeper.start()
-    await asyncio.wait_for(keeper.ready(), 5)
+    await asyncio.wait_for(keeper.ready(), 30)
     await wait_until(lambda: keeper.status.state == "ready")
     assert keeper.status.next_try is None and world.clock.waiters == 0
     await world.crash()
@@ -195,7 +195,7 @@ async def test_the_session_at_work_each_time_is_left_out_and_the_rest_go_on(
 ):
     world = _World(monkeypatch)
     world.keeper.start()
-    await asyncio.wait_for(world.keeper.ready(), 5)
+    await asyncio.wait_for(world.keeper.ready(), 30)
     await world.crash("a", "b")
     await world.crash("a")
     await world.crash("a", "b")
@@ -216,10 +216,10 @@ async def test_the_session_at_work_each_time_is_left_out_and_the_rest_go_on(
 async def test_a_restart_in_order_is_no_crash(monkeypatch):
     world = _World(monkeypatch)
     world.keeper.start()
-    await asyncio.wait_for(world.keeper.ready(), 5)
+    await asyncio.wait_for(world.keeper.ready(), 30)
     for _ in range(4):
         await world.keeper.restart()
-        await asyncio.wait_for(world.keeper.ready(), 5)
+        await asyncio.wait_for(world.keeper.ready(), 30)
     assert {order.why for order in world.started[1:]} == {AGAIN}
     assert world.keeper.status.crashes == 0
     await world.keeper.stop()
@@ -230,7 +230,7 @@ async def test_a_process_that_sleeps_starts_for_who_needs_it(monkeypatch):
     keeper = world.keeper
     # The first one, too, starts for who needs it.
     assert keeper.status.state == "asleep" and not await keeper.sleep()
-    await asyncio.wait_for(keeper.ready(), 5)
+    await asyncio.wait_for(keeper.ready(), 30)
     await wait_until(lambda: keeper.status.state == "ready")
     world.slow = asyncio.Event()
     sleeping = asyncio.create_task(keeper.sleep())
@@ -240,8 +240,8 @@ async def test_a_process_that_sleeps_starts_for_who_needs_it(monkeypatch):
     await asyncio.sleep(0.1)
     assert world.log == ["start 1"] and not any(one.done() for one in asks)
     world.slow.set()
-    assert await asyncio.wait_for(sleeping, 5)
-    await asyncio.wait_for(asyncio.gather(*asks), 5)
+    assert await asyncio.wait_for(sleeping, 30)
+    await asyncio.wait_for(asyncio.gather(*asks), 30)
     assert world.log == ["start 1", "end 1", "start 2"]
     await wait_until(lambda: keeper.status.state == "ready")
 
@@ -289,8 +289,8 @@ async def test_a_restart_that_is_asked_for_twice_is_one(monkeypatch):
     # The page that asked first is closed.
     first.cancel()
     world.slow.set()
-    await asyncio.wait_for(second, 5)
-    await asyncio.wait_for(asks, 5)
+    await asyncio.wait_for(second, 30)
+    await asyncio.wait_for(asks, 30)
     await wait_until(lambda: keeper.status.state == "ready")
     await asyncio.sleep(0.05)
     assert world.log == ["start 1", "end 1", "start 2"]
@@ -312,9 +312,9 @@ async def test_nothing_starts_after_the_end(monkeypatch):
     await asyncio.sleep(0.01)
     assert not any(stop.done() for stop in stops)
     world.slow.set()
-    await asyncio.wait_for(asyncio.gather(restart, *stops), 5)
+    await asyncio.wait_for(asyncio.gather(restart, *stops), 30)
     with pytest.raises(NodeStoppedError):
-        await asyncio.wait_for(asks, 5)
+        await asyncio.wait_for(asks, 30)
     keeper.start()
     await keeper.restart()
     await asyncio.sleep(0.05)
@@ -324,12 +324,12 @@ async def test_nothing_starts_after_the_end(monkeypatch):
 async def test_a_restart_of_a_stopped_one_goes_on_with_no_turn(monkeypatch):
     world = _World(monkeypatch)
     world.keeper.start()
-    await asyncio.wait_for(world.keeper.ready(), 5)
+    await asyncio.wait_for(world.keeper.ready(), 30)
     for _ in range(3):
         await world.crash()
     assert world.keeper.status.state == "stopped"
     await world.keeper.restart()
-    await asyncio.wait_for(world.keeper.ready(), 5)
+    await asyncio.wait_for(world.keeper.ready(), 30)
     assert world.started[-1].why == AFTER_CRASH
     # It has its three chances again.
     await world.crash()
@@ -344,7 +344,7 @@ async def test_a_silent_process_is_busy_and_not_gone(monkeypatch):
     world.laboratory.silence = 8.0
     status = world.keeper.status
     assert status.state == "busy" and status.since < world.keeper._status.since + 1
-    await asyncio.wait_for(world.keeper.ready(), 5)
+    await asyncio.wait_for(world.keeper.ready(), 30)
     world.laboratory.silence = 0.0
     assert world.keeper.status.state == "ready"
     await world.keeper.stop()
@@ -356,10 +356,10 @@ async def test_a_process_that_cannot_be_started_holds_nobody_up(monkeypatch, tro
     setattr(world, trouble, True)
     world.keeper.start()
     with pytest.raises(NodeStoppedError):
-        await asyncio.wait_for(world.keeper.ready(), 5)
+        await asyncio.wait_for(world.keeper.ready(), 30)
     setattr(world, trouble, False)
     await world.pass_time(600)
-    await asyncio.wait_for(world.keeper.ready(), 5)
+    await asyncio.wait_for(world.keeper.ready(), 30)
     assert world.started[0].why == FRESH
     await world.keeper.stop()
 
@@ -375,7 +375,7 @@ async def test_a_process_that_hangs_is_restarted_only_when_asked(monkeypatch):
     world = _World(monkeypatch)
     keeper = world.keeper
     keeper.start()
-    await asyncio.wait_for(keeper.ready(), 5)
+    await asyncio.wait_for(keeper.ready(), 30)
     await wait_until(lambda: keeper.status.state == "ready")
     world.laboratory.silence = 30
     assert (keeper.status.state, keeper.status.hangs) == ("busy", False)

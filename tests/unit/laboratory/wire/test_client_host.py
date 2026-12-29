@@ -130,12 +130,12 @@ class TestAppMessaging:
             return {"error": {"kind": "unknown_type", "message": msg.type}}
 
         def ask(type_):
-            return a.request(to_node=b_id, namespace="demo", type=type_, timeout=5.0)
+            return a.request(to_node=b_id, namespace="demo", type=type_, timeout=30)
 
         try:
             for _ in range(3):
                 with pytest.raises(ServiceNotAvailableError) as refused:
-                    await asyncio.wait_for(ask("ping"), timeout=1.0)
+                    await asyncio.wait_for(ask("ping"), timeout=30)
                 assert str(refused.value) == f"node {b_id!r} does not offer 'demo'"
                 assert not isinstance(refused.value, RequestAbortedError)
             # The answer is about that moment: a service registered later is used.
@@ -173,7 +173,7 @@ class TestAppMessaging:
                 caplog.clear()
                 with pytest.raises(RequestFailedError) as failed:
                     await a.request(
-                        to_node=b_id, namespace="demo", type=type_, timeout=5.0
+                        to_node=b_id, namespace="demo", type=type_, timeout=30
                     )
                 assert str(failed.value) == f"demo/{type_} failed on node {b_id!r}"
                 assert cause in caplog.text and "Traceback" in caplog.text
@@ -189,7 +189,7 @@ class TestAppMessaging:
             # A crash while handling a notification has nobody to tell.
             caplog.clear()
             await a.notify(to_node=b_id, namespace="demo", type="raises")
-            await wait_until(lambda: "secret.txt" in caplog.text, timeout=5)
+            await wait_until(lambda: "secret.txt" in caplog.text)
             await asyncio.sleep(0.05)
             assert len(answers) == 2
         finally:
@@ -216,6 +216,7 @@ class TestAppMessaging:
         try:
             await client.notify(to_node="_host", namespace="gone", type="x")
             await host.notify(to_node="w", namespace="gone", type="x")
+            await wait_until(lambda: got["client"] and got["host"])
             await asyncio.sleep(0.1)
             # Each side has the one message sent to it and no reply.
             for envs in got.values():

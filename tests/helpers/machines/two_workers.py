@@ -52,11 +52,9 @@ async def two_workers(beat: float = 5.0):
         async def come_back():
             wire.repair()
             link, known = links[-1]
-            await wait_until(lambda: w1.link not in (0, link), timeout=10)
+            await wait_until(lambda: w1.link not in (0, link))
             # The host has it a moment after the worker knows that it is connected.
-            await wait_until(
-                lambda: host._clients.get("w1") not in (None, known), timeout=10
-            )
+            await wait_until(lambda: host._clients.get("w1") not in (None, known))
             service.add_remote("w1")
 
         async def restart_host():

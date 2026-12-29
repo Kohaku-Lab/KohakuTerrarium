@@ -78,14 +78,14 @@ async def test_the_page_never_shows_an_address_the_computer_lost(tmp_path):
         # A VPN is what the system prefers now; the address machines know stays.
         network.found = NEW
         looks = network.looks
-        await wait_until(lambda: network.looks > looks + 2, timeout=10)
+        await wait_until(lambda: network.looks > looks + 2)
         assert joining.address == f"ws://{OLD}:{port}"
 
         network.lost, network.found = {OLD}, None
-        await wait_until(lambda: joining.reason == "no_network", timeout=10)
+        await wait_until(lambda: joining.reason == "no_network")
         assert (joining.state, joining.address) == ("waiting", None)
         network.found = NEW
-        await wait_until(lambda: joining.state == "open", timeout=10)
+        await wait_until(lambda: joining.state == "open")
         assert joining.address == f"ws://[{NEW}]:{port}"
         assert await _reaches(port, NEW) and not await _reaches(port, OLD)
 
@@ -112,7 +112,7 @@ async def test_the_page_can_say_which_address_a_machine_that_left_still_knows(tm
                 read, shown = joining.version, joining.overview()["former_addresses"]
             return [one["address"] for one in shown]
 
-        await wait_until(lambda: page()[1:] == [f"ws://[{NEW}]:{port}"], timeout=10)
+        await wait_until(lambda: page()[1:] == [f"ws://[{NEW}]:{port}"])
 
 
 async def test_a_start_goes_on_where_the_network_is_not_there_yet(tmp_path):
@@ -123,7 +123,7 @@ async def test_a_start_goes_on_where_the_network_is_not_there_yet(tmp_path):
     async with network.runs(tmp_path) as joining:
         assert (joining.state, joining.reason) == ("waiting", "no_network")
         network.found = OLD
-        await wait_until(lambda: joining.state == "open", timeout=10)
+        await wait_until(lambda: joining.state == "open")
         await joining.change(on=False)
     async with network.runs(tmp_path) as joining:
         assert joining.state == "closed"
@@ -192,7 +192,7 @@ async def test_the_audit_tells_what_others_can_reach(tmp_path):
         # The loopback address by a name that nothing takes for it.
         network.found = "LOCALHOST"
         network.lost = {OLD}
-        await wait_until(lambda: "LOCALHOST" in (joining.address or ""), timeout=10)
+        await wait_until(lambda: "LOCALHOST" in (joining.address or ""))
         (finding,) = joining_findings(joining)
         assert (finding.id, finding.fix) == ("reach.machines", "machines_off")
         assert joining.address in finding.as_dict()["meaning"]

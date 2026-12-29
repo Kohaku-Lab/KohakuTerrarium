@@ -113,9 +113,7 @@ async def test_a_message_reaches_a_creature_of_another_machine_once():
             answer = json.loads(sent.output)
             assert answer["delivered"] is True
             assert answer["to"] == a.creature_id
-            await wait_until(
-                lambda: f"[direct from b] work for {to}" in read_by(a), timeout=10
-            )
+            await wait_until(lambda: f"[direct from b] work for {to}" in read_by(a))
         lost = await send(b, "nobody", "x")
         assert "there is no creature 'nobody'" in lost.error
 
@@ -126,7 +124,7 @@ async def test_a_message_reaches_a_creature_of_another_machine_once():
         assert "can only group_send to privileged creatures" in refused.error
         a.parent_creature_id = b.creature_id
         assert (await send(b, "a", "for my child")).error is None
-        await wait_until(lambda: "for my child" in read_by(a), timeout=10)
+        await wait_until(lambda: "for my child" in read_by(a))
         assert "not allowed" not in read_by(a)
 
         a.is_privileged = True
@@ -157,9 +155,7 @@ async def test_a_team_over_three_machines_hears_everybody_on_its_channel():
             for words in ("aside of", "@all words of"):
                 await send_channel(sender, "team", f"{words} {sender.name}")
             for hearer in others:
-                await wait_until(
-                    lambda: f"words of {sender.name}" in read_by(hearer), timeout=10
-                )
+                await wait_until(lambda: f"words of {sender.name}" in read_by(hearer))
                 for words in ("aside of", "words of"):
                     assert read_by(hearer).count(f"{words} {sender.name}") == 1
 
@@ -184,7 +180,7 @@ async def test_a_privileged_creature_sends_on_a_channel_of_another_machine():
             await send_channel(b, "plans", "not from an ordinary one")
         b.is_privileged = True
         await send_channel(b, "plans", "plan from b")
-        await wait_until(lambda: "plan from b" in read_by(x), timeout=10)
+        await wait_until(lambda: "plan from b" in read_by(x))
         # Who listens stays as it was.
         assert "plans" not in a.listen_channels + b.listen_channels
         assert "plan from b" not in read_by(a) + read_by(b)
@@ -198,7 +194,7 @@ async def test_a_privileged_creature_sends_on_a_channel_of_another_machine():
             a.graph_id, x.creature_id, "late", "listen", enabled=True
         )
         await send_channel(b, "late", "late from b")
-        await wait_until(lambda: "late from b" in read_by(x), timeout=10)
+        await wait_until(lambda: "late from b" in read_by(x))
 
 
 async def test_a_creature_of_this_computer_manages_its_team_on_a_worker():
@@ -217,8 +213,8 @@ async def test_a_creature_of_this_computer_manages_its_team_on_a_worker():
         )
         assert (await send(boss, "a", "from here")).error is None
         assert (await send(a, "here", "from there")).error is None
-        await wait_until(lambda: "from here" in read_by(a), timeout=10)
-        await wait_until(lambda: "from there" in read_by(boss), timeout=10)
+        await wait_until(lambda: "from here" in read_by(a))
+        await wait_until(lambda: "from there" in read_by(boss))
 
         a.is_privileged, a.parent_creature_id = False, boss.creature_id
         stopped = await GroupControlNodeTool()._execute(
@@ -250,7 +246,7 @@ async def test_a_message_for_an_absent_machine_waits_and_arrives_in_order(monkey
             assert answer["held_for"] == "w1"
             assert "is back" in answer["note"]
         await service.come_back()
-        await wait_until(lambda: "task two" in read_by(a), timeout=15)
+        await wait_until(lambda: "task two" in read_by(a))
         told = read_by(a)
         assert [told.count(f"task {n}") for n in ("one", "two")] == [1, 1]
         assert told.index("task one") < told.index("task two")
@@ -271,11 +267,11 @@ async def test_the_sender_is_told_when_the_receiver_was_removed(monkeypatch):
         await engines["w1"].remove_creature(a.creature_id)
         await service.come_back()
         await service.list_creatures()
-        await wait_until(lambda: "was not delivered" in read_by(b), timeout=10)
+        await wait_until(lambda: "was not delivered" in read_by(b))
         told = read_by(b)
         assert answer["message_id"] in told and "never read" in told
         assert "there is no creature 'a'" in told
-        await wait_until(lambda: "no longer listen" in read_by(b), timeout=10)
+        await wait_until(lambda: "no longer listen" in read_by(b))
         assert "wait for a machine" not in await status(b)
 
 
@@ -302,7 +298,7 @@ async def test_a_message_waits_until_a_machine_started_again_has_its_session(
         assert "1 for a on w1" in await status(b)
         # The session is deleted: nothing can come back.
         forget_graphs(service, {a.graph_id})
-        await wait_until(lambda: "was not delivered" in read_by(b), timeout=10)
+        await wait_until(lambda: "was not delivered" in read_by(b))
 
 
 async def test_what_is_sent_during_a_resume_waits_until_the_creature_runs(monkeypatch):
@@ -329,8 +325,8 @@ async def test_what_is_sent_during_a_resume_waits_until_the_creature_runs(monkey
             assert "not delivered" not in read_by(b)
             assert "did not reach" not in read_by(b)
             await a.start()
-        await wait_until(lambda: "sent early" in read_by(a), timeout=10)
-        await wait_until(lambda: "done early" in read_by(a), timeout=10)
+        await wait_until(lambda: "sent early" in read_by(a))
+        await wait_until(lambda: "done early" in read_by(a))
 
 
 async def test_a_message_refused_just_before_a_resume_ends_waits(monkeypatch):
@@ -353,7 +349,7 @@ async def test_a_message_refused_just_before_a_resume_ends_waits(monkeypatch):
 
             monkeypatch.setattr(service, "node_call", refused_then_running)
             await send(b, "a", "sent at the end")
-        await wait_until(lambda: "sent at the end" in read_by(a), timeout=10)
+        await wait_until(lambda: "sent at the end" in read_by(a))
         assert refusals
 
 

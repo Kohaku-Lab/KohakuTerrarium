@@ -34,7 +34,7 @@ def main() -> None:
         return master, slave
 
     def rescue():
-        if finished.wait(4):
+        if finished.wait(30):
             return
         state["rescued"] = True
         # A blocked macOS close needs the pending read released before kill/reap.
@@ -195,7 +195,7 @@ def main() -> None:
     finally:
         finished.set()
         if watchdog:
-            watchdog.join(timeout=1)
+            watchdog.join(timeout=30)
     print(json.dumps(state))
 
 

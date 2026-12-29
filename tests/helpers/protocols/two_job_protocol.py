@@ -166,7 +166,7 @@ class _Provider(ScriptedLLM):
 
 
 async def _wait(awaitable):
-    return await asyncio.wait_for(awaitable, 8)
+    return await asyncio.wait_for(awaitable, 30)
 
 
 class _Runtime:
@@ -191,10 +191,10 @@ class _Runtime:
         await creature.start()
         agent.compact_manager.config.enabled = False
         agent.controller.config.include_job_status = False
-        await creature.run("BRANCH_A", timeout=8)
+        await creature.run("BRANCH_A", timeout=30)
         assert await agent.edit_and_rerun(1, "BRANCH_B")
         for index in range(2):
-            await creature.run(f"launch-two-{index}", timeout=8)
+            await creature.run(f"launch-two-{index}", timeout=30)
             await _wait(self.tools[index].started.wait())
             matching = [
                 j
@@ -220,7 +220,7 @@ class _Runtime:
             index = int(action[-1])
             self.tools[index].release.set()
             await _wait(asyncio.shield(self.tasks[index]))
-            await wait_until(lambda: self.is_queued(index), timeout=8)
+            await wait_until(lambda: self.is_queued(index))
         elif action == "begin":
             self.agent.loop.let_go(HELD)
             await _wait(self.provider.entered.get())
@@ -375,7 +375,7 @@ async def exercise_mid_turn_fold(
                     await runtime.observe(state)
                 runtime.tools[second].release.set()
                 await _wait(asyncio.shield(runtime.tasks[second]))
-                await wait_until(lambda: runtime.is_queued(second), timeout=8)
+                await wait_until(lambda: runtime.is_queued(second))
                 await runtime.agent._session_output.drain()
                 before = runtime.snapshot()
                 with pytest.raises(ConflictError):

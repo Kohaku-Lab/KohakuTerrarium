@@ -110,8 +110,8 @@ async def test_a_channel_works_across_machines_from_wiring_to_deletion(monkeypat
         assert (info.description, info.closed) == ("x", True)
         await say(b, "plans", "plan from b")
         await say(a, "plans", "answer from a")
-        await wait_until(lambda: "plan from b" in read_by(a), timeout=10)
-        await wait_until(lambda: "answer from a" in read_by(b), timeout=10)
+        await wait_until(lambda: "plan from b" in read_by(a))
+        await wait_until(lambda: "answer from a" in read_by(b))
 
         # Both machines keep the same settings.
         await use(a, channel, action="update", channel="plans", closed=False)
@@ -124,7 +124,7 @@ async def test_a_channel_works_across_machines_from_wiring_to_deletion(monkeypat
         await service.wire_creature(a.graph_id, a.creature_id, "later", "listen")
         await service.wire_creature(b.graph_id, b.creature_id, "later", "send")
         await say(b, "later", "are you there")
-        await wait_until(lambda: "are you there" in read_by(a), timeout=10)
+        await wait_until(lambda: "are you there" in read_by(a))
         await use(a, channel, action="delete", channel="later")
 
         # One that could not be heard at first is told of, and heard later: by itself, or
@@ -145,10 +145,10 @@ async def test_a_channel_works_across_machines_from_wiring_to_deletion(monkeypat
                 again = await service.connect(*ends, channel=name)
                 assert again.not_heard_yet == ""
             else:
-                await wait_until(lambda: not is_due(service), timeout=10)
+                await wait_until(lambda: not is_due(service))
             await say(b, name, f"it works, {name}")
             heard = partial(lambda text: text in read_by(a), f"it works, {name}")
-            await wait_until(heard, timeout=10)
+            await wait_until(heard)
             assert waits_to_be_heard(service, b.graph_id, name) == {}
             await use(a, channel, action="delete", channel=name)
 
@@ -158,7 +158,7 @@ async def test_a_channel_works_across_machines_from_wiring_to_deletion(monkeypat
         assert "plans" not in engines["w2"].get_graph(b.graph_id).channels
         assert {key[3] for key in service._cross_subs} == {"news"}
         await say(b, "news", "still here")
-        await wait_until(lambda: "still here" in read_by(a), timeout=10)
+        await wait_until(lambda: "still here" in read_by(a))
 
         # The last one cuts it, which only a privileged creature may do.
         b.is_privileged = False
@@ -222,9 +222,9 @@ async def test_a_machine_whose_part_falls_apart_stays_in_the_graph():
         await say(x, "plans", "from x")
         await say(b, "plans", "to x")
         await say(b, "news", "to a")
-        await wait_until(lambda: "from x" in read_by(b), timeout=10)
-        await wait_until(lambda: "to x" in read_by(x), timeout=10)
-        await wait_until(lambda: "to a" in read_by(a), timeout=10)
+        await wait_until(lambda: "from x" in read_by(b))
+        await wait_until(lambda: "to x" in read_by(x))
+        await wait_until(lambda: "to a" in read_by(a))
         listed = await status._execute({}, context=context_of(a))
         assert "## Members (3)" in listed.output
 
@@ -235,9 +235,9 @@ async def test_a_machine_whose_part_falls_apart_stays_in_the_graph():
         assert x.graph_id == a.graph_id
         assert "news" not in x.listen_channels and "news" not in a.send_channels
         await say(x, "news", "x on news")
-        await wait_until(lambda: "x on news" in read_by(a), timeout=10)
+        await wait_until(lambda: "x on news" in read_by(a))
         await say(b, "plans", "again to x")
-        await wait_until(lambda: "again to x" in read_by(x), timeout=10)
+        await wait_until(lambda: "again to x" in read_by(x))
         assert read_by(x).count("again to x") == 1
 
 
@@ -260,11 +260,11 @@ async def test_a_new_member_reads_what_another_machine_recorded():
         await say(a, "plans", "@b, which port?")
         # The machine of the new member has none of them. One names it, and it reads all.
         await use(b, channel, action="wire", channel="plans", direction="both")
-        await wait_until(lambda: "which port?" in read_by(b), timeout=10)
+        await wait_until(lambda: "which port?" in read_by(b))
         assert [read_by(b).count(f"plan {i}") for i in range(5)] == [1] * 5
         await say(a, "plans", "plan 5")
         await say(a, "plans", "@b, and now?")
-        await wait_until(lambda: "and now?" in read_by(b), timeout=10)
+        await wait_until(lambda: "and now?" in read_by(b))
         text = await read(b, channel="plans", limit=5)
         assert [line.partition("] ")[2] for line in text.splitlines()[2:]] == [
             *("plan 3", "plan 4", "@b, which port?", "plan 5", "@b, and now?")

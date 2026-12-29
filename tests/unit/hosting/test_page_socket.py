@@ -49,6 +49,6 @@ async def test_a_page_that_reads_nothing_is_let_go():
     await wait_until(lambda: server.started, what="the server")
     with socket.create_connection(server.servers[0].sockets[0].getsockname()) as page:
         page.sendall(ASK.encode())
-        await wait_until(ended.is_set, what="the connection to end", timeout=10)
+        await wait_until(ended.is_set, what="the connection to end")
     server.should_exit = True
     await serving

@@ -84,7 +84,7 @@ def _saved(one, session_id):
 
 
 async def _is_done(one):
-    await wait_until(lambda: not one.service._record.removed_creatures, timeout=10)
+    await wait_until(lambda: not one.service._record.removed_creatures)
 
 
 async def test_a_stop_given_as_the_machine_comes_back_needs_no_page(
@@ -97,11 +97,9 @@ async def test_a_stop_given_as_the_machine_comes_back_needs_no_page(
         await one.leave()
         await one.come_back()
         record = one.service._record
-        await wait_until(
-            lambda: "w1" in record.listed and "w1" not in record.joining, timeout=10
-        )
+        await wait_until(lambda: "w1" in record.listed and "w1" not in record.joining)
         stop_later(one.service, first.graph_id, "w1", end=False)
-        await wait_until(lambda: first.creature_id not in one.engine, timeout=15)
+        await wait_until(lambda: first.creature_id not in one.engine)
         await _is_done(one)
 
 
@@ -183,9 +181,9 @@ async def test_one_that_is_resumed_as_its_machine_stops_it_runs(
             notes = one.service._record.removed_creatures
             await notes.lock.acquire()
         await one.come_back()
-        await wait_until(lambda: session_id in graph_homes(one.service), timeout=10)
+        await wait_until(lambda: session_id in graph_homes(one.service))
         if when != "noted":
-            await wait_until(begun.is_set, timeout=10)
+            await wait_until(begun.is_set)
         if when == "stopped meanwhile":
             read = running.get_session_async
 
@@ -236,7 +234,7 @@ async def _team_apart(tmp_path, monkeypatch):
         await one.service.list_creatures(nodes={"w1"})
         await one.service.group.kin.settled()
         copy = one.service.mirror.path_of(far.graph_id)
-        await wait_until(lambda: copy.exists(), timeout=10)
+        await wait_until(lambda: copy.exists())
         await one.leave()
         yield one, http, lead, far
 
@@ -251,7 +249,7 @@ async def test_what_is_there_of_a_team_stops_at_once(tmp_path, monkeypatch, by):
         assert (await http.get("/active")).json() == []
         assert _shown(one)[0] == {far.graph_id: "stop_session"}
         await one.come_back()
-        await wait_until(lambda: not far.is_running, timeout=10)
+        await wait_until(lambda: not far.is_running)
         await _is_done(one)
 
 
@@ -356,7 +354,7 @@ async def test_what_was_removed_does_not_come_back_with_the_session(
 
         monkeypatch.setattr(one.engine, "remove_creature", seen)
         await one.come_back()
-        await wait_until(lambda: not first.is_running, timeout=10)
+        await wait_until(lambda: not first.is_running)
         await _is_done(one)
         assert removed[0] is True
 
@@ -392,7 +390,7 @@ async def test_a_session_nobody_stopped_goes_on_with_what_joined_it(
         await one.engine.connect(first.creature_id, other.creature_id, channel="talk")
         assert first.graph_id == other.graph_id
         await one.come_back()
-        await wait_until(lambda: not first.is_running, timeout=10)
+        await wait_until(lambda: not first.is_running)
         await _is_done(one)
         assert other.is_running
 

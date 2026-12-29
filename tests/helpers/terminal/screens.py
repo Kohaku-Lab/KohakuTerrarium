@@ -25,7 +25,7 @@ from textual.widgets import Button, Tab
 from tests.helpers.waiting import unfinished_tasks, wait_until
 
 ANSI = re.compile(r"\x1b(\[[0-9;?<>=]*[ -/]*[@-~]|\][^\x07]*\x07|[()][0-9A-B]|[=>78])")
-WAIT = 20.0
+WAIT = 40.0
 
 
 class ScreenDriver(HeadlessDriver):

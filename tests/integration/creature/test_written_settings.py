@@ -81,14 +81,13 @@ async def test_the_tokens_of_everything_it_starts_count_to_its_limit(tmp_path):
         await creature.run("look around")
         await wait_until(
             lambda: "It has two files." in str(creature.agent.conversation_history),
-            timeout=10,
         )
         assert creature.is_running
         assert not _ends(await creature.run("say hello"))
 
         before = creature.agent.compact_rounds
         assert creature.agent.compact_manager.trigger_compact()
-        await wait_until(lambda: creature.agent.compact_rounds > before, timeout=10)
+        await wait_until(lambda: creature.agent.compact_rounds > before)
 
         # 700 + 50 + 200 so far: this turn goes past the limit and is still answered.
         last = await creature.run("and now")
@@ -119,7 +118,7 @@ async def test_a_message_that_finds_the_tokens_used_up_is_kept(tmp_path):
         await creature.run("and again")
         before = creature.agent.compact_rounds
         assert creature.agent.compact_manager.trigger_compact()
-        await wait_until(lambda: creature.agent.compact_rounds > before, timeout=10)
+        await wait_until(lambda: creature.agent.compact_rounds > before)
 
         bob = await engine.add_creature(
             _write(tmp_path / "bob"), llm=listens, graph=creature.graph_id
@@ -128,7 +127,7 @@ async def test_a_message_that_finds_the_tokens_used_up_is_kept(tmp_path):
         calls = model.call_count
         await creature.run("water the moss", raise_on_error=False)
         assert model.call_count == calls and not creature.is_running
-        await wait_until(lambda: listens.call_count == 1, timeout=10)
+        await wait_until(lambda: listens.call_count == 1)
         assert "did not finish" in listens.last_user_message
         path = creature.agent.session_store.path
 
@@ -166,7 +165,7 @@ async def test_who_hears_of_an_ended_creature_knows_whether_it_finished(
         await engine.wire_output(ann, OutputWiringEntry(to=bob.creature_id))
         await ann.run("look", raise_on_error=False)
         assert not ann.is_running
-        await wait_until(lambda: listens.call_count == 1, timeout=10)
+        await wait_until(lambda: listens.call_count == 1)
         assert ("did not finish" in listens.last_user_message) is cut_short
 
 
@@ -204,7 +203,7 @@ async def test_a_creature_ends_when_it_has_only_waited_for_its_idle_timeout(
         assert result.text.endswith("It is found.") and creature.is_running
 
         now.at += 3600
-        await wait_until(lambda: not creature.is_running, timeout=10)
+        await wait_until(lambda: not creature.is_running)
         assert creature.agent.ended_itself
 
 

@@ -37,7 +37,7 @@ class _SignIn:
         return f"login of {code}"
 
     async def visit(self, query, language="en"):
-        back = await asyncio.wait_for(asyncio.shield(self._back), 5)
+        back = await asyncio.wait_for(asyncio.shield(self._back), 30)
         result = await asyncio.to_thread(visit, f"{back}{query}", language)
         self.events.append(f"page {result[0]}")
         return result
@@ -54,7 +54,7 @@ async def test_the_success_page_comes_only_after_the_exchange():
     sign_in.hold.set()
     status, html = await browser
     assert status == 200 and "Du bist angemeldet" in html
-    assert await asyncio.wait_for(sign_in.task, 5) == "login of c"
+    assert await asyncio.wait_for(sign_in.task, 30) == "login of c"
     assert sign_in.events == ["exchange c", "saved", "page 200"]
 
 
@@ -66,7 +66,7 @@ async def test_a_failed_exchange_gives_a_failure_page():
     assert "You are signed in" not in html
     assert "Service did not accept the sign-in." in html and "HTTP 400: used" in html
     with pytest.raises(SignInFailed, match="did not accept.*HTTP 400: used"):
-        await asyncio.wait_for(sign_in.task, 5)
+        await asyncio.wait_for(sign_in.task, 30)
 
 
 @pytest.mark.parametrize(
@@ -84,7 +84,7 @@ async def test_an_answer_without_a_login_ends_the_sign_in(query, kind, said):
     status, html = await sign_in.visit(f"?state=the-state&{query}")
     assert status == 400 and said in html and "The sign-in did not work" in html
     with pytest.raises(SignInFailed) as failed:
-        await asyncio.wait_for(sign_in.task, 5)
+        await asyncio.wait_for(sign_in.task, 30)
     assert failed.value.kind == kind
     assert not any(event.startswith("exchange") for event in sign_in.events)
 
@@ -99,7 +99,7 @@ async def test_an_answer_of_another_sign_in_changes_nothing():
     # ChatGPT may append to the state
     status, _ = await sign_in.visit("?code=mine&state=the-state.onboarding=x")
     assert status == 200
-    assert await asyncio.wait_for(sign_in.task, 5) == "login of mine"
+    assert await asyncio.wait_for(sign_in.task, 30) == "login of mine"
 
 
 async def test_a_page_loaded_twice_is_exchanged_once():
@@ -111,7 +111,7 @@ async def test_a_page_loaded_twice_is_exchanged_once():
     await asyncio.sleep(0.2)
     sign_in.hold.set()
     assert [status for status, _ in await asyncio.gather(*pages)] == [200, 200]
-    await asyncio.wait_for(sign_in.task, 5)
+    await asyncio.wait_for(sign_in.task, 30)
     assert sign_in.events.count("exchange c") == 1
 
 
@@ -129,7 +129,7 @@ async def test_a_page_loaded_again_after_the_end_says_the_same(error, status):
     assert sign_in.events.count("exchange c") == 1
     following = _SignIn(ports=(port,))
     assert (await following.visit("?code=n&state=the-state"))[0] == 200
-    assert await asyncio.wait_for(following.task, 5) == "login of n"
+    assert await asyncio.wait_for(following.task, 30) == "login of n"
 
 
 async def test_a_connection_opened_ahead_does_not_hold_up_the_end():
@@ -156,7 +156,7 @@ async def test_cancelling_frees_the_port():
     assert (await sign_in.visit("/other"))[0] == 404
     sign_in.task.cancel()
     with pytest.raises(asyncio.CancelledError):
-        await asyncio.wait_for(sign_in.task, 5)
+        await asyncio.wait_for(sign_in.task, 30)
     with occupied(port):
         pass
 
@@ -167,10 +167,10 @@ async def test_the_next_port_takes_over_and_none_left_is_said():
     await first.visit("/other")
     second = _SignIn(ports=ports)
     await second.visit("?code=c&state=the-state")
-    assert await asyncio.wait_for(second.task, 5) == "login of c"
+    assert await asyncio.wait_for(second.task, 30) == "login of c"
     third = _SignIn(ports=ports[:1])
     with pytest.raises(NoCallbackPort):
-        await asyncio.wait_for(third.task, 5)
+        await asyncio.wait_for(third.task, 30)
     assert not third._back.done()
     first.task.cancel()
     await asyncio.gather(first.task, return_exceptions=True)

@@ -340,7 +340,7 @@ async def test_a_picture_the_host_no_longer_takes_is_fetched(tmp_path, monkeypat
         bring, mirror = ArtifactTee._bring, kt.service.mirror
 
         async def after_the_hand_over(self, named):
-            await wait_until(lambda: mirror._handed_to, timeout=10)
+            await wait_until(lambda: mirror._handed_to)
             await bring(self, named)
 
         monkeypatch.setattr(ArtifactTee, "_bring", after_the_hand_over)
@@ -348,7 +348,7 @@ async def test_a_picture_the_host_no_longer_takes_is_fetched(tmp_path, monkeypat
         fetch = resume_artifacts._bring_all
 
         async def once_refused(*args):
-            await wait_until(lambda: not kt.attachers["w1"]._ending, timeout=10)
+            await wait_until(lambda: not kt.attachers["w1"]._ending)
             await fetch(*args)
 
         monkeypatch.setattr(resume_artifacts, "_bring_all", once_refused)
@@ -496,7 +496,7 @@ async def test_a_picture_in_a_message_reaches_a_creature_on_another_machine(
         ]
         await kt.service.send_channel_message(session_id, "news", content)
         reader = the_creature(kt, "w2")
-        await wait_until(lambda: len(seen_by_model(reader)[1]) == 2, timeout=10)
+        await wait_until(lambda: len(seen_by_model(reader)[1]) == 2)
         _, sent = seen_by_model(reader)
         assert sent == [PIXEL, PIXEL + b"seen"]
         # What the sender's machine keeps still names the files.

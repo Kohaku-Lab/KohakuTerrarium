@@ -158,7 +158,7 @@ class TestPosting:
         trigger.waits_for_turn = True
         await m.add(trigger, trigger_id="t")
         trigger.queue.put_nowait(_tick("a"))
-        await asyncio.sleep(0.02)
+        await wait_until(lambda: len(fired) == 3)
         assert queue.posted == ["a", "b", "c"]
         assert fired == [("t", "a"), ("t", "b"), ("t", "c")]
         await m.stop_all()

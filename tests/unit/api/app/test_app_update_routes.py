@@ -208,7 +208,7 @@ async def test_nothing_is_left_waiting_however_the_update_ends(monkeypatch, end)
     page = _Page(leave)
     task = asyncio.create_task(app_update._stream_update(page))
     try:
-        await wait_until(started.is_set, timeout=10)
+        await wait_until(started.is_set)
         if end == "cancel":
             task.cancel()
         release.set()

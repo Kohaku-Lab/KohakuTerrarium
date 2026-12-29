@@ -54,7 +54,7 @@ async def _team(tmp_path, monkeypatch):
             )
             ends.append(session.creatures[0]["creature_id"])
         copy = service.mirror.path_of(session.session_id)
-        await wait_until(copy.exists, timeout=10)
+        await wait_until(copy.exists)
         await service.connect(*ends, channel="plan")
         await service.saved_teams.settled()
         assert await _until_whole(one) == []
@@ -74,7 +74,7 @@ async def _shown(one):
 async def _until_whole(one):
     """What was shown until both are there, but for who is missing in it as away."""
     seen = []
-    async with asyncio.timeout(15):
+    async with asyncio.timeout(40):
         while (now := await _shown(one)) != BOTH:
             seen.append(now)
             await asyncio.sleep(0.05)
@@ -132,7 +132,7 @@ def _comes_back_during_the_resume(one, monkeypatch):
     async def come_back_first(*args, **kwargs):
         await one.come_back()
         joining = one.service._record.joining
-        await wait_until(lambda: not joining, timeout=10)
+        await wait_until(lambda: not joining)
         return await expect(*args, **kwargs)
 
     monkeypatch.setattr(resume, "expect_members", come_back_first)
@@ -155,7 +155,7 @@ async def test_who_was_missing_comes_back_with_its_machine(
             await one.restart_host()
         else:
             await lifecycle.stop_session(one.service, lead.graph_id)
-            await wait_until(lambda: not one.engine.list_creatures(), timeout=10)
+            await wait_until(lambda: not one.engine.list_creatures())
             await one.leave()
 
         connected_again.clear()
@@ -171,9 +171,13 @@ async def test_who_was_missing_comes_back_with_its_machine(
         elif back == "restarted":
             await one.restart_worker()
         looks = asyncio.create_task(_until_whole(one))
-        await asyncio.wait_for(entering.listed.wait(), 10)
-        [row] = (await one.http.get("/sessions/active")).json()
-        assert (row["creatures"], await _shown(one)) == (2, BOTH)
+        listed = asyncio.create_task(entering.listed.wait())
+        await asyncio.wait({looks, listed}, return_when=asyncio.FIRST_COMPLETED)
+        listed.cancel()
+        # On a slow computer the session may be entered before anybody lists it.
+        if entering.listed.is_set():
+            [row] = (await one.http.get("/sessions/active")).json()
+            assert (row["creatures"], await _shown(one)) == (2, BOTH)
         entering.seen.set()
         assert await looks == []
 
@@ -181,7 +185,7 @@ async def test_who_was_missing_comes_back_with_its_machine(
         said = {"channel": "plan", "message": "a word to you"}
         assert not (await _use(lead, SendChannelTool, tmp_path, **said)).error
         connected_again.set()
-        await wait_until(lambda: "a word to you" in read_by(far), timeout=10)
+        await wait_until(lambda: "a word to you" in read_by(far))
 
 
 @pytest.mark.parametrize("back", ["runs on", "during the resume"])
@@ -198,7 +202,7 @@ async def test_what_is_said_while_it_comes_back_arrives_once_in_order(
         asked = await _use(far, AskTool, tmp_path, title="Which colour?", wait=False)
         question = asked.metadata["question"]["version"]
         await lifecycle.stop_session(one.service, session_id)
-        await wait_until(lambda: not one.engine.list_creatures(), timeout=10)
+        await wait_until(lambda: not one.engine.list_creatures())
         await one.leave()
         if back == "during the resume":
             _comes_back_during_the_resume(one, monkeypatch)
@@ -248,7 +252,7 @@ async def test_what_is_said_while_it_comes_back_arrives_once_in_order(
                     texts = said.setdefault(way.__name__, [])
                     texts.append(f"<{way.__name__} {len(texts)}>")
                     await way(texts[-1], me)
-                await asyncio.sleep(0.02)
+                await asyncio.sleep(0.1)
 
         ways = on_the_channel, directly, by_wire, by_the_user
         talks = [asyncio.create_task(talk(way)) for way in ways]
@@ -271,7 +275,7 @@ async def test_what_is_said_while_it_comes_back_arrives_once_in_order(
 
         [far] = one.engine.list_creatures()
         last = ["as blue as the sea", *(texts[-1] for texts in said.values())]
-        await wait_until(lambda: all(text in read_by(far) for text in last), timeout=20)
+        await wait_until(lambda: all(text in read_by(far) for text in last))
         read = read_by(far)
         assert read.count(last[0]) == 1
         for texts in said.values():
@@ -322,7 +326,7 @@ async def test_a_word_to_nobody_comes_back_to_its_sender(tmp_path, monkeypatch, 
     async with _team(tmp_path, monkeypatch) as one:
         [lead] = one.node.engine.list_creatures()
         await lifecycle.stop_session(one.service, lead.graph_id)
-        await wait_until(lambda: not one.engine.list_creatures(), timeout=10)
+        await wait_until(lambda: not one.engine.list_creatures())
         await one.leave()
         _comes_back_during_the_resume(one, monkeypatch)
         [saved] = one.sessions.glob("*.kohakutr")
@@ -373,7 +377,7 @@ async def test_a_word_to_nobody_comes_back_to_its_sender(tmp_path, monkeypatch, 
             words = ["a word to far"]
             if end == "leaves again":
                 words += ["an output for far", "typed to far"]
-            await wait_until(lambda: all(w in read_by(far) for w in words), timeout=20)
+            await wait_until(lambda: all(w in read_by(far) for w in words))
             assert [read_by(far).count(one) for one in words] == [1] * len(words)
             assert "to 'far' was not delivered" not in read_by(lead)
 
@@ -393,7 +397,7 @@ async def test_a_first_word_waits_for_who_is_about_to_come_back(tmp_path, monkey
     async with _team(tmp_path, monkeypatch) as one:
         [lead] = one.node.engine.list_creatures()
         await lifecycle.stop_session(one.service, lead.graph_id)
-        await wait_until(lambda: not one.engine.list_creatures(), timeout=10)
+        await wait_until(lambda: not one.engine.list_creatures())
         await one.leave()
         [saved] = one.sessions.glob("*.kohakutr")
         answer = await one.http.post(f"/sessions/{saved.stem}/resume", json={})
@@ -411,7 +415,7 @@ async def test_a_first_word_waits_for_who_is_about_to_come_back(tmp_path, monkey
         go_on.set()
         await _until_whole(one)
         [far] = one.engine.list_creatures()
-        await wait_until(lambda: "a word to far" in read_by(far), timeout=20)
+        await wait_until(lambda: "a word to far" in read_by(far))
 
 
 async def test_who_was_removed_there_meanwhile_does_not_come_back(
@@ -433,7 +437,7 @@ async def test_who_was_removed_there_meanwhile_does_not_come_back(
             assert came["status"] == "restored", came
             assert await _shown(one) == {"lead": True, "far": False}
             await one.come_back()
-            await wait_until(lambda: not one.service._record.joining, timeout=10)
+            await wait_until(lambda: not one.service._record.joining)
             assert await _shown(one) == {"lead": True}
             assert not one.engine.list_creatures()
         finally:

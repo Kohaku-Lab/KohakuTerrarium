@@ -7,7 +7,6 @@ documentation, the program that hears on this computer is one of the test.
 import json
 import subprocess
 import sys
-import time
 from collections.abc import Iterator
 from functools import partial
 from pathlib import Path
@@ -286,7 +285,7 @@ def test_a_model_of_this_computer(
 ):
     if not PLACE.runs_here:
         pytest.skip("no engine for this kind of computer")
-    ears = process.Ears(idle_s=0.4)
+    ears = process.Ears()
     monkeypatch.setattr("kohakuterrarium.llm.voice.local.service.EARS", ears)
     [name, other, *_] = [one["id"] for one in client.get(VOICE).json()["local"]]
     refused = _say(client, speech(), 409, model=f"this-computer/{name}")
@@ -312,7 +311,10 @@ def test_a_model_of_this_computer(
     assert pid(language="xx") == first
     assert pid(model=f"this-computer/{other}") == first
     # The memory is given back when nobody speaks, and the next recording is heard.
-    time.sleep(1.0)
+    with monkeypatch.context() as soon:
+        soon.setattr(ears, "_idle_s", 0.01)
+        assert pid() == first
+    wait_until_sync(lambda: not psutil.pid_exists(int(first)), what="its end")
     second = pid()
     assert second != first
     refused = _say(client, speech(), 409, names=["die"])

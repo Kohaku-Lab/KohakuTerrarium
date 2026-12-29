@@ -20,6 +20,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.pearls import save_pearl
 from kohakuterrarium.testing.output import OutputRecorder
 from tests.helpers.creatures.pearl_agents import PageOutput, RecordedAgent
+from tests.helpers.waiting import wait_until
 
 DOC = "<!doctype html><h1>Planner</h1><p id='n'>0</p>"
 PAGE = {"action": "make", "kind": "page", "title": "Planner", "content": DOC}
@@ -315,9 +316,9 @@ class TestVersions:
         agent.output_router.default_output = agent.page
         assert "stays at version 2" in await _ok(tool, ctx, **edit, title="Later")
         call = asyncio.create_task(tool._execute({**edit, "wait_for": ["ok"]}, ctx))
-        await asyncio.sleep(0.05)
-        widgets = agent.output_router.widgets
-        assert widgets.submit_message(WidgetMessage(pearl, "ok", {})) == "accepted"
+        ok = WidgetMessage(pearl, "ok", {})
+        send = agent.output_router.widgets.submit_message
+        await wait_until(lambda: send(ok) == "accepted")
         assert "message ok" in (await call).output
 
     async def test_the_list_names_the_pearls_of_others_and_their_makers(
@@ -509,7 +510,7 @@ class TestWait:
         before = len(out.widget_events)
         call = asyncio.create_task(tool._execute(args, ctx))
         widgets = agent.output_router.widgets
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(30):
             while len(out.widget_events) == before:
                 await asyncio.sleep(0)
         await asyncio.sleep(0)

@@ -306,11 +306,11 @@ class TestProcessTree:
                     timeout=1,
                 )
             )
-            await asyncio.wait_for(self._wait_fifo(rfd, b"r"), timeout=5)
+            await asyncio.wait_for(self._wait_fifo(rfd, b"r"), timeout=30)
             result = await task
             assert loop.time() - started < 15
             assert result["timed_out"] is True
-            await asyncio.wait_for(self._wait_fifo(rfd, b""), timeout=5)
+            await asyncio.wait_for(self._wait_fifo(rfd, b""), timeout=30)
         finally:
             try:
                 if task is not None:
@@ -338,13 +338,13 @@ class TestProcessTree:
                     cwd=tmp_path,
                 )
             )
-            await asyncio.wait_for(self._wait_fifo(rfd, b"r"), timeout=5)
+            await asyncio.wait_for(self._wait_fifo(rfd, b"r"), timeout=30)
             with pytest.raises(BlockingIOError):
                 os.read(rfd, 1)
             task.cancel()
             with pytest.raises(asyncio.CancelledError):
                 await task
-            await asyncio.wait_for(self._wait_fifo(rfd, b""), timeout=5)
+            await asyncio.wait_for(self._wait_fifo(rfd, b""), timeout=30)
         finally:
             try:
                 if task is not None:

@@ -61,11 +61,11 @@ async def _session_with_picture(one) -> tuple[str, Path, Path]:
     )
     sid = started.session_id
     creature = one.engine.get_creature(started.creatures[0]["creature_id"])
-    assert (await creature.run("hello", timeout=5)).ok
+    assert (await creature.run("hello", timeout=30)).ok
     store = creature.agent.session_store
     store.write_artifact(PICTURE, b"cat!")
     mirror = one.sessions / "mirror" / f"{sid}.kohakutr"
-    await wait_until(lambda: _has_picture(mirror), timeout=10, what="the mirror")
+    await wait_until(lambda: _has_picture(mirror), what="the mirror")
     return sid, Path(store.path), mirror
 
 
@@ -154,7 +154,7 @@ async def test_the_worker_no_longer_reads_what_it_deletes(
         assert answer["node_waits"] is away
         if away:
             await one.come_back()
-        await wait_until(lambda: one.engine._ended_session(sid) is None, timeout=10)
+        await wait_until(lambda: one.engine._ended_session(sid) is None)
         assert read_meanwhile == [False, False]
         assert not there.exists()
 
@@ -213,8 +213,8 @@ async def test_a_damaged_copy_of_a_worker_s_session_goes_there_too(
         assert answer.status_code == 200, answer.text
         assert answer.json()["node_waits"] and not mirror.exists()
         await one.come_back()
-        await wait_until(lambda: not there.exists(), timeout=10)
-        await wait_until(lambda: waiting_copies(one.sessions) == [], timeout=5)
+        await wait_until(lambda: not there.exists())
+        await wait_until(lambda: waiting_copies(one.sessions) == [])
         assert not mirror.exists()
 
 
@@ -236,8 +236,8 @@ async def test_a_worker_that_is_away_deletes_it_when_it_is_back(
         if restarted:
             await one.restart_host()
         await one.come_back()
-        await wait_until(lambda: not there.exists(), timeout=10)
-        await wait_until(lambda: waiting_copies(one.sessions) == [], timeout=5)
+        await wait_until(lambda: not there.exists())
+        await wait_until(lambda: waiting_copies(one.sessions) == [])
         await asyncio.sleep(0.3)
         assert not mirror.exists() and sid not in meta_for(one.service)
         assert not one.engine.list_graphs()
@@ -401,11 +401,10 @@ async def test_a_session_that_could_not_be_deleted_is_mirrored_on(
             assert (await one.http.delete(f"/sessions/{sid}")).status_code == 409
         await one.come_back()
         [creature] = one.engine.list_creatures()
-        assert (await creature.run("still here", timeout=5)).ok
+        assert (await creature.run("still here", timeout=30)).ok
         await wait_until(
             lambda: len(one.service.mirror.store_for(sid).get_events("ann")) > 4
             and there.exists(),
-            timeout=5,
         )
         assert waiting_copies(one.sessions) == []
 

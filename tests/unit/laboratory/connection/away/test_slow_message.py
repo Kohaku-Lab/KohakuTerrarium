@@ -54,6 +54,6 @@ async def test_a_worker_notices_that_its_line_is_dead():
             await asyncio.sleep(2)
             assert not gone.is_set()
             wire.go_dead()
-            await asyncio.wait_for(gone.wait(), 5)
+            await asyncio.wait_for(gone.wait(), 30)
         finally:
             await w1.stop()

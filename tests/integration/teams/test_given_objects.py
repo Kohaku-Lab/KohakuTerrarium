@@ -68,7 +68,7 @@ async def _saved_team(tmp_path, *, inline: bool):
             graph=one.graph_id,
         )
         await engine.connect(one, two, channel="news")
-        await wait_until(lambda: GROUP in two.agent.get_system_prompt(), timeout=5)
+        await wait_until(lambda: GROUP in two.agent.get_system_prompt())
         await one.run("hello ann")
         await two.run("hello bob")
     (path,) = (tmp_path / "sessions").glob("*.kohakutr")
@@ -125,7 +125,7 @@ async def test_a_team_given_objects_opens_again(tmp_path, inline, saved_by):
         # The model knows the group in the first turn, and what changes in it later.
         assert GROUP in str(model.call_log[0][0])
         await engine.connect(ann, _team(engine)["bob"], channel="later")
-        await wait_until(lambda: "`later`" in ann.agent.get_system_prompt(), timeout=5)
+        await wait_until(lambda: "`later`" in ann.agent.get_system_prompt())
     finally:
         await engine.shutdown()
 
@@ -169,7 +169,7 @@ async def _compact_after(creature, said: str) -> None:
     await creature.run(said)
     before = creature.agent.compact_rounds
     assert creature.agent.compact_manager.trigger_compact()
-    await wait_until(lambda: creature.agent.compact_rounds > before, timeout=10)
+    await wait_until(lambda: creature.agent.compact_rounds > before)
 
 
 def _heard(server, text: str) -> bool:
@@ -228,9 +228,7 @@ async def test_nobody_but_the_given_model_hears_the_conversation(
             track(engine)
             (ann,) = engine.list_creatures()
             await _compact_after(ann, "one more")
-            await wait_until(
-                lambda: _heard(mine, "You title chat sessions"), timeout=10
-            )
+            await wait_until(lambda: _heard(mine, "You title chat sessions"))
             assert _heard(mine, "You are summarizing a conversation")
             job = await ann.agent.subagent_manager.spawn("explore", "look around")
             await ann.agent.subagent_manager.wait_for(job)
@@ -360,9 +358,7 @@ async def test_a_creature_that_waits_for_its_model_compacts_with_no_other(tmp_pa
             ann.agent.output_router.add_secondary(seen)
             before = ann.agent.controller.conversation.snapshot_messages()
             assert ann.agent.compact_manager.trigger_compact()
-            await wait_until(
-                lambda: "compact_skipped" in seen.activity_types(), timeout=10
-            )
+            await wait_until(lambda: "compact_skipped" in seen.activity_types())
             assert "processing_error" in seen.activity_types()
             assert ann.agent.controller.conversation.snapshot_messages() == before
         assert theirs.chats == mine.chats == []

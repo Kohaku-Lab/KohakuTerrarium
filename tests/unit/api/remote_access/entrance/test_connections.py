@@ -10,6 +10,7 @@ from kohakuterrarium.api.remote_access.entrance.connections import (
     ENTRANCE_CLOSED,
     Connections,
 )
+from tests.helpers.waiting import wait_until
 
 
 class _Peer:
@@ -56,7 +57,7 @@ async def test_the_sockets_of_a_removed_device_close_and_others_stay():
     tablet, tablet_task = await _open(connections, "tablet", app("tablet"))
     assert connections.connected == {"phone", "tablet"} and len(changes) == 2
     phone.incoming.put_nowait({"type": "websocket.receive", "text": "hello"})
-    await asyncio.sleep(0.01)
+    await wait_until(lambda: heard.get("phone") == ["hello"])
 
     await connections.end("phone")
     await asyncio.wait_for(phone_task, 10)
@@ -87,14 +88,14 @@ async def test_a_device_that_another_server_removed_loses_its_socket():
     phone, phone_task = await _open(connections, "phone", listen)
     tablet, tablet_task = await _open(connections, "tablet", listen)
     allowed.remove("phone")
-    await asyncio.wait_for(phone_task, 5)
+    await asyncio.wait_for(phone_task, 30)
     assert phone.sent == [{"type": "websocket.close", "code": DEVICE_REMOVED}]
     assert connections.connected == {"tablet"} and tablet.sent == []
     # One that comes after everybody left is looked after too.
     allowed.remove("tablet")
-    await asyncio.wait_for(tablet_task, 5)
+    await asyncio.wait_for(tablet_task, 30)
     _, late = await _open(connections, "phone", listen)
-    await asyncio.wait_for(late, 5)
+    await asyncio.wait_for(late, 30)
     assert heard == [DEVICE_REMOVED] * 3
 
 
@@ -144,7 +145,7 @@ async def test_a_handler_that_never_looks_at_its_socket_is_ended_too():
 
     _, task = await _open(connections, "phone", waits_for_news)
     await connections.end("phone")
-    await asyncio.wait_for(task, 5)
+    await asyncio.wait_for(task, 30)
     assert stopped == [1] and connections.connected == set()
 
     # A server that stops its requests itself still sees them cancelled.

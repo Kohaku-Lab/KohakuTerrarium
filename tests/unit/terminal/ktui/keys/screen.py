@@ -42,7 +42,7 @@ class Screen:
             self.until(lambda: "Which one?" in self.text(), "the dialog")
         elif self._dialog is not None and not state.dialog:
             self.app.inject({"key": "esc"})
-            self._dialog.join(5)
+            self._dialog.join(30)
             self._dialog = None
         lists = state.paging or state.inside
         (self.list if lists else self.box).focus()

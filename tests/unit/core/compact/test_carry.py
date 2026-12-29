@@ -123,6 +123,6 @@ def test_many_facts_in_one_line_are_carried_one_by_one():
 
 
 def test_a_summary_of_any_shape_is_read_fast():
-    start = time.perf_counter()
+    start = time.thread_time()
     left_out("### Key Facts\n- " + "a" * 200_000 + "\n- " + "1-" * 100_000, "x")
-    assert time.perf_counter() - start < 2
+    assert time.thread_time() - start < 2

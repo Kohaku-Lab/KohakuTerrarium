@@ -39,7 +39,7 @@ async def saved(request, tmp_path):
                 pwd=str(tmp_path),
                 io="headless",
             )
-        assert (await creature.run("before", timeout=5)).ok
+        assert (await creature.run("before", timeout=30)).ok
     if request.param != "manifest":
         store = SessionStore(path)
         store.meta[graph_manifest.MANIFEST_KEY] = None
@@ -52,7 +52,7 @@ async def saved(request, tmp_path):
 async def _adopt(engine, path, **options):
     gid = await engine.adopt_session(path, llm=ScriptedLLM(["ok"]), **options)
     [creature] = [c for c in engine.list_creatures() if c.graph_id == gid]
-    assert (await creature.run("after", timeout=5)).ok
+    assert (await creature.run("after", timeout=30)).ok
     events = engine._session_stores[gid].get_events("scout")
     said = [e["content"] for e in events if e["type"] == "user_message"]
     assert said[0] == "before" and said[-1] == "after"
@@ -119,7 +119,7 @@ async def test_resume_takes_the_io_of_add_creature(
     async with engine:
         [creature] = engine.list_creatures()
         assert isinstance(creature.agent.input, NoneInput) is not reads
-        assert (await creature.run("after", timeout=5)).ok
+        assert (await creature.run("after", timeout=30)).ok
     assert capsys.readouterr().out.count("back again") == prints
 
     with pytest.raises(ValueError, match="io= must be"):

@@ -261,7 +261,7 @@ class TestRefusedForItsLength:
 
         manager = _manager(host, Refused())
         assert manager.trigger_compact()
-        await asyncio.wait_for(manager.wait_for_current(), 5)
+        await asyncio.wait_for(manager.wait_for_current(), 30)
         assert answers == [None]
 
     async def test_nothing_is_sent_again_that_did_not_become_smaller(self):

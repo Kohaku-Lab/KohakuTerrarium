@@ -146,7 +146,7 @@ def test_two_installs_wait_for_each_other(programs, package, monkeypatch):
         running.append(command)
         most.append(len(running))
         started.set()
-        release.wait(5)
+        release.wait(30)
         running.pop()
         return subprocess.CompletedProcess(command, 0)
 
@@ -155,12 +155,12 @@ def test_two_installs_wait_for_each_other(programs, package, monkeypatch):
         threading.Thread(target=_install_python_deps, args=(package,)) for _ in range(2)
     ]
     installs[0].start()
-    assert started.wait(5)
+    assert started.wait(30)
     installs[1].start()
     installs[1].join(0.05)
     release.set()
     for install in installs:
-        install.join(5)
+        install.join(30)
     assert most == [1, 1]
 
 

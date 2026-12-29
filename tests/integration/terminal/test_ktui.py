@@ -35,7 +35,9 @@ from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
 from kohakuterrarium.builtins.kt_ui.markup import convert_block
 from kohakuterrarium.terminal.ktui.remote.servers import running_sessions
 from kohakuterrarium.terminal.ktui import KtuiConfig, KtuiShell
+from kohakuterrarium.terminal.ktui.keys.stack import DETAIL, Place
 from kohakuterrarium.terminal.ktui.pages.graph.growth import Growth, growth
+from kohakuterrarium.terminal.ktui.pages.work.work import WORK
 from kohakuterrarium.terminal.ktui import channels as ktui_channels
 from kohakuterrarium.terminal.ktui.around import kt as ktui_kt
 from kohakuterrarium.terminal.ktui.settings import everywhere
@@ -213,7 +215,7 @@ def _served(sessions: Path) -> Iterator[str]:
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
     try:
-        for _ in range(200):
+        for _ in range(600):
             try:
                 httpx.get(f"{url}/api/sessions/active", timeout=1)
                 break
@@ -876,7 +878,7 @@ async def _drop(session: RemoteSession) -> None:
 
 
 async def _until(
-    predicate: Callable[[], bool], what: str, budget: float = 20.0
+    predicate: Callable[[], bool], what: str, budget: float = 40.0
 ) -> None:
     deadline = time.monotonic() + budget
     while not predicate():
@@ -1313,7 +1315,8 @@ async def _change_a_note(shell: KtuiShell, app: App) -> None:
     await _until(lambda: "Saved note 'plan'" in screen(), "the note")
     app.inject({"key": "alt+3"})
     await _until(lambda: "≡ plan" in screen(), "the note in the list")
-    shell.chrome.choose(f"note:{shell.focus_id}:plan")
+    plan = Place(page=WORK, area=DETAIL, item=f"note:{shell.focus_id}:plan")
+    shell.chrome.go(plan)
     await _until(lambda: "changed by you" in screen(), "who wrote it")
     app.inject({"key": "e"})
     await _until(lambda: "Note plan" in screen(), "the text to edit")

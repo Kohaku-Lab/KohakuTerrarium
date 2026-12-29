@@ -96,7 +96,7 @@ async def begin(turns, *events):
     """Send ``events`` and wait until the model works on them."""
     calls = turns.llm.call_count
     turns.send(*events)
-    await wait_until(lambda: turns.llm.call_count == calls + 1, timeout=10)
+    await wait_until(lambda: turns.llm.call_count == calls + 1)
 
 
 def last_seen(turns):
@@ -257,7 +257,7 @@ class TestMessagesThatJoin:
         async with queued_turns(tmp_path, script, store=store) as turns:
             await turns.start("TASK A")
             turns.send("TASK B", "TASK C")
-            await wait_until(lambda: turns.llm.call_count == 2, timeout=10)
+            await wait_until(lambda: turns.llm.call_count == 2)
             turns.send([TextPart(text="TASK D"), image], "TASK E")
             turns.gate.release.set()
             await turns.settle()
@@ -295,7 +295,7 @@ class TestMessagesThatJoin:
                 written = await write(fn, *args, **kwargs)
                 if logged(INJECTED) and not turns.gate.release.is_set():
                     turns.gate.release.set()
-                    await wait_until(lambda: logged("tool_result"), timeout=10)
+                    await wait_until(lambda: logged("tool_result"))
                 return written
 
             store.run = let_the_tool_end
@@ -373,7 +373,7 @@ class TestSendNow:
         """The click may come when the turn has just taken the message."""
         async with queued_turns(tmp_path, [SLOW]) as turns:
             turns.background(turns.agent.inject_input("TASK A", pending_id="A"))
-            await wait_until(lambda: turns.llm.call_count == 1, timeout=10)
+            await wait_until(lambda: turns.llm.call_count == 1)
             await asyncio.wait_for(
                 turns.agent.interrupt_and_wait(send_now="A"), timeout=10
             )
@@ -386,7 +386,7 @@ class TestSendNow:
         async with queued_turns(tmp_path, [SLOW, SLOW, "c", "d"]) as turns:
             await begin(turns, "TASK A")
             await self._cut(turns, "TASK B")
-            await wait_until(lambda: turns.llm.call_count == 2, timeout=10)
+            await wait_until(lambda: turns.llm.call_count == 2)
             await self._cut(turns, "TASK C")
             await turns.settle()
             note = cut_off_slip(["TASK A", "TASK B"])
@@ -396,7 +396,7 @@ class TestSendNow:
         async with queued_turns(tmp_path, [SLOW, SLOW, "c", "d"]) as turns:
             await begin(turns, "TASK A")
             await self._cut(turns, "TASK B")
-            await wait_until(lambda: turns.llm.call_count == 2, timeout=10)
+            await wait_until(lambda: turns.llm.call_count == 2)
             await self._cut(turns, "TASK C", send_now=False)
             await turns.settle()
             assert last_seen(turns)[-1] == "TASK C"
@@ -435,7 +435,7 @@ class TestSendNow:
             await self._cut(turns, "TASK B")
             await turns.settle()
             rerun = turns.background(turns.agent.regenerate_last_response())
-            await wait_until(lambda: turns.llm.call_count == 3, timeout=10)
+            await wait_until(lambda: turns.llm.call_count == 3)
             await self._cut(turns, "TASK C")
             await turns.settle()
             await rerun
@@ -456,7 +456,7 @@ class TestSendNow:
             turns.send("TASK A")
             await wait_until(lambda: turns.llm.call_count == 1)
             turns.send("TASK B")
-            await wait_until(lambda: turns.llm.call_count == 2, timeout=10)
+            await wait_until(lambda: turns.llm.call_count == 2)
             await self._cut(turns, "TASK C")
             await turns.settle()
             assert last_seen(turns)[-1] == f'{cut_off_slip(["TASK B"])}\n\nTASK C'

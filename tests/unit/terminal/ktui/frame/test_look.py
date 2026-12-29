@@ -21,7 +21,7 @@ GROUND = "#f3eee7"
 
 async def _behind(app: App, words: str) -> str | None:
     """The background the engine paints under ``words``."""
-    for _ in range(500):
+    for _ in range(3000):
         await asyncio.sleep(0.01)
         for row in app.screen_cells():
             for text, _, under, _ in row:

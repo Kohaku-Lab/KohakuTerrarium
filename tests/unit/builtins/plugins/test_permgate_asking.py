@@ -80,7 +80,7 @@ async def test_never_ask_again_lets_every_running_creature_go_on(tmp_path):
     second = await _creature(_engine(tmp_path / "b" / "s"))
     turns = [await _asked(first), await _asked(second)]
     first.router.answer("never_ask")
-    await asyncio.wait_for(asyncio.gather(*turns), 5)
+    await asyncio.wait_for(asyncio.gather(*turns), 30)
     await second.call("write")
     assert (first.router.asked, second.router.asked) == (1, 1)
     later = await _creature(_engine(tmp_path / "a" / "s"))
@@ -93,11 +93,11 @@ async def test_an_accounts_answer_is_about_its_own_creatures(tmp_path):
     other = await _creature(_engine(tmp_path / "bob" / "s", host=False))
     turn, open_one = await _asked(own), await _asked(other)
     own.router.answer("never_ask")
-    await asyncio.wait_for(turn, 5)
+    await asyncio.wait_for(turn, 30)
     assert other.router.open and not asking.is_off(asking.host_file())
     # The host's answer reaches every account that has none of its own.
     asking.turn_off(asking.host_file())
-    await asyncio.wait_for(open_one, 5)
+    await asyncio.wait_for(open_one, 30)
     asking.save(tmp_path / "bob" / asking.host_file().name, asking.ASK)
     turn = await _asked(other)
     other.router.answer("allow_once")
@@ -120,7 +120,7 @@ async def test_a_gate_switched_on_by_hand_asks_alone_until_never_is_said_anew(
     await other.call()
     assert other.router.asked == 0
     asking.turn_off(asking.host_file())
-    await asyncio.wait_for(turn, 5)
+    await asyncio.wait_for(turn, 30)
     await creature.call()
     assert creature.router.asked == 1
 
@@ -130,7 +130,7 @@ async def test_a_gate_switched_off_by_hand_lets_through_what_is_asked(tmp_path):
     other = await _creature(_engine(tmp_path / "s"), state={})
     turns = [await _asked(creature), await _asked(other)]
     creature.gates.disable("permgate")
-    await asyncio.wait_for(turns[0], 5)
+    await asyncio.wait_for(turns[0], 30)
     assert other.router.open
     other.router.answer("allow_once")
     await turns[1]
@@ -167,7 +167,7 @@ async def test_always_allow_answers_what_the_session_asks_already(tmp_path):
     turns = [await _asked(first), await _asked(second)]
     open_ones = [await _asked(other_tool, "write"), await _asked(elsewhere)]
     first.router.answer("allow_session")
-    await asyncio.wait_for(asyncio.gather(*turns), 5)
+    await asyncio.wait_for(asyncio.gather(*turns), 30)
     assert other_tool.router.open and elsewhere.router.open
     for creature in (other_tool, elsewhere):
         creature.router.answer("allow_once")
@@ -285,7 +285,7 @@ async def test_a_question_to_the_user_needs_no_yes_unless_it_is_named(
     assert creature.router.asked == times
     if times:
         creature.router.answer("allow_once")
-    await asyncio.wait_for(turn, 5)
+    await asyncio.wait_for(turn, 30)
 
 
 @pytest.mark.parametrize(
@@ -302,7 +302,7 @@ async def test_a_command_that_only_reads_is_not_asked_about(tmp_path, command, a
     assert creature.router.asked == asked
     if asked:
         creature.router.answer("allow_once")
-    await asyncio.wait_for(turn, 5)
+    await asyncio.wait_for(turn, 30)
 
 
 @pytest.mark.parametrize(
@@ -322,4 +322,4 @@ async def test_a_tool_without_a_clear_answer_is_asked_about(tmp_path, answer):
     await asyncio.wait({turn}, timeout=0.05)
     assert creature.router.asked == 1
     creature.router.answer("allow_once")
-    await asyncio.wait_for(turn, 5)
+    await asyncio.wait_for(turn, 30)

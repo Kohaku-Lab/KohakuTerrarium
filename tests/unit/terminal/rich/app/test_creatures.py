@@ -115,7 +115,7 @@ async def test_two_work_at_once_and_a_stop_is_for_the_one_in_view(terminal):
     heard = {
         name: terminal[name].agent.controller.llm.call_log for name in ("alice", "bob")
     }
-    await wait_until(lambda: heard["alice"] and heard["bob"], timeout=10)
+    await wait_until(lambda: heard["alice"] and heard["bob"])
     assert terminal.is_busy("alice") and terminal.is_busy("bob")
     assert not terminal.is_busy("carol")
 
@@ -123,11 +123,11 @@ async def test_two_work_at_once_and_a_stop_is_for_the_one_in_view(terminal):
     app._handle_submit("and faster")
     terminal.look_at("bob")
     app._on_ctrl_c()
-    await wait_until(lambda: not terminal.is_busy("bob"), timeout=10)
+    await wait_until(lambda: not terminal.is_busy("bob"))
     assert terminal.is_busy("alice")
     terminal.look_at("alice")
     app._on_ctrl_c()
-    await wait_until(lambda: "alice heard it." in terminal.log("alice"), timeout=10)
+    await wait_until(lambda: "alice heard it." in terminal.log("alice"))
     assert "and faster" in str(heard["alice"][-1])
     assert "and faster" not in str(heard["bob"])
     assert "heard it." not in terminal.log("bob")
@@ -141,7 +141,7 @@ async def test_an_answer_goes_to_the_one_that_asked(terminal):
         for name in ("bob", "carol")
     ]
     overlay = terminal.app.bus_overlay
-    await wait_until(lambda: len(overlay.pending_event_ids) == 2, timeout=10)
+    await wait_until(lambda: len(overlay.pending_event_ids) == 2)
     assert terminal.app.roster_visible() is False
     assert overlay.handle_key("enter") and overlay.handle_key("enter")
     replies = [await asyncio.wait_for(task, 10) for task in asked]
@@ -150,10 +150,10 @@ async def test_an_answer_goes_to_the_one_that_asked(terminal):
     # one that is answered elsewhere is no longer asked here
     router = terminal["bob"].agent.output_router
     asking = asyncio.create_task(router.emit_and_wait(_question("later")))
-    await wait_until(lambda: overlay.visible, timeout=10)
+    await wait_until(lambda: overlay.visible)
     router.submit_reply(UIReply(event_id="confirm-later", action_id="later"))
     await asking
-    await wait_until(lambda: not overlay.visible, timeout=10)
+    await wait_until(lambda: not overlay.visible)
     assert terminal.app.roster_visible() is True
 
 
@@ -165,7 +165,7 @@ async def test_what_one_does_stays_with_it(terminal):
     router.notify_activity(
         "tool_start", "[bash] pwd", metadata={"job_id": "job-1", "args": {"cmd": "pwd"}}
     )
-    await wait_until(lambda: terminal.is_busy("bob"), timeout=10)
+    await wait_until(lambda: terminal.is_busy("bob"))
     assert "is complete" in terminal.log("bob") and "Unknown" in terminal.log("bob")
     assert terminal.log("alice") == "" and not terminal.is_busy("alice")
     # Only an answer is news, and once, in however many pieces it comes.
@@ -173,7 +173,7 @@ async def test_what_one_does_stays_with_it(terminal):
     for count in ("●1", "●2"):
         for piece in ("Half of it", " and the rest"):
             await router.emit(OutputEvent(type="text", content=piece))
-        await wait_until(lambda: count in terminal.app.roster_ansi(150), timeout=10)
+        await wait_until(lambda: count in terminal.app.roster_ansi(150))
         await router.emit(OutputEvent(type="processing_end"))
     terminal.look_at("bob")
     assert "●" not in terminal.app.roster_ansi(150)
@@ -197,12 +197,12 @@ async def test_what_waits_to_be_written_does_not_follow_to_the_next_page(
     app.app = SimpleNamespace(invalidate=lambda: None)
     app.committer.text("alice's answer")
     terminal.look_at("bob")
-    await wait_until(lambda: seen("bob's reply"), timeout=10)
+    await wait_until(lambda: seen("bob's reply"))
     _, cleared, page = "".join(written).partition("\x1b[2J")
     assert cleared and page.index("bob") < page.index("bob's reply")
     assert "alice's answer" not in "".join(written)
     terminal.look_at("alice")
-    await wait_until(lambda: seen("alice's answer"), timeout=10)
+    await wait_until(lambda: seen("alice's answer"))
 
 
 async def test_a_command_is_for_the_one_in_view_and_says_plain_text(terminal):
@@ -232,9 +232,7 @@ async def test_only_a_privileged_one_speaks_to_all(terminal):
     # the first to hear it takes long to answer, the others do not wait for that
     saying = asyncio.create_task(terminal.app.broadcast_to_all("tell a story"))
     names = ("alice", "bob", "carol")
-    await wait_until(
-        lambda: all("tell a story" in heard(name) for name in names), timeout=10
-    )
+    await wait_until(lambda: all("tell a story" in heard(name) for name in names))
     assert "hello everyone" not in "".join(map(heard, names))
     for name in names:
         terminal[name].agent.interrupt()
@@ -245,15 +243,15 @@ async def test_creatures_come_and_go_while_it_is_open(terminal):
     app = terminal.app
     before = app.focus_controller.count
     dave = await terminal.add("dave")
-    await wait_until(lambda: app.focus_controller.count == before + 1, timeout=10)
+    await wait_until(lambda: app.focus_controller.count == before + 1)
     assert "dave" in app.roster_ansi(150)
     app._handle_submit("@dave hello")
-    await wait_until(lambda: "dave heard it." in terminal.log("dave"), timeout=10)
+    await wait_until(lambda: "dave heard it." in terminal.log("dave"))
 
     # the one in view goes: the next one is in view
     alice, bob = terminal["alice"], terminal["bob"]
     await terminal.engine.remove_creature(alice)
-    await wait_until(lambda: app.agent is bob.agent, timeout=10)
+    await wait_until(lambda: app.agent is bob.agent)
     assert "alice" not in app.roster_ansi(150)
 
     shown = bob.agent.output_router.default_output

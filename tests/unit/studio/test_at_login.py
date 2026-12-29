@@ -69,7 +69,7 @@ async def test_a_machine_is_switched_from_its_host(name, tmp_path, monkeypatch):
             gone = {"gpu": {**ON, "gone": str(start.files / "keeper.py")}}
             assert await states() == gone
 
-        await wait_until(lambda: "gpu" not in service.connected_nodes(), timeout=10)
+        await wait_until(lambda: "gpu" not in service.connected_nodes())
         assert await states() == gone
         reply = await http.put("/lab/clients/gpu/at-login", json={"on": False})
         assert reply.status_code == 404 and start.is_on()

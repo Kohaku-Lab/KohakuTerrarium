@@ -65,7 +65,7 @@ def waits_for_its_holder(path, read):
     worker = threading.Thread(target=lambda: results.append(read()))
     worker.start()
     try:
-        wait_until_sync(lambda: GATE.snapshot(path).legacy_pending == 1, timeout=10)
+        wait_until_sync(lambda: GATE.snapshot(path).legacy_pending == 1)
         assert results == []
     finally:
         holder.finish(source_released=True)

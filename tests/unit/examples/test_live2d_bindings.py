@@ -3,6 +3,7 @@
 import asyncio
 
 import pytest
+
 from examples.packages.live2d_pet.kt_live2d.api import Binding, bind, events
 from examples.packages.live2d_pet.kt_live2d.bindings import (
     SKILL_NAME,

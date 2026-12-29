@@ -14,6 +14,8 @@ from fastapi import WebSocketDisconnect
 
 from kohakuterrarium.studio.node.attach.pty import windows
 from kohakuterrarium.studio.node.attach.pty.console_host import console_host_of
+from tests.helpers.loop_witness import LoopWitness
+from tests.helpers.waiting import wait_until
 
 psutil = pytest.importorskip("psutil")
 
@@ -94,7 +96,7 @@ async def test_leaving_ends_a_program_that_never_stops_writing(
     writer = psutil.Process(await _shown_pid(client))
 
     client.leave()
-    async with asyncio.timeout(4):
+    async with asyncio.timeout(30):
         await session
         while writer.is_running():
             await asyncio.sleep(0.05)
@@ -156,31 +158,25 @@ class _SlowConsole(_AlwaysWaitingOutput):
     """A console that takes its time for every write."""
 
     written: list[int] = []
+    witness: LoopWitness
 
     def cancel_io(self):
         return self._pty.cancel_io()
 
     def write(self, text):
+        self.witness.observe()
         time.sleep(0.4)
         self.written.append(len(text))
         return self._pty.write(text)
 
 
 @pytest.fixture
-def slow_console(monkeypatch):
+async def slow_console(monkeypatch):
     monkeypatch.setattr(windows, "_WinPTY", _SlowConsole)
     monkeypatch.setattr(_SlowConsole, "written", [])
+    witness = LoopWitness(asyncio.get_running_loop())
+    monkeypatch.setattr(_SlowConsole, "witness", witness, raising=False)
     return _SlowConsole
-
-
-async def _longest_stop(until):
-    """How long the event loop stood still at most before ``until()`` was true."""
-    longest, last = 0.0, time.monotonic()
-    async with asyncio.timeout(40):
-        while not until():
-            await asyncio.sleep(0.005)
-            longest, last = max(longest, time.monotonic() - last), time.monotonic()
-    return longest
 
 
 async def test_a_paste_arrives_in_order_and_holds_nothing_else_up(
@@ -195,23 +191,23 @@ async def test_a_paste_arrives_in_order_and_holds_nothing_else_up(
 
     for start in range(0, 200, 50):
         client.type("".join(f"line {n}\r" for n in range(start, start + 50)))
-    stop = await _longest_stop(lambda: re.search("in-order|mixed", client.shown))
+    await wait_until(lambda: re.search("in-order|mixed", client.shown))
     client.leave()
     await session
     assert "in-order" in client.shown
-    assert stop < 0.2
+    assert slow_console.witness.never_blocked
 
 
 async def test_leaving_ends_a_paste_that_is_still_on_its_way(tmp_path, slow_console):
     client = _Client()
     session = asyncio.create_task(windows.conpty_session(client, str(tmp_path)))
     client.type("#" * 100 * windows._PASTE_CHARS)
-    await _longest_stop(lambda: slow_console.written)
+    await wait_until(lambda: slow_console.written)
     session.cancel()
-    async with asyncio.timeout(4):
+    async with asyncio.timeout(30):
         with pytest.raises(asyncio.CancelledError):
             await session
-    async with asyncio.timeout(4):
+    async with asyncio.timeout(30):
         while any("conpty-write" in t.name for t in threading.enumerate()):
             await asyncio.sleep(0.05)
     assert len(slow_console.written) < 10

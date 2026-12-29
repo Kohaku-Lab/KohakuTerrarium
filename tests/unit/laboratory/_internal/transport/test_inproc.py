@@ -50,7 +50,7 @@ async def test_a_closed_line_says_so_to_both_ends(server, who):
     await asyncio.sleep(0)
     await (near if who == "this end" else far).close()
     with pytest.raises(ConnectionClosed):
-        await asyncio.wait_for(reading, 1)
+        await asyncio.wait_for(reading, 30)
     assert not near.is_alive
     with pytest.raises(ConnectionClosed):
         await near.send_frame(b"x")

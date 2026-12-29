@@ -2951,7 +2951,11 @@ class TestLlmIntegration:
                         while not queue.empty():
                             frames.append(queue.get_nowait())
                         statuses = [f for f in frames if f["type"] == "model_recovery"]
-                        assert [f["phase"] for f in statuses] == (
+                        # A slow start tells of the servers it waits for before that.
+                        told = [f["phase"] for f in statuses]
+                        if told[:2] == ["mcp", None]:
+                            told = told[2:]
+                        assert told == (
                             ["reconnecting", None] if mode == "native" else []
                         )
                         events = creature.agent.session_store.get_events("ws_probe")

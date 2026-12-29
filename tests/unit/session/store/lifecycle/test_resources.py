@@ -116,12 +116,12 @@ async def test_an_open_waits_for_who_has_the_file_alone(path):
     worker = threading.Thread(target=lambda: stores.append(SessionStore(path)))
     worker.start()
     try:
-        await wait_until(lambda: GATE.snapshot(path).legacy_pending == 1, timeout=5)
+        await wait_until(lambda: GATE.snapshot(path).legacy_pending == 1)
         assert _reason(path) == REASON_LEGACY_PENDING
         assert not path.exists()
     finally:
         alone.finish(source_released=True)
-        worker.join(5)
+        worker.join(30)
     assert _reason(path) == REASON_LEGACY_ENROLLED
     stores[0].close()
 
@@ -252,12 +252,12 @@ def test_an_interrupt_while_work_runs_leaves_the_tables_to_it(path, monkeypatch)
 
     def work():
         started.set()
-        assert release.wait(5)
+        assert release.wait(30)
         store.state["done"] = "yes"
         return store.state["done"]
 
     running = store.submit(work)
-    assert started.wait(5)
+    assert started.wait(30)
 
     def interrupted():
         raise KeyboardInterrupt("stopped")
@@ -273,7 +273,7 @@ def test_an_interrupt_while_work_runs_leaves_the_tables_to_it(path, monkeypatch)
     finally:
         release.set()
     try:
-        assert running.result(5) == "yes"
+        assert running.result(30) == "yes"
     finally:
         store._shutdown_affinity()
         store._close_enrolled_resources()

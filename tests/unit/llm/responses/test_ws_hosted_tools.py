@@ -212,7 +212,7 @@ class TestASocketThatIsSlowToClose:
         await slow.closing.wait()
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
-            await asyncio.wait_for(task, timeout=2)
+            await asyncio.wait_for(task, timeout=30)
         assert not session.ws.busy and not slow.closed
         assert slow.read_until_allowed == []
         slow.allowed.set()

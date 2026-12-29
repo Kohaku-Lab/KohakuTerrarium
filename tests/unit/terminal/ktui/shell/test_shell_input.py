@@ -102,13 +102,16 @@ async def test_the_input_names_the_model_however_narrow_it_is(columns, shown, tm
     [("ctrl+s", ["This now", "First waits"]), ("enter", ["First waits", "This now"])],
 )
 async def test_only_send_now_goes_before_what_waits(key, then, tmp_path):
-    story = ScriptEntry("Once there was a newt. " * 12, delay_per_chunk=0.05)
+    story = ScriptEntry("Once there was a newt. " * 500, delay_per_chunk=0.05)
     async with _typing(tmp_path, [story, *["Yes."] * 3]) as typing:
         await typing.sends("Tell me a story")
         await typing.shows("Once there was")
         await typing.sends("First waits")
         await typing.shows("queued · First waits")
         await typing.sends("This now", key)
+        if key == "enter":
+            await typing.shows("queued · This now")
+            story.delay_per_chunk = 0
         await wait_until(
             lambda: all(one in str(typing.llm.call_log[-1]) for one in then),
             what="both read",

@@ -34,21 +34,17 @@ class _Panel:
         await wait_until(
             lambda: self.titles() == list(titles)
             and status in words(self.screen.query_one("#drive-status-line")),
-            timeout=10,
             what=lambda: f"{titles} {status}, not {self.titles()}",
         )
 
     async def detail(self, text):
         await wait_until(
             lambda: text in words(self.screen.query_one("#drive-detail")),
-            timeout=10,
             what=text,
         )
 
     async def press(self, action):
-        await wait_until(
-            lambda: action in self.actions(), timeout=10, what=f"the button {action}"
-        )
+        await wait_until(lambda: action in self.actions(), what=f"the button {action}")
         (button,) = (b for b in self.screen.query(Button) if b.name == action)
         button.press()
         await self.pilot.pause()
@@ -97,7 +93,6 @@ async def test_a_drive_is_paused_and_reported_on(panel):
     await panel.detail("Paused by the user")
     await wait_until(
         lambda: panel.actions() == {"resume", "cancel", "progress"},
-        timeout=10,
         what="the buttons of a paused drive",
     )
     assert len(panel.screen.query("#drive-actions Button")) == 3
@@ -105,7 +100,6 @@ async def test_a_drive_is_paused_and_reported_on(panel):
     await wait_until(
         lambda: panel.pilot.app.focused is not None
         and panel.pilot.app.focused.id == "drive-progress-input",
-        timeout=10,
         what="the field for the report",
     )
     await panel.pilot.press(*"did", "enter")
@@ -135,7 +129,7 @@ async def test_a_new_goal_is_for_the_creature_in_view(panel):
     await panel.pilot.press("m")
     await panel.shows("drive-bob")
     await panel.pilot.press("n", *"ship", "enter")
-    await wait_until(lambda: len(panel.titles()) == 2, timeout=10, what="the goal")
+    await wait_until(lambda: len(panel.titles()) == 2, what="the goal")
     assert "ship" in panel.titles()
     goals = [await panel.graph.drive(one) for one in await panel.graph.ids()]
     (goal,) = (one for one in goals if one.record.kind == "goal")

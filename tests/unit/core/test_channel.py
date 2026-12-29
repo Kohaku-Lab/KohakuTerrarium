@@ -161,7 +161,7 @@ class TestQuote:
         ch.find_recorded = find
         heard = ch.subscribe("x")
         await ch.send(ChannelMessage(sender="b", content="ok", reply_to="m1"))
-        assert (await heard.receive(timeout=1)).quote is None
+        assert (await heard.receive(timeout=30)).quote is None
 
     async def test_a_given_quote_stays(self):
         ch = AgentChannel("room")

@@ -127,7 +127,7 @@ class TestPendingRequestAbortOnStop:
             # rather than leaving the caller hung until the timeout.
             await host.stop()
             with pytest.raises(RequestAbortedError):
-                await asyncio.wait_for(req, timeout=2.0)
+                await asyncio.wait_for(req, timeout=30)
         finally:
             client.unregister_app_extension("slow.ns")
             await client.stop()

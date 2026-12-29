@@ -147,7 +147,7 @@ async def test_close_cancels_call_waiting_in_dispatch_and_unloads_once(tmp_path)
         call = asyncio.create_task(
             runtime.call("write", {"path": "late.txt", "content": "bad"})
         )
-        await asyncio.wait_for(entered.wait(), 5)
+        await asyncio.wait_for(entered.wait(), 30)
         assert runtime.is_busy
         await asyncio.gather(runtime.close(), runtime.close())
         assert call.cancelled() and not (tmp_path / "late.txt").exists()
@@ -202,9 +202,9 @@ async def test_cancelled_job_remains_busy_until_its_resource_cleanup_finishes(tm
     ) as runtime:
         job = await runtime.call("python", IDLE)
         try:
-            await asyncio.wait_for(entered.wait(), 5)
+            await asyncio.wait_for(entered.wait(), 30)
             assert await runtime.cancel(job.job_id)
-            await asyncio.wait_for(cleaning.wait(), 5)
+            await asyncio.wait_for(cleaning.wait(), 30)
             pending = runtime.job(job.job_id)
             assert (pending["state"], pending["error"]) == ("running", None)
             assert runtime.is_busy
@@ -236,7 +236,7 @@ async def test_cancelling_close_waits_for_owned_cleanup(tmp_path):
     await runtime.__aenter__()
     closing = asyncio.create_task(runtime.close())
     try:
-        await asyncio.wait_for(entered.wait(), 5)
+        await asyncio.wait_for(entered.wait(), 30)
         closing.cancel()
         await asyncio.sleep(0)
         assert not closing.done() and plugin.released == 0

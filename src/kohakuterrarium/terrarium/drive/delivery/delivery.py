@@ -137,6 +137,9 @@ class DriveDispatcher(DeliveryFailureMixin):
         self._settle_tasks: set[asyncio.Task] = set()
         self._settling: dict[str, asyncio.Task] = {}
         self._turns: dict[str, RunningTurn] = {}
+        # Clear while it is being written down that a creature has a delivery.
+        self._noted = asyncio.Event()
+        self._noted.set()
         # Taken back before their turn; whatever still runs for them is ignored.
         self._withdrawn: set[str] = set()
 
@@ -426,9 +429,17 @@ class DriveDispatcher(DeliveryFailureMixin):
                 {"reason": "assignee_stopped", "delivery_id": delivery.delivery_id},
             )
             return
-        await self._repo.mark_delivery(delivery.delivery_id, "admitted", now=now)
-        if delivery.delivery_id in self._withdrawn:
-            await self._supersede(delivery)
+        if outcome.settlement is not None:
+            # Before anything is written: a change of the graph finds the turn here.
+            ends = asyncio.ensure_future(_resolve_settlement(outcome.settlement))
+            self.take_over(RunningTurn(delivery, ends))
+        self._noted.clear()
+        try:
+            await self._repo.mark_delivery(delivery.delivery_id, "admitted", now=now)
+            if delivery.delivery_id in self._withdrawn:
+                await self._supersede(delivery)
+        finally:
+            self._noted.set()
         self._consecutive[assignee] = self._consecutive.get(assignee, 0) + 1
         emit_observation(
             self._observer,
@@ -440,9 +451,6 @@ class DriveDispatcher(DeliveryFailureMixin):
             # Without settlement evidence the admitted row remains uncertain and
             # reconciliation must assume side effects may have occurred.
             self._inflight.pop(assignee, None)
-            return
-        ends = asyncio.ensure_future(_resolve_settlement(outcome.settlement))
-        self.take_over(RunningTurn(delivery, ends))
 
     def take_over(self, turn: RunningTurn) -> None:
         """Settle the delivery of ``turn`` in this repository once it ends."""
@@ -484,6 +492,7 @@ class DriveDispatcher(DeliveryFailureMixin):
         except Exception as exc:
             # Settlement-source failures are retryable turn errors.
             settlement = Settlement(SettlementStatus.ERROR, {"error": str(exc)})
+        await self._noted.wait()
         now = self._clock()
         try:
             if delivery.delivery_id in self._withdrawn:

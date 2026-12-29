@@ -133,7 +133,7 @@ class TestReadOperations:
             manager = creature.agent.subagent_manager
             job_id = await manager.spawn("viewer", "look")
             try:
-                await asyncio.wait_for(entered.wait(), timeout=5)
+                await asyncio.wait_for(entered.wait(), timeout=30)
                 jobs = await LocalTerrariumService(engine).list_jobs(
                     creature.creature_id
                 )
@@ -142,7 +142,7 @@ class TestReadOperations:
                 ]
             finally:
                 release.set()
-                await manager.wait_for(job_id, timeout=5)
+                await manager.wait_for(job_id, timeout=30)
 
 
 # ── Lifecycle ────────────────────────────────────────────────────
@@ -293,7 +293,7 @@ async def test_chat_event_waits_for_accepted_writes_off_loop(tmp_path):
 
         def blocked():
             entered.set()
-            assert release.wait(5)
+            assert release.wait(30)
 
         store.submit(blocked)
         assert await asyncio.to_thread(entered.wait, 3)

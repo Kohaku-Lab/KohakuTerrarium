@@ -193,9 +193,7 @@ class TestRead:
         session, browser = await reader()
         browser.page_setup = lambda page: page.hang.add("goto")
         task = asyncio.create_task(session.read_page(NEWS))
-        await wait_until(
-            lambda: any("goto" in p.names() for p in browser.page_list), timeout=5
-        )
+        await wait_until(lambda: any("goto" in p.names() for p in browser.page_list))
         if end == "cancel":
             task.cancel()
         elif end == "close":
@@ -205,7 +203,7 @@ class TestRead:
         if end == "close":
             assert not browser.alive
             return
-        await wait_until(lambda: browser.page_list[1].closed, timeout=5)
+        await wait_until(lambda: browser.page_list[1].closed)
         assert_no_read_left(session, browser)
         assert (await session.snapshot()).meta["tab"] == "t1"
 
@@ -298,7 +296,7 @@ class TestNoTrace:
 
         session, _ = await reader(goto)
         assert (await session.read_page(NEWS)).title == "News"
-        await wait_until(lambda: all(d.answer for d in dialogs), timeout=5)
+        await wait_until(lambda: all(d.answer for d in dialogs))
         assert [d.answer for d in dialogs] == [("dismiss", None)] * 4
         after = await session.snapshot()
         assert after.meta["dialog"] is None and "Sure?" not in after.text
@@ -314,7 +312,7 @@ class TestNoTrace:
 
         session, _ = await reader(goto)
         assert (await session.read_page(NEWS)).title == "News"
-        await wait_until(lambda: download.cancelled, timeout=5)
+        await wait_until(lambda: download.cancelled)
         assert download.saved_to is None and not (tmp_path / "downloads").exists()
         assert "report.csv" not in (await session.snapshot()).text
 
@@ -362,7 +360,7 @@ class TestNoTrace:
         session, browser = await reader(goto)
         browser.page.handlers["snapshot"] = lambda **_: log.append("agent") or ""
         calls = [asyncio.create_task(session.read_page(NEWS))]
-        await wait_until(lambda: log, timeout=5)
+        await wait_until(lambda: log)
         calls.append(asyncio.create_task(session.snapshot()))
         calls.append(asyncio.create_task(session.read_page(NEWS)))
         await asyncio.sleep(0.02)
@@ -394,7 +392,7 @@ class TestWindows:
 
         session, browser = await reader(goto)
         await session.read_page(NEWS)
-        await wait_until(lambda: all(p.closed for p in popups), timeout=5)
+        await wait_until(lambda: all(p.closed for p in popups))
         assert len(popups) == 3, "the read did not wait for its announced window"
         assert [d.answer for d in dialogs] == [("dismiss", None)] * 3
         assert_no_read_left(session, browser)
@@ -460,7 +458,7 @@ class TestWindows:
             with pytest.raises(BrowserTimeoutError, match="opening a tab to read in"):
                 await task
         release.set()
-        await wait_until(lambda: made and made[0].closed, timeout=5)
+        await wait_until(lambda: made and made[0].closed)
         assert_no_read_left(session, browser)
         assert (await session.read_page(NEWS)).title == "News"
 
@@ -485,8 +483,8 @@ class TestWindows:
             await session.tab_new()
         await session.read_page(NEWS)
         release.set()
-        await wait_until(lambda: len(browser.pages()) == 1, timeout=5)
-        await wait_until(lambda: session._expect_page == 0, timeout=5)
+        await wait_until(lambda: len(browser.pages()) == 1)
+        await wait_until(lambda: session._expect_page == 0)
         assert_no_read_left(session, browser)
 
 
@@ -547,5 +545,5 @@ async def test_a_session_without_a_downloads_directory_keeps_none(
     )
     result = await session.act([{"kind": "click", "ref": "e2"}])
     assert "Download failed" in result.text and "keeps no downloads" in result.text
-    await wait_until(lambda: download.cancelled, timeout=5)
+    await wait_until(lambda: download.cancelled)
     assert download.saved_to is None and list(tmp_path.iterdir()) == []

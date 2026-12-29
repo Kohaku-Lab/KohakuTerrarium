@@ -221,7 +221,7 @@ async def test_a_client_that_leaves_leaves_no_file(files, folders):
 
     with pytest.raises(RuntimeError):
         await files.upload(folders.work / "half", body())
-    for _ in range(500):
+    for _ in range(1500):
         if not list(folders.work.iterdir()):
             break
         await asyncio.sleep(0.02)

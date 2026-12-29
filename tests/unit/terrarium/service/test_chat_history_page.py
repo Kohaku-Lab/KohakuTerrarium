@@ -109,7 +109,7 @@ async def test_live_reads_follow_accepted_writes_off_loop(
 
     def blocked():
         entered.set()
-        assert release.wait(5)
+        assert release.wait(30)
 
     monkeypatch.setattr(history_service, f"history_{read_kind}", observed)
     store.submit(blocked)

@@ -290,7 +290,7 @@ class TestConnect:
         manager = MCPClientManager()
         config = MCPServerConfig(name="srv", command="c", connect_timeout=10)
         task = asyncio.create_task(manager.connect(config))
-        await asyncio.wait_for(session.asked.wait(), 5)
+        await asyncio.wait_for(session.asked.wait(), 30)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
@@ -410,7 +410,7 @@ class TestResources:
         session.templates = METHOD_NOT_FOUND
         sdk(session)
         manager = await _connected()
-        listed = await asyncio.wait_for(manager.list_resources("srv"), timeout=5)
+        listed = await asyncio.wait_for(manager.list_resources("srv"), timeout=30)
         assert [r["uri"] for r in listed] == ["unity://a"]
         assert session.cursors == [None, "same"]
 

@@ -186,7 +186,7 @@ def test_the_file_stays_taken_while_a_handle_is_under_way(path, memory, during):
     def held(work):
         def run(*args, **kwargs):
             entered.set()
-            assert release.wait(5)
+            assert release.wait(30)
             return work(*args, **kwargs)
 
         return run
@@ -199,7 +199,7 @@ def test_the_file_stays_taken_while_a_handle_is_under_way(path, memory, during):
             memory._file.close = held(memory._file.close)
             tasks = [executor.submit(memory.close)]
         try:
-            assert entered.wait(5)
+            assert entered.wait(30)
             if during == "open":
                 tasks.append(executor.submit(memory.close))
             assert refusal(path) == "legacy_enrolled"
@@ -207,6 +207,6 @@ def test_the_file_stays_taken_while_a_handle_is_under_way(path, memory, during):
         finally:
             release.set()
             for task in tasks:
-                task.result(timeout=5)
+                task.result(timeout=30)
     assert all(is_disposed(task.result()) for task in opened)
     assert refusal(path) is None

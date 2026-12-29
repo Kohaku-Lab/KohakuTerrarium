@@ -451,10 +451,10 @@ async def test_background_child_waits_for_an_answer_and_stops_when_cancelled(tmp
     await parent.load_all(context)
     manager.register(SubAgentConfig(name="writer", tools=["write"]))
     job = await manager.spawn("writer", "write")
-    await asyncio.wait_for(asked.wait(), 5)
+    await asyncio.wait_for(asked.wait(), 30)
     assert not target.exists()
     await manager.cancel(job)
-    result = await manager.wait_for(job, timeout=5)
+    result = await manager.wait_for(job, timeout=30)
     assert result.cancelled
     assert not target.exists()
 

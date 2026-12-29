@@ -144,11 +144,11 @@ async def test_a_new_sign_in_ends_the_earlier_one(issuer, ways):
     options = {"open_browser": False, "on_browser_url": shown.put}
     options["on_device_code"] = lambda *code: shown.put(code)
     first = asyncio.create_task(oauth_login(way=ways[0], **options))
-    await asyncio.wait_for(shown.get(), 5)
+    await asyncio.wait_for(shown.get(), 30)
     person = _Person()
     await person.sign_in(way=ways[1])
     with pytest.raises(SignInFailed, match="took the place") as ended:
-        await asyncio.wait_for(first, 5)
+        await asyncio.wait_for(first, 30)
     assert ended.value.kind == "replaced"
     # the earlier one gave its port back first
     back = query_of(person.url)["redirect_uri"]
@@ -171,7 +171,7 @@ async def test_a_cancelled_sign_in_frees_its_port_and_stays_cancelled(issuer):
             way="browser", open_browser=False, on_browser_url=lambda _: shown.set()
         )
     )
-    await asyncio.wait_for(shown.wait(), 5)
+    await asyncio.wait_for(shown.wait(), 30)
     login.cancel()
     with pytest.raises(asyncio.CancelledError):
         await login

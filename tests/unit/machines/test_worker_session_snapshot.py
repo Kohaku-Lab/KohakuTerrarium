@@ -59,7 +59,7 @@ async def test_meta_is_populated_before_session_store_publish(tmp_path):
             str(cdir), io="none", strict=False, session=False
         )
         await attacher.attach(creature.creature_id)
-        await wait_until(lambda: sent, timeout=5, what="first message")
+        await wait_until(lambda: sent, what="first message")
         kind, body = sent[0]
         assert kind == "meta"
         assert body["meta"]["config_path"] and body["meta"]["config_snapshot"]

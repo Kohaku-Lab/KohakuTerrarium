@@ -122,7 +122,7 @@ async def test_old_source_resume_reaches_latest_merged_conversation(
             )
             creatures.append(creature)
             original_paths.append(engine._session_stores[creature.graph_id].path)
-            await creature.run("before merge", timeout=5)
+            await creature.run("before merge", timeout=30)
         stale_plan = prepare_resume_workspace(original_paths[0])
         merged = await engine.connect(*creatures, channel="together")
         target = engine._session_stores[merged.graph_id]
@@ -130,7 +130,7 @@ async def test_old_source_resume_reaches_latest_merged_conversation(
             if str(path) != str(target.path):
                 assert read_session_meta(path)["resume_successor"]["state"] == "ready"
         for creature in creatures:
-            await creature.run("after merge", timeout=5)
+            await creature.run("after merge", timeout=30)
         expected_ids = {creature.creature_id for creature in creatures}
     for path in original_paths:
         resumed = await Terrarium.resume(path)

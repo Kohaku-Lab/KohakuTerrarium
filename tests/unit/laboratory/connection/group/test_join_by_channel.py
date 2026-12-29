@@ -18,7 +18,7 @@ from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from tests.helpers.machines.two_workers import read_by, two_workers
-from tests.helpers.waiting import wait_until
+from tests.helpers.waiting import wait_for_answer, wait_until
 from tests.unit.laboratory.connection.group.test_group_changes_across import say
 
 pytestmark = pytest.mark.timeout(60)
@@ -92,14 +92,15 @@ async def test_only_the_creature_that_was_pulled_is_on_the_channel(
 
         speaks, hears = (pal, scout) if direction == "send" else (scout, pal)
         await say(speaks, "docs", "the words")
-        await wait_until(lambda: "the words" in read_by(hears), timeout=10)
+        await wait_until(lambda: "the words" in read_by(hears))
         assert not any("the words" in read_by(one) for one in (lead, other))
 
         # The other way is one more pull, in what is one session now.
         rest = "listen" if direction == "send" else "send"
         again = await _pull(http, docs, pal, rest)
         assert again.json() == {"session_id": docs, "merged": False}
-        assert await _on(service, "docs") == (["pal", "scout"], ["pal", "scout"])
+        both = ["pal", "scout"], ["pal", "scout"]
+        await wait_for_answer(lambda: _on(service, "docs"), lambda now: now == both)
 
 
 async def test_a_session_with_a_part_on_the_machine_of_the_creature_is_joined_there():
@@ -118,8 +119,8 @@ async def test_a_session_with_a_part_on_the_machine_of_the_creature_is_joined_th
         assert await _on(service, "docs") == (["pal"], ["lead"])
         await say(pal, "docs", "the words")
         await say(lead, "news", "the news")
-        await wait_until(lambda: "the words" in read_by(lead), timeout=10)
-        await wait_until(lambda: "the news" in read_by(scout), timeout=10)
+        await wait_until(lambda: "the words" in read_by(lead))
+        await wait_until(lambda: "the news" in read_by(scout))
         assert not any("the words" in read_by(one) for one in (scout, other))
 
 
@@ -156,7 +157,7 @@ async def test_who_is_connected_from_elsewhere_is_told_of_what_was_said(node):
             await say(lead, "docs", f"word {number}")
         await service.connect(lead.creature_id, late.creature_id, channel="docs")
         await say(lead, "docs", "@late and now this")
-        await wait_until(lambda: "and now this" in read_by(late), timeout=10)
+        await wait_until(lambda: "and now this" in read_by(late))
         said = read_by(late)
         places = [said.find(f"word {number}") for number in range(3)]
         assert -1 < places[0] < places[1] < places[2] < said.find("and now this")
@@ -164,7 +165,7 @@ async def test_who_is_connected_from_elsewhere_is_told_of_what_was_said(node):
         # A second line between the two is no new member.
         await service.connect(near.creature_id, late.creature_id, channel="docs")
         await say(near, "docs", "@late one more")
-        await wait_until(lambda: "one more" in read_by(late), timeout=10)
+        await wait_until(lambda: "one more" in read_by(late))
         assert read_by(late).count("word 0") == 1
 
         # Once both lines are gone, so is the team.
@@ -194,7 +195,7 @@ async def test_two_part_and_the_others_go_on_over_the_same_channel():
         sender = engines["w1"].get_creature(ids["a2"])
         await service.send_channel_message(sender.graph_id, "news", "still there")
         hearer = engines["w2"].get_creature(ids["b2"])
-        await wait_until(lambda: "still there" in read_by(hearer), timeout=10)
+        await wait_until(lambda: "still there" in read_by(hearer))
 
         await service.disconnect(ids["a2"], ids["b2"], channel="news")
         assert not cluster_groups(service)
@@ -222,7 +223,7 @@ async def test_two_sessions_of_one_machine_hear_the_same_channel_of_another():
         async def both_hear(text):
             await service.send_channel_message(tom.graph_id, "plan", text)
             for one in (lea, out):
-                await wait_until(lambda: text in read_by(one), timeout=10, what=text)
+                await wait_until(lambda: text in read_by(one), what=text)
                 assert read_by(one).count(text) == 1
             whole = {tom.graph_id, lea.graph_id, out.graph_id}
             assert record_of(service).team_of(service, tom.graph_id) == whole
@@ -231,7 +232,7 @@ async def test_two_sessions_of_one_machine_hear_the_same_channel_of_another():
                 said = f"{text}, by {part.name}"
                 await service.send_channel_message(part.graph_id, "plan", said)
                 for one in (lea, out):
-                    await wait_until(lambda: said in read_by(one), timeout=10)
+                    await wait_until(lambda: said in read_by(one))
                     assert read_by(one).count(said) == 1
 
         await both_hear("in two sessions")
@@ -255,7 +256,7 @@ async def test_two_sessions_of_one_machine_hear_the_same_channel_of_another():
         assert record_of(service).team_of(service, tom.graph_id) == rest
         await service.send_channel_message(tom.graph_id, "plan", "to one")
         await service.send_channel_message(out.graph_id, "plan", "to one again")
-        await wait_until(lambda: "to one again" in read_by(out), timeout=10)
+        await wait_until(lambda: "to one again" in read_by(out))
         assert "to one" not in read_by(lea)
 
         await service.disconnect(tim.creature_id, out.creature_id, channel="plan")
@@ -263,7 +264,7 @@ async def test_two_sessions_of_one_machine_hear_the_same_channel_of_another():
         # Heard again after the last one had gone.
         await service.connect(tom.creature_id, lea.creature_id, channel="plan")
         await service.send_channel_message(tom.graph_id, "plan", "once more")
-        await wait_until(lambda: "once more" in read_by(lea), timeout=10)
+        await wait_until(lambda: "once more" in read_by(lea))
         assert "once more" not in read_by(out)
 
 
@@ -294,7 +295,6 @@ async def test_what_waits_follows_the_only_session_that_still_hears_it(
         team = {tom.graph_id, lea.graph_id}
         await wait_until(
             lambda: record_of(service).team_of(service, tom.graph_id) == team,
-            timeout=10,
         )
         await service.group.kin.settled()
         graph_id, store = lea.graph_id, w1._session_stores[lea.graph_id]
@@ -312,7 +312,7 @@ async def test_what_waits_follows_the_only_session_that_still_hears_it(
             "w2", tom.graph_id, "plan", graph_id
         )
         await wait_until(
-            lambda: [m.content for m in back.history] == ["before the move"], timeout=10
+            lambda: [m.content for m in back.history] == ["before the move"]
         )
 
 
@@ -337,7 +337,7 @@ async def test_all_hear_again_whichever_machine_a_new_host_meets_first(
             info = await service.add_creature(AgentConfig(name=name), on_node="w2")
             await service.connect(tom.creature_id, info.creature_id, channel="plan")
             hearers.append(engines["w2"].get_creature(info.creature_id))
-            await wait_until(lambda: "lea" in known(), timeout=10)
+            await wait_until(lambda: "lea" in known())
             # From now on it is told later than all that follows.
             monkeypatch.setattr(listeners, "TOGETHER_SECONDS", 2.0)
         if first == "who hears":
@@ -350,7 +350,7 @@ async def test_all_hear_again_whichever_machine_a_new_host_meets_first(
 
         await service.send_channel_message(tom.graph_id, "plan", "all of you")
         for one in hearers:
-            await wait_until(lambda: "all of you" in read_by(one), timeout=10)
+            await wait_until(lambda: "all of you" in read_by(one))
             assert read_by(one).count("all of you") == 1
         team = record_of(service).team_of(service, tom.graph_id)
         assert team == {tom.graph_id, *(one.graph_id for one in hearers)}

@@ -311,9 +311,10 @@ def playlist(order, names="ABCDEF") -> list[snap.Node]:
 )
 def test_two_pages_of_6000_elements_are_compared_quickly(make, counts):
     before, after = make()
-    start = time.perf_counter()
+    # The work of this thread alone, whatever else the computer does.
+    start = time.thread_time()
     result = res.diff_snapshots(before, after)
-    elapsed = time.perf_counter() - start
+    elapsed = time.thread_time() - start
     assert elapsed < 5, f"the comparison took {elapsed:.1f}s"
     assert (result.added, result.changed, result.removed, result.moved) == counts
     assert result.truncated

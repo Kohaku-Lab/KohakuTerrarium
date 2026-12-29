@@ -243,7 +243,7 @@ async def test_the_result_of_an_older_turn_stays_with_the_retried_one(tmp_path, 
         await say(turns, "go on")
         await say(turns, "question")
         turns.gate.release.set()
-        await wait_until(lambda: turns.llm.call_count == 4, timeout=10)
+        await wait_until(lambda: turns.llm.call_count == 4)
         await turns.settle()
         await retry(turns)
         assert comparable(live(turns)[-2:]) == [RESULT, ("assistant", "again")]

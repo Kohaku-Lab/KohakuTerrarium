@@ -820,7 +820,6 @@ async def test_windows_a_read_page_opens_are_closed_and_those_of_the_agent_stay(
     assert any(url.endswith("/child?from=agent") for url in urls), urls
     await wait_until(
         lambda: not any("from=read" in p.url for p in live._stack.browser.pages()),
-        timeout=10,
     )
     assert not any("from=read" in tab.page.url for tab in live._tabs)
     for tab in list(live._tabs)[1:]:
@@ -916,7 +915,7 @@ async def test_a_policy_without_loopback_blocks_fetch_redirect_and_popup(
             await session.navigate(target)
         public = f"http://site.test:{site.port}"
         await start(session, public + "/fetcher")
-        for _ in range(100):
+        for _ in range(300):
             title = (await session.evaluate("document.title")).text.split("\n")[2]
             if title != '"F"':
                 break
@@ -1008,7 +1007,7 @@ async def crash_and_recover(live, site):
     await live.close()
     assert live.state == "closed"
     survivors = []
-    for _ in range(150):
+    for _ in range(300):
         survivors = [pid for pid in pids + fresh if process_alive(pid)]
         if not survivors:
             break

@@ -65,9 +65,7 @@ class TestBuildRuntimeGraphSection:
             )
             t._runtime_prompt.attach()
             await t.add_channel(alice.graph_id, "plans")
-            await wait_until(
-                lambda: any("- `plans`" in text for text in shown), timeout=5
-            )
+            await wait_until(lambda: any("- `plans`" in text for text in shown))
         finally:
             t._runtime_prompt.detach()
             await t.shutdown()

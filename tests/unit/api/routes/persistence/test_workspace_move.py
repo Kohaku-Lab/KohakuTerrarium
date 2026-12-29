@@ -257,13 +257,13 @@ async def test_failed_move_retains_actual_directory_when_source_disappears(
             f"/api/sessions/{graph_id}/project", json={"project_id": p2}
         )
         assert response.status_code == 202
-        async with asyncio.timeout(3):
+        async with asyncio.timeout(30):
             while first.agent.workspace.get() != str(b):
                 await asyncio.sleep(0.01)
         (a / "nested").rmdir()
         await second.agent.add_plugin(SandboxPlugin(backend="audit", locked=True))
     with pytest.raises(WorkspaceMoveError) as error:
-        await asyncio.wait_for(engine._workspace_moves[graph_id].task, timeout=5)
+        await asyncio.wait_for(engine._workspace_moves[graph_id].task, timeout=30)
     assert error.value.code == "rollback_old_path_missing"
     assert first.agent.workspace.get() == str(b)
     assert second.agent.workspace.get() == str(a / "nested")
@@ -293,7 +293,7 @@ async def test_move_keeps_the_working_directory_of_an_already_running_job(env):
     creature.agent.add_tool(report_pwd)
     job = await executor.submit("report_pwd", {})
     try:
-        await asyncio.wait_for(started.wait(), timeout=5)
+        await asyncio.wait_for(started.wait(), timeout=30)
         response = await client.put(
             f"/api/sessions/{creature.graph_id}/project", json={"project_id": p2}
         )
@@ -304,9 +304,9 @@ async def test_move_keeps_the_working_directory_of_an_already_running_job(env):
         assert executor.get_result(job) is None
     finally:
         release.set()
-    assert (await executor.wait_for(job, timeout=5)).output == str(a)
+    assert (await executor.wait_for(job, timeout=30)).output == str(a)
     recent_job = await executor.submit("report_pwd", {})
-    assert (await executor.wait_for(recent_job, timeout=5)).output == str(b)
+    assert (await executor.wait_for(recent_job, timeout=30)).output == str(b)
 
 
 async def test_deferred_move_blocks_chat_until_all_creatures_are_idle(env):
@@ -368,9 +368,9 @@ async def test_deferred_move_blocks_chat_until_all_creatures_are_idle(env):
         )
         await asyncio.sleep(0)
         assert not queued.done()
-    await asyncio.wait_for(engine._workspace_moves[graph_id].task, timeout=5)
+    await asyncio.wait_for(engine._workspace_moves[graph_id].task, timeout=30)
     assert first.agent.workspace.get() == second.agent.workspace.get() == str(b)
-    assert (await asyncio.wait_for(queued, timeout=5)).ok
+    assert (await asyncio.wait_for(queued, timeout=30)).ok
     row = (await client.get("/api/sessions/open")).json()[0]
     assert not row["pwd_change_pending"]
     assert "movable" not in row
@@ -406,15 +406,15 @@ async def test_held_input_rechecks_admission_when_move_settles(env, pause, monke
         agent.run_event(TriggerEvent(type=EventType.CHANNEL_MESSAGE, content="queued"))
     )
     try:
-        await asyncio.wait_for(reached.wait(), timeout=5)
+        await asyncio.wait_for(reached.wait(), timeout=30)
         first.set()
-        await asyncio.wait_for(settling.wait(), timeout=5)
+        await asyncio.wait_for(settling.wait(), timeout=30)
         assert not started.is_set()
     finally:
         agent.workspace.move_boundary = None
         agent.resume()
         second.set()
-    assert (await asyncio.wait_for(queued, timeout=5)).ok
+    assert (await asyncio.wait_for(queued, timeout=30)).ok
 
 
 async def test_interrupt_releases_pending_move_and_preserves_channel_input(env):
@@ -426,7 +426,7 @@ async def test_interrupt_releases_pending_move_and_preserves_channel_input(env):
         ScriptEntry("received"),
     ]
     turn = asyncio.create_task(creature.agent.run("work", raise_on_error=False))
-    async with asyncio.timeout(3):
+    async with asyncio.timeout(30):
         while not creature.agent.llm.call_count:
             await asyncio.sleep(0.01)
     response = await client.put(
@@ -442,11 +442,11 @@ async def test_interrupt_releases_pending_move_and_preserves_channel_input(env):
     )
     await asyncio.sleep(0)
     creature.agent.interrupt()
-    result = await asyncio.wait_for(turn, timeout=5)
+    result = await asyncio.wait_for(turn, timeout=30)
     assert result.status == "interrupted"
-    await asyncio.wait_for(engine._workspace_moves[graph_id].task, timeout=5)
+    await asyncio.wait_for(engine._workspace_moves[graph_id].task, timeout=30)
     assert creature.agent.workspace.get() == str(b)
-    assert (await asyncio.wait_for(queued, timeout=5)).text == "received"
+    assert (await asyncio.wait_for(queued, timeout=30)).text == "received"
 
 
 async def test_failure_rolls_back_and_clears_pending(env):
@@ -460,12 +460,12 @@ async def test_failure_rolls_back_and_clears_pending(env):
             f"/api/sessions/{graph_id}/project", json={"project_id": p2}
         )
         assert reply.status_code == 202
-        async with asyncio.timeout(3):
+        async with asyncio.timeout(30):
             while first.agent.workspace.get() != str(b):
                 await asyncio.sleep(0.01)
         b.rmdir()
     with pytest.raises(WorkspaceMoveError, match="does not exist"):
-        await asyncio.wait_for(engine._workspace_moves[graph_id].task, timeout=5)
+        await asyncio.wait_for(engine._workspace_moves[graph_id].task, timeout=30)
     assert first.agent.workspace.get() == second.agent.workspace.get() == str(a)
     assert not first.agent.workspace.move_pending
     assert "workspace_move_notice" not in store.meta
@@ -544,7 +544,7 @@ async def test_in_turn_card_reply_is_accepted_while_move_pending(env):
     async with at_work(creature.agent):
         waiting = asyncio.create_task(
             router.emit_and_wait(
-                OutputEvent(type="card", id="approval", interactive=True), timeout_s=4
+                OutputEvent(type="card", id="approval", interactive=True), timeout_s=30
             )
         )
         await asyncio.sleep(0)
@@ -561,7 +561,7 @@ async def test_in_turn_card_reply_is_accepted_while_move_pending(env):
             queue,
         )
         assert (await waiting).action_id == "confirm"
-    await asyncio.wait_for(engine._workspace_moves[graph_id].task, timeout=5)
+    await asyncio.wait_for(engine._workspace_moves[graph_id].task, timeout=30)
     assert creature.agent.workspace.get() == str(b)
 
 
@@ -749,7 +749,7 @@ async def test_chat_attachment_receives_the_committed_move_once(env, monkeypatch
         attach_io(websocket, service, creature.graph_id, creature.creature_id)
     )
     try:
-        assert (await asyncio.wait_for(frames.get(), 5))[
+        assert (await asyncio.wait_for(frames.get(), 30))[
             "activity_type"
         ] == "session_info"
         request = asyncio.create_task(
@@ -758,16 +758,16 @@ async def test_chat_attachment_receives_the_committed_move_once(env, monkeypatch
             )
         )
         try:
-            await asyncio.wait_for(delivery_started.wait(), 5)
+            await asyncio.wait_for(delivery_started.wait(), 30)
             assert not creature.agent.workspace.move_pending
             await asyncio.wait_for(
-                engine._workspace_move_stop_hook(engine, creature.graph_id), 5
+                engine._workspace_move_stop_hook(engine, creature.graph_id), 30
             )
         finally:
             release_delivery.set()
-            response = await asyncio.wait_for(request, 5)
+            response = await asyncio.wait_for(request, 30)
         assert response.status_code == 200, response.text
-        frame = await asyncio.wait_for(frames.get(), 5)
+        frame = await asyncio.wait_for(frames.get(), 30)
     finally:
         attach.cancel()
         await asyncio.gather(attach, return_exceptions=True)

@@ -15,6 +15,7 @@ from kohakuterrarium.terrarium.channels.channels import restore_listen_triggers
 from kohakuterrarium.terrarium.channels.rename import rename_live_channel
 from kohakuterrarium.terrarium.graph.snapshot import replay, snapshot
 from kohakuterrarium.terrarium.tools.send import SendChannelTool
+from tests.helpers.waiting import wait_until
 
 
 async def _pair():
@@ -75,7 +76,7 @@ async def test_rename_retains_queue_delivery_and_stop_restart(tmp_path):
         )
         if task is not None:
             assert manager._tasks["channel_bob_news"] is task
-        assert (await subscription.receive(timeout=1)).content == "queued"
+        assert (await subscription.receive(timeout=30)).content == "queued"
         context = ToolContext(
             agent_name="alice",
             creature_id=alice.creature_id,
@@ -88,10 +89,11 @@ async def test_rename_retains_queue_delivery_and_stop_restart(tmp_path):
         )
         assert not sent.error
         manager.resume_all()
-        await asyncio.sleep(0.05)
-        assert any(
-            "news" in event.content and event.content.endswith("after")
-            for event in bob.agent.processed_events
+        await wait_until(
+            lambda: any(
+                "news" in event.content and event.content.endswith("after")
+                for event in bob.agent.processed_events
+            )
         )
         old = await SendChannelTool()._execute(
             {"channel": "chat", "message": "bad"}, context
@@ -107,10 +109,10 @@ async def test_rename_retains_queue_delivery_and_stop_restart(tmp_path):
         await manager.stop_all()
         assert "trigger_chat" not in channel._subscribers
         restore_listen_triggers(bob)
-        await asyncio.sleep(0.05)
+        await wait_until(lambda: channel._subscribers)
         await channel.send(ChannelMessage(sender="alice", content="restarted"))
-        await asyncio.sleep(0.05)
-        assert any("restarted" in event.content for event in bob.agent.processed_events)
+        heard = bob.agent.processed_events
+        await wait_until(lambda: any("restarted" in one.content for one in heard))
     finally:
         for creature in engine._creatures.values():
             await creature.agent.trigger_manager.stop_all()

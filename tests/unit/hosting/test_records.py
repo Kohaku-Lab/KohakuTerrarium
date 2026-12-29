@@ -29,7 +29,7 @@ def test_atomic_update_tolerates_brief_windows_reader(tmp_path):
         writer = threading.Thread(target=publish)
         writer.start()
         time.sleep(0.15)
-    writer.join(timeout=3)
+    writer.join(timeout=30)
     assert not writer.is_alive() and not failures
     assert json.loads(path.read_text()) == {"after": True}
 
@@ -64,10 +64,10 @@ def test_record_read_recovers_after_windows_byte_lock_release(tmp_path, monkeypa
         reader = threading.Thread(target=read)
         reader.start()
         try:
-            assert denied.wait(2), "Reader did not encounter the held byte lock"
+            assert denied.wait(30), "Reader did not encounter the held byte lock"
         finally:
             held.seek(0)
             msvcrt.locking(held.fileno(), msvcrt.LK_UNLCK, 1)
-            reader.join(timeout=3)
+            reader.join(timeout=30)
     assert not reader.is_alive() and not failures
     assert results == [expected]

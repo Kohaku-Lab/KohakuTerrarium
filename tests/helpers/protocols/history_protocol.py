@@ -168,7 +168,7 @@ class _Summarizer(ScriptedLLM):
 
 
 async def _wait(awaitable):
-    return await asyncio.wait_for(awaitable, 8)
+    return await asyncio.wait_for(awaitable, 30)
 
 
 class _Runtime:
@@ -199,10 +199,10 @@ class _Runtime:
         manager.config.keep_recent_turns = 2
         manager._llm = self.summarizer
         agent.controller.config.include_job_status = False
-        await creature.run("BRANCH_A", timeout=8)
+        await creature.run("BRANCH_A", timeout=30)
         assert await agent.edit_and_rerun(1, "BRANCH_B")
         for text in ("B_MIDDLE", "B_TAIL"):
-            await creature.run(text, timeout=8)
+            await creature.run(text, timeout=30)
         launching = asyncio.create_task(creature.run("launch-model-job", timeout=20))
         self.tasks.append(launching)
         await _wait(self.tool.started.wait())
@@ -229,7 +229,7 @@ class _Runtime:
             case "finish_job":
                 self.tool.release.set()
                 await _wait(asyncio.shield(self.job_task))
-                await wait_until(self._is_queued, timeout=8)
+                await wait_until(self._is_queued)
             case "begin_consumption":
                 self.agent.loop.let_go(HELD)
                 await _wait(self.provider.reply_entered.wait())

@@ -84,7 +84,7 @@ async def test_no_request_waits_for_the_resume_and_logins_stay_open(saved):
             return {one.type for one in host.open_requests("w1")}
 
         # Only a look at the job is under way, and the logins of the resume.
-        await wait_until(lambda: waiting() == {"resume", "job_read"}, timeout=5)
+        await wait_until(lambda: waiting() == {"resume", "job_read"})
         slow.go.set()
         sid, meta, pwd_exists, _path, creatures = await resuming
         assert slow.asked == ["openai/gpt-6"]

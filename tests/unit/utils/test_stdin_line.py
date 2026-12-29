@@ -47,10 +47,10 @@ async def test_the_line_of_a_read_given_up_on_goes_to_the_next_caller(
     else:
         waiting.cancel()
         with pytest.raises(asyncio.CancelledError):
-            await asyncio.wait_for(waiting, 1)
+            await asyncio.wait_for(waiting, 30)
 
     keyboard.lines.put("typed later\n")
-    line = await asyncio.wait_for(next_line(keyboard.readline, asyncio.Event()), 5)
+    line = await asyncio.wait_for(next_line(keyboard.readline, asyncio.Event()), 30)
     assert line == "typed later\n"
     assert keyboard.reads == 1
 

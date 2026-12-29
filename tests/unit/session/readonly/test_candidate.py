@@ -138,7 +138,7 @@ def test_a_writer_waits_until_the_reader_has_closed_and_others_do_not(
     try:
         assert closing_now.wait(10)
         writer.start()
-        wait_until_sync(lambda: GATE.snapshot(session).legacy_pending == 1, timeout=10)
+        wait_until_sync(lambda: GATE.snapshot(session).legacy_pending == 1)
         with closing(SessionStore(tmp_path / "other.kohakutr")) as other:
             other.meta["x"] = 1
         assert not opened

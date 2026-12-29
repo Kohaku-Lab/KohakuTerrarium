@@ -72,7 +72,7 @@ def _drive_kwargs() -> dict:
     )
 
 
-async def _wait_for(predicate, *, timeout: float = 8.0):
+async def _wait_for(predicate, *, timeout: float = 30.0):
     """Poll ``predicate`` (async) until truthy or timeout — returns the value."""
     deadline = asyncio.get_event_loop().time() + timeout
     while asyncio.get_event_loop().time() < deadline:

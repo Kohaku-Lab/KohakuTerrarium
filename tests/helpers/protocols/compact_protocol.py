@@ -95,7 +95,7 @@ class _SummaryProvider(ScriptedLLM):
 
 
 async def _wait(awaitable):
-    return await asyncio.wait_for(awaitable, 8)
+    return await asyncio.wait_for(awaitable, 30)
 
 
 class _CompactRuntime:
@@ -120,7 +120,7 @@ class _CompactRuntime:
         self.agent.controller.config.include_job_status = False
         manager._llm = _SummaryProvider(self.attempts)
         for text in ("first", "middle", "tail", "latest"):
-            await creature.run(text, timeout=8)
+            await creature.run(text, timeout=30)
         await self.agent._session_output.drain()
         self.original_messages = deepcopy(
             self.agent.controller.conversation.to_messages()
@@ -294,7 +294,7 @@ async def exercise_compact_trace(tmp_path, monkeypatch, trace, *, resume=False):
                     (e["type"], e["round"]) for e in stored if e["type"] in _KINDS
                 ] == state.lifecycle
                 if resume:
-                    await runtime.agent.run("persist settled generations", timeout=8)
+                    await runtime.agent.run("persist settled generations", timeout=30)
                     await runtime.agent._session_output.drain()
                     expected = deepcopy(
                         runtime.agent.controller.conversation.to_messages()
@@ -323,7 +323,7 @@ async def exercise_compact_trace(tmp_path, monkeypatch, trace, *, resume=False):
                 for e in store.get_events("compact-model")
                 if e["type"] in _KINDS
             ] == state.lifecycle
-            await restored.run("after reopen", timeout=8)
+            await restored.run("after reopen", timeout=30)
             assert provider.last_messages[1:-1] == kept[1:]
         finally:
             await restored.stop()

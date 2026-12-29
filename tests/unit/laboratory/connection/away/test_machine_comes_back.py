@@ -128,7 +128,7 @@ class _Journey:
             at = f"/live/{self.session_id}/creatures/{self.creature_id}"
             at += "/subagents/conversation"
         told = {}
-        for _ in range(400):
+        for _ in range(600):
             for job in jobs:
                 asked = {"job_id": job, "parent": "bay"}
                 answer = (await self.http.get(at, params=asked)).json()
@@ -140,7 +140,7 @@ class _Journey:
 
     async def lines(self, count, read):
         """What ``read`` answers once it has so many lines."""
-        for _ in range(400):
+        for _ in range(600):
             texts, lines = await read()
             if len(lines) == count:
                 return texts, lines
@@ -171,14 +171,12 @@ class _Journey:
                 if e["type"] == "user_message"
             ]
             == list(texts),
-            timeout=10,
         )
         [creature] = self.one.engine.list_creatures()
         there = creature.agent.session_store.load_conversation("bay")
         assert texts[-1] in [message["content"] for message in there]
         await wait_until(
             lambda: store(self.session_id).load_conversation("bay") == there,
-            timeout=10,
             what="the conversation in the copy",
         )
 
@@ -341,7 +339,7 @@ async def test_the_session_is_stopped_or_elsewhere_and_the_machine_leaves_again(
                 view = load_persisted_branch_view(copy, "bay")
                 return _users(events, view), _lines(events)
 
-            await wait_until(lambda: len(kept()[1]) == 2, timeout=10)
+            await wait_until(lambda: len(kept()[1]) == 2)
             assert kept()[0] == texts
             agent = w2.get_creature(it.creature_id).agent
             await agent.select_branch(*second["last"])
@@ -351,13 +349,12 @@ async def test_the_session_is_stopped_or_elsewhere_and_the_machine_leaves_again(
                 "on w1",
                 "alone again",
             ]
-            await wait_until(lambda: kept()[0][-1] == "alone again", timeout=10)
+            await wait_until(lambda: kept()[0][-1] == "alone again")
             # The copy of this computer has all of it, for the next resume.
             store = agent.session_store
             await wait_until(
                 lambda: one.service.mirror.store_for(it.session_id).event_ends()
                 == store.event_ends(),
-                timeout=10,
             )
         # Its own file was not touched, and nothing is sent a second time.
         await one.leave()
@@ -441,7 +438,7 @@ async def test_a_member_is_listed_all_the_time_its_machine_starts_again(
         ends = [session.creatures[0]["creature_id"] for session in started]
         await one.service.connect(*ends, channel="room")
         lead, bay = (session.session_id for session in started)
-        await wait_until(lambda: one.service.mirror.path_of(bay).exists(), timeout=10)
+        await wait_until(lambda: one.service.mirror.path_of(bay).exists())
         away, back = [("bay", False), ("lead", True)], [("bay", True), ("lead", True)]
         seen = []
 
@@ -500,7 +497,7 @@ async def test_a_machine_that_leaves_again_is_not_brought_anything_any_more(
         ends = [session.creatures[0]["creature_id"] for session in started]
         await one.service.connect(*ends, channel="room")
         copy = one.service.mirror.path_of(started[1].session_id)
-        await wait_until(copy.exists, timeout=10)
+        await wait_until(copy.exists)
         await one.leave()
         is_undone = leaves == "while that is undone"
         writes = no_write if is_undone else slow_write
@@ -510,11 +507,11 @@ async def test_a_machine_that_leaves_again_is_not_brought_anything_any_more(
         )
         try:
             await one.restart_worker()
-            await wait_until(reached.is_set, timeout=10, what="the return of bay")
+            await wait_until(reached.is_set, what="the return of bay")
             await one.leave()
         finally:
             goes_on.set()
-        await wait_until(lambda: len(taken_in) == 2, timeout=10, what="its end")
+        await wait_until(lambda: len(taken_in) == 2, what="its end")
         assert taken_in == ["whole", "cancelled"]
 
 
@@ -537,7 +534,7 @@ async def _one_copy_is_broken(tmp_path, monkeypatch, *, not_yet=False):
             await one.service.connect(lead[1], creature, channel="room")
         mirror = one.service.mirror
         copies = [mirror.path_of(sid) for sid, _ in (broken, whole, alone)]
-        await wait_until(lambda: all(copy.exists() for copy in copies), timeout=10)
+        await wait_until(lambda: all(copy.exists() for copy in copies))
         await one.leave()
         if not not_yet:
             mirror.release(broken[0])
@@ -561,7 +558,7 @@ async def test_a_copy_that_nobody_can_read_keeps_only_itself_away(
         def back():
             return {graph.graph_id for graph in one.engine.list_graphs()}
 
-        await wait_until(lambda: back() == {whole, alone}, timeout=10, what="both")
+        await wait_until(lambda: back() == {whole, alone}, what="both")
         team = await _team_of(one, lead)
         assert team.keys() == {lead, broken, whole}
         assert "is damaged" in team[broken]["return_failed"]["error"]

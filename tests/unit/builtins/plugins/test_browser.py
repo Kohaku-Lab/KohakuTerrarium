@@ -118,7 +118,7 @@ class Room:
         proxy = self.plugin.session._stack.proxy
         before = len(proxy.recent())
         reader, writer = await self.ask_proxy(f"GET http://{host}/", host)
-        await asyncio.wait_for(reader.read(), 5)
+        await asyncio.wait_for(reader.read(), 30)
         writer.close()
         return any(
             one.host == host and one.blocked and one.code == "external"
@@ -128,11 +128,11 @@ class Room:
     async def connect(self, port, host="127.0.0.1"):
         """The answer to a ``CONNECT`` and its open streams, if it was let through."""
         reader, writer = await self.ask_proxy(f"CONNECT {host}:{port}", host, port)
-        head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), 5)
+        head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), 30)
         if head.startswith(b"HTTP/1.1 200"):
             return b"", (reader, writer)
         writer.write_eof()
-        head += await asyncio.wait_for(reader.read(), 5)
+        head += await asyncio.wait_for(reader.read(), 30)
         writer.close()
         assert head.startswith(b"HTTP/1.1 403"), head
         return head, None
@@ -175,7 +175,7 @@ async def works(streams) -> bool:
     try:
         writer.write(b"ping")
         await writer.drain()
-        return await asyncio.wait_for(reader.readexactly(4), 5) == b"ping"
+        return await asyncio.wait_for(reader.readexactly(4), 30) == b"ping"
     except (ConnectionError, asyncio.IncompleteReadError):
         return False
 

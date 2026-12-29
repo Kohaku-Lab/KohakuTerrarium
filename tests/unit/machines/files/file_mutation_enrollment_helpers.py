@@ -52,7 +52,7 @@ def make_files_adapter(monkeypatch, tmp_path) -> TerrariumFilesAdapter:
     return TerrariumFilesAdapter(FakeEngine(), FakeNode())
 
 
-def wait_pending(path, count: int = 1, timeout: float = 2.0) -> None:
+def wait_pending(path, count: int = 1, timeout: float = 30.0) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if GATE.snapshot(path).legacy_pending == count:

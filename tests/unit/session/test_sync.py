@@ -265,7 +265,7 @@ class TestMirrorCatchesUp:
         tee.attach()
         store.append_event("a", "note", {"content": "one"})
         copy = mirror.store_for("s")
-        await wait_until(lambda: self._said(copy), timeout=5, what="mirror")
+        await wait_until(lambda: self._said(copy), what="mirror")
         assert link.kinds[:2] == ["meta", "event"]
         assert copy.meta["config_type"] == "agent" and copy.meta["agents"] == ["a"]
         tee.detach()
@@ -273,7 +273,7 @@ class TestMirrorCatchesUp:
         store.append_event("a", "note", {"content": "two"})
         again = SessionEventTee("s", store, link, held={"a": 1})
         again.attach()
-        await wait_until(lambda: len(self._said(copy)) > 1, timeout=5, what="mirror")
+        await wait_until(lambda: len(self._said(copy)) > 1, what="mirror")
         assert self._said(copy) == ["one", "two"]
         again.detach()
 
@@ -298,7 +298,6 @@ class TestMirrorCatchesUp:
         store.append_event("b", "note", {"content": "after"})
         await wait_until(
             lambda: self._said(mirror.store_for("s"), "b")[-1:] == ["after"],
-            timeout=5,
             what="live events after catching up",
         )
         for name in ("a", "b"):
@@ -338,16 +337,14 @@ class TestMirrorCatchesUp:
         link.open.set()
         tee = SessionEventTee("s", store, link)
         tee.attach()
-        await wait_until(lambda: link.metas, timeout=5, what="first metadata")
+        await wait_until(lambda: link.metas, what="first metadata")
         # No await in between, so the sender sees none of them arrive.
         for n in range(count):
             store.append_event("a", "note", {"content": n})
         expected = list(range(count))
         copy = mirror.store_for("s")
         try:
-            await wait_until(
-                lambda: len(self._said(copy)) >= count, timeout=10, what="mirror"
-            )
+            await wait_until(lambda: len(self._said(copy)) >= count, what="mirror")
         finally:
             assert self._said(copy) == expected
         tee.detach()
@@ -401,7 +398,7 @@ class TestMirrorCatchesUp:
         store.append_event("a", "note", {"content": "after"})
         link.open.set()
         copy = mirror.store_for("s")
-        await wait_until(lambda: self._said(copy), timeout=10, what="mirror")
+        await wait_until(lambda: self._said(copy), what="mirror")
         assert self._said(copy) == ["after"]
         assert {key: copy.meta[key] for key in store.meta} == dict(store.meta.items())
         tee.detach()
@@ -421,7 +418,7 @@ class TestMirrorCatchesUp:
             what="mirror",
         )
         assert self._said(mirror.store_for("s")) == list(range(600))
-        await wait_until(lambda: tee.held == {"a": 600}, timeout=5, what="held")
+        await wait_until(lambda: tee.held == {"a": 600}, what="held")
         tee.detach()
 
     async def test_events_recorded_before_are_not_sent_again(self, pair):
@@ -431,9 +428,7 @@ class TestMirrorCatchesUp:
         tee = SessionEventTee("s", store, link)
         tee.attach()
         store.append_event("a", "note", {"content": "new"})
-        await wait_until(
-            lambda: self._said(mirror.store_for("s")), timeout=5, what="mirror"
-        )
+        await wait_until(lambda: self._said(mirror.store_for("s")), what="mirror")
         assert self._said(mirror.store_for("s")) == ["new"]
         tee.detach()
 
@@ -444,12 +439,12 @@ class TestMirrorCatchesUp:
         store.meta["cluster_members"] = ["stale"]
         tee = SessionEventTee("s", store, link)
         tee.attach()
-        await wait_until(lambda: link.metas, timeout=5, what="first metadata")
+        await wait_until(lambda: link.metas, what="first metadata")
         mirror.store_for("s").meta["cluster_members"] = ["current"]
         tee.send_meta()
         store.meta["agents"] = ["a", "b"]
         tee.send_meta()
-        await wait_until(lambda: len(link.metas) > 1, timeout=5, what="metadata")
+        await wait_until(lambda: len(link.metas) > 1, what="metadata")
         assert link.metas[1:] == [{"agents": ["a", "b"]}]
         assert mirror.store_for("s").meta["cluster_members"] == ["current"]
         tee.detach()
@@ -461,7 +456,7 @@ class TestMirrorCatchesUp:
         store.meta["format_version"] = 4
         tee = SessionEventTee("s", store, link)
         tee.attach()
-        await wait_until(lambda: link.metas, timeout=5, what="metadata")
+        await wait_until(lambda: link.metas, what="metadata")
         assert link.metas[0]["format_version"] == 3
         tee.detach()
 
@@ -472,9 +467,7 @@ class TestMirrorCatchesUp:
         tee.attach()
         store.append_event("a:attached:helper:0", "note", {"content": "helper"})
         store.append_event("a", "note", {"content": "host"})
-        await wait_until(
-            lambda: self._said(mirror.store_for("s")), timeout=5, what="mirror"
-        )
+        await wait_until(lambda: self._said(mirror.store_for("s")), what="mirror")
         copy = mirror.store_for("s")
         assert self._said(copy) == ["host"]
         assert self._said(copy, "a:attached:helper:0") == ["helper"]

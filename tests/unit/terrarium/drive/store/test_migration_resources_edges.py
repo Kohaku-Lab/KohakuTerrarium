@@ -137,12 +137,12 @@ class TestMigrateEarlyReturns:
             ):
                 time.sleep(0.01)
             complete_sidecar(path)
-            assert done.wait(5)
+            assert done.wait(30)
             assert errors == []
             assert migration._sidecar_is_complete(dest) is True
         finally:
             holder.release()
-            worker.join(5)
+            worker.join(30)
         assert_idle(path)
 
     def test_incomplete_destination_is_quarantined_then_rebuilt(

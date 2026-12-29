@@ -160,7 +160,6 @@ async def test_what_arrives_at_the_end_of_a_turn(stopped, tmp_path, monkeypatch)
             try:
                 await wait_until(
                     lambda: all(one in said(begun) for one in tokens),
-                    timeout=5,
                     interval=0.001,
                 )
             except AssertionError:

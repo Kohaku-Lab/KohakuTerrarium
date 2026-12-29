@@ -88,5 +88,5 @@ def test_parent_pipe_eof_reaps_owned_child(tmp_path):
             wait_until_sync(marker.exists, what="tunnel program")
         finally:
             os.close(writer)
-            worker.join(timeout=8)
+            worker.join(timeout=30)
     assert not worker.is_alive() and completed == [0]

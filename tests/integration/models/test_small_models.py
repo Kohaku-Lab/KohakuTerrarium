@@ -37,8 +37,16 @@ from tests.helpers.models.small_server import (
     small_server,
     tokens_of,
 )
+from kohakuterrarium.llm import served
 
 pytestmark = pytest.mark.timeout(180)
+
+
+@pytest.fixture(autouse=True)
+def patient(monkeypatch):
+    """The server is asked for its context for as long as a slow computer needs."""
+    monkeypatch.setattr(served, "_ANSWER_S", 30.0)
+
 
 CREATURE = Path(__file__).parents[2] / "fixtures" / "creatures" / "budget_ref"
 CODE = "4711"

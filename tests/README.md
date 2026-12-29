@@ -105,6 +105,10 @@ speed:
 - A test that needs more than half of its limit on one of GitHub's machines
   (`test-times-…`) gets a larger one: over its limit it takes the whole worker along.
 
+`tests/unit/about_tests/test_slow_computers.py` refuses the plain cases. Before a release
+`python scripts/slow_tests/run.py OUT --rate 40 tests/unit tests/integration`, and again
+with `--delays 1` instead of `--rate 40`, runs them all as a slow computer would.
+
 ### Browser-backed tests
 
 `tests/integration/screen/test_browser.py`, `tests/unit/browser/driver/test_driver.py` and

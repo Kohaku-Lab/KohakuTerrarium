@@ -32,7 +32,7 @@ async def test_news_are_heard_after_a_look_that_failed():
         session.refresh_creatures = look
         following = asyncio.create_task(follow_news(session))
         try:
-            await asyncio.wait_for(second.wait(), 5)
+            await asyncio.wait_for(second.wait(), 30)
         finally:
             following.cancel()
             await session.close()

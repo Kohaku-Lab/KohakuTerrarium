@@ -51,10 +51,10 @@ async def test_rerun_starts_from_the_version_on_screen(tmp_path, action):
             start=True,
         )
         agent = creature.agent
-        await creature.run("first wording", timeout=8)
-        await creature.run("follow-up", timeout=8)
+        await creature.run("first wording", timeout=30)
+        await creature.run("follow-up", timeout=30)
         await agent.edit_and_rerun(1, "second wording", turn_index=1)
-        await creature.run("other follow-up", timeout=8)
+        await creature.run("other follow-up", timeout=30)
         await agent.select_branch(1, 1)
 
         entry = _entry(creature, _View())
@@ -127,13 +127,13 @@ async def test_a_retry_shows_and_sends_what_joined_the_turn(tmp_path):
             start=True,
         )
         agent = creature.agent
-        await creature.run("hi", timeout=8)
-        await creature.run("question", timeout=8)
+        await creature.run("hi", timeout=30)
+        await creature.run("question", timeout=30)
         event = message_from("ann", "a note")
         shown = {"from": "ann", "content_preview": "a note"}
         event.notice = EventNotice("wire_inbound", "Inbound from ann", shown)
         await agent.inject_event(event)
-        await creature.run("go on", timeout=8)
+        await creature.run("go on", timeout=30)
 
         view = _View()
         entry = _entry(creature, view)

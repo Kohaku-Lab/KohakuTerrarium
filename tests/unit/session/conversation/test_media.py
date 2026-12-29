@@ -271,7 +271,7 @@ async def test_the_store_serves_others_while_the_record_is_read(
         for at, event in enumerate(paths(events)):
             if at == 1:
                 others = store.submit(int)
-                served.append(bool(wait([others], timeout=5).done))
+                served.append(bool(wait([others], timeout=30).done))
             yield event
 
     monkeypatch.setattr(read, "share_branch_paths", observed)
