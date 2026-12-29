@@ -690,12 +690,12 @@ Windows 上，别的程序短暂占用文件，可能推迟状态文件的原子
 
 ### 嵌入 ASGI 应用
 
-`api.mcp_tools.create_app(config, secret=..., port=..., public_origin=...)` 返回一个 ASGI 应用，有两种模式：
+`api.mcp_tools.create_app(config, secret=...)` 返回一个 ASGI 应用，有两种模式：
 
 - **注册工作区模式**：传入不含 `workspace` 的全局工具配置（`GlobalToolsConfig`）和 `registry=WorkspaceRegistry(...)`，可再带 `base_dir`。行为跟 `kt mcp-serve` 一样：提供 `workspaces` 工具，其他工具要传 `workspace_id`。
 - **固定工作区模式**：传入绑定了 `workspace` 的 `MCPToolsConfig`，不传 `registry` 和 `base_dir`。只服务这一个目录，没有 `workspaces` 工具，工具也不接受 `workspace_id`。
 
-运行它的 lifespan，并**关掉宿主的访问日志**。所有请求（包括发现请求）都要带准确的密钥路径，或者走路径 `/mcp` 并把密钥放在请求头 `KT-MCP-Secret` 里。SDK 看到的是脱敏后的路径，并强制检查允许的 Host/Origin。不要挂载一份没有防护的副本，也不要把 Studio 管理 API 一起发布出去。
+运行它的 lifespan，并**关掉宿主的访问日志**。所有请求（包括发现请求）都要带准确的密钥路径，或者走路径 `/mcp` 并把密钥放在请求头 `KT-MCP-Secret` 里。放行客户端的是这个密钥，用什么主机名连来都行。SDK 看到的是脱敏后的路径。不要挂载一份没有防护的副本，也不要把 Studio 管理 API 一起发布出去。
 
 ## 延伸阅读
 

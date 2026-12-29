@@ -21,16 +21,11 @@ create_app = deferred("kohakuterrarium.api.mcp.tools:create_app")
 
 logger = get_logger(__name__)
 
-# The door has checked the address already; inside there is one name.
-_PORT = 8765
-_HOST = f"127.0.0.1:{_PORT}".encode()
 # The door's own proof, and what the tools would read as facts about the way here.
 _DROPPED = frozenset(
     {
         b"authorization",
         b"cookie",
-        b"host",
-        b"origin",
         SECRET_HEADER.lower().encode(),
     }
 )
@@ -63,7 +58,6 @@ class Workshop:
             app = create_app(
                 GlobalToolsConfig(name="KohakuTerrarium"),
                 secret=self._secret,
-                port=_PORT,
                 registry=self.folders.registry,
                 more=self._extras,
             )
@@ -112,7 +106,7 @@ class Workshop:
             "path": path,
             "raw_path": path.encode(),
             "query_string": b"",
-            "headers": [*kept, (b"host", _HOST)],
+            "headers": kept,
             CALLER_SCOPE_KEY: agent_id,
         }
         await self._app(inner, receive, send)

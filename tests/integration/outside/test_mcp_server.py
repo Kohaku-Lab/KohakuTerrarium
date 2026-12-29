@@ -578,7 +578,6 @@ class TestMCPServer:
                 }
             ),
             secret=secret,
-            port=8765,
             llm_factory=provider,
             registry=registry,
             base_dir=tmp_path,
@@ -590,18 +589,6 @@ class TestMCPServer:
                 for path in ("/mcp", "/mcp/wrong", "/", "/mcp/" + secret + "/"):
                     for method in ("GET", "POST", "DELETE"):
                         assert (await http.request(method, path)).status_code == 404
-                assert (
-                    await http.post(
-                        "/mcp/" + secret, json={}, headers={"host": "evil.example"}
-                    )
-                ).status_code == 421
-                assert (
-                    await http.post(
-                        "/mcp/" + secret,
-                        json={},
-                        headers={"origin": "https://evil.example"},
-                    )
-                ).status_code == 403
                 async with streamable_http_client(
                     "http://127.0.0.1:8765/mcp/" + secret, http_client=http
                 ) as (read, write, _):
@@ -988,7 +975,6 @@ class TestMCPServer:
         restarted = create_app(
             app.state.workspace_pool.config,
             secret=secret,
-            port=8765,
             registry=registry,
             base_dir=tmp_path,
             llm_factory=provider,

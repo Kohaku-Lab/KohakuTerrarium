@@ -20,7 +20,6 @@ from kohakuterrarium.core.jobs.waited import PromotionResult
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
 from kohakuterrarium.mcp_server.config import GlobalToolsConfig, MCPToolsConfig
-from kohakuterrarium.mcp_server.origins import transport_security
 from kohakuterrarium.hosting.records import CALLER_SCOPE_KEY
 from kohakuterrarium.mcp_server.runtime import (
     JobOperationResult,
@@ -144,7 +143,7 @@ def create_app(
     config: MCPToolsConfig | GlobalToolsConfig,
     *,
     secret: str,
-    port: int = 8765,
+    port: int | None = None,
     public_origin: str = "",
     json_response: bool = True,
     llm_factory=None,
@@ -158,7 +157,8 @@ def create_app(
     MCPToolsConfig without a registry or base_dir. ``more`` adds tools by caller.
 
     The hosting server MUST disable access logs, since those run outside ASGI.
-    Bind to loopback and publish via the configured HTTPS tunnel.
+    Bind to loopback and publish via the configured HTTPS tunnel. ``secret`` is what lets a
+    client in, under whatever name it comes; ``port`` and ``public_origin`` decide nothing.
     """
     if registry is None:
         if not isinstance(config, MCPToolsConfig):
@@ -169,9 +169,6 @@ def create_app(
             raise ValueError("base_dir is only supported with a registry")
     elif isinstance(config, MCPToolsConfig):
         raise ValueError("With a registry, use GlobalToolsConfig without a workspace")
-    if not 1 <= port <= 65535:
-        raise ValueError("Invalid listen port")
-    security = transport_security(port, public_origin)
     # Validate before constructing the runtime or loading configured modules.
     MCPSecretPath(None, secret=secret)
     pool = (
@@ -321,7 +318,6 @@ def create_app(
         server,
         json_response=json_response,
         stateless=True,
-        security_settings=security,
     )
 
     @asynccontextmanager
@@ -338,5 +334,4 @@ def create_app(
     )
     app.state.mcp_instance_id = owner.instance_id
     app.state.workspace_pool = pool
-    app.state.mcp_security = security
     return app
