@@ -358,7 +358,7 @@ async function showFrom(id) {
   if (below <= el.clientHeight) viewport.followAfterSend()
   else row.scrollIntoView({ block: "start" })
 }
-const form = useTranscriptForm({ messages: viewport.messages, working: () => viewport.processing.value, whole: () => !conversation.canLoadEarlier.value, show: showFrom, beside: () => !!ctx.side.value })
+const form = useTranscriptForm({ messages: viewport.messages, working: () => viewport.processing.value, whole: () => !conversation.canLoadEarlier.value, show: showFrom, beside: () => !!ctx.side.value, focus: () => composer.composerEl.value?.focus() })
 const turnEndedBy = endedTurns(viewport.messages, () => viewport.processing.value)
 
 function draw(drawn, message, { lastMessage }) {

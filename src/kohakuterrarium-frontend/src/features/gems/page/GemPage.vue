@@ -85,7 +85,7 @@ const props = defineProps({ id: { type: String, required: true }, tab: { type: O
 const emit = defineEmits(["gone"])
 
 const { t } = useI18n()
-const { isCompact } = useDensity()
+const { isCompact, byFinger } = useDensity()
 const keyboard = useSoftKeyboard()
 const { back, alone } = useTouchBack()
 const rootEl = ref(null)
@@ -186,6 +186,18 @@ watch(
 
 const stream = useStream({ entries, fresh, End: () => (gem.value ? h(GivenWork, { name: gem.value.name }) : null), on: { open: openSession, file: fetchFile }, t, locale: () => locale.locale })
 provideTranscriptForm(stream.make)
+watch(
+  () => gems.called,
+  async (called) => {
+    if (called !== props.id) return
+    gems.called = ""
+    if (!beginChat.value) view.value = "chat"
+    only.value = false
+    await nextTick()
+    if (!byFinger.value) stream.focus()
+  },
+  { immediate: true },
+)
 // As much of the diary as the conversation shows.
 let reading = false
 watch([stream.since, () => newestFirst.value.length], async ([since]) => {
