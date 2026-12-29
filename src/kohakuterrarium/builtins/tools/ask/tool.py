@@ -16,6 +16,7 @@ from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.questions.model import (
     in_short,
     is_question_id,
+    named_question,
     read_answer,
     split_version_id,
     told,
@@ -89,12 +90,13 @@ class AskTool(BaseTool):
         title = title_of(args)
         desk = getattr(getattr(router, "widgets", None), "questions", None)
         former = None
-        if asked := str(args.get("id") or "").strip():
+        asked, close = named_question(args)
+        if asked:
             former = await desk.last(asked) if desk is not None else None
             # A name of the asker's own for a first question names no earlier one.
-            if former is None and (is_question_id(asked) or args.get("close")):
+            if former is None and (is_question_id(asked) or close is not None):
                 return ToolResult(error=f"There is no question {asked!r}")
-        if close := str(args.get("close") or "").strip():
+        if close is not None:
             if former is None:
                 return ToolResult(error="`close` needs the `id` of a question")
             desk.settle(former, close)
