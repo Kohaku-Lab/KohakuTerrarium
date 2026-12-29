@@ -65,10 +65,13 @@ async def test_one_whose_bots_cannot_be_read_waits_and_keeps_them(
 
 async def test_a_result_rings_only_where_the_user_wants_it(life, ruby):
     assert view.row(ruby)["ringing"] == []
-    ruby.folder.results.add("done", now=ruby.now(), settings=ruby.gem.settings)
+    drawn = 'done\n<ui><button send="Go">Go on</button></ui>'
+    ruby.folder.results.add(drawn, now=ruby.now(), settings=ruby.gem.settings)
     now = ruby.now()
-    due = {"id": "r1", "at": now, "ring_at": now, "text": "done"}
-    assert view.row(ruby)["ringing"] == [due]
+    [due] = view.row(ruby)["ringing"]
+    assert (due["id"], due["at"], due["ring_at"]) == ("r1", now, now)
+    # A notice has words for what only a page can draw.
+    assert "Go on" in due["text"] and "<" not in due["text"]
     await life.host.change("ruby", {"settings": {"app_notices": False}})
     assert view.row(ruby)["ringing"] == []
     assert view.row(ruby)["unopened_results"] == 1

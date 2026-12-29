@@ -207,7 +207,10 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
             {"match": "How is the shop", "response": "Two orders came in."},
             {"match": "Pack the orders", "response": "Both are packed."},
             {"match": "Mum likes roses", "response": "", "calls": [["kt_book", roses]]},
-            {"match": 'instead of "Likes roses"', "response": "Lilies it is."},
+            {
+                "match": '"Likes lilies" (due 05-09) instead of',
+                "response": "Lilies it is.",
+            },
             {"match": "first wake-up", "response": hello, "calls": [["ask", train]]},
             {"match": "I take the first", "response": "The first it is."},
             {"response": f"I looked at the trains.\n\n{table}"},

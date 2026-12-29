@@ -2,7 +2,6 @@
 
 from typing import Any
 
-from kohakuterrarium.builtins.kt_ui.inline_text import inline_ui_text
 from kohakuterrarium.studio.gems.host.gem import LivingGem
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.record.settings import (
@@ -22,6 +21,9 @@ from kohakuterrarium.studio.gems.talk.prompt import RHYTHM
 from kohakuterrarium.studio.gems.talk.last_words import says_more
 from kohakuterrarium.studio.gems.talk.reasons import trouble, why
 from kohakuterrarium.studio.manage.record.work import WorkItem
+from kohakuterrarium.utils.deferred import deferred
+
+inline_ui_text = deferred("kohakuterrarium.builtins.kt_ui.inline_text:inline_ui_text")
 
 
 def diary_entry(noted: dict[str, Any]) -> dict[str, Any]:

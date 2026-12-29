@@ -5,11 +5,13 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import (
     User,
+    get_auth_config,
     get_optional_user,
     holds_admin_token,
 )
 from kohakuterrarium.api.auth.gates.caller import is_at_the_computer
 from kohakuterrarium.api.auth.gates.entrance_mark import device_of
+from kohakuterrarium.api.auth.gates.host_token import sends_host_token
 from kohakuterrarium.api.auth.gates.page_mark import page_of
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.ways.base import WayError
@@ -26,15 +28,17 @@ def may_answer(
 ) -> bool:
     """Dependency: whether the caller is one KT knows, so that it may let others in.
 
-    That is somebody at this computer, a device or page that was allowed here, or an
-    administrator who signed in. Who may use the switch at all is asked besides. What an
-    account may do for its own phones is in ``own_phones.py``.
+    That is somebody at this computer, a device or page that was allowed here, whoever
+    has the host token, or an administrator who signed in. Who may use the switch at all
+    is asked besides. What an account may do for its own phones is in ``own_phones.py``.
     """
+    host_token = get_auth_config(request).host_token
     return (
         is_at_the_computer(request)
         or (device_of(request.scope) or page_of(request.scope)) is not None
         or (user is not None and user.role == "admin")
         or holds_admin_token(request)
+        or (bool(host_token) and sends_host_token(request.scope, host_token))
     )
 
 
@@ -43,7 +47,7 @@ def answers(may: bool = Depends(may_answer)) -> None:
     if not may:
         message = (
             "a new device is allowed at the computer, on a paired device, "
-            "or by an administrator who signed in"
+            "with the host token, or by an administrator who signed in"
         )
         raise HTTPException(403, {"error": "not_known_here", "message": message})
 
