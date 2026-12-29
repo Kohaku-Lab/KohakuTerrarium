@@ -103,6 +103,17 @@ class RemoteAccess:
         """The address to give to a device now, the one opened last."""
         return next((one.origin for one in self.open_for_devices()), None)
 
+    @property
+    def open_for_an_agent(self) -> str | None:
+        """The address to give to an agent on another computer: one with encryption before
+        one without, then one that stays before one that changes."""
+
+        def worth(one: Opening) -> tuple[bool, bool]:
+            return one.origin.startswith("https:"), not one.way.temporary
+
+        best = max(self.open_for_devices(), key=worth, default=None)
+        return best and best.origin
+
     def open_for_devices(self) -> list[Opening]:
         """Every address where devices come in now, the one opened last first."""
         return self._phones.open_now()

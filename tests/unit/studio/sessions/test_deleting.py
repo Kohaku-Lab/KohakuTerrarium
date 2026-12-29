@@ -7,6 +7,7 @@ import asyncio
 import os
 import shutil
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -24,6 +25,7 @@ from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.mirror.files import SAVED_PATHS_FILE
+from kohakuterrarium.session.sync import complete
 from kohakuterrarium.studio.node.sessions import deleting as on_node
 from kohakuterrarium.studio.persistence.deletion import (
     delete_saved,
@@ -36,7 +38,7 @@ from kohakuterrarium.studio.persistence.session_index import (
 )
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.persistence.store import delete_session_files
-from kohakuterrarium.studio.sessions import deleting, lifecycle
+from kohakuterrarium.studio.sessions import deleting, lifecycle, rejoined
 from kohakuterrarium.studio.sessions.deleting import delete_waiting_copies
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium import Terrarium
@@ -156,6 +158,34 @@ async def test_the_worker_no_longer_reads_what_it_deletes(
             await one.come_back()
         await wait_until(lambda: one.engine._ended_session(sid) is None)
         assert read_meanwhile == [False, False]
+        assert not there.exists()
+
+
+async def test_nothing_holds_the_file_that_was_being_closed(
+    tmp_path, monkeypatch, scripted
+):
+    """Fault: a deletion that came while the threads were busy took back the closing of
+    the file, and Windows deletes no open file."""
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        sid, there, _mirror = await _session_with_picture(one)
+        await lifecycle.stop_session(one.service, sid)
+        await wait_until(lambda: one.engine._ended_session(sid) is None)
+        loop, sent = asyncio.get_running_loop(), asyncio.Event()
+        loop.set_default_executor(threads := ThreadPoolExecutor(1))
+        answers, ask = [], complete.mirror_ends
+
+        async def then_busy(*asked):
+            answers.append(await ask(*asked))
+            if len(answers) == 2:
+                threads.submit(time.sleep, 0.3)
+                sent.set()
+            return answers[-1]
+
+        monkeypatch.setattr(complete, "mirror_ends", then_busy)
+        one.engine._send_added(sid, there)
+        await asyncio.wait_for(sent.wait(), 20)
+        asked = SimpleNamespace(engine=one.engine)
+        await on_node.delete_saved(asked, session_ids=[sid])
         assert not there.exists()
 
 
@@ -325,6 +355,27 @@ async def test_a_worker_that_cannot_do_it_is_asked_again(
         # Deleted again, it goes for good.
         assert not (await one.http.delete(f"/sessions/{sid}")).json()["node_waits"]
         assert not there.exists() and not mirror.exists()
+
+
+async def test_a_worker_that_stays_connected_deletes_it_a_moment_later(
+    tmp_path, monkeypatch, scripted
+):
+    """Fault: only a worker that joined was asked again."""
+    monkeypatch.setattr(rejoined, "DELETE_AGAIN_SECONDS", (0.05, 0.1))
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        sid, there, _mirror = await _session_with_picture(one)
+        real, tries = on_node._delete, []
+
+        def held_at_first(files, artifacts):
+            tries.append(files)
+            if len(tries) < 3:
+                raise PermissionError("another program reads it")
+            return real(files, artifacts)
+
+        monkeypatch.setattr(on_node, "_delete", held_at_first)
+        assert (await one.http.delete(f"/sessions/{sid}")).json()["node_waits"]
+        await wait_until(lambda: not waiting_copies(one.sessions))
+        assert not there.exists()
 
 
 @pytest.mark.parametrize("artifacts", [False, True])

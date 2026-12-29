@@ -13,6 +13,8 @@ ASKED = "the user woke you"
 CHAT = "somebody wrote to you in a chat, see below"
 LETTER = "a creature wrote to you, see below"
 WROTE = "a creature wrote to you meanwhile"
+# The kind of news that tells it who asked in a group and has seen no answer.
+UNANSWERED = "unanswered"
 # Reasons for which it looks at all of KT, also when there is news.
 OF_ITS_DAY = frozenset(
     {plan.FIRST, plan.MORNING, plan.LOOK, plan.EVENING, plan.WEEK, plan.FLOOR, ASKED}
@@ -83,7 +85,9 @@ def is_letter(entry: dict[str, Any]) -> bool:
 def heard(news: Iterable[dict[str, Any]]) -> list[str]:
     """The reasons that ``news`` gives: who wrote, and what became of which sessions."""
     news = list(news)
-    written = {is_letter(entry) for entry in news if entry["kind"] == "message"}
+    written = {
+        is_letter(entry) for entry in news if entry["kind"] in ("message", UNANSWERED)
+    }
     reasons = [
         text for text, letter in ((LETTER, True), (CHAT, False)) if letter in written
     ]
@@ -155,6 +159,7 @@ __all__ = [
     "OUTSIDE",
     "TALKED",
     "TOO_LONG",
+    "UNANSWERED",
     "WROTE",
     "heard",
     "is_letter",

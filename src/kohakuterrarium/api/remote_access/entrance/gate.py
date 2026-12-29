@@ -1,6 +1,7 @@
 """The gate of the entrance: checks every request, then hands it to KT.
 
-It looks at one thing only: whether the request brings the secret of a paired device.
+It looks at one thing only: whether the request brings the secret of a paired device. An
+agent outside KT brings an invitation or a key instead, which KT checks itself.
 Where the connection comes from never counts, because a tunnel program runs on this
 computer and makes everybody look local. A caller without a device gets the pairing
 page or a refusal, always with status 401, and the app is not called.
@@ -19,6 +20,7 @@ from kohakuterrarium.api.auth.gates.entrance_mark import (
     ENTRANCE_SCOPE_KEY,
     PairedDevice,
 )
+from kohakuterrarium.api.auth.gates.link_paths import LINK_PATHS
 from kohakuterrarium.api.auth.gates.page_folder import asked_beside
 from kohakuterrarium.api.remote_access.entrance.address import Address
 from kohakuterrarium.api.remote_access.entrance.connections import Connections
@@ -95,6 +97,9 @@ class EntranceGate:
         by_key = None
         if known and device is None:
             device = by_key = self._device_of_key(scope)
+        if device is None and known and _is_of_kt_link(scope):
+            await self._let_agent_in(scope, receive, send)
+            return
         if device is None:
             await self._answer_stranger(scope, receive, send, headers)
             return
@@ -136,6 +141,20 @@ class EntranceGate:
         return self._devices.known(folder.device, self.address.place)
 
     # ── callers without a device ──────────────────────────────────────
+
+    async def _let_agent_in(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Hand KT what an agent outside sends, which ends with the address."""
+
+        async def receive_while_open() -> Message:
+            message = await receive()
+            # The address may have closed while the body came.
+            is_open = self.for_devices and not self.closing
+            return message if is_open else {"type": "http.disconnect"}
+
+        inner, at = self._scope_for_app(scope), self.address.origin
+        await self._connections.run(
+            None, self._app, inner, receive_while_open, send, at
+        )
 
     async def _answer_stranger(
         self, scope: Scope, receive: Receive, send: Send, headers: Headers
@@ -275,8 +294,9 @@ class EntranceGate:
 
         return send_with_cookie
 
-    def _scope_for_app(self, scope: Scope, device: Device) -> Scope:
-        """The request as KT sees it: from a paired device, never from this computer."""
+    def _scope_for_app(self, scope: Scope, device: Device | None = None) -> Scope:
+        """The request as KT sees it: from a paired device if it has one, never from this
+        computer."""
         kept = [
             (name, value)
             for name, value in scope["headers"]
@@ -287,15 +307,21 @@ class EntranceGate:
         if cookies:
             kept.append((b"cookie", cookies))
         kinds = {"http": ("http", "https"), "websocket": ("ws", "wss")}
-        return {
+        seen = {
             **scope,
             "headers": kept,
-            "client": ("paired-device", 0),
+            "client": ("paired-device" if device else "outside", 0),
             "scheme": kinds[scope["type"]][self.address.secure],
-            ENTRANCE_SCOPE_KEY: PairedDevice(
-                device.id, device.name, self.address.origin
-            ),
         }
+        if device is not None:
+            seen[ENTRANCE_SCOPE_KEY] = PairedDevice(
+                device.id, device.name, self.address.origin
+            )
+        return seen
+
+
+def _is_of_kt_link(scope: Scope) -> bool:
+    return scope["type"] == "http" and scope["path"] in LINK_PATHS
 
 
 def _cookie_parts(headers: Headers) -> list[tuple[str, str]]:

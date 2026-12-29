@@ -294,11 +294,15 @@ kinds; KT picks the likely one and you can change it:
 - `mine`: only for you. The whole conversation appears there, also what you write to
   your Gems in KT, under your name. What it does in its own wakes stays in its
   diary; its results come at the time they would ring.
-- `group`: others read along. The conversation with you never appears there. The Gems
-  reads what is written, and speaks only when it wants to say something there.
+- `group`: others read along. The conversation with you never appears there. Whoever
+  speaks to the Gems there, with `@Ruby` or a reply, is answered there; in the rest of the
+  talk it joins in only when it has something to say. What you ask there it does as if
+  you had asked in KT; what others ask it takes as a wish.
 
-You are heard everywhere, others only where you add them, and in a group you can let
-everybody be heard. Who is not heard gets no answer.
+You are heard everywhere, others only where you add them; who is not heard gets no answer.
+To let a whole group be heard, turn on **Listen to everybody here** for that place on its
+page, or use `--everybody on`; the page also names who wrote there without an answer, and
+one click lets that person be heard.
 
 ```
 kt gems chat Ruby                                 # the places, and who is heard
@@ -389,9 +393,10 @@ kt gems connect Ruby --app qq
    it. This tells KT that the bot is yours, and links your private chat. If it is not in your
    contacts, the link or the QR code adds it and sends the code by itself.
 6. For a group, add the bot to it and write there once what KT shows: `@Ruby` and a short
-   code. In QQ you have another id in every group, so this is how KT knows you there. A code
-   is good for one use; somebody else you want to be heard can use the next one, or be added
-   with `--hear`. A bot of a personal account can join groups that you own or run.
+   code. In QQ you have another id in every group, so this is how KT knows you there: who
+   links a group with the code counts as you in it, so keep it to yourself. A code is good for
+   one use. To have somebody else heard, let them write something there and click their name on
+   the page, or add them with `--hear`. A bot of a personal account can join groups that you own or run.
 
 Places, who is heard and `kt gems chat` work as in Discord. What differs:
 

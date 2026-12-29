@@ -15,6 +15,7 @@ from kohakuterrarium.errors import KTError
 from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.repair.words import UNREADABLE
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.open import close_owned
 from kohakuterrarium.studio.persistence.deletion import (
     delete_row,
     describe_row,
@@ -199,7 +200,7 @@ async def _rename(ui: Asking, path: str, name: str, title: str, url: str) -> Non
             await set_title(store, title)
             await reindex(store)
         finally:
-            await asyncio.to_thread(store.close, update_status=False)
+            await close_owned(store)
     ui.notify(say("renamed: {title}", title=title), "success")
 
 

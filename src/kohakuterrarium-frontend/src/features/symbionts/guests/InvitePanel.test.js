@@ -54,12 +54,26 @@ describe("InvitePanel", () => {
     await by(wrapper, "invite-create").trigger("click")
     await flushPromises()
     const at = window.location.origin
+    expect(by(wrapper, "invite-made").text()).toContain("put the address at which it reaches KT")
     expect(guestsAPI.invite).toHaveBeenCalledWith("g1", { privileged: true, at })
     expect(by(wrapper, "invite-text").text()).toBe("Join:\n\nkt-link join aa-bb")
     await by(wrapper, "invite-copy").trigger("click")
     await flushPromises()
     expect(copyText).toHaveBeenCalledWith("Join:\n\nkt-link join aa-bb\n")
     expect(by(wrapper, "invite-copy").text()).toBe("Copied")
+    // KT has an address open, which the text names by itself.
+    const there = "https://kt.example.com"
+    guestsAPI.invite.mockResolvedValueOnce({
+      code: "c",
+      text: "Join",
+      there,
+      guest_id: "guest_1",
+      expires_at: 1000,
+    })
+    await by(wrapper, "invite-create").trigger("click")
+    await flushPromises()
+    expect(by(wrapper, "invite-made").text()).toContain(there)
+    expect(by(wrapper, "invite-made").text()).not.toContain("put the address")
     wrapper.unmount()
   })
 

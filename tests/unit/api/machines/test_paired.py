@@ -9,18 +9,21 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.accounts.users import create_user
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.db import connection, ensure_migrated
 from kohakuterrarium.api.deps import shared_node, stop_shared
 from kohakuterrarium.api.machines.home_door import HomeDoor
 from kohakuterrarium.api.machines.paired import paired as paired_module
 from kohakuterrarium.api.machines.paired.paired import PairedMachines
-from kohakuterrarium.api.machines.paired.store import MachineStore
+from kohakuterrarium.api.machines.paired.store import Machine, MachineStore
 from kohakuterrarium.laboratory._internal.client import (
     ClientConnector,
     LinkChange,
     NameConflictError,
 )
 from kohakuterrarium.laboratory._internal.handshake import read_hello, refuse
-from kohakuterrarium.laboratory._internal.proof import is_at
+from kohakuterrarium.laboratory._internal.proof import end_pairing, is_at
 from kohakuterrarium.laboratory._internal.protocol import (
     HelloPayload,
     WelcomePayload,
@@ -30,6 +33,7 @@ from kohakuterrarium.laboratory._internal.transport.base import ConnectionClosed
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
 from kohakuterrarium.laboratory.config import ClientConfig
 from kohakuterrarium.laboratory.pairing.address import line_of
+from kohakuterrarium.laboratory.pairing.earlier import read_earlier, shown_of
 from kohakuterrarium.laboratory.pairing.joined import Joined, JoinedFile
 from kohakuterrarium.laboratory.pairing.keys import new_key, public_of
 from tests.helpers.machines.lab_sockets import TOKEN, join
@@ -71,11 +75,25 @@ class _Host:
 
     async def pair(self, name: str = "desk") -> JoinedFile:
         key = new_key()
-        kept = await self.paired.pair(name, public_of(key), None, HERE, ())
+        kept = await self.paired.pair(name, public_of(key), None, HERE)
         file = JoinedFile(self.folder / name)
         host_key = public_of(await self.paired.host_key())
         file.write(Joined(kept.id, HERE, "host", host_key, key))
         return file
+
+    async def asks(
+        self, name: str, *before: Joined, again=(), code="", account=None
+    ) -> Machine:
+        """Let a computer in that shows what it was here before; with ``code`` it shows
+        what it had made for that other one."""
+        body = {"code": "ABCD-EFGH", "key": public_of(new_key())}
+        made_for = code or body["code"], body["key"]
+        body |= shown_of(*made_for, before, again, again)
+        earlier = read_earlier(body)
+        return await self.paired.pair(name, body["key"], account, HERE, earlier)
+
+    def names(self) -> list[str]:
+        return [one["name"] for one in self.paired.rows()]
 
     def connected(self) -> list[str]:
         return [one["name"] for one in self.paired.rows() if one["connected"]]
@@ -213,15 +231,14 @@ async def test_a_paired_machine_that_is_kept_out_stays_out_under_another_id(
 
 
 async def test_a_name_that_another_machine_had_is_not_given_again(host, tmp_path):
-    """Whoever has the name of a machine has its conversations. The same computer, which
-    shows its id, goes on under the name it had."""
+    """Whoever has the name of a machine has its conversations. A machine that came with
+    the pass code and shows its id goes on under the name it had."""
     laboratory = shared_node().laboratory
     laboratory.names.add("lamp", "the-lamp")
     laboratory.names.add("old", "")
 
     async def name_of(name: str, *again: str) -> str:
-        paired = host.paired.pair(name, "key", None, HERE, (), (), again)
-        return (await paired).name
+        return (await host.asks(name, again=again)).name
 
     assert await name_of("lamp", "another", "") == "lamp-2"
     assert await name_of("old", "") == "old-2"
@@ -232,24 +249,119 @@ async def test_a_name_that_another_machine_had_is_not_given_again(host, tmp_path
     assert sorted(both) == ["twin", "twin-2"]
 
 
-async def test_the_pass_code_does_not_give_the_name_of_a_paired_machine(
+async def test_who_was_a_paired_machine_is_shown_by_its_key_and_not_by_its_ids(
+    host, starts
+):
+    """Every host that a computer goes to hears its ids. Else that one ends the pairing
+    with another host, or gets the name and with it the conversations."""
+    file = await host.pair("desk")
+    starts(file, "desk", "the-desk")
+    known = file.read().id
+    was_in = lambda: host.paired.store.get(known).computers == ["the-desk"]
+    await wait_until(was_in, what="desk")
+    mine = file.read()
+
+    knows_ids = replace(mine, key=new_key())
+    assert (await host.asks("desk", knows_ids, again=["the-desk"])).name == "desk-2"
+    # What it showed another host is not good here.
+    another = replace(mine, host_key=public_of(new_key()))
+    assert (await host.asks("desk", another)).name == "desk-3"
+    assert (await host.asks("desk", mine, code="WXYZ-WXYZ")).name == "desk-4"
+    assert host.names()[0] == "desk" and host.connected() == ["desk"]
+
+    # Nor once the desk was removed.
+    await host.paired.remove(known)
+    assert (await host.asks("desk", knows_ids, again=["the-desk"])).name == "desk-5"
+    assert (await host.asks("desk", mine)).name == "desk"
+
+
+async def test_a_machine_that_joins_anew_takes_the_place_of_its_earlier_pairing(host):
+    """Also under another name; its first name is kept for it."""
+    file = await host.pair("desk")
+    first, key = file.read(), new_key()
+    shown = shown_of("ABCD-EFGH", public_of(key), [first], (), ())
+    earlier = read_earlier({"code": "ABCD-EFGH", "key": public_of(key), **shown})
+    second = await host.paired.pair("table", public_of(key), None, HERE, earlier)
+    assert host.names() == ["table"]
+    shared_node().laboratory.names.add("desk", "")
+    assert (await host.asks("desk")).name == "desk-2"
+    now = replace(first, id=second.id, key=key)
+    assert (await host.asks("desk", now)).name == "desk"
+    assert host.names() == ["desk-2", "desk"]
+
+
+async def test_machines_from_before_accounts_are_those_of_the_first_administrator(
     host,
 ):
-    """Not while that one is off either; any other name joins as it always did."""
+    """Both have one laboratory. Else an id is enough for the name after accounts are on."""
+    mine = (await host.pair("desk")).read()
+    shared_node().laboratory.names.add("desk", "the-desk")
+    state = host.paired._app
+    state.auth_config = AuthConfig(multi_user="required", bcrypt_rounds=4)
+    ensure_migrated()
+    with connection() as conn:
+        ada = create_user(conn, "ada", "x", role="admin", bcrypt_rounds=4)
+    knows_ids = replace(mine, key=new_key())
+    stranger = await host.asks("desk", knows_ids, again=["the-desk"], account=ada.id)
+    assert (stranger.name, host.names()) == ("desk-2", ["desk", "desk-2"])
+    assert (await host.asks("desk", mine, account=ada.id)).name == "desk"
+    assert host.names() == ["desk-2", "desk"]
+
+
+async def test_a_machine_that_leaves_cannot_come_in_with_its_key(host, starts):
+    """Else whoever gets its folder is that machine. Its key still gives the name back."""
+    mine = (await host.pair("desk")).read()
+    line = InProcTransport()
+    assert not await end_pairing(line, replace(mine, key=new_key()), "desk")
+    assert host.names() == ["desk"]
+    assert await end_pairing(line, mine, "desk")
+    assert host.names() == []
+    found = JoinedFile(host.folder / "found")
+    found.write(mine)
+    thief = starts(found)
+    await wait_until(lambda: thief.told, what="the answer")
+    assert thief.told == [LinkChange.REMOVED]
+    assert await end_pairing(line, mine, "desk"), "there is nothing left to do"
+    assert (await host.asks("desk", mine)).name == "desk"
+
+
+async def test_a_name_comes_back_from_a_host_that_did_not_know_its_machine(host):
+    """As one of 3.0.0 does not: the computer keeps the keys it had before."""
+    file = await host.pair("desk")
+    key = new_key()
+    unknown = await host.paired.pair("desk", public_of(key), None, HERE)
+    assert unknown.name == "desk-2"
+    file.write(replace(file.read(), id=unknown.id, key=key))
+    assert (await host.asks("desk", file.read(), *file.left())).name == "desk"
+    assert host.names() == ["desk"]
+
+
+async def test_the_pass_code_does_not_give_the_name_of_a_paired_machine(host, starts):
+    """Not while that one is off either, or was removed: then only its own worker may
+    have the name. Any other name joins as it always did."""
     app = create_app()
     app.state.lab_token, app.state.lab_mode = TOKEN, "lab-host"
     app.state.remote_access = SimpleNamespace(
         machines=SimpleNamespace(paired=host.paired)
     )
-    await host.pair("desk")
+    file = await host.pair("desk")
+    starts(file, "desk", "the-desk")
+    known = lambda: host.paired.store.get(file.read().id).computers
+    await wait_until(known, what="the id of its worker")
     door = HomeDoor(app.state)
     await door.open("127.0.0.1", 0)
     try:
         with pytest.raises(NameConflictError):
             await join(door, "desk")
-        lamp = await join(door, "lamp")
-        assert shared_node().laboratory.alive_clients() == {"lamp"}
-        await lamp.stop()
+        await host.paired.remove(file.read().id)
+        # Nobody ever came under this name: it is kept for nobody.
+        await host.paired.remove((await host.pair("lamp")).read().id)
+        with pytest.raises(NameConflictError):
+            await join(door, "desk")
+        for name, machine in (("lamp", ""), ("desk", "the-desk")):
+            worker = await join(door, name, machine=machine)
+            assert shared_node().laboratory.alive_clients() == {name}
+            await worker.stop()
     finally:
         await door.close()
 

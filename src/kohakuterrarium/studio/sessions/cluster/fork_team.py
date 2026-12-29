@@ -14,7 +14,7 @@ from kohakuterrarium.core.conversation.file_note import NOT_IN_BRANCH
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.repair.note import add_file_note
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.lifecycle.open import open_owned_store
+from kohakuterrarium.session.store.lifecycle.open import close_owned, open_owned_store
 from kohakuterrarium.llm.media.stored import artifacts_folder
 from kohakuterrarium.session.store.team.then import team_then
 from kohakuterrarium.studio.persistence.copies import copied_turn_end, until_copied
@@ -193,7 +193,7 @@ async def _moment(path: Path, event_id: int) -> float:
     try:
         return await store.run(moment_of, store, event_id)
     finally:
-        await asyncio.to_thread(store.close, update_status=False)
+        await close_owned(store)
 
 
 async def _last_before(service: Any, part: Part, moment: float) -> int | None:
@@ -216,7 +216,7 @@ async def _last_before(service: Any, part: Part, moment: float) -> int | None:
         last = await store.run(last_before, store, moment)
         return None if await store.run(is_nobody_there, store, last, moment) else last
     finally:
-        await asyncio.to_thread(store.close, update_status=False)
+        await close_owned(store)
 
 
 def _make_team(

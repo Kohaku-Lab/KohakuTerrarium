@@ -80,11 +80,11 @@ On a Mac somebody works at, with Settings -> Computer and browser -> Mac program
 ## Window frame (M10)
 - Windows 11: the title bar and window border take the colour at the top of the page (warm beige in light mode, dark brown in dark mode) and change when the theme is switched; the title text stays readable. On Windows 10 the frame stays the system one.
 
-- Right-click a tab: the operating system's own menu opens (refresh, move to new window, the close commands, then extension actions); Close left/right/others are greyed when nothing applies; Escape closes it without doing anything. In a browser the in-page menu still appears.
+- Right-click a tab: the operating system's own menu opens (refresh, move to new window, the close commands, then extension actions); Close left/right/others are greyed when nothing applies; Escape closes it without doing anything. In a browser and on Linux the in-page menu appears, at the pointer.
 - Ctrl+P (or "Desktop: print this conversation" in the search): the print preview shows the conversation without the tab strip, rail and message box, and long chats continue onto further pages.
 
 - Right-click a session in the left rail: the operating system's menu opens (open or close chat, open or close inspector, open in new window, detach all tabs, end session, then extension actions); Detach is greyed while nothing is open for the session.
-- Right-click a saved session's row under its project in the left rail: the menu offers Delete; confirming removes the session data (generated artifacts retained) and the row disappears at once without a manual refresh. On a remote node's project no menu opens. In a browser the in-page menu appears.
+- Right-click a saved session's row under its project in the left rail: the menu offers Delete; confirming removes the session data (generated artifacts retained) and the row disappears at once without a manual refresh. On a remote node's project no menu opens. In a browser and on Linux the in-page menu appears.
 - Right-click a picture in the chat, on the canvas and in the picture viewer: Copy image pastes into another application, Save image as… asks for a place and writes the file there, Open in a new window shows the picture alone; closing the app closes that window. The same with `kt app`.
 - Right-click empty page areas and chat messages: the WebView's stock Back / Refresh / Save as / Print menu does not open; right-click a text field or selected text and the native menu with Copy / Paste still does.
 - Settings -> Desktop app -> Window material (Windows 11 22H2 or later): choose Mica, restart the app: the left sidebar shows a faint translucent tint of the wallpaper, every other surface stays solid, and dark mode follows the theme. "Off" restores the solid sidebar after a restart. Before Windows 11 22H2 nothing changes.
@@ -106,6 +106,12 @@ On a Mac somebody works at, with Settings -> Computer and browser -> Mac program
 ## Linux (x64 and arm64)
 - Install the `.deb` (Ubuntu 22.04 or later) and the `.rpm` (Fedora) on a real desktop: the app starts from the launcher entry, opens a window, and a `.kohakutr` file and a `kt://` link open in it.
 - Run the `.AppImage` directly: Settings -> Desktop app -> Check for updates offers the install button; on a `.deb` or `.rpm` install the same row offers "Open the releases page" instead.
+- On a Wayland session (KDE) right-click a tab, a project, a running and a saved session in the left rail: KT's own menu opens at the pointer, stays inside the window at its edges, and a click beside it or Escape closes it. Shift+F10 and the menu key open it at the item that has the focus. The same on X11.
+- On Wayland right-click a text field and marked text: the menu of the WebView opens at the pointer, and Copy and Paste work. Right-click a picture: Copy image, Save image as... and Open in a new window work.
+- On Wayland drag a session tab out of the window: a window opens where the desktop puts it, and no text of the page is marked meanwhile. Quit with it open and start again: it comes back, and the main window has its size.
+- Drag a file from the Workspace tree into Dolphin and into an editor, one with a space and a non-ASCII name too: the file arrives. The same on X11.
+- On Wayland show the creatures window from the search: it can be dragged by its head; other windows can cover it. The settings of a desktop pet offer no switch for the desktop.
+- On KDE right-click the tray icon: its menu opens at the icon, and "Show KohakuTerrarium" brings the window back.
 - On a Wayland session the Shortcuts section of Settings -> Desktop app is absent; on X11 the summon shortcut works.
 - Turn on close-to-tray on GNOME without the AppIndicator extension: the window closes with no icon to bring it back, so leave it off there.
 

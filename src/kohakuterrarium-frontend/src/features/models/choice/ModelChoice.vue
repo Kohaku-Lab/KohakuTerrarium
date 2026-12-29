@@ -24,6 +24,7 @@ const props = defineProps({
   save: { type: Function, required: true },
   label: { type: String, default: "" },
   disabled: { type: Boolean, default: false },
+  context: Boolean, // the length of the context is part of the choice
 })
 
 const ANOTHER = "\0another"
@@ -44,5 +45,6 @@ const openPicker = useSettingPicker({
   value: () => (isOption(props.value) ? "" : props.value),
   save: (selector) => props.save(selector),
   disabled: () => props.disabled,
+  context: props.context,
 })
 </script>

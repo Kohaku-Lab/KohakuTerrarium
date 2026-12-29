@@ -5,12 +5,13 @@ import dataclasses
 import hashlib
 import hmac
 import json
+from contextlib import suppress
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import httpx
 import pytest
-from fastapi import FastAPI, WebSocket
+from fastapi import FastAPI, Request, WebSocket
 from websockets.asyncio.client import connect
 
 from kohakuterrarium.api.remote_access import manager
@@ -366,6 +367,70 @@ async def test_a_ticket_whose_body_comes_after_the_closing_is_worth_nothing(remo
     assert said.startswith(b"HTTP/1.1 401") and b"set-cookie" not in said.lower()
     (known,) = remote.status()["devices"]
     assert len(known["places"]) == 1
+
+
+async def test_what_an_agent_sends_ends_with_the_address_it_came_to(app, remote_of):
+    """Two calls of ``kt-link`` are on their way, one to each address; the one of the
+    address that closes for the devices never gets to KT, though it stays for agents."""
+    heard = []
+
+    @app.post("/api/link/call")
+    async def call(request: Request):
+        heard.append(await request.json())
+        return {"text": "done"}
+
+    first, second = _Way(), _Way()
+    second.id = "second"
+    remote = remote_of(first, more=[second])
+    await remote.open("fake")
+    await remote.open("second", remote.agents)
+    await remote.open("second")
+    await _until_open(remote, 2)
+    calls = []
+    for row in remote.status()["openings"]:
+        host = row["address"].removeprefix("http://")
+        reader, writer = await asyncio.open_connection(*host.split(":"))
+        body = json.dumps({"way": row["way"]}).encode()
+        head = f"POST /api/link/call HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n"
+        kind = f"Content-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n"
+        writer.write((head + kind).encode() + body[:5])
+        await writer.drain()
+        # An answer to a later request shows that this one is being read.
+        async with httpx.AsyncClient(base_url=row["address"], trust_env=False) as other:
+            assert (await other.get("/")).status_code == 401
+        calls.append((row["way"], reader, writer, body[5:]))
+    await remote.close(way_id="second")
+    for way, reader, writer, rest in calls:
+        with suppress(OSError):
+            writer.write(rest)
+            await writer.drain()
+            async with asyncio.timeout(30):
+                said = await reader.read()
+            assert (b"done" in said) == (way == "fake")
+        writer.close()
+    assert heard == [{"way": "fake"}]
+
+
+async def test_the_address_for_an_agent_is_the_safest_then_the_one_that_stays(
+    remote_of,
+):
+    """At another computer it needs an address that works for long, best with encryption."""
+    ways = [
+        _Way("http://192.168.1.5:8031", temporary=False),
+        _Way("https://one.example.com"),
+        _Way("https://two.example.com", temporary=False),
+        _Way("https://three.example.com"),
+    ]
+    for way, name in zip(ways, ("fake", "one", "two", "three"), strict=True):
+        way.id = name
+    remote = remote_of(ways[0], more=ways[1:])
+    assert remote.open_for_an_agent is None
+    best = []
+    for count, way in enumerate(ways, 1):
+        await remote.open(way.id)
+        await _until_open(remote, count)
+        best.append(remote.open_for_an_agent)
+    assert best == [ways[at]._target for at in (0, 1, 2, 2)]
 
 
 async def test_who_waits_at_an_address_hears_the_answer_there_only(remote_of):

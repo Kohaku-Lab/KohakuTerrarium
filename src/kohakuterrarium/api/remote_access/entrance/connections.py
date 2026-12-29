@@ -1,4 +1,4 @@
-"""The requests and sockets that paired devices have open now."""
+"""The requests and sockets that paired devices, and agents outside KT, have open now."""
 
 import asyncio
 from collections import Counter
@@ -101,7 +101,8 @@ class Connections:
         self._allowed = allowed
         self._look = look
         self._looking: asyncio.Task[None] | None = None
-        self._open: dict[str, set[_Connection]] = {}
+        # Those of agents, which are no devices, are under None.
+        self._open: dict[str | None, set[_Connection]] = {}
         self._sockets: Counter[str] = Counter()
 
     @property
@@ -111,14 +112,15 @@ class Connections:
 
     async def run(
         self,
-        device_id: str,
+        device_id: str | None,
         app: ASGIApp,
         scope: Scope,
         receive: Receive,
         send: Send,
         at: str = "",
     ) -> None:
-        """Hand one request or socket of a device, come in by ``at``, to ``app``."""
+        """Hand one request or socket of a device, come in by ``at``, to ``app``; no
+        ``device_id`` is one of an agent, which has no sockets."""
         connection = _Connection(scope, receive, send, at)
         self._open.setdefault(device_id, set()).add(connection)
         if self._looking is None and self._allowed is not None:
@@ -146,7 +148,7 @@ class Connections:
         while self._open:
             await asyncio.sleep(self._look)
             # One that is allowed from now on is not in the list that is read now.
-            here = set(self._open)
+            here = set(self._open) - {None}
             try:
                 allowed = await run_in_io_executor(self._allowed)
             except Exception as exc:

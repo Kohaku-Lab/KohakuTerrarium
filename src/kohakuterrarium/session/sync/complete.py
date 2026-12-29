@@ -11,7 +11,11 @@ from kohakuterrarium.session.output.text_buffer import (
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.brief import opened_briefly
-from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
+from kohakuterrarium.session.store.lifecycle.open import (
+    close_owned,
+    finish_owned,
+    open_owned_store,
+)
 from kohakuterrarium.session.sync.ask import mirror_ends
 from kohakuterrarium.session.sync.send import SessionAt, SessionEventTee
 from kohakuterrarium.session.sync.wire import continues
@@ -44,7 +48,7 @@ async def complete_mirror(
     try:
         whole = await store.run(continues, store, ends)
         if whole and await store.run(cut_off_texts, store):
-            await asyncio.to_thread(store.close, update_status=False)
+            await close_owned(store)
             await finish_owned(asyncio.to_thread(_record_cut_off, path))
             store = await open_owned_store(SessionStore.open_readonly, path)
         if not whole:
@@ -59,7 +63,7 @@ async def complete_mirror(
         await mirror_ends(node, session_id)
         return tee.rest_sent
     finally:
-        await asyncio.to_thread(store.close, update_status=False)
+        await close_owned(store)
 
 
 def _record_cut_off(path: str | Path) -> None:

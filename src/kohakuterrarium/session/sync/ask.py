@@ -11,6 +11,7 @@ from kohakuterrarium.session.mirror.channel_sync import ASK_KEY, CHANNEL_TYPE
 from kohakuterrarium.session.own.copies import known_to_tell
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
+from kohakuterrarium.session.store.lifecycle.open import finish_owned
 from kohakuterrarium.session.sync.wire import NAMESPACE
 from kohakuterrarium.utils.logging import get_logger
 
@@ -125,7 +126,7 @@ async def announce_copy(
     It gets the metadata of the file with ``changes``; :func:`~.complete.complete_mirror`
     sends the events.
     """
-    meta = await asyncio.to_thread(read_session_meta, path)
+    meta = await finish_owned(asyncio.to_thread(read_session_meta, path))
     meta.pop(SUCCESSOR_KEY, None)
     meta |= known_to_tell(meta, path) | dict(changes)
     body = {"session_id": session_id, "meta": json_safe(meta)}

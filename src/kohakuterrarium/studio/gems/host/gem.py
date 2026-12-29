@@ -13,6 +13,7 @@ from kohakuterrarium.studio.gems.host.desk import Around, Desk
 from kohakuterrarium.studio.gems.host.session import GemSession, is_lost
 from kohakuterrarium.studio.gems.host.traces import left_behind
 from kohakuterrarium.studio.gems.host.turn import TurnReport, cost_of, run_turn
+from kohakuterrarium.studio.gems.places import asked
 from kohakuterrarium.studio.gems.places.pictures import symbol_parts
 from kohakuterrarium.studio.gems.places.places import GemPlaces
 from kohakuterrarium.studio.gems.record.folder import GemFolder
@@ -40,6 +41,7 @@ from kohakuterrarium.studio.gems.talk.reasons import (
     is_letter,
 )
 from kohakuterrarium.studio.gems.talk.wake_text import shorter, wake_text
+from kohakuterrarium.studio.gems.talk.ways import ANSWERS
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.change.change import interrupt
 from kohakuterrarium.studio.manage.clock import clock_of
@@ -207,6 +209,8 @@ class LivingGem:
         if state.rest_until is not None and not self._asked:
             if now < state.rest_until:
                 return min(*times, state.rest_until)
+        for entry in self.places.unanswered(stopped=self._was_stopped()):
+            self.hear(entry)
         cause = next_wake(self.gem, self.folder.work, now)
         if self._asked or cause.at <= now or self._has_news():
             self._begin_wake(now, cause)
@@ -248,6 +252,12 @@ class LivingGem:
     def _in_turn(self) -> bool:
         creature = self.session.creature
         return creature is not None and creature.agent.in_turn
+
+    def _was_stopped(self) -> bool:
+        """Whether the last turn of its creature was interrupted."""
+        creature = self.session.creature
+        turn = creature.turn_status() if creature is not None else None
+        return (turn or {}).get("state") == "interrupted"
 
     def _make_room(self, now: float) -> float:
         """End a wake that only waits for background work once another is due; when."""
@@ -388,6 +398,7 @@ class LivingGem:
                 sender=sender,
                 kind="group_send",
                 ways=self.places.ways([letter]),
+                hint=ANSWERS.format(**letter) if letter.get("asked_by") else "",
             )
             state.news_handed.append(letter["seq"])
             if is_letter(letter):
@@ -653,7 +664,8 @@ class LivingGem:
         due = {}
         if entry.get("manager"):
             due["due"] = self._held_until(entry["creature"])
-        self.folder.news.append({"at": self._clock.now(), **entry, **due})
+        kept = self.folder.news.append({"at": self._clock.now(), **entry, **due})
+        asked.note(self.gem.state, kept)
         if entry["kind"] == "stopped":
             for item in self.folder.work.open():
                 if item.session_path == entry["path"]:

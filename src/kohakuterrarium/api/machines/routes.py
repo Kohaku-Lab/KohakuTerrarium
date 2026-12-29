@@ -189,10 +189,10 @@ async def switch_login(
 
 @joined_router.delete("/{pairing}")
 async def leave(pairing: str, joined: Any = Depends(joined_hosts)) -> dict[str, Any]:
-    """End the work for a host and forget its pairing here."""
+    """End the work for a host; without ``told`` its user has to remove the computer."""
     with _telling():
-        await joined.leave(pairing)
-    return await joined.overview()
+        is_told = await joined.leave(pairing)
+    return {**await joined.overview(), "told": is_told}
 
 
 __all__ = ["joined_router", "router"]

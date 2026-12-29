@@ -383,7 +383,6 @@ export default {
   "status.channels": "Kanäle",
 
   "status.compactAt": "wird bei {value} verdichtet",
-  "status.selectModel": "Modell wählen",
 
   "status.value.running": "läuft",
   "status.value.idle": "bereit",

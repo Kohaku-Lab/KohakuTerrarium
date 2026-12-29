@@ -336,7 +336,7 @@ def test_the_desktop_app_keeps_working_and_offers_no_code(make, monkeypatch):
         assert client.get(BASE).json()["pages"]["offered"] is False
         asked = client.post(f"{BASE}/pages/code", json={})
         assert asked.json()["detail"]["error"] == "desktop_only"
-        assert client.get("/api/settings/keys", headers=PAGE).status_code == 403
+        assert client.get("/api/settings/keys", headers=PAGE).status_code == 401
 
 
 def test_the_files_of_an_extension_frame_keep_loading(make):

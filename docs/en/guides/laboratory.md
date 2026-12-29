@@ -156,7 +156,10 @@ lost computer, change the keys of the providers too. If it also joined
 once with the pass code that is good now, it can still come in with that in your home network: KT says so at that
 moment and has a button for a new pass code.
 
-**Leave.** On the other computer: **Leave** on its page, or `kt join --leave`. Its folder with the sessions stays.
+**Leave.** On the other computer: **Leave** on its page, or `kt join --leave`. The pairing ends on both sides. Its
+folder with the sessions stays, and so does a key, by which it gets its name back when it joins again with a new code.
+When this KT cannot be reached at that moment, the other computer says so: press **Remove** here too, as whoever gets
+that folder could come in with the key until then.
 
 - One computer can work for several KTs: join each of them. Each has a folder of its own there.
 - With user accounts, administrators pair computers. A computer belongs to the account of who allows it, or to

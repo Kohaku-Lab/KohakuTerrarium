@@ -85,18 +85,26 @@ async def test_a_device_that_another_server_removed_loses_its_socket():
     async def listen(scope, receive, send):
         heard.append((await receive())["code"])
 
+    async def call(scope, receive, send):
+        heard.append((await receive())["type"])
+
     phone, phone_task = await _open(connections, "phone", listen)
     tablet, tablet_task = await _open(connections, "tablet", listen)
     allowed.remove("phone")
     await asyncio.wait_for(phone_task, 30)
     assert phone.sent == [{"type": "websocket.close", "code": DEVICE_REMOVED}]
     assert connections.connected == {"tablet"} and tablet.sent == []
+    # An agent outside KT is no device: it stays until its address closes.
+    _, agent = await _open(connections, None, call, "http")
     # One that comes after everybody left is looked after too.
     allowed.remove("tablet")
     await asyncio.wait_for(tablet_task, 30)
     _, late = await _open(connections, "phone", listen)
     await asyncio.wait_for(late, 30)
-    assert heard == [DEVICE_REMOVED] * 3
+    assert heard == [DEVICE_REMOVED] * 3 and not agent.done()
+    await connections.end_all(ADDRESS_CLOSED, "home")
+    await asyncio.wait_for(agent, 30)
+    assert heard[3:] == ["http.disconnect"]
 
 
 @pytest.mark.parametrize("code", [ENTRANCE_CLOSED, ADDRESS_CLOSED])

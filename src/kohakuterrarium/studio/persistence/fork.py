@@ -5,7 +5,6 @@ Derives child paths, validates optional fork mutations, and drives
 remain responsible for path resolution and response mapping.
 """
 
-import asyncio
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager
@@ -23,6 +22,7 @@ from kohakuterrarium.session.migrations import path_for_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.cut import Cut, moment_of as cut_at
 from kohakuterrarium.session.store.lifecycle.open import (
+    close_owned,
     copied_beside,
     open_owned_store,
 )
@@ -241,7 +241,7 @@ async def _to_read(
     finally:
         # Never dispatched through ``run``: close shuts down the affinity executor
         # and cannot wait on itself.
-        await asyncio.to_thread(owned.close, update_status=False)
+        await close_owned(owned)
 
 
 async def fork_session_handler(

@@ -9,6 +9,8 @@ import pytest
 from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.studio.gems.words import WORDS as GEM_WORDS
 from kohakuterrarium.cli.words import HELP, LANGUAGES, WORDS, packages, say, told
+from kohakuterrarium.cli.words.layout import cells, wrapped
+from kohakuterrarium.cli.worker.standing import MOVE, NEW_ADDRESS
 from kohakuterrarium.cli.identity import keys
 from kohakuterrarium.cli.doctor.open_things import open_things_lines
 from kohakuterrarium.llm.profiles.api_keys import get_api_key, save_api_key
@@ -52,6 +54,26 @@ def test_every_sentence_has_its_values_in_every_language():
             continue
         for other in others:
             assert _fields(other) <= _fields(text), (text, other)
+
+
+@pytest.fixture
+def speaks():
+    """Chooses the language of the user."""
+    yield prefer
+    prefer(None)
+
+
+@pytest.mark.parametrize("language", ["en", *LANGUAGES])
+def test_a_command_to_copy_stays_in_one_line_at_any_width(speaks, language):
+    """Else half of it is copied."""
+    speaks(language)
+    for host in ("studio", "a-computer-with-a-long-name", "書房電腦"):
+        told = say(NEW_ADDRESS, host=host, command=MOVE)
+        for width in range(8, 90):
+            lines = wrapped(told, width, whole=MOVE)
+            assert sum(MOVE in line for line in lines) == 1, (width, lines)
+            assert "".join("".join(lines).split()) == "".join(told.split())
+            assert width < 30 or max(map(cells, lines)) <= width, lines
 
 
 @pytest.fixture

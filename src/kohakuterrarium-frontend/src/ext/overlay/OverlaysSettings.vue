@@ -26,13 +26,13 @@
           <el-switch v-if="!isPetOverlay(overlay)" :aria-label="overlay.label" :model-value="isOverlayVisible(overlay.key)" data-test="overlay-switch" @change="toggleOverlay(overlay.key)" />
         </div>
       </div>
-      <div v-if="canUseWindow(overlay) && !overlay.options.firstParty" class="mt-2 flex items-center justify-between gap-3 kt-text-caption" data-test="overlay-window-row">
+      <div v-if="windowPossible(overlay) && !overlay.options.firstParty" class="mt-2 flex items-center justify-between gap-3 kt-text-caption" data-test="overlay-window-row">
         <span>{{ t("overlays.showOnDesktop") }}</span>
         <el-switch :model-value="overlay.options.desktopPet ? windowPreference(overlay.key) !== false : isWindowAllowed(overlay.key)" data-test="overlay-window-switch" @change="(on) => setWindowAllowed(overlay.key, on)" />
       </div>
-      <p v-if="canUseWindow(overlay) && !overlay.options.firstParty" class="mt-1 kt-text-caption text-warm-500" data-test="overlay-window-note">{{ t("overlays.desktopNote") }}</p>
+      <p v-if="windowPossible(overlay) && !overlay.options.firstParty" class="mt-1 kt-text-caption text-warm-500" data-test="overlay-window-note">{{ t("overlays.desktopNote") }}</p>
       <p v-if="windowFailure(overlay.key)" class="mt-2 kt-text-caption text-gem-amber" role="status">
-        {{ windowFailure(overlay.key) }} <button type="button" class="underline" @click="retryOverlayWindow(overlay.key)">{{ t("overlays.retryDesktop") }}</button>
+        {{ windowFailure(overlay.key) }} <button v-if="!wantsWindow(overlay) || windowPossible(overlay)" type="button" class="underline" @click="retryOverlayWindow(overlay.key)">{{ t("overlays.retryDesktop") }}</button>
       </p>
       <details v-if="settingsFor(overlay)" class="mt-3 border-t border-warm-200 pt-3 dark:border-warm-700" data-test="overlay-settings" @toggle="(event) => (expanded[overlay.key] = event.target.open)">
         <FoldSummary class="kt-text-body">{{ settingsFor(overlay).label }}</FoldSummary>
@@ -48,9 +48,8 @@ import { computed, reactive } from "vue"
 
 import FoldSummary from "@/design/FoldSummary.vue"
 import { isOverlayVisible, isWindowAllowed, overlays, resetOverlay, setWindowAllowed, toggleOverlay, isPetOverlay, petSelection, selectPet, showOverlay, hideOverlay } from "@/ext/overlay/overlays"
-import { resetNativeOverlay, retryOverlayWindow, wantsWindow, windowFailure } from "@/ext/overlay/overlayWindows"
+import { resetNativeOverlay, retryOverlayWindow, wantsWindow, windowFailure, windowPossible } from "@/ext/overlay/overlayWindows"
 import { windowPreference } from "@/ext/overlay/overlays"
-import { overlayWindowsSupported } from "@/platform/desktop/hostBridge"
 import { settingsSections } from "@/state/settings/settingsSectionRegistry"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -75,9 +74,5 @@ function settingsFor(overlay) {
 
 function reset(key) {
   if (!resetNativeOverlay(key)) resetOverlay(key)
-}
-
-function canUseWindow(overlay) {
-  return wantsWindow(overlay) && overlayWindowsSupported()
 }
 </script>

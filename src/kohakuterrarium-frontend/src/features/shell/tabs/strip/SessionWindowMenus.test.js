@@ -35,7 +35,10 @@ describe("tab context menu", () => {
   const sessionTab = { id: "attach:graph-1", kind: "attach", target: "graph-1" }
 
   it("anchors a keyboard menu before native fallback, clamps a pointer at the edge and consumes Escape", async () => {
-    const invoke = tauri().mockResolvedValue(false)
+    const shell = { surface: "desktop", protocol: 1, platform: "windows", contextMenus: true }
+    const invoke = tauri().mockImplementation(
+      async (name) => name === "get_desktop_capabilities" && shell,
+    )
     document.documentElement.style.zoom = "1.5"
     vi.stubGlobal("innerWidth", 600)
     vi.stubGlobal("innerHeight", 450)
@@ -173,7 +176,10 @@ describe("rail context menu", () => {
   it.each([0, undefined])(
     "anchors a keyboard context menu to the row when the native menu falls back (detail: %s)",
     async (detail) => {
-      const invoke = tauri().mockResolvedValue(false)
+      const shell = { surface: "desktop", protocol: 1, platform: "windows", contextMenus: true }
+      const invoke = tauri().mockImplementation(
+        async (name) => name === "get_desktop_capabilities" && shell,
+      )
       const wrapper = mountRow()
       vi.spyOn(wrapper.element, "getBoundingClientRect").mockReturnValue(
         new DOMRect(30, 200, 40, 32),

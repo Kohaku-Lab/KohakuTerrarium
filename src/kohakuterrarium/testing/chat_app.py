@@ -76,17 +76,21 @@ class FakeChat:
         text: str,
         *,
         at: float,
+        name: str = "",
         to_bot: bool = False,
         automatic: bool = False,
         files: dict[str, bytes] | None = None,
         symbols: tuple[ChatSymbol, ...] = (),
     ) -> ChatMessage:
-        """Somebody writes; every bot that is connected hears it."""
+        """Somebody writes; every bot that is connected hears it.
+
+        ``author`` is their id, and what they are called when there is no ``name``.
+        """
         message = ChatMessage(
             id=self._new_id(),
             place=place,
             author_id=author,
-            author=author,
+            author=name or author,
             text=text,
             at=at,
             automatic=automatic,

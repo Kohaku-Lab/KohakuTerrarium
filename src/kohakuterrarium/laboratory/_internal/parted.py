@@ -56,11 +56,14 @@ class NamedMachines:
         note = self._notes.get(name)
         return None if note is None else str(note.get("machine") or "")
 
+    def ids(self) -> set[str]:
+        """The machines that the notes were made for, where that is known."""
+        return {str(note.get("machine") or "") for note in self._notes.values()} - {""}
+
     def means(self, name: str, machine: str) -> bool:
         """Whether there is a note for this machine under any name, or for ``name``
         where the machine of either is not known."""
-        known = {str(note.get("machine") or "") for note in self._notes.values()}
-        return (bool(machine) and machine in known) or self.holds(name, machine)
+        return machine in self.ids() or self.holds(name, machine)
 
     def keep_only(self, names: Collection[str]) -> None:
         """Drop every note but those for ``names``."""

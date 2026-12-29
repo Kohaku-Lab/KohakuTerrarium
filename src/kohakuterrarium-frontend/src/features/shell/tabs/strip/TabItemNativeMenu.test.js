@@ -16,6 +16,7 @@ import { createSessionV2, provideSessionV2 } from "@/features/session/model/sess
 import { defineComponent, h, ref } from "vue"
 import { loadView } from "@/platform/pageVersion/lazyView"
 import RailItem from "@/features/shell/rail/running/RailItem.vue"
+import RailProjectRow from "@/features/shell/rail/projects/RailProjectRow.vue"
 import RailProjectSession from "@/features/shell/rail/projects/RailProjectSession.vue"
 import { CHOICE_EVENT, nativeMenuSupported, showNativeMenu } from "@/platform/desktop/nativeMenu"
 
@@ -31,6 +32,14 @@ afterEach(() => {
   delete window.__TAURI_INTERNALS__
   clearActions()
 })
+
+/** The installed app on `platform`; answers every call. */
+function shellOn(platform) {
+  const said = { surface: "desktop", protocol: 1, platform, contextMenus: true }
+  const invoke = vi.fn(async (name) => (name === "get_desktop_capabilities" ? said : true))
+  window.__TAURI_INTERNALS__ = { invoke }
+  return invoke
+}
 
 const choose = (id) => window.dispatchEvent(new CustomEvent(CHOICE_EVENT, { detail: { id } }))
 
@@ -79,8 +88,7 @@ describe("showNativeMenu", () => {
     choose("a")
     expect(picked).not.toHaveBeenCalled()
 
-    const invoke = vi.fn(async () => true)
-    window.__TAURI_INTERNALS__ = { invoke }
+    const invoke = shellOn("windows")
     expect(nativeMenuSupported()).toBe(true)
     expect(await showNativeMenu([{ id: "a", label: "A" }], picked)).toBe(true)
     expect(invoke).toHaveBeenCalledWith("show_context_menu", {
@@ -93,7 +101,7 @@ describe("showNativeMenu", () => {
   })
 
   it("lets a newer menu replace an older one that was dismissed", async () => {
-    window.__TAURI_INTERNALS__ = { invoke: vi.fn(async () => true) }
+    shellOn("macos")
     const first = vi.fn()
     const second = vi.fn()
     await showNativeMenu([{ id: "a", label: "A" }], first)
@@ -102,6 +110,44 @@ describe("showNativeMenu", () => {
     expect(first).not.toHaveBeenCalled()
     expect(second).toHaveBeenCalledWith("b")
   })
+})
+
+describe("a right click in the installed app", () => {
+  const session = { name: "saved", title: "Saved" }
+  const instance = { id: "i", runtime_id: "g", graph_id: "g", config_name: "a", is_live: true }
+  const project = { id: "p", path: "/work/p", node: null, name: "P", saved: true }
+  const PLACES = {
+    tab: [TabItem, { tab: { id: "attach:g", kind: "attach", target: "g" } }],
+    "running session": [RailItem, { instance }],
+    project: [RailProjectRow, { project }],
+    "saved session": [RailProjectSession, { session }],
+  }
+  const ROWS = { "saved session": "div", project: '[data-test="project-row"]' }
+  const table = Object.keys(PLACES).flatMap((place) =>
+    ["linux", "windows", "macos"].map((platform) => [place, platform]),
+  )
+
+  it.each(table)(
+    "on a %s, in the app on %s, opens the menu of the system, on Linux our own",
+    async (place, on) => {
+      const invoke = shellOn(on)
+      const [component, props] = PLACES[place]
+      const wrapper = mount(component, { props, attachTo: document.body })
+      try {
+        const row = wrapper.find(ROWS[place] || ".group")
+        await row.trigger("contextmenu", { clientX: 43, clientY: 61 })
+        await flushPromises()
+        const asked = invoke.mock.calls.some(([name]) => name === "show_context_menu")
+        const menu = document.querySelector('[role="menu"]')
+        expect(asked).toBe(on !== "linux")
+        expect(menu ? [menu.style.left, menu.style.top] : null).toEqual(
+          on === "linux" ? ["43px", "61px"] : null,
+        )
+      } finally {
+        wrapper.unmount()
+      }
+    },
+  )
 })
 
 describe("TabItem in the Tauri shell", () => {
@@ -223,8 +269,7 @@ describe("TabItem in the Tauri shell", () => {
   })
 
   it("shows the system menu and runs the chosen command", async () => {
-    const invoke = vi.fn(async () => true)
-    window.__TAURI_INTERNALS__ = { invoke }
+    const invoke = shellOn("windows")
     const tabs = useTabsStore()
     tabs.openTab({ kind: "settings", id: "settings" })
     tabs.openTab({ kind: "catalog", id: "catalog" })

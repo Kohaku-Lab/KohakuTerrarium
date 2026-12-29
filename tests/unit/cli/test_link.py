@@ -81,7 +81,7 @@ def test_the_text_for_the_agent_is_shown_as_the_server_wrote_it(kt):
         "POST",
         "http://127.0.0.1:8001",
         "sessions/g1/guests/invitations",
-        {"privileged": False, "at": "http://127.0.0.1:8001"},
+        {"privileged": False, "at": "http://127.0.0.1:8001", "chosen": False},
     )
     assert "on another machine: --at" in said
 
@@ -90,7 +90,7 @@ def test_an_address_for_another_machine(kt, monkeypatch):
     monkeypatch.setenv("KT_HOST_TOKEN", "secret")
     _code, said = kt("invite", "--privileged", "--at", "http://box:9/")
     assert "on another machine" not in said
-    body = {"privileged": True, "at": "http://box:9/"}
+    body = {"privileged": True, "at": "http://box:9/", "chosen": True}
     assert kt.asked[-1][3:] == (body, {"X-KT-Host-Token": "secret"})
 
 

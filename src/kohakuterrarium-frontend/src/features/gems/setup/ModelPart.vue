@@ -1,10 +1,7 @@
 <template>
   <div class="flex flex-col gap-1.5">
     <span :class="LABEL">{{ t("gems.setup.model") }}</span>
-    <el-select v-if="!known || standard || models.length" v-model="draft.model" filterable :empty-values="[null, undefined]" :aria-label="t('gems.setup.model')" data-test="gem-model">
-      <el-option value="" :label="unset" />
-      <el-option v-for="name in models" :key="name" :value="name" :label="name" />
-    </el-select>
+    <ModelChoice v-if="!known || standard || models.length" :value="draft.model || ''" :options="[{ value: '', label: unset }]" :save="(model) => (draft.model = model)" :label="t('gems.setup.model')" context data-test="gem-model" />
     <span v-if="known && !standard && !draft.model && !draft.creature" :class="HINT" data-test="gem-no-model"
       >{{ t("gems.setup.noModelHint") }} <button v-if="auth.mayChangeHost" type="button" :class="LINK" data-test="gem-connect" @click="connectModel({ from: { kind: 'gem', id: 'gem' } })">{{ t("gems.setup.connect") }}</button></span
     >
@@ -15,6 +12,7 @@
 import { computed } from "vue"
 
 import { HINT, LABEL, LINK } from "@/design/settings/formText"
+import ModelChoice from "@/features/models/choice/ModelChoice.vue"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { connectModel } from "@/state/setup/state"
 import { useAuthStore } from "@/platform/hosts/auth"

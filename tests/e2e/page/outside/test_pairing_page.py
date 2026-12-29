@@ -4,7 +4,8 @@ The person opens a way for machines, and on the other computer pastes the comman
 shows into the page there. Both show one number; one press lets the computer in. The way
 is closed and opened again: its address is a new one, which the page there takes over. Then
 the computer is removed: the page there says so, and it leaves for good. It also knew the
-pass code of the home network, so the host offers a new one at that moment.
+pass code of the home network, so the host offers a new one at that moment. The computer
+joins once more and leaves while the host is off: the page there says what is left to do.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -19,6 +20,7 @@ from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
 
+REMOTE = "/api/remote-access"
 WIDTHS = (1440, 1000, 400)
 
 
@@ -127,6 +129,20 @@ def test_a_person_pairs_a_computer_of_another_network(tmp_path, browser):
             mine.locator("[data-action=leave]").click()
             mine.wait_for(state="detached", timeout=SHOWN)
             assert there.get("/api/lab/joined")["hosts"] == []
+
+            # It joins again and leaves while the host is off, which has to be told there.
+            code = server.post(f"{REMOTE}/machines/code", {})["machines"]["code"]
+            joins = {"address": code["address"], "code": code["text"]}
+            there.post("/api/lab/joined", joins)
+            request = server.get(REMOTE)["request"]["id"]
+            server.post(f"{REMOTE}/requests/{request}", {"allow": True})
+            mine.wait_for(timeout=60_000)
+            page.close()
+            server.kill()
+            mine.locator("[data-action=leave]").click()
+            on(other, "[data-test=left-untold]").wait_for(timeout=SHOWN)
+            _looks(other, "other-6-untold-400")
+            mine.wait_for(state="detached", timeout=SHOWN)
         finally:
             desk.power_off()
     assert errors == []

@@ -12,6 +12,8 @@ _PIECES = re.compile(
     r"|[^\s\u3000-\u9fff\uff00-\uffef]+[，。、；：！？）」』》】]*"
     r"|\s+"
 )
+# Stands for a space at which no line ends; no text has this private sign.
+_KEPT_SPACE = "\ue000"
 
 
 def cells(text: str) -> int:
@@ -19,10 +21,18 @@ def cells(text: str) -> int:
     return sum(2 if east_asian_width(c) in "WF" else 1 for c in text)
 
 
-def wrapped(text: str, width: int) -> list[str]:
-    """``text`` in lines of at most ``width`` columns."""
+def wrapped(text: str, width: int, whole: str = "") -> list[str]:
+    """``text`` in lines of at most ``width`` columns. ``whole``, a command in it that
+    people copy, stays in one line, also when that is wider."""
+    text = " ".join(text.split())
+    if whole:
+        text = text.replace(whole, whole.replace(" ", _KEPT_SPACE))
+    return [one.replace(_KEPT_SPACE, " ") for one in _lines(text, width)]
+
+
+def _lines(text: str, width: int) -> list[str]:
     lines, line = [], ""
-    for piece in _PIECES.findall(" ".join(text.split())):
+    for piece in _PIECES.findall(text):
         if line and cells(line + piece.rstrip()) > width:
             lines.append(line.rstrip())
             line = ""

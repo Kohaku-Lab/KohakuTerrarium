@@ -68,6 +68,9 @@ class Place:
     # In a group everybody is heard, not only ``people`` (id: name).
     everybody: bool = False
     people: dict[str, str] = field(default_factory=dict)
+    # The owner of the bot, in an app where they have another id in every place: who
+    # linked this one with the code. Empty for a place linked before this was kept.
+    owner_id: str = ""
     # Seconds; None is the usual time of its kind.
     collect_seconds: float | None = None
     # Whether people see that an answer is being written.
@@ -258,6 +261,14 @@ class ChatRecord:
 
     def place(self, key: str) -> Place | None:
         return next((place for place in self.places if place.key == key), None)
+
+    def owner_in(self, place: Place) -> str:
+        """The id of the owner of the bot in ``place``; empty when it is not known."""
+        link = self.link(place.link)
+        # A link has such a code when the ids differ.
+        if place.owner_id or link is None or link.place_code:
+            return place.owner_id
+        return link.owner_id
 
     def mine(self) -> list[Place]:
         return [place for place in self.places if place.kind == MINE]

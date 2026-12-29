@@ -626,7 +626,6 @@ export default {
   "status.runningJobs": "執行中的工作",
   "status.channels": "頻道",
   "status.compactAt": "達到 {value} 時壓縮",
-  "status.selectModel": "選擇模型",
 
   "status.value.running": "執行中",
   "status.value.idle": "閒置",

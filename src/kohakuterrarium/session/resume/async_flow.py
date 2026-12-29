@@ -33,6 +33,7 @@ from kohakuterrarium.session.resume.open import (
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import (
     _finish_cleanup,
+    close_owned,
     open_owned_store,
 )
 from kohakuterrarium.utils.logging import get_logger
@@ -168,7 +169,7 @@ async def resume_agent_async(
         # Any post-open failure must release the writer lock before
         # propagating; close checkpoints WAL and must stay off the loop.
         try:
-            await asyncio.to_thread(store.close, update_status=False)
+            await close_owned(store)
         except Exception:
             logger.warning(
                 "resume_agent_async: closing store after failed resume failed",

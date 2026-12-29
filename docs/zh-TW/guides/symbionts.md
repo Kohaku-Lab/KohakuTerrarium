@@ -48,7 +48,20 @@ kt link invite --kt             # 管理整個 KT
 kt-link join k3f9-w2mc-7hqd-p5ta --at http://127.0.0.1:8001
 ```
 
-代碼只能用一次、10 分鐘內有效。agent 在另一台電腦時，要給它連得到的位址：先用那個位址打開 KT 再邀請，或用 `kt link invite --at http://my-machine:8001`。沒裝 KT 的電腦只要 Python；那段文字也寫 agent 怎麼拿程式。
+代碼只能用一次、10 分鐘內有效。沒裝 KT 的電腦只要 Python；那段文字也寫 agent 怎麼拿程式。
+
+### agent 在另一台電腦
+
+它需要一個連得到 KT 的網址。[從外面使用](use-from-outside.md)開著時，那段文字會自己寫上那個網址。用自己的網址時，先用它打開 KT 再邀請，或用 `kt link invite --at http://my-machine:8001`，或直接換掉文字裡的網址。只要通得到 KT，什麼網址都行，桌面版和沒設登入的 KT 也一樣：agent 在那裡出示代碼或金鑰，不需要別的許可。
+
+以 Tailscale 為例，在 KT 所在的電腦上：
+
+```
+tailscale serve --bg 8001
+kt link invite --at https://my-pc.tail1234.ts.net
+```
+
+第一行會印出網址，填進第二行；`8001` 是 KT 顯示的網址裡的連接埠。
 
 想讓 agent 以後都會用這個指令，把 `kt-link skill` 的輸出存到它放 skill 的地方。只來一次不用：`kt-link join` 會印出它在那個位置要知道的事。
 
@@ -183,7 +196,7 @@ kt-link ask user --id q_1a2b3c --close "選藍色"
 
 ## 誰能加入
 
-代碼就是許可。開了帳號功能時，共生者代表邀請它的帳號，只碰得到那個帳號的東西；帳號停用後它也不能用。它換到的金鑰放在 agent 那台電腦的 `~/.kt-link/`，KT 只存雜湊值。跨網路請用 HTTPS。從外面使用 KT 的那個網址只讓配對過的裝置進來，所以 agent 不能從那裡加入。
+代碼就是許可。開了帳號功能時，共生者代表邀請它的帳號，只碰得到那個帳號的東西；帳號停用後它也不能用。它換到的金鑰放在 agent 那台電腦的 `~/.kt-link/`，KT 只存雜湊值。跨網路請用 HTTPS。從外面使用 KT 的那個網址讓配對過的裝置進來，也讓帶著代碼或金鑰的 agent 進來。
 
 ## 延伸閱讀
 

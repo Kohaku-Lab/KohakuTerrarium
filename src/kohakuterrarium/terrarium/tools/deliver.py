@@ -48,18 +48,22 @@ def deliver_direct(
     reply: ReplyCapture | None = None,
     other_machine: bool = False,
     ways: list[dict[str, Any]] | None = None,
+    hint: str = "",
 ) -> None:
     """Put ``message`` on ``target``'s queue as ``[direct from <source>]``.
 
     The receiver's chat shows it where a turn of the receiver takes it.
     ``reply`` collects the text ``target`` answers with, and the target is told so.
     ``other_machine`` marks a source that does not run here; ``ways`` are those of the
-    message (:mod:`kohakuterrarium.core.incoming.ways`).
+    message (:mod:`kohakuterrarium.core.incoming.ways`). ``hint`` stands after the
+    message for ``target`` alone.
     """
     sender = f"{source.name}, an agent outside KT" if is_guest(source) else source.name
     prompt = f"[direct from {sender}] {message}"
     if reply is not None:
         prompt += f"\n[Your written answer is sent back to {source.name}.]"
+    if hint:
+        prompt += f"\n[{hint}]"
     event = create_creature_output_event(
         source=source.name,
         target=target.name,

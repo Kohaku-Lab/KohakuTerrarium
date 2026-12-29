@@ -1,6 +1,7 @@
 """The program ``kt-link`` as one file, for a machine that has no KT."""
 
 import re
+from functools import cache
 from pathlib import Path
 
 _CLIENT = Path(__file__).with_name("client")
@@ -14,8 +15,10 @@ _FROM_A_PART = re.compile(
 )
 
 
+@cache
 def one_file() -> str:
-    """The parts of ``client/`` one after the other; requires blocking."""
+    """The parts of ``client/`` one after the other, put together once for this process;
+    requires blocking."""
     parts: dict[str, str] = {}
     _add_part("__main__", parts)
     return "\n\n".join([_ABOUT, *parts.values()])

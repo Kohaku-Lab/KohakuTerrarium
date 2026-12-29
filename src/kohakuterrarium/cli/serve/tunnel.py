@@ -374,7 +374,8 @@ def _reason(reason: str | None, detail: str = "") -> str:
 
 
 def _print_wrapped(sentence: str, **values: str) -> None:
-    print("\n".join(wrapped(say(sentence, **values), LINE)))
+    told, command = say(sentence, **values), values.get("command", "")
+    print("\n".join(wrapped(told, LINE, whole=command)))
 
 
 def _print_code(code: dict[str, Any]) -> None:

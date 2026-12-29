@@ -116,6 +116,7 @@ it("changes who is heard in a place, and what the place is for", async () => {
   gems.chat.mockResolvedValue({ apps: [APP], links: [{ ...BOT, places: [PLACE] }] })
   await open()
   const sent = () => gems.changePlace.mock.calls.at(-1)
+  expect(part("gem-chat-unheard").text()).toContain("Eve")
   await part("gem-chat-hear-eve").trigger("click")
   expect(sent()).toEqual(["ruby", "l1", "a/b", { people: { ann: "Ann", eve: "Eve" } }])
   await part("gem-chat-unhear-ann").trigger("click")
@@ -141,6 +142,7 @@ it("shows nobody to listen to in a place that is only mine", async () => {
   gems.chat.mockResolvedValue({ apps: [APP], links: [{ ...BOT, places: [mine] }] })
   await open()
   expect(part("gem-chat-everybody").exists()).toBe(false)
+  expect(part("gem-chat-unheard").exists()).toBe(false)
 })
 
 it("says what is wrong with a bot, checks again and disconnects", async () => {

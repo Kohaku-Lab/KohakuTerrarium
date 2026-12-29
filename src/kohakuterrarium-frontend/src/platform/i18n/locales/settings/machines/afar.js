@@ -56,6 +56,8 @@ export default {
     "joined.move.hint": "KT first makes sure that the same KohakuTerrarium answers there.",
     "joined.leave": "Leave",
     "joined.left": "This computer no longer works for {host}",
+    "joined.left.untold":
+      "{host} could not be told: press Remove beside this computer there, under Settings > Machines.",
     "joined.reason.address_wrong": "This is not an address like brave-river.trycloudflare.com.",
     "joined.reason.another_host":
       "Another KohakuTerrarium answers there. The address stays as it was.",
@@ -126,6 +128,8 @@ export default {
     "joined.move.hint": "KT 會先確認那裡回應的是同一個 KohakuTerrarium。",
     "joined.leave": "退出",
     "joined.left": "這台電腦不再替 {host} 工作",
+    "joined.left.untold":
+      "沒能通知 {host}：請到那邊的「設定 > 電腦」，在這台電腦那一列按「移除」。",
     "joined.reason.address_wrong": "位址要像 brave-river.trycloudflare.com 這樣。",
     "joined.reason.another_host": "那裡回應的是另一個 KohakuTerrarium，位址沒有改。",
     "joined.reason.code_not_valid":
@@ -193,6 +197,7 @@ export default {
     "joined.move.hint": "KT 会先确认那里应答的是同一个 KohakuTerrarium。",
     "joined.leave": "退出",
     "joined.left": "这台电脑不再为 {host} 工作了",
+    "joined.left.untold": "没能通知 {host}：请到那边打开“设置 > 机器”，在这台电脑那一行点“移除”。",
     "joined.reason.address_wrong": "这不像是 brave-river.trycloudflare.com 那样的地址。",
     "joined.reason.another_host": "那里是另一个 KohakuTerrarium，地址没有改。",
     "joined.reason.code_not_valid":
@@ -264,6 +269,8 @@ export default {
     "joined.move.hint": "KT は先に、そこで応答するのが同じ KohakuTerrarium かを確かめます。",
     "joined.leave": "やめる",
     "joined.left": "このコンピューターはもう {host} のために働きません",
+    "joined.left.untold":
+      "{host} に伝えられませんでした。{host} の 設定 > マシン で、このコンピューターの横の「削除」を押してください。",
     "joined.reason.address_wrong": "brave-river.trycloudflare.com のようなアドレスではありません。",
     "joined.reason.another_host":
       "そこで応答しているのは別の KohakuTerrarium です。アドレスは変えていません。",
@@ -338,6 +345,8 @@ export default {
     "joined.move.hint": "KT는 먼저 그곳에서 같은 KohakuTerrarium이 응답하는지 확인합니다.",
     "joined.leave": "나가기",
     "joined.left": "이 컴퓨터는 더 이상 {host}을(를) 위해 일하지 않습니다",
+    "joined.left.untold":
+      "{host}에 알리지 못했습니다. 그곳의 설정 > 머신에서 이 컴퓨터 옆의 ‘제거’를 누르세요.",
     "joined.reason.address_wrong": "brave-river.trycloudflare.com 같은 주소가 아닙니다.",
     "joined.reason.another_host":
       "그곳에서 응답하는 것은 다른 KohakuTerrarium입니다. 주소는 그대로 두었습니다.",
@@ -414,6 +423,8 @@ export default {
     "joined.move.hint": "KT prüft zuerst, ob dort dasselbe KohakuTerrarium antwortet.",
     "joined.leave": "Aufhören",
     "joined.left": "Dieser Computer arbeitet nicht mehr für {host}",
+    "joined.left.untold":
+      "{host} konnte nicht benachrichtigt werden: Drücke dort unter Einstellungen > Maschinen neben diesem Computer auf „Entfernen“.",
     "joined.reason.address_wrong": "Das ist keine Adresse wie brave-river.trycloudflare.com.",
     "joined.reason.another_host":
       "Dort antwortet ein anderes KohakuTerrarium. Die Adresse bleibt, wie sie war.",

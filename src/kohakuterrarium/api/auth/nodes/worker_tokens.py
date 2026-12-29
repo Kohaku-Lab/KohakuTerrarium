@@ -69,6 +69,12 @@ class WorkerTokens:
             raise LookupError(f"no account {user_id} while accounts are off")
         return None
 
+    @staticmethod
+    def main_account() -> int | None:
+        """The account that has what KT worked on before there were accounts; None while
+        there is none. Only where there are or were accounts. Reads files."""
+        return getattr(first_admin(), "id", None)
+
     def owner(self, user_id: int | None) -> User:
         """The active account ``user_id``, or for ``None`` the one of the main token.
 

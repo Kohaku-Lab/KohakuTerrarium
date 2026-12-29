@@ -39,6 +39,8 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 ASK_AGAIN_SECONDS = 5.0
+# The first pause and the longest before a worker is asked again to delete something.
+DELETE_AGAIN_SECONDS = (5.0, 300.0)
 
 
 async def learn_sessions(service: "MultiNodeTerrariumService", node_id: str) -> None:
@@ -64,6 +66,31 @@ async def learn_sessions(service: "MultiNodeTerrariumService", node_id: str) -> 
                 await service.team_names.came_back(back)
             return
         await asyncio.sleep(ASK_AGAIN_SECONDS)
+
+
+async def keep_deleting(service: "MultiNodeTerrariumService", node_id: str) -> None:
+    """Ask a connected worker again for the copies and pearls it did not delete.
+
+    After a longer pause each time, until it has done so; runs until it is cancelled.
+    """
+    left = record_of(service).not_deleted[node_id]
+    while True:
+        await left.wait()
+        pause, longest = DELETE_AGAIN_SECONDS
+        while left.is_set():
+            await asyncio.sleep(pause)
+            left.clear()
+            try:
+                await delete_waiting_copies(service, node_id)
+                await delete_waiting_pearls(service, node_id)
+            except Exception as exc:  # noqa: BLE001 - it is tried again
+                logger.warning(
+                    "what a machine has to delete was not read",
+                    node_id=node_id,
+                    error=str(exc),
+                )
+                left.set()
+            pause = min(2 * pause, longest)
 
 
 async def stop_returned(
@@ -351,4 +378,4 @@ def _entry(
     return entry
 
 
-__all__ = ["follow_sessions", "learn_sessions", "stop_returned"]
+__all__ = ["follow_sessions", "keep_deleting", "learn_sessions", "stop_returned"]

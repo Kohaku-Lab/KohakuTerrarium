@@ -12,7 +12,8 @@ export default {
     "guests.give": "Paste this into your chat with the agent, and add what you want from it:",
     "guests.copied": "Copied",
     "guests.thisComputer":
-      "The agent has to run on this computer; for another one, open KT at an address it can reach.",
+      "For an agent on another computer, put the address at which it reaches KT in place of this one, or open one first: Settings → Phone and remote.",
+    "guests.there": "An agent on another computer comes in at {address}; the text says so.",
     "guests.copy": "Copy",
     "guests.copyFailed": "The browser did not allow copying. Select the text instead.",
     "guests.once": "Works once, until {time}.",
@@ -50,7 +51,9 @@ export default {
     "guests.again": "再建立一個",
     "guests.give": "把這段貼進你和 agent 的對話，再加上你要它做的事：",
     "guests.copied": "已複製",
-    "guests.thisComputer": "agent 要在這台電腦上執行；若在另一台，請用它連得到的網址開啟 KT。",
+    "guests.thisComputer":
+      "agent 若在另一台電腦上，請把這個網址換成它連得到 KT 的網址；還沒有的話，先到「設定 → 手機與遠端」開啟一個。",
+    "guests.there": "另一台電腦上的 agent 從 {address} 進來，文字裡已經寫明。",
     "guests.copy": "複製",
     "guests.copyFailed": "瀏覽器不允許複製，請直接選取文字。",
     "guests.once": "只能用一次，{time} 前有效。",
@@ -86,7 +89,9 @@ export default {
     "guests.again": "再创建一个",
     "guests.give": "把这段粘贴到你和 Agent 的聊天里，再加上要它做的事：",
     "guests.copied": "已复制",
-    "guests.thisComputer": "Agent 要在这台电脑上运行；若在另一台，请用它连得到的网址打开 KT。",
+    "guests.thisComputer":
+      "Agent 若在另一台电脑上，请把这个网址换成它连得到 KT 的网址；还没有的话，先到“设置 → 手机与远程”打开一个。",
+    "guests.there": "另一台电脑上的 Agent 从 {address} 进来，文字里已经写明。",
     "guests.copy": "复制",
     "guests.copyFailed": "浏览器不允许复制，请直接选中文字。",
     "guests.once": "只能用一次，{time} 前有效。",
@@ -125,7 +130,9 @@ export default {
     "guests.give": "これをエージェントとのチャットに貼り付け、してほしいことを書き添えてください：",
     "guests.copied": "コピーしました",
     "guests.thisComputer":
-      "エージェントはこのコンピューターで動いている必要があります。別のマシンの場合は、そこから届くアドレスで KT を開いてください。",
+      "別のコンピューターのエージェントには、このアドレスの代わりに、そこから KT に届くアドレスを書いてください。まだなければ、先に「設定 → スマホとリモート」で開いてください。",
+    "guests.there":
+      "別のコンピューターのエージェントは {address} から入ります。テキストにも書いてあります。",
     "guests.copy": "コピー",
     "guests.copyFailed": "ブラウザーがコピーを許可しませんでした。テキストを選択してください。",
     "guests.once": "1 回だけ使えます（{time} まで）。",
@@ -165,7 +172,9 @@ export default {
     "guests.give": "에이전트와의 채팅에 이 내용을 붙여넣고, 원하는 일을 덧붙이세요:",
     "guests.copied": "복사됨",
     "guests.thisComputer":
-      "에이전트가 이 컴퓨터에서 실행되어야 합니다. 다른 컴퓨터라면 그곳에서 접속할 수 있는 주소로 KT를 여세요.",
+      "다른 컴퓨터의 에이전트라면 이 주소 대신 그곳에서 KT에 접속할 수 있는 주소를 넣으세요. 아직 없다면 먼저 설정 → 휴대폰과 원격에서 여세요.",
+    "guests.there":
+      "다른 컴퓨터의 에이전트는 {address}(으)로 들어옵니다. 텍스트에도 적혀 있습니다.",
     "guests.copy": "복사",
     "guests.copyFailed": "브라우저가 복사를 허용하지 않았습니다. 텍스트를 직접 선택하세요.",
     "guests.once": "한 번만 사용할 수 있으며 {time}까지 유효합니다.",
@@ -206,7 +215,9 @@ export default {
     "guests.give": "Füge das in deinen Chat mit dem Agenten ein und schreib dazu, was er tun soll:",
     "guests.copied": "Kopiert",
     "guests.thisComputer":
-      "Der Agent muss auf diesem Computer laufen; für einen anderen öffne KT unter einer Adresse, die er erreicht.",
+      "Für einen Agenten auf einem anderen Computer setze statt dieser Adresse die ein, unter der er KT erreicht, oder öffne zuerst eine: Einstellungen → Handy & Fernzugriff.",
+    "guests.there":
+      "Ein Agent auf einem anderen Computer kommt über {address} herein; das steht im Text.",
     "guests.copy": "Kopieren",
     "guests.copyFailed": "Der Browser hat das Kopieren nicht erlaubt. Markiere den Text.",
     "guests.once": "Gilt einmal, bis {time}.",
