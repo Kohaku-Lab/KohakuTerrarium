@@ -386,7 +386,8 @@ The composition algebra has lists (`.each`), rounds (`.until`), the first answer
   Settings → Files lists the old files and deletes them when you say so.
 - You can go back to 2.x without moving a file. It opens the old files, without what you did since. What you add
   there is not lost: 3.0 shows it as a session of its own, with "(older KT)" behind its name. Sessions that you began in
-  3.0 do not open in 2.x.
+  3.0 do not open in 2.x; back in 3.0 they open again. If the desktop app itself is still from 2.2 and is set to **Install on launch**, choose
+  **Notify me on launch** under Settings → Version and updates before you restart; then 2.x stays.
 - Long sessions open and switch much faster, and their files are smaller. KT now writes only what is new
   and stores each branch once; before, every turn wrote the whole conversation anew, and each record also carried the numbers of all turns before it. In our test with 3,000 messages the file is 8.4 MB
   instead of 39.8, and KT needs 35 MB of memory to open it instead of 136 (up to 68 the first time, when the file is converted). Ten questions with `/btw` beside a long conversation made its file 0.08 MB larger instead of 6.1.
