@@ -173,6 +173,7 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
     """One press and they write. Its wake and its question stand in the same stream, the other
     creatures of its session do not, and the diary leaves out the talk."""
     train = {"title": "Which train?", "options": [{"name": "7:20"}, {"name": "8:50"}]}
+    roses = {"page": "Mum", "text": "Likes roses"}
     for name in ("ruby", "mina"):
         (tmp_path / name).mkdir()
         (tmp_path / name / "config.yaml").write_text(
@@ -185,6 +186,8 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
         [
             {"match": "How is the shop", "response": "Two orders came in."},
             {"match": "Pack the orders", "response": "Both are packed."},
+            {"match": "Mum likes roses", "response": "", "calls": [["kt_book", roses]]},
+            {"match": '"Likes lilies" instead of', "response": "Lilies it is."},
             {"match": "first wake-up", "response": "", "calls": [["ask", train]]},
             {"response": "I looked at the trains."},
         ],
@@ -247,17 +250,24 @@ def test_a_person_talks_with_a_gem_among_its_wakes(tmp_path, browser):
         said.wait_for()
         assert page.get_by_text("Both are packed.", exact=True).count() == 0
 
-        # A line of the book that comes meanwhile is read and corrected here.
-        book = "/api/gems/book"
-        server.post(f"{book}/lines", {"title": "Mum", "text": "Likes roses"})
+        # What it writes down is corrected here, and it is told so when it wakes.
+        page.locator("[data-test=v2-composer-area]:visible textarea").fill(
+            "Mum likes roses"
+        )
+        page.keyboard.press("Enter")
         part("gem-book").get_by_text("Likes roses").hover()
         part("book-edit").click()
         page.keyboard.press("Control+a")
         page.keyboard.type("Likes lilies")
         page.keyboard.press("Enter")
         part("gem-book").get_by_text("Likes lilies").wait_for()
-        [mum] = server.get(book)["pages"]
+        [mum] = server.get("/api/gems/book")["pages"]
         assert [line["text"] for line in mum["lines"]] == ["Likes lilies"]
+        part("book-before").click()
+        assert part("book-before-text").inner_text() == "Likes roses"
+        wait_until_sync(settled, what="the turn to end", timeout=30)
+        server.post(f"{ruby}/wake", {})
+        page.get_by_text("Lilies it is.").first.wait_for()
 
         part("gem-menu").click()
         part("gem-diary-only").click()

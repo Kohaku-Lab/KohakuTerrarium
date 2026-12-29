@@ -6,6 +6,7 @@ import { defineComponent, h } from "vue"
 
 import { providePearlHost } from "@/features/canvas/cards/pearlHost.js"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
+import { provideTalk } from "@/features/chat/message/talk/talk"
 import { useChatStore } from "@/features/chat/store/chat"
 
 describe("MessageRow app on the canvas", () => {
@@ -105,5 +106,43 @@ describe("a turn made by a typed skill", () => {
     await row.get("button").trigger("click")
     expect(row.text()).toContain("Look at the diff.")
     wrapper.unmount()
+  })
+})
+
+describe("an answer that reads like talking", () => {
+  it("opens from one line to every step, and the run of its calls closes again", async () => {
+    setActivePinia(createPinia())
+    const call = (id, name) => ({ type: "tool", kind: "tool", id, name, args: {}, status: "done" })
+    const parts = [
+      call("c1", "read"),
+      { type: "reasoning", text: "hm" },
+      call("c2", "grep"),
+      call("c3", "glob"),
+      { type: "text", content: "There." },
+    ]
+    const Steps = defineComponent({
+      emits: ["toggle"],
+      setup:
+        (_, { emit }) =>
+        () =>
+          h("button", { class: "steps", onClick: () => emit("toggle") }),
+    })
+    const Host = defineComponent({
+      setup() {
+        provideTalk({ writeTo: () => "", folds: () => true, doing: () => "", Steps })
+        const message = { role: "assistant", id: "m1", parts }
+        return () => h(ChatMessage, { message, messageIdx: 0, tabId: "main" })
+      },
+    })
+    const wrapper = mount(Host)
+    const shown = () => ["read", "grep", "glob"].map((name) => wrapper.text().includes(name))
+    expect(wrapper.findAll(".steps")).toHaveLength(1)
+    expect(shown()).toEqual([false, false, false])
+    await wrapper.find(".steps").trigger("click")
+    const run = wrapper.find("[data-calls] [role=button]")
+    expect(run.attributes("aria-expanded")).toBe("true")
+    expect(shown()).toEqual([true, true, true])
+    await run.trigger("click")
+    expect(run.attributes("aria-expanded")).toBe("false")
   })
 })
