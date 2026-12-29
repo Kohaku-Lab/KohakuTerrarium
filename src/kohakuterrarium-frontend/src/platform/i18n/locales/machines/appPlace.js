@@ -87,7 +87,7 @@ export default {
     "appPlace.stay": "先用這支手機",
     "appPlace.go": "打開 {name}",
     "appPlace.over": "改用另一個網址",
-    "appPlace.unpaired": "這支手機可能已經沒有和 {name} 配對",
+    "appPlace.unpaired": "這支手機和 {name} 的配對可能已經取消了",
     "appPlace.unpaired.hint":
       "在電腦上打開 QR code，再掃一次就好。如果手機現在連的是別的網路，回到原本的網路後，這裡會自己打開。",
     "appPlace.pairAgain": "重新配對",
@@ -132,7 +132,7 @@ export default {
     "appPlace.stay": "先用这部手机",
     "appPlace.go": "打开 {name}",
     "appPlace.over": "改用另一个网址",
-    "appPlace.unpaired": "这部手机可能已经没有和 {name} 配对",
+    "appPlace.unpaired": "这部手机和 {name} 的配对可能已经取消了",
     "appPlace.unpaired.hint":
       "在电脑上打开二维码，再扫一次就行。如果手机现在连的是别的网络，回到原来的网络后，这里会自己打开。",
     "appPlace.pairAgain": "重新配对",
