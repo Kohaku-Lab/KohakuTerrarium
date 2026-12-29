@@ -15,6 +15,7 @@ _errors = deferred_module("kohakuvault.errors")
 _PACKED = b"\x89K\x01"
 _SQLITE = "SQLite error"
 _TOO_LARGE = "too big"
+_NO_ROOM = "cache is full"
 _BROKEN_FILE = ("malformed", "not a database")
 _OWN = frozenset({"raw", "damaged"})
 _ABSENT = object()
@@ -47,6 +48,11 @@ def is_file_damage(error: BaseException) -> bool:
 def is_in_use(error: BaseException) -> bool:
     """Whether something failed because another program has the file locked."""
     return isinstance(error, _errors.DatabaseBusy)
+
+
+def is_no_room(error: BaseException) -> bool:
+    """Whether a table takes no row because so many wait in memory."""
+    return is_in_use(error) and _NO_ROOM in str(error)
 
 
 def is_busy(error: BaseException) -> bool:

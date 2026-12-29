@@ -34,6 +34,8 @@ PREFIX = "l:"
 RUN_PREFIX = "s:"
 # What stands in a row that was taken away.
 EMPTIED = b""
+# The number of the row that says behind which one the rows do not count yet.
+_UNTIL = 0
 
 # A range of the messages of the row before, or a new message.
 Piece = tuple[int, int] | dict[str, Any]
@@ -147,6 +149,8 @@ class Lines:
     """The rows of all conversations of one session file.
 
     A row that was taken away stands empty in the table, and its number is not used again.
+    Rows between :meth:`begin` and :meth:`finish` may be committed one after the other:
+    none of them counts for a reader before the last is there.
     """
 
     _prefix = PREFIX
@@ -160,6 +164,8 @@ class Lines:
         self._changes = 0
         # The row that was written last, by which the next one tells its place.
         self._before: dict[str, tuple[int, dict[str, Any]]] = {}
+        # The last row that counts of those that are being written here.
+        self._until: dict[str, int] = {}
 
     def _key(self, agent: str, number: int) -> str:
         return f"{self._prefix}{agent}:{number:08d}"
@@ -188,7 +194,7 @@ class Lines:
         with self._lock:
             known, seen = self._ends.get(agent), self._changes
         if known is None:
-            newest = max(self._numbers(agent), default=0)
+            newest = max(self._every(agent), default=0)
             known = newest, next(self.heads(agent), (0, None))[0]
             with self._lock:
                 # Another thread may have written a row meanwhile.
@@ -196,11 +202,21 @@ class Lines:
                     self._ends[agent] = known
         return known
 
-    def _numbers(self, agent: str) -> Iterator[int]:
+    def _every(self, agent: str) -> Iterator[int]:
+        """The numbers of all rows in the table, in their order."""
         prefix = f"{self._prefix}{agent}:"
         for key in map(key_text, scan_keys(self._table, prefix)):
-            if key.rpartition(":")[0] + ":" == prefix and (number := _number(key)):
-                yield number
+            if key.rpartition(":")[0] + ":" == prefix:
+                yield _number(key)
+
+    def _numbers(self, agent: str) -> list[int]:
+        """The numbers of the rows that count, in their order."""
+        numbers = list(self._every(agent))
+        if _UNTIL in numbers:
+            (mark,) = self._rows(agent, [_UNTIL])
+            if isinstance(mark, dict):
+                numbers = [one for one in numbers if one <= mark["until"]]
+        return [one for one in numbers if one != _UNTIL]
 
     def agents(self) -> list[str]:
         """The creatures that have rows."""
@@ -213,8 +229,31 @@ class Lines:
         """Write ``row`` behind the others and return its number."""
         number = self._end(agent)[0] + 1
         self._write(agent, number, row.as_row())
-        self._changed(agent, (number, number))
+        self._changed(agent, (number, self._until.get(agent, number)))
         return number
+
+    def begin(self, agent: str) -> None:
+        """Let no row that follows count before :meth:`finish`.
+
+        Those of an earlier beginning that was not finished are taken away.
+        """
+        until = self.last(agent)
+        self.empty(agent, [one for one in self._every(agent) if one > until])
+        self._put({self._key(agent, _UNTIL): {"until": until}})
+        self._changed(agent)
+        self._until[agent] = until
+
+    def finish(self, agent: str) -> None:
+        """Let the rows since :meth:`begin` count; in one commit with the last of them."""
+        self._put({self._key(agent, _UNTIL): EMPTIED})
+        self._until.pop(agent, None)
+        self._changed(agent)
+
+    def empty(self, agent: str, numbers: Iterable[int]) -> None:
+        """Take the rows ``numbers`` away; the others do not go on from them."""
+        if rows := {self._key(agent, number): EMPTIED for number in numbers}:
+            self._put(rows)
+            self._changed(agent)
 
     def copy(self, agent: str, number: int, row: dict[str, Any]) -> None:
         """Write a ``row`` that :meth:`heads` of another file gave under its ``number``.
@@ -243,17 +282,19 @@ class Lines:
 
     def remove(self, agent: str) -> None:
         """Forget every conversation of ``agent``."""
-        if numbers := list(self._numbers(agent)):
-            self._put({self._key(agent, number): EMPTIED for number in numbers})
-        self._changed(agent)
+        self.empty(agent, list(self._every(agent)))
+        self._until.pop(agent, None)
 
-    def heads(self, agent: str) -> Iterator[tuple[int, Any]]:
+    def heads(
+        self, agent: str, *, oldest_first: bool = False
+    ) -> Iterator[tuple[int, Any]]:
         """The rows of ``agent``, newest first; a damaged one is None."""
         blocks: dict[int, list[int]] = {}
         for number in self._numbers(agent):
             blocks.setdefault(number // BLOCK, []).append(number)
-        for block in sorted(blocks, reverse=True):
-            yield from reversed(self._placed(agent, blocks[block]).items())
+        for block in sorted(blocks, reverse=not oldest_first):
+            rows = list(self._placed(agent, blocks[block]).items())
+            yield from rows if oldest_first else reversed(rows)
 
     def _placed(self, agent: str, numbers: list[int]) -> dict[int, Any]:
         """The rows of a block in their order, without those that were taken away."""
@@ -370,7 +411,7 @@ class HeldLines(Lines):
         super().__init__(None)
         self._held: dict[str, Any] = {}
 
-    def _numbers(self, agent: str) -> Iterator[int]:
+    def _every(self, agent: str) -> Iterator[int]:
         prefix = f"{self._prefix}{agent}:"
         yield from (_number(key) for key in self._held if key.startswith(prefix))
 

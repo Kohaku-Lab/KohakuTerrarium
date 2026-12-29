@@ -64,6 +64,7 @@ from kohakuterrarium.session.store.team.then import left_unsaid, team_then
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
 from kohakuterrarium.session.unread_mail import MAIL_PREFIX, carry_later, with_mail
 from kohakuterrarium.session.vault.io import (
+    READ_CHUNK,
     copy_rows,
     read_prefix,
     scan_keys,
@@ -76,6 +77,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 # It builds on the store that this module belongs to.
+light_event = deferred("kohakuterrarium.session.store.events.light:light_event")
 carry_rows = deferred("kohakuterrarium.session.conversation.older.rows:carry_rows")
 
 # Its format, the file it was converted from, its forks, what a resume made of it, which
@@ -104,6 +106,10 @@ _PARENT_ONLY_META = frozenset(
 )
 
 
+# What tells which branch an event is on.
+_PLACE_FIELDS = frozenset(
+    {"type", "event_id", "turn_index", "branch_id", "parent_branch_path"}
+)
 # Fork stability pairs each call event with its corresponding result event.
 _OPEN_CALL_TYPES = {"tool_call", "subagent_call"}
 _CLOSE_RESULT_TYPES = {
@@ -204,6 +210,17 @@ def _copy_table(src: KVault, dst: KVault, keys: list[str] | None = None) -> int:
     return copy_rows(src, dst, keys, what="fork table row")
 
 
+def _copy_events(
+    source: SessionStoreLike, dest: SessionStoreLike, keys: list[str]
+) -> None:
+    """Copy the events ``keys``, a part of them with each commit."""
+    for start in range(0, len(keys), READ_CHUNK):
+        copy_rows(
+            source.events, dest.events, keys[start : start + READ_CHUNK], what="event"
+        )
+        dest.events.flush_cache()
+
+
 def _copy_runs(source: SessionStoreLike, dest: SessionStoreLike, moment: float) -> None:
     """Copy the runs of sub-agents that had begun at ``moment``."""
     keys = set(_iter_keys(source.subagents))
@@ -221,7 +238,7 @@ def _copy_branch_views(source: SessionStoreLike, dest: SessionStoreLike) -> None
     for key in _iter_keys(source.state):
         if not key.endswith(":branch_view"):
             continue
-        events = dest.get_events(key.removesuffix(":branch_view"))
+        events = dest.get_event_fields(key.removesuffix(":branch_view"), _PLACE_FIELDS)
         pairs = {
             (event.get("turn_index"), event.get("branch_id"))
             for event in events
@@ -313,7 +330,7 @@ def _collect_copy_range(
 ) -> tuple[list[tuple[str, dict[str, Any]]], dict[str, Any] | None]:
     """Return ordered events through the fork point and that point's event.
 
-    A pearl deleted later is gone from the fork too, for its files are. ``whole`` gives
+    Only the event of the fork point has its long texts. A pearl deleted later is gone from the fork too, for its files are. ``whole`` gives
     all events, for a file where the id alone does not say which were before.
     """
     source.events.flush_cache()
@@ -328,7 +345,7 @@ def _collect_copy_range(
             continue
         if eid > at_event_id and not whole and not counts_everywhere(evt):
             continue
-        in_range.append((key, dict(evt)))
+        in_range.append((key, light_event(evt)))
         if eid == at_event_id:
             fork_point = dict(evt)
     # Match replay ordering, using the storage key only as a stable tiebreaker.
@@ -497,14 +514,11 @@ def _fill_child(
     if any(is_by_others(evt) for _, evt in in_range):
         dest.note_pearls_by_others(True)
     if mutate is None or fork_point_event is None:
-        write_rows(dest.events, in_range, what="event")
+        _copy_events(source, dest, [key for key, _ in in_range])
     else:
         # Reinsert the fork point only when the mutator returns an event.
-        write_rows(
-            dest.events,
-            [(key, evt) for key, evt in in_range if key != fork_point_key],
-            what="non-fork event",
-        )
+        keys = [key for key, _ in in_range if key != fork_point_key]
+        _copy_events(source, dest, keys)
         if mutated_fork_event is not None and fork_point_key is not None:
             # Preserve replay-critical identity when the mutator omits it.
             payload = dict(mutated_fork_event)

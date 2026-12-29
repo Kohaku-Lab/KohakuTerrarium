@@ -1,8 +1,10 @@
 """A table of a session file whose rows wait in memory, and what waits of it."""
 
 from collections.abc import Iterator, Mapping
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.session.vault.lenient import is_no_room
 from kohakuterrarium.session.vault.states import ABSENT, Rows, Waiting
 from kohakuterrarium.session.vault.unopened import UnopenedTable
 from kohakuterrarium.utils.logging import get_logger
@@ -75,13 +77,25 @@ class HeldTable:
         self.put_many([(key, value)])
 
     def put_many(self, items: list | tuple) -> None:
-        keys = [_key(key) for key, _ in items]
-        self._writes.change(self, keys, self._put_each, items)
+        self._writes.change(
+            self, [_key(key) for key, _ in items], partial(self._put_from, items)
+        )
         self._wrote()
 
-    def _put_each(self, items: list | tuple) -> None:
-        for key, value in items:
-            self.raw.put(key, value)
+    def _put_from(self, items: list | tuple, start: int) -> int:
+        """Put ``items`` from ``start`` on; up to where there was room for them."""
+        for at in range(start, len(items)):
+            try:
+                self.raw.put(*items[at])
+            except Exception as error:
+                if at == start or not is_no_room(error):
+                    raise
+                return at
+        return len(items)
+
+    def _delete(self, key: Any, start: int) -> int:
+        self.raw.delete(key)
+        return start + 1
 
     def belong(self, keys: list[bytes], group: Group | None) -> None:
         """The rows ``keys`` were written as part of ``group``, or by themselves."""
@@ -115,7 +129,7 @@ class HeldTable:
     def delete(self, key: Any) -> bool:
         found = key in self
         if found:
-            self._writes.change(self, [_key(key)], self.raw.delete, key)
+            self._writes.change(self, [_key(key)], partial(self._delete, key))
             self._wrote()
         return found
 

@@ -255,8 +255,8 @@ name; a read-only open computes the same view and writes nothing.
 What the model of a creature has at a moment is a line of messages. Each change of it is
 one row `l:<creature>:<number>` in the table `messages` (`records/conversation/lines.py`),
 written by `session/output/line.py` in the commit of the events that led to it. A row is
-never changed, only emptied when the session forgets the creature; its number is not used
-again.
+never changed, only emptied when the session forgets the creature or its writing was cut
+off; its number is not used again.
 
 | Field | What it says |
 | ----- | ------------ |
@@ -306,9 +306,28 @@ A session of an earlier KT has none, and neither has a creature whose rows are d
 `session/conversation/older/` makes rows from its log and from what was saved beside it,
 as if they had been written at the time: at the conversion of a file of format 2 or 3, at
 the first opening for writing of one of format 4, and in memory for whoever only reads.
-Only the branch that goes on is worked out in full. Of each other branch what was saved of
-it becomes one row, and one that was not saved is read from the log when somebody goes
-there: the time grows with the length of the session, not with its edits on top.
+Rows are written of what the model still has word for word on the branch that goes on: one
+for the beginning of each turn since the last summary or `/clear`, and one for its end. What
+was said before that is read from the log when somebody edits a question there or forks the
+session. Of each other branch what was saved of it becomes one row, and one that was not
+saved is read from the log too.
+
+The size of a session does not count for this:
+
+- `older/light.py` reads the log without its long texts, but for the part that the
+  conversation has. Whoever reads a text that was left out raises `WholeLogNeededError`
+  (`events/light.py`), and then the whole log is read. About 2 KB of memory stay for each
+  event.
+- The rows go into the file with a commit for each eighth of what a table keeps in memory. The
+  row `l:<creature>:00000000` with `until` stands in front of them (`Lines.begin`) and is
+  emptied behind the last one (`Lines.finish`). While it is there no row behind `until`
+  counts, for no reader, and the next opening takes these rows away and begins anew.
+- 3.0.0rc wrote all rows with one commit, which a long session did not get through; each attempt left
+  about 250 MB of them. The rows of the first attempt stay, those of the others are taken
+  away, and their space in the file is used for what is written next. Such rows, and those
+  from before an older KT went on, are older than the conversation that is saved in one
+  piece; that one counts then (`is_behind`).
+
 It is the only place that knows the rules of that time. Such a file keeps conversations as
 a whole: in the state `<agent>:branch_snapshots` and the table `conversation` (formats 2
 and 3), or in the rows `r:<agent>:<slot>` made of segments `c:<hash>` (format 4,

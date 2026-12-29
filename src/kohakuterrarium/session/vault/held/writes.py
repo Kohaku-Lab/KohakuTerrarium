@@ -9,7 +9,7 @@ from typing import Any, Protocol
 
 from kohakuterrarium.session.vault.handles import let_go
 from kohakuterrarium.session.vault.held.table import Group, HeldTable
-from kohakuterrarium.session.vault.lenient import is_file_damage
+from kohakuterrarium.session.vault.lenient import is_file_damage, is_no_room
 from kohakuterrarium.session.vault.states import (
     NotEarlierError,
     Recent,
@@ -278,21 +278,34 @@ class HeldWrites:
         )
 
     def change(
-        self, table: HeldTable, keys: list[bytes], act: Callable[..., Any], *args: Any
+        self, table: HeldTable, keys: list[bytes], act: Callable[[int], int]
     ) -> None:
-        """Run ``act`` on the rows ``keys`` in memory, one caller at a time."""
-        group = self.group
-        while True:
+        """Have ``act`` change the rows ``keys`` in memory, one caller at a time.
+
+        It is told at which of them to begin and returns how far it came: where the
+        table has no more room, what waits is committed first.
+        """
+        group, at, is_full = self.group, 0, False
+        while at < len(keys):
             with self._lock:
-                replaces = group is not None and table.has_ready(keys)
+                rest = keys[at:]
+                replaces = group is not None and table.has_ready(rest)
                 if not replaces or self.failure is not None:
-                    act(*args)
-                    table.belong(keys, group)
-                    self._changes += 1
-                    if replaces:
-                        group.replaced = True
-                    return
-            # What is to be replaced goes first.
+                    try:
+                        end = act(at)
+                    except Exception as error:
+                        if is_full or self.failure or not is_no_room(error):
+                            raise
+                        is_full = True
+                    else:
+                        table.belong(keys[at:end], group)
+                        self._changes += 1
+                        if replaces:
+                            group.replaced = True
+                        at, is_full = end, False
+                        if at == len(keys):
+                            return
+            # What is to be replaced goes first, or what takes the room.
             self.commit_or_hold()
 
     def wrote(self) -> None:

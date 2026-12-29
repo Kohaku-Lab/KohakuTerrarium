@@ -7,7 +7,7 @@ import pytest
 from kohakuvault import KohakuVaultError, KVault, Vault
 
 from kohakuterrarium.session.store.events.flush import EventFlushPipeline
-from kohakuterrarium.session.vault.held import HeldWrites
+from kohakuterrarium.session.vault.held import HeldWrites, writes as held_writes
 from tests.helpers.system.other_process import run_elsewhere
 
 REFUSE = """
@@ -373,3 +373,18 @@ def test_what_is_put_while_a_commit_is_made_is_not_taken_for_written(tmp_path):
         found = {key.decode(): value for key, value in table.items()}
         assert found == expected
         assert _in_file(path, "t") == dict(table.items())
+
+
+def test_more_rows_than_a_table_keeps_go_in_with_several_commits(tmp_path, monkeypatch):
+    """A fork, or whoever writes a whole history, does not count what waits."""
+    monkeypatch.setattr(held_writes, "KEPT_BYTES", 100_000)
+    writes = HeldWrites(timer_factory=_NoTimer)
+    with _opened(writes, tmp_path / "f.db"):
+        table = writes.table("t", buffers=True)
+        rows = {f"k{number:03d}": "x" * 9_000 for number in range(60)}
+        table.put_many(list(rows.items()))
+        assert {key.decode(): value for key, value in table.items()} == rows
+        writes.commit()
+        # What belongs together is never written by halves.
+        with pytest.raises(KohakuVaultError), writes.as_one():
+            table.put_many([(f"g{number:03d}", "x" * 9_000) for number in range(60)])

@@ -341,9 +341,7 @@ async def test_replayable_history_is_read_only_when_a_front_end_wants_it(
         store.close()
 
 
-async def test_image_check_reads_the_whole_log_only_for_a_missing_image(
-    tmp_path, monkeypatch
-):
+async def test_image_check_never_keeps_the_whole_log_in_memory(tmp_path, monkeypatch):
     path, picture = tmp_path / "s.kohakutr", tmp_path / "seen.png"
     picture.write_bytes(b"there")
     await _compacted_session(path)
@@ -364,7 +362,7 @@ async def test_image_check_reads_the_whole_log_only_for_a_missing_image(
         report, plans, _ = images._inspect_store(store)
         assert [issue.image.url for issue in report.issues] == [picture.as_uri()]
         assert report.issues[0].image.repairable
-        assert (len(plans), reads) == (1, [NAME])
+        assert (len(plans), reads) == (1, [])
     finally:
         store.close()
 

@@ -8,6 +8,7 @@ from collections.abc import Collection, Iterator, Mapping
 from copy import deepcopy
 from functools import cached_property
 from itertools import takewhile
+from operator import is_
 from typing import Any, NamedTuple
 
 from kohakuterrarium.core.compact.branch import compact_source_path_from_event
@@ -170,12 +171,24 @@ class SavedLines:
                 return found and self._at_rest(found, lost_too=True)
             if self._went_on_elsewhere(path, after):
                 return None
-            known = resolve_selected_branches(self.events, self._paths, path)
+            known = resolve_selected_branches(self._along(path), self._paths, path)
             last = max(path, default=0)
             later = {turn: branch for turn, branch in known.items() if turn > last}
             found = self._completed(number, path | later)
             return found and self._at_rest(found, lost_too=True)
         return None
+
+    def _along(self, path: dict[int, int]) -> list[dict]:
+        """The events that go on from ``path``; the end of a log may not have the turns
+        that tell so of the others."""
+        return [
+            event
+            for event in self.events
+            if all(
+                path.get(turn, branch) == branch
+                for turn, branch in self._paths.get(event["event_id"], ())
+            )
+        ]
 
     def _went_on_elsewhere(self, path: dict[int, int], after: int) -> bool:
         """Whether the log has a turn since ``after`` that does not go on from ``path``
@@ -465,6 +478,9 @@ def keep_line(
     number, count = saved.get("origin", (0, 0))
     changed = saved.get("changed", ())
     known = saved["messages"]
+    goes_on = count == len(known) <= len(messages) and not changed
+    if count and goes_on and all(map(is_, known, messages)):
+        return _keep(lines, name, saved, [(0, count), *messages[count:]], after)
     # What stands in front is mostly the same, and so is what stands behind a summary.
     moved = max(0, count - len(messages)) if number else 0
     pieces: list[Any] = []
@@ -482,9 +498,15 @@ def keep_line(
             pieces.append((place, place + 1))
     if begins_anew(pieces, count):
         pieces = list(messages)
+    return _keep(lines, name, saved, pieces, after)
+
+
+def _keep(
+    lines: Lines, name: str, saved: dict[str, Any], pieces: list[Any], after: int
+) -> int:
     path = [[turn, branch] for turn, branch in sorted(saved["selected"].items())]
     row = LineRow(
-        of=number,
+        of=saved.get("origin", (0, 0))[0],
         pieces=pieces,
         path=[pair for pair in path if pair[0] > 0 and pair[1] > 0],
         after=after,

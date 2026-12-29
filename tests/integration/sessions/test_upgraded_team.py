@@ -1,5 +1,6 @@
 """A team that an older KT saved goes on in the new format and changes then."""
 
+import errno
 import sqlite3
 from contextlib import closing
 
@@ -11,6 +12,8 @@ from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.models.embedding import BaseEmbedder
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
+from kohakuterrarium.session.store.records.conversation.lines import Lines
+from kohakuterrarium.session.vault.held import writes
 from kohakuterrarium.studio import Studio
 from kohakuterrarium.studio.persistence.viewer.views import read_view
 from kohakuterrarium.studio.persistence.store import disk_usage
@@ -72,6 +75,79 @@ async def test_a_team_changes_after_the_upgrade(tmp_path, monkeypatch, change):
         [heard] = studio.persistence.history(path, "ch:talk")["events"]
         assert (heard["channel"], heard["content"]) == ("talk", "to all of you")
     assert old.read_bytes() == saved
+
+
+def _without_rows(path, version):
+    """The closed session as an earlier KT left it, of format 4 with its log alone."""
+    if version < FORMAT_VERSION:
+        store_whole(path, version=version)
+        return
+    with closing(SessionStore(path)) as store:
+        store.lines.remove("alice")
+
+
+def _asked(creature):
+    messages = creature.agent.controller.conversation.get_messages()
+    return [one.content for one in messages if one.role == "user"]
+
+
+@pytest.mark.parametrize("version", [2, 3, 4])
+async def test_a_conversation_larger_than_a_table_keeps_in_memory_goes_on(
+    tmp_path, monkeypatch, version
+):
+    folder = tmp_path / "sessions"
+    folder.mkdir()
+    monkeypatch.setenv("KT_SESSION_DIR", str(folder))
+    said = [f"{number} " + "word " * 4000 for number in range(24)]
+    async with Terrarium(session_dir=str(folder), pwd=str(tmp_path)) as engine:
+        alice = await engine.add_creature(
+            _config("alice", tmp_path), creature_id="alice"
+        )
+        for words in said:
+            await alice.agent.run(words)
+    old = folder / "alice.kohakutr"
+    _without_rows(old, version)
+    monkeypatch.setattr(writes, "KEPT_BYTES", 200_000)
+
+    # The computer ends the first attempts in the middle.
+    add, sizes = Lines.add, []
+
+    def ends(lines, agent, row):
+        if len(row.path) == 20:
+            raise OSError(errno.ENOSPC, "no space")
+        return add(lines, agent, row)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Lines, "add", ends)
+        for _ in range(3):
+            async with Terrarium(session_dir=str(folder)) as engine:
+                with pytest.raises((OSError, RuntimeError), match="no space"):
+                    await engine.adopt_session(old)
+            with closing(SessionStore.open_readonly(old)) as store:
+                assert not store.lines.last("alice"), "half a conversation"
+            sizes.append(sum(file.stat().st_size for file in folder.iterdir()))
+    assert sizes[-1] < sizes[0] + 100_000, "each attempt leaves its rows"
+
+    for words in ("said after", "and again"):
+        async with Terrarium(session_dir=str(folder), pwd=str(tmp_path)) as engine:
+            await engine.adopt_session(old)
+            alice = engine.get_creature("alice")
+            assert _asked(alice) == said
+            await alice.agent.run(words)
+            said.append(words)
+            now = engine._session_stores[alice.graph_id].path
+
+    async with Studio() as studio:
+        with closing(SessionStore.open_readonly(now)) as store:
+            [end] = [
+                event["event_id"]
+                for event in store.get_events("alice")
+                if event["type"] == "processing_end" and event["turn_index"] == 22
+            ]
+        fork = await studio.persistence.fork(now, at_event_id=end, name="branch")
+    async with Terrarium(session_dir=str(folder), pwd=str(tmp_path)) as engine:
+        await engine.adopt_session(fork["path"])
+        assert _asked(engine.list_creatures()[0]) == said[:22]
 
 
 @pytest.mark.parametrize("version", [2, 3, 4])

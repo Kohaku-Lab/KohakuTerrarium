@@ -3,7 +3,6 @@
 from collections.abc import Callable
 from functools import partial
 
-from kohakuterrarium.session.conversation.older.rows import line_before_rows
 from kohakuterrarium.session.conversation.older.runs import runs_before_rows
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.conversation.snapshot import (
@@ -13,10 +12,15 @@ from kohakuterrarium.session.store.records.conversation.snapshot import (
 )
 from kohakuterrarium.session.vault.lenient import is_damage
 from kohakuterrarium.session.vault.library import KohakuVaultError
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import counted_work, report_progress
 
 logger = get_logger(__name__)
+
+line_from_log = deferred(
+    "kohakuterrarium.session.conversation.older.rows:line_from_log"
+)
 
 
 def _teller(creatures: int) -> Callable[[int, float], None]:
@@ -51,7 +55,7 @@ def give_rows(store: SessionStore) -> list[str]:
             continue
         try:
             with counted_work(partial(tell, done)):
-                line_before_rows(store, agent, store.get_events(agent))
+                line_from_log(store, agent)
         except Exception as error:
             if isinstance(error, (OSError, KohakuVaultError)) and not is_damage(error):
                 # A full disk or a busy file says nothing about the conversation.

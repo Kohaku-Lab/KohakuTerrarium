@@ -154,14 +154,20 @@ def resumable(saved, tmp_path):
 
 
 def count_log_reads(monkeypatch):
+    """The creatures whose log is read from its start, each time that is done."""
     reads = []
-    whole = SessionStore.get_events
+    whole, some = SessionStore.get_events, SessionStore.iter_events
 
     def counted(self, agent, since_event_id=None):
         reads.append(agent)
         return whole(self, agent, since_event_id)
 
+    def counted_too(self, agent, start, stop=None):
+        reads.extend([agent] * (start == 0))
+        return some(self, agent, start, stop)
+
     monkeypatch.setattr(SessionStore, "get_events", counted)
+    monkeypatch.setattr(SessionStore, "iter_events", counted_too)
     return reads
 
 
@@ -204,7 +210,7 @@ async def test_a_missing_image_is_reported_by_the_one_read(resumable, monkeypatc
     with pytest.raises(MissingResumeImagesError) as refused:
         await resumed_parts(path, missing_images="error")
     assert refused.value.report == expected
-    assert reads == ["alice"]
+    assert not reads, "what it says of the picture needs no text of the log"
 
 
 async def test_a_confirmed_repair_reaches_the_resumed_conversation(resumable):
