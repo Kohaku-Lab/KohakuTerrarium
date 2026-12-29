@@ -116,8 +116,9 @@ async def starts():
             on_change=lambda change, why: told.append(change),
             joined=file,
         )
-        workers.append((worker, asyncio.create_task(worker.start())))
-        return SimpleNamespace(told=told)
+        task = asyncio.create_task(worker.start())
+        workers.append((worker, task))
+        return SimpleNamespace(told=told, ended=task.done)
 
     yield start
     for worker, task in workers:
@@ -181,6 +182,34 @@ async def test_a_pairing_has_the_name_it_was_given_and_no_other(host, starts):
         starts(evil, name)
         await wait_until(lambda: host.connected() == ["evil"], what="evil")
         assert shared_node().laboratory.alive_clients() == {"evil"}
+
+
+@pytest.mark.parametrize("way", ["block", "disconnect"])
+async def test_a_paired_machine_that_is_kept_out_stays_out_under_another_id(
+    host, starts, way
+):
+    """It says itself which computer it is; what it proves is its pairing."""
+    laboratory = shared_node().laboratory
+    file, lamp = await host.pair("desk"), await host.pair("lamp")
+    first = starts(file, "desk", "one computer")
+    await wait_until(lambda: host.connected() == ["desk"], what="desk")
+    if way == "block":
+        await laboratory.block_client("desk")
+    else:
+        await laboratory.part_client("desk")
+    await wait_until(lambda: host.connected() == [], what="its end")
+    again = starts(file, "desk", "another computer")
+    starts(lamp, "lamp", "the lamp")
+    await wait_until(lambda: again.ended() or again.told, what="the answer")
+    await wait_until(lambda: "lamp" in host.connected(), what="lamp")
+    assert host.connected() == ["lamp"] and LinkChange.CONNECTED not in again.told
+    assert first.told[0] is LinkChange.CONNECTED
+
+    # Until the user lets it in again.
+    laboratory.unblock_client("desk")
+    laboratory.take_back("desk")
+    starts(file, "desk", "a third computer")
+    await wait_until(lambda: host.connected() == ["desk", "lamp"], what="desk again")
 
 
 async def test_a_name_that_another_machine_had_is_not_given_again(host, tmp_path):
