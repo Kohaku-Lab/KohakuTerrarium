@@ -222,8 +222,9 @@ then: close it before you take a laptop to one you do not trust.
   Cloudflare's releases on GitHub (20 to 56 MB) and starts it only when its fingerprint is
   the published one. A `cloudflared` you installed yourself is used as it is.
 - The address is a new one every time, and opening it takes up to a minute. Closing it,
-  a restart of KT, or the end of `cloudflared` ends it, and its devices have to pair again. It
-  does not close by itself when nobody uses it.
+  a restart of KT, or the end of `cloudflared` ends it. A device that knows only this address
+  has to pair again; one that can use another address too stays paired until you remove it. The
+  address does not close by itself when nobody uses it.
 - Everything passes through Cloudflare, which can read it.
 - Cloudflare offers such addresses for testing, does not promise that they keep working, and
   allows 200 requests at a time. [Its terms](https://www.cloudflare.com/website-terms/)

@@ -128,8 +128,8 @@ WORDS = {
         "{machine} geschlossen",
     ),
     "open another address": (
-        "再開一個網址",
-        "再打开一个网址",
+        "再開一個位址",
+        "再打开一个地址",
         "別のアドレスも開く",
         "다른 주소도 열기",
         "noch eine Adresse öffnen",

@@ -2,6 +2,8 @@
 
 import asyncio
 import dataclasses
+import hashlib
+import hmac
 import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -297,6 +299,73 @@ async def test_one_phone_uses_two_addresses_and_is_one_device(app, remote_of):
         async with asyncio.timeout(30):
             await here.wait_closed()
         assert here.close_code == 4401
+
+
+async def test_an_address_proves_itself_to_a_device_it_knows(remote_of):
+    """By the login the device has there, or by its ticket."""
+    first, second = _Way(), _Way()
+    second.id = "second"
+    remote = remote_of(first, more=[second])
+    for count, way in enumerate(("fake", "second"), 1):
+        await remote.open(way)
+        await _until_open(remote, count)
+    rows = {one["way"]: one["address"] for one in remote.status()["openings"]}
+    here, there = rows["fake"], rows["second"]
+    _, cookie = await _pair(remote, here)
+    device, _, secret = cookie["Cookie"].partition("=")[2].partition(".")
+    ticket = remote.ticket_for(device, there)
+    number = "5" * 64
+
+    def proof(shared, address, number=number):
+        key = hashlib.sha256(shared.encode()).hexdigest().encode()
+        text = f"kt-address\n{address}\n{number}".encode()
+        return hmac.new(key, text, "sha256").hexdigest()
+
+    async def asked(address, device=device, number=number):
+        async with httpx.AsyncClient(base_url=address, trust_env=False) as app:
+            body = {"device": device, "number": number}
+            answer = await app.post("/pair/proof", json=body)
+        assert secret not in answer.text and ticket not in answer.text
+        return answer.json()["proofs"]
+
+    assert await asked(here) == [proof(secret, here)]
+    assert await asked(there) == [proof(ticket, there)]
+    assert await asked(here, number="6" * 64) == [proof(secret, here, "6" * 64)]
+    assert await asked(here, device="another") == await asked(here, number="1") == []
+
+
+async def test_a_ticket_whose_body_comes_after_the_closing_is_worth_nothing(remote_of):
+    """The address stays open for agents, so the slow request is still answered."""
+    first, second = _Way(), _Way()
+    second.id = "second"
+    remote = remote_of(first, more=[second])
+    await remote.open("fake")
+    await _until_open(remote, 1)
+    _, cookie = await _pair(remote)
+    device = cookie["Cookie"].partition("=")[2].partition(".")[0]
+    await remote.open("second", remote.agents)
+    await remote.open("second")
+    await _until_open(remote, 2)
+    address = remote.status()["address"]
+    body = json.dumps({"ticket": remote.ticket_for(device, address)}).encode()
+    host = address.removeprefix("http://")
+    reader, writer = await asyncio.open_connection(*host.split(":"))
+    head = f"POST /pair/elsewhere HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n"
+    kind = f"Content-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n"
+    writer.write((head + kind).encode() + body[:5])
+    await writer.drain()
+    # An answer to a later request shows that this one is being read.
+    async with httpx.AsyncClient(base_url=address, trust_env=False) as other:
+        assert (await other.get("/")).status_code == 401
+    await remote.close(way_id="second")
+    writer.write(body[5:])
+    await writer.drain()
+    async with asyncio.timeout(30):
+        said = await reader.read()
+    writer.close()
+    assert said.startswith(b"HTTP/1.1 401") and b"set-cookie" not in said.lower()
+    (known,) = remote.status()["devices"]
+    assert len(known["places"]) == 1
 
 
 async def test_who_waits_at_an_address_hears_the_answer_there_only(remote_of):

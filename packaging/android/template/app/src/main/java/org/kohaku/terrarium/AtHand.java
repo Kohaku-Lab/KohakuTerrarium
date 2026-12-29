@@ -172,13 +172,16 @@ final class AtHand {
                     && Folders.show(activity, given.optString("path")));
             // The other addresses of the computer on the page, see ``Reach``.
             case "openNow":
+                if (!Kt.PHONE.equals(kt)) {
+                    aside(() -> Kt.isTheOne(activity, kt, Kt.origin(activity, kt)));
+                }
                 return with("missing", missing(kt, given.getJSONArray("open")));
             case "enter": {
                 String address = Places.originOf(given.getString("address"));
-                String ticket = given.getString("ticket");
+                String ticket = given.getString("ticket"), device = given.getString("device");
                 boolean stays = given.optBoolean("stays");
                 if (Kt.PHONE.equals(kt) || address.isEmpty()) break;
-                aside(() -> Reach.enter(activity, kt, address, stays, ticket));
+                aside(() -> Reach.enter(activity, kt, address, stays, device, ticket));
                 break;
             }
             // The page of the phone asks for a computer, that of a computer for itself.

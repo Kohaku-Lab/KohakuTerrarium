@@ -323,7 +323,7 @@ class Opening:
 
     async def _watch(self, gate: EntranceGate, listener: "Listener", line: Line) -> str:
         """Follow what the way says of itself until it has to close; returns why."""
-        gate.address = Address(line.origin, line.place)
+        gate.address = Address(line.origin, line.place, self.way.temporary)
         self.origin = line.origin
         ended = asyncio.create_task(_first_end(listener, line))
         try:

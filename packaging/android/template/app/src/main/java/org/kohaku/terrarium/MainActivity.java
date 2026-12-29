@@ -99,6 +99,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.List;
 
 public class MainActivity extends Activity {
     private static final String TAG = "KtMainActivity";
@@ -526,7 +527,9 @@ public class MainActivity extends Activity {
         if (destroyed || webView == null || !places.goToComputer(address, name)) return;
         probeHandler.removeCallbacksAndMessages(null);
         if (address.contains(CODE)) {
-            places.use(places.computer());
+            String computer = places.computer();
+            Reach.change(this, computer, (all) -> all.pairsAnew(computer));
+            places.use(computer);
             loadComputer(address);
         } else {
             reachComputer();
@@ -536,10 +539,10 @@ public class MainActivity extends Activity {
     /** Show the computer at the first of its addresses that answers. */
     private void reachComputer() {
         final String computer = places.computer();
-        final Addresses all = Reach.of(this, computer);
-        if (all.inOrder().size() < 2) {
-            places.use(all.inOrder().get(0));
-            loadComputer(all.inOrder().get(0));
+        final List<String> all = Reach.of(this, computer).inOrder();
+        if (all.size() < 2 && !Proof.isNeeded(all.get(0))) {
+            places.use(all.get(0));
+            loadComputer(all.get(0));
             return;
         }
         showStatus(words("computer_connecting", places.computerName()));
@@ -549,8 +552,13 @@ public class MainActivity extends Activity {
             mainHandler.post(() -> {
                 if (destroyed || mine != reaching || !places.isAtComputer()
                     || !computer.equals(places.computer())) return;
+                Addresses now = Reach.of(this, computer);
+                String address = found.isEmpty() ? now.now() : found;
+                if (found.isEmpty() && !now.mayShow(address)) {
+                    loseComputer("no address of it proves itself");
+                    return;
+                }
                 // Without an answer the page itself says what is in the way.
-                String address = found.isEmpty() ? Reach.of(this, computer).now() : found;
                 places.use(address);
                 loadComputer(address);
             });
@@ -559,8 +567,16 @@ public class MainActivity extends Activity {
 
     /** Go on with the computer on the page at another of its addresses. */
     private void changeOver(String address, String path) {
-        if (address == null || !places.use(address)) return;
-        loadComputer(path != null && path.startsWith("/") ? address + path : address);
+        final String computer = places.computer();
+        if (address == null || !Reach.of(this, computer).leadsTo(address)) return;
+        final int mine = ++reaching;
+        new Thread(() -> {
+            boolean good = Kt.isTheOne(getApplicationContext(), computer, address);
+            mainHandler.post(() -> {
+                if (!good || destroyed || mine != reaching || !places.use(address)) return;
+                loadComputer(path != null && path.startsWith("/") ? address + path : address);
+            });
+        }, "kt-reach").start();
     }
 
     private void loadComputer(String address) {

@@ -75,6 +75,20 @@ def test_a_device_has_a_secret_of_its_own_for_every_address(store, tmp_path):
     assert store.all() == []
 
 
+def test_temporary_addresses_never_push_out_one_that_stays(store, tmp_path):
+    """Those of a KT that was ended at once are never closed, and add up."""
+    device, _ = store.add("iPhone, Safari", "https://calm-owl.example")
+    at_home = store.take_along(device.id, "home")
+    words = [f"https://words-{n}.example" for n in range(9)]
+    for place in words:
+        # A server that starts anew reads the marks from the file.
+        store = DeviceStore(tmp_path / "remote" / "devices.json")
+        store.take_along(device.id, place, temporary=True)
+    assert store.find(at_home, "home")
+    (left,) = store.all()
+    assert words[-1] in left.places and words[0] not in left.places
+
+
 def test_two_servers_of_one_folder_share_the_list(store, tmp_path, clock):
     beside = DeviceStore(tmp_path / "remote" / "devices.json", clock)
     assert beside.all() == []

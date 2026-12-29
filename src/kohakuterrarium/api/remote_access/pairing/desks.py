@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from kohakuterrarium.api.remote_access.pairing.desk import PairingDesk, PairingRequest
+from kohakuterrarium.api.remote_access.pairing.devices import hash_of
 
 TICKET_SECONDS = 5 * 60
 
@@ -44,6 +45,15 @@ class Tickets:
         value = secrets.token_urlsafe(32)
         self._tickets[value] = _Ticket(device_id, at, now + TICKET_SECONDS)
         return value
+
+    def keys(self, device_id: str, at: str) -> list[str]:
+        """The hashes of the tickets that a device can bring to ``at`` now."""
+        return [
+            hash_of(value)
+            for value, one in self._tickets.items()
+            if (one.device_id, one.at) == (device_id, at)
+            and one.expires_at > self._clock()
+        ]
 
     def use(self, value: str, at: str) -> str | None:
         """The device whose ticket this is; None when it is not good at ``at``."""

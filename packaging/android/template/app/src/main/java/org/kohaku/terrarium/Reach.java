@@ -12,7 +12,6 @@ import android.content.SharedPreferences;
 import android.util.Log;
 
 import org.json.JSONException;
-import org.json.JSONObject;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -99,15 +98,17 @@ final class Reach {
         }
     }
 
-    /** Use the page's ticket at ``address``; from then on the app may come in there.  Blocks. */
+    /**
+     * Use the ticket that the page of ``device`` got at ``address``; from then on the app
+     * may come in there.  Blocks.
+     */
     static void enter(
-        Context context, String computer, String address, boolean stays, String ticket
+        Context context, String computer, String address, boolean stays, String device,
+        String ticket
     ) {
         try {
-            JSONObject body = new JSONObject().put("ticket", ticket);
-            Kt.Answer answer = Kt.ask(context, computer, address, "POST", Kt.ENTER, body);
-            if (answer.status != 200) {
-                Log.i(TAG, "a ticket was not taken: " + answer.status);
+            if (!Kt.enter(address, device, ticket)) {
+                Log.i(TAG, "a ticket was not brought or not taken");
                 return;
             }
             change(context, computer, (all) -> all.letsIn(address, stays));

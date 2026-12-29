@@ -11,16 +11,24 @@ package org.kohaku.terrarium;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 final class Addresses {
     private static final String STAYS = "stays ";
     private static final String CHANGES = "changes ";
+    private static final String PROVES = "proves ";
+    private static final String DOUBTED = "doubted ";
 
     private final String paired;
     // Each address that lets the app in, and whether it is the same one after a restart.
     private final Map<String, Boolean> known = new LinkedHashMap<>();
+    // Those that prove that they are the computer.
+    private final Set<String> proving = new LinkedHashSet<>();
+    // Those of them that did not the last time: they get a new login when they can.
+    private final Set<String> doubted = new LinkedHashSet<>();
     private String now;
 
     /** ``kept`` is what ``kept()`` gave, or empty for a computer that was just paired. */
@@ -30,6 +38,8 @@ final class Addresses {
         for (String line : kept.split("\n")) {
             if (line.startsWith(STAYS)) known.put(line.substring(STAYS.length()), true);
             else if (line.startsWith(CHANGES)) known.put(line.substring(CHANGES.length()), false);
+            else if (line.startsWith(PROVES)) proving.add(line.substring(PROVES.length()));
+            else if (line.startsWith(DOUBTED)) doubted.add(line.substring(DOUBTED.length()));
             else if (!line.isEmpty()) now = line;
         }
         if (known.isEmpty()) known.put(paired, true);
@@ -39,6 +49,8 @@ final class Addresses {
         StringBuilder text = new StringBuilder(now);
         known.forEach((address, stays) ->
             text.append('\n').append(stays ? STAYS : CHANGES).append(address));
+        for (String address : proving) text.append('\n').append(PROVES).append(address);
+        for (String address : doubted) text.append('\n').append(DOUBTED).append(address);
         return text.toString();
     }
 
@@ -60,6 +72,33 @@ final class Addresses {
 
     synchronized void letsIn(String address, boolean stays) {
         known.put(address, stays);
+        if (Proof.isNeeded(address)) proving.add(address);
+        doubted.remove(address);
+    }
+
+    /**
+     * Whether the login is used at ``address``, which answered the question for its proof so.
+     */
+    synchronized boolean trusts(String address, Proof.Result answer) {
+        if (answer == Proof.Result.PROVEN) {
+            proving.add(address);
+            doubted.remove(address);
+            return true;
+        }
+        if (answer == Proof.Result.SILENT) return false;
+        if (proving.contains(address)) doubted.add(address);
+        return !proving.contains(address);
+    }
+
+    /** Whether ``address`` may be shown without a proof. */
+    synchronized boolean mayShow(String address) {
+        return !Proof.isNeeded(address) || !proving.contains(address);
+    }
+
+    /** The user reads a new code of ``address``: it begins anew. */
+    synchronized void pairsAnew(String address) {
+        proving.remove(address);
+        doubted.remove(address);
     }
 
     /** ``address`` does not know the app any more. */
@@ -77,8 +116,8 @@ final class Addresses {
         known.entrySet().removeIf((one) ->
             !one.getValue() && !open.contains(one.getKey()) && !one.getKey().equals(now));
         List<String> missing = new ArrayList<>(open);
-        missing.removeAll(known.keySet());
-        missing.remove(now);
+        missing.removeIf((address) ->
+            (known.containsKey(address) || address.equals(now)) && !doubted.contains(address));
         return missing;
     }
 

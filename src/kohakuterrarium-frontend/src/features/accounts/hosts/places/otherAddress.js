@@ -9,6 +9,7 @@ import { goOver } from "@/features/accounts/hosts/places/useAppPlace"
 import { useWaiting } from "@/features/waiting/useWaiting"
 import { changeOver } from "@/platform/device/phoneApp"
 import { hand, handAndHear } from "@/platform/device/phoneHands"
+import { whatAnswers } from "@/platform/hosts/computer"
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import { addressClosed } from "@/platform/ws/addressClosed"
 import { serverSilent } from "@/platform/ws/serverSilent"
@@ -21,12 +22,12 @@ const FIELDS = "textarea, input:not([type]), input[type=text], [contenteditable=
 
 /** The app keeps each open address; one that is new to it gets a ticket to come in with. */
 async function learn() {
-  const { elsewhere: open } = await remoteAccessAPI.self()
+  const { elsewhere: open, device } = await remoteAccessAPI.self()
   if (!Array.isArray(open)) return
   const { missing = [] } = hand("openNow", { open: open.map((one) => one.address) })
   for (const { address, stays } of open.filter((one) => missing.includes(one.address))) {
     const { ticket } = await remoteAccessAPI.elsewhere(address)
-    hand("enter", { address, stays, ticket })
+    hand("enter", { address, stays, ticket, device: device.id })
   }
 }
 
@@ -46,7 +47,7 @@ function showAt(address) {
 
 /** Whether the computer at `url` answers at any address the app has of it. */
 export async function answersSomewhere(url) {
-  if (!hand("can").addresses) return false
+  if (!hand("can").addresses) return (await whatAnswers(url)) === "kt"
   return Boolean((await handAndHear("reach", { computer: url }, "reached")).address)
 }
 

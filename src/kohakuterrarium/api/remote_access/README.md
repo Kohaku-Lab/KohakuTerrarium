@@ -48,6 +48,9 @@ machine --> address --> entrance (own port) --> machines' door --> pairing, or i
 - A paired device takes another open address along: `POST /self/elsewhere` gives a ticket for that
   address, good once and for five minutes, and `/pair/elsewhere` there turns it into a secret of its
   own (`Device.elsewhere`). It stays one device, and removing it ends all of them.
+- An address proves that it is the computer before the Android app uses its login there:
+  `/pair/proof` answers a number of the app with an HMAC over number and address
+  (`Address.proof`), by the hash of the login the device has there or of its ticket.
 - A status names every address in `openings`; `way`, `state` and `address` beside it speak of one,
   an open one first, for the pages of 3.0.0. A close without a way closes all of that audience.
 - A paired device reaches every route. Allowing a new device is the one thing its route keeps

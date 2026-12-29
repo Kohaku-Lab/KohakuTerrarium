@@ -35,7 +35,8 @@ class Device:
     """One allowed device or page. ``place`` is the address it was paired at.
 
     ``owner`` is the account that let its own phone in, by its name. ``elsewhere`` has
-    the hashes of its secrets for other addresses.
+    the hashes of its secrets for other addresses, of which those in ``temporary`` never
+    come back once they are closed.
     """
 
     id: str
@@ -46,6 +47,7 @@ class Device:
     used_at: float
     owner: str = ""
     elsewhere: dict[str, str] = field(default_factory=dict)
+    temporary: frozenset[str] = frozenset()
 
     @property
     def places(self) -> list[str]:
@@ -70,7 +72,7 @@ class Device:
 def _row(device: Device) -> dict[str, object]:
     row = asdict(device)
     # A KT that knows one address of a device only reads the rows without it.
-    del row["elsewhere"]
+    del row["elsewhere"], row["temporary"]
     if not device.owner:
         # What a KT without own phones can read, too.
         del row["owner"]
@@ -80,12 +82,16 @@ def _row(device: Device) -> dict[str, object]:
 def _devices_in(content: dict[str, Any]) -> dict[str, Device]:
     """The devices of a file, which is empty when there is none."""
     rows = content["devices"] if content else []
-    more = content.get("elsewhere", {})
-    found = (Device(**row, elsewhere=dict(more.get(row["id"], {}))) for row in rows)
-    return {device.id: device for device in found}
+    more, temporary = content.get("elsewhere", {}), content.get("temporary", [])
+    found = {}
+    for row in rows:
+        elsewhere = dict(more.get(row["id"], {}))
+        passing = frozenset(temporary).intersection(elsewhere)
+        found[row["id"]] = Device(**row, elsewhere=elsewhere, temporary=passing)
+    return found
 
 
-def _hash(secret: str) -> str:
+def hash_of(secret: str) -> str:
     return hashlib.sha256(secret.encode("utf-8", "replace")).hexdigest()
 
 
@@ -115,7 +121,7 @@ class DeviceStore:
         secret = secrets.token_urlsafe(32)
         now = self._clock()
         device_id = secrets.token_hex(8)
-        device = Device(device_id, name, place, _hash(secret), now, now, owner)
+        device = Device(device_id, name, place, hash_of(secret), now, now, owner)
         self._change(lambda devices: devices.update({device.id: device}))
         return device, f"{device.id}.{secret}"
 
@@ -125,7 +131,7 @@ class DeviceStore:
         device = self.known(device_id, place)
         if device is None:
             return None
-        same = secrets.compare_digest(_hash(secret), device.hash_at(place))
+        same = secrets.compare_digest(hash_of(secret), device.hash_at(place))
         return device if same else None
 
     def known(self, device_id: str, place: str) -> Device | None:
@@ -133,9 +139,12 @@ class DeviceStore:
         found = (d for d in self.all() if d.id == device_id and place in d.places)
         return next(found, None)
 
-    def take_along(self, device_id: str, place: str) -> str | None:
+    def take_along(
+        self, device_id: str, place: str, temporary: bool = False
+    ) -> str | None:
         """Let an allowed device use another address too; returns the cookie value for
-        it, or None when the device was removed."""
+        it, or None when the device was removed. Of too many addresses, the oldest
+        temporary one is forgotten first."""
         secret, known = secrets.token_urlsafe(32), False
 
         def edit(devices: dict[str, Device]) -> None:
@@ -145,12 +154,15 @@ class DeviceStore:
                 return
             known = True
             if place == device.place:
-                device = replace(device, secret_hash=_hash(secret))
+                device = replace(device, secret_hash=hash_of(secret))
             else:
                 others = {p: h for p, h in device.elsewhere.items() if p != place}
-                newest = list(others.items())[1 - _MOST_ELSEWHERE :]
-                elsewhere = {**dict(newest), place: _hash(secret)}
-                device = replace(device, elsewhere=elsewhere)
+                while len(others) >= _MOST_ELSEWHERE:
+                    passing = (p for p in others if p in device.temporary)
+                    del others[next(passing, next(iter(others)))]
+                others[place] = hash_of(secret)
+                marked = device.temporary | ({place} if temporary else set())
+                device = replace(device, elsewhere=others, temporary=marked)
             devices[device_id] = device
 
         self._change(edit)
@@ -216,7 +228,12 @@ class DeviceStore:
             edit(devices)
             rows = [_row(device) for device in devices.values()]
             more = {d.id: d.elsewhere for d in devices.values() if d.elsewhere}
-            self._file.write({"devices": rows, "elsewhere": more})
+            passing = {
+                p for d in devices.values() for p in d.temporary if p in d.places
+            }
+            self._file.write(
+                {"devices": rows, "elsewhere": more, "temporary": sorted(passing)}
+            )
             self._load()
 
 
@@ -231,4 +248,4 @@ def _log_failure(task: asyncio.Future) -> None:
         logger.warning("Time of last use not stored", error=str(task.exception()))
 
 
-__all__ = ["Device", "DeviceStore", "UNUSED_DAYS", "note_use"]
+__all__ = ["Device", "DeviceStore", "UNUSED_DAYS", "hash_of", "note_use"]

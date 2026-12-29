@@ -33,11 +33,15 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 final class Kt {
     static final String PHONE = "phone";
-    /** Where an address takes the ticket that another one of the same computer gave. */
-    static final String ENTER = "pair/elsewhere";
+    // Where an address takes the ticket that another one of the same computer gave.
+    private static final String ENTER = "pair/elsewhere";
+    // The login of this app at an address without TLS.
+    private static final Pattern LOGIN = Pattern.compile("(?:^|;\\s*)kt_device=([^.;]+)\\.([^;]+)");
     // A tunnel says so while its computer is away.
     private static final int TUNNEL_DOWN = 530;
     private static final String NGROK_DOWN = "Ngrok-Error-Code";
@@ -176,9 +180,41 @@ final class Kt {
         return refused;
     }
 
-    /** Ask ``kt`` at one of its addresses; keeps the login that comes with the answer to ``ENTER``. */
+    /** Ask ``kt`` at one of its addresses, once that has proven itself. */
     static Answer ask(
         Context context, String kt, String origin, String method, String path, JSONObject body
+    ) throws IOException {
+        if (!PHONE.equals(kt) && !isTheOne(context, kt, origin)) {
+            throw new NotReached("the address does not prove itself", null);
+        }
+        return exchange(origin, method, path, body, known(context, kt).optJSONObject("headers"));
+    }
+
+    /** Whether ``origin`` is ``kt``; blocks where that has to be asked. */
+    static boolean isTheOne(Context context, String kt, String origin) {
+        if (!Proof.isNeeded(origin)) return true;
+        String cookies = CookieManager.getInstance().getCookie(origin);
+        Matcher login = LOGIN.matcher(cookies == null ? "" : cookies);
+        Proof.Result answer = login.find()
+            ? Proof.ask(origin, login.group(1), login.group(2)) : Proof.Result.WRONG;
+        boolean[] trusted = {false};
+        Reach.change(context, kt, (all) -> trusted[0] = all.trusts(origin, answer));
+        return trusted[0];
+    }
+
+    /** Bring ``ticket`` to ``origin`` and keep the login it gives for it; whether it did. */
+    static boolean enter(String origin, String device, String ticket)
+            throws IOException, JSONException {
+        if (Proof.isNeeded(origin) && Proof.ask(origin, device, ticket) != Proof.Result.PROVEN) {
+            return false;
+        }
+        JSONObject body = new JSONObject().put("ticket", ticket);
+        return exchange(origin, "POST", ENTER, body, null).status == 200;
+    }
+
+    /** One request, with ``headers`` unless they are null. */
+    private static Answer exchange(
+        String origin, String method, String path, JSONObject body, JSONObject headers
     ) throws IOException {
         boolean enters = ENTER.equals(path);
         String address = origin + "/" + path;
@@ -187,13 +223,12 @@ final class Kt {
         asked.setReadTimeout(READ_MS);
         asked.setInstanceFollowRedirects(false);
         asked.setRequestMethod(method);
-        JSONObject headers = enters ? null : known(context, kt).optJSONObject("headers");
         for (Iterator<String> names = headers == null ? null : headers.keys();
             names != null && names.hasNext();) {
             String name = names.next();
             asked.setRequestProperty(name, headers.optString(name));
         }
-        String cookies = CookieManager.getInstance().getCookie(address);
+        String cookies = enters ? null : CookieManager.getInstance().getCookie(address);
         if (cookies != null) asked.setRequestProperty("Cookie", cookies);
         if (body != null) {
             asked.setDoOutput(true);

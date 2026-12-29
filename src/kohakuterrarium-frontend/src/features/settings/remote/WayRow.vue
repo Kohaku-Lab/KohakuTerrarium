@@ -1,8 +1,9 @@
 <template>
   <div :data-way="way.id">
     <SettingsRow :title="t(`remote.way.${way.id}`)" :hint="t(`remote.way.${way.id}.hint`)" :status="note" :tone="tone">
-      <template v-if="way.experimental || way.address || settled" #detail>
+      <template v-if="way.experimental || way.address || settled || passes" #detail>
         <span v-if="way.experimental" class="chip-amber mt-1 inline-block" data-experimental>{{ t("remote.experimental") }}</span>
+        <p v-if="passes" class="m-0 mt-1 kt-text-caption text-warm-500" data-stays>{{ t("remote.quickStays") }}</p>
         <div v-if="way.address" class="kt-text-caption mt-1 font-mono break-all select-all text-warm-700 dark:text-warm-200" data-address>{{ way.address }}</div>
         <KButton v-if="settled && !active" size="sm" variant="ghost" class="mt-1 -ml-2 !h-auto !whitespace-normal text-left" :disabled="remote.busy" data-action="forget" @click="forget">{{ devices ? t("remote.setup.againDevices", { n: devices }) : t("remote.setup.again") }}</KButton>
       </template>
@@ -45,6 +46,8 @@ const active = computed(() => Boolean(mine.value) && mine.value.state !== "close
 const waiting = computed(() => active.value && mine.value.state === "waiting")
 /** A paired device looks at its own way in. */
 const cutsOff = computed(() => !props.forMachines && remote.cameBy === props.way.id && mine.value?.state === "open")
+/** Devices came in by an address that ends when it is closed. */
+const passes = computed(() => !props.forMachines && props.way.id === "cloudflare_quick" && active.value)
 const other = computed(() => activeOf(side.value).length > 0)
 const downloading = computed(() => typeof props.way.download?.done === "number")
 const settled = computed(() => props.way.fixed && !props.way.setup)

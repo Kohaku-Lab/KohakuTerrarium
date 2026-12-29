@@ -38,6 +38,8 @@ export default {
     "remote.way.home": "Home network",
     "remote.way.home.hint":
       "For devices on the same network. It is not encrypted, so use it only on a network you trust.",
+    "remote.quickStays":
+      "After Close, a device that has another address here too stays paired until you remove it. One that knows only this address has to pair again.",
     "remote.way.cloudflare_quick": "Temporary Cloudflare address",
     "remote.way.cloudflare_quick.hint":
       "From anywhere, without an account. The address is new each time. Everything passes through Cloudflare, which can read it, and Cloudflare does not promise that it keeps working.",
@@ -161,7 +163,7 @@ export default {
     "settings.desc.remote": "用手機使用這台電腦上的 KT，或讓 ChatGPT 這類 agent 使用這台電腦。",
     "remote.ways.title": "其他裝置如何連到這台電腦",
     "remote.ways.hint":
-      "預設關閉，需要時再開啟，也可以同時開好幾個。開過之後，KT 每次重新啟動都會自動再開啟，直到你關閉它；只有臨時網址不會。",
+      "預設關閉，需要時再開啟，也可以同時開好幾種。開過之後，KT 每次重新啟動都會自動再開啟，直到你關閉它；只有臨時網址不會。",
     "remote.cutOff": "這個裝置現在斷線了，要等網址再打開才連得上。",
     "remote.state.openHere":
       "已開啟，這個裝置就是從這裡進來的。關閉它之後，這個裝置會斷線，要等有人再次開啟才能連上。",
@@ -190,6 +192,8 @@ export default {
     "remote.public.refuse": "改回拒絕",
     "remote.way.home": "家中網路",
     "remote.way.home.hint": "給同一個網路上的裝置使用。連線沒有加密，請只在信任的網路上使用。",
+    "remote.quickStays":
+      "關閉後，也能用其他網址的裝置會一直保持配對，直到你移除它；只能用這個網址的裝置要重新配對。",
     "remote.way.cloudflare_quick": "Cloudflare 臨時網址",
     "remote.way.cloudflare_quick.hint":
       "在任何地方都能用，不需要帳號。每次開啟都是新的網址。所有內容都會經過 Cloudflare，它看得到；Cloudflare 也不保證網址一直能用。",
@@ -305,7 +309,7 @@ export default {
     "settings.desc.remote": "用手机使用这台电脑上的 KT，或让 ChatGPT 这类 Agent 使用这台电脑。",
     "remote.ways.title": "其他设备如何连到这台电脑",
     "remote.ways.hint":
-      "默认关闭，需要时再打开，也可以同时打开几个。打开过之后，KT 每次重新启动都会自动再打开，直到你关闭它；只有临时网址不会。",
+      "默认关闭，需要时再打开，也可以同时打开几种。打开过之后，KT 每次重新启动都会自动再打开，直到你关闭它；只有临时网址不会。",
     "remote.cutOff": "这个设备已经断开，要等网址再次打开才能连上。",
     "remote.state.openHere":
       "已打开，这个设备就是从这里进来的。关闭它之后，这个设备会断开，要等有人再次打开才能连上。",
@@ -334,6 +338,8 @@ export default {
     "remote.public.refuse": "改回拒绝",
     "remote.way.home": "家庭网络",
     "remote.way.home.hint": "给同一个网络上的设备使用。连接没有加密，请只在信任的网络上使用。",
+    "remote.quickStays":
+      "关闭后，也能用其他网址的设备会一直保持配对，直到你移除它；只能用这个网址的设备要重新配对。",
     "remote.way.cloudflare_quick": "Cloudflare 临时网址",
     "remote.way.cloudflare_quick.hint":
       "在任何地方都能用，不需要账号。每次打开都是新的网址。所有内容都会经过 Cloudflare，它看得到；Cloudflare 也不保证网址一直能用。",
@@ -483,6 +489,8 @@ export default {
     "remote.way.home": "自宅のネットワーク",
     "remote.way.home.hint":
       "同じネットワークにあるデバイス用です。暗号化されないため、信頼できるネットワークでのみ使ってください。",
+    "remote.quickStays":
+      "閉じたあとも、ほかのアドレスも使えるデバイスは、削除するまでペアリングされたままです。このアドレスだけのデバイスは、もう一度ペアリングが必要です。",
     "remote.way.cloudflare_quick": "Cloudflare の一時的なアドレス",
     "remote.way.cloudflare_quick.hint":
       "どこからでも、アカウントなしで使えます。アドレスは開くたびに変わります。通信はすべて Cloudflare を通り、Cloudflare はその内容を読めます。使い続けられる保証もありません。",
@@ -644,6 +652,8 @@ export default {
     "remote.way.home": "집 네트워크",
     "remote.way.home.hint":
       "같은 네트워크에 있는 기기용입니다. 암호화되지 않으므로 신뢰하는 네트워크에서만 사용하세요.",
+    "remote.quickStays":
+      "닫은 뒤에도 다른 주소도 쓸 수 있는 기기는 삭제할 때까지 페어링된 상태로 남습니다. 이 주소만 쓰는 기기는 다시 페어링해야 합니다.",
     "remote.way.cloudflare_quick": "Cloudflare 임시 주소",
     "remote.way.cloudflare_quick.hint":
       "어디서나 계정 없이 쓸 수 있습니다. 주소는 열 때마다 바뀝니다. 모든 내용이 Cloudflare를 거치며 Cloudflare가 읽을 수 있고, 계속 작동한다는 보장도 없습니다.",
@@ -800,6 +810,8 @@ export default {
     "remote.way.home": "Heimnetz",
     "remote.way.home.hint":
       "Für Geräte im selben Netz. Die Verbindung ist nicht verschlüsselt, nutze sie nur in einem Netz, dem du vertraust.",
+    "remote.quickStays":
+      "Nach dem Schließen bleibt ein Gerät, das hier noch eine andere Adresse hat, gekoppelt, bis du es entfernst. Eines, das nur diese Adresse kennt, muss neu gekoppelt werden.",
     "remote.way.cloudflare_quick": "Vorübergehende Cloudflare-Adresse",
     "remote.way.cloudflare_quick.hint":
       "Von überall, ohne Konto. Die Adresse ist jedes Mal neu. Alles läuft über Cloudflare, das mitlesen kann, und Cloudflare verspricht nicht, dass sie dauerhaft funktioniert.",

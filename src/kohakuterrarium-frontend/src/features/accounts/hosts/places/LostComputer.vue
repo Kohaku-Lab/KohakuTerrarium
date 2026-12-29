@@ -27,7 +27,6 @@ import { answersSomewhere } from "@/features/accounts/hosts/places/otherAddress"
 import { lostComputer, stayOnPhone } from "@/features/accounts/hosts/places/useAppPlace"
 import { openComputer } from "@/platform/device/phoneApp"
 import { shownAddress } from "@/platform/hosts/address"
-import { whatAnswers } from "@/platform/hosts/computer"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Over the page of the phone when the computer it was to show does not answer. It opens by itself once that is back. */
@@ -42,8 +41,7 @@ const openList = () => window.dispatchEvent(new Event("kt-open-host-picker"))
 let timer = 0
 let here = true
 async function look() {
-  const { url } = lostComputer.value
-  const back = !document.hidden && ((await whatAnswers(url)) === "kt" || (await answersSomewhere(url)))
+  const back = !document.hidden && (await answersSomewhere(lostComputer.value.url))
   if (!here) return
   if (back) openComputer(lostComputer.value)
   else timer = setTimeout(look, RETRY_MS)

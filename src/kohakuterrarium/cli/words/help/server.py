@@ -142,8 +142,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Schließen; kein anderes Gerät kommt mehr hinein",
     ),
     "Close only this address": (
-        "只關閉這個網址",
-        "只关闭这个网址",
+        "只關閉這個位址",
+        "只关闭这个地址",
         "このアドレスだけを閉じる",
         "이 주소만 닫기",
         "Nur diese Adresse schließen",
