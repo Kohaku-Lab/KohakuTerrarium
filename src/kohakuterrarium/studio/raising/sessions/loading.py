@@ -23,6 +23,10 @@ from kohakuterrarium.studio.node.sessions.changing.rereading import (
 )
 from kohakuterrarium.studio.node.sessions.start import start_creature
 from kohakuterrarium.studio.node.sessions.stopping import stop_session
+from kohakuterrarium.studio.persistence.resume.one_at_a_time import (
+    one_end,
+    one_resume,
+)
 from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.raising.keeper.desk import DESK_KEY, SECTION, KeeperDesk
 from kohakuterrarium.studio.raising.keeper.ordered import by_keeper, by_trial
@@ -74,16 +78,20 @@ class Loading(Placed):
         if not path or not await asyncio.to_thread(_exists, path):
             return await self._start(place, record, kind)
         await asyncio.to_thread(keep, path, self.mark())
-        fresh: frozenset[str] = frozenset()
-        if kind == TRIAL:
-            files, changed, states = await self._changed(record)
-            await asyncio.to_thread(_mark_clock, current_file(path), True)
-            fresh = await reread_saved(
-                current_file(path), str(self.folder), changed, record.renamed
-            )
-            _note_taken(record, files, states)
-        session = await resume_session(self.service, current_file(path))
-        renew_prompts(self.engine, session.session_id, fresh)
+        async with one_resume(path):
+            # Whoever else goes on with it, such as a Gems, may have loaded it meanwhile.
+            if (creature := self.live(path)) is not None:
+                return creature
+            fresh: frozenset[str] = frozenset()
+            if kind == TRIAL:
+                files, changed, states = await self._changed(record)
+                await asyncio.to_thread(_mark_clock, current_file(path), True)
+                fresh = await reread_saved(
+                    current_file(path), str(self.folder), changed, record.renamed
+                )
+                _note_taken(record, files, states)
+            session = await resume_session(self.service, current_file(path))
+            renew_prompts(self.engine, session.session_id, fresh)
         await asyncio.to_thread(place.records.save)
         return self.live(path)
 
@@ -105,13 +113,19 @@ class Loading(Placed):
                 watched=True,
                 comes_back=False,
             )
-        store = self.engine._session_stores[session.session_id]
-        about = self.mark()
-        await mark_started(store, STUDIO, str(self.folder), kind, about=about)
         path = session_path(self.service, session.session_id)
-        await asyncio.to_thread(keep, path, about)
-        setattr(record, kind, path)
-        await asyncio.to_thread(place.records.save)
+        try:
+            store = self.engine._session_stores[session.session_id]
+            about = self.mark()
+            await mark_started(store, STUDIO, str(self.folder), kind, about=about)
+            await asyncio.to_thread(keep, path, about)
+            setattr(record, kind, path)
+            await asyncio.to_thread(place.records.save)
+        except BaseException:
+            # Nobody would know it: the next start makes another one.
+            setattr(record, kind, "")
+            await self.end(path)
+            raise
         return self.live(path)
 
     async def _equip(self, creature: Any) -> None:
@@ -277,14 +291,16 @@ class Loading(Placed):
 
     async def end(self, path: str) -> None:
         """End the conversation of that session file; History keeps it."""
-        if (creature := self.live(path)) is not None:
-            await stop_session(
-                self.service, session_id=creature.graph_id, end_conversation=True
-            )
-        elif path:
-            ended = stopped_mark(end_conversation=True)
-            await asyncio.to_thread(mark_copies, [current_file(path)], ended)
-        if path:
+        if not path:
+            return
+        async with one_end(path, how="ended"):
+            if (creature := self.live(path)) is not None:
+                await stop_session(
+                    self.service, session_id=creature.graph_id, end_conversation=True
+                )
+            else:
+                ended = stopped_mark(end_conversation=True)
+                await asyncio.to_thread(mark_copies, [current_file(path)], ended)
             # Whoever goes on with it from History has a session like any other.
             await asyncio.to_thread(_mark_clock, current_file(path), False)
 

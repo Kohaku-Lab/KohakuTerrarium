@@ -1,6 +1,7 @@
 """What the raising of creatures keeps in memory, and how it finds a session of theirs."""
 
 import asyncio
+import os
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -11,7 +12,7 @@ from weakref import WeakKeyDictionary
 from kohakuterrarium.core.jobs.job import WAITS_FOR_USER
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, KTError
 from kohakuterrarium.looks import named, pick
-from kohakuterrarium.session.files import lasting_path
+from kohakuterrarium.session.files import lasting_path, same_session
 from kohakuterrarium.studio.node.sessions.changing.remaking import is_at_work
 from kohakuterrarium.studio.raising.compare import Pair
 from kohakuterrarium.studio.raising.faces import change_faces, records_of
@@ -219,7 +220,7 @@ class Placed:
         """The creatures of the session with that file while it is loaded, the one the
         user speaks with first."""
         for session_id, store in self.engine._session_stores.items():
-            if path and lasting_path(store.path) == path:
+            if path and _is_in(path, store):
                 known = [
                     one
                     for one in self.engine.list_creatures()
@@ -271,6 +272,14 @@ class Placed:
     def own_name(self) -> str:
         """A name for its folders that no other creature has."""
         return self._records.work_folder(self.folder).name
+
+
+def _is_in(path: str, store: Any) -> bool:
+    """Whether ``store`` is the session with the file ``path``, by whichever name of its
+    folder it was opened."""
+    own = lasting_path(store.path)
+    names = {os.path.normcase(os.path.basename(one)) for one in (own, path)}
+    return own == path or (len(names) == 1 and same_session(own, path))
 
 
 def facts(members: Iterable[Any], path: str) -> dict[str, Any]:
