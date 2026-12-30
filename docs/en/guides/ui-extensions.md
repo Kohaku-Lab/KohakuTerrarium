@@ -47,6 +47,7 @@ This guide covers:
 | `graph-panel` | a section in the details of a graph node | `package` | host-wide |
 | `tray-item` | an entry in the desktop app's tray menu | `package` | host-wide |
 | `notification-channel` | a handler told whenever something needs the user | `package` | host-wide |
+| `voice-recognizer` | a speech recognizer that runs in the browser, offered in Voice settings | `package` | host-wide |
 | `action` | a button or menu entry on a message, the composer, a tab, a rail item, a file or a graph node or edge | `package` | host-wide |
 
 A `panel` is shown only while the **focused creature has that plugin
@@ -84,7 +85,7 @@ ui:
   api: my_pkg.api:router        # optional raw-route fallback (APIRouter / FastAPI)
   node: my_pkg.node             # optional module whose functions run beside the creatures
   contributes:
-    - kind: settings            # settings | tab | rail | panel | tool-renderer | trigger-renderer | widget | overlay | command | status-item | action | message-renderer | message-decorator | file-view | graph-badge | graph-panel | tray-item | notification-channel
+    - kind: settings            # settings | tab | rail | panel | tool-renderer | trigger-renderer | widget | overlay | command | status-item | action | message-renderer | message-decorator | file-view | graph-badge | graph-panel | tray-item | notification-channel | voice-recognizer
       id: login                 # [a-z0-9][a-z0-9._-]*, unique in the package
       label: "QQ Bot"
       owner: package            # default for settings / tab / rail
@@ -164,9 +165,12 @@ The pieces below that begin with `kt.` stand inside this function.
 | `kt.registerGraphBadge(id, component, options?)`, `kt.registerGraphPanel(id, component, options?)` | provide a [graph badge or panel](#graph-badges-and-panels) |
 | `kt.registerMessageDecorator(id, component, options?)` | provide a [message decorator](#message-decorators) |
 | `kt.registerAction(id, handler, options?)` | provide the handler of an [action](#actions); an undeclared action needs `options.targets` |
+| `kt.registerVoiceRecognizer(id, recognize)` | provide a [voice recognizer](#browser-dictation); the id must be declared in the manifest |
 | `kt.registerOverlay(id, component, options?)`, `kt.showOverlay / hideOverlay / toggleOverlay(id)` | provide and control a floating [overlay](#overlays) |
 
 ### SDK exports (`@kohakuterrarium/ui-sdk` v1)
+
+SDK 1.3 adds `kt.registerVoiceRecognizer`; packages using it must declare `ui.sdk: ">=1.3,<2"`.
 
 SDK 1.2 adds `kt.signal` and explicit `useWorkContext({ target, enabled })`
 observation. Packages requiring those APIs declare `ui.sdk: ">=1.2,<2"`.
@@ -697,6 +701,30 @@ kt.registerTrayItem("pause", async () => {
   await kt.api.post("pause", {})
 })
 ```
+
+### Browser dictation
+
+Add a `voice-recognizer` under `ui.contributes` to use the existing microphone and text box. Each entry names one recognizer the user can select in **Settings → Voice** on this browser. Its entry loads on demand when the recognizer is first needed, not when a contribution renders.
+
+```yaml
+- kind: voice-recognizer
+  id: dictation
+  label: Browser dictation
+```
+
+Register the same ID declared in the manifest in the package entry. Only declared IDs can be registered. Here `transcribe` is your own on-device decoder:
+
+```js
+kt.registerVoiceRecognizer("dictation", async ({ samples, language, words = [], signal }) => {
+  return await transcribe(samples, { language, words, signal })
+})
+```
+
+`samples` is a copy of one finished recording (mono 16 kHz `Int16Array`). `language` is a hint and may be empty. Return the final text, stop work when the signal aborts, and throw on failure. The signal aborts when the user cancels or the package unloads; a pending call rejects then even if the recognizer ignores the signal. KT handles insertion and retry. Use `kt.onDispose` to release workers and models. A recognizer runs inline only (`isolation: frame` is rejected) and exists only while its package's UI is enabled and loaded.
+
+`words` is an optional list of spelling hints from the user's vocabulary and names at the microphone. Ignore unsupported hints. Return only speech, never the list itself: in a voice conversation KT sends text automatically after a pause. KT supplies complete segments and handles silence detection; recognizers need not stream. Return an empty string for silence, not for a failed request.
+
+Use trusted packages: the extension receives audio and hints. Disclose any forwarding to other services. KT does not automatically upload failed browser recordings; the user can explicitly retry a recording on the host.
 
 ### Notification channels
 

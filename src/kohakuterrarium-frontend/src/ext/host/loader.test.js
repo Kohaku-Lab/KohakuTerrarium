@@ -26,7 +26,8 @@ import { refreshAssetTokens } from "@/ext/host/loader"
 import { registeredContributionKeys } from "@/ext/host/registry"
 import { toolRenderers } from "@/ext/kinds/chat/renderers"
 import { dockPanels } from "@/ext/kinds/panels/dockPanels"
-import { contributionComponents, extState, findPackage } from "@/ext/kinds/state"
+import { listVoiceRecognizers, loadVoiceRecognizer } from "@/ext/kinds/recognizers"
+import { contributionComponents, extState, findPackage, runtime } from "@/ext/kinds/state"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { settingsSections } from "@/state/settings/settingsSectionRegistry"
@@ -198,6 +199,56 @@ describe("ui extension loader", () => {
     expect(handle.signal.aborted).toBe(true)
     handle.registerTab("too-late", { template: "<div />" })
     expect(contributionComponents.has("ext:alpha/too-late")).toBe(false)
+  })
+
+  it("loads a declared voice recognizer on demand and rejects pending work on unload", async () => {
+    const engine = async ({ samples, language }) => `${samples.length}:${language}`
+    let waiting = null
+    setLoaderDeps({
+      builtinPackages: () => [],
+      enableCompiler: async () => true,
+      fetchJson: async () => ({}),
+      importModule: async (url) => {
+        imported.push(url)
+        return {
+          default: (kt) => {
+            kt.registerVoiceRecognizer("ear", (request) => {
+              if (request.language === "wait") {
+                waiting = request.signal
+                return new Promise(() => {})
+              }
+              return engine(request)
+            })
+          },
+        }
+      },
+    })
+    listing([
+      pkg("alpha", {
+        sdk: ">=1.3,<2",
+        contributes: [{ kind: "voice-recognizer", id: "ear", label: "Ear" }],
+      }),
+    ])
+    await reloadUiExtensions()
+    expect(listVoiceRecognizers()).toEqual([
+      { selector: "ext:alpha/ear", label: "Ear", description: "" },
+    ])
+    expect(imported).toEqual([])
+
+    const ensure = runtime.ensureLoaded
+    runtime.ensureLoaded = ensurePackageLoaded
+    try {
+      const loaded = await loadVoiceRecognizer("ext:alpha/ear")
+      expect(imported).toEqual(["/api/ext/alpha/ui/TOK/index.js"])
+      expect(await loaded({ samples: new Int16Array([1, 2]), language: "zh-CN" })).toBe("2:zh-CN")
+      const pending = loaded({ samples: new Int16Array([1]), language: "wait" })
+      unloadUiExtensions()
+      await expect(pending).rejects.toMatchObject({ name: "AbortError" })
+      expect(waiting.aborted).toBe(true)
+    } finally {
+      runtime.ensureLoaded = ensure
+    }
+    expect(await loadVoiceRecognizer("ext:alpha/ear")).toBeNull()
   })
 
   it("never loads disabled, broken or incompatible packages", async () => {

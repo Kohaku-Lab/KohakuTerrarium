@@ -44,6 +44,7 @@ tags:
 | `graph-panel` | 圖節點詳細資料的一段 | `package` | 整個主機 |
 | `tray-item` | 桌面應用系統匣選單的一項 | `package` | 整個主機 |
 | `notification-channel` | 有事需要使用者時收到通知的處理函式 | `package` | 整個主機 |
+| `voice-recognizer` | 在瀏覽器裡執行的語音辨識器，在語音設定中提供 | `package` | 整個主機 |
 | `action` | 訊息、輸入框、分頁、側欄項目、檔案、圖節點或連線上的按鈕或選單項 | `package` | 整個主機 |
 
 `panel` 只在**聚焦的生物載入並啟用那個外掛**時顯示，否則什麼都不畫。工具與觸發器的渲染器會畫出先前與進行中的區塊。兩個套件為同一個工具提供渲染器時，先註冊的那個生效，另一個會寫在瀏覽器 console。
@@ -71,7 +72,7 @@ ui:
   api: my_pkg.api:router        # optional raw-route fallback (APIRouter / FastAPI)
   node: my_pkg.node             # optional module whose functions run beside the creatures
   contributes:
-    - kind: settings            # settings | tab | rail | panel | tool-renderer | trigger-renderer | widget | overlay | command | status-item | action | message-renderer | message-decorator | file-view | graph-badge | graph-panel | tray-item | notification-channel
+    - kind: settings            # settings | tab | rail | panel | tool-renderer | trigger-renderer | widget | overlay | command | status-item | action | message-renderer | message-decorator | file-view | graph-badge | graph-panel | tray-item | notification-channel | voice-recognizer
       id: login                 # [a-z0-9][a-z0-9._-]*, unique in the package
       label: "QQ Bot"
       owner: package            # default for settings / tab / rail
@@ -141,9 +142,12 @@ export default defineExtension((kt) => {
 | `kt.registerGraphBadge(id, component, options?)`、`kt.registerGraphPanel(id, component, options?)` | 提供[圖的標記或面板](#圖的標記與面板) |
 | `kt.registerMessageDecorator(id, component, options?)` | 提供[訊息裝飾](#訊息裝飾) |
 | `kt.registerAction(id, handler, options?)` | 提供[動作](#動作)的處理函式；沒宣告的動作需要 `options.targets` |
+| `kt.registerVoiceRecognizer(id, recognize)` | 提供在瀏覽器裡執行的[語音辨識器](#瀏覽器聽寫)；id 必須在清單裡宣告 |
 | `kt.registerOverlay(id, component, options?)`、`kt.showOverlay / hideOverlay / toggleOverlay(id)` | 提供並控制[懸浮視窗](#懸浮視窗) |
 
 ### SDK 匯出（`@kohakuterrarium/ui-sdk` v1）
+
+SDK 1.3 新增了 `kt.registerVoiceRecognizer`；用到它的套件必須宣告 `ui.sdk: ">=1.3,<2"`。
 
 SDK 1.2 有 `kt.signal` 與明確的 `useWorkContext({ target, enabled })` 觀察；需要它們的套件宣告 `ui.sdk: ">=1.2,<2"`。
 
@@ -507,6 +511,30 @@ kt.registerTrayItem("pause", async () => {
   await kt.api.post("pause", {})
 })
 ```
+
+### 瀏覽器聽寫
+
+在 `ui.contributes` 宣告 `voice-recognizer`，就能沿用現有麥克風和輸入框。使用者可以在目前瀏覽器的**設定 → 語音**選取辨識器。它的入口按需載入：第一次需要這個辨識器時才載入，而不是在某個貢獻繪製時載入。
+
+```yaml
+- kind: voice-recognizer
+  id: dictation
+  label: 瀏覽器聽寫
+```
+
+在套件入口用清單裡宣告的相同 ID 註冊；沒宣告的 ID 不能註冊。這裡的 `transcribe` 是你提供的裝置端辨識函式：
+
+```js
+kt.registerVoiceRecognizer("dictation", async ({ samples, language, words = [], signal }) => {
+  return await transcribe(samples, { language, words, signal })
+})
+```
+
+`samples` 是一段完整錄音的副本（單聲道 16 kHz `Int16Array`）。`language` 是語言提示，可能為空。回傳最終文字，收到取消訊號時停止處理，失敗時拋出例外。使用者取消或套件卸載時 `signal` 會中止；即使辨識器不理會 `signal`，尚未完成的呼叫也會被拒絕。KT 負責填入文字和重試。用 `kt.onDispose` 釋放 Worker 和模型。辨識器只能 inline 執行（`isolation: frame` 會被拒絕），而且只在它套件的 UI 已啟用並載入時存在。
+
+`words` 是選用的拼寫提示，來自使用者自訂詞彙與目前輸入框相關的名稱。不支援時可忽略。只回傳聽到的內容，不要複誦提示清單：語音對話會在停頓後自動送出。KT 負責偵測停頓並提供完整音訊片段，不要求串流辨識。靜音回傳空字串，失敗時拋出例外。
+
+擴充功能會收到錄音與詞彙提示，請只選擇可信任的套件。若轉送給其他服務，請告知使用者。瀏覽器辨識失敗時 KT 不會自動上傳錄音，使用者可以明確選擇把這段錄音交給主機重試。
 
 ### 通知管道
 
