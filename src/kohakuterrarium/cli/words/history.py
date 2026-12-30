@@ -150,7 +150,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "It cannot be searched by meaning yet. Prepare that with {command}, or search by words with {words}": (
         "還不能用意思搜尋。請先執行 {command}，或用文字搜尋：{words}",
-        "尚不支持按语义搜索。请先运行 {command}，或改用关键词搜索：{words}",
+        "还不能按语义搜索。请先运行 {command}，或改用关键词搜索：{words}",
         "まだ意味では検索できません。{command} で準備するか、{words} で言葉から探してください",
         "아직 뜻으로 검색할 수 없습니다. {command}(으)로 준비하거나 {words}(으)로 단어 검색을 하세요",
         "Nach Bedeutung lässt sie sich noch nicht durchsuchen. Bereite das mit {command} vor, oder suche nach Wörtern mit {words}",

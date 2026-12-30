@@ -174,7 +174,7 @@ TEXTS: dict[str, str] = {
     "problem.port_in_use.cause": "已有另一个 KT 实例或其他程序占用了该端口。",
     "problem.config_damaged.title": "无法读取配置文件",
     "problem.config_damaged.cause": "{file} 格式有误，KT 无法解析。",
-    "creature.claude-code": "KT 原生生物：借用你的 Claude Code 模型思考，工具与权限设置均由 KT 管理。",
+    "creature.claude-code": "KT 原生生物：借用你的 Claude Code 模型思考，工具和设置都用 KT 的。",
     "creature.agy": "由 Antigravity 直接充当生物：使用它自带的工具与工作流，由 KT 负责启动并收发消息。",
     "creature.codex": "KT 原生生物：调用你 ChatGPT 订阅下的模型思考。KT 不会启动 Codex 客户端本身；如需让外部 Codex 接入对话，请从它自己的终端窗口加入。",
     "creature.codex.signed_in": "已登录，KT 可直接调用你 ChatGPT 订阅中的模型。",

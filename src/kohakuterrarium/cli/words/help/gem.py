@@ -172,7 +172,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "mine: only for you; or a group": (
         "mine：只給你；group：一群人",
-        "mine：仅自己自用；group：群聊",
+        "mine：仅自己使用；group：群聊",
         "mine：自分だけ、group：グループ",
         "mine: 나만, group: 그룹",
         "mine: nur für dich; group: eine Gruppe",

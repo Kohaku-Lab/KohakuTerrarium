@@ -3,7 +3,7 @@
 WORDS: dict[str, tuple[str, ...]] = {
     "There are {count} Drive graphs in this session; choose one with --graph: {names}": (
         "這份紀錄有 {count} 張圖（graph）有 Drive；用 --graph 選一張：{names}",
-        "这个对话里有 {count} 张关系图；请用 --graph 指定一张：{names}",
+        "这个对话里有 {count} 张带 Drive 的关系图；请用 --graph 指定一张：{names}",
         "このセッションにはグラフが {count} 個あります。--graph で選んでください：{names}",
         "이 세션에는 그래프가 {count}개 있습니다. --graph로 고르세요: {names}",
         "Diese Sitzung hat {count} Graphen; wähle einen mit --graph: {names}",

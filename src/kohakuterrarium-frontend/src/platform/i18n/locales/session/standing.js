@@ -97,7 +97,7 @@ export default {
     "standing.kind.guard_off.permgate": "改动前不再询问",
     "standing.kind.guard_off": "关掉插件 {name}",
     "standing.kind.guard_options.sandbox": "放宽沙箱",
-    "standing.kind.guard_options.permgate": "减少了需要先询问你的改动范围",
+    "standing.kind.guard_options.permgate": "需要先问你的改动变少了",
     "standing.kind.guard_options": "改变插件 {name} 放行的内容",
     "standing.kind.allowed": "使用 {name} 前从不询问",
   },

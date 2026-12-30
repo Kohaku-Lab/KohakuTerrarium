@@ -197,7 +197,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "asks before fewer changes": (
         "有些改動不再先問",
-        "减少操作前的询问范围",
+        "需要先问你的改动变少了",
         "確認する変更を減らす",
         "묻는 변경을 줄임",
         "fragt vor weniger Änderungen nach",
