@@ -95,13 +95,25 @@
 
 .kt-conversation-reasoning {
   /* Its words begin where those of a call beside it do. */
-  padding: 0.25rem calc(0.75rem + 1px);
+  padding: 0 calc(0.75rem + 1px);
 }
 
+.kt-conversation-reasoning[open] {
+  padding-bottom: 0.4rem;
+}
+
+/* As high as the line of a call, which may take its place. */
 .kt-conversation-reasoning summary {
   color: var(--kt-conversation-muted);
   cursor: pointer;
   font-size: var(--kt-fs-caption);
+  line-height: calc(2rem - 1px);
+}
+
+@media (pointer: coarse) {
+  .kt-conversation-reasoning summary {
+    line-height: 2.75rem;
+  }
 }
 
 .kt-conversation-reasoning pre,
@@ -110,6 +122,10 @@
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.kt-conversation-reasoning pre {
+  margin-top: 0;
 }
 
 /* Reasoning disclosure layout, restored from the Dashboard

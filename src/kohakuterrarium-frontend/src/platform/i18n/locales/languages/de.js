@@ -889,8 +889,6 @@ export default {
   "chat.toolBatchHeader": ({ count }) =>
     `${count} ${count === 1 ? "Werkzeugaufruf" : "Werkzeugaufrufe"}`,
   "chat.toolBatchThoughts": ({ count }) => `${count} ${count === 1 ? "Gedanke" : "Gedanken"}`,
-  "chat.toolBatchExpand": "Werkzeugaufrufe ausklappen",
-  "chat.toolBatchCollapse": "Werkzeugaufrufe einklappen",
   "chat.contextTitle": "Kontext: {current} / {limit}",
 
   "chat.inlineUi.firstRows": "Die ersten {n} von {total} Zeilen",

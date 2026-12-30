@@ -12,7 +12,7 @@ import { otherBranch } from "@/features/chat/message/refused/fileNote.js"
 import { deliverySummary } from "@/features/chat/message/backgroundResult.js"
 
 import { MediaImage } from "@/features/markdown/media/MediaPreview.js"
-import { computeRenderGroups, isBatchOpen } from "@/features/chat/tools/chatToolGrouping.js"
+import { batchProps, computeRenderGroups } from "@/features/chat/tools/chatToolGrouping.js"
 import { useJoinedCalls } from "@/features/chat/tools/joinedCalls.js"
 import ToolCallBatch from "@/features/chat/tools/ToolCallBatch.vue"
 import ToolCallBlock from "@/features/chat/tools/ToolCallBlock.vue"
@@ -98,17 +98,15 @@ export default defineComponent({
             ...(message.content ? [{ type: "text", content: message.content }] : []),
             ...(message.tool_calls || []).map((tool) => ({ ...tool, type: "tool" })),
           ]
-      const groups = computeRenderGroups(partsOf(rawParts), { writing: isWriting() })
-      return groups.map((group, index) =>
-        group.type === "tool-batch" ? { ...group, keys: keysIn(group, index) } : group.part,
-      )
+      const writing = isWriting()
+      const groups = computeRenderGroups(partsOf(rawParts), { writing })
+      return groups.map((group, index) => {
+        if (group.type !== "tool-batch") return group.part
+        const id = group.id ?? `tool-batch:${index}`
+        const keys = group.parts.map((part, at) => part.id ?? `${id}:${part.type}:${at}`)
+        return { ...group, id, keys, live: writing && index === groups.length - 1 }
+      })
     })
-
-    /** The disclosure keys of what a batch holds, in its order. */
-    function keysIn(batch, index) {
-      const key = expansionKey(batch, index)
-      return batch.parts.map((part, at) => part.id ?? `${key}:${part.type}:${at}`)
-    }
 
     function toggleTool(key) {
       expandedTools[key] = !expandedTools[key]
@@ -116,15 +114,10 @@ export default defineComponent({
 
     // Stable per-part disclosure key. A backend id is preserved verbatim so
     // live expansion survives streaming appends; a part that arrives without
-    // one (an idless tool, or a batch whose leading tool has no id) falls back
-    // to its structural position within the message. Without the fallback every
+    // one falls back to its structural position within the message. Without the fallback every
     // idless part collapsed onto the ``undefined`` key and one click expanded
     // them all.
     function expansionKey(part, index) {
-      if (part.type === "tool-batch") {
-        const firstId = part.tools?.[0]?.id
-        return firstId == null ? `tool-batch:${index}` : `batch_${firstId}`
-      }
       return part.id == null ? `${part.type}:${index}` : part.id
     }
 
@@ -161,19 +154,7 @@ export default defineComponent({
         // The shared ToolCallBatch the Dashboard also renders — its own header
         // counters, media strip, and per-tool expand state — never a second
         // native batch.
-        const isOpen = isBatchOpen(expandedTools, key, part.keys)
-        content = h(ToolCallBatch, {
-          tools: part.tools,
-          parts: part.parts,
-          keys: part.keys,
-          expanded: isOpen,
-          toolExpanded: expandedTools,
-          onToggle: () => (expandedTools[key] = !isOpen),
-          onToolToggle: (one, open) => {
-            expandedTools[key] = true
-            expandedTools[one] = open
-          },
-        })
+        content = h(ToolCallBatch, batchProps(expandedTools, part))
       } else if (!content && part.type === "image_url" && part.image_url?.url) {
         // Media resolution is a host seam: the shared leaf consumes the injected
         // resolver (browser direct URL or Host-spooled webview URI).

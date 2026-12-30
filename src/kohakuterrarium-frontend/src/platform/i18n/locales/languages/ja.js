@@ -539,8 +539,6 @@ export default {
   "chat.moreActions": "その他の操作",
   "chat.toolBatchHeader": "ツールの呼び出し {count} 件",
   "chat.toolBatchThoughts": "思考 {count} 件",
-  "chat.toolBatchExpand": "ツールの呼び出しを開く",
-  "chat.toolBatchCollapse": "ツールの呼び出しを折りたたむ",
 
   "chat.contextTitle": "コンテキスト：{current} / {limit}",
   "chat.skillInstructions": "スキルの指示",

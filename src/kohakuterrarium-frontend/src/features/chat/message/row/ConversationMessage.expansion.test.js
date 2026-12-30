@@ -39,59 +39,68 @@ describe("ConversationMessage idless tool expansion", () => {
     expect(blocks[0].text()).toContain("first-output")
   })
 
-  it("keeps a call open that becomes one of a batch, until the head is pressed", async () => {
-    const parts = ["one", "two", "three"].map((name) => ({
-      type: "tool",
-      kind: "tool",
-      id: name,
-      name,
-      status: "done",
-      result: `${name}-output`,
-    }))
-    const message = (count) => ({ id: "a", role: "assistant", parts: parts.slice(0, count) })
-    const wrapper = mount(ConversationMessage, { props: { message: message(2) } })
-    const shown = () =>
-      wrapper.findAllComponents(ToolCallBlock).map((block) => block.props("expanded"))
-    await wrapper.findAll("[aria-expanded]")[0].trigger("click")
-    expect(shown()).toEqual([true, false])
+  const call = (id) => ({
+    ...{ type: "tool", kind: "tool", id, name: id, status: "done" },
+    result: `${id}-output`,
+  })
+  const thought = (id) => ({ type: "reasoning", id, text: `${id} in full` })
+  const written = (parts) => ({ id: "a", role: "assistant", parts, _streaming: true })
 
-    await wrapper.setProps({ message: message(3) })
-    expect(shown()).toEqual([true, false, false])
-    // Its last open call closes alone; the batch stays as it is.
-    await wrapper.findAll("[aria-expanded]")[1].trigger("click")
-    expect(shown()).toEqual([false, false, false])
-    await wrapper.findAll("[aria-expanded]")[0].trigger("click")
-    expect(shown()).toEqual([])
+  it("opens nothing by itself, from the first part to the last", async () => {
+    const parts = [thought("t0"), call("a"), thought("t1"), call("b"), thought("t2")]
+    const wrapper = mount(ConversationMessage, { props: { message: written(parts.slice(0, 1)) } })
+    for (let count = 1; count <= parts.length; count++) {
+      await wrapper.setProps({ message: written(parts.slice(0, count)) })
+      expect(wrapper.findAll(".kt-conversation-part")).toHaveLength(1)
+      expect(wrapper.find("[aria-expanded=true], details[open]").exists()).toBe(false)
+    }
+    await wrapper.setProps({
+      message: {
+        id: "a",
+        role: "assistant",
+        parts: [...parts, { type: "text", content: "Done." }],
+      },
+    })
+    expect(wrapper.findAll(".kt-conversation-part")).toHaveLength(2)
+    expect(wrapper.find("[aria-expanded=true], details[open]").exists()).toBe(false)
   })
 
-  it("keeps a thought open that moves into a batch, from before its calls and from after them", async () => {
-    const call = (id) => ({ type: "tool", kind: "tool", id, name: id, status: "done", result: "" })
-    const thought = (id) => ({ type: "reasoning", id, text: `${id} in full` })
-    const parts = [thought("t0"), call("a"), thought("t1"), call("b"), thought("t2"), call("c")]
-    const message = (count) => ({
-      id: "a",
-      role: "assistant",
-      parts: parts.slice(0, count),
-      _streaming: true,
-    })
-    const wrapper = mount(ConversationMessage, { props: { message: message(2) } })
-    const inBatch = () => wrapper.findAll(".is-tool-batch details").map((one) => one.element.open)
-    const press = async (one) => {
-      one.element.open = !one.element.open
-      await one.trigger("toggle")
-    }
-    expect(inBatch()).toEqual([])
-    await press(wrapper.get(".is-reasoning details"))
+  it("opens the only call of a run with the head, and keeps it open when others come", async () => {
+    const parts = [thought("t0"), call("a"), call("b")]
+    const wrapper = mount(ConversationMessage, { props: { message: written(parts.slice(0, 2)) } })
+    const heads = () => wrapper.findAll("[data-testid=tool-toggle]")
+    expect(heads()).toHaveLength(1)
+    await heads()[0].trigger("click")
+    // No second line for the call that the head is about.
+    expect(heads()).toHaveLength(1)
+    expect(wrapper.text()).toContain("a-output")
 
-    await wrapper.setProps({ message: message(5) })
-    expect(inBatch()).toEqual([true, false])
-    await press(wrapper.get(".is-reasoning details"))
-    await press(wrapper.get(".is-tool-batch details"))
+    await wrapper.setProps({ message: written(parts) })
+    expect(heads().map((one) => one.attributes("aria-expanded"))).toEqual(["true", "true", "false"])
+    expect(wrapper.text()).toContain("a-output")
+    // The last open call closes alone; the run stays as it is until its head is pressed.
+    await heads()[1].trigger("click")
+    expect(heads()).toHaveLength(3)
+    await heads()[0].trigger("click")
+    expect(heads()).toHaveLength(1)
+  })
 
-    await wrapper.setProps({ message: message(6) })
-    expect(wrapper.find(".is-reasoning").exists()).toBe(false)
-    expect(inBatch()).toEqual([false, false, true])
-    expect(wrapper.text()).toContain("t2 in full")
+  it("keeps a thought open that others join, and then opens the call that the head is about", async () => {
+    const parts = [thought("t0"), call("a"), thought("t1")]
+    const wrapper = mount(ConversationMessage, { props: { message: written(parts.slice(0, 1)) } })
+    const thoughts = () => wrapper.findAll("details").map((one) => one.element.open)
+    const first = wrapper.get("details")
+    first.element.open = true
+    await first.trigger("toggle")
+
+    await wrapper.setProps({ message: written(parts) })
+    expect(thoughts()).toEqual([true, false])
+    expect(wrapper.text()).not.toContain("a-output")
+    const head = wrapper.get("[data-testid=tool-toggle]")
+    await head.trigger("click")
+    expect(wrapper.text()).toContain("a-output")
+    await head.trigger("click")
+    expect(thoughts()).toEqual([])
   })
 
   it("does not let two idless batches share an expansion key", async () => {

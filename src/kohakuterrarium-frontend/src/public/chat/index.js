@@ -19,11 +19,7 @@ export { default as MessageRow } from "../../features/chat/message/row/MessageRo
 // One message or event that waits for its turn.
 export { default as WaitingEventRow } from "../../features/chat/message/row/WaitingEventRow.vue"
 export { provideMessageActions } from "../../features/chat/message/messageActions.js"
-export {
-  DEFAULT_TOOL_BATCH_THRESHOLD,
-  computeRenderGroups,
-  summarizeBatch,
-} from "../../features/chat/tools/chatToolGrouping.js"
+export { computeRenderGroups, summarizeBatch } from "../../features/chat/tools/chatToolGrouping.js"
 export { default as ModelSwitcher } from "../../features/models/switcher/ModelSwitcherShared.vue"
 export { MODEL_SWITCHER_CONTEXT } from "../../features/models/switcher/modelSwitcherContext.js"
 export { createModelInventory } from "../../features/models/inventory/modelInventory.js"

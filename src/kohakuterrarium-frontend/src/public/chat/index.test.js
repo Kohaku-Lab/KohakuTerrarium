@@ -8,7 +8,6 @@ import {
   ChatTranscriptSection,
   computeRenderGroups,
   ConversationMessage,
-  DEFAULT_TOOL_BATCH_THRESHOLD,
   MarkdownRenderer,
   summarizeBatch,
 } from "@kohakuterrarium/chat-ui"
@@ -42,7 +41,6 @@ describe("public Chat UI entry", () => {
       { id: "c", type: "tool", kind: "tool", name: "bash", status: "done" },
     ]
 
-    expect(DEFAULT_TOOL_BATCH_THRESHOLD).toBe(3)
     expect(computeRenderGroups(tools)).toMatchObject([{ type: "tool-batch", tools, id: "batch_a" }])
     expect(summarizeBatch(tools)).toEqual({
       counts: { done: 2, running: 1, error: 0, interrupted: 0, other: 0 },

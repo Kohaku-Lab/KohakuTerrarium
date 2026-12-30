@@ -139,7 +139,7 @@ describe("an answer that reads like talking", () => {
     expect(wrapper.findAll(".steps")).toHaveLength(1)
     expect(shown()).toEqual([false, false, false])
     await wrapper.find(".steps").trigger("click")
-    const run = wrapper.find("[data-calls] [role=button]")
+    const run = wrapper.find("[data-calls] [data-testid=tool-toggle]")
     expect(run.attributes("aria-expanded")).toBe("true")
     expect(shown()).toEqual([true, true, true])
     await run.trigger("click")
