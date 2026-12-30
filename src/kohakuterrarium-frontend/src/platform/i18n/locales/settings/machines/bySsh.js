@@ -59,7 +59,7 @@ export default {
   "zh-TW": {
     "bySsh.title": "用 SSH 連得到的伺服器",
     "bySsh.hint":
-      "KT 用你的 SSH 登入，需要時自己在那裡裝好，然後連線。之後生物就能在那裡執行，連線暫時斷掉也會繼續。",
+      "KT 用你的 SSH 登入，那裡需要裝的話就自己裝好，然後連上。之後生物就能在那裡執行，連線暫時斷掉也照樣做事。",
     "bySsh.login": "伺服器的登入位址",
     "bySsh.add": "加入",
     "bySsh.folder": "KT 在那裡用的資料夾",
@@ -77,9 +77,9 @@ export default {
     "bySsh.step.look": "查看那裡有沒有 KT…",
     "bySsh.step.python": "準備 Python…",
     "bySsh.step.send": "傳送 KT：{done} / {whole} MB",
-    "bySsh.step.unpack": "解開檔案…",
+    "bySsh.step.unpack": "解壓縮中…",
     "bySsh.step.libraries": "下載函式庫：{library}",
-    "bySsh.step.fetch": "伺服器連不到函式庫，由這台電腦下載後傳過去…",
+    "bySsh.step.fetch": "伺服器下載不到函式庫，改由這台電腦下載後傳過去…",
     "bySsh.step.put": "安裝中…",
     "bySsh.step.start": "在那裡啟動 KT…",
     "bySsh.why.already": "這台伺服器已經是這裡的電腦：{name}。",
@@ -98,7 +98,7 @@ export default {
     "bySsh.why.not_started": "KT 已經在伺服器上，但在那裡啟動不了。",
     "bySsh.why.not_written": "KT 沒有權限寫入它在伺服器上的資料夾。",
     "bySsh.why.on_other_node":
-      "這台電腦目前在 {node} 上工作，那是同一個登入位址後面的另一台主機，KT 連不過去。",
+      "這台電腦目前在 {node} 上工作，那是同一個登入位址後面的另一個節點，KT 連不過去。",
     "bySsh.remove.title": "移除 {name}？",
     "bySsh.remove.all": "移除，連同那裡的 KT",
     "bySsh.remove.all.hint": "那裡的工作會結束，伺服器上的 {folder} 會刪除。對話留在這裡。",
@@ -106,12 +106,12 @@ export default {
     "bySsh.remove.only.hint": "那裡的工作會結束。KT 和對話也留在伺服器上。",
     "bySsh.remove.busy": "正在結束那裡的工作…",
     "bySsh.remove.left":
-      "這裡已經移除。{folder} 還在伺服器上。如果沒有別的 KT 在用，可以用這一行刪除：",
+      "這裡已經移除。{folder} 還在伺服器上。如果沒有別的 KT 在用，可以用這行指令刪掉：",
   },
   "zh-CN": {
     "bySsh.title": "用 SSH 连得上的服务器",
     "bySsh.hint":
-      "KT 用你的 SSH 登录，需要时自己在那里装好，然后连接。之后生物就能在那里运行，连接暂时断开也会继续。",
+      "KT 用你的 SSH 登录，那里需要装的话就自己装好，然后连上。之后生物就能在那里运行，连接暂时断开也照常干活。",
     "bySsh.login": "服务器的登录地址",
     "bySsh.add": "添加",
     "bySsh.folder": "KT 在那里用的文件夹",
@@ -129,7 +129,7 @@ export default {
     "bySsh.step.look": "查看那里有没有 KT…",
     "bySsh.step.python": "准备 Python…",
     "bySsh.step.send": "发送 KT：{done} / {whole} MB",
-    "bySsh.step.unpack": "正在解包…",
+    "bySsh.step.unpack": "正在解压…",
     "bySsh.step.libraries": "下载库：{library}",
     "bySsh.step.fetch": "服务器连不上库的下载源，由这台电脑下载后传过去…",
     "bySsh.step.put": "正在安装…",
@@ -150,7 +150,7 @@ export default {
     "bySsh.why.not_started": "KT 已经在服务器上，但在那里启动不了。",
     "bySsh.why.not_written": "KT 没有权限写入它在服务器上的文件夹。",
     "bySsh.why.on_other_node":
-      "这台机器目前在 {node} 上工作，那是同一个登录地址后面的另一台主机，KT 连不过去。",
+      "这台机器目前在 {node} 上工作，那是同一个登录地址后面的另一个节点，KT 连不过去。",
     "bySsh.remove.title": "移除 {name}？",
     "bySsh.remove.all": "移除，连同那里的 KT",
     "bySsh.remove.all.hint": "那里的工作会结束，服务器上的 {folder} 会删除。对话留在这里。",
@@ -158,7 +158,7 @@ export default {
     "bySsh.remove.only.hint": "那里的工作会结束。KT 和对话也留在服务器上。",
     "bySsh.remove.busy": "正在结束那里的工作…",
     "bySsh.remove.left":
-      "这里已经移除。{folder} 还在服务器上。如果没有别的 KT 在用，可以用这一行删除：",
+      "这里已经移除。{folder} 还在服务器上。如果没有别的 KT 在用，可以用这行命令删掉：",
   },
   ja: {
     "bySsh.title": "SSH でつながるサーバー",
