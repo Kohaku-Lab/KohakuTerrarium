@@ -12,6 +12,7 @@ from kohakuterrarium.api.caller.session_folders import (
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.session.files import same_session
 from kohakuterrarium.studio.persistence.resume.one_at_a_time import conversions
+from kohakuterrarium.studio.persistence.session_index import open_session_index
 from kohakuterrarium.studio.persistence.session_index.folding import called
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 
@@ -24,10 +25,10 @@ def converting_rows(folders: SessionFolders) -> list[dict[str, Any]]:
     rows = []
     for path, standing in conversions():
         name = normalize_session_stem(path)
-        found, _folder = folders.locate(name, exact=True)
+        found, folder = folders.locate(name, exact=True)
         if found is None or not same_session(found, path):
             continue
-        known = folders.index(ready=False).get(path.name) or {}
+        known = open_session_index(folder).get(path.name) or {}
         rows.append({"name": name, **called([known]), **standing.told()})
     return rows
 
