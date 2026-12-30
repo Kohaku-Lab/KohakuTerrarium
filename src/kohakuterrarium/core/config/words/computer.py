@@ -31,7 +31,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "This computer does not let KT use {path}. It may be read-only, belong to another account, or be held by another program such as an antivirus or OneDrive.": (
         "這台電腦不讓 KT 使用 {path}。它可能是唯讀、屬於另一個帳號，或正被別的程式佔用，例如防毒軟體或 OneDrive。",
-        "这台电脑不让 KT 使用 {path}。它可能是只读、属于另一个账号，或正被别的程序占用，例如杀毒软件或 OneDrive。",
+        "系统拒绝 KT 访问 {path}。该路径可能是只读的、归属其他账号，或正被杀毒软件、OneDrive 等程序占用。",
         "このコンピューターでは KT が {path} を使えません。読み取り専用か、別のアカウントのものか、ウイルス対策ソフトや OneDrive などのプログラムが使用中かもしれません。",
         "이 컴퓨터에서 KT가 {path}을(를) 쓸 수 없습니다. 읽기 전용이거나, 다른 계정의 것이거나, 백신이나 OneDrive 같은 다른 프로그램이 사용 중일 수 있습니다.",
         "Dieser Computer lässt KT {path} nicht benutzen. Vielleicht ist es schreibgeschützt, gehört einem anderen Konto oder wird von einem anderen Programm gehalten, etwa einem Virenscanner oder OneDrive.",
@@ -52,7 +52,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "{path} is on a disk that can only be read.": (
         "{path} 所在的磁碟只能讀取。",
-        "{path} 所在的磁盘只能读取。",
+        "{path} 位于只读磁盘上。",
         "{path} のあるディスクは読み取り専用です。",
         "{path}이(가) 있는 디스크는 읽기만 할 수 있습니다.",
         "{path} liegt auf einem Datenträger, der nur gelesen werden kann.",
@@ -73,7 +73,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The disk of {path} gave an error. Look whether it is still in order.": (
         "{path} 所在的磁碟發生錯誤。請檢查磁碟是否正常。",
-        "{path} 所在的磁盘发生错误。请检查磁盘是否正常。",
+        "{path} 所在的磁盘读写出错，请检查磁盘状态。",
         "{path} のあるディスクでエラーが起きました。ディスクに問題がないか確かめてください。",
         "{path}이(가) 있는 디스크에서 오류가 났습니다. 디스크가 정상인지 확인하세요.",
         "Der Datenträger von {path} meldete einen Fehler. Prüfe, ob er noch in Ordnung ist.",
@@ -101,21 +101,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The name of {path} has a line break or another invisible character, which Windows does not take. Leave it out.": (
         "{path} 的名稱裡有換行或其他看不見的字元，Windows 不接受。請拿掉它。",
-        "{path} 的名称里有换行或其他看不见的字符，Windows 不接受。请去掉它。",
+        "{path} 的名称中含有换行符或其他不可见字符，Windows 不支持，请将其删去。",
         "{path} の名前に改行などの見えない文字があり、Windows では使えません。取り除いてください。",
         "{path}의 이름에 줄바꿈이나 보이지 않는 다른 문자가 있어 Windows에서 쓸 수 없습니다. 빼 주세요.",
         "Im Namen von {path} steht ein Zeilenumbruch oder ein anderes unsichtbares Zeichen, das Windows nicht annimmt. Lass es weg.",
     ),
     "Windows keeps the name of {path} for a device, so no file can be called that. Choose another name.": (
         "{path} 這個名稱是 Windows 留給裝置用的，檔案不能這樣取名。請換一個名稱。",
-        "{path} 这个名称是 Windows 留给设备用的，文件不能这样取名。请换一个名称。",
+        "{path} 使用了 Windows 保留的设备名，不能用作文件名，请换一个名称。",
         "{path} の名前は Windows がデバイス用に確保しているため、ファイルには使えません。別の名前にしてください。",
         "{path}의 이름은 Windows가 장치용으로 쓰는 이름이라 파일 이름으로 쓸 수 없습니다. 다른 이름을 고르세요.",
         "Den Namen von {path} hält Windows für ein Gerät frei, so kann keine Datei heißen. Wähle einen anderen Namen.",
     ),
     'Windows does not take the name of {path}. Leave out these characters: < > : " | ? *': (
         'Windows 不接受 {path} 這個名稱。請不要用這些字元：< > : " | ? *',
-        'Windows 不接受 {path} 这个名称。请不要用这些字符：< > : " | ? *',
+        'Windows 不允许在路径 {path} 中使用以下字符：< > : " | ? *',
         'Windows では {path} の名前を使えません。次の文字を使わないでください: < > : " | ? *',
         'Windows에서는 {path}의 이름을 쓸 수 없습니다. 다음 문자를 빼 주세요: < > : " | ? *',
         'Windows nimmt den Namen von {path} nicht an. Lass diese Zeichen weg: < > : " | ? *',

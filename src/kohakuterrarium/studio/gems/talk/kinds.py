@@ -322,7 +322,7 @@ WORDS = {
     ),
     "the program that runs its model cannot be started": (
         "執行它的模型的程式無法啟動",
-        "运行其模型的程序无法启动",
+        "运行该模型的程序无法启动",
         "モデルを動かすプログラムを起動できません",
         "모델을 실행하는 프로그램을 시작할 수 없습니다",
         "das Programm für sein Modell lässt sich nicht starten",
@@ -357,14 +357,14 @@ WORDS = {
     ),
     "what answers at the address of its model is not a model service": (
         "它的模型網址上回應的不是模型服務",
-        "模型地址返回的不是模型服务",
+        "它的模型地址返回的不是模型服务",
         "モデルのアドレスで応答したのはモデルのサービスではありません",
         "모델 주소에서 응답한 것은 모델 서비스가 아닙니다",
         "unter der Adresse seines Modells antwortet kein Modelldienst",
     ),
     "its conversation is too long for its model": (
         "對話對它的模型來說太長了",
-        "对话内容超出了模型的上下文长度限制",
+        "上下文超出了它所用模型的长度上限",
         "会話がモデルには長すぎます",
         "대화가 너무 길어 모델이 처리할 수 없습니다",
         "sein Gespräch ist zu lang für sein Modell",
@@ -378,14 +378,14 @@ WORDS = {
     ),
     "it took too long and was stopped": (
         "花太久，被停下來了",
-        "耗时过长，已停止",
+        "耗时太久，已自动停止",
         "時間がかかりすぎたので止められました",
         "너무 오래 걸려 중지되었습니다",
         "es dauerte zu lange und wurde angehalten",
     ),
     "its turn was stopped from outside": (
         "那一輪從外面被停掉了",
-        "这一轮已被外部停止",
+        "那一轮已从外部停止",
         "外からターンが止められました",
         "외부에서 턴이 중지되었습니다",
         "seine Runde wurde von außen angehalten",

@@ -429,7 +429,7 @@ export default {
     "chat.row.folderThere":
       "上面的消息是在 {machine} 的 {from} 里做的，那边改过的文件不在 {to} 里。",
     "chat.row.folderNow": "工作目录现在是 {to}",
-    "chat.noModel.title": "还没有模型可用",
+    "chat.noModel.title": "还没有可用的模型",
     "chat.noModel.text": "添加供应商后，再把消息发一次。聊天记录还在。",
     "chat.noModel.ask": "请让管理这个 KT 的人添加供应商，再把消息发一次。聊天记录还在。",
     "chat.noModel.open": "添加供应商",
@@ -494,7 +494,7 @@ export default {
     "chat.row.youWroteNote": "逐字保留，最早的在前面。",
     "chat.row.messagesCompacted": ({ count }) => `${count} 条消息已压缩成摘要`,
     "chat.fileNote.goesOnHere":
-      "这个对话原来在 {machine} 上，现在在这里继续。{machine} 上如果还有新内容，重新连上后会作为分支加进来。想在 {machine} 上继续，请用应用或网页打开它。",
+      "这个对话原本在 {machine} 上，现在在这里继续。{machine} 上若还有后续进展，重新连上后会作为分支并入。想在 {machine} 上继续，请在 KT 应用或网页中打开它。",
     "chat.fileNote.answering": "{machine} 正在回答这条消息时离线了。",
     "chat.fileNote.answerWaits": "如果它答完了，重新连上后回答会出现在这里。",
     "chat.fileNote.answerAgain": "在这里重新回答",
@@ -516,9 +516,9 @@ export default {
     "chat.fileNote.newConversation":
       "这只生物接不上之前的聊天记录，所以从头开始了，不知道之前说过什么。",
     "chat.fileNote.newWithText":
-      "运行这只生物的程序没能把聊天记录复制到这里，所以另开了新的。之前说过的内容已用纯文本交给它，但不包括当时工具返回的结果。",
+      "运行这只生物的程序无法把此前的对话复制到这里，因此另开了新对话。之前说过的内容已按纯文本交给它，但不含工具返回的结果。",
     "chat.fileNote.newWithTextCut":
-      "运行这只生物的程序没能把聊天记录复制到这里，所以另开了新的。之前说过的内容已用纯文本交给它，但不包括当时工具返回的结果，开头部分也因为太长而略去了。",
+      "运行这只生物的程序无法把此前的对话复制到这里，因此另开了新对话。之前说过的内容已按纯文本交给它，但不含工具返回的结果，开头部分也因过长而略去。",
     "chat.fileNote.pictureLeftOut":
       "{service} 拒绝了 {count} 张图片，所以生物跳过它们，继续做下去。",
     "chat.fileNote.pictureLeftOutBy":
@@ -544,7 +544,7 @@ export default {
     "chat.fileNote.lessRoom":
       "{model} 最多可以有 {most} Token 的上下文，{program} 只给它 {room}。放不下的 KT 会省略，所以这只生物一次知道得比较少。这样可以给它更多：{setting}",
     "chat.fileNote.requestCut":
-      "刚才的请求大约有 {size} Token，而 {program} 只给 {model} {room}。多出来的部分它不说一声就省略，所以模型没有读到全部。",
+      "刚才的请求约有 {size} Token，而 {program} 只给 {model} 分配了 {room}。超出部分会被静默截断，因此模型没有读到全部内容。",
     "chat.fileNote.longMessage":
       "这条消息约有 {size} Token，对 {model} 的 {room} Token 上下文来说一次太多了。生物会先收到开头、结尾以及存有全文的文件路径，方便分段读取。",
     "chat.fileNote.callsAsText":
@@ -558,7 +558,7 @@ export default {
     "chat.fileNote.modelGone": "这只生物的模型 {model} 现在不能用。{error} 它先改用 {now}。",
     "chat.fileNote.noModelLeft": "这只生物的模型 {model} 现在不能用。{error} 请给它选另一个模型。",
     "chat.fileNote.folderGone":
-      "工作目录 {folder} 不见了。恢复它或换一个之前，这只生物的文件操作和命令都会失败。",
+      "工作目录 {folder} 不存在。在目录恢复或更换之前，这只生物的文件操作和命令都会失败。",
     "chat.fileNote.mcpMissing": "这只生物现在没有 MCP 服务器“{server}”可用。",
     "chat.fileNote.keyMissingFile":
       "这只生物现在缺少 {key}（它所在的机器上未设置）：请将它写入 {file}，再重新打开这个对话。",
@@ -567,7 +567,7 @@ export default {
     "chat.fileNote.keyMissingOptions":
       "这只生物现在缺少 {key}（它所在的机器上未设置）：请到“{options}”的选项里重新填写。",
     "chat.fileNote.pluginFailed": "插件“{plugin}”在 {hook} 出错，所以没有起作用。",
-    "chat.fileNote.guardFailed": "插件“{plugin}”出错，在它恢复正常或被关掉之前，调用都会被拒绝。",
+    "chat.fileNote.guardFailed": "插件“{plugin}”出错，在恢复正常或关闭该插件前，所有调用都会被拒绝。",
     "chat.fileNote.callUnchecked":
       "插件“{plugin}”出错，所以这次 {tool} 调用没有经过它的检查就继续了。",
     "chat.fileNote.heldUp":
@@ -581,12 +581,12 @@ export default {
     "chat.fileNote.fact.team": "团队里有谁",
     "chat.fileNote.fact.starter": "由谁开始",
     "chat.fileNote.fact.trust": "你允许过什么，所以 KT 可能会再问一次",
-    "chat.fileNote.textRepeated": "插件“{part}”每次请求都再给模型同一段文字，所以一次比一次贵。",
+    "chat.fileNote.textRepeated": "插件“{part}”每次请求都会重复向模型附加同一段文本，导致费用逐次增加。",
     "chat.row.notCompacted": "没有压缩",
     "chat.fileNote.unreadable": "这个对话有一部分读不出来：",
     "chat.fileNote.entries": "{count} 条历史记录",
     "chat.fileNote.others": "{count} 条其他记录",
-    "chat.fileNote.conversation": "保存的聊天记录，已从历史中重新拼回",
+    "chat.fileNote.conversation": "已保存的对话内容（已根据历史记录重新拼合）",
     "chat.fileNote.file": "未改动的文件：",
     "chat.row.cleared": "上下文已清除",
     "chat.row.stoppedByYou": "已由你停止",
@@ -609,14 +609,14 @@ export default {
     "chat.stopped.cost_reached_team":
       "花费已达 ${limit} 的上限：一共用了 ${used}，这只生物自己用了 ${own}，它创建的帮手用了 ${team}（{who}）",
     "chat.fileNote.limitAbove":
-      "{name} 和它下面的生物共用的 ${limit} 花费上限已经用完。给 {name} 放宽之后，这只生物会接着做。",
+      "{name} 及其下属生物共用的 ${limit} 花费上限已用完。为 {name} 提高额度后，这只生物会继续执行。",
     "chat.stopped.cost_reached": "花费已达 ${limit} 的上限：连子代理和 /btw 在内用了 ${used}",
     "chat.stopped.goOn": "再加 ${more} 继续",
     "chat.row.moreAllowed": "你提高了上限，生物会接着做下去。",
     "chat.fileNote.notCountedPrice": "KT 不知道 {model} 的价格，所以它的花费不计入上限。",
     "chat.fileNote.notCountedPriceBy":
       "有子代理或压缩用了 KT 不知道价格的模型，那部分花费不计入上限。",
-    "chat.fileNote.givePrice": "你可以在 设置 → 模型 的“价格”里填写，之后就会算。",
+    "chat.fileNote.givePrice": "可在“设置 → 模型”的“价格”中填写，之后便会计入。",
     "chat.fileNote.notCountedSubscription": "{model} 由你的订阅支付，完全不计入花费上限。",
     "chat.fileNote.notCountedSubscriptionBy":
       "有子代理或压缩用了由你订阅支付的模型，那部分完全不计入花费上限。",

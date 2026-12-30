@@ -216,10 +216,10 @@ export default {
     "audit.fix.forget": "再次询问",
     "audit.fix.accounts": "查看账号",
     "audit.fix.remove_device": "移除",
-    "audit.reach.no_login.title": "没有登录，别的电脑也能打开 KohakuTerrarium",
+    "audit.reach.no_login.title": "其他电脑无需登录即可打开 KohakuTerrarium",
     "audit.reach.no_login.meaning":
       "它在 {address} 上等待连接。能连到这个地址的人，都能在这台电脑上执行命令。如果这台电脑有公网 IP 地址，那就是互联网上的所有人：输入地址就能进来。",
-    "audit.reach.tunnel.title": "隧道开着：从互联网能连到这台电脑",
+    "audit.reach.tunnel.title": "隧道已开启：可从公网访问这台电脑",
     "audit.reach.tunnel.meaning":
       "在 {address}，只有配对过的设备进得来（目前 {devices} 台）。它们能做你在这里能做的所有事，也包括终端。",
     "audit.reach.agents.title": "外面的 Agent 能使用这台电脑",
@@ -250,11 +250,11 @@ export default {
       "你选了“我已自行保护”。你的隧道或反向代理放进来的人，以及这台电脑的浏览器里开着的网站，都能在这里执行命令。",
     "audit.reach.token_local.title": "这台电脑不需要服务器 Token",
     "audit.reach.token_local.meaning":
-      "从这台电脑发出的请求不用 Token 就会得到响应，在这里浏览器里开着的网站发的请求也一样。别的电脑需要 Token。",
+      "本机发出的请求无需 Token 即可获得响应，本机浏览器中打开的其他网站也不例外。其他电脑仍需 Token。",
     "audit.settings.unread.title": "有些设置的值 KohakuTerrarium 看不懂",
     "audit.settings.unread.meaning":
       "这些设置会被当作没有设置。后面是可以用的值：到启动 KohakuTerrarium 的地方或 config.toml 改好，再重新启动。",
-    "audit.settings.damaged.title": "KohakuTerrarium 没能完整读懂的设置文件",
+    "audit.settings.damaged.title": "KohakuTerrarium 未能完整解析的配置文件",
     "audit.settings.damaged.meaning":
       "更改设置时会写一份新的文件。原来的内容还在，用下面的名称保存着：把需要的部分复制回去，再删掉保存的文件，这里就不会再列出。",
     "audit.accounts.open_registration.title": "能打开页面的人都能自己注册账号",
@@ -265,7 +265,7 @@ export default {
     "audit.reach.machines_afar.title": "配对过的电脑可以从别的网络加入",
     "audit.reach.machines_afar.meaning":
       "在 {address}，只有这里允许过、拿着密钥的电脑进得来；从那里打不开 KT 的网页。已配对 {machines} 台。生物可以在那些电脑上运行，带着它们的对话和需要的模型登录。",
-    "audit.lab.unencrypted.title": "没有加密就连上的机器",
+    "audit.lab.unencrypted.title": "未加密连接的机器",
     "audit.lab.unencrypted.meaning":
       "途经网络上的其他人能读到传输的内容：实验室的 Token、对话和模型的登录信息。在 VPN 里则没有影响。",
     "audit.approvals.off.title": "新对话里，生物改东西前不会先问",
@@ -280,7 +280,7 @@ export default {
     "audit.packages.untried.title": "尚未在此版本测试过的扩展包",
     "audit.packages.untried.meaning":
       "作者还没有用这个版本的 KohakuTerrarium 试过，可能照样能用；用起来不对劲时，先更新它。",
-    "audit.sandbox.commands.title": "这台电脑上，沙箱限制不了命令",
+    "audit.sandbox.commands.title": "当前电脑上的沙箱无法限制命令",
     "audit.sandbox.commands.meaning":
       "只有 macOS 和较新的 Linux 能限制命令。在这里，沙箱会检查文件和网页工具，但管不到 shell 命令做的事。",
     "audit.browser.own_servers.title": "能打开 KohakuTerrarium 自己的浏览器",

@@ -80,15 +80,15 @@ export default {
       "请检查这台电脑的网络连接。如果当前网络需要走网络代理，请将 HTTPS_PROXY 设为代理地址后重启 KT。",
     "chat.refusedTool.untrusted":
       "这个网络可能把证书换成了自己的。向管理网络的人要证书文件，加到系统的证书里，或把 SSL_CERT_FILE 设成它的路径，再重新启动 KT。",
-    "chat.refusedTool.proxy": "检查网络代理的地址，或请管理网络的人放行这个连接。",
+    "chat.refusedTool.proxy": "请检查代理地址与端口是否正确，或联系网络管理员放行该连接。",
     "chat.refusedTool.proxy_sign_in":
-      "把它们写进网络代理的地址，HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，再重新启动 KT。",
+      "请将账号密码直接写进代理地址：HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，然后重启 KT。",
     "chat.refusedTool.not_allowed": "它改为显示自己的页面。请管理网络的人放行这个地址。",
     "chat.refusedTool.model": "换一个模型。",
     "chat.refusedTool.content": "换一个要求。",
     "chat.refusedTool.size": "一次少给一点。",
     "chat.refusedTool.gone": "检查网址。",
-    "chat.refusedTool.blocked": "自己打开页面，把重要的部分贴到这里。",
+    "chat.refusedTool.blocked": "请自行打开该网页，将需要的内容粘贴到这里。",
     "chat.refusedTool.repository":
       "检查地址。私有的要先在这台电脑上登录 Git，例如用 gh auth login。",
     "chat.refusedTool.choose": "也可以在 {tool} 的选项里换一个服务。",

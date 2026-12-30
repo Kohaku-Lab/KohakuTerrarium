@@ -211,8 +211,8 @@ export default {
       "启动这个对话的过程中，运行生物的进程退出了。KohakuTerrarium 会自动重启它。如果对话已经启动，会出现在列表里。",
     "machine.own.addCutOff":
       "添加生物的过程中，运行生物的进程退出了。KohakuTerrarium 会自动重启它。如果生物已经加上了，会出现在对话里。",
-    "machine.notThere": "{machine} 现在离线，什么都没改。等它回来后再试。",
-    "machine.own.notThere": "主机现在离线，什么都没改。等它回来后再试。",
+    "machine.notThere": "{machine} 当前离线，未做任何修改。请等它恢复在线后再试。",
+    "machine.own.notThere": "主机当前离线，未做任何修改。请等它恢复在线后再试。",
     "machine.own.lost":
       "运行生物的进程还没响应就退出了。KohakuTerrarium 会自动重启它。如果之后什么都没变，请再试一次。",
     "machine.own.slow": "运行生物的进程迟迟没有响应。这件事可能还会完成；如果没有，请稍后再试。",
