@@ -11,6 +11,7 @@ from kohakuterrarium.errors import (
     InvalidRequestError,
     NotFoundError,
 )
+from kohakuterrarium.llm.profiles.length import USUAL_LENGTH, split_length
 from kohakuterrarium.looks import own_looks, pick
 from kohakuterrarium.looks.made import MadeLooks, looks_folder
 from kohakuterrarium.studio._runtime import as_engine
@@ -215,6 +216,9 @@ class GemHost:
         async with self._lock:
             self._described(gem, values)()
             if gem.model:
+                gem.model, length = await asyncio.to_thread(split_length, gem.model)
+                if length and gem.settings.compact_at == USUAL_LENGTH:
+                    gem.settings.compact_at = length
                 await check_model(gem.model, starts=True)
             gem.id = self._free_id(gem.name)
             gem.state = GemState(created=self._clock.now())
@@ -228,7 +232,8 @@ class GemHost:
     async def change(self, gem_id: str, values: dict[str, Any]) -> LivingGem:
         """Change what the user has set, all of it or nothing.
 
-        It holds from the next wake on, another model from the next turn on.
+        It holds from the next wake on, another model from the next turn on, and another
+        length of its conversation at once.
         """
         living = self.get(gem_id)
         rest = {key: value for key, value in values.items() if key != "model"}
@@ -236,6 +241,8 @@ class GemHost:
         if values.get("model") is not None:
             await living.session.model.choose(values["model"].strip())
         self._change(living, rest)
+        if "compact_at" in (values.get("settings") or {}):
+            await living.session.model.change_length()
         return living
 
     def _change(self, living: LivingGem, values: dict[str, Any]) -> None:

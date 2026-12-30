@@ -6,6 +6,7 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.llm.profiles.length import USUAL_LENGTH
 from kohakuterrarium.utils.timing.happenings import read_rule
 
 RHYTHMS = ("day", "patrol", "steady")
@@ -55,8 +56,10 @@ class GemSettings:
     unopened_results: int = 3
     keep_done_days: float = 14
     quote_chars: int = 600
-    # Its conversation is compacted at this many tokens; 0 leaves it to its model.
-    compact_at: int = 200_000
+    # How many tokens its conversation may have, with whatever model; 0 is all that its
+    # model holds, and ``USUAL_LENGTH`` what nobody has chosen. A context that is chosen
+    # with a model is this number.
+    compact_at: int = USUAL_LENGTH
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -69,6 +72,12 @@ class GemSettings:
             if name in _CHECKS and _CHECKS[name](value):
                 setattr(settings, name, _kept(name, value))
         return settings
+
+    def join_context(self, context: int) -> None:
+        """Take over a context that stood beside this length in a saved model."""
+        if self.compact_at in (0, USUAL_LENGTH):
+            self.compact_at = context
+        self.compact_at = max(self.compact_at, context)
 
     def change(self, values: dict[str, Any]) -> None:
         """Take over ``values``, all of them or none."""

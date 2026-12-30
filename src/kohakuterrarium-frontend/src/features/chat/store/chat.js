@@ -4830,6 +4830,7 @@ const _chatStoreOptions = {
         if (data.context_window !== undefined) info.contextWindow = data.context_window
         if (data.compact_threshold != null) info.compactThreshold = data.compact_threshold
         if (data.max_context != null) info.contextLimit = data.context_limit || data.max_context
+        if (data.context_length !== undefined) info.contextLength = data.context_length
         if (data.given) info.given = data.given
         const tab = source || data.agent_name || ""
         if (tab && data.branch_view) this._adoptAuthoritativeBranchView(tab, data.branch_view)

@@ -45,6 +45,7 @@ export default {
       "Above the model's known window ({size}). The switch is allowed; the provider can reject requests that are too long.",
     "switcher.contextWindow": "Model window: {size}.",
     "switcher.contextHint": "Default of the model; type a length to set it for this session.",
+    "switcher.contextKept": "A Gems keeps this much of its conversation, with any model.",
     "switcher.contextHintNew":
       "Default of the model; type a length for new creatures to start with another.",
     "switcher.alsoForNew": "Also for new creatures",
@@ -108,6 +109,7 @@ export default {
       "超過模型已知的 context window（{size}）。仍可切換，但供應商可能拒絕過長的請求。",
     "switcher.contextWindow": "模型的 context window：{size}。",
     "switcher.contextHint": "目前用模型的預設值；輸入長度，就能只為這段對話另外設定。",
+    "switcher.contextKept": "Gems 的對話最多留這麼長，換模型也一樣。",
     "switcher.contextHintNew": "模型的預設值；輸入長度，讓新的生物用別的值開始。",
     "switcher.alsoForNew": "新的生物也用它",
     "switcher.savedForNew": "新的生物會用 {model}",
@@ -169,6 +171,7 @@ export default {
       "超过模型已知的上下文窗口（{size}）。仍可切换，但供应商可能拒绝过长的请求。",
     "switcher.contextWindow": "模型的上下文窗口：{size}。",
     "switcher.contextHint": "现在是模型的默认值；填一个长度，就能为这个对话单独设置。",
+    "switcher.contextKept": "Gems 的聊天记录最多留这么长，换模型也一样。",
     "switcher.contextHintNew": "当前为模型默认值；填入长度后，新创建的生物将默认使用该长度。",
     "switcher.alsoForNew": "新的生物也用它",
     "switcher.savedForNew": "新的生物会用 {model}",
@@ -233,6 +236,7 @@ export default {
       "モデルのコンテキスト長の上限（{size}）を超えています。切り替えはできますが、長すぎるリクエストはプロバイダーに拒否されることがあります。",
     "switcher.contextWindow": "モデルのコンテキスト長：{size}。",
     "switcher.contextHint": "モデルの既定値です。長さを入力すると、このセッションに設定します。",
+    "switcher.contextKept": "Gems は会話をこの長さまで残します。モデルを変えても同じです。",
     "switcher.contextHintNew":
       "モデルの既定値です。長さを入力すると、新しいクリーチャーはその長さで始まります。",
     "switcher.alsoForNew": "新しいクリーチャーにも使う",
@@ -299,6 +303,7 @@ export default {
       "알려진 모델 한도({size})보다 큽니다. 전환할 수는 있지만 너무 긴 요청은 제공자가 거부할 수 있습니다.",
     "switcher.contextWindow": "모델 컨텍스트 창: {size}.",
     "switcher.contextHint": "모델 기본값입니다. 길이를 입력하면 이 세션에 설정됩니다.",
+    "switcher.contextKept": "Gems는 대화를 이만큼 남깁니다. 모델을 바꿔도 같습니다.",
     "switcher.contextHintNew":
       "모델의 기본값입니다. 새 크리처가 다른 길이로 시작하게 하려면 입력하세요.",
     "switcher.alsoForNew": "새 크리처에도 사용",
@@ -366,6 +371,7 @@ export default {
     "switcher.contextWindow": "Modellfenster: {size}.",
     "switcher.contextHint":
       "Standard des Modells; gib eine Länge ein, um sie für diese Sitzung zu setzen.",
+    "switcher.contextKept": "So viel von seinem Gespräch behält ein Gems, mit jedem Modell.",
     "switcher.contextHintNew":
       "Standard des Modells; gib eine Länge ein, damit neue Kreaturen mit einer anderen starten.",
     "switcher.alsoForNew": "Auch für neue Kreaturen",

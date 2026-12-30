@@ -1134,9 +1134,8 @@ class LocalTerrariumService(
         agent = self._agent(creature_id)
         switch = getattr(agent, "switch_model", None)
         if callable(switch):
-            switch(model)
-        else:
-            agent.config.model = model
+            return switch(model)
+        agent.config.model = model
         return model
 
     async def list_plugins(self, creature_id: str) -> list[dict[str, Any]]:

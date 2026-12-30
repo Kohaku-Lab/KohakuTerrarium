@@ -40,7 +40,7 @@ const title = computed(() => {
   const r = row.value
   if (!r) return ""
   const base = t("composer.context", { used: r.lastPrompt.toLocaleString(), max: r.limit.toLocaleString(), pct: r.pct })
-  if (r.limit < r.maxContext) return `${base} · ${t("status.contextKept", { limit: formatTokens(r.limit), max: formatTokens(r.maxContext) })}`
+  if (r.limit < r.maxContext && r.compactPct >= 100) return `${base} · ${t("status.contextKept", { limit: formatTokens(r.limit), max: formatTokens(r.maxContext) })}`
   return r.compactPct ? `${base} · ${t("composer.contextCompact", { pct: r.compactPct })}` : base
 })
 </script>

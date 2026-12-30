@@ -26,11 +26,11 @@
           <button type="submit" class="h-11 px-5 shrink-0 rounded-xl bg-iolite text-white text-[15px] font-medium disabled:opacity-40" :disabled="busy || draft.invalid.value || !changed" data-test="model-context-set">{{ t("touch.model.set") }}</button>
         </div>
         <div class="flex flex-wrap gap-x-2 gap-y-3 py-2">
-          <button v-for="count in draft.suggestions.value" :key="count" type="button" class="kt-choice" :aria-pressed="draft.pinned.value && draft.value.value === count" :disabled="busy" :data-test="`model-context-${count}`" @click="draft.pick(count)">{{ formatContext(count) }}</button>
+          <button v-for="count in draft.suggestions.value" :key="count" type="button" class="kt-choice" :aria-pressed="(draft.pinned.value || isKept) && draft.value.value === count" :disabled="busy" :data-test="`model-context-${count}`" @click="draft.pick(count)">{{ formatContext(count) }}</button>
         </div>
         <p v-if="draft.invalid.value" class="m-0 pt-2 text-[13px] text-coral-shadow dark:text-coral-light" role="alert">{{ t("switcher.contextInvalid") }}</p>
         <p v-else-if="draft.exceeds.value" class="m-0 pt-2 text-[13px] text-amber-shadow dark:text-amber-light" role="status" data-test="model-context-over">{{ t("touch.model.contextOver", { size: formatContext(draft.window.value) }) }}</p>
-        <p v-else class="m-0 pt-2 text-[13px] text-warm-600 dark:text-warm-400">{{ t("touch.model.contextHint") }}</p>
+        <p v-else class="m-0 pt-2 text-[13px] text-warm-600 dark:text-warm-400">{{ t(isKept ? "switcher.contextKept" : "touch.model.contextHint") }}</p>
       </form>
     </template>
   </section>
@@ -72,7 +72,9 @@ const groups = computed(() => variationGroups(props.entry))
 // A preset with a variation group named `context` keeps `context=` for that group.
 const clash = computed(() => groups.value.some((g) => g.name === "context"))
 
-const defaultContext = computed(() => (!pick.value.context && props.live.maxContext) || props.entry?.max_context || 0)
+const defaultContext = computed(() => (!pick.value.context && props.live.limit) || props.entry?.max_context || 0)
+// Whether its conversation is kept to a length with every model.
+const isKept = computed(() => props.live.length != null)
 const draft = useContextDraft(defaultContext, () => props.entry?.context_window || props.live.contextWindow || null)
 watch(
   () => [props.selector, props.entry],

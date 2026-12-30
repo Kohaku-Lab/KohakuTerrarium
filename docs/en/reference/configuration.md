@@ -719,7 +719,7 @@ A creature that shall set its own times gets the setup tool: a `tools` entry wit
 | `enabled` | bool | `true` | Enable automatic compaction. When false, manual `/compact` remains available. |
 | `max_tokens` | int | the model's `max_context` | The size of the window that the shares below refer to. A number written here also holds after a switch to another model, unless that has a smaller window. |
 | `threshold` | float | `0.8` | Fraction of `max_tokens` at which compaction starts. |
-| `at_most` | int | none | Compaction starts at this many tokens already, when the share of the window is larger. `target` is then a share of this number. |
+| `at_most` | int | none | Compaction starts at this many tokens already, when the share of the window is larger. `target` is then a share of this number. A context length that the user chooses with the model comes before this and `max_tokens`. |
 | `target` | float | `0.5` | Target fraction after compaction; recent turns remain verbatim when they fit. |
 | `keep_recent_turns` | int | `8` | Turns preserved verbatim. |
 | `cooldown_seconds` | float | `30` | Shortest time between two automatic compactions. After one that came to nothing it doubles with each further failure, up to ten minutes. |

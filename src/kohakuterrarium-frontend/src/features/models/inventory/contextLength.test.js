@@ -1,6 +1,39 @@
 import { describe, expect, it } from "vitest"
 
-import { contextText, exceedsWindow, parseContext, takeContext, withContext } from "./contextLength"
+import {
+  contextOf,
+  contextText,
+  exceedsWindow,
+  lengthHeld,
+  parseContext,
+  takeContext,
+  withContext,
+  withoutContext,
+} from "./contextLength"
+
+// The table of `length_held` of the server, in tests/unit/llm/profiles/test_context.py.
+it.each([
+  [200000, 1048576, 1048576, 200000],
+  [600000, 1048576, 1048576, 600000],
+  [0, 1048576, 1048576, 1048576],
+  [600000, 272000, 1050000, 600000],
+  [0, 272000, 1050000, 1050000],
+  [200000, 128000, 400000, 128000],
+  [600000, 400000, 400000, 400000],
+  [600000, 128000, null, 128000],
+])("a length of %i with a model of %i in %s gets to %i", (length, own, window, held) => {
+  expect(lengthHeld(length, own, window)).toBe(held)
+})
+
+it("takes the context out of a selector, wherever it stands", () => {
+  for (const [selector, tokens, rest] of [
+    ["a/b@context=600k", 600000, "a/b"],
+    ["a/b@context=1m,reasoning=high", 1000000, "a/b@reasoning=high"],
+    ["a/b@reasoning=high", 0, "a/b@reasoning=high"],
+    ["", 0, ""],
+  ])
+    expect([contextOf(selector), withoutContext(selector)]).toEqual([tokens, rest])
+})
 
 describe("parseContext", () => {
   it("reads plain counts and k / m suffixes in any case", () => {

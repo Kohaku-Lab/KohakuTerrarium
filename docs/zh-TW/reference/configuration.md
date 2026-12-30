@@ -487,7 +487,7 @@ sub-agent 的 `compact:` 用[壓縮](#壓縮)的欄位，但預設值不同：`t
 | `enabled` | bool | `true` | 開啟自動壓縮；關閉後仍可手動執行 `/compact`。 |
 | `max_tokens` | int | 模型的 `max_context` | 視窗大小，下面的比例都以它計算。寫在這裡的數字在換模型之後仍然有效，除非新模型的視窗更小。 |
 | `threshold` | float | `0.8` | 達到 `max_tokens` 多少比例時啟動壓縮。 |
-| `at_most` | int | 無 | 這個 token 數小於視窗比例時，到這個數就開始壓縮；`target` 也改以它計算比例。 |
+| `at_most` | int | 無 | 這個 token 數小於視窗比例時，到這個數就開始壓縮；`target` 也改以它計算比例。使用者跟模型一起選的 context 長度，優先於這個數和 `max_tokens`。 |
 | `target` | float | `0.5` | 壓縮後的目標比例；預算允許時近期輪次仍原樣保留。 |
 | `keep_recent_turns` | int | `8` | 原樣保留的輪次數。 |
 | `cooldown_seconds` | float | `30` | 兩次自動壓縮之間最短隔幾秒。沒有結果的壓縮之後，每多失敗一次就加倍，最長十分鐘。 |

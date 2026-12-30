@@ -24,7 +24,7 @@ import { useConversationsStore } from "@/state/sessions/conversations"
 import { _resetWaitingForTests } from "@/features/waiting/useWaiting"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { useLocaleStore } from "@/platform/i18n/locale"
-import api from "@/platform/api/api"
+import api, { settingsAPI } from "@/platform/api/api"
 import { loadLocale } from "@/platform/i18n/locales"
 
 beforeAll(() => loadLocale("zh-TW"))
@@ -462,6 +462,7 @@ it("closes when the Gem is removed, here or somewhere else, and asks no more", a
 })
 
 it("shows the length its conversation is kept at, also one that was set elsewhere", async () => {
+  vi.spyOn(settingsAPI, "getDefaultModel").mockResolvedValue({ default_model: "gemini/neon" })
   gems.get.mockResolvedValue(gemRow({ settings: { ...gemRow().settings, compact_at: 60_000 } }))
   await open()
   await part("gem-view-settings").trigger("click")
@@ -470,11 +471,25 @@ it("shows the length its conversation is kept at, also one that was set elsewher
     .findAllComponents({ name: "ElSelect" })
     .find((one) => one.attributes("data-test") === "gem-length")
   expect(sizes.text()).toContain("60K")
+  const saved = async () => {
+    await part("gem-save").trigger("click")
+    await flushPromises()
+    const { model, settings } = gems.change.mock.calls.at(-1)[1]
+    return [model, settings?.compact_at]
+  }
+  // A context chosen with the model is this length; one chosen here afterwards takes its place.
+  const model = wrapper.findComponent({ name: "ModelChoice" })
+  const choose = () => model.props("save")("gemini/neon@context=600k,reasoning=high")
+  choose()
+  await flushPromises()
+  expect(sizes.text()).toContain("600K")
+  expect(model.props("length")).toBe(600_000)
   sizes.vm.$emit("update:modelValue", 0)
   await flushPromises()
-  await part("gem-save").trigger("click")
+  expect(await saved()).toEqual(["gemini/neon@reasoning=high", 0])
+  choose()
   await flushPromises()
-  expect(gems.change.mock.calls.at(-1)[1].settings.compact_at).toBe(0)
+  expect(await saved()).toEqual(["gemini/neon@context=600k,reasoning=high", 600_000])
 })
 
 it("names the branch for its own ideas after the Gem, where a project is in git", async () => {

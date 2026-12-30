@@ -82,6 +82,7 @@ from tests.helpers.managers.gem_life import (
     as_first_written,
     call,
     new_life,
+    with_sizes,
 )
 from tests.helpers.sessions.old_sessions import start_in_old_format
 from tests.helpers.models.voice_server import speech, voice_server
@@ -92,6 +93,11 @@ pytestmark = pytest.mark.timeout(180)
 # One whose price KT knows, and one that a subscription pays.
 PRICED, SUBSCRIBED = "openai/gpt-6.2-sol", "codex/gpt-6-sol"
 DEEP = f"{PRICED}@reasoning=xhigh"
+
+
+# One that holds as much as it works with, and one that works with a quarter of it.
+WIDE, NARROW = "gemini/gemini-4-neon", "kimi-code/k3.1-pro"
+WHOLE = 1_048_576
 
 
 class _JustOpening:
@@ -1509,6 +1515,119 @@ class TestGemsIntegration:
         await until(lambda: any(TIRED in text for text in hill.texts("hut")))
         assert not any("hug" in text for text in hill.texts("hut"))
         await life.ruby.places.door.remove_link(link.id)
+
+
+async def test_a_gems_keeps_as_much_as_was_chosen_last(tmp_path, monkeypatch):
+    """Its length is one number, chosen with a model or in the settings."""
+    life, minds = new_life(tmp_path, monkeypatch, MONDAY + 8 * HOUR)
+    with_sizes(minds, monkeypatch)
+    await life.begin()
+
+    def agent() -> Any:
+        return life.ruby.session.creature.agent
+
+    def told() -> tuple[int, int, str]:
+        """The length by the settings and by the meter, and the model beside them."""
+        shown = view.whole(life.ruby)
+        figures = life.ruby.session.creature.get_status()
+        assert shown["length"] == figures["context_limit"]
+        assert figures["context_length"] == shown["settings"]["compact_at"]
+        return figures["context_length"], figures["context_limit"], shown["model"]
+
+    def is_due(tokens: int) -> bool:
+        manager = agent().compact_manager
+        assert manager.config.starts_at <= figure_of("context_limit")
+        return tokens >= manager.config.starts_at
+
+    def figure_of(name: str) -> int:
+        return life.ruby.session.creature.get_status()[name]
+
+    async def saves(**values: Any) -> None:
+        await change(life.host, gem_id="ruby", values=values)
+
+    async def restarts(**record: Any) -> None:
+        """The next start of KT, with a file that an older one has written."""
+        file = life.ruby.folder.path / "gem.json"
+        await life.end()
+        saved = json.loads(file.read_text("utf-8"))
+        saved["settings"] |= record.pop("settings", {})
+        file.write_text(json.dumps(saved | record), "utf-8")
+        await life.begin()
+        await life.settled()
+
+    # Made as a page of 3.0.2 makes it: 600K with the model, beside the usual length.
+    gem = {"name": "Ruby", "creature": str(tmp_path / "jewel")}
+    model = {"model": f"{WIDE}@context=600k", "settings": {"compact_at": 200_000}}
+    await life.host.create({**gem, **model})
+    await life.settled()
+    assert told() == (600_000, 600_000, WIDE)
+    assert not is_due(599_000) and is_due(600_000)
+
+    # Another model keeps the length, also one that usually works with less.
+    agent().switch_model(NARROW)
+    assert told() == (600_000, 600_000, NARROW)
+
+    # 1M chosen in the chat holds in the middle of a turn that has 209K behind it.
+    await saves(settings={"compact_at": 200_000})
+    assert told() == (200_000, 200_000, NARROW)
+    during: list[Any] = []
+
+    async def meanwhile() -> None:
+        if not during:
+            agent().switch_model(f"{WIDE}@context={WHOLE}")
+            during.append(told())
+
+    minds.usage |= {"prompt_tokens": 209_300}
+    minds.after_piece = meanwhile
+    await agent().inject_input("go on", source="chat")
+    await life.settled()
+    minds.after_piece = None
+    assert during == [(WHOLE, WHOLE, WIDE)] == [told()]
+    assert not agent().compact_manager.should_compact()
+
+    # Chosen in the settings afterwards, that holds: at once, and after a restart.
+    await saves(settings={"compact_at": 400_000})
+    assert told() == (400_000, 400_000, WIDE)
+    await restarts()
+    assert told() == (400_000, 400_000, WIDE)
+    await saves(settings={"compact_at": 0})
+    assert told() == (0, WHOLE, WIDE)
+
+    # Saved with a model while a turn runs: the length at once, the model afterwards.
+    during.clear()
+
+    async def saved_meanwhile() -> None:
+        if not during:
+            during.append("")
+            await saves(model=f"{NARROW}@context=500k")
+            during.append((figure_of("context_length"), agent().llm_identifier()))
+
+    minds.after_piece = saved_meanwhile
+    await agent().inject_input("go on", source="chat")
+    await life.settled()
+    minds.after_piece = None
+    assert during == ["", (500_000, WIDE)]
+    assert told() == (500_000, 500_000, NARROW)
+
+    # More than KT knows the model to hold stays with it, until less is chosen.
+    await saves(model=f"{WIDE}@context=2m")
+    assert told() == (2_000_000, 2_000_000, f"{WIDE}@context=2m")
+    await saves(settings={"compact_at": 400_000})
+    assert told() == (400_000, 400_000, WIDE)
+
+    # Files of KT 3.0.2, where the smaller of two numbers held.
+    for length, context, holds in (
+        (200_000, "600k", 600_000),
+        (200_000, "100k", 100_000),
+        (400_000, "1m", 1_000_000),
+        (600_000, "400k", 600_000),
+        (0, "300k", 300_000),
+    ):
+        agent().keep_conversation_to(None)
+        agent().switch_model(f"{WIDE}@context={context}")
+        await restarts(settings={"compact_at": length})
+        assert told() == (holds, holds, WIDE), (length, context)
+    await life.end()
 
 
 def _file_in_use(life: Life) -> str:

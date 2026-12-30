@@ -5,7 +5,7 @@
     <MemoryPart v-model:draft="draft" :memory="choices.memory" :gem="gem.id" />
     <ScreensPart v-model:draft="draft" />
     <ModelPart v-model:draft="draft" :models="choices.models" :standard="choices.standard" :known="known.standard" />
-    <BasePart v-model:draft="draft" :creatures="choices.creatures" />
+    <BasePart v-model:draft="draft" :creatures="choices.creatures" :held="held" />
     <FoldersPart v-model:draft="draft" :projects="choices.projects" :known="known.projects" />
     <p class="m-0 -mt-4" :class="HINT" data-test="gem-reach">{{ known.options ? t(reachText(choices.everywhere)) : "&nbsp;" }}</p>
     <LoadingLine v-if="!known.options" />
@@ -67,6 +67,12 @@ const { choices, known } = useChoices()
 const unsaved = useUnsaved(props.gem.id, () => props.gem)
 const draft = ref(unsaved.draft())
 const changed = computed(() => !sameDraft(draft.value, draftOf(props.gem)))
+// It is known only for what is saved.
+const held = computed(() => {
+  const { model, settings } = draft.value
+  const isSaved = model === props.gem.model && settings.compact_at === props.gem.settings.compact_at
+  return (isSaved && props.gem.length) || 0
+})
 
 watch(draft, (now) => unsaved.keep(now), { deep: true })
 // Saved, or changed somewhere else: what was not touched here follows.

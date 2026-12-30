@@ -32,5 +32,5 @@ const TONE = { ok: "text-warm-500", warn: "text-amber", bad: "text-coral" }
 const BAR = { ok: "bg-aquamarine", warn: "bg-amber", bad: "bg-coral" }
 
 const t = useV2T()
-const kept = computed(() => props.row.limit < props.row.maxContext)
+const kept = computed(() => props.row.limit < props.row.maxContext && props.row.compactPct >= 100)
 </script>

@@ -7,6 +7,7 @@ which groups count as legacy, and what folding one yields.
 
 import pytest
 
+from kohakuterrarium.llm.profiles.length import length_held
 from kohakuterrarium.llm.profiles.context import (
     fold_legacy_context,
     legacy_context_values,
@@ -78,3 +79,22 @@ class TestFoldLegacyContext:
     def test_no_context_group_is_not_folded(self):
         assert fold_legacy_context({"reasoning": REASONING}, None, {}) is None
         assert fold_legacy_context({}, None, {}) is None
+
+
+@pytest.mark.parametrize(
+    "length,own,window,held",
+    [
+        (200_000, 1_048_576, 1_048_576, 200_000),
+        (600_000, 1_048_576, 1_048_576, 600_000),
+        (0, 1_048_576, 1_048_576, 1_048_576),
+        # What a preset works with gives way to a length that was chosen, not to the usual.
+        (600_000, 272_000, 1_050_000, 600_000),
+        (0, 272_000, 1_050_000, 1_050_000),
+        (200_000, 128_000, 400_000, 128_000),
+        (600_000, 400_000, 400_000, 400_000),
+        (600_000, 128_000, None, 128_000),
+    ],
+)
+def test_how_long_a_conversation_gets_with_a_model(length, own, window, held):
+    """The page counts by the same table: contextLength.test.js."""
+    assert length_held(length, own, window) == held

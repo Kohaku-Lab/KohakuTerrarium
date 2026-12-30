@@ -110,6 +110,8 @@ def whole(living: LivingGem) -> dict[str, Any]:
     return {
         **row(living),
         "settings": settings.to_dict(),
+        # How long its conversation gets with its model; 0 while that is not known.
+        "length": living.session.model.length_held,
         "utc_offset": int(ahead.total_seconds() // 60),
     }
 

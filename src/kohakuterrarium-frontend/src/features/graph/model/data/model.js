@@ -98,6 +98,8 @@ function normalizeCreature(raw, { sessionId, sessionHost, hasRoot, asks }) {
     lockedBackend: raw.locked_backend || null,
     // What its conversation is measured against.
     contextLimit: raw.context_limit || raw.max_context || 0,
+    // What it is kept to with every model; null leaves it to the model.
+    contextLength: raw.context_length ?? null,
     tokens: Number(raw.token_usage?.total) || 0,
     contextTokens: Number(raw.context_tokens) || 0,
     tools: (raw.tools || []).length,

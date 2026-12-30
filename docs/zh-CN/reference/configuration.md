@@ -495,7 +495,7 @@ subagents:
 | `enabled` | bool | `true` | 是否自动压缩。关掉后仍能手动 `/compact`。 |
 | `max_tokens` | int | 模型的 `max_context` | 窗口大小，下面的比例按它算。写在这里的数换模型后仍然有效，除非新模型窗口更小。 |
 | `threshold` | float | `0.8` | 用到 `max_tokens` 的这个比例时开始压缩。 |
-| `at_most` | int | 无 | 窗口的这个比例比它大时，到这么多 Token 就开始压缩；此时 `target` 按这个数的比例算。 |
+| `at_most` | int | 无 | 窗口的这个比例比它大时，到这么多 Token 就开始压缩；此时 `target` 按这个数的比例算。用户跟模型一起选的上下文长度，优先于这个数和 `max_tokens`。 |
 | `target` | float | `0.5` | 压缩后降到的比例；放得下的话，最近几轮原样保留。 |
 | `keep_recent_turns` | int | `8` | 原样保留几轮。 |
 | `cooldown_seconds` | float | `30` | 两次自动压缩最短间隔。一次没有效果的压缩之后，每再失败一次间隔翻倍，最多十分钟。 |

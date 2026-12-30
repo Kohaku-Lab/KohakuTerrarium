@@ -132,7 +132,7 @@ class TestContextWindow:
         assert context_window(agent) == window
 
     @pytest.mark.parametrize(
-        "at_most,limit", [(None, 200_000), (50_000, 50_000), (190_000, 200_000)]
+        "at_most,limit", [(None, 200_000), (50_000, 50_000), (190_000, 190_000)]
     )
     def test_a_conversation_is_measured_against_what_it_is_kept_to(
         self, at_most, limit

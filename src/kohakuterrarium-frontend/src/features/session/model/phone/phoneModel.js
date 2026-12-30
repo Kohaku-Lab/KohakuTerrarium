@@ -24,14 +24,21 @@ export function modelOfCreature(instance, chat, name) {
   return modelRun(live, c)
 }
 
-/** {maxContext, contextWindow} of a creature's model, live from the chat store first; 0 / null when unknown. */
+/**
+ * {maxContext, contextWindow, limit, length} of a creature, live from the chat store first; 0 / null
+ * when unknown. `limit` is how long its conversation gets now, `length` what it is kept to with
+ * every model: 0 is all that one holds, null leaves it to the model.
+ */
 export function contextOfCreature(instance, chat, name) {
-  if (!name) return { maxContext: 0, contextWindow: null }
+  if (!name) return { maxContext: 0, contextWindow: null, limit: 0, length: null }
   const live = liveInfoOf(instance, chat, name)
   const c = (instance?.creatures || []).find((x) => x.name === name)
+  const maxContext = live?.maxContext || c?.max_context || 0
   return {
-    maxContext: live?.maxContext || c?.max_context || 0,
+    maxContext,
     contextWindow: live?.contextWindow || c?.context_window || null,
+    limit: live?.contextLimit || c?.context_limit || maxContext,
+    length: live?.contextLength ?? c?.context_length ?? null,
   }
 }
 

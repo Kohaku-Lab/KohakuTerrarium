@@ -95,14 +95,15 @@
         <div v-if="draftPresetData && !contextClash && !ctx.noContext" class="flex flex-col gap-1 pt-2 border-t border-warm-100 dark:border-warm-800" data-test="model-context">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="kt-text-micro text-warm-400 mr-1">{{ t("switcher.context") }}</span>
-            <el-input :model-value="contextInput" size="small" class="context-input" clearable :placeholder="contextPlaceholder ? t('switcher.presetDefaultIs', { size: contextPlaceholder }) : t('switcher.presetDefault')" :aria-label="t('switcher.contextLength')" data-test="model-context-input" @update:model-value="contextDraft.edit" />
-            <button v-for="count in contextSuggestions" :key="count" type="button" class="variation-chip" :class="{ 'is-active': contextPinned && contextValue === count }" :aria-pressed="contextPinned && contextValue === count" :data-context-pick="count" @click="contextDraft.pick(count)">{{ count === contextWindow ? t("switcher.sizeOfModel", { size: formatContext(count) }) : formatContext(count) }}</button>
+            <el-input :model-value="contextInput" size="small" class="context-input" clearable :placeholder="keptLength != null ? contextPlaceholder : contextPlaceholder ? t('switcher.presetDefaultIs', { size: contextPlaceholder }) : t('switcher.presetDefault')" :aria-label="t('switcher.contextLength')" data-test="model-context-input" @update:model-value="contextDraft.edit" />
+            <button v-for="count in contextSuggestions" :key="count" type="button" class="variation-chip" :class="{ 'is-active': isContextPicked(count) }" :aria-pressed="isContextPicked(count)" :data-context-pick="count" @click="contextDraft.pick(count)">{{ count === contextWindow ? t("switcher.sizeOfModel", { size: formatContext(count) }) : formatContext(count) }}</button>
           </div>
           <div class="kt-text-micro" data-test="model-context-note">
             <span v-if="contextInvalid" class="text-coral" role="alert">{{ t("switcher.contextInvalid") }}</span>
             <span v-else-if="contextExceeds" class="text-amber" role="status" data-test="model-context-warning">{{ t("switcher.contextOver", { size: formatContext(contextWindow) }) }}</span>
             <span v-else-if="contextWindow" class="text-warm-400">{{ t("switcher.contextWindow", { size: formatContext(contextWindow) }) }}</span>
-            <span v-if="!contextInvalid && !contextPinned" class="text-warm-400"> {{ t(ctx.forNewOnes ? "switcher.contextHintNew" : "switcher.contextHint") }}</span>
+            <span v-if="keptLength != null && !contextInvalid" class="ml-1 text-warm-400" data-test="model-context-kept">{{ t("switcher.contextKept") }}</span>
+            <span v-else-if="!contextInvalid && !contextPinned" class="ml-1 text-warm-400">{{ t(ctx.forNewOnes ? "switcher.contextHintNew" : "switcher.contextHint") }}</span>
           </div>
         </div>
 
@@ -141,7 +142,7 @@ import { byFamily, fold } from "@/features/models/inventory/modelOrder"
 import { alsoOf } from "@/features/models/inventory/companies"
 import { providerName } from "@/features/models/inventory/providerName"
 import { useDensity } from "@/platform/device/useDensity"
-import { formatContext, takeContext, withContext } from "@/features/models/inventory/contextLength"
+import { formatContext, lengthHeld, takeContext, withContext } from "@/features/models/inventory/contextLength"
 import { useSharedT } from "@/platform/i18n/sharedT"
 import { rowSelectable, selectableRows } from "@/features/models/inventory/modelAccess"
 
@@ -378,9 +379,12 @@ const sameAsCurrent = computed(() => {
 })
 // A preset with its own ``context`` variation group keeps ``context=`` as that group's choice.
 const contextClash = computed(() => !!draftPresetData.value?.variation_groups && "context" in draftPresetData.value.variation_groups)
+// What the conversation is kept to with every model, 0 for all that one holds; null for most creatures.
+const keptLength = computed(() => toValue(ctx.keptLength) ?? null)
 const draftDefaultContext = computed(() => {
   const draft = draftPresetData.value
   if (!draft) return 0
+  if (keptLength.value != null) return (sameAsCurrent.value && toValue(ctx.currentMaxContext)) || lengthHeld(keptLength.value, draft.max_context, draftContextWindow.value)
   // A catalog row carrying ``latest_preset`` shows the provider's current
   // facts even for the current model's row: its default context is the latest
   // one, not the live session's (possibly outdated) value.
@@ -401,6 +405,7 @@ const draftContextWindow = computed(() => {
 })
 const contextDraft = useContextDraft(draftDefaultContext, draftContextWindow)
 const { text: contextInput, pinned: contextPinned, value: contextValue, invalid: contextInvalid, exceeds: contextExceeds, window: contextWindow, suggestions: contextSuggestions, placeholder: contextPlaceholder } = contextDraft
+const isContextPicked = (count) => (contextPinned.value || keptLength.value != null) && contextValue.value === count
 
 const draftSelector = computed(() => {
   const name = draftPresetData.value?.name

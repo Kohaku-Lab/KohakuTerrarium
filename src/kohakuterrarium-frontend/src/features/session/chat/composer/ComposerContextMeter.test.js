@@ -24,6 +24,10 @@ it("goes by the length a conversation is kept to, and says what the model holds"
   const kept = meter({ compact_threshold: 50_000, context_limit: 50_000 })
   expect(kept.text()).toBe("36.6K/50K")
   expect(kept.attributes("title")).toMatch(/73%.*50K.*1M/)
+  // The window alone has it compacted before that length.
+  const long = meter({ compact_threshold: 800_000, context_limit: 950_000 })
+  expect(long.text()).toBe("36.6K/950K")
+  expect(long.attributes("title")).toMatch(/4%.*compacts at 84%/)
 })
 
 it("goes by what the model holds otherwise", () => {
