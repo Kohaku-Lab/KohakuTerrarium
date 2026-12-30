@@ -23,11 +23,14 @@ Small repairs after [3.0.2](https://github.com/Kohaku-Lab/KohakuTerrarium/releas
 - After an update or a restart, an open page shows the new lists of models by itself; it no longer needs a reload.
 - Studio: going on with a trial or with the keeper, and starting over, no longer fail with 'Session is open in this process' in the Android app.
 - When a conversation cannot be opened, or one of several you delete is in use, the page says why in your language, without a process number and a file path.
+- On Windows, a package installs from KT's own copy again when GitHub is slow, and from GitHub when a mirror you set does not answer.
 - The conversation no longer jumps when the buttons at the lower right of a chat get wider (#878).
 - Mac: a window whose size macOS does not tell can no longer end the connection to the screen (#879).
 
 ### Conversations and teams
 
+- A context length that you choose with the model of a creature now comes before the one in its config file.
+- After a lost connection, creatures on slow machines get the notes of their team again.
 - On macOS, opening a conversation no longer hangs now and then.
 - On Windows, a team that you stop while it is still starting no longer leaves files of its Drives behind.
 - Starting over, stopping or deleting a conversation while it is still loading no longer leaves it locked until KohakuTerrarium is restarted.

@@ -128,7 +128,7 @@ export default {
     "gems.setup.length": "對話留多長",
     "gems.setup.lengthTokens": "最多 {n} token",
     "gems.setup.lengthWhole": "模型裝得下多少就留多少",
-    "gems.setup.lengthHeld": "用現在的模型，最多到 {size}。",
+    "gems.setup.lengthHeld": "目前這個模型最多 {size}。",
     "gems.setup.lengthHint":
       "它每次醒來都會重讀整段對話，短一點比較省。較舊的部分會整理成摘要，模型裝不下這麼多時會更早整理；記憶和清單都留著。",
     "gems.setup.purpose": "你想要它幫你什麼？",
@@ -225,7 +225,7 @@ export default {
     "gems.setup.length": "聊天记录留多长",
     "gems.setup.lengthTokens": "最多 {n} Token",
     "gems.setup.lengthWhole": "模型装得下多少就留多少",
-    "gems.setup.lengthHeld": "用现在的模型，最多到 {size}。",
+    "gems.setup.lengthHeld": "当前这个模型最多 {size}。",
     "gems.setup.lengthHint":
       "它每次醒来都会重读整段聊天记录，短一点比较省。较旧的部分会整理成摘要，模型装不下这么多时会更早整理；记忆和清单都留着。",
     "gems.setup.purpose": "你想让它帮你什么？",
