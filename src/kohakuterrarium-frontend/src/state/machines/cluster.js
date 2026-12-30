@@ -119,6 +119,8 @@ export const useClusterStore = defineStore("cluster", () => {
   let interval = null
   let stopWatching = null
   let statusRequest = 0
+  // The request whose answer is kept.
+  let statusKept = 0
 
   /** Whether other machines may join, or one that did is away. */
   const isCluster = computed(() => mode.value === "lab-host" || away.value.length > 0)
@@ -205,20 +207,21 @@ export const useClusterStore = defineStore("cluster", () => {
     silent.value = isCluster.value ? nodeIds : []
   }
 
-  /** The lab's status; who is connected and who is away is kept from the newest answer. */
+  /** The lab's status; once it is told, its answer is kept here, or that of a later request. */
   async function askStatus() {
     const mine = ++statusRequest
     const scope = getRuntimeScope()
     const status = await nodesAPI.labStatus()
-    const isLatest = () => mine === statusRequest && scope === getRuntimeScope()
-    if (!isLatest()) return status
+    const isNewer = () => mine > statusKept && scope === getRuntimeScope()
+    if (!isNewer()) return status
     const here = (status?.clients || []).map((client) => client.node_id)
     const gone = (status?.away || []).filter((machine) => !here.includes(machine.node_id))
     const waiting = [...gone, ...(status?.returning || [])]
     if (anyBack([...away.value, ...returning.value], waiting)) {
       await Promise.race([readRunning(), new Promise((done) => setTimeout(done, BACK_WITHIN_MS))])
-      if (!isLatest()) return status
+      if (!isNewer()) return status
     }
+    statusKept = mine
     if (status?.mode) mode.value = status.mode
     connected.value = here
     clocks.value = Object.fromEntries(
@@ -268,7 +271,7 @@ export const useClusterStore = defineStore("cluster", () => {
   }
 
   function forgetAway() {
-    statusRequest += 1
+    statusKept = statusRequest
     away.value = []
     returning.value = []
     goingOn.value = []

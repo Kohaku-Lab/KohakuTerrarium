@@ -293,6 +293,20 @@ describe("AttachTab while the session's machine is away", () => {
     w.unmount()
   })
 
+  it("shows it again when the server says only later that its machine left", async () => {
+    const w = await open()
+    pending.load = null
+    pending.known = INSTANCE
+    await w.find("[data-test='shell-v2']").trigger("click")
+    await flushPromises()
+    expect(w.find("[data-test='shell-v2']").exists()).toBe(false)
+
+    cluster.away = AWAY
+    await flushPromises()
+    expect(w.find("[data-test='shell-v2']").attributes("data-machine")).toBe("desk")
+    w.unmount()
+  })
+
   it("keeps an open session readable, and lets go of it when the machine is back without it", async () => {
     const w = await open()
     pending.load = null

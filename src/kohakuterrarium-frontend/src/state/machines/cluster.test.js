@@ -30,6 +30,31 @@ afterEach(() => {
   // each test resets the store explicitly via reset()
 })
 
+describe("cluster store — who is away", () => {
+  it("is known when the question is answered, also while a later one is on its way", async () => {
+    const store = useClusterStore()
+    const answers = []
+    const ask = () => {
+      nodesAPI.labStatus.mockReturnValueOnce(new Promise((done) => answers.push(done)))
+      return store.refreshAway()
+    }
+    const status = (sessions) => ({ mode: "lab-host", away: [{ node_id: "desk", sessions }] })
+    const known = () => ["one", "two"].filter((id) => store.awayOf(id))
+
+    const first = ask()
+    const second = ask()
+    answers[0](status(["one"]))
+    await first
+    expect(known()).toEqual(["one"])
+    const third = ask()
+    answers[2](status(["one", "two"]))
+    await third
+    answers[1](status(["one"]))
+    await second
+    expect(known()).toEqual(["one", "two"])
+  })
+})
+
 describe("cluster store — hydrate", () => {
   it("asks a server that takes no other machines for none", async () => {
     nodesAPI.labStatus.mockResolvedValueOnce({ mode: "standalone" })
