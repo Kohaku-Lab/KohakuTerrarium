@@ -12,7 +12,7 @@ from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.core.recovery.outage import OutageDesk
 from kohakuterrarium.core.registry import Registry
-from kohakuterrarium.errors import CutCallError
+from kohakuterrarium.errors import CutCallError, CutThoughtError
 from kohakuterrarium.llm.media.reference import current_media_session_path
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.llm.recovery.context_repair import ContextRepair
@@ -279,24 +279,35 @@ async def test_a_fault_of_the_model_is_told_as_what_it_is(raised):
 
 
 @pytest.mark.parametrize("cut", [1, 2])
-async def test_it_goes_on_after_a_call_that_the_output_limit_cut(cut):
+@pytest.mark.parametrize(
+    "fault, says",
+    [
+        (
+            CutCallError("m", "max_output_tokens", "write", "x" * 2000),
+            "after 2,000 characters",
+        ),
+        (CutThoughtError("m", reason="length"), "still thinking"),
+        (None, "did not arrive"),
+    ],
+)
+async def test_it_goes_on_after_an_answer_that_broke_by_itself(cut, fault, says):
     """Not after a second one in a row."""
 
-    class _Cut(ScriptedLLM):
+    class _Broken(ScriptedLLM):
         async def chat(self, messages, **kwargs):
             async for chunk in super().chat(messages, **kwargs):
-                if self.call_count > cut:
+                if self.call_count > cut or fault is None:
                     yield chunk
-            if self.call_count <= cut:
-                raise CutCallError("m", "max_output_tokens", "write", "x" * 2000)
+            if self.call_count <= cut and fault is not None:
+                raise fault
 
-    llm = _Cut(["", "", "done"][-cut - 1 :])
+    llm = _Broken([*["</tool_call>"] * cut, "done"])
     result, messages = await run_of(manager_of(llm))
-    assert (result.success, llm.call_count) == (cut == 1, 2)
-    told = [one for one in messages if "after 2,000 characters" in str(one)]
-    assert len(told) == 1
+    assert llm.call_count == 2
+    assert result.success == (cut == 1 or fault is None)
+    assert len([one for one in messages if says in str(one)]) == 1
     if cut == 1:
-        assert result.output == "done"
+        assert result.output.endswith("done")
 
 
 @pytest.mark.parametrize("attended", [True, False])

@@ -61,6 +61,7 @@ kt.__version__    # the version of KT
   - `NoModelYetError(LLMNotConfiguredError)`：還沒有連接任何模型，也沒有指明模型。
   - `UnusableResponseError(LLMError)`：供應商拒絕了請求，或回傳了該輪無法使用的回應（始終不符合 schema，或在輸出上限內沒有寫出回答）；帶有 `reason`、`category`、`declined` 與 `keep_text`。
   - `CutCallError(UnusableResponseError)`：回答寫到工具呼叫中途時被輸出上限截斷；`tool` 是呼叫的名稱，`size` 是參數的字元數，`start` 與 `end` 是參數的開頭與結尾。
+  - `CutThoughtError(UnusableResponseError)`：還沒寫出任何文字或呼叫，整個輸出上限就全用在 thinking 上了。
   - `ResponseStreamError(LLMError)`：回應失敗，或沒有確認完成就結束；`code` 是 `response_unconfirmed`、`response_failed` 或 `response_incomplete`。
   - `ForeignAnswerError(LLMError)`：那個位址回答的不是模型服務；帶有 `address`、`body` 與 `status_code`。
   - `MediaReferenceError(LLMError)`：請求需要的圖片或檔案無法讀取。

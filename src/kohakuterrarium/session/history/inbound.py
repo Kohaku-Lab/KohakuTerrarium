@@ -12,6 +12,10 @@ SERVICE_BACK = "service_back"
 NOW_LISTED = "tool_listed"
 # The trigger whose notice tells that the output limit cut a tool call.
 CALL_CUT = "call_cut"
+# The trigger whose notice tells that the output limit cut a thought.
+THOUGHT_CUT = "thought_cut"
+# The trigger whose notice tells that a tool call came as text and has not run.
+CALL_LOST = "call_lost"
 # The trigger whose notice tells that the user gave the creature its screen back.
 SCREEN_RETURNED = "screen_returned"
 # The trigger whose notice tells that the user lets it go on beyond a limit.

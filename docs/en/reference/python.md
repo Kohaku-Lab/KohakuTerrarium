@@ -73,6 +73,7 @@ same failure historically raised (`FileNotFoundError` / `ValueError` /
   - `NoModelYetError(LLMNotConfiguredError)`: no model is connected and none is named.
   - `UnusableResponseError(LLMError)`: the provider declined the request, or finished a response the turn cannot use (schema never matched, or no answer within the output limit); carries `reason`, `category`, `declined` and `keep_text`.
   - `CutCallError(UnusableResponseError)`: the output limit cut an answer inside a tool call; carries the name of the call in `tool`, the number of characters in `size`, and pieces of its arguments in `start` and `end`.
+  - `CutThoughtError(UnusableResponseError)`: the whole output limit went into thinking, before a word or a call.
   - `ResponseStreamError(LLMError)`: a response failed or ended without a confirmed end; `code` is `response_unconfirmed`, `response_failed` or `response_incomplete`.
   - `ForeignAnswerError(LLMError)`: what answered at the address is not a model's service; carries `address`, `body` and `status_code`.
   - `MediaReferenceError(LLMError)`: a picture or file that the request needs cannot be read.

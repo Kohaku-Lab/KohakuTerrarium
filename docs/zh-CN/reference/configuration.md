@@ -189,9 +189,13 @@ Anthropic 兼容接口还会自动给 system 消息和最后三条非工具的�
 - Opus 4.7、Sonnet 5、Haiku 5.5 及更新的版本，还有 Fable 和 Mythos，不发送 `temperature`、`top_p`、`top_k`。
 - 模型不接受的 `thinking.type` 会改成 `adaptive` 发出。Opus 5.5、Opus 5.6、Sonnet 5.6、Fable 和 Mythos 关不掉思考（`disabled`、`between_tools`）；没设 `output_config.effort` 时 effort 变成 `low`。预设本身会设它，所以要同时选 `@reasoning=low`。
 
-不管用哪个供应商，模型或内容过滤器拒绝请求，或者整个输出上限都花在思考上时，这一轮以 `UnusableResponseError` 结束。用 Claude 时，输出始终不符合通过 `extra_body` 设的 schema 也一样。这类回复里的原生工具调用一个都不执行，请求也不重发。被拒过的请求再发通常还是被拒：改一下消息，或换个模型。除了原生 Anthropic 供应商，拒绝之前已经收到的文字会留在对话里。`tool_format` 是文本格式时，到那时已经写完整的调用已经开始运行了。
+不管用哪个供应商，模型或内容过滤器拒绝请求时，这一轮以 `UnusableResponseError` 结束。用 Claude 时，输出始终不符合通过 `extra_body` 设的 schema 也一样。这类回复里的原生工具调用一个都不执行，请求也不重发。被拒过的请求再发通常还是被拒：改一下消息，或换个模型。除了原生 Anthropic 供应商，拒绝之前已经收到的文字会留在对话里。`tool_format` 是文本格式时，到那时已经写完整的调用已经开始运行了。
 
-用 Responses API 的模型在写工具调用时碰到输出上限、回答被截断的话，KT 会告诉模型并再问一次，子代理的模型也一样。连续第二次被截断，这一轮就以 `CutCallError` 结束。会话和日志里会写明是哪个工具、参数有多长，以及参数的开头和结尾。
+回答本身出了问题时，这一轮照常继续：KT 把发生的事告诉模型并再问一次，子代理的模型也一样。
+
+- 整个输出上限都花在了思考上，任何供应商都可能这样。连续第二次出现这种坏掉的回答，这一轮就以 `CutThoughtError` 结束。
+- Responses API 模型的输出上限把一个工具调用截断了。连续第二次发生，这一轮就以 `CutCallError` 结束。会话和日志里会写明是哪个工具、参数有多长，以及参数的开头和结尾。
+- 回答里没有任何调用，结尾却是调用的标记（比如 `</tool_call>`），原因是服务没把它认成调用。连续第二次发生，这一轮就像普通回答那样结束。写在代码块或句子里的标记不算。
 
 只有文档里写明的值才算拒绝：`finish_reason: content_filter`、一条 `refusal` 消息或内容段、Responses 状态 `incomplete` 且原因是 `content_filter`，或者 OpenAI、Azure OpenAI、OpenRouter 的政策类错误码。`finish_reason` 不认识的回答照常使用。
 

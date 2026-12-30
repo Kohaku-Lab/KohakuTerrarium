@@ -20,10 +20,12 @@ from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import normalize_content_parts
 from kohakuterrarium.session.history.inbound import (
     CALL_CUT,
+    CALL_LOST,
     CRASHED,
     MORE_ALLOWED,
     RESTARTED,
     SERVICE_BACK,
+    THOUGHT_CUT,
 )
 from kohakuterrarium.session.history.speaker import USER_NAMES
 from kohakuterrarium.utils.logging import get_logger
@@ -34,7 +36,9 @@ WAITING_ACTIVITY = "event_queue"
 PREVIEW_CHARS = 240
 MAX_WAITING_SHOWN = 100
 # What a creature is told by itself when it goes on; it is made anew each time.
-_GO_ON = frozenset({RESTARTED, CRASHED, SERVICE_BACK, MORE_ALLOWED, CALL_CUT})
+_GO_ON = frozenset(
+    {RESTARTED, CRASHED, SERVICE_BACK, MORE_ALLOWED, CALL_CUT, CALL_LOST, THOUGHT_CUT}
+)
 
 
 def _kind(event: TriggerEvent) -> str:

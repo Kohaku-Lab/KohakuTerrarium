@@ -821,7 +821,11 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         if not came:
             first.check()
         self._answer_cut = outcome.cut
-        outcome.ensure_usable(create_kwargs["model"], create_kwargs.get("max_tokens"))
+        outcome.ensure_usable(
+            create_kwargs["model"],
+            create_kwargs.get("max_tokens"),
+            only_thought=reader.only_thinks and not pending_calls,
+        )
         if pending_calls:
             segments.finalize_tool_call_refs(pending_calls)
             self._last_tool_calls = [
@@ -963,8 +967,14 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         message = choice.message
         outcome = ChatOutcome()
         outcome.consume(choice, message)
+        reader = AnswerReader()
+        pieces = [*reader.feed(message.content), *reader.rest()]
         self._answer_cut = outcome.cut
-        outcome.ensure_usable(create_kwargs["model"], create_kwargs.get("max_tokens"))
+        outcome.ensure_usable(
+            create_kwargs["model"],
+            create_kwargs.get("max_tokens"),
+            only_thought=reader.only_thinks and not message.tool_calls,
+        )
 
         tool_extra = collect_tool_call_extra(
             [
@@ -980,8 +990,6 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
                 tools=[tc.name for tc in self._last_tool_calls],
             )
 
-        reader = AnswerReader()
-        pieces = [*reader.feed(message.content), *reader.rest()]
         if self.echo_reasoning:
             rc = delta_field(message, "reasoning_content")
             rd = delta_field(message, "reasoning_details")

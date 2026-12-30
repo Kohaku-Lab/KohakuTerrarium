@@ -353,6 +353,11 @@ class CutCallError(UnusableResponseError):
         return {**super().response_outcome, "cut_call": cut}
 
 
+class CutThoughtError(UnusableResponseError):
+    """The output limit cut an answer before its first word or call: all of it was
+    thinking."""
+
+
 class MediaReferenceError(LLMError):
     """Required local media could not be prepared for a provider request."""
 

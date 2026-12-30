@@ -33,7 +33,7 @@ from kohakuterrarium.core.recovery.budget import (
     key_note,
     picture_note,
 )
-from kohakuterrarium.core.recovery.cut_call import CutCalls
+from kohakuterrarium.core.recovery.broken_answer import BrokenAnswers
 from kohakuterrarium.core.recovery.outage import (
     GO_ON_TEXT,
     OutageDesk,
@@ -205,7 +205,7 @@ class SubAgent:
         self._wire_recovery()
 
         self._tries: Tries | None = None
-        self._cut_calls = CutCalls()
+        self._broken_answers = BrokenAnswers()
         self._new_model: Callable[[], LLMProvider | None] = lambda: None
         self._told_folder = ""
         self._said = SpokenText()
@@ -652,7 +652,7 @@ class SubAgent:
                 raise
             waits = self._tries is not None or self._called
             passes = waits and await may_go_on(self.llm, exc)
-            if not (passes or self._cut_calls.may_go_on(exc)):
+            if not (passes or self._broken_answers.may_go_on(exc)):
                 raise
             request.failed(controller.answer, may_pass=True)
             return
@@ -663,8 +663,9 @@ class SubAgent:
                 self._said.part() if piece is None else self._said.add(piece)
         if self._tries is not None:
             self._tries.answered()
-        self._cut_calls.answered()
-        if to_read := self._command_answers.take():
+        text = "".join(piece for piece in words if piece)
+        lost = self._broken_answers.answered(text, called=self._called)
+        for to_read in filter(None, (lost, self._command_answers.take())):
             event = TriggerEvent(FEEDBACK, content=to_read)
             self._inbox.put(EventEnvelope(event, internal=True))
         request.done(controller.answer)
@@ -674,11 +675,11 @@ class SubAgent:
         """Wait until the service may be asked again.
 
         With results of calls to read the model is asked at once, and so it is when it
-        reads that its call was cut.
+        reads that its call or thought was cut.
         """
         fault = self.controller.model_fault
-        if self._cut_calls.may_go_on(fault):
-            self._append(BY_KT, self._cut_calls.tell(fault))
+        if self._broken_answers.may_go_on(fault):
+            self._append(BY_KT, self._broken_answers.tell(fault))
             return "time"
         if self._called:
             return "time"

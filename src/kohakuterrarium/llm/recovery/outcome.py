@@ -1,6 +1,6 @@
 """Errors for answers and rejections that leave a turn nothing it may use."""
 
-from kohakuterrarium.errors import UnusableResponseError
+from kohakuterrarium.errors import CutThoughtError, UnusableResponseError
 from kohakuterrarium.llm.recovery.errors import error_payload
 
 # Error codes that OpenAI and Azure OpenAI document for a policy decision.
@@ -59,10 +59,10 @@ def provider_declined(
 
 def output_limit_reached(
     model: str, reason: str, max_tokens: int | None = None
-) -> UnusableResponseError:
+) -> CutThoughtError:
     """An answer that spent the output limit before any text or tool call."""
     limit = f" of {max_tokens} tokens" if max_tokens else ""
-    return UnusableResponseError(
+    return CutThoughtError(
         f"{model} used its whole output limit{limit} before it wrote an answer. "
         "Raise that limit, or lower the reasoning effort.",
         reason=reason,

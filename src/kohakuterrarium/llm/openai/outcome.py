@@ -76,8 +76,13 @@ class ChatOutcome:
         """Whether the answer ended at a limit for its length."""
         return self._finish == "length"
 
-    def ensure_usable(self, model: str, max_tokens: int | None = None) -> None:
-        """Raise unless the turn may use the text and tool calls of the answer."""
+    def ensure_usable(
+        self, model: str, max_tokens: int | None = None, *, only_thought: bool = False
+    ) -> None:
+        """Raise unless the turn may use the text and tool calls of the answer.
+
+        ``only_thought``: all its text was thinking.
+        """
         if self._finish == "error":
             raise ReportedStreamError(self._error)
         if self._finish == "content_filter" or self._refusal.strip():
@@ -88,7 +93,7 @@ class ChatOutcome:
                 detail=self._native if filtered else "",
                 explanation=self._refusal,
             )
-        if self._finish != "length" or self._answered:
+        if self._finish != "length" or (self._answered and not only_thought):
             return
         if self._native == "model_context_window_exceeded":
             raise context_window_filled(model, self._native)
