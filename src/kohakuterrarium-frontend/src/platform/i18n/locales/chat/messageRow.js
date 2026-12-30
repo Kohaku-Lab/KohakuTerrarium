@@ -567,7 +567,8 @@ export default {
     "chat.fileNote.keyMissingOptions":
       "这只生物现在缺少 {key}（它所在的机器上未设置）：请到“{options}”的选项里重新填写。",
     "chat.fileNote.pluginFailed": "插件“{plugin}”在 {hook} 出错，所以没有起作用。",
-    "chat.fileNote.guardFailed": "插件“{plugin}”出错，在恢复正常或关闭该插件前，所有调用都会被拒绝。",
+    "chat.fileNote.guardFailed":
+      "插件“{plugin}”出错，在恢复正常或关闭该插件前，所有调用都会被拒绝。",
     "chat.fileNote.callUnchecked":
       "插件“{plugin}”出错，所以这次 {tool} 调用没有经过它的检查就继续了。",
     "chat.fileNote.heldUp":
@@ -581,7 +582,8 @@ export default {
     "chat.fileNote.fact.team": "团队里有谁",
     "chat.fileNote.fact.starter": "由谁开始",
     "chat.fileNote.fact.trust": "你允许过什么，所以 KT 可能会再问一次",
-    "chat.fileNote.textRepeated": "插件“{part}”每次请求都会重复向模型附加同一段文本，导致费用逐次增加。",
+    "chat.fileNote.textRepeated":
+      "插件“{part}”每次请求都会重复向模型附加同一段文本，导致费用逐次增加。",
     "chat.row.notCompacted": "没有压缩",
     "chat.fileNote.unreadable": "这个对话有一部分读不出来：",
     "chat.fileNote.entries": "{count} 条历史记录",
