@@ -19,6 +19,15 @@ export function requestFor(
   }
 }
 
+/** Whether `request` connects what `source` stands for, and not only one of many it could. */
+export function leadsTo(source, request) {
+  if (["key", "address"].includes(source.kind)) return false
+  const own = requestFor(source)
+  // An address says which server it is, also one that was typed and has no name.
+  const parts = own.base_url ? ["base_url"] : ["kind", "provider"]
+  return parts.every((part) => (own[part] || "") === (request[part] || ""))
+}
+
 /**
  * The next request after `action` of a problem; `value` is its answer, `{value, api, key}`
  * for an address, and `given` the fields that the action sets.

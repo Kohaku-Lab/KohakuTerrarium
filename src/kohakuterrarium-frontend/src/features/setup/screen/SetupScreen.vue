@@ -107,9 +107,9 @@ import { useI18n } from "@/platform/i18n/i18n"
  * phone where KT runs, then which of the two, both asked of somebody new, the ways to a model,
  * one attempt, what else is not finished, and whether creatures ask. `again` shows only the ways
  * to a provider and the attempt, as a part of a page that has a title and a Back of its own:
- * `hides(source)` leaves a way out, also a company `{kind: "company", provider}`; `wanted`, `covered` and the slots `key` and `address` are those of `SourceList`. It emits `added` with the end of the attempt that added a provider.
+ * `hides(source)` leaves a way out, also a company `{kind: "company", provider}`; `reads` brings what it goes by up to date before the ways stand there again; `wanted`, `covered` and the slots `key` and `address` are those of `SourceList`. It emits `added` with the end of the attempt that added a provider.
  */
-const props = defineProps({ again: { type: Boolean, default: false }, hides: { type: Function, default: null }, wanted: { type: String, default: "" }, covered: { type: Boolean, default: false } })
+const props = defineProps({ again: { type: Boolean, default: false }, hides: { type: Function, default: null }, reads: { type: Function, default: null }, wanted: { type: String, default: "" }, covered: { type: Boolean, default: false } })
 const emit = defineEmits(["added"])
 
 const TITLE = "m-0 kt-text-title font-semibold text-warm-800 dark:text-warm-100"
@@ -118,7 +118,7 @@ const ProgramSignIn = lazyView(() => import("@/features/setup/screen/sources/Pro
 
 const { t } = useI18n()
 const { busy: installing } = useInstalls()
-const { choosePlace, toGem, choose, view, guest, stage, connected, busy, error, searching, remote, attempt, open, search, pick, apis, act, attemptOver, byCode, sendCode, answer, afterRest, otherWays, connectProgram, signing, signedIn, endSignIn, tutorial, later } = useSetupFlow({ again: props.again })
+const { choosePlace, toGem, choose, view, guest, stage, connected, busy, error, searching, remote, attempt, open, search, pick, apis, act, attemptOver, byCode, sendCode, answer, afterRest, otherWays, connectProgram, signing, signedIn, endSignIn, tutorial, later } = useSetupFlow({ again: props.again, reads: () => props.reads?.() })
 defineExpose({
   /** Whether an attempt, or what follows it, stands in place of the ways, which `back` shows again. */
   trying: computed(() => Boolean(attempt.request.value) || stage.value !== "model"),
