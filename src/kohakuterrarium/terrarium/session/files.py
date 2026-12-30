@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 from kohakuterrarium.llm.media.stored import artifacts_folder
+from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.names import names_in
 from kohakuterrarium.utils.logging import get_logger
@@ -29,9 +30,12 @@ def partial_path(path: Path) -> Path:
 
 
 def delete_store_files(path: Path) -> None:
-    """Remove a closed session file with its sidecars and artifacts."""
+    """Remove a closed session file with its sidecars and artifacts.
+
+    Another process may read it at this moment. Requires blocking.
+    """
     _delete_data(path)
-    _lock_path(path).unlink(missing_ok=True)
+    remove_file(_lock_path(path))
 
 
 def sweep_partials(directory: Path) -> None:
@@ -77,5 +81,5 @@ def _lock_path(path: Path) -> Path:
 
 def _delete_data(path: Path) -> None:
     for ending in ("", *_SIDECARS):
-        path.with_name(path.name + ending).unlink(missing_ok=True)
+        remove_file(path.with_name(path.name + ending))
     shutil.rmtree(artifacts_folder(path), ignore_errors=True)

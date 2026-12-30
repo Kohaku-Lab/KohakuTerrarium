@@ -1,6 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.terrarium.session.files`."""
 
 import os
+import threading
 import time
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from kohakuterrarium.llm.media.stored import artifacts_folder
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.session.files import (
+    delete_store_files,
     partial_path,
     sweep_partials,
 )
@@ -47,6 +49,20 @@ def test_only_unfinished_copies_are_removed(tmp_path):
     sweep_partials(tmp_path)
     assert _present(tmp_path) == kept
     assert not copy & kept
+
+
+def test_a_file_that_another_process_just_reads_is_removed(tmp_path):
+    """Else a team stopped while it starts stays in the history, empty."""
+    path = tmp_path / "graph_1.kohakutr"
+    _leave(path)
+    readers = [open(tmp_path / name, "rb") for name in (path.name, f"{path.name}-wal")]
+    done = [threading.Timer(0.1, one.close) for one in readers]
+    for one in done:
+        one.start()
+    delete_store_files(path)
+    for one in done:
+        one.join()
+    assert _present(tmp_path) == set()
 
 
 @pytest.mark.parametrize("ending", ["-wal", "-shm", ".lock"])
