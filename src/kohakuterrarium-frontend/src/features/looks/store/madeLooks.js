@@ -8,6 +8,7 @@ import { shallowReactive, shallowRef } from "vue"
 
 import { looksAPI } from "@/features/looks/own/api"
 import { useHostsStore } from "@/platform/hosts/hosts"
+import { tablesAge } from "@/platform/ws/serverChanges/tables"
 
 // A picture that did not come, or a look that is not in the list, is asked for again after this.
 const AGAIN_MS = 10000
@@ -42,6 +43,8 @@ export function drawnFrom(look) {
 }
 
 const shelf = shallowRef({ host: undefined, looks: new Map(), limits: null, loaded: false })
+// The age of the server's tables when the list was asked for.
+let askedAge = -1
 let coming = null
 let askedAt = -Infinity
 
@@ -52,6 +55,7 @@ export function loadMade() {
   const host = hostNow()
   if (coming?.host === host) return coming.done
   askedAt = performance.now()
+  askedAge = tablesAge.value
   const run = async () => {
     const before = shelf.value.host === host ? shelf.value : { looks: new Map(), limits: null }
     let answer = null
@@ -79,7 +83,7 @@ export function loadMade() {
 function here() {
   const now = shelf.value
   const known = now.host === hostNow() && now.loaded
-  if (!known) loadMade()
+  if (!known || askedAge !== tablesAge.value) loadMade()
   return known ? now : null
 }
 

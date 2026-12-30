@@ -2,6 +2,7 @@ import { defineStore } from "pinia"
 
 import { useAuthStore } from "@/platform/hosts/auth"
 import { marketplaceAPI } from "@/features/catalog/store/marketplaceApi"
+import { tablesAge } from "@/platform/ws/serverChanges/tables"
 
 /**
  * Marketplace browse + source-list state.
@@ -28,6 +29,8 @@ export const useMarketplaceStore = defineStore("marketplace", {
     loading: false,
     error: null,
     lastFetched: 0,
+    /** The age of the server's tables they are from. */
+    age: -1,
   }),
 
   getters: {
@@ -42,7 +45,8 @@ export const useMarketplaceStore = defineStore("marketplace", {
   actions: {
     async fetch({ force = false } = {}) {
       if (this.loading) return
-      if (!force && this.packages.length > 0) return
+      if (!force && this.packages.length > 0 && this.age === tablesAge.value) return
+      const age = tablesAge.value
       this.loading = true
       this.error = null
       try {
@@ -51,6 +55,7 @@ export const useMarketplaceStore = defineStore("marketplace", {
         this.recommended = data.recommended || []
         this.sources = data.sources || []
         this.unanswered = data.unanswered || []
+        this.age = age
         this.lastFetched = Date.now()
       } catch (err) {
         this.error = err

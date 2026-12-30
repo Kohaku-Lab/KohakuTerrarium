@@ -18,13 +18,13 @@ vi.mock("@/platform/api/api", async (original) => ({
 import { useChatStore } from "@/features/chat/store/chat"
 import CostSection from "@/features/session/settings/CostSection.vue"
 import { noCost } from "@/platform/cost/cost"
-import { clearModelPrices } from "@/platform/cost/modelPrice"
+import { _resetModelPricesForTests } from "@/platform/cost/modelPrice"
 
 const cost = (fields) => ({ ...noCost(), ...fields })
 
 beforeEach(() => {
   setActivePinia(createPinia())
-  clearModelPrices()
+  _resetModelPricesForTests()
   getSubagentUsage.mockReset().mockRejectedValue(new Error("not found"))
   prices["codex/gpt-6-sol"] = {
     price: { input: 2, cached: 0.2, output: 10 },

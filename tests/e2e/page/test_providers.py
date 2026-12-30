@@ -9,6 +9,9 @@ still there. Both servers are of the test.
 Then a program they are signed in to, whose package KT fetches: what is connected stands
 above, and no longer among what can be added, here and on a page that was open meanwhile.
 
+Last KT is updated while two pages stand open: the list of a provider's models is the new
+one without loading the page again.
+
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
 
@@ -61,6 +64,33 @@ class Provider(ScriptedLLM):
         return cls()
 """,
 }
+
+# Two providers of one package, which keeps account of who was asked for its models.
+OFFERS = """from pathlib import Path
+
+from kohakuterrarium.llm.discovery.discovery import DiscoveredModel
+from kohakuterrarium.testing.llm import ScriptedLLM
+
+MODELS = {models}
+
+
+class Provider(ScriptedLLM):
+    @classmethod
+    def from_profile(cls, profile):
+        return cls()
+
+    @classmethod
+    async def discover_models(cls, backend):
+        with open({asked!r}, "a", encoding="utf-8") as told:
+            told.write(backend.name + "\\n")
+        return [DiscoveredModel(id=name) for name in MODELS]
+"""
+# Remembers whether the model that stays was ever missing in the open list.
+WATCHES = """() => {
+    window.gaps = 0;
+    const list = document.querySelector("[data-control='model.found']");
+    new MutationObserver(() => list.textContent.includes("steady") || window.gaps++)
+        .observe(list, {childList: true, subtree: true, characterData: true}) }"""
 
 
 @pytest.mark.parametrize("screen", [DESKTOP, PHONE], ids=["1280", "390"])
@@ -275,3 +305,70 @@ def test_a_connected_program_is_no_longer_offered(tmp_path, browser, screen):
                 one.locator(program).wait_for()
             assert not errors
             context.close()
+
+
+def test_an_open_list_follows_an_update_of_kt(tmp_path, browser):
+    """Fault: after an update and a restart the page and the server both still show the
+    list of the version before, or the open list empties, or KT asks every provider."""
+    asked = tmp_path / "asked.txt"
+    package = tmp_path / "offers"
+    (package / "offers_of_the_test").mkdir(parents=True)
+    (package / "offers_of_the_test" / "__init__.py").write_text("")
+
+    def publish(version, *models):
+        backends = [
+            {
+                "name": name,
+                "module": "offers_of_the_test.provider",
+                "class": "Provider",
+                "credentials": "none",
+                "model_discovery": True,
+            }
+            for name in ("shown", "unseen")
+        ]
+        manifest = {"name": "offers", "version": version, "llm_backends": backends}
+        (package / "kohaku.yaml").write_text(json.dumps(manifest))
+        (package / "offers_of_the_test" / "provider.py").write_text(
+            OFFERS.format(models=models, asked=str(asked))
+        )
+        done = kt.run("install", str(package))
+        assert done.returncode == 0, done.stdout + done.stderr
+
+    def asked_for():
+        told = asked.read_text().split() if asked.exists() else []
+        asked.unlink(missing_ok=True)
+        return told
+
+    kt = Kt(tmp_path / "home", None)
+    publish("1.0.0", "steady", "opus-old")
+    with kt.serve() as server:
+        port = server.port
+        context = browser.new_context(**DESKTOP, locale="en-US", color_scheme="dark")
+        page = context.new_page()
+        page.set_default_timeout(SHOWN)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{server.url}/?open=settings/models")
+        page.locator("[data-control='model.new']:visible").click()
+        found = page.locator("[data-control='model.found']:visible")
+
+        def choose(provider):
+            found.locator("[data-control='model.from'] .el-select").click()
+            page.locator(".el-select-dropdown__item:visible", has_text=provider).click()
+
+        for provider in ("unseen", "shown"):
+            choose(provider)
+            found.get_by_text("opus-old").wait_for()
+        assert set(asked_for()) == {"shown", "unseen"}
+        page.evaluate(WATCHES)
+
+    publish("1.1.0", "steady", "opus-new")
+    with kt.serve(port=port):
+        found.get_by_text("opus-new").wait_for()
+        assert found.get_by_text("opus-old").count() == 0
+        assert page.evaluate("window.gaps") == 0
+        assert asked_for() == ["shown"]
+        choose("unseen")
+        found.get_by_text("opus-new").wait_for()
+        assert not errors
+        context.close()

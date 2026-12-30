@@ -1835,8 +1835,8 @@ gap a list with the same stamp as before does not have to be read again.
   sessions), `node`, `nodes`, `remote_access`,
   `joining` (with the machines kept out), `gems`, `symbionts`, `gem:<id>` and `symbiont:<id>` (what the page of that one
   shows), `held` (messages and answers that wait here for a machine that is away). Unknown kinds are left out of the answer.
-- Outbound: `{type: "watching", kinds, stamps}` once the kinds are watched, and
-  again when a list that was slow to read joins them,
+- Outbound: `{type: "watching", kinds, stamps, run}` (`run` is another one after each
+  start of the server) once the kinds are watched, and again when a list that was slow to read joins them,
   `{type: "changed", kinds, stamps}` (`stamps`: `{kind: text}`), `{type: "alive"}` after 20 seconds without another
   frame. Every 4 to 16 seconds the server reads the lists of which something they are made of has changed, and
   about once a minute all of them; `projects` and `saved_sessions` also when a

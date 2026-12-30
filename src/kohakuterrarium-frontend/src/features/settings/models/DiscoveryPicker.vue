@@ -55,6 +55,7 @@ import { settingsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { bindProviderPresets, loadProviderModels, providerModelsEntry } from "@/platform/api/providerModels"
 import { CLOCK, dateText } from "@/platform/time/dateText"
+import { tablesAge } from "@/platform/ws/serverChanges/tables"
 /** Adds a model: those a provider offers, one described by hand, or a server of one's own. */
 const props = defineProps({
   modelValue: Boolean,
@@ -130,6 +131,7 @@ watch(
   },
   { immediate: true },
 )
+watch(tablesAge, () => load())
 function leave(event, ...args) {
   emit("update:modelValue", false)
   emit(event, ...args)

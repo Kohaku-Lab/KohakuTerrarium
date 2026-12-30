@@ -1,6 +1,6 @@
 /** What there is of one kind to give the creature, and giving or taking it. */
 
-import { computed, onMounted, ref, shallowRef } from "vue"
+import { computed, onMounted, ref, shallowRef, watch } from "vue"
 import { ElMessage } from "element-plus"
 
 import { workspaceModules } from "@/features/studio/app/studioKinds"
@@ -13,11 +13,14 @@ import { catalogAPI, moduleAPI } from "@/features/studio/store/api"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { useI18n } from "@/platform/i18n/i18n"
+import { tablesAge } from "@/platform/ws/serverChanges/tables"
 
 /** Tools of a whole surface of KT, which reach a creature with its plugin or its team. */
 const BY_THEMSELVES = /^(group_|browser_|computer_|mcp_)|^(send_channel|scratchpad|memory)$/
 
 const sizes = shallowRef(null)
+// The age of the server's tables when the sizes were asked for.
+let sizesAge = -1
 
 /** `kind` is one of `KINDS`. */
 export function useShelf(kind) {
@@ -27,10 +30,19 @@ export function useShelf(kind) {
   const ws = useStudioWorkspaceStore()
   const busy = ref("")
 
-  onMounted(async () => {
+  async function readSizes() {
+    if (sizesAge === tablesAge.value) return
+    const mine = (sizesAge = tablesAge.value)
+    const found = await catalogAPI.sizes().catch(() => null)
+    if (mine !== sizesAge) return
+    if (found) sizes.value = found
+    else sizesAge = -1
+  }
+  onMounted(() => {
     void catalog.fetchAll()
-    if (!sizes.value) sizes.value = await catalogAPI.sizes().catch(() => null)
+    void readSizes()
   })
+  watch(tablesAge, readSizes)
 
   const tokensOf = (name) => sizes.value?.[kind.id]?.[name] ?? null
   const fromOf = (source) =>

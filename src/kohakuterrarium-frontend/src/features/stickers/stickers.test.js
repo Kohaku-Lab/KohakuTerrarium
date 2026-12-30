@@ -7,6 +7,7 @@ import AssistantText from "@/features/chat/message/row/AssistantText.vue"
 import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import { licencesOf, loadStickers, mixFigures } from "@/features/stickers/store"
 import { useStickerMarks } from "@/features/stickers/useStickerMarks"
+import { outdateTables } from "@/platform/ws/serverChanges/tables"
 
 const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 vi.mock("@/platform/api/api", () => ({ default: http }))
@@ -54,6 +55,30 @@ it("draws what the user sent by its exact words, in the chat of a Gems too", asy
   const content = "[sticker: Cat hugs you] [sticker: a hug]"
   const seen = await shown({ look: "kohaku" }, MarkdownRenderer, { content })
   expect(seen).toEqual([[PICTURE], "[sticker: a hug]"])
+})
+
+it("draws the stickers of a list that changed on the server, and keeps them while it is away", async () => {
+  await loadStickers()
+  const content = "[sticker: Dog waves]"
+  const wrapper = mount({
+    setup() {
+      useStickerMarks(() => null)
+      return () => h(MarkdownRenderer, { content })
+    },
+  })
+  const pictures = async () => {
+    await vi.advanceTimersByTimeAsync(500)
+    await flushPromises()
+    return wrapper.findAll("img").map((one) => one.attributes("src"))
+  }
+  expect(await pictures()).toEqual([])
+  const DOG = { key: "friends/dog", who: ["dog"], says: { en: "Dog waves" }, find: [] }
+  http.get.mockResolvedValue({ data: { packs: [], stickers: [CAT, DOG], offer: null } })
+  outdateTables()
+  expect(await pictures()).toEqual(["/api/stickers/friends/dog"])
+  http.get.mockRejectedValue(new Error("away"))
+  outdateTables()
+  expect(await pictures()).toEqual(["/api/stickers/friends/dog"])
 })
 
 it("names the licence of a figure on its stickers, and that of the pack on the others", () => {

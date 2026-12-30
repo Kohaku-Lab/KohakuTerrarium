@@ -57,7 +57,7 @@ export function useVoiceSettings() {
 
   onMounted(load)
   onBeforeUnmount(() => clearInterval(timer))
-  useServerChanged(["settings"], load)
+  useServerChanged(["settings", "packages"], load)
 
   return {
     settings,

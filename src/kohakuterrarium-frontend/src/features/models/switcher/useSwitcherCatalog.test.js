@@ -3,6 +3,7 @@ import { effectScope, nextTick, ref } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { PROVIDER_MODELS_TTL_MS, _resetProviderModelsForTests } from "@/platform/api/providerModels"
+import { outdateTables } from "@/platform/ws/serverChanges/tables"
 
 import { useSwitcherCatalog } from "./useSwitcherCatalog"
 
@@ -128,6 +129,34 @@ describe("useSwitcherCatalog", () => {
     pending[1].resolve({ models: rows("old", "new") })
     await flushPromises()
     expect(ids(catalog)).toEqual(["old", "new"])
+    scope.stop()
+  })
+
+  it("asks only for the shown list when the server's tables changed, and the other once it is shown", async () => {
+    const { api, pending, open, provider, catalog, scope } = setup()
+    open.value = true
+    await flushPromises()
+    pending[0].resolve({ models: rows("m1", "m2") })
+    provider.value = "qwen"
+    pending[1].resolve({ models: rows("q1", "q2") })
+    await flushPromises()
+    catalog.selectedId.value = "q2"
+    api.getBackends.mockResolvedValueOnce({
+      backends: ["mimo", "qwen", "zai"].map((name) => ({ name, model_discovery: true })),
+    })
+    outdateTables()
+    await flushPromises()
+    expect(ids(catalog)).toEqual(["q1", "q2"])
+    expect([catalog.busy.value, catalog.selectedId.value]).toEqual([false, "q2"])
+    expect(catalog.providers.value.map((one) => one.name)).toEqual(["mimo", "qwen", "zai"])
+    pending[2].resolve({ models: rows("q2", "q3") })
+    await flushPromises()
+    expect([ids(catalog), catalog.selectedId.value]).toEqual([["q2", "q3"], "q2"])
+    expect(api.discoverModels.mock.calls).toEqual([["mimo"], ["qwen"], ["qwen"]])
+    provider.value = "mimo"
+    expect(ids(catalog)).toEqual(["m1", "m2"])
+    expect(api.discoverModels).toHaveBeenLastCalledWith("mimo")
+    expect(api.discoverModels).toHaveBeenCalledTimes(4)
     scope.stop()
   })
 

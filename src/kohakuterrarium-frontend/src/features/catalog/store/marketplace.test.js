@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 
+import { outdateTables } from "@/platform/ws/serverChanges/tables"
 import { useMarketplaceStore } from "./marketplace"
 
 vi.mock("@/features/catalog/store/marketplaceApi", () => {
@@ -53,6 +54,11 @@ describe("marketplace store", () => {
 
     await store.fetch({ force: true })
     expect(marketplaceAPI.listPackages).toHaveBeenCalledTimes(2)
+
+    // The sources may be others by now.
+    outdateTables()
+    await store.fetch()
+    expect(marketplaceAPI.listPackages).toHaveBeenCalledTimes(3)
   })
 
   it("invalidate calls refresh then re-fetches", async () => {

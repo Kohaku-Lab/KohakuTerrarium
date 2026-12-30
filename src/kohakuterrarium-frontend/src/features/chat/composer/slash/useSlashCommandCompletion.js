@@ -1,5 +1,7 @@
 import { computed, getCurrentScope, onScopeDispose, ref, watch } from "vue"
 
+import { tablesAge } from "@/platform/ws/serverChanges/tables"
+
 const SLASH_QUERY_RE = /^\/([^\s]*)$/
 
 /** The short list: /goal, /btw and the skills, each by name. */
@@ -150,6 +152,11 @@ export function useSlashCommandCompletion({ chat, inputText, activeTabKey, arran
     selectedIndex.value = 0
     error.value = null
     ownedTarget = null
+    if (query.value != null && activeTabKey.value) void ensureLoaded()
+  })
+  // The commands so far stay listed until the new ones are there.
+  watch(tablesAge, () => {
+    chat.invalidateCommandInventory()
     if (query.value != null && activeTabKey.value) void ensureLoaded()
   })
   watch(

@@ -3,7 +3,8 @@
 The page names the kinds it shows; on a fixed beat the server reads those that may have
 changed (``sources.py``) with the functions below the HTTP routes, for the same user,
 and sends the kinds whose answer differs. It carries no content, only a stamp of each: the page asks the
-normal route, and after a gap only for the kinds that have another stamp than before.
+normal route, and after a gap only for the kinds that have another stamp than before, or
+for all when another run of the server answers.
 Kinds are read side by side; a slow one holds up neither the others nor ``alive``.
 The lists of running sessions are also read when a session of the user began, ended or
 changed members; one session and the open conversations also when an engine tells of
@@ -16,9 +17,10 @@ Wire format:
     client: {"watch": ["open_sessions", "session:<id>", ...]}   replaces the set
             with "quiet": true, from a page nobody sees, they are read at news of
             sessions, turns and requests, and else only every QUIET_BEATS
-    server: {"type": "watching", "kinds": [...], "stamps": {kind: "..."}}
+    server: {"type": "watching", "kinds": [...], "stamps": {kind: "..."}, "run": "..."}
                                        changes of these are seen from here on;
-                                       sent again when a slow kind joins
+                                       sent again when a slow kind joins;
+                                       "run" is another one after each start of the server
     server: {"type": "changed", "kinds": [...], "stamps": {kind: "..."}}
                                        at most once per beat, and at news of sessions
     server: {"type": "alive"}                      after ALIVE_SECONDS of silence
@@ -96,6 +98,7 @@ from kohakuterrarium.api.ws.sources import (
     is_empty,
 )
 from kohakuterrarium.errors import KTError
+from kohakuterrarium.packages.in_use import times_forgotten
 from kohakuterrarium.packages.walk import packages_fingerprint
 from kohakuterrarium.session.run_state import STOP_CRASH, STOP_ELSEWHERE
 from kohakuterrarium.studio.attach.held_inputs import held_now
@@ -398,7 +401,7 @@ async def _settings(caller: Caller, _: str) -> Any:
 
 async def _packages(caller: Caller, _: str) -> Any:
     def read() -> tuple:
-        return packages_fingerprint(), newer_stamp()
+        return packages_fingerprint(), newer_stamp(), times_forgotten()
 
     return await run_in_io_executor(read)
 
@@ -806,7 +809,7 @@ async def _run(
             _, changed = await watch.settle()
             joined = True
         if joined:
-            await send("watching", **watch.told(watch.kinds))
+            await send("watching", **watch.told(watch.kinds), run=_THIS_RUN)
         if changed:
             await send("changed", **watch.told(changed))
         if loop.time() - last_sent >= ALIVE_SECONDS:

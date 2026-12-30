@@ -6,7 +6,8 @@
  * last told), `changed`, and `down` (changes go unseen). The socket is open only while
  * something is watched and the page is visible, or shows outside itself what a hidden one
  * hears of (`hearHidden`). It carries no content, only a stamp of
- * each list, by which a list that did not change during a gap is known. The page says over
+ * each list, by which a list that did not change during a gap is known; of another run of
+ * the server none is taken for the same. The page says over
  * it where the user is, for notifications on other devices (`tellHere`).
  */
 
@@ -42,6 +43,8 @@ const COMES_MS = 3000
 const subscribers = new Map()
 /** Kind → the stamp of its list this page was told last, also before a gap. */
 const told = new Map()
+/** The run of the server that answered last. */
+let run = ""
 let accepted = new Set()
 /** The kinds a hidden page hears of, and whether it does now. */
 const unseen = { kinds: [], wanted: () => false }
@@ -131,6 +134,8 @@ function onMessage(raw) {
     if (isHidden() && kinds.some((kind) => !unseen.kinds.includes(kind))) return
     if (lost) window.dispatchEvent(new Event(SERVER_BACK))
     lost = false
+    if (message.run && message.run !== run) told.clear()
+    run = message.run || run
     // The stamp of one that is watched already may be of a change still to be told.
     const fresh = kinds.filter((kind) => !accepted.has(kind))
     accepted = new Set(kinds)

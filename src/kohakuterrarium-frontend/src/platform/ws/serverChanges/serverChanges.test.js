@@ -34,15 +34,15 @@ class FakeSocket {
   say(type, ...kinds) {
     this.tell(type, kinds)
   }
-  tell(type, kinds, stamps) {
-    this.onmessage({ data: JSON.stringify({ type, kinds, stamps }) })
+  tell(type, kinds, stamps, run) {
+    this.onmessage({ data: JSON.stringify({ type, kinds, stamps, run }) })
   }
-  /** Open and accept everything asked for; each kind has the stamp `stamp`. */
-  accept(stamp) {
+  /** Open and accept everything asked for; each kind has the stamp `stamp`, told by `run`. */
+  accept(stamp, run) {
     this.onopen()
     const kinds = this.sent.at(-1)
     const stamps = stamp && Object.fromEntries(kinds.map((kind) => [kind, stamp]))
-    this.tell("watching", kinds, stamps)
+    this.tell("watching", kinds, stamps, run)
   }
 }
 
@@ -282,6 +282,28 @@ describe("a poller without the change feed", () => {
     last().accept()
     await pass(BEAT * 4)
     for (const ask of Object.values(lists)) expect(ask).toHaveBeenCalledTimes(1)
+  })
+
+  it("reads the same list again from a server that was started anew, not after a short break", async () => {
+    const lists = [vi.fn(), vi.fn()]
+    const pages = lists.map((reload, at) =>
+      mount({
+        setup: () => (useServerChanged([["settings", "packages"][at]], reload), () => null),
+      }),
+    )
+    await pass(0)
+    last().accept("a", "monday")
+    for (const [run, times] of [
+      ["monday", 0],
+      ["tuesday", 1],
+      ["tuesday", 1],
+    ]) {
+      last().close()
+      await pass(1000)
+      last().accept("a", run)
+      for (const reload of lists) expect(reload).toHaveBeenCalledTimes(times)
+    }
+    pages.forEach((page) => page.unmount())
   })
 
   it("tells the page that the server is back, not that it is there", async () => {

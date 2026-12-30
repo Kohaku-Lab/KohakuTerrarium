@@ -46,7 +46,7 @@ export function usePictureSettings() {
     perform(async () => (settings.value = await settingsAPI.removePictureModel(provider, model)))
 
   onMounted(load)
-  useServerChanged(["settings"], load)
+  useServerChanged(["settings", "packages"], load)
 
   return { settings, settled, busy, error, load, save, add, remove }
 }

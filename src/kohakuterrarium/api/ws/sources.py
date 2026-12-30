@@ -18,6 +18,7 @@ from kohakuterrarium.api.routes.persistence.lists.coming_rows import (
     is_restoring,
     names_open_elsewhere,
 )
+from kohakuterrarium.packages.in_use import times_forgotten
 from kohakuterrarium.packages.walk import packages_fingerprint
 from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.studio.identity.changed import settings_stamp
@@ -129,7 +130,7 @@ def _broken_off(caller: Any) -> Any:
 
 
 def _packages() -> Any:
-    return packages_fingerprint(), newer_stamp()
+    return packages_fingerprint(), newer_stamp(), times_forgotten()
 
 
 # From the caller, another value once the source is another; these block.

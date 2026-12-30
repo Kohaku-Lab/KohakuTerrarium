@@ -1,5 +1,7 @@
 import { ref, shallowRef } from "vue"
 
+import { tablesAge } from "@/platform/ws/serverChanges/tables"
+
 // Shared stale-while-revalidate cache of provider model catalogs, used by the
 // model switcher and the Settings discovery picker. Host-neutral: entries are
 // keyed by the catalog API object, its optional `discoveryScope()`, and the
@@ -32,6 +34,9 @@ function createEntry(epoch) {
     failed: ref(false),
     errorDetail: ref(""),
     loadedAt: 0,
+    // The age of the server's tables at the last answer, and at the request on its way.
+    age: -1,
+    askedAge: -1,
     inFlight: null,
     forced: false,
     revalidating: false,
@@ -57,14 +62,14 @@ export function providerModelsEntry(api, provider) {
 }
 
 export function isProviderModelsStale(entry, now = Date.now()) {
-  if (!entry.hasLoaded.value) return true
+  if (!entry.hasLoaded.value || entry.age !== tablesAge.value) return true
   const age = now - entry.loadedAt
   return age < 0 || age >= PROVIDER_MODELS_TTL_MS
 }
 
 /**
- * Fetch `provider`'s catalog into its entry when missing or older than the TTL,
- * or always with `refresh`. Concurrent calls share one request; a failure keeps
+ * Fetch `provider`'s catalog into its entry when missing or older than the TTL
+ * or than the server's tables, or always with `refresh`. Concurrent calls share one request; a failure keeps
  * the previous rows and marks the entry failed. Resolves to the entry's rows.
  *
  * A non-refresh response flagged `stale: true` carries the backend's last
@@ -81,9 +86,11 @@ export function isProviderModelsStale(entry, now = Date.now()) {
  */
 export function loadProviderModels(api, provider, { refresh = false } = {}) {
   const entry = providerModelsEntry(api, provider)
-  if (entry.inFlight && (!refresh || entry.forced)) return entry.inFlight
+  const comes = entry.inFlight && entry.askedAge === tablesAge.value
+  if (comes && (!refresh || entry.forced)) return entry.inFlight
   if (!refresh && !isProviderModelsStale(entry)) return Promise.resolve(entry.rows.value)
-  return startFlight(api, provider, entry, refresh)
+  // A list somebody asked for anew stays asked for anew.
+  return startFlight(api, provider, entry, refresh || Boolean(entry.inFlight && entry.forced))
 }
 
 /**
@@ -92,6 +99,7 @@ export function loadProviderModels(api, provider, { refresh = false } = {}) {
  */
 function startFlight(api, provider, entry, refresh) {
   const request = ++entry.request
+  const age = (entry.askedAge = tablesAge.value)
   entry.forced = refresh
   entry.loading.value = true
   let call
@@ -108,6 +116,7 @@ function startFlight(api, provider, entry, refresh) {
         entry.rows.value = Array.isArray(data?.models) ? data.models : []
         entry.fetchedAt.value = data?.fetched_at || ""
         entry.loadedAt = Date.now()
+        entry.age = age
         entry.hasLoaded.value = true
         entry.failed.value = false
         entry.errorDetail.value = ""
@@ -163,6 +172,7 @@ function revalidateProviderModels(api, provider) {
   const entry = providerModelsEntry(api, provider)
   if (entry.inFlight && !entry.forced) return entry.inFlight
   const request = ++entry.request
+  const age = (entry.askedAge = tablesAge.value)
   entry.loading.value = true
   let call
   try {
@@ -177,6 +187,7 @@ function revalidateProviderModels(api, provider) {
         entry.rows.value = Array.isArray(data?.models) ? data.models : []
         entry.fetchedAt.value = data?.fetched_at || ""
         entry.loadedAt = Date.now()
+        entry.age = age
         entry.hasLoaded.value = true
         entry.failed.value = false
         entry.errorDetail.value = ""
