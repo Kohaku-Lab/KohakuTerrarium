@@ -715,14 +715,16 @@ Add a `voice-recognizer` under `ui.contributes` to use the existing microphone a
 Register the same ID declared in the manifest in the package entry. Only declared IDs can be registered. Here `transcribe` is your own on-device decoder:
 
 ```js
-kt.registerVoiceRecognizer("dictation", async ({ samples, language, signal }) => {
-  return await transcribe(samples, { language, signal })
+kt.registerVoiceRecognizer("dictation", async ({ samples, language, words = [], signal }) => {
+  return await transcribe(samples, { language, words, signal })
 })
 ```
 
 `samples` is a copy of one finished recording (mono 16 kHz `Int16Array`). `language` is a hint and may be empty. Return the final text, stop work when the signal aborts, and throw on failure. The signal aborts when the user cancels or the package unloads; a pending call rejects then even if the recognizer ignores the signal. KT handles insertion and retry. Use `kt.onDispose` to release workers and models. A recognizer runs inline only (`isolation: frame` is rejected) and exists only while its package's UI is enabled and loaded.
 
-KT does not send these recordings to its speech endpoint if recognition fails. The extension itself receives the audio, so use only trusted packages. Do not forward audio to another service.
+`words` is an optional list of spelling hints from the user's vocabulary and names at the microphone. Ignore unsupported hints. Return only speech, never the list itself: in a voice conversation KT sends text automatically after a pause. KT supplies complete segments and handles silence detection; recognizers need not stream. Return an empty string for silence, not for a failed request.
+
+Use trusted packages: the extension receives audio and hints. Disclose any forwarding to other services. KT does not automatically upload failed browser recordings; the user can explicitly retry a recording on the host.
 
 ### Notification channels
 

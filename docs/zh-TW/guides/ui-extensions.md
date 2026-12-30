@@ -525,14 +525,16 @@ kt.registerTrayItem("pause", async () => {
 在套件入口用清單裡宣告的相同 ID 註冊；沒宣告的 ID 不能註冊。這裡的 `transcribe` 是你提供的裝置端辨識函式：
 
 ```js
-kt.registerVoiceRecognizer("dictation", async ({ samples, language, signal }) => {
-  return await transcribe(samples, { language, signal })
+kt.registerVoiceRecognizer("dictation", async ({ samples, language, words = [], signal }) => {
+  return await transcribe(samples, { language, words, signal })
 })
 ```
 
 `samples` 是一段完整錄音的副本（單聲道 16 kHz `Int16Array`）。`language` 是語言提示，可能為空。回傳最終文字，收到取消訊號時停止處理，失敗時拋出例外。使用者取消或套件卸載時 `signal` 會中止；即使辨識器不理會 `signal`，尚未完成的呼叫也會被拒絕。KT 負責填入文字和重試。用 `kt.onDispose` 釋放 Worker 和模型。辨識器只能 inline 執行（`isolation: frame` 會被拒絕），而且只在它套件的 UI 已啟用並載入時存在。
 
-辨識失敗時，KT 不會把這段錄音送到伺服器轉寫。擴充功能本身能接觸錄音，請只啟用可信任的套件。開發擴充功能時不要把錄音轉送給其他服務。
+`words` 是選用的拼寫提示，來自使用者自訂詞彙與目前輸入框相關的名稱。不支援時可忽略。只回傳聽到的內容，不要複誦提示清單：語音對話會在停頓後自動送出。KT 負責偵測停頓並提供完整音訊片段，不要求串流辨識。靜音回傳空字串，失敗時拋出例外。
+
+擴充功能會收到錄音與詞彙提示，請只選擇可信任的套件。若轉送給其他服務，請告知使用者。瀏覽器辨識失敗時 KT 不會自動上傳錄音，使用者可以明確選擇把這段錄音交給主機重試。
 
 ### 通知管道
 

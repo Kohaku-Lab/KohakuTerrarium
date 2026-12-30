@@ -543,14 +543,16 @@ kt.registerNotificationChannel("webhook", async (event) => {
 在包的入口里注册清单里声明的同一个 id；未声明的 id 不能注册。这里 `transcribe` 是你自己的端上解码器：
 
 ```js
-kt.registerVoiceRecognizer("dictation", async ({ samples, language, signal }) => {
-  return await transcribe(samples, { language, signal })
+kt.registerVoiceRecognizer("dictation", async ({ samples, language, words = [], signal }) => {
+  return await transcribe(samples, { language, words, signal })
 })
 ```
 
 `samples` 是一段刚录完的录音的副本（单声道 16 kHz `Int16Array`）。`language` 是语言提示，可能为空。返回最终文本；`signal` 中止时停止工作；失败就抛错。用户取消或包卸载时 `signal` 会中止；即使识别器不理会 `signal`，尚未完成的调用也会被拒绝。回填和重试由 KT 处理。用 `kt.onDispose` 释放 worker 和模型。识别器只能 inline 运行（`isolation: frame` 会被拒绝），并且只在它包的 UI 已启用并加载时存在。
 
-识别失败时 KT 不会把录音发给服务器的语音接口。扩展本身会收到音频，所以只用信任的包。不要转发到其他服务。
+`words` 是可选的拼写提示，来自用户自定义词汇和当前输入框相关的名称。不支持时可忽略。只返回听到的内容，不要复述提示列表：语音对话会在停顿后自动发送。KT 负责检测停顿并传入完整音频片段，不要求流式识别。静音返回空字符串，失败则抛错。
+
+扩展会收到录音和词汇提示，请只选择可信的包。若转发给其他服务，请告知用户。浏览器识别失败时 KT 不会自动上传录音，用户可以明确选择把这条录音交给主机重试。
 
 ### iframe 隔离
 
