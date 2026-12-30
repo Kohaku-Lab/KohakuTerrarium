@@ -4,7 +4,7 @@ import ctypes
 from ctypes import wintypes
 
 from kohakuterrarium.computer.windows.hand import qt
-from kohakuterrarium.computer.windows.hand.programs.programs import MAY_ASK, Programs
+from kohakuterrarium.computer.windows.hand.programs.programs import Programs
 
 SHOW_NOT_ACTIVE = 4
 MINIMISE = 6
@@ -24,7 +24,6 @@ _DIALOG, _BUTTON = "#32770", "Button"
 _FRAME_OF_PACKAGED = "ApplicationFrameWindow"
 _INSIDE_OF_PACKAGED = "Windows.UI.Core.CoreWindow"
 _PAGE = "Chrome_RenderWidgetHostHWND"
-_TICKS_A_SECOND, _FROM_1601_TO_1970_S = 10_000_000, 11_644_473_600
 _STYLE, _KIND_OF_BUTTON = -16, 0xF
 # the plain and the default one; boxes, choices and frames are buttons too
 _PUSH_BUTTONS = (0, 1)
@@ -125,10 +124,6 @@ class WindowsApi(Programs):
             ctypes.c_void_p,
         ]
         user.SetProcessDpiAwarenessContext(_AWARE_OF_EACH_MONITOR)
-        kernel.GetProcessTimes.argtypes = [
-            wintypes.HANDLE,
-            *([ctypes.POINTER(wintypes.FILETIME)] * 4),
-        ]
         self._job = None
 
     def bind_children(self) -> None:
@@ -157,23 +152,9 @@ class WindowsApi(Programs):
         )
         return set(found.ids[: found.listed]) - {self._kernel.GetCurrentProcessId()}
 
-    def started(self, process: int) -> float:
-        """When a process began, in seconds since 1970; 0 when it is not told."""
-        began = self._times(process)[0]
-        return began - _FROM_1601_TO_1970_S if began else 0.0
-
     def worked(self, process: int) -> float:
         """For how many seconds the processor worked for a process."""
         return sum(self._times(process)[2:])
-
-    def _times(self, process: int) -> list[float]:
-        """Its beginning, its end, and its time in the system and in the program."""
-        times = [wintypes.FILETIME() for _ in range(4)]
-        if handle := self._kernel.OpenProcess(MAY_ASK, False, process):
-            self._kernel.GetProcessTimes(handle, *map(ctypes.byref, times))
-            self._kernel.CloseHandle(handle)
-        ticks = (time.dwHighDateTime << 32 | time.dwLowDateTime for time in times)
-        return [number / _TICKS_A_SECOND for number in ticks]
 
     def program_of(self, window: int) -> int:
         """The process of the program in a window, 0 while it is not in it yet.
