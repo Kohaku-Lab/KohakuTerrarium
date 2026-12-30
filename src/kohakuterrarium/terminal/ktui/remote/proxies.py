@@ -291,7 +291,8 @@ class RemoteAgent:
         begun, self._begun = self._begun, (turn, branch)
         if self._from_here or begun == (turn, branch):
             return False
-        last = begun[0] if begun else self.session_store.last_turn
+        # Turns that came and went in a gap are known from the history only.
+        last = max(begun[0] if begun else 0, self.session_store.last_turn)
         return turn <= last and branch not in versions_at(self, turn)[0]
 
     # -- talking --------------------------------------------------------

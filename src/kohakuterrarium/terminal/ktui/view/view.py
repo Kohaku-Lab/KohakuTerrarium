@@ -43,7 +43,7 @@ from kohakuterrarium.terminal.ktui.view.calls.call_ends import (
     last_line,
     plain_end,
 )
-from kohakuterrarium.terminal.ktui.view.drawn import Drawn
+from kohakuterrarium.terminal.ktui.view.drawn import Drawn, Recorded
 from kohakuterrarium.terminal.ktui.format import (
     args_preview,
     duration,
@@ -507,6 +507,14 @@ class CreatureView(
         for message in list(self.messages.values()):
             if message.kind == "user" and versions.get(message.turn, (0, 0))[1] > 1:
                 self._redraw_message(message)
+
+    def shows_other_versions(self, recorded: Recorded) -> bool:
+        """Full screen: whether a message in place has other versions than a recorded
+        history says."""
+        if self._inline():
+            return False
+        turns = {m.turn for m in self.messages.values() if m.kind == "user"}
+        return any(self.versions.get(t) != recorded.versions.get(t) for t in turns)
 
     def _redraw_message(self, message: Message) -> None:
         """A message of the user again in its place, with what its turn has now."""

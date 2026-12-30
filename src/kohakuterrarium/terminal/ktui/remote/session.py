@@ -147,6 +147,9 @@ class RemoteSession(FrameDispatch):
         self.asked: set[str] = set()
         self.asked_news = asyncio.Event()
         self._looked_at = 0.0
+        # whether who is here, or how it is called, is other than was told last: a reading
+        # that is given up half-way leaves it to the next one
+        self._moved = self._changed = False
         # creatures whose commands and settings are not known yet, and those asked now
         self._unread: set[str] = set()
         self._reading: set[str] = set()
@@ -490,7 +493,8 @@ class RemoteSession(FrameDispatch):
             raise
         self.running = True
         seen, met = set(), []
-        moved = changed = self.session_id != session
+        if self.session_id != session:
+            self._moved = self._changed = True
         for info in listed:
             cid = str(info.get("creature_id") or info.get("agent_id") or "")
             if not cid:
@@ -501,7 +505,8 @@ class RemoteSession(FrameDispatch):
                 was_away = absence_of(creature) is not None
                 before = creature.name, creature.hearing
                 creature.update(info)
-                changed = changed or (creature.name, creature.hearing) != before
+                if (creature.name, creature.hearing) != before:
+                    self._changed = True
                 away = absence_of(creature) is not None
                 if away:
                     creature.agent.processing = False
@@ -510,10 +515,10 @@ class RemoteSession(FrameDispatch):
                     creature.agent.processing = in_turn(info)
                 if not away and (was_away or cid in self._unread):
                     self.spawn(self._later(self._read(creature)))
-                moved = moved or away != was_away
+                self._moved = self._moved or away != was_away
             else:
                 self.creatures[cid] = creature = RemoteCreature(self, info)
-                changed = True
+                self._changed = True
                 if self.connected:
                     self._early.setdefault(creature.name, deque())
                     met.append(creature)
@@ -525,7 +530,7 @@ class RemoteSession(FrameDispatch):
                 self.moved[creature.creature_id] = there
             self.creatures.pop(creature.creature_id, None)
             # the socket may be the one of a creature that left
-            moved = True
+            self._moved = True
         try:
             channels = await self.get(
                 f"/api/sessions/topology/{self.session_id}/channels"
@@ -539,9 +544,11 @@ class RemoteSession(FrameDispatch):
             said = self.channel_history.setdefault(c["name"], [])
             for former in {*(c.get("former_names") or ())} - there:
                 said[:0] = self.channel_history.pop(former, [])
-        moved = moved or names != {c.get("name") for c in self.channels}
+        self._moved = self._moved or names != {c.get("name") for c in self.channels}
         order = await self._order_now()
-        changed, self.order = changed or order != self.order, order
+        self._changed, self.order = self._changed or order != self.order, order
+        moved, changed = self._moved, self._changed
+        self._moved = self._changed = False
         if (moved or changed) and announce:
             self._publish(
                 EngineEvent(EventKind.TOPOLOGY_CHANGED, graph_id=self.session_id)
@@ -772,6 +779,9 @@ class RemoteSession(FrameDispatch):
                         await self._redraw(ws)
                         if self.line.lost:
                             self.line.back()
+                            # its socket may be of a moment in which the line was there
+                            news.cancel()
+                            news = asyncio.create_task(follow_news(self))
                         self._rejoining = first = False
                         await self._serve(ws)
                 except (

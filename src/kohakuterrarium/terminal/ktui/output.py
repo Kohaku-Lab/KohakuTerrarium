@@ -322,7 +322,10 @@ class KtuiOutput(BaseOutputModule):
         }
         beside = in_background(self.agent, view.jobs)
         draw(recorded, part_of(events, **how), running=running, background=beside)
-        new = view.drawn.missing(recorded.calls, running) if view.drawn.said else None
+        if not view.drawn.said or view.shows_other_versions(recorded):
+            new = None
+        else:
+            new = view.drawn.missing(recorded.calls, running)
         for method, args in recorded.calls:
             if method == "user_message" and args[1]:
                 self._held.pop(args[1], None)
