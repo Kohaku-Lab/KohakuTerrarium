@@ -572,7 +572,7 @@ server shows the types.
 | `GET /api/settings/pictures` | The default model, empty while the `usual` one draws, how many of the last pictures go along, and every picture model with what it can do. |  |
 | `PUT /api/settings/pictures` | Store what is given; null for the usual model, or for as each creature decides. | `{model, last_pictures}` |
 | `DELETE /api/settings/pictures/models` | Take a model that the user added out of the list. | `?provider*, model*` |
-| `POST /api/settings/pictures/models` | Add a model to a provider; `format` is `openai`, `gemini` or empty for its usual. | `{provider*, model*, format}` |
+| `POST /api/settings/pictures/models` | Add a model to a provider; `format` is one of the provider's `formats` or empty for its usual. | `{provider*, model*, format}` |
 | `GET /api/settings/prices` | What a million tokens of one model cost, and whether a subscription pays. | `?model*` |
 | `GET /api/settings/profiles` | Return all configured model profiles in API form. |  |
 | `POST /api/settings/profiles` | Validate and persist a model profile for an existing provider. | `{name*, model*, provider, create_only, catalog_model_id, max_context, max_output, context_window, temperature, reasoning_effort, service_tier, extra_body, provider_native_tools, api_dialect, variation_groups, context_aliases, background, takes, price}` |

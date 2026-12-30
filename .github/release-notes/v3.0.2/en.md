@@ -1,0 +1,25 @@
+# KohakuTerrarium 3.0.2
+
+Small repairs after [3.0.1](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/tag/v3.0.1). Install with the files below or the line on [the website](https://terrarium.kohaku-lab.org).
+
+## What is new
+
+- A provider of your own of the type `codex` takes picture models such as `gemini-nano-banana-3`: add one under **Settings** → **Models** → **Model for pictures** and choose how it is asked, as OpenAI images, Gemini or Codex. One address and key serve both chat and pictures (#861). [Guide](../../../docs/en/guides/models-and-keys.md#the-model-that-draws)
+- Creatures change part of a file with `edit` and `multi_edit` without reading it first, which saves a step. To replace a whole file with `write` they still read it before.
+
+## Fixes
+
+### The page and the desktop app
+
+- The tray menu says that KT is running as soon as it is, in the language of the app, and long titles of conversations are cut there.
+- On a touch screen, a button no longer stays grey after you pressed it.
+
+### Teams, packages and creatures
+
+- The channels of a team keep their order after a restart, and a renamed channel keeps its place.
+- When you uninstall a package that was installed with `-e`, the Library and `kt uninstall` say that its folder stays, and where it is.
+- On Windows, uninstalling such a package waits a moment when another program holds its link.
+
+## Thank you
+
+@172908710 for reporting #861.
