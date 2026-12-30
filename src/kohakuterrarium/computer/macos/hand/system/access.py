@@ -4,6 +4,7 @@ import ctypes
 from ctypes import c_bool, c_float, c_int32, c_long, c_uint32, c_void_p
 from typing import Any
 
+from kohakuterrarium.computer.macos.hand.sight import Box
 from kohakuterrarium.computer.macos.hand.system import core
 
 ANSWER_S = 1.0
@@ -130,7 +131,7 @@ class Element:
         return said.value
 
     @property
-    def box(self) -> tuple[int, int, int, int] | None:
+    def box(self) -> Box | None:
         at, size = core.Point(), core.Size()
         parts = (("AXPosition", _POINT, at), ("AXSize", _SIZE, size))
         for attribute, kind, part in parts:
@@ -139,7 +140,7 @@ class Element:
                     return None
         return core.Rect(at, size).box
 
-    def put(self, box: tuple[int, int, int, int]) -> bool:
+    def put(self, box: Box) -> bool:
         """Move and size a window; one that keeps its size only moves."""
         at, size = core.Point(*box[:2]), core.Size(*box[2:])
         done = True

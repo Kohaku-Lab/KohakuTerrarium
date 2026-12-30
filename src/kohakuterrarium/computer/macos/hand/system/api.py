@@ -9,6 +9,7 @@ from kohakuterrarium.computer.macos.hand.sight import (
     SHEET,
     UNKNOWN,
     WINDOW,
+    Box,
 )
 from kohakuterrarium.computer.macos.hand.system import (
     core,
@@ -20,7 +21,7 @@ from kohakuterrarium.computer.macos.hand.system import (
 )
 from kohakuterrarium.computer.macos.hand.system import windows as window_list
 from kohakuterrarium.computer.macos.hand.system.access import Element
-from kohakuterrarium.computer.macos.hand.system.windows import Box, Shown
+from kohakuterrarium.computer.macos.hand.system.windows import Shown
 
 _DIALOGS = frozenset({"AXDialog", "AXSystemDialog", "AXFloatingWindow"})
 # A dialog and its window in the list may lie this far apart.
