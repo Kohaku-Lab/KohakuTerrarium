@@ -4,9 +4,11 @@ import asyncio
 import ipaddress
 import secrets
 from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.errors import KTError
 from kohakuterrarium.hypha.place import SSH, parse_place
 from kohakuterrarium.machines.by_ssh.errors import ServerError, UnknownServerError
 from kohakuterrarium.machines.by_ssh.holding import Holding
@@ -97,7 +99,7 @@ class SshServers:
         for one in self._kept.values():
             if _same(one.server, login, account):
                 await one.use_folder(folder)
-                one.again()
+                await one.want_back()
                 return one.server.id
         was = next((o for o in self._removed if _same(o, login, account)), None)
         server = Server(
@@ -108,6 +110,10 @@ class SshServers:
             account=account,
             before=was.pairing if was else "",
         )
+        if was is not None:
+            # It may have been removed after the user had disconnected it.
+            with suppress(KTError):
+                await self._desk.let_back(server)
         self._keep(server)
         await self._save()
         self._any_known(True)
@@ -121,11 +127,19 @@ class SshServers:
         """Accept the key of a server that the user has seen."""
         await self._one(server_id).know_host(key)
 
-    async def remove(self, server_id: str, *, there: bool) -> dict[str, Any]:
+    async def remove(
+        self, server_id: str, *, there: bool, anyway: bool = False
+    ) -> dict[str, Any]:
         """Keep a server no more: its worker ends, and with ``there`` what KT put there is
         deleted. Its ``pairing`` is still to be ended here; see
-        :meth:`KeptServer.take_away` for the rest."""
+        :meth:`KeptServer.take_away` for the rest.
+
+        Raises :class:`ServerError` and deletes nothing when what was written there did not
+        come over first, unless ``anyway``.
+        """
         one = self._one(server_id)
+        if there and not anyway and not await one.bring_over():
+            raise ServerError("not_brought", name=one.server.name)
         done = await one.take_away(there=there)
         await self._drop(server_id)
         return {**done, "pairing": one.server.pairing, "text": one.server.text}

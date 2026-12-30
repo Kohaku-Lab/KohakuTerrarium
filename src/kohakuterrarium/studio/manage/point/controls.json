@@ -142,6 +142,7 @@
   "ssh.remove:": {"place": "settings/sites/machines-ssh", "done": "click", "what": "Asks whether a server is removed with KT there or here only; NAME is its name", "opens": true},
   "ssh.remove-all": {"place": "settings/sites/machines-ssh", "done": "click", "what": "Removes a server and deletes KT there", "behind": "ssh.remove:"},
   "ssh.remove-only": {"place": "settings/sites/machines-ssh", "done": "click", "what": "Removes a server here and leaves KT there", "behind": "ssh.remove:"},
+  "ssh.remove-anyway": {"place": "settings/sites/machines-ssh", "done": "click", "what": "Deletes KT at a server although what was written there last did not come over", "behind": "ssh.remove-all"},
   "machine.switch": {"place": "settings/sites/machines-join", "done": "click", "what": "The switch that lets other machines join, or not any more; there unless KT was started with --mode lab-host"},
   "machine.place:": {"place": "settings/sites/machines-join", "done": "click", "what": "Where they join; NAME is home (this network) or here (this computer alone, behind a proxy or tunnel of the user)"},
   "machine.add": {"place": "settings/sites/machines-join", "done": "click", "what": "Copies the command that brings a machine in, to paste into a terminal there; there while the switch is on"},

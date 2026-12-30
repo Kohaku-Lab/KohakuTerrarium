@@ -1,5 +1,7 @@
 """What this server does for machines that come over SSH: they are paired ones."""
 
+import asyncio
+import time
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.api.machines.hosts import Hosts
@@ -15,6 +17,10 @@ if TYPE_CHECKING:
 public_of = deferred("kohakuterrarium.laboratory.pairing.keys:public_of")
 read_earlier = deferred("kohakuterrarium.laboratory.pairing.earlier:read_earlier")
 shown_of = deferred("kohakuterrarium.laboratory.pairing.earlier:shown_of")
+
+
+# Beside the time a machine has to send everything: that in which its work ends.
+_ANSWER_S, _SOON_S = 30.0, 0.1
 
 
 class SshDesk:
@@ -53,6 +59,32 @@ class SshDesk:
             return False
         name = server.name
         return host.parted.holds(name) or host.blocked.blocks(name)
+
+    async def let_back(self, server: "Server") -> bool:
+        host = await self._hosts.by_account(server.account)
+        return host.take_back(server.name)
+
+    async def part(self, server: "Server") -> None:
+        host = await self._hosts.by_account(server.account)
+        if server.name in host.alive_clients():
+            await host.part_client(server.name)
+        else:
+            host.parted.add(server.name)
+
+    async def hand_over(self, server: "Server", within: float) -> bool:
+        host = await self._hosts.by_account(server.account)
+        # It is let in a moment before it is one of the clients.
+        until = time.monotonic() + _ANSWER_S
+        while server.name not in host.alive_clients() and time.monotonic() < until:
+            await asyncio.sleep(_SOON_S)
+        answer = await host.request(
+            to_node=server.name,
+            namespace="terrarium.session",
+            type="hand_over",
+            body={"within": within},
+            timeout=within + _ANSWER_S,
+        )
+        return isinstance(answer, dict) and answer.get("taken") is True
 
     async def serve(self, line: "ServerLine", address: str) -> None:
         await self._machines.serve(line, address)

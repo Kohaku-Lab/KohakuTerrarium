@@ -10,6 +10,7 @@ from dataclasses import replace
 from functools import partial
 from typing import Any, Protocol
 
+from kohakuterrarium.errors import KTError
 from kohakuterrarium.hypha import pool
 from kohakuterrarium.hypha.errors import LineError, ThereError
 from kohakuterrarium.hypha.lines.known_host import accept_host, host_key
@@ -25,6 +26,7 @@ from kohakuterrarium.machines.by_ssh.errors import FOR_THE_USER, ServerError
 from kohakuterrarium.machines.by_ssh.line import ServerLine
 from kohakuterrarium.machines.by_ssh.record import Server
 from kohakuterrarium.machines.by_ssh.there.place import USUAL
+from kohakuterrarium.utils.config_dir import with_home
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -37,6 +39,8 @@ STOPPED, OFF = "stopped", "off"
 _LOGINS, _NEXT_LOGIN_S = 4, 3.0
 _REMOVE_S = 110.0
 _LOOK_S = 2.0
+# How long a server that is removed has to connect, and then to send what is missing here.
+_CONNECT_S, _HAND_OVER_S, _SOON_S = 60.0, 60.0, 0.2
 # A folder that a shell takes as it is written.
 _PLAIN = re.compile(r"[\w./~+-]+")
 
@@ -63,6 +67,18 @@ class Desk(Protocol):
 
     async def stays_off(self, server: Server) -> bool:
         """Whether the user disconnected or blocked it."""
+        ...
+
+    async def let_back(self, server: Server) -> bool:
+        """Let it in again; whether the user had disconnected it."""
+        ...
+
+    async def part(self, server: Server) -> None:
+        """Disconnect it, as the user had."""
+        ...
+
+    async def hand_over(self, server: Server, within: float) -> bool:
+        """Have it send what this KT lacks of its sessions; whether all of it came."""
         ...
 
     async def serve(self, line: ServerLine, address: str) -> None:
@@ -120,7 +136,16 @@ class KeptServer:
     def again(self) -> None:
         """Try now."""
         self._tries = self._logins = 0
+        if self.state in (AGAIN, STOPPED, OFF):
+            # Nobody takes the reason of the try before for that of this one.
+            self._step("reach")
         self._wake.set()
+
+    async def want_back(self) -> None:
+        """Try now, also when the user had disconnected it."""
+        with suppress(KTError):
+            await self._desk.let_back(self.server)
+        self.again()
 
     async def know_host(self, key: str) -> None:
         """Accept the key of the server that the user saw; raises :class:`LineError`."""
@@ -134,6 +159,38 @@ class KeptServer:
             self.server = replace(self.server, folder=folder)
             self._hears.changed(self.server)
             self.start()
+
+    async def bring_over(self) -> bool:
+        """Have this KT get all that was written there, connected once more for it if need
+        be; whether it has. The work there has ended, unless it was not reached."""
+        if not self.server.pairing:
+            return True
+        was_off = asked = False
+        try:
+            was_off = await self._desk.let_back(self.server)
+            if self.state != CONNECTED:
+                self.again()
+                await asyncio.wait_for(self._while_working(), _CONNECT_S)
+            if self.state == CONNECTED:
+                asked = True
+                if await self._desk.hand_over(self.server, _HAND_OVER_S):
+                    return True
+            logger.info("not all of a server came over", client_name=self.server.name)
+        except (KTError, OSError, KeyError, asyncio.TimeoutError) as error:
+            logger.info("a server did not hand over", error=str(error))
+        if asked:
+            # It records nothing here any more, until it is started anew.
+            await self.stop()
+            await self._end_there()
+        if was_off:
+            await self._desk.part(self.server)
+        if asked:
+            self.start()
+        return False
+
+    async def _while_working(self) -> None:
+        while self.state == WORKING:
+            await asyncio.sleep(_SOON_S)
 
     async def take_away(self, *, there: bool) -> dict[str, Any]:
         """End the worker, and with ``there`` delete what KT put there.
@@ -212,7 +269,7 @@ class KeptServer:
                 await self._once()
                 reason = LineError("The line was closed", "closed")
             except (LineError, ServerError) as error:
-                reason = error
+                reason = self._with_help(error)
             except _OtherLogin:
                 await asyncio.sleep(_NEXT_LOGIN_S)
                 continue
@@ -227,6 +284,18 @@ class KeptServer:
                 await self._until_wanted()
                 continue
             await self._wait(reason)
+
+    def _with_help(self, error: LineError | ServerError) -> LineError | ServerError:
+        """A login that failed, with the one line that puts a key there, or with the word
+        that no key is enough."""
+        if error.code != "login":
+            return error
+        wants = error.facts.get("wants", "")
+        facts = {"host": error.facts.get("host", ""), "wants": wants}
+        if wants and "publickey" not in wants.split(","):
+            return ServerError("asks_always", **facts)
+        facts["do"] = with_home(f"kt machine add {self.server.text}")
+        return ServerError("key_wanted", error.facts.get("detail", ""), **facts)
 
     async def _wait(self, reason: LineError | ServerError) -> None:
         """Until the next try, or until the user did what only they can do."""

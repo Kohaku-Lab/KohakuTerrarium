@@ -1285,11 +1285,11 @@ the KT that runs with this config folder, which keeps the connection after the c
 kt machine
 kt machine add <user@server> [--folder FOLDER]
 kt machine again <name>
-kt machine remove <name> [--keep]
+kt machine remove <name> [--keep] [--anyway]
 ```
 
 Without an action it lists the servers and how each stands. `add` shows each step until the server is a machine or
-something is in the way; Ctrl+C leaves the work to KT.
+something is in the way; Ctrl+C leaves the work to KT. In a terminal it also puts a key at a server that asks for a password.
 
 | Argument | Description |
 |---|---|
@@ -1298,7 +1298,8 @@ something is in the way; Ctrl+C leaves the work to KT.
 | `again` | Try to reach a server now, after you repaired what was in the way. |
 | `remove` | End the work there and delete what KT put there. |
 | `--keep` | Leave KT and its conversations at the server. |
-| `--home-dir` | Before the action: the config folder of the running KT, when it is not the usual one. |
+| `--anyway` | Delete KT there also when what was written there last did not come over. |
+| `--home-dir` | The config folder of the running KT, when it is not the usual one. |
 
 ### `kt service`
 

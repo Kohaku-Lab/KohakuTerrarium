@@ -19,6 +19,8 @@ if TYPE_CHECKING:
 
 SSH = "/api/lab/ssh"
 LOOKS_EVERY = 0.5
+# It sends what is missing here first, and then its work ends.
+REMOVE_S = 300
 TITLE = "A server over SSH"
 ASKS = "Server: user@server, or a name of your SSH config"
 GOES_ON = "KT goes on with it when you close this."
@@ -60,6 +62,23 @@ def ways_of_servers(servers: list[dict[str, Any]]) -> list[tuple]:
     ]
 
 
+async def remove_server(shell: "KtuiShell", path: str, body: dict[str, Any]) -> Any:
+    """Takes a server away. When not everything written there came over, asks before that
+    is lost; None when the user keeps it."""
+    try:
+        return await shell.kt.post(path, body, REMOVE_S)
+    except RemoteError as exc:
+        if exc.status != 409:
+            raise
+        items = [
+            {"label": say("Keep it"), "value": ""},
+            {"label": say("Delete it and lose that"), "value": "yes"},
+        ]
+        if not await shell.panel(Picker(items=items, title=str(exc))):
+            return None
+    return await shell.kt.post(path, {**body, "anyway": True}, REMOVE_S)
+
+
 async def add_by_ssh(shell: "KtuiShell", servers: list[dict[str, Any]]) -> None:
     """Asks for a login and shows how it goes; one that waits for the user is offered."""
     waits = [one for one in servers if one["state"] in ("stopped", "again", "working")]
@@ -99,22 +118,31 @@ async def _follow(shell: "KtuiShell", server_id: str) -> None:
             continue
         if now["state"] == "working":
             text = f"{_step(now['step'])} …\n\n{say(GOES_ON)}"
-            if await _until_other(shell, server_id, now, text):
+            if await _until_other(shell, server_id, now, text) is not None:
                 return
             continue
         text = _why(now["reason"]) if now["reason"] else say(PARTED)
         if do := (now["reason"] or {}).get("do"):
             text += f"\n\n    {do}"
-        if await read(shell, say(TITLE), text, {"r": "try again"}) != "r":
+        keys = {"r": "try again"}
+        pressed = await _until_other(shell, server_id, now, text, keys)
+        if pressed is None:
+            continue
+        if pressed != "r":
             return
         await shell.kt.post(f"{SSH}/{server_id}/again", {})
         await asyncio.sleep(LOOKS_EVERY)
 
 
 async def _until_other(
-    shell: "KtuiShell", server_id: str, now: dict[str, Any], text: str
-) -> bool:
-    """Shows ``text`` until the server stands otherwise; whether the user closed it."""
+    shell: "KtuiShell",
+    server_id: str,
+    now: dict[str, Any],
+    text: str,
+    keys: dict[str, str] | None = None,
+) -> str | None:
+    """Shows ``text`` until the server stands otherwise, then None; else what the user
+    pressed of ``keys``, or "" when they closed it."""
 
     async def looks() -> None:
         while (one := await _one(shell, server_id)) is not None and (
@@ -123,10 +151,10 @@ async def _until_other(
             await asyncio.sleep(LOOKS_EVERY)
 
     waits = asyncio.create_task(looks())
-    panel = asyncio.create_task(read(shell, say(TITLE), text))
+    panel = asyncio.create_task(read(shell, say(TITLE), text, keys))
     try:
         await asyncio.wait({waits, panel}, return_when=asyncio.FIRST_COMPLETED)
-        return not waits.done()
+        return None if waits.done() else panel.result()
     finally:
         for one in (waits, panel):
             one.cancel()
@@ -164,4 +192,10 @@ def _why(reason: dict[str, Any]) -> str:
     return literal(said)
 
 
-__all__ = ["add_by_ssh", "lines_of_servers", "servers_of", "ways_of_servers"]
+__all__ = [
+    "add_by_ssh",
+    "lines_of_servers",
+    "remove_server",
+    "servers_of",
+    "ways_of_servers",
+]

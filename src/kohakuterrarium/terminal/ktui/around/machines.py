@@ -15,8 +15,10 @@ from kohakuterrarium.terminal.ktui.around.afar import (
     ways_of,
 )
 from kohakuterrarium.terminal.ktui.around.by_ssh import (
+    SSH,
     add_by_ssh,
     lines_of_servers,
+    remove_server,
     servers_of,
     ways_of_servers,
 )
@@ -260,7 +262,11 @@ async def _change(shell: "KtuiShell", ways: list[tuple]) -> None:
     if picked is None:
         return
     method, path, name, words, *body = ways[int(picked)]
-    answer = await getattr(shell.kt, method)(path, *body)
+    if path.startswith(SSH):
+        if (answer := await remove_server(shell, path, *body)) is None:
+            return
+    else:
+        answer = await getattr(shell.kt, method)(path, *body)
     shell.app.notify(say(words[2], machine=name), "success")
     if isinstance(answer, dict) and answer.get("knows_code"):
         await offer_new_code(shell, answer["knows_code"])

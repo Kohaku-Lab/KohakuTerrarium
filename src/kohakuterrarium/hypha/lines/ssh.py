@@ -35,6 +35,7 @@ _KEPT = (
 # How ``ssh`` names the entry of a server whose key is another one than before.
 _CHANGED = re.compile(r"Host key for (\S+) has changed")
 _UNUSED = re.compile(r"^Load key .+$", re.M)
+_TAKES = re.compile(r"Permission denied \(([a-z,-]{1,200})\)")
 # What may stand in a command that people paste: an entry of ``known_hosts``, and a file.
 _ENTRY = re.compile(r"[\w.:%-]+|\[[\w.:%-]+\]:\d{1,5}")
 _FILE = re.compile(r"[\w.:/~ ()@+-]+")
@@ -116,6 +117,9 @@ def explain(place: Place, said: str) -> LineError:
     if code == "login" and (unused := _UNUSED.search(said)):
         # Why ssh did not even show a key, such as one that others may read.
         facts["detail"] = word(unused[0])
+    if code == "login" and (ways := _TAKES.findall(said)):
+        # What the server still wanted when it had seen the keys, by the names of SSH.
+        facts["wants"] = ways[-1]
     sentence = _SAID[code].format(host=host, remove=remove)
     return LineError(sentence, code, do=do, **facts)
 
@@ -157,6 +161,17 @@ def _hop(text: str) -> tuple[str, str]:
 def settings(target: str, port: str = "") -> dict[str, str]:
     """What the user's ``ssh`` makes of a login, without going there (blocking); empty
     when it does not say."""
+    return dict(_settings(target, port))
+
+
+def identity_files(target: str, port: str = "") -> list[Path]:
+    """The files in which ``ssh`` looks for a key to show at a login, also those that are
+    not there (blocking)."""
+    named = [value for name, value in _settings(target, port) if name == "identityfile"]
+    return [Path(one.strip('"')).expanduser() for one in named if one != "none"]
+
+
+def _settings(target: str, port: str) -> list[tuple[str, str]]:
     line = [program(), *_config(), *(["-p", port] if port else []), "-G", "--", target]
     try:
         told = subprocess.run(
@@ -167,9 +182,10 @@ def settings(target: str, port: str = "") -> dict[str, str]:
             creationflags=no_window(),
         )
     except (OSError, subprocess.SubprocessError):
-        return {}
-    rows = told.stdout.decode("utf-8", "replace").splitlines()
-    return dict(row.strip().split(" ", 1) for row in rows if " " in row.strip())
+        return []
+    rows = map(str.strip, told.stdout.decode("utf-8", "replace").splitlines())
+    split = (row.partition(" ") for row in rows)
+    return [(name, value) for name, _, value in split if value]
 
 
 def entry_of(known: dict[str, str]) -> str:
@@ -250,6 +266,7 @@ __all__ = [
     "entry_of",
     "explain",
     "host_of",
+    "identity_files",
     "known_hosts_of",
     "no_window",
     "open_ssh",

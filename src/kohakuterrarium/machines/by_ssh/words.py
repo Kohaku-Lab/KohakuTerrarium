@@ -7,14 +7,24 @@ The translations are in the order of the other tables: zh-TW, zh-CN, ja, ko, de.
 # By the code of a ServerError.
 REASONS = {
     "already": "This server is a machine here already: {name}",
+    "asks_always": "{host} wants a password or a second factor at every login, and a key alone "
+    "is not enough. KT cannot give it, so it cannot keep this server over SSH, unless a login "
+    "of yours stays open (ControlMaster in the SSH settings, not on Windows). This works: "
+    "install KT at the server and join it with `kt join`; Settings > Machines > From another "
+    "network shows the line for it",
     "disk_full": "There is not enough room at the server: {folder} has {free} MB free, KT "
     "needs {needed} MB. Make room there, or add the server again with another folder",
     "kept_elsewhere": "Another KohakuTerrarium with the same settings folder keeps the "
     "servers. Add this one there, or end that KohakuTerrarium",
+    "key_wanted": "{host} wants a password, and KT logs in with a key alone. Run the line below "
+    "once in a terminal of the computer KT runs on: it asks for the password, which KT does "
+    "not see, and puts a key there. Then KT goes on by itself",
     "no_build": "There is no {what} for this kind of computer ({machine})",
     "no_internet": "The server has no way to the Python libraries, and this computer could "
     "not fetch them for it either",
     "no_internet_here": "This computer could not fetch the Python that KT brings to the server",
+    "not_brought": "What was written at {name} last did not come over to this computer. "
+    "Nothing was deleted there: deleting KT there now would lose it",
     "not_installed": "KT could not be installed at the server",
     "not_packed": "This KohakuTerrarium cannot send itself to a server: {why}",
     "not_ssh": "Write user@server, or a name of your SSH config",
@@ -46,6 +56,27 @@ WORDS = {
         "このサーバーはすでにここのマシンです：{name}",
         "이 서버는 이미 여기의 컴퓨터입니다: {name}",
         "Dieser Server ist hier schon eine Maschine: {name}",
+    ),
+    REASONS["asks_always"]: (
+        "{host} 每次登入都要密碼或第二道驗證，光有金鑰不夠。這些 KT 給不了，所以沒辦法用 SSH 一直連著這台伺服器，除非你自己有一個登入一直開著（SSH 設定的 ControlMaster，Windows 沒有）。可行的做法：在伺服器上安裝 KT，用 `kt join` 加入；「設定 > 電腦 > 從別的網路」有要用的那一行",
+        "{host} 每次登录都要密码或第二道验证，只有密钥不够。这些 KT 给不了，所以没办法用 SSH 一直连着这台服务器，除非你自己有一个登录一直开着（SSH 配置的 ControlMaster，Windows 没有）。可行的做法：在服务器上安装 KT，用 `kt join` 加入；“设置 > 机器 > 从别的网络”有要用的那一行",
+        "{host} はログインのたびにパスワードか二段階認証を求め、キーだけでは入れません。KT には答えられないので、あなたのログインが開いたまま（SSH 設定の ControlMaster、Windows にはありません）でない限り、SSH でこのサーバーを保てません。できる方法：サーバーに KT を入れて `kt join` で参加させます。「設定 > マシン > 別のネットワークから」にその行があります",
+        "{host}은(는) 로그인할 때마다 암호나 2단계 인증을 요구하며 키만으로는 부족합니다. KT가 답할 수 없으므로, 로그인을 하나 열어 두지 않는 한(SSH 설정의 ControlMaster, Windows에는 없음) SSH로 이 서버를 유지할 수 없습니다. 가능한 방법: 서버에 KT를 설치하고 `kt join`으로 참여시키세요. 설정 > 컴퓨터 > ‘다른 네트워크에서’에 그 명령이 있습니다",
+        "{host} will bei jeder Anmeldung ein Passwort oder einen zweiten Faktor, ein Schlüssel allein genügt nicht. KT kann das nicht geben und den Server deshalb nicht über SSH halten, außer eine Anmeldung von dir bleibt offen (ControlMaster in den SSH-Einstellungen, nicht unter Windows). Das geht: installiere KT auf dem Server und lass es mit `kt join` beitreten; Einstellungen > Maschinen > Aus einem anderen Netz zeigt die Zeile dafür",
+    ),
+    REASONS["key_wanted"]: (
+        "{host} 要密碼，而 KT 只用金鑰登入。請在執行 KT 的那台電腦的終端機執行一次下面這行：它會問密碼（KT 看不到），並把一把金鑰放過去。之後 KT 會自己繼續",
+        "{host} 要密码，而 KT 只用密钥登录。请在运行 KT 的那台电脑的终端里运行一次下面这行：它会问密码（KT 看不到），并把一把密钥放过去。之后 KT 会自己继续",
+        "{host} はパスワードを求めていますが、KT はキーだけでログインします。KT が動いているコンピューターのターミナルで下の行を一度実行してください。パスワードを尋ね（KT には見えません）、キーを置きます。そのあと KT が自動で続けます",
+        "{host}은(는) 암호를 요구하지만 KT는 키로만 로그인합니다. KT가 실행되는 컴퓨터의 터미널에서 아래 줄을 한 번 실행하세요. 암호를 묻고(KT는 보지 못함) 키를 넣습니다. 그다음 KT가 알아서 계속합니다",
+        "{host} will ein Passwort, KT meldet sich aber nur mit einem Schlüssel an. Führe die Zeile unten einmal in einem Terminal des Computers aus, auf dem KT läuft: sie fragt nach dem Passwort, das KT nicht sieht, und legt dort einen Schlüssel ab. Danach macht KT von selbst weiter",
+    ),
+    REASONS["not_brought"]: (
+        "{name} 上最後寫的內容沒有傳到這台電腦。那裡什麼都沒有刪：現在刪掉那裡的 KT，這些內容就沒了",
+        "{name} 上最后写的内容没有传到这台电脑。那里什么都没有删：现在删掉那里的 KT，这些内容就没了",
+        "{name} で最後に書かれたものが、このコンピューターに届いていません。サーバーでは何も削除していません。今そこの KT を削除すると、それは失われます",
+        "{name}에서 마지막으로 쓴 내용이 이 컴퓨터로 오지 않았습니다. 그곳에서는 아무것도 삭제하지 않았습니다. 지금 그곳의 KT를 삭제하면 그 내용이 사라집니다",
+        "Was auf {name} zuletzt geschrieben wurde, ist nicht auf diesen Computer gekommen. Dort wurde nichts gelöscht: KT dort jetzt zu löschen hieße, es zu verlieren",
     ),
     REASONS["disk_full"]: (
         "伺服器的空間不夠：{folder} 只剩 {free} MB，KT 需要 {needed} MB。請在那裡清出空間，或指定別的資料夾再加入一次",

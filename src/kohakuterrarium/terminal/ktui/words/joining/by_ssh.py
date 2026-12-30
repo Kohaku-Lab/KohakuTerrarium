@@ -18,6 +18,14 @@ WORDS = {
         "SSH로 서버 추가",
         "Einen Server über SSH hinzufügen",
     ),
+    "Keep it": ("先留著", "先留着", "残しておく", "그대로 두기", "Behalten"),
+    "Delete it and lose that": (
+        "刪除，不要那些內容",
+        "删除，不要那些内容",
+        "削除してそれを失う",
+        "삭제하고 그 내용을 버리기",
+        "Löschen und das verlieren",
+    ),
     "Another server": (
         "另一台伺服器",
         "另一台服务器",

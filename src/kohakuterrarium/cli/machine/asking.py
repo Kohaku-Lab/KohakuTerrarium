@@ -10,8 +10,8 @@ from kohakuterrarium.utils.network.host_api import ports
 from kohakuterrarium.utils.network.remote_control_key import sign_request
 
 _BASE = "/api/remote-access/ssh"
-# Taking a server away waits until its worker has ended.
-_LONGEST = 120.0
+# Taking a server away waits until it has sent everything and its worker has ended.
+_LONGEST = 300.0
 
 
 class RefusedError(KTError):

@@ -57,9 +57,11 @@ class KeyRequest(BaseModel):
 
 
 class RemoveRequest(BaseModel):
-    """``there``: also delete what KT put at the server."""
+    """``there``: also delete what KT put at the server, and ``anyway``: also when what its
+    creatures wrote last did not come over here."""
 
     there: bool = False
+    anyway: bool = False
 
 
 @router.get("")
@@ -114,10 +116,12 @@ async def remove_server(
     """Have a server be no machine any more, and with ``there`` delete KT at it.
 
     ``reached`` is False when it did not answer; ``left`` is KT's folder when that is
-    still there, and ``do`` the command that deletes it. What the machine did stays in the conversations here.
+    still there, and ``do`` the command that deletes it. What the machine did stays in the
+    conversations here: before KT there is deleted it sends what is missing, and when that
+    does not work the answer is 409 ``not_brought`` and nothing was deleted.
     """
     with _telling():
-        done = await servers.remove(server_id, there=body.there)
+        done = await servers.remove(server_id, there=body.there, anyway=body.anyway)
     knows = None
     if pairing := done.pop("pairing"):
         removed = await request.app.state.remote_access.machines.remove(pairing)

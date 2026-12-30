@@ -171,6 +171,7 @@ export const WORDS = {
   "ssh.remove:": "common.remove",
   "ssh.remove-all": "bySsh.remove.all",
   "ssh.remove-only": "bySsh.remove.only",
+  "ssh.remove-anyway": "bySsh.remove.anyway",
   "machine.switch": "joining.title",
   "machine.place:": ["joining.place.home", "joining.place.here"],
   "machine.add": "joining.add.copy",

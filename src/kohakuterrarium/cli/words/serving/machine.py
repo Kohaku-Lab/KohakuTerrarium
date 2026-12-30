@@ -1,6 +1,83 @@
 """``kt machine``."""
 
 WORDS: dict[str, tuple[str, ...]] = {
+    "Every key that ssh looks for here has a passphrase, and KT cannot type it. Give the key to your SSH agent (ssh-add), or name another file for {host} in your SSH settings (IdentityFile).": (
+        "ssh 在這裡會用的金鑰都有密碼短語，KT 沒辦法輸入。請把金鑰交給 SSH agent（ssh-add），或在 SSH 設定裡替 {host} 指定另一個檔案（IdentityFile）。",
+        "ssh 在这里会用的密钥都有密码短语，KT 没办法输入。请把密钥交给 SSH agent（ssh-add），或在 SSH 配置里给 {host} 指定另一个文件（IdentityFile）。",
+        "ここで ssh が使うキーにはすべてパスフレーズがあり、KT には入力できません。キーを SSH エージェントに加えるか（ssh-add）、SSH 設定で {host} に別のファイルを指定してください（IdentityFile）。",
+        "여기서 ssh가 찾는 키에는 모두 암호문이 있어 KT가 입력할 수 없습니다. 키를 SSH 에이전트에 추가하거나(ssh-add) SSH 설정에서 {host}에 다른 파일을 지정하세요(IdentityFile).",
+        "Jeder Schlüssel, den ssh hier sucht, hat eine Passphrase, und KT kann sie nicht eingeben. Gib den Schlüssel deinem SSH-Agenten (ssh-add) oder nenne für {host} eine andere Datei in deinen SSH-Einstellungen (IdentityFile).",
+    ),
+    "No key could be made: {error}": (
+        "沒辦法建立金鑰：{error}",
+        "没办法创建密钥：{error}",
+        "キーを作れませんでした：{error}",
+        "키를 만들 수 없습니다: {error}",
+        "Es konnte kein Schlüssel erstellt werden: {error}",
+    ),
+    "The key is there. KT goes on.": (
+        "金鑰已經放好，KT 繼續處理。",
+        "密钥已经放好，KT 继续处理。",
+        "キーを置きました。KT が続けます。",
+        "키를 넣었습니다. KT가 계속합니다.",
+        "Der Schlüssel liegt dort. KT macht weiter.",
+    ),
+    "{host} did not let the key be written there.": (
+        "{host} 不讓金鑰寫進去。",
+        "{host} 不让密钥写进去。",
+        "{host} にキーを書き込めませんでした。",
+        "{host}에 키를 쓸 수 없었습니다.",
+        "{host} ließ den Schlüssel nicht schreiben.",
+    ),
+    "The login at {host} did not work, so no key is there. Whoever runs it can add this line to ~/.ssh/authorized_keys:": (
+        "登不進 {host}，所以金鑰沒有放過去。管理它的人可以把這一行加到 ~/.ssh/authorized_keys：",
+        "登不进 {host}，所以密钥没有放过去。管理它的人可以把这一行加到 ~/.ssh/authorized_keys：",
+        "{host} にログインできず、キーは置かれていません。管理している人が ~/.ssh/authorized_keys にこの行を加えることもできます：",
+        "{host}에 로그인하지 못해 키를 넣지 못했습니다. 관리하는 사람이 ~/.ssh/authorized_keys에 이 줄을 추가할 수 있습니다:",
+        "Die Anmeldung bei {host} hat nicht geklappt, der Schlüssel liegt also nicht dort. Wer den Server betreibt, kann diese Zeile in ~/.ssh/authorized_keys eintragen:",
+    ),
+    "{host} wants a password. KT logs in with a key, so this adds the public half of your key {file} to ~/.ssh/authorized_keys there.": (
+        "{host} 要密碼，而 KT 用金鑰登入，所以現在會把你的金鑰 {file} 的公鑰加到那裡的 ~/.ssh/authorized_keys。",
+        "{host} 要密码，而 KT 用密钥登录，所以现在会把你的密钥 {file} 的公钥加到那里的 ~/.ssh/authorized_keys。",
+        "{host} はパスワードを求めています。KT はキーでログインするので、あなたのキー {file} の公開キーをサーバーの ~/.ssh/authorized_keys に加えます。",
+        "{host}은(는) 암호를 요구합니다. KT는 키로 로그인하므로, 키 {file}의 공개 키를 그곳의 ~/.ssh/authorized_keys에 추가합니다.",
+        "{host} will ein Passwort. KT meldet sich mit einem Schlüssel an, darum kommt jetzt die öffentliche Hälfte deines Schlüssels {file} dort in ~/.ssh/authorized_keys.",
+    ),
+    "{host} wants a password. KT logs in with a key, and there is none here that it can use. This makes one in {file}, without a passphrase, and adds its public half to ~/.ssh/authorized_keys there.": (
+        "{host} 要密碼，而 KT 用金鑰登入，這裡沒有它能用的金鑰。現在會在 {file} 建立一把沒有密碼短語的金鑰，並把公鑰加到那裡的 ~/.ssh/authorized_keys。",
+        "{host} 要密码，而 KT 用密钥登录，这里没有它能用的密钥。现在会在 {file} 创建一把没有密码短语的密钥，并把公钥加到那里的 ~/.ssh/authorized_keys。",
+        "{host} はパスワードを求めています。KT はキーでログインしますが、使えるキーがここにありません。{file} にパスフレーズなしのキーを作り、公開キーをサーバーの ~/.ssh/authorized_keys に加えます。",
+        "{host}은(는) 암호를 요구합니다. KT는 키로 로그인하는데 여기에는 쓸 수 있는 키가 없습니다. {file}에 암호문 없는 키를 만들고 공개 키를 그곳의 ~/.ssh/authorized_keys에 추가합니다.",
+        "{host} will ein Passwort. KT meldet sich mit einem Schlüssel an, und hier ist keiner, den es benutzen kann. Jetzt entsteht einer in {file}, ohne Passphrase, und seine öffentliche Hälfte kommt dort in ~/.ssh/authorized_keys.",
+    ),
+    "Now ssh asks for the password, once. KT does not see it.": (
+        "接著 ssh 會問一次密碼，KT 看不到。",
+        "接着 ssh 会问一次密码，KT 看不到。",
+        "このあと ssh がパスワードを一度尋ねます。KT には見えません。",
+        "이제 ssh가 암호를 한 번 묻습니다. KT는 보지 못합니다.",
+        "Jetzt fragt ssh einmal nach dem Passwort. KT sieht es nicht.",
+    ),
+    "The key lies at {name}, but the server does not take it. The settings of its SSH server (PubkeyAuthentication, AuthorizedKeysFile) or the rights of the home folder there may be the reason.": (
+        "金鑰已經放到 {name}，但伺服器不接受。原因可能是那裡 SSH 伺服器的設定（PubkeyAuthentication、AuthorizedKeysFile），或家目錄的權限。",
+        "密钥已经放到 {name}，但服务器不接受。原因可能是那里 SSH 服务器的配置（PubkeyAuthentication、AuthorizedKeysFile），或主目录的权限。",
+        "キーは {name} にありますが、サーバーが受け付けません。SSH サーバーの設定（PubkeyAuthentication、AuthorizedKeysFile）か、ホームフォルダーの権限が原因かもしれません。",
+        "키는 {name}에 있지만 서버가 받아들이지 않습니다. SSH 서버 설정(PubkeyAuthentication, AuthorizedKeysFile)이나 홈 폴더의 권한 때문일 수 있습니다.",
+        "Der Schlüssel liegt auf {name}, aber der Server nimmt ihn nicht an. Es kann an den Einstellungen seines SSH-Servers liegen (PubkeyAuthentication, AuthorizedKeysFile) oder an den Rechten des Home-Ordners dort.",
+    ),
+    "To delete it all the same: {command}": (
+        "還是要刪除：{command}",
+        "还是要删除：{command}",
+        "それでも削除するには：{command}",
+        "그래도 삭제하려면: {command}",
+        "Trotzdem löschen: {command}",
+    ),
+    "Delete it and lose that": (
+        "刪除，不要那些內容",
+        "删除，不要那些内容",
+        "削除してそれを失う",
+        "삭제하고 그 내용을 버리기",
+        "Löschen und das verlieren",
+    ),
     "not reached, KT tries again by itself": (
         "目前連不到，KT 會自己再試",
         "目前连不上，KT 会自己再试",
