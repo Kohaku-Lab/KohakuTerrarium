@@ -48,6 +48,7 @@ class StoreAffinityMixin:
             if threading.get_ident() == self._affinity_worker_ident:
                 raise RuntimeError("Cannot close SessionStore from its affinity worker")
             self._closed = True
+        self.note_leaving()
         self._shutdown_affinity()
         return True
 

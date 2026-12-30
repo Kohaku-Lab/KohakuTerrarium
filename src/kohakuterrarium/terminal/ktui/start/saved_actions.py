@@ -15,7 +15,7 @@ from kohakuterrarium.errors import KTError
 from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.repair.words import UNREADABLE
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.lifecycle.open import close_owned
+from kohakuterrarium.session.store.lifecycle.open import close_owned, open_owned_store
 from kohakuterrarium.studio.persistence.deletion import (
     delete_row,
     describe_row,
@@ -195,7 +195,7 @@ async def _rename(ui: Asking, path: str, name: str, title: str, url: str) -> Non
             ui.notify(say("not saved: {why}", why=one_line(error, 90)), "error")
             return
     else:
-        store = await asyncio.to_thread(SessionStore, path)
+        store = await open_owned_store(SessionStore, path)
         try:
             await set_title(store, title)
             await reindex(store)

@@ -181,6 +181,10 @@ Whoever closes the store of a session that ran awaits `store.end_work()` first: 
 works beside the session (`register_work_ender`), such as a summary that a model writes,
 is given up and still writes down what it used. A closed store takes no row any more.
 
+Whoever opens a store to write owns it until somebody else keeps it, and closes it however
+the work ends, also when it is cancelled at an `await`: a store that nobody knows keeps the
+writer lock until KT ends.
+
 A file that is not there (its drive was pulled out, its folder renamed) is held in the
 same way, and reads of what is not in memory fail at once with the sentence of
 `utils/file/computer.py`. Open handles on a drive that went away stay dead when it is

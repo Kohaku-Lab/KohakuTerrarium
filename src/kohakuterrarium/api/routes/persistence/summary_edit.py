@@ -27,7 +27,7 @@ from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.lifecycle.open import close_owned
+from kohakuterrarium.session.store.lifecycle.open import close_owned, open_owned_store
 from kohakuterrarium.studio.persistence.given_names import give_name
 from kohakuterrarium.studio.persistence.live import (
     Elsewhere,
@@ -126,7 +126,7 @@ async def _edit_saved(
     path = await asyncio.to_thread(folders.exact, session_name)
     if path is None:
         raise HTTPException(404, f"Session not found: {session_name}")
-    store = await asyncio.to_thread(SessionStore, path)
+    store = await open_owned_store(SessionStore, path)
     try:
         record = await action(store)
         await reindex(store)

@@ -110,51 +110,81 @@ async def resume_manifest_into_engine(
             _open_store_with_migration, path, writer_lock=True
         )
         try:
-            locked_manifest = _manifest.load_manifest(store)
-        except BaseException:
-            store.close(update_status=False)
-            raise
-        if locked_manifest is None:
-            store.close(update_status=False)
-            return None
-        if locked_manifest.revision != workspace_plan.manifest.revision:
-            store.close(update_status=False)
-            raise _workspace.WorkspaceResumeError(
-                _workspace.WorkspaceResumeFailure.STALE_MANIFEST,
-                "Session workspace metadata changed during resume preflight",
-            )
-        try:
-            meta = await store.run(_said_of_parts, store)
-            known = await asyncio.to_thread(known_of, path, meta, asked)
-            locked_plan = _workspace.plan_workspace_resume(
-                locked_manifest,
-                replacements,
+            return await _resume_from_open_store(
+                engine,
+                path,
+                store,
+                workspace_plan,
+                ids,
+                replacements=replacements,
                 allow_valid_targets=allow_valid_targets,
                 closed_members=closed_members,
-                unread=await asyncio.to_thread(
-                    _workspace.folders_not_asked, path, meta
-                ),
+                llm=llm,
+                io=io,
+                missing_images=missing_images,
+                image_repair_confirmation=image_repair_confirmation,
+                graph_id=graph_id,
+                asked=asked,
             )
         except BaseException:
             store.close(update_status=False)
             raise
-        manifest = _manifest.with_creature_ids(locked_plan.manifest, ids)
-        if graph_id and graph_id not in engine._topology.graphs:
-            manifest = replace(manifest, graph_id=graph_id)
-        elif await asyncio.to_thread(_is_of_another, engine, manifest.graph_id, path):
-            manifest = replace(manifest, graph_id=_topology.new_graph_id())
-        return await _resume_reserved_manifest(
-            engine,
-            path,
-            manifest,
-            llm=llm,
-            store=store,
-            io=io,
-            missing_images=missing_images,
-            image_repair_confirmation=image_repair_confirmation,
-            known=known,
-            chosen=_with_chosen_folder(locked_manifest, locked_plan, replacements, ids),
+
+
+async def _resume_from_open_store(
+    engine: "Terrarium",
+    path: Path,
+    store: SessionStore,
+    workspace_plan: _workspace.WorkspaceResumePlan,
+    ids: dict[str, str],
+    *,
+    replacements: dict[str, str] | None,
+    allow_valid_targets: bool,
+    closed_members: Collection[str],
+    llm: Any,
+    io: str,
+    missing_images: MissingImagesPolicy,
+    image_repair_confirmation: str | None,
+    graph_id: str | None,
+    asked: Asked,
+) -> str | None:
+    """:func:`resume_manifest_into_engine` once the file is open; who opened it closes it
+    when this fails."""
+    locked_manifest = _manifest.load_manifest(store)
+    if locked_manifest is None:
+        store.close(update_status=False)
+        return None
+    if locked_manifest.revision != workspace_plan.manifest.revision:
+        raise _workspace.WorkspaceResumeError(
+            _workspace.WorkspaceResumeFailure.STALE_MANIFEST,
+            "Session workspace metadata changed during resume preflight",
         )
+    meta = await store.run(_said_of_parts, store)
+    known = await asyncio.to_thread(known_of, path, meta, asked)
+    locked_plan = _workspace.plan_workspace_resume(
+        locked_manifest,
+        replacements,
+        allow_valid_targets=allow_valid_targets,
+        closed_members=closed_members,
+        unread=await asyncio.to_thread(_workspace.folders_not_asked, path, meta),
+    )
+    manifest = _manifest.with_creature_ids(locked_plan.manifest, ids)
+    if graph_id and graph_id not in engine._topology.graphs:
+        manifest = replace(manifest, graph_id=graph_id)
+    elif await asyncio.to_thread(_is_of_another, engine, manifest.graph_id, path):
+        manifest = replace(manifest, graph_id=_topology.new_graph_id())
+    return await _resume_reserved_manifest(
+        engine,
+        path,
+        manifest,
+        llm=llm,
+        store=store,
+        io=io,
+        missing_images=missing_images,
+        image_repair_confirmation=image_repair_confirmation,
+        known=known,
+        chosen=_with_chosen_folder(locked_manifest, locked_plan, replacements, ids),
+    )
 
 
 def _is_of_another(engine: "Terrarium", graph_id: str, path: Path) -> bool:
@@ -227,17 +257,13 @@ async def _resume_reserved_manifest(
 
     They get only the parts that are ``known``; the folder of a ``chosen`` one is.
     """
-    try:
-        read = await store.run(
-            apply_resume_image_policy,
-            store,
-            missing_images,
-            confirmation=image_repair_confirmation,
-            progress=reporter(),
-        )
-    except BaseException:
-        store.close(update_status=False)
-        raise
+    read = await store.run(
+        apply_resume_image_policy,
+        store,
+        missing_images,
+        confirmation=image_repair_confirmation,
+        progress=reporter(),
+    )
 
     tell_not_restored(manifest.creatures, llm)
     created: list[Creature] = []
