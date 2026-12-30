@@ -16,7 +16,7 @@ import yaml
 
 from kohakuterrarium.packages.fingerprint import INFO_NAME
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.file.atomic import write_atomic
+from kohakuterrarium.utils.file.atomic import patiently, write_atomic
 from kohakuterrarium.utils.file.path import is_link
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moved import now_at
@@ -205,7 +205,7 @@ def remove_link(name: str) -> bool:
     """Remove a package ``.link`` pointer file if it exists."""
     link_file = _packages_dir() / f"{name}{LINK_SUFFIX}"
     if link_file.exists():
-        link_file.unlink()
+        patiently(link_file.unlink)
         return True
     return False
 
