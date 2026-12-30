@@ -77,6 +77,16 @@ async def test_what_the_history_has_drawn_is_not_drawn_again():
     assert told == [*((kind, "new") for kind in kinds), ("tool_waiting", "waits")]
 
 
+def test_a_turn_that_came_in_a_gap_and_is_answered_again_begins_anew():
+    row = {"creature_id": "c_1", "name": "alice", "graph_id": "g_1"}
+    agent = RemoteCreature(FrameDispatch(), row).agent
+    assert not agent.begins(6, 1)
+    said = {"type": "user_message", "content": "hi", "turn_index": 7}
+    agent.session_store.events = [{**said, "branch_id": 1, "event_id": 1}]
+    assert agent.begins(7, 2)
+    assert not agent.begins(8, 1)
+
+
 async def test_a_creature_with_only_a_job_is_in_no_turn():
     session = FrameDispatch()
     row = {"creature_id": "c_1", "name": "alice", "graph_id": "g_1"}

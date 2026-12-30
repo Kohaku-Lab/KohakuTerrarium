@@ -307,6 +307,29 @@ def _line_kept() -> Iterator[None]:
         yield
 
 
+@contextmanager
+def _order_is_slow_once() -> Iterator[None]:
+    """The first answer about the order of the lists takes longer than one attempt to
+    connect again may."""
+    get, waits = remote.RemoteSession.get, [2 * remote.TRY_SECONDS]
+
+    async def late(self, path: str, **given: Any) -> Any:
+        if path.endswith("/order") and waits:
+            await asyncio.sleep(waits.pop())
+        return await get(self, path, **given)
+
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(remote.RemoteSession, "get", late)
+        yield
+
+
+def _versions(history: dict) -> set[int]:
+    """The versions of the newest turn of a history."""
+    turns = [e for e in history["events"] if e.get("turn_index")]
+    newest = max(e["turn_index"] for e in turns)
+    return {e.get("branch_id") for e in turns if e["turn_index"] == newest}
+
+
 def _what_attach_says(*args: str) -> str:
     """What ``kt attach`` says in a process without a terminal."""
     command = [sys.executable, "-m", "kohakuterrarium", "attach", *args]
@@ -382,7 +405,7 @@ def test_two_in_one_session_see_what_the_other_does(monkeypatch, tmp_path):
         _slow("one") + "\n" + _slow("two"),
         "it goes on without me",
         "now it is done",
-        *[ScriptEntry("heard: {found}", find="(.+)")] * 3,
+        *[ScriptEntry("heard: {found}", find="(.+)")] * 4,
         "yes, it is me",
         "",
         _slow("never"),
@@ -436,11 +459,39 @@ async def _cut_at_bad_times(road: Road, session_id: str) -> None:
         await _hears(said, "connection lost", since=before)
         road.mend()
         await _hears(said, "reconnected", since=before)
+        await _comes_and_goes(road, session, said)
     finally:
         road.mend()
         run.cancel()
         session.drop = close
         await session.close()
+
+
+async def _comes_and_goes(
+    road: Road, session: remote.RemoteSession, said: list[str]
+) -> None:
+    """The line is there for a moment, in which only the news get through; what changes
+    once it is back is known at once."""
+    members = session.refresh_creatures
+
+    async def not_now(announce: bool = True) -> None:
+        raise remote.RemoteError("too short")
+
+    session.refresh_creatures, before = not_now, len(said)
+    road.cut()
+    await _hears(said, "connection lost", since=before)
+    road.mend()
+    await wait_until(lambda: session.hears, timeout=20, what="the news")
+    road.cut()
+    session.refresh_creatures, before = members, len(said)
+    road.mend()
+    await _hears(said, "reconnected", since=before)
+    await wait_until(lambda: session.hears, timeout=20, what="the news again")
+    path = f"{road.url}/api/sessions/topology/{session.session_id}/channels"
+    post = partial(httpx.post, path, headers={"X-KT-Host-Token": TOKEN})
+    await asyncio.to_thread(partial(post, json={"name": "later"}))
+    there = lambda: "later" in {one["name"] for one in session.channels}  # noqa: E731
+    await wait_until(there, timeout=15, what="the new channel")
 
 
 async def _hears(said: list[str], what: str, since: int) -> None:
@@ -696,10 +747,18 @@ async def _together(
     places = [terminal.screen.index(text) for text in order]
     assert places == sorted(places)
 
-    # a message answered again elsewhere has its new answer in the place of the old one
+    # a message answered again elsewhere has its new answer in the place of the old one, also
+    # when that happens in a gap and the answer says the same
     await other.rests("heard: my words")
+    road.cut()
     await other.does("regenerate")
-    await terminal.shows("version 2/2")
+    await other.sees(lambda h: _versions(h) == {1, 2}, "the second answer")
+    await other.rests("heard: my words")
+    await terminal.shows("connection lost")
+    road.mend()
+    await terminal.shows("version 2/2", "heard: my words")
+    await other.does("regenerate")
+    await terminal.shows("version 3/3")
     await other.rests("heard: my words")
     await terminal.shows("heard: my words")
     assert terminal.screen.count("heard: my words") == 1
@@ -707,10 +766,8 @@ async def _together(
 
     # each finds the name that the other gave
     terminal.line("/rename named here")
-    for _ in range(600):
-        if await other.title() == "named here":
-            break
-        await asyncio.sleep(0.05)
+    await terminal.shows("session renamed: named here")
+    assert await other.title() == "named here"
     await other.names_it("named there")
     terminal.line("/rename")
     await terminal.shows("named there")
@@ -722,7 +779,13 @@ async def _together(
     post = f"{team}/channels/{{}}/send"
     await other.asks("POST", post.format("notes"), {"content": "a first note"})
     await terminal.shows("a first note")
-    await other.asks("POST", f"{team}/channels/notes/rename", {"name": "log"})
+    with _order_is_slow_once():
+        road.cut()
+        await terminal.shows("connection lost")
+        await other.asks("POST", f"{team}/channels/notes/rename", {"name": "memo"})
+        road.mend()
+        await terminal.shows("say something on #memo", "a first note")
+    await other.asks("POST", f"{team}/channels/memo/rename", {"name": "log"})
     await terminal.shows("say something on #log", "a first note")
     await other.asks("POST", post.format("log"), {"content": "a second note"})
     await terminal.shows("a second note")

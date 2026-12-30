@@ -36,6 +36,8 @@ def _shell():
 class _View(AtLimit):
     tell_wait = CreatureView.tell_wait
     may_allow_more = CreatureView.may_allow_more
+    shows_other_versions = CreatureView.shows_other_versions
+    _inline = staticmethod(lambda: True)
     processing = False
 
     def __init__(self):

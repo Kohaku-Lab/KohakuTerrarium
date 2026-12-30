@@ -59,6 +59,16 @@ def test_a_reply_cut_off_goes_on_where_it_stopped():
     # still being written: the history has nothing of it, the server sends it whole
     assert cut.missing(FIRST[:1], running=True) == []
     assert cut.beyond("one two three") == "wo three"
+    # what stands between two words is drawn once, on whichever side of the cut it came
+    for parts, whole, rest in (
+        (["one "], "one two", "two"),
+        (["one", " "], "one two", "two"),
+        (["one"], "one two", " two"),
+        (["one\n"], "one\n\n    two", "\n    two"),
+    ):
+        cut = _drawn(FIRST[0], *(("text", (part,)) for part in parts))
+        assert cut.missing([FIRST[0], ("text", (whole,))]) == [("text", (rest,))]
+        assert cut.beyond(whole) == rest
     # another reply than the one shown is drawn whole
     assert cut.beyond("four") == "four"
 

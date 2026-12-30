@@ -7,6 +7,7 @@ calls are known by their id, notices by their text and how often it came.
 
 from collections import Counter
 from dataclasses import dataclass, field
+from os.path import commonprefix
 from typing import Any
 
 from kohakuterrarium.skills.user_slash import typed_line
@@ -46,6 +47,8 @@ class Said:
     parts: list[str]
     # the calls that drew it, by their place in the list
     calls: list[int] = field(default_factory=list)
+    # the blanks at the end of a reply, which ``parts`` do not have
+    blanks: str = ""
 
     @property
     def text(self) -> str:
@@ -83,13 +86,17 @@ class Drawn:
             self.older = args[0]
         elif (one := _said(method, args)) is not None:
             kind, text = one
+            blanks = args[0][len(args[0].rstrip()) :] if kind == "text" else ""
             if not text:
+                if blanks and self.said and self.said[-1].kind == "text":
+                    self.said[-1].blanks += blanks
                 return
             if kind == "text" and self.said and self.said[-1].kind == "text":
                 self.said[-1].parts.append(text)
             else:
                 self.said.append(Said(kind, [text]))
             self.said[-1].calls.append(place)
+            self.said[-1].blanks = blanks
         elif (other := _other(method, args)) is not None:
             self._others[other] += 1
 
@@ -145,7 +152,7 @@ class Drawn:
         plain = _plain(restated)
         for count in range(min(len(plain), len(mine.text)), 0, -1):
             if mine.text.endswith(plain[:count]):
-                return _beyond(restated, count)
+                return _beyond(restated, count, mine.blanks)
         return restated
 
     def _first(self, calls: list[Call]) -> int:
@@ -204,18 +211,20 @@ def _after(calls: list[Call], theirs: Said, mine: Said) -> list[Call]:
             text = calls[place][1][0]
             size = len(_plain(text))
             if size > left:
-                return [("text", (_beyond(text, left),)), *calls[place + 1 :]]
+                rest = _beyond(text, left, mine.blanks)
+                return [("text", (rest,)), *calls[place + 1 :]]
             left -= size
             if not left:
                 return calls[place + 1 :]
     return calls[theirs.calls[-1] + 1 :]
 
 
-def _beyond(text: str, count: int) -> str:
-    """``text`` after its first ``count`` characters that are not blank."""
+def _beyond(text: str, count: int, blanks: str) -> str:
+    """``text`` after its first ``count`` characters that are not blank, and after those of
+    the ``blanks`` that follow them."""
     for at, char in enumerate(text):
         if not count:
-            return text[at:]
+            return text[at + len(commonprefix([text[at:], blanks])) :]
         count -= not char.isspace()
     return ""
 
