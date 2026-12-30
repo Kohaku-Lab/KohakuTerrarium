@@ -173,7 +173,7 @@ KT 外面的 Agent（比如 Claude Code 或 Codex），人在自己的窗口里�
 拓扑变化影响到连通性时，引擎的应对。`connect` 跨了两个团队时，引擎合并它们：把两边的 environment 并起来，两份对话记录复制进一个合并后的 store，用 `parent_session_ids` 记血缘。`disconnect`，或移除生物 / 频道，切断了两半之间唯一的路径时，引擎拆开团队：每一边分配一个新 environment，把频道触发器对着新 env 重新注入，对话记录复制给每一边。这些全自动完成；旁观者会在 `EngineEvent` 通知里看到新的团队 id 出现。
 
 <a id="package--套件"></a>
-<a id="package--包"></a>
+<a id="package--扩展包"></a>
 
 ## Package / 扩展包
 

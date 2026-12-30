@@ -915,7 +915,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Validate saved settings (reports restart_required)": (
         "檢查存下的設定，並說明要不要重新啟動",
-        "检查存下的设置，并说明要不要重新启动",
+        "检查存下的设置，并说明要不要重启",
         "保存した設定を確認し、再起動が必要かを示す",
         "저장된 설정을 확인하고 다시 시작해야 하는지 알리기",
         "Die gespeicherten Einstellungen prüfen und sagen, ob ein Neustart nötig ist",

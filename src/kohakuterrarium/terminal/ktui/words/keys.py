@@ -310,7 +310,7 @@ WORDS = {
     ),
     "stop the creature, or start it again": (
         "停止生物，或重新啟動它",
-        "停止生物，或重新启动它",
+        "停止生物，或重启它",
         "クリーチャーを停止、または再び開始",
         "크리처 중지, 또는 다시 시작",
         "die Kreatur anhalten oder wieder starten",
@@ -711,14 +711,14 @@ WORDS = {
     "space": ("空白鍵", "空格", "スペース", "스페이스", "Leertaste"),
     "restart the creatures": (
         "重新啟動生物",
-        "重新启动生物",
+        "重启生物",
         "クリーチャーを再起動",
         "크리처 다시 시작",
         "Kreaturen neu starten",
     ),
     "when all creatures of the server do not answer: restart them": (
         "伺服器的生物都沒有回應時：重新啟動它們",
-        "服务器的生物都没有响应时：重新启动它们",
+        "服务器的生物都没有响应时：重启它们",
         "サーバーのクリーチャーがすべて応答しないとき：再起動する",
         "서버의 모든 크리처가 응답하지 않을 때: 다시 시작",
         "wenn keine Kreatur des Servers antwortet: neu starten",

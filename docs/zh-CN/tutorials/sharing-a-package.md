@@ -1,15 +1,15 @@
 ---
-title: 分享包
-summary: 用一个 git 地址把包给别人，发布它的下一个版本，再上架到市场。
+title: 分享扩展包
+summary: 用一个 git 地址把扩展包给别人，发布它的下一个版本，再上架到市场。
 tags:
   - tutorials
   - package
   - marketplace
 ---
 
-# 分享包
+# 分享扩展包
 
-**问题：** 你做了一个包，不管是[手写的](first-package.md)还是[在 Studio 里做的](first-package-in-studio.md)，现在想让别人拿到它，以后的新版本也能拿到。
+**问题：** 你做了一个扩展包，不管是[手写的](first-package.md)还是[在 Studio 里做的](first-package-in-studio.md)，现在想让别人拿到它，以后的新版本也能拿到。
 
 **做完之后：** 任何人都能从它的地址安装 `plant-shop`，能收到你的更新又不丢自己的改动；你愿意的话，在市场里也能搜到它。
 
@@ -27,7 +27,7 @@ kt install ./plant-shop
 kt validate @plant-shop
 ```
 
-`kt install` 会告诉你陌生人会缺什么：你自己项目里的某个文件（`@/…`）、另一个包、装不上的库。`kt validate` 把每个部分都加载一遍，构建每只生物，不需要模型，出错的地方连文件和行号一起报出来。做完把这个终端关掉。
+`kt install` 会告诉你陌生人会缺什么：你自己项目里的某个文件（`@/…`）、另一个扩展包、装不上的库。`kt validate` 把每个部分都加载一遍，构建每只生物，不需要模型，出错的地方连文件和行号一起报出来。做完把这个终端关掉。
 
 ## 第 2 步：说明它是什么
 
@@ -75,11 +75,11 @@ git tag v0.2.0
 git push origin main --tags
 ```
 
-别人在包上点**更新**，或者运行 `kt update plant-shop`。他们在自己那份里改过的东西（比如换了提示词）会保留；如果你也改了同一个文件，以你的为准，他们的那份另存起来，更新时会告诉他们放在哪儿。
+别人在扩展包上点**更新**，或者运行 `kt update plant-shop`。他们在自己那份里改过的东西（比如换了提示词）会保留；如果你也改了同一个文件，以你的为准，他们的那份另存起来，更新时会告诉他们放在哪儿。
 
 ## 第 5 步：上架到市场
 
-上架之后，它会出现在**资源库** → **浏览**里，一条 `kt install @plant-shop` 就能装。市场 [TerrariumMarket](https://github.com/Kohaku-Lab/TerrariumMarket) 是 GitHub 上的一份清单；你的包仍然放在你自己的仓库里，而且必须是 GitHub 上的公开仓库。
+上架之后，它会出现在**资源库** → **浏览**里，一条 `kt install @plant-shop` 就能装。市场 [TerrariumMarket](https://github.com/Kohaku-Lab/TerrariumMarket) 是 GitHub 上的一份清单；你的扩展包仍然放在你自己的仓库里，而且必须是 GitHub 上的公开仓库。
 
 1. Fork TerrariumMarket。
 2. 添加 `entries/plant-shop/entry.yaml`：
@@ -122,5 +122,5 @@ git push origin main --tags
 
 ## 接下来看什么
 
-- [包](../guides/packages.md)：你的包依赖的其他包、Python 库，以及自建市场。
+- [扩展包](../guides/packages.md)：你的扩展包依赖的其他扩展包、Python 库，以及自建市场。
 - [TerrariumMarket 的规则](https://github.com/Kohaku-Lab/TerrariumMarket/blob/main/CONTRIBUTING.md)。

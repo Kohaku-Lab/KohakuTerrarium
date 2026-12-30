@@ -19,7 +19,7 @@ KT 的所有功能都在一个命令里：`kt`。单独敲它，打开终端界�
 | 交一个任务、读回答，[用在脚本或 CI 里](scripts.md) | `kt run <生物> --task "..."` |
 | 连接模型，查看和修改设置 | `kt setup`、`kt login`、`kt model`、`kt config` |
 | 找以前说过的话，看花了多少 | `kt history search`、`kt usage` |
-| 安装生物和其他[包](packages.md) | `kt install`、`kt update`、`kt marketplace` |
+| 安装生物和其他[扩展包](packages.md) | `kt install`、`kt update`、`kt marketplace` |
 | 照看 [Gems](gems.md)、[目标](goal.md)或[外部 Agent](symbionts.md) | `kt gems`、`kt drive`、`kt link` |
 | 运行[服务器](serving.md)、[用手机](use-from-outside.md)连它、添加[另一台电脑](laboratory.md) | `kt serve`、`kt client`、`kt service`、`kt admin` |
 | 查哪里出了问题 | `kt doctor` |
@@ -95,7 +95,7 @@ apt、dnf、Homebrew 和 winget 里也有 KT：见[包管理器](package-manager
 | 后台服务器，以及服务器和 worker 的登录时自启 | 删除 | 删除 |
 | KT 生成的命令、它们加到 `PATH` 里的目录、一行安装带的运行环境 | 删除 | 删除 |
 | KT 下载的东西：Chromium、`cloudflared`、`computer` 用的程序 | 删除；以后用到时 KT 会重新下载 | 删除 |
-| 对话记录、设置、密钥、包、常驻浏览器里的登录状态 | 留在 `~/.kohakuterrarium` | 删除 |
+| 对话记录、设置、密钥、扩展包、常驻浏览器里的登录状态 | 留在 `~/.kohakuterrarium` | 删除 |
 | 生物的桌面 | 保留 | 删除 |
 | 系统钥匙串里的密钥和登录信息 | 保留 | 删除 |
 
@@ -124,7 +124,7 @@ kt attach [session]                           # a session running in the KT serv
 
 - **运行中**：后台 KT 服务器里正在跑的对话。按 `enter` 连上去，按 `→` 可以选择停掉它。
 - **最近**：保存过的对话，可以按标题或里面说过的内容搜。`enter` 接着聊，`→` 可以重命名、置顶、隐藏或删除。对话里的图片、视频和其他文件，只有你明确选了才会一起删。
-- 各个包里的**生物和生态瓶**，选中就能启动。
+- 各个扩展包里的**生物和生态瓶**，选中就能启动。
 
 用 `kt ui` 时，`--inline`、`--hybrid`、`--fullscreen` 只决定这一次用哪种布局；不加就用上次记住的（用 `/renderer` 或在设置里改）。其余选项（`--llm`、`--session` / `--no-session`、`--log-level`、`--log-stderr`）和 `kt run` 一样。
 
@@ -156,7 +156,7 @@ kt attach --url https://kt.example.org
 
 直接运行 `kt` 就进 ktui。还没连接模型时，它会启动你的第一只生物，列出在本机找到的东西（登录状态、密钥、本地模型服务）以及其他所有连接方式。这时就可以打字了：消息先排着，有模型能回答了再发出去。接着它会问你，生物改东西之前要不要先问你。`/setup` 随时能打开同一个列表；要改某一个供应商，按 `ctrl+k` 输入设置项的名称，或用 `/login`。
 
-从源码检出目录运行时不带任何包，它会先问要不要装 `@kt-biome`。回答“n”就从一只你自己的基础生物开始；以后可以用 `kt install @kt-biome` 补装。
+从源码检出目录运行时不带任何扩展包，它会先问要不要装 `@kt-biome`。回答“n”就从一只你自己的基础生物开始；以后可以用 `kt install @kt-biome` 补装。
 
 ## `kt cli` 与 `kt tui`
 

@@ -99,7 +99,7 @@ ANSWERS: dict[str, tuple[str, ...]] = {
     ),
     "The creature is stopped. Start it again first.": (
         "這隻生物停了，先啟動它。",
-        "这只生物已停止。请先重新启动它。",
+        "这只生物已停止。请先重启它。",
         "このクリーチャーは停止しています。先に起動してください。",
         "이 크리처는 멈춰 있습니다. 먼저 다시 시작하세요.",
         "Die Kreatur ist angehalten. Starte sie zuerst wieder.",

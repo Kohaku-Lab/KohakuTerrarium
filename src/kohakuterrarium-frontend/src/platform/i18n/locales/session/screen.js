@@ -138,9 +138,9 @@ export default {
     "side.screen.mute": "静音",
     "side.screen.soundTwice": "程序所在的电脑也会同时播出声音。",
     "side.screen.deaf.sound_server_missing":
-      "这里听不到声音：这台 Linux 没有音频服务器。要有声音，请安装后重新启动桌面：sudo apt-get install -y pulseaudio pulseaudio-utils",
+      "这里听不到声音：这台 Linux 没有音频服务器。要有声音，请安装后重启桌面：sudo apt-get install -y pulseaudio pulseaudio-utils",
     "side.screen.deaf.sound_recorder_missing":
-      "这里听不到声音：缺少录音用的程序。请安装后重新启动桌面：sudo apt-get install -y pulseaudio-utils",
+      "这里听不到声音：缺少录音用的程序。请安装后重启桌面：sudo apt-get install -y pulseaudio-utils",
     "side.screen.deaf.macos_older": "这里听不到声音：macOS 14.2 及以上才能取得单个程序的声音。",
     "side.screen.notSent": "刚才的操作没有发出，与画面的连接断了一下。",
     "side.screen.unsure": "与画面的连接断了一下，刚才的操作可能没有送到。",

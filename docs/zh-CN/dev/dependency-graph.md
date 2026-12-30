@@ -132,7 +132,7 @@ None found. The runtime import graph is acyclic.
 
 - **是运行时逻辑，还是只有基类和协议？** 协议放 `modules/`，运行时逻辑放 `core/` 或它自己的包。
 - **它讲的是图、管理 KT、这台电脑，还是屏幕？** 那它属于 `terrarium/`、`studio/`、`hosting/` 或 `terminal/`，不要放在最先用到它的工具或命令旁边。
-- **内置还是扩展？** 内置的放 `builtins/`；扩展是独立的包，通过包的 manifest 接入。
+- **内置还是扩展？** 内置的放 `builtins/`；扩展是独立的扩展包，通过扩展包的 manifest 接入。
 
 检查拒绝某条导入时：
 

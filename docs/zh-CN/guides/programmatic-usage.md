@@ -61,7 +61,7 @@ asyncio.run(main())
 
 （完整脚本：[`examples/code/programmatic_chat.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/programmatic_chat.py)。）
 
-`Agent.build` 接受配置文件夹路径、`@pkg/...` 包引用，或者已经加载好的 `AgentConfig`。返回的 Agent **还没启动**：用 `async with agent:`，进去时启动、出来时停止；或者自己成对调用 `await agent.start()` 和 `await agent.stop()`。
+`Agent.build` 接受配置文件夹路径、`@pkg/...` 扩展包引用，或者已经加载好的 `AgentConfig`。返回的 Agent **还没启动**：用 `async with agent:`，进去时启动、出来时停止；或者自己成对调用 `await agent.start()` 和 `await agent.stop()`。
 
 `agent.run_forever()` 是自主运行的主循环（由输入模块和触发器驱动 Agent，直到输入退出），`kt run` 用的就是它。写脚本时，你要的几乎总是 `run` / `run_stream`。
 
@@ -95,7 +95,7 @@ async with aclosing(agent.run_stream("Inspect the project.")) as events:
 
 编程接口默认是严格的：
 
-- **构造**（`Agent.build`、`engine.add_creature`）：配置不存在或包没安装，抛 `kt.errors.ConfigNotFoundError`；模型解析不出来，或者根本没配模型，抛 `LLMNotConfiguredError`；工具名不认识、插件坏了也会抛错。交互式前端传 `strict=False`，改成降级运行。
+- **构造**（`Agent.build`、`engine.add_creature`）：配置不存在或扩展包没安装，抛 `kt.errors.ConfigNotFoundError`；模型解析不出来，或者根本没配模型，抛 `LLMNotConfiguredError`；工具名不认识、插件坏了也会抛错。交互式前端传 `strict=False`，改成降级运行。
 - **一轮**：失败抛 `TurnError`，超时抛 `TurnTimeoutError`。`timeout=` 也算排队等待的时间。到时间了，还没开始的请求直接移除，正在跑的则中断这一轮和它的前台任务。传 `raise_on_error=False`，就总能拿到 `TurnResult`，自己按 `result.status`（`"ok"` / `"error"` / `"timeout"` / `"interrupted"` / `"stopped"`）分支处理；批处理任务适合这样写。
 - `run_stream` 把供应商错误报告为 `Activity(kind="processing_error")` 事件，并体现在最后的 `TurnEnded(result)` 里。
 
@@ -410,6 +410,6 @@ await agent.stop()
 
 - [用 Python 编排流程](composition.md)：请求级流水线。
 - [对话与继续](sessions.md)：持久化、继续、`SessionReader`。
-- [包](packages.md)：`@pkg/...` 引用和 `packages.ensure`。
+- [扩展包](packages.md)：`@pkg/...` 引用和 `packages.ensure`。
 - [Python API](../reference/python.md)：准确的函数签名。
 - [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code)：每种模式都有可运行的脚本（`batch_grading.py` 是批处理任务的标准范例）。

@@ -122,7 +122,7 @@ tools:
 
 ### 框架提示
 
-`prompt/framework_hints.py` 里有六个标准、可覆盖的块：`framework.execution_model`、`framework.call_syntax`、`framework.output_model`、`framework.untrusted_content`、`framework.group_model`、`framework.group_growth`。`kohaku.yaml` 里包级别的 `framework_hints:` 合并在生物级别的 `framework_hint_overrides` 之下；空字符串表示整块不要。
+`prompt/framework_hints.py` 里有六个标准、可覆盖的块：`framework.execution_model`、`framework.call_syntax`、`framework.output_model`、`framework.untrusted_content`、`framework.group_model`、`framework.group_growth`。`kohaku.yaml` 里扩展包级别的 `framework_hints:` 合并在生物级别的 `framework_hint_overrides` 之下；空字符串表示整块不要。
 
 覆盖只换掉块的文字，不换它的条件：主题存在时这块才出现。覆盖了 `framework.group_model` 的话，这一份同时顶替 `## The graph` 和 `## Working with the group`。`## Execution model` 由几个部分拼成，每个部分只在它讲的东西可见时保留（扣掉插件可见性、缺失的渲染器和关掉的工具之后）：
 

@@ -226,7 +226,7 @@ tools:
     class: MyTool
 ```
 
-包里的工具（来自已安装包的 `kohaku.yaml`）：
+扩展包里的工具（来自已安装包的 `kohaku.yaml`）：
 
 <!-- kt-docs: not run: a package of your own -->
 ```yaml
@@ -377,7 +377,7 @@ input:
     channel_id: 123456
 ```
 
-内置类型有：`cli`、`cli_nonblocking`、`tui`、`none`。音频和语音识别（ASR）输入要做成自定义模块或包里的模块；协议见 conversational 示例和[自定义模块](custom-modules.md)。
+内置类型有：`cli`、`cli_nonblocking`、`tui`、`none`。音频和语音识别（ASR）输入要做成自定义模块或扩展包里的模块；协议见 conversational 示例和[自定义模块](custom-modules.md)。
 
 <a id="怎么加-named-output-sink"></a>
 
@@ -399,7 +399,7 @@ output:
       options: { webhook_url: "${DISCORD_WEBHOOK}" }
 ```
 
-内置输出类型有：`stdout`、`stdout_prefixed`、`console_tts`、`dummy_tts`、`tui`。没有单纯的 `tts` 类型：自带的 TTS 式输出是 `console_tts` 和 `dummy_tts`；功能更全的 TTS 后端要靠自定义输出或包里的输出。
+内置输出类型有：`stdout`、`stdout_prefixed`、`console_tts`、`dummy_tts`、`tui`。没有单纯的 `tts` 类型：自带的 TTS 式输出是 `console_tts` 和 `dummy_tts`；功能更全的 TTS 后端要靠自定义输出或扩展包里的输出。
 
 <a id="怎么用插件挡工具"></a>
 
@@ -466,7 +466,7 @@ skill_discovery:
   "@example/creatures/reviewer": {project: []}
 ```
 
-用户范围和项目范围分别决定：依次看生物的包引用、离它最近的打包 `base_config` 祖先、最后是 `default`，取第一个明确写出来的列表。比如 `reviewer` 继承自 `work`，它会扫描三个用户根目录，不扫任何项目根目录。Studio 里工作区的技能目录和开关只用 `default`，不看针对单只生物的条目。
+用户范围和项目范围分别决定：依次看生物的扩展包引用、离它最近的打包 `base_config` 祖先、最后是 `default`，取第一个明确写出来的列表。比如 `reviewer` 继承自 `work`，它会扫描三个用户根目录，不扫任何项目根目录。Studio 里工作区的技能目录和开关只用 `default`，不看针对单只生物的条目。
 
 | 来源 | 用户（home） | 项目（工作目录） |
 | --- | --- | --- |
@@ -474,7 +474,7 @@ skill_discovery:
 | `claude` | `.claude/skills` | `.claude/skills` |
 | `agents` | `.agents/skills` | `.agents/skills` |
 
-没有匹配到任何列表时，三个来源都扫。列表只决定扫哪些目录，不决定优先级：重名时表里靠下的行胜出，项目技能覆盖用户技能。包引用要像 `child_models` 里那样写准确，包括 `"@/creatures/work"` 这样的本地项目引用。继续对话时会重建 Agent，它的技能注册表用当前的设置。恢复出来的系统消息里可能还列着以前发现的技能，想要一份新索引就开一个新对话。这项设置不限制文件系统访问，也不影响 `prompts/skills` 和包技能的 `skills:` 声明。
+没有匹配到任何列表时，三个来源都扫。列表只决定扫哪些目录，不决定优先级：重名时表里靠下的行胜出，项目技能覆盖用户技能。扩展包引用要像 `child_models` 里那样写准确，包括 `"@/creatures/work"` 这样的本地项目引用。继续对话时会重建 Agent，它的技能注册表用当前的设置。恢复出来的系统消息里可能还列着以前发现的技能，想要一份新索引就开一个新对话。这项设置不限制文件系统访问，也不影响 `prompts/skills` 和扩展包技能的 `skills:` 声明。
 
 只有匹配到的条目才检查范围和来源是否有效。文件解析失败，或者用得上的条目无效时，Agent 在日志里记一条技能发现警告，然后带着空的技能注册表继续运行。Studio 的技能目录会报告发现错误，而不是把没选中目录里的技能列出来。
 
@@ -486,7 +486,7 @@ tool_doc_mode: standard   # default; `info` loads the full docs on demand
 tool_doc_mode: full       # every tool's usage tier inlined into the prompt
 ```
 
-流程类的技能是另一层。包里的技能默认关闭，要按名字打开（`"*"` 表示所有包技能）：
+流程类的技能是另一层。扩展包里的技能默认关闭，要按名字打开（`"*"` 表示所有扩展包技能）：
 
 ```yaml
 skills:

@@ -19,7 +19,7 @@ tags:
 - [KT 能在哪里运行](where-it-runs.md)：装在哪些电脑上、生物在哪里干活、你从哪里访问。
 - [模型与密钥](models-and-keys.md)：订阅、密钥、自己电脑上的模型，默认用哪个。
 - [改东西前先询问](asking-before-changes.md)：生物运行命令或改文件之前，要不要先问你。
-- [从 2.2 到 3.0](from-2-to-3.md)：为 2.2 写的包、生物或程序，作者要改哪些地方。
+- [从 2.2 到 3.0](from-2-to-3.md)：为 2.2 写的扩展包、生物或程序，作者要改哪些地方。
 
 ## 页面和应用
 
@@ -97,9 +97,9 @@ tags:
 - [子代理](sub-agents.md)：生物内部的专职帮手。
 - [MCP](mcp.md)：接入其他程序的工具。
 - [MCP 服务器](mcp-server.md)：把 KT 的工具开放给其他程序。
-- [包](packages.md)：安装、制作和分享。
+- [扩展包](packages.md)：安装、制作和分享。
 - [聊天小组件](chat-widgets.md)：回答里的可交互界面，以及你自己的渲染器。
-- [UI 扩展](ui-extensions.md)：包自带的设置页和浮层。
+- [UI 扩展](ui-extensions.md)：扩展包自带的设置页和浮层。
 
 ## 从 Python 使用
 

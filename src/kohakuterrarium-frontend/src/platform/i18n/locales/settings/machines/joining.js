@@ -132,7 +132,7 @@ export default {
     "joining.off": "关闭",
     "joining.open": "已开放：{address}",
     "joining.given":
-      "KT 是用 --mode lab-host 启动的，在不加这个选项重新启动之前都会开着。到时开关会再出现。",
+      "KT 是用 --mode lab-host 启动的，在不加这个选项重启之前都会开着。到时开关会再出现。",
     "joining.running": ({ creatures, machines }) =>
       creatures
         ? `别的机器上现在有 ${creatures} 只生物。关掉后它们会在那边继续，那些机器在这里显示为离线。`
@@ -165,7 +165,7 @@ export default {
     "joining.reason.address_wrong":
       "这不是可用的地址。请填 IP 地址、名称，或 ws://、wss:// 开头的地址。",
     "joining.reason.given_at_start":
-      "KT 是用 --mode lab-host 启动的，在不加这个选项重新启动之前由它决定。",
+      "KT 是用 --mode lab-host 启动的，在不加这个选项重启之前由它决定。",
     "joining.failed": "没有成功：{message}",
     "joining.add": "加一台机器",
     "joining.add.hint":

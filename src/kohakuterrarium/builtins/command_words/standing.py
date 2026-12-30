@@ -36,7 +36,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     LOCKED: (
         "請修好它。它已鎖定：要關掉它，請用 {setting} 重新啟動 KT。",
-        "请修好它。它已锁定：要关掉它，请用 {setting} 重新启动 KT。",
+        "请修好它。它已锁定：要关掉它，请用 {setting} 重启 KT。",
         "直してください。ロックされているため、オフにするには {setting} を付けて KT を起動し直します。",
         "고치세요. 잠겨 있으므로 끄려면 {setting} 설정으로 KT를 다시 시작해야 합니다.",
         "Repariere es. Es ist gesperrt: Zum Ausschalten KT mit {setting} neu starten.",

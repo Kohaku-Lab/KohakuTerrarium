@@ -11,7 +11,7 @@ tags:
 
 插件改变生物做事的方式，生物本身一个字都不用动：命令执行前先问你，给它定一个美元额度，把它关在一个文件夹里，替它记东西，或者给它一个浏览器。生物运行中就能开关插件、改插件的选项。
 
-你可以用 KT 和各种包自带的插件，也可以自己写：一个 Python 类，站在模型、工具和子代理中间，经过的东西它可以看、改、拒绝，还可以带上自己的工具、命令和提示词文字。
+你可以用 KT 和各种扩展包自带的插件，也可以自己写：一个 Python 类，站在模型、工具和子代理中间，经过的东西它可以看、改、拒绝，还可以带上自己的工具、命令和提示词文字。
 
 概念入门：[插件](../concepts/modules/plugin.md)、[用法模式](../concepts/patterns.md)。
 
@@ -79,7 +79,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-`kt-biome` 包里还有更多：`context_files`（读取 `AGENTS.md`、`CLAUDE.md` 和 `.cursorrules`）、`agentic_memory`（另一个 Agent 记住发生过的事，用得上的时候开口提醒）、`project_commands` 和 `project_agents`（`.claude`、`.codex` 里的命令和代理）、`todo`（带提醒的工作计划）、`family_guidance`（针对某一系列模型的规则）、`injection_scanner`、`multimodal_guard`、`event_logger` 和 `otel_metrics`。其他的在**资源库**里。
+`kt-biome` 扩展包里还有更多：`context_files`（读取 `AGENTS.md`、`CLAUDE.md` 和 `.cursorrules`）、`agentic_memory`（另一个 Agent 记住发生过的事，用得上的时候开口提醒）、`project_commands` 和 `project_agents`（`.claude`、`.codex` 里的命令和代理）、`todo`（带提醒的工作计划）、`family_guidance`（针对某一系列模型的规则）、`injection_scanner`、`multimodal_guard`、`event_logger` 和 `otel_metrics`。其他的在**资源库**里。
 
 内置子代理已经带了 `budget`。`explore`、`critic` 和 `fork` 会收到提醒让它们收尾；其他的用上面这套选项加 `auto-compact`。完整说明见[子代理指南](sub-agents.md)。
 
@@ -218,9 +218,9 @@ class Forecast(BasePlugin):
 ```
 
 - `group_order` 给这种合并项里的开关排序，小的在前。
-- `settings_at` 指向设置页里放着该插件所需内容的那一节，可以是 KT 自带的，也可以是包添加的，还可以写成 `section/card`；该项会多一个跳转过去的按钮。
+- `settings_at` 指向设置页里放着该插件所需内容的那一节，可以是 KT 自带的，也可以是扩展包添加的，还可以写成 `section/card`；该项会多一个跳转过去的按钮。
 - 不列出只是不显示。配置文件、`/plugin enable <name>`、`/module show <name>` 和 API 照样认得它；生物自己配置里点名的插件，Studio 都会显示。
-- 包里 `kohaku.yaml` 的条目也可以写这三个 key，并以它为准。那里标了 `gone` 或 `replaced_by` 的插件不会列出。manifest 里不列出的，资源库和 `kt extension` 也不显示。
+- 扩展包里 `kohaku.yaml` 的条目也可以写这三个 key，并以它为准。那里标了 `gone` 或 `replaced_by` 的插件不会列出。manifest 里不列出的，资源库和 `kt extension` 也不显示。
 - `standing()` 返回一个词，说明插件此刻在为它的生物做什么。KT 有对应文字时会显示出来。插件用 `get_tool_visibility()` 对模型隐藏的工具，上方也显示同一段文字；未列出的插件隐藏的工具则不显示。
 
 在 KT 自带的插件里，`computer` 和 `browser` 合为一项，`sandbox` 和 `budget` 各占一项。`permgate`、`compact.auto`、`repeat_guard`、`goal`、`persistent`、`gems`、`ui.apps`、`ui.declarative` 和 `ui.view` 不列出。
@@ -468,14 +468,14 @@ sandbox 用两个 hook：
 | 标签 | 来源 |
 |-------|--------|
 | `builtin` | 框架工具：配置里声明的内置工具、触发器工具、供应商原生工具，或框架自己注册的工具（`skill`、`send_channel`、`group_*`）。 |
-| `package:<pkg>` | 已安装包 `<pkg>` 提供的 `package` 或 `custom` 工具（`@<pkg>/...` 模块，或放在该包目录内的模块文件）。没有任何已安装包认领的 `package` 模块，用它顶层的 Python 模块名做标签。 |
+| `package:<pkg>` | 已安装包 `<pkg>` 提供的 `package` 或 `custom` 工具（`@<pkg>/...` 模块，或放在该扩展包目录内的模块文件）。没有任何已安装包认领的 `package` 模块，用它顶层的 Python 模块名做标签。 |
 | `custom:<creature>` | 来自所有已安装包之外的模块文件的 `custom` 工具（比如生物自己的 `custom/` 目录）。 |
 | `project:<file>` | 项目存在这个文件里的子代理，见[项目的子代理](sub-agents.md#项目的子代理)。 |
 | `plugin:<name>` | 插件 `<name>` 通过 `contribute_tools()` 提供的工具。 |
 | `mcp:<server>` | 用 `ToolOrigin("mcp", "<server>")` 注册的工具，用于转发到 MCP 服务器的工具。 |
 | `runtime` | 从 Python 添加的工具：`Agent.build(tools=...)`，或没带来源的 `agent.add_tool(tool)`。 |
 
-中文界面的终端里，这些标签会显示成“内置”“插件 browser”“包 demo”这样的字样。
+中文界面的终端里，这些标签会显示成“内置”“插件 browser”“扩展包 demo”这样的字样。
 
 `/module` 列出每个工具及其来源和状态（`●` 开，`○` 关）。供应商原生工具列在*供应商原生工具*下，普通工具列在*工具*下，子代理列在*子代理*下。任何一个都可以只对某一个 Agent 关掉，包括插件没有替换掉的工具：
 
@@ -498,7 +498,7 @@ sandbox 用两个 hook：
 
 ## 分发插件
 
-打进包里：
+打进扩展包里：
 
 <!-- kt-docs: not run: a package of your own -->
 ```yaml
@@ -520,7 +520,7 @@ plugins:
     options: { deny_patterns: ["rm -rf /"] }
 ```
 
-见[包](packages.md)。
+见[扩展包](packages.md)。
 
 ## Hook 的运行顺序
 
@@ -555,7 +555,7 @@ async def test_guard(tmp_path):
 
 ## 故障排查
 
-- **找不到插件类。** 检查写的是 `class`（不是 `class_name`；插件用 `class`）。配置加载器两种都接受，但包的 manifest 用 `class`。
+- **找不到插件类。** 检查写的是 `class`（不是 `class_name`；插件用 `class`）。配置加载器两种都接受，但扩展包的 manifest 用 `class`。
 - **hook 从来不触发。** 运行 `kt doctor <creature>`：它会点名那些看着像 hook、其实不是的方法。
 - **插件什么都没做，聊天里说它出错了。** 那一行写着是哪个 hook、什么错误；traceback 在日志里。
 - **抛了 `PluginBlockError`，调用还是执行了。** 错误是从 `post_*` hook 里抛的。要拦截请用 `pre_tool_execute`。

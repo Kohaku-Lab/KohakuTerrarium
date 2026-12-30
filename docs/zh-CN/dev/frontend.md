@@ -279,7 +279,7 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 3. 在 `features/session/model/sessionModel.js` 里加它的按钮（`MORE_ITEMS`、`dockItems` 或 `SESSION_TABS`）。
 4. 在 `platform/i18n/locales/session/` 里加它的文字（`widget.<id>.title`、`side.<id>.title` 或 `tab.<id>`），每种语言都要加。
 
-属于某个包的视图不走这里，做成 [UI 扩展](../guides/ui-extensions.md)。
+属于某个扩展包的视图不走这里，做成 [UI 扩展](../guides/ui-extensions.md)。
 
 ## 画布的发布
 

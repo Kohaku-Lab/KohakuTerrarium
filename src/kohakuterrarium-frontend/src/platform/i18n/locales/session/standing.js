@@ -71,7 +71,7 @@ export default {
   "zh-CN": {
     "standing.failed": "插件“{plugin}”出错，在它恢复正常之前，调用都会被拒绝。",
     "standing.off": "关掉这个插件",
-    "standing.locked": "请修好它。它已锁定：要关掉它，请用 {setting} 重新启动 KT。",
+    "standing.locked": "请修好它。它已锁定：要关掉它，请用 {setting} 重启 KT。",
     "standing.within": "它属于子代理 {agent}：请在那个子代理的配置里修好它。",
     "standing.elsewhere": "这个对话来自别处。仅在记录文件中指定的项目，KT 暂未启用：",
     "standing.useAll": "全部使用",

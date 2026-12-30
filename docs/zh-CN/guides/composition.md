@@ -84,7 +84,7 @@ r1 = await coder("Task 1")                    # fresh agent
 r2 = await coder("Task 2")                    # another fresh agent
 ```
 
-构造是严格的：路径错了抛 `ConfigNotFoundError`，包没装抛 `PackageNotInstalledError`，`llm` 选择器写错抛 `LLMNotConfiguredError`。这些在调用 `agent()` 或第一次调用 `factory` 时就抛出来，不会拖到后面变成一个空回复。
+构造是严格的：路径错了抛 `ConfigNotFoundError`，扩展包没装抛 `PackageNotInstalledError`，`llm` 选择器写错抛 `LLMNotConfiguredError`。这些在调用 `agent()` 或第一次调用 `factory` 时就抛出来，不会拖到后面变成一个空回复。
 
 第三个 `step(creature)` 用的是生态瓶里已经在的生物。它保留自己的聊天记录、对话记录和在生态瓶里的位置，流水线只决定什么时候问它：
 

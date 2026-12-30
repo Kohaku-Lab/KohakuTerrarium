@@ -37,9 +37,9 @@ tags:
 - Studio 的路由在最近一次打开的工作区里干活（`POST /api/studio/workspace/open`），每个账号一个。请求头 `X-KT-Folder`（百分号编码的路径）只为这一个请求另指一个目录，这样几个窗口可以各用各的。
 - 除非另有说明，请求和响应都是 JSON。
 - 错误响应体是 `{"detail": "<message>"}`。Studio 层抛带类型的 `kohakuterrarium.errors` 异常，由 `api/app.py` 里唯一的适配器映射成状态码（`NotFoundError` → 404，`ConflictError` → 409，`InvalidRequestError`/`ValueError` → 400，其他 `KTError` → 500）。
-- 该干活的那台机器没有回应时，响应体是 `{"code", "detail", "machine"}`，这时谁也不知道事情做没做：`machine_lost`（`502`，机器离线了），`machine_slow`（`504`，耗时太长，事情仍可能做完）。`machine_starting`（`503`）表示还什么都没做。启动时的 code 是 `start_cut_off` 和 `start_slow`，生物加入对话时是 `add_cut_off` 和 `add_slow`。`machine` 为 `_host` 时，指的是在这台电脑上运行生物的进程，KT 会自己把它重新启动。它一再退出、于是被停下的那段时间里，返回 `503` 和 `{"code": "node_stopped", "detail", "time"}`，`time` 是下次尝试的时间。
+- 该干活的那台机器没有回应时，响应体是 `{"code", "detail", "machine"}`，这时谁也不知道事情做没做：`machine_lost`（`502`，机器离线了），`machine_slow`（`504`，耗时太长，事情仍可能做完）。`machine_starting`（`503`）表示还什么都没做。启动时的 code 是 `start_cut_off` 和 `start_slow`，生物加入对话时是 `add_cut_off` 和 `add_slow`。`machine` 为 `_host` 时，指的是在这台电脑上运行生物的进程，KT 会自己把它重启。它一再退出、于是被停下的那段时间里，返回 `503` 和 `{"code": "node_stopped", "detail", "time"}`，`time` 是下次尝试的时间。
 - 启动、继续、结束、导入对话都可能很慢。这些路由接受 `wait=false`：先返回 `202` 和一个 `operation` id，之后发同样的请求、加上 `operation=<id>` 查进度，完成后拿到结果。不带它时，请求会一直等。
-- 设了管理员 Token 后，改设置、包、机器或这份安装的路由要带 `X-Admin-Token` 请求头，见[登录与 Token](../guides/authentication.md)。
+- 设了管理员 Token 后，改设置、扩展包、机器或这份安装的路由要带 `X-Admin-Token` 请求头，见[登录与 Token](../guides/authentication.md)。
 
 ---
 
@@ -230,16 +230,16 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 路由 | 作用 |
 |---|---|
-| `GET /api/setup` | 设置界面要显示的内容；模型已经能回答、首次设置还有问题没问完时 `fresh` 为真，开始页还要问“你想先从哪种方式开始？”时 `beginning` 为真，`logins` 列出 KT 在读取的其他应用的登录，`practice` 是练习文件夹，`lessons_over` 表示用户已经上完了课。无权做设置的调用方只拿到 `{audience: "guest", reason, needed, texts}`，`reason` 是 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不包含主机的任何信息。不登录也能访问。 |
+| `GET /api/setup` | 设置界面要显示的内容；模型已经能回答、首次设置还有问题没问完时 `fresh` 为真，开始页还要问“你想怎么开始？”时 `beginning` 为真，`logins` 列出 KT 在读取的其他应用的登录，`practice` 是练习文件夹，`lessons_over` 表示用户已经上完了课。无权做设置的调用方只拿到 `{audience: "guest", reason, needed, texts}`，`reason` 是 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不包含主机的任何信息。不登录也能访问。 |
 | `POST /api/setup/detect` | 在主机上找登录、密钥和模型服务器，返回同样的内容。 |
 | `POST /api/setup/connect` | 检查一个选项，模型答上来之后才保存。请求体：`{kind, provider?, key?, base_url?, model?, api?, same_computer?, signed_in?, way?}`。指名另一个应用的登录，就等于允许 KT 读它。按行流式返回 JSON：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最后是 `models`、`problem` 或 `done`。`problem` 的每个动作和 `models` 都用 `set` 带着下一次请求的字段：`signed_in` 沿用已有的登录，`way` 是 `browser`、`code` 或 `paste`。`problem` 的 `said` 是服务的回复。`done` 的 `model` 是答上来的模型；原本就有能用的默认模型或起始生物时，两者都保持原样，`stays` 为 true；`creature` 是新的起始生物。关掉连接后会继续；新的尝试会取代它。请求体里的 `after` 是上一次的 `attempt`，沿用它的密钥。 |
 | `GET /api/setup/connect`、`DELETE /api/setup/connect` | 从头读取现有尝试的同样内容；没有时返回 404。`DELETE` 停掉它，或收起它的结果；带 `?attempt=` 时只处理那一个。`GET /api/setup` 的 `attempt` 是 `{id, request}`（不含密钥）或 null。 |
 | `POST /api/setup/code` | 提交登录页上显示的验证码，或它最后停在的网址：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | 生物改东西之前要不要先问：`{choice}` 是 `ask`、`free`，或 `later`（保持原样）。`free` 对正在运行的生物也生效。 |
-| `POST /api/setup/start` | 准备第一只生物：`{choice}` 是 `ready` 或 `own`；不带就用设置时连接出来的那只。返回 `{creature, folder, message, waits}`；`waits` 是还在为它安装的包，没有时是空串。 |
+| `POST /api/setup/start` | 准备第一只生物：`{choice}` 是 `ready` 或 `own`；不带就用设置时连接出来的那只。返回 `{creature, folder, message, waits}`；`waits` 是还在为它安装的扩展包，没有时是空串。 |
 | `GET /api/setup/installs`、`POST`、`DELETE /api/setup/installs/{name}` | KT 替用户安装、还没连接好的东西，`GET /api/setup` 里也有：`{installs}`，每项是 `{id, name, package, state, stage, done, total, hidden, signing_in, signs_in_here, command, text, fault, problem}`。`state` 是 `installing`、`waiting`、`failed`、`sign_in` 或 `ready`；`name` 是 `/api/programs` 里的程序或 `kt-biome`。`POST` 安装或继续，`DELETE` 停止。不需要开着页面，重启后会继续。旁边的 `starter` 是 `kt-biome` 目前的推荐内容。 |
 | `POST /api/setup/quiet` | 从开始页拿掉一行：`{about}` 是 `begin`（你想怎么开始）或某个安装的 `id`。 |
-| `GET /api/setup/offers` | `{offers}`：KT 推荐、这里还没装、这台主机用得上、这个用户也没关掉的包，每项是 `{package, program, kind, state, title, detail, button, ...}`。`kind` 是 `starter` 或 `program`，后者的 `program` 是它在 `/api/programs` 里的 id；`state` 是 `missing`，KT 自带的包则是 `ready`。 |
+| `GET /api/setup/offers` | `{offers}`：KT 推荐、这里还没装、这台主机用得上、这个用户也没关掉的扩展包，每项是 `{package, program, kind, state, title, detail, button, ...}`。`kind` 是 `starter` 或 `program`，后者的 `program` 是它在 `/api/programs` 里的 id；`state` 是 `missing`，KT 自带的扩展包则是 `ready`。 |
 | `POST /api/setup/offers/{package}` | 安装其中一个：`{offer, problem}`，两者有一个是 null。 |
 | `DELETE /api/setup/offers/{package}` | 以后别再向这个用户提它。 |
 | `GET /api/setup/tutorial` | 练习对话和当前这一课：`{available, session_id, creature_id, demo, lesson, after, texts}`。 |
@@ -247,7 +247,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/setup/answered` | 第一个问题已经得到回答。 |
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新开始提供设置。 |
 | `GET /api/programs` | 能当生物用的 Claude Code、Codex 和 Antigravity，每项是 `{id, name, detail, about, usable, asks_sign_in, installs, package, page, command, terms, button}`：机器上有没有装、登录了没有。查询参数：`lang`、`node`（一台已连接的机器）。 |
-| `POST /api/programs/{program}/prepare` | 缺包时安装，检查程序，返回启动这类生物需要的 `{creature, models: [{id, name}], model}`；用户得先做的事以 `{problem}` 返回，和设置时一样。`program` 是 `claude-code`、`codex` 或 `agy`。不会向任何模型发问。查询参数：`lang`、`node`。 |
+| `POST /api/programs/{program}/prepare` | 缺扩展包时安装，检查程序，返回启动这类生物需要的 `{creature, models: [{id, name}], model}`；用户得先做的事以 `{problem}` 返回，和设置时一样。`program` 是 `claude-code`、`codex` 或 `agy`。不会向任何模型发问。查询参数：`lang`、`node`。 |
 | `GET`、`POST`、`DELETE /api/programs/{program}/kept`、`POST .../kept/stop` | 手机上的 KT 应用里，针对 `claude-code` 和 `agy`：查程序准备到哪一步；安装、更新到最新版或继续其中任一步；删除；中断下载。都返回 `{kept: {version, newer, size, stage, done, total, begun, fault, expects: {download, size}}, signing_in}`。`stage` 是 `asking`、`fetching`、`unpacking`、`trying`、`waiting`（等网络，原因在 `fault`）或空串。`GET /api/programs` 的每一行带同样的 `kept`，在电脑上是 `null`，这时这些路由返回 404。 |
 | `DELETE /api/programs/{program}/sign-in` | 同样是手机上：结束在终端里等登录的那个程序，见 [`WS /ws/programs/{program}/sign-in`](#ws-wsprogramsprogramsign-in)。返回内容相同。 |
 | `POST /api/setup/withdraw` | 不再使用另一个应用的登录：`{source}`。 |
@@ -261,7 +261,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 路由 | |
 |---|---|
-| `GET /api/audit` | `{findings, silent, coming}`。每条是 `{id, level, values, items, fix, title, meaning, node}`：`level` 为 `others`（别人能用到）或 `owner`；`items` 指出问题在哪里，随 KohakuTerrarium 附带且没改过的包标为 `brought`；`node` 是某台已连接的机器，主机本身为空。`silent` 列出没回应的机器，`coming` 列出回应还在路上的机器：过会儿再问。 |
+| `GET /api/audit` | `{findings, silent, coming}`。每条是 `{id, level, values, items, fix, title, meaning, node}`：`level` 为 `others`（别人能用到）或 `owner`；`items` 指出问题在哪里，随 KohakuTerrarium 附带且没改过的扩展包标为 `brought`；`node` 是某台已连接的机器，主机本身为空。`silent` 列出没回应的机器，`coming` 列出回应还在路上的机器：过会儿再问。 |
 | `POST /api/audit/ask` | 让 `{node?}` 上的新对话在生物改东西之前先问。 |
 | `POST /api/audit/forget` | 让某个对话对它一直允许的某个工具重新发问：`{node?, creature, tool}`。 |
 | `PUT /api/auth/admin/registration` | 谁可以注册账号，保存在 `config.toml` 里；需要管理员角色：`{mode}` 为 `open`、`invite_only` 或 `admin_only`。 |
@@ -400,7 +400,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 ### `GET /api/app/old-copies`
 
-这台电脑上 KT 自己用不着了、可以删的东西：`{"items", "bytes"}`。每项有 `id`、`kind`、`version`、`path` 和 `bytes`。`kind` 是 `kept`（更新后留下来供回退的 KT）、`release`（apt 或 dnf 装它之前的 KT）或 `libraries`（包用的、给另一个 Python 装的库；`version` 是那个 Python 的版本）。仅限管理员。
+这台电脑上 KT 自己用不着了、可以删的东西：`{"items", "bytes"}`。每项有 `id`、`kind`、`version`、`path` 和 `bytes`。`kind` 是 `kept`（更新后留下来供回退的 KT）、`release`（apt 或 dnf 装它之前的 KT）或 `libraries`（扩展包用的、给另一个 Python 装的库；`version` 是那个 Python 的版本）。仅限管理员。
 
 ### `POST /api/app/old-copies/delete`
 
@@ -645,7 +645,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 ### `GET /api/node`
 
-生物在服务器进程里运行时是 `{"separate": false, "state": "ready"}`。否则 `state` 是 `starting`、`ready`、`busy`、`restarting` 或 `stopped`，还有 `since`（秒）、`crashes`、`exit_code`、`left_out`（没有重新打开的对话）和 `next_try`（KT 下次启动停掉进程的时间，1970 年起的秒数，否则 `null`）。`busy` 的进程超过 `KT_LOOP_END_SECONDS` 再多 10 秒没回应时，`hangs` 为 true；页面这时会提供重启，它没做完的轮次交给用户决定。两种情况都有 `disk_full`：KT 的磁盘是不是满了、因而只能读。生物还在用包更新前的代码时，另有 `old_code`：`packages` 是这些包，`losses` 是重启正在等的东西（每条格式见下面的 `GET /api/node/losses`），`at_next_start` 是要等 KT 本身下次启动的部分；`by_hand` 为 true 时（手机上的应用），只有 `POST /api/node/restart` 会重启生物。`WS /ws/changes` 用 `node` 这一类通知它的变化。
+生物在服务器进程里运行时是 `{"separate": false, "state": "ready"}`。否则 `state` 是 `starting`、`ready`、`busy`、`restarting` 或 `stopped`，还有 `since`（秒）、`crashes`、`exit_code`、`left_out`（没有重新打开的对话）和 `next_try`（KT 下次启动停掉进程的时间，1970 年起的秒数，否则 `null`）。`busy` 的进程超过 `KT_LOOP_END_SECONDS` 再多 10 秒没回应时，`hangs` 为 true；页面这时会提供重启，它没做完的轮次交给用户决定。两种情况都有 `disk_full`：KT 的磁盘是不是满了、因而只能读。生物还在用扩展包更新前的代码时，另有 `old_code`：`packages` 是这些扩展包，`losses` 是重启正在等的东西（每条格式见下面的 `GET /api/node/losses`），`at_next_start` 是要等 KT 本身下次启动的部分；`by_hand` 为 true 时（手机上的应用），只有 `POST /api/node/restart` 会重启生物。`WS /ws/changes` 用 `node` 这一类通知它的变化。
 
 ### `POST /api/node/start`、`POST /api/node/restart`
 
@@ -1080,7 +1080,7 @@ Codex 的用量和各项上限还剩多少。没登录时 `status` 是 `not_logg
 - 响应：`{"text", "model", "name"}`。
 - 失败时有 `detail: {"code", "message"}`：409 `no_model`、`no_key`、`bad_key`、`failed`；413 `too_long`；422 `silent`；429 `too_many`；502 `unreachable`。
 
-`GET /api/voice/voices` 列出包的声音；`POST /api/voice/say` 接受 `{"text", "voice", "language"}`，返回声音文件。
+`GET /api/voice/voices` 列出扩展包的声音；`POST /api/voice/say` 接受 `{"text", "voice", "language"}`，返回声音文件。
 
 #### `GET /api/settings/models`
 
@@ -1089,7 +1089,7 @@ Codex 的用量和各项上限还剩多少。没登录时 `status` 是 `not_logg
 #### `GET /api/settings/prices`
 
 - 查询参数：`model`，选择器（`provider/preset@variation`）或模型 id。
-- 响应：`{model, provider, subscription, price, own, long, long_above, source, read_on}`。`price` 是每百万 Token 的美元价格 `{input, cached, cache_write, output}`，价格未知时为 `null`。`own` 表示价格是用户填的。`long` 是输入超过 `long_above` 个 Token 的请求适用的单价。`subscription` 表示走包月套餐。`source` 是价目页，`read_on` 是读取日期。
+- 响应：`{model, provider, subscription, price, own, long, long_above, source, read_on}`。`price` 是每百万 Token 的美元价格 `{input, cached, cache_write, output}`，价格未知时为 `null`。`own` 表示价格是用户填的。`long` 是输入超过 `long_above` 个 Token 的请求适用的单价。`subscription` 表示走扩展包月套餐。`source` 是价目页，`read_on` 是读取日期。
 
 ### 工具和插件的默认值
 
@@ -1181,13 +1181,13 @@ KT 过多少天删掉[自己的日志文件](configuration.md#日志文件-logsj
 
 - **保存 ≠ 应用。** `PUT` 只写文件（做乐观并发检查）。`POST .../apply` 返回 `{"result": "applied_live" | "restart_required" | "rejected", "desired_revision", "running_revision", "warnings"}`，这样界面永远不会把只是存下来的文件说成已经在运行。
 - 状态响应里的注册项目录 DTO 带 `option_schema` / `option_defaults` / `prompt_preview`，给设置页的编辑器用。
-- 能用哪些是按节点算的，因为包是按节点安装的；改这些设置是 operator / 管理员的控制面操作，不是普通的 Drive 权限。
+- 能用哪些是按节点算的，因为扩展包是按节点安装的；改这些设置是 operator / 管理员的控制面操作，不是普通的 Drive 权限。
 
 ---
 
 ## 其他路由
 
-[HTTP 路由](http-routes.md)列出每一条路由和它的字段：目录、包和 Studio，查看保存的对话，账号，从其他设备使用，机器，更新，健康检查。它们各自做什么，看这些指南：[Studio](../guides/studio.md)、[包](../guides/packages.md)、[登录与 Token](../guides/authentication.md)、[使用多台机器](../guides/laboratory.md)、[UI 扩展](../guides/ui-extensions.md)。
+[HTTP 路由](http-routes.md)列出每一条路由和它的字段：目录、扩展包和 Studio，查看保存的对话，账号，从其他设备使用，机器，更新，健康检查。它们各自做什么，看这些指南：[Studio](../guides/studio.md)、[扩展包](../guides/packages.md)、[登录与 Token](../guides/authentication.md)、[使用多台机器](../guides/laboratory.md)、[UI 扩展](../guides/ui-extensions.md)。
 
 - 针对另一台机器的请求，用 `on_node` 或 `node` 指定那台机器。
 - 有几类路由在另一个地址上也同样能用。新客户端用第一个：
@@ -1278,7 +1278,7 @@ KT 过多少天删掉[自己的日志文件](configuration.md#日志文件-logsj
 
 告诉页面它显示的某个列表变了，页面再去请求对应的普通路由，不用一直轮询。不发内容，只发每个列表的戳记。断线重连后，戳记和之前相同的列表不必重读。
 
-- 发给服务器：`{watch: [kind, ...]}`，替换掉当前监听的集合。kind 有：`runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、`session:<id>`、`drives:<id>`、`drive:<session>/<drive>`、`guests:<id>`、`pearl:<session>/<creature>/<pearl>`（用保存时的名字，每段做 URL 编码）、`modules:<session>/<creature>`（它的工具和插件、它们的设置和现在能做什么）、`triggers:<session>/<creature>`、`memory:<session>/<creature>`、`prefs`（给用户所有浏览器设的值）、`settings`（整个 KT 的设置，含各服务的密钥和登录）、`accounts`（调用方能看到的账号、邀请和登录）、`audit`、`returns`（别的机器上没回来的对话）、`packages`（已装的包）、`saved_sessions`（各列表里展示的已保存对话信息，最后使用时间除外）、`pearls`（所有已保存对话的珍珠）、`node`、`nodes`、`remote_access`、`joining`（含被拒之门外的机器）、`gems`、`symbionts`、`gem:<id>` 和 `symbiont:<id>`（对应页面显示的内容）、`held`（在这里等离线机器的消息和回答）。不认识的 kind 不会出现在响应里。
+- 发给服务器：`{watch: [kind, ...]}`，替换掉当前监听的集合。kind 有：`runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、`session:<id>`、`drives:<id>`、`drive:<session>/<drive>`、`guests:<id>`、`pearl:<session>/<creature>/<pearl>`（用保存时的名字，每段做 URL 编码）、`modules:<session>/<creature>`（它的工具和插件、它们的设置和现在能做什么）、`triggers:<session>/<creature>`、`memory:<session>/<creature>`、`prefs`（给用户所有浏览器设的值）、`settings`（整个 KT 的设置，含各服务的密钥和登录）、`accounts`（调用方能看到的账号、邀请和登录）、`audit`、`returns`（别的机器上没回来的对话）、`packages`（已装的扩展包）、`saved_sessions`（各列表里展示的已保存对话信息，最后使用时间除外）、`pearls`（所有已保存对话的珍珠）、`node`、`nodes`、`remote_access`、`joining`（含被拒之门外的机器）、`gems`、`symbionts`、`gem:<id>` 和 `symbiont:<id>`（对应页面显示的内容）、`held`（在这里等离线机器的消息和回答）。不认识的 kind 不会出现在响应里。
 - 服务器发：开始监听后发 `{type: "watching", kinds, stamps}`，读得慢的列表加入时再发一次；有变化发 `{type: "changed", kinds, stamps}`（`stamps`：`{kind: text}`）；20 秒没有其他帧就发 `{type: "alive"}`。服务器每 4 到 16 秒读一次来源有变化的列表，大约每分钟全部读一遍；`projects` 和 `saved_sessions` 在对话开始、结束或成员变化时也会读。用户能设置的那些（`modules`、`triggers`、`memory`、`accounts`、`audit`、`settings`、`packages`、`prefs`、`joining`、`projects`、`session:<id>`）在改动类请求完成时就读；前五个除此之外大约每分钟读一次。任意机器上的一轮开始、问用户、继续或结束时，也会读 `open_sessions` 和 `session:<id>`，最多每半秒一次。
 - 列表以连接用户的身份读取，访问范围和对应路由一样。
 
@@ -1311,7 +1311,7 @@ KT 过多少天删掉[自己的日志文件](configuration.md#日志文件-logsj
 
 ### `WS /ws/extensions/owner`
 
-包界面背后那个模块的状态变化。
+扩展包界面背后那个模块的状态变化。
 
 ---
 

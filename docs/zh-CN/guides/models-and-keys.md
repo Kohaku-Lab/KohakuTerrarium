@@ -42,7 +42,7 @@ tags:
 |---|---|
 | ChatGPT | 点**登录**，或运行 `kt login codex`；KT 也能直接用 Codex CLI 的登录 |
 | Grok | 点**登录**；KT 也能直接用 Grok CLI 的登录 |
-| Claude、Google Antigravity | 用你自己登录好的 `claude` 或 `agy`，通过 `kt-claude-code`、`kt-agy` 这两个包，选了它们 KT 就会帮你装 |
+| Claude、Google Antigravity | 用你自己登录好的 `claude` 或 `agy`，通过 `kt-claude-code`、`kt-agy` 这两个扩展包，选了它们 KT 就会帮你装 |
 | Kimi Code、智谱 GLM Coding Plan、OpenCode Go | 在它们的网页上拿密钥，填到它的名字那里 |
 
 Claude Code、Codex 和 Antigravity 还可以带着自己的主循环和工具，作为[团队里的生物](connect-agents.md)。登录过期时，那一行会说明，旁边就是**重新登录**。

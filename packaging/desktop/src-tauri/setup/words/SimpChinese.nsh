@@ -10,7 +10,7 @@ LangString chooseMaintenanceOption ${LANG_SIMPCHINESE} "请选择要执行的维
 LangString chooseHowToInstall ${LANG_SIMPCHINESE} "请选择 ${PRODUCTNAME} 的安装方式。"
 LangString createDesktop ${LANG_SIMPCHINESE} "创建桌面快捷方式"
 LangString dontUninstall ${LANG_SIMPCHINESE} "不先卸载"
-LangString dontUninstallDowngrade ${LANG_SIMPCHINESE} "不先卸载（降级安装旧版必须先卸载）"
+LangString dontUninstallDowngrade ${LANG_SIMPCHINESE} "不先卸载（装旧版必须先卸载）"
 LangString failedToKillApp ${LANG_SIMPCHINESE} "无法关闭 {{product_name}}，请手动退出后再试。"
 LangString installingWebview2 ${LANG_SIMPCHINESE} "正在安装 WebView2..."
 LangString newerVersionInstalled ${LANG_SIMPCHINESE} "本机已安装更高版本的 ${PRODUCTNAME}，不建议降级安装旧版。如确需安装旧版，建议先卸载当前版本。请选择操作后点击“下一步”继续。"

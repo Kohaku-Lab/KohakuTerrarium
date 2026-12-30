@@ -17,7 +17,7 @@ tags:
 
 生物就是一只独立的 Agent：控制器 + 输入 + 输出 + 工具（外加可选的触发器、子代理、插件）。这篇教程走最短的一条路，把相关的部件都过一遍。
 
-## 第 1 步：安装默认包
+## 第 1 步：安装默认扩展包
 
 目标：把自带的生物（general、swe、researcher）装到本机，之后就能用 `@kt-biome/...` 引用它们。
 
@@ -25,7 +25,7 @@ tags:
 kt install https://github.com/Kohaku-Lab/kt-biome.git
 ```
 
-`kt install` 接受 git URL 或本地路径。装完后包在 `~/.kohakuterrarium/packages/kt-biome/`，任何配置都能用 `@kt-biome/...` 引用它。
+`kt install` 接受 git URL 或本地路径。装完后扩展包在 `~/.kohakuterrarium/packages/kt-biome/`，任何配置都能用 `@kt-biome/...` 引用它。
 
 验证一下：
 

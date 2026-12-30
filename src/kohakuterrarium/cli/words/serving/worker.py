@@ -38,7 +38,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "the host is older than this machine: update KohakuTerrarium on the host with `kt self-update`, start it again, and then this worker ({versions})": (
         "主機的 KohakuTerrarium 版本比這台電腦舊：請在主機執行 `kt self-update` 更新，重新啟動主機的 KT，再重新啟動這個 worker（{versions}）",
-        "主机的 KohakuTerrarium 比这台电脑的旧：请在主机执行 `kt self-update` 更新并重新启动，再重新启动这个 worker（{versions}）",
+        "主机的 KohakuTerrarium 比这台电脑的旧：请在主机执行 `kt self-update` 更新并重启，再重启这个 worker（{versions}）",
         "ホストの KohakuTerrarium がこのマシンより古いです。ホストで `kt self-update` を実行して起動し直し、そのあとこの worker を起動し直してください（{versions}）",
         "호스트의 KohakuTerrarium이 이 컴퓨터보다 오래되었습니다. 호스트에서 `kt self-update`로 업데이트하고 다시 시작한 뒤 이 worker를 다시 시작하세요({versions})",
         "Der Host ist älter als dieser Computer: Aktualisiere KohakuTerrarium dort mit `kt self-update`, starte es neu und dann diesen Worker ({versions})",

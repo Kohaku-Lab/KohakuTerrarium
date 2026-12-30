@@ -74,7 +74,7 @@ npm run build --prefix src/kohakuterrarium-frontend
 
 别的程序的登录信息，只有你选了这个登录或它的某个模型时，KT 才会去读；`kt setup --forget` 可以撤销。选了 Codex CLI 的登录后，它仍然存在 CLI 自己的文件里，KT 在那里给它续期，两边都能一直用。
 
-旁边还会推荐几个包：带现成生物和团队的 `kt-biome`（应用里自带）；电脑上装了 Claude Code 或 Google Antigravity 时，还有 `kt-claude-code` 或 `kt-agy`。之后实验室页面和终端界面里的一行提示会列出还没装的包，直到你装上，或者点 **暂不需要**。手动装：`kt install @kt-biome`，再 `kt list`。
+旁边还会推荐几个扩展包：带现成生物和团队的 `kt-biome`（应用里自带）；电脑上装了 Claude Code 或 Google Antigravity 时，还有 `kt-claude-code` 或 `kt-agy`。之后实验室页面和终端界面里的一行提示会列出还没装的扩展包，直到你装上，或者点 **暂不需要**。手动装：`kt install @kt-biome`，再 `kt list`。
 
 ## 在网页里第一次启动
 
@@ -82,7 +82,7 @@ npm run build --prefix src/kohakuterrarium-frontend
 
 **一步一步带我做** 一次带你走通一种接法：ChatGPT 订阅、Claude Code 或 Google Antigravity（从安装开始）、OpenRouter 密钥，或其他供应商。开了账号的服务器只有管理员能做设置，其他人会看到提示：主机还没设置好。
 
-如果 KT 就跑在手机上，Claude Code 和 Antigravity 可以[直接装在手机里](connect-agents.md#在-android-应用里不需要电脑)。Grok 只能在电脑上运行：点 **连接电脑端的 KT** 就能连过去。
+如果 KT 就跑在手机上，Claude Code 和 Antigravity 可以[直接装在手机里](connect-agents.md#在-android-应用里不需要电脑)。Grok 只能在电脑上运行：点 **连接电脑上的 KT** 就能连过去。
 
 以后想改这些回答：
 
@@ -100,7 +100,7 @@ npm run build --prefix src/kohakuterrarium-frontend
 
 ## 出问题的时候
 
-- **KT 提示自己缺了文件，或各部分对不上。** 可能是更新中途断了，也可能是别的包动了 KT 依赖的某个库。运行它给出的命令就行，对话和设置不会丢。`kt doctor` 会列出所有问题。
+- **KT 提示自己缺了文件，或各部分对不上。** 可能是更新中途断了，也可能是别的扩展包动了 KT 依赖的某个库。运行它给出的命令就行，对话和设置不会丢。`kt doctor` 会列出所有问题。
 - **挪过安装目录或更新中途断掉之后，找不到 `kt`，或它说找不到自己的 Python。** 这时 KT 的任何部分都跑不起来，按当初的方式重装一遍，比如 `<folder>/bin/python -m pip install --force-reinstall --no-deps kohakuterrarium`（Windows 上是 `<folder>\Scripts\python.exe`）。
 - **更新了却没变化，`kt --version` 还是旧版本号。** `PATH` 里还有另一个 KT 排在前面，比如应用带的那个排在 pip 装的前面。`kt --version` 会把它们全列出来，并给出删掉每一个的命令。
 - **用一行命令装好了，`kt` 启动的却还是旧的。** 旧的那一个排在 `PATH` 前面，常见的是 conda 里用 pip 装的。`~/.local/bin/kt shims check` 会说出它在哪里、用什么命令卸载（Windows 上是 `& "$env:LOCALAPPDATA\KohakuTerrarium\bin\kt.cmd" shims check`）。
