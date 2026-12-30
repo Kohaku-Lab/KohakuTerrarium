@@ -62,12 +62,13 @@ tags:
 
 **`glob`**：按修改时间排序的 glob。遵守 `.gitignore`，够数就提前停。直接执行。
 
-- 参数：`pattern`（必填）、`path`、`limit`（默认 100）、`gitignore`（默认 true）。
+- 参数：`pattern`（必填）、`path`、`limit`（默认 100）、`gitignore`（默认 true）、`timeout`（默认 60 秒）。
+- 每个目录只搜一次：链接指向的目录如果本来就在搜索范围内，就在它原本的位置搜，否则就顺着链接搜。起点在 `/proc`、`/sys` 上层的搜索会跳过这两个目录。超过 `timeout` 时，输出里会列出还没搜完的目录。`grep` 也一样。
 - 输出：工作目录里的文件给相对路径，目录之外的给绝对路径；`grep` 的打印方式相同。很长的列表如果都在同一个很深的目录下，目录只写一次（`.../ = src/deep/`），每条路径以 `.../` 开头。
 
 **`grep`**：在多个文件里做正则搜索。支持 `ignore_case`，跳过二进制文件。直接执行。
 
-- 参数：`pattern`（必填）、`path`、`glob`（搜哪些文件）、`limit`（默认 50）、`ignore_case`、`gitignore`（默认 true）。
+- 参数：`pattern`（必填）、`path`、`glob`（搜哪些文件）、`limit`（默认 50）、`ignore_case`、`gitignore`（默认 true）、`timeout`（默认 60 秒）。
 
 **`tree`**：列目录，Markdown 文件附上 YAML frontmatter 里的摘要。直接执行。
 

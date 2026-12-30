@@ -3,18 +3,22 @@
 The rules of ``.gitignore`` themselves are in ``test_ignore.py``.
 """
 
+import itertools
 import os
+import sys
 from pathlib import Path
 
 import pytest
 
 from kohakuterrarium.utils.file import walk as file_walk
 from kohakuterrarium.utils.file.walk import (
+    Watch,
     iter_matching_files,
     iter_matching_files_stat,
     walk_dirs,
     walk_files,
 )
+from tests.helpers.system.links import link_folder
 
 TREE = {
     ".gitignore": "*.log\n!keep.log\nbuild/\n",
@@ -83,6 +87,62 @@ def test_an_ignored_folder_is_not_opened_and_rules_are_not_read_in_vain(
     assert list(iter_matching_files(tmp_path, "**/*.py", gitignore=False))
 
 
+@pytest.mark.parametrize(
+    "links, found",
+    [
+        # up and back, more than once
+        ({"a/up": ".", "b/up": "."}, set()),
+        ({"a/out": ".."}, set()),
+        ({"a/to_b": "b", "b/to_a": "a"}, set()),
+        # to a folder of the walk: it is found at its own place, wherever the link is
+        ({"0": "b", "b/z": "a"}, set()),
+        # to one outside, or one that the walk leaves out: found under the first link
+        ({"b/data": "../beside", "z": "../beside"}, {"z/o.py", "z/in/p.py"}),
+        ({"b/h": ".hidden"}, {"b/h/h.py"}),
+        (
+            {"x": "../beside", "../beside/back": "a", "../beside/up": ".."},
+            {"x/o.py", "x/in/p.py"},
+        ),
+    ],
+)
+def test_a_folder_that_links_lead_to_is_walked_once(tmp_path, links, found):
+    root = tmp_path / "root"
+    _build(tmp_path / "beside", {"o.py": "", "in": {"p.py": ""}})
+    _build(root, {"a": {"a.py": ""}, "b": {"b.py": ""}, ".hidden": {"h.py": ""}})
+    for link, target in links.items():
+        link_folder(root / link, (root / target).resolve())
+    files = list(itertools.islice(walk_files(root), 100))
+    assert sorted(_names(root, files)) == sorted({"a/a.py", "b/b.py"} | found)
+    assert len(files) == 2 + len(found)
+    assert len(list(itertools.islice(walk_dirs(root), 100))) < 7
+    for pattern in ("**/*.py", "a/**/*.py"):
+        list(itertools.islice(iter_matching_files(root, pattern), 100))
+    assert _names(root / "a", walk_files(root / "a")) >= {"a.py"}
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="only Linux has /proc")
+def test_a_walk_from_the_top_leaves_out_what_the_kernel_shows_as_files():
+    above, inside = Watch(), Watch()
+    list(itertools.islice(walk_dirs(Path("/"), watch=above), 2))
+    assert above.system == ["/proc", "/sys"] or above.system == ["/sys", "/proc"]
+    folders = list(itertools.islice(walk_dirs(Path("/proc/self"), watch=inside), 5))
+    assert len(folders) == 5 and "/proc" not in inside.system
+
+
+def test_a_walk_that_ends_early_knows_what_it_did_not_look_at(tmp_path):
+    _build(tmp_path, {"a": {"a.py": "", "in": {}}, "b": {"b.py": ""}, "c.py": ""})
+    watch = Watch()
+    files = walk_files(tmp_path, watch=watch)
+    assert next(files).name == "c.py"
+    assert next(files).name == "a.py"
+    assert watch.unfinished() == [tmp_path / "a", tmp_path / "b"]
+    watch.stop()
+    assert list(files) == [] and not watch.cut
+    late = Watch(until=0)
+    assert list(walk_files(tmp_path, watch=late)) == [] and late.cut
+    assert late.unfinished() == [tmp_path]
+
+
 @pytest.mark.parametrize("fails", ["the folder", "its entry"])
 def test_what_cannot_be_read_does_not_end_the_walk(tmp_path, monkeypatch, fails):
     _build(tmp_path, {"sub": {"a.py": ""}, "ok.py": ""})
@@ -91,6 +151,7 @@ def test_what_cannot_be_read_does_not_end_the_walk(tmp_path, monkeypatch, fails)
     class _Entry:
         def __init__(self, entry):
             self.name, self.path, self._entry = entry.name, entry.path, entry
+            self.is_symlink = entry.is_symlink
 
         def is_dir(self):
             if self.name == "sub":
@@ -228,11 +289,12 @@ def test_a_pattern_opens_only_the_folders_it_names(
     class _Entry:
         def __init__(self, entry):
             self.name, self.path, self.is_dir = entry.name, entry.path, entry.is_dir
-            self._entry = entry
+            self.is_symlink, self._entry = entry.is_symlink, entry
 
-        def stat(self):
-            asked.append(self.name)
-            return stat(self._entry)
+        def stat(self, *, follow_symlinks=True):
+            if follow_symlinks:
+                asked.append(self.name)
+            return stat(self._entry, follow_symlinks=follow_symlinks)
 
     found = {path.name for path in iter_matching_files(tmp_path, pattern)}
     assert found == {"a.py"}

@@ -13,7 +13,7 @@ stay at the top level.
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `__init__.py` | The classes, loaded at first use; the catalog functions |
 | `registry.py`                | Backward-compatible re-exports from `builtins.tool_catalog`                                                       |
-| `files/`                     | `read`, `write`, `edit` (refuses a file that changed during the call), `multi_edit` (atomic or policy-driven batch of ordered edits), `glob`, `grep` (ripgrep-backed), `tree` (.gitignore-aware), `pdf` (the pages of a PDF, for `read` and `web_fetch`), `missing` (what they say about a path that is not there) |
+| `files/`                     | `read`, `write`, `edit` (refuses a file that changed during the call), `multi_edit` (atomic or policy-driven batch of ordered edits), `glob`, `grep` (ripgrep-backed), `tree` (.gitignore-aware), `pdf` (the pages of a PDF, for `read` and `web_fetch`), `missing` (what they say about a path that is not there), `searching` (how long a search may take, and what it says it left out) |
 | `bash/`                      | `bash` (shell commands) and its Windows backend                                                                   |
 | `notebook/`                  | `notebook_read` / `notebook_edit` (cell-aware Jupyter `.ipynb`), shared parsing and mutation `utils`              |
 | `web/`                       | `web_fetch` (`page/`: the page itself, an empty browser, the reader service; or direct DeepSeek Fetch), `web_search` (DuckDuckGo, Codex subscription, DeepSeek Search / legacy Responses), the DeepSeek adapter |

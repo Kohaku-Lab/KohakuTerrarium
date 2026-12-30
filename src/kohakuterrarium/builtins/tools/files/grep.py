@@ -4,13 +4,13 @@ import asyncio
 import io
 import os
 import re
-import threading
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tools.files.missing import file_not_found
+from kohakuterrarium.builtins.tools.files.searching import left_out, watch_for
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -26,8 +26,9 @@ from kohakuterrarium.utils.file.guard import (
 )
 from kohakuterrarium.utils.file.listing import fold_paths, shown_folder, shown_path
 from kohakuterrarium.utils.file.text.encoding import encoding_of, shown
-from kohakuterrarium.utils.file.walk import iter_matching_files
+from kohakuterrarium.utils.file.walk import Watch, iter_matching_files
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.timing.timeouts import resolve_timeout_arg
 
 logger = get_logger(__name__)
 
@@ -101,6 +102,9 @@ class GrepTool(BaseTool):
             "no",
             "0",
         )
+        seconds, wrong = resolve_timeout_arg(args, self.config.timeout)
+        if wrong:
+            return ToolResult(error=wrong)
 
         try:
             flags = re.IGNORECASE if case_insensitive else 0
@@ -109,22 +113,23 @@ class GrepTool(BaseTool):
             return ToolResult(error=f"Invalid regex: {e}")
 
         folder = context.working_dir.resolve() if context else None
+        watch = watch_for(seconds)
         try:
             if base.is_file():
                 files_iter = iter([base])
             else:
                 files_iter = iter_matching_files(
-                    base, file_pattern, gitignore=follow_gitignore
+                    base, file_pattern, gitignore=follow_gitignore, watch=watch
                 )
 
             if context and context.path_guard:
                 files_iter = context.path_guard.finds(files_iter)
 
-            search = _Search(regex, folder, limit)
+            search = _Search(regex, folder, limit, watch)
             try:
                 await asyncio.to_thread(search.run, files_iter)
             finally:
-                search.stop.set()
+                watch.stop()
             matches, files_searched = search.found, search.files
             # The reported total becomes a lower bound at the cap, trading
             # exhaustive counts for bounded traversal on large repositories.
@@ -153,6 +158,8 @@ class GrepTool(BaseTool):
                 )
             else:
                 last = f"({len(matches)} matches in {searched})"
+            if notes := left_out(watch, seconds, folder, found=bool(matches)):
+                last += f"\n{notes}"
             output = "\n".join([*lines, "", last] if lines else [last])
 
             logger.debug(
@@ -178,15 +185,15 @@ class _Match:
 
 @dataclass
 class _Search:
-    """One search through files, in a thread of its own; ``stop`` ends it early."""
+    """One search through files, in a thread of its own, until ``watch`` ends it."""
 
     regex: re.Pattern[str]
     folder: Path | None
     limit: int
+    watch: Watch
     found: list[_Match] = field(default_factory=list)
     # How many text files were looked at.
     files: int = 0
-    stop: threading.Event = field(default_factory=threading.Event)
     # The pattern when it is a plain word or several, which a match has to hold.
     _word: str = ""
 
@@ -199,7 +206,7 @@ class _Search:
     def run(self, paths: Iterable[Path]) -> None:
         """Search ``paths`` until there are as many matches as asked for (blocking)."""
         for path in paths:
-            if self.stop.is_set():
+            if self.watch.over():
                 return
             # A pipe or a device would block at the first read; Windows has none.
             if os.name == "posix" and not path.is_file():
@@ -257,7 +264,7 @@ class _Search:
                     raise UnicodeDecodeError(codec, b"\0", 0, 1, "UTF-16")
                 found += self._matching(lines, number, len(found))
                 number += len(lines)
-                if self.stop.is_set() or len(self.found) + len(found) >= self.limit:
+                if self.watch.over() or len(self.found) + len(found) >= self.limit:
                     break
         return found
 

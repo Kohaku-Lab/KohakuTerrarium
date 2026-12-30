@@ -18,6 +18,7 @@ time, newest first.
 | path | string | no | Directory to search from; defaults to the working directory |
 | limit | integer | no | Maximum paths to return, default 100 |
 | gitignore | boolean | no | Follow scoped `.gitignore` rules; default true. Set false to disable this filtering |
+| timeout | number | no | Seconds to search, default 60; 0 for no limit |
 
 ## Behavior
 
@@ -25,6 +26,11 @@ time, newest first.
   they stand.
 - `gitignore=false` disables only `.gitignore` filtering. Recursive traversal
   still skips dot-prefixed entries and built-in dependency/cache directories.
+- Each folder is searched once. One that a link leads to is listed at its own
+  place when that is below `path`, else under the link.
+- A search from `/` leaves out `/proc` and `/sys`; name one as `path` to search it.
+- After `timeout` the result holds what was found so far and names the folders that
+  were not searched to the end.
 
 ## Limits
 

@@ -240,6 +240,10 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "type": "boolean",
                 "description": "Follow .gitignore rules (default true)",
             },
+            "timeout": {
+                "type": "number",
+                "description": "Seconds to search (default 60, 0 = no limit)",
+            },
         },
         "required": ["pattern"],
     },
@@ -261,6 +265,10 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "gitignore": {
                 "type": "boolean",
                 "description": "Follow .gitignore rules (default true)",
+            },
+            "timeout": {
+                "type": "number",
+                "description": "Seconds to search (default 60, 0 = no limit)",
             },
         },
         "required": ["pattern"],
