@@ -37,7 +37,7 @@ class _LockOfStore:
 _locks: "WeakKeyDictionary[Any, _LockOfStore]" = WeakKeyDictionary()
 
 
-def _writing_in(path: str | Path) -> threading.Lock | None:
+def _writing_in(path: str | Path) -> "threading.Lock | None":
     """What a write into the copy at ``path`` holds, by whichever name of its folder."""
     return _kept.get(file_key(path)) if _kept else None
 
