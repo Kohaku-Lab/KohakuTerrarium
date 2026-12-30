@@ -2,7 +2,7 @@
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { expect, it, vi } from "vitest"
-import { nextTick } from "vue"
+import { nextTick, ref } from "vue"
 
 import { chooseClient, currentClient } from "../hearing/client"
 import VoiceChoices from "./VoiceChoices.vue"
@@ -22,11 +22,23 @@ it("allows a guest to choose on this device without exposing host controls", asy
     const all = {
       settings: { value: { model: "house", models: [{ selector: "house", name: "House" }] } },
       busy: { value: false },
-      error: { value: "" },
+      error: ref(""),
     }
     const wrapper = mount(VoiceChoices, { props: { all } })
     expect(wrapper.find("[data-test=voice-follow]").exists()).toBe(false)
-    await wrapper.get('[data-test="voice-browser-ext:qa/ear"]').trigger("click")
+    const row = wrapper.get('[data-test="voice-browser-ext:qa/ear"]')
+    const storage = vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+      throw new DOMException("Full", "QuotaExceededError")
+    })
+    try {
+      await row.trigger("click")
+      expect(row.attributes("aria-pressed")).toBe("false")
+      expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+    } finally {
+      storage.mockRestore()
+    }
+    await row.trigger("click")
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     expect(currentClient()).toEqual(ear)
     await wrapper.get("[data-test=voice-browser-server]").trigger("click")
     expect(currentClient()).toBeNull()
@@ -56,7 +68,7 @@ it.each([true, false])(
         value: { model: one.selector, local: [one], models: [], offered: [], providers: [] },
       },
       busy: { value: false },
-      error: { value: "" },
+      error: ref(""),
       choose: async (selector) => accepted && selector === one.selector,
     }
     const wrapper = mount(VoiceChoices, {

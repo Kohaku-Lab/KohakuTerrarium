@@ -23,6 +23,8 @@ export default {
     "voiceModel.browserHint":
       "Only for this browser. The package receives the recording instead of the KT host. Choose a package you trust.",
     "voiceModel.browserServer": "The model of KT",
+    "voiceModel.browserSaveFailed":
+      "This browser could not save your choice. Check site storage and try again.",
     "voiceModel.browserMissing": "Not available in this browser now.",
     "voiceModel.here": "On this computer",
     "voiceModel.hereHint":
@@ -98,6 +100,7 @@ export default {
     "voiceModel.browserHint":
       "選擇只對目前的瀏覽器生效。錄音交給套件處理，不送到 KT 主機。請只選擇你信任的套件。",
     "voiceModel.browserServer": "用 KT 的模型",
+    "voiceModel.browserSaveFailed": "瀏覽器無法儲存你的選擇。請檢查網站儲存空間後再試。",
     "voiceModel.browserMissing": "現在不能在這個瀏覽器裡使用。",
     "voiceModel.here": "在這台電腦上",
     "voiceModel.hereHint":
@@ -171,6 +174,7 @@ export default {
     "voiceModel.browserHint":
       "选择仅对当前浏览器生效。录音交给扩展包处理，不发给 KT 主机。请只选择你信任的包。",
     "voiceModel.browserServer": "用 KT 的模型",
+    "voiceModel.browserSaveFailed": "浏览器无法保存你的选择。请检查网站存储空间后重试。",
     "voiceModel.browserMissing": "现在不能在这个浏览器里使用。",
     "voiceModel.here": "在这台电脑上",
     "voiceModel.hereHint":
@@ -245,6 +249,8 @@ export default {
     "voiceModel.browserHint":
       "このブラウザーだけの設定です。録音は KT ホストではなくパッケージに渡されます。信頼できるものを選んでください。",
     "voiceModel.browserServer": "KT のモデルを使う",
+    "voiceModel.browserSaveFailed":
+      "このブラウザーに選択を保存できませんでした。サイトのストレージを確認して、もう一度お試しください。",
     "voiceModel.browserMissing": "今はこのブラウザーで使えません。",
     "voiceModel.here": "このコンピューターで",
     "voiceModel.hereHint":
@@ -320,6 +326,8 @@ export default {
     "voiceModel.browserHint":
       "이 브라우저에만 적용됩니다. 녹음은 KT 호스트 대신 패키지가 받습니다. 신뢰하는 패키지만 선택하세요.",
     "voiceModel.browserServer": "KT의 모델 사용",
+    "voiceModel.browserSaveFailed":
+      "브라우저에서 선택을 저장할 수 없습니다. 사이트 저장 공간을 확인한 후 다시 시도하세요.",
     "voiceModel.browserMissing": "지금은 이 브라우저에서 쓸 수 없습니다.",
     "voiceModel.here": "이 컴퓨터에서",
     "voiceModel.hereHint":
@@ -396,6 +404,8 @@ export default {
     "voiceModel.browserHint":
       "Nur für diesen Browser. Das Paket erhält die Aufnahme statt des KT-Hosts. Wähle nur ein Paket, dem du vertraust.",
     "voiceModel.browserServer": "Das Modell von KT verwenden",
+    "voiceModel.browserSaveFailed":
+      "Dieser Browser konnte die Auswahl nicht speichern. Prüfe den Websitespeicher und versuche es erneut.",
     "voiceModel.browserMissing": "In diesem Browser gerade nicht verfügbar.",
     "voiceModel.here": "Auf diesem Computer",
     "voiceModel.hereHint":

@@ -4,7 +4,7 @@
  * A ``voice-recognizer`` contribution is one model offered in voice settings,
  * selected by its ``ext:<package>/<id>`` key. The package entry binds the
  * recognise function with ``kt.registerVoiceRecognizer``; the function takes
- * ``{ samples, language, signal }`` (16 kHz mono Int16 samples) and resolves
+ * ``{ samples, language, words, signal }`` (16 kHz mono Int16 samples) and resolves
  * to the recognised text. Entries exist only while their package is usable
  * and loaded.
  */
@@ -22,7 +22,8 @@ export const VOICE_RECOGNIZER_KIND = "voice-recognizer"
 /** Loaded recognizers by selector (``ext:<package>/<id>``). */
 const voiceRecognizers = new Map()
 
-const USABLE_STATUS = ["idle", "loading", "loaded"]
+// A failed entry load can be retried; manifest errors remain unavailable.
+const USABLE_STATUS = ["idle", "loading", "loaded", "error"]
 
 function packageUsable(record) {
   return (

@@ -7,7 +7,7 @@ import { keepAwake } from "@/features/voice/conversation/keepAwake"
 import { talking } from "@/features/voice/conversation/talking"
 import { aboutFailure, failureOf } from "@/features/voice/hearing/failure"
 import { currentClient } from "@/features/voice/hearing/client"
-import { hearWith, sourceAt } from "@/features/voice/hearing/hearWith"
+import { hearWith, sourceAt, vocabulary } from "@/features/voice/hearing/hearWith"
 import { hearsNear, lookForModel } from "@/features/voice/hearing/model"
 import { browserRecognizers } from "@/features/voice/recognizers"
 import { leaveMicrophone, takeMicrophone } from "@/features/voice/microphone/holder"
@@ -56,6 +56,7 @@ export function useConversation({ place, at, names, write, send }) {
   const levels = ref([])
   /** The source the microphone opened with, `{ kind, selector?, label? }`, null while off. */
   const bound = shallowRef(null)
+  let words = null
   /** The pieces that are not written down yet, the first of them under way. */
   const waiting = shallowRef([])
   let microphone = null
@@ -100,7 +101,8 @@ export function useConversation({ place, at, names, write, send }) {
     problem.value = null
     reason.value = ""
     // Pausing and retrying keep the route of this conversation until End.
-    const source = bound.value || sourceAt(currentClient())
+    bound.value ??= sourceAt(currentClient())
+    const source = bound.value
     state.value = "opening"
     if (source.kind === "client") {
       const engine = await browserRecognizers.load(source.selector)
@@ -127,7 +129,7 @@ export function useConversation({ place, at, names, write, send }) {
       if (reasonOf(error) === "off") return pause("away")
       return fail(reasonOf(error))
     }
-    bound.value = source
+    if (source.kind === "client") words ??= vocabulary()
     const slow = source.kind === "client" || !hearsNear.value
     ear = followVoice({ pause: pauseThatEnds.value, ...(slow && { whole: WHOLE_S }) })
     ear.over(!!reading.value)
@@ -188,6 +190,7 @@ export function useConversation({ place, at, names, write, send }) {
     saved = false
     keptAt = null
     bound.value = null
+    words = null
     writing = null
     problem.value = null
     if (endCurrent !== end) return
@@ -282,6 +285,7 @@ export function useConversation({ place, at, names, write, send }) {
           joined(pieces.map((one) => one.samples)),
           aboutIt(),
           signal,
+          words,
         )
         if (signal.aborted) return
         heard = true

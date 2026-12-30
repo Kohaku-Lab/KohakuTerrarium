@@ -35,14 +35,18 @@ export const clientChosen = computed(() => {
 /** Choose the recognizer of `selector`, shown as `label`, for this browser. */
 export function chooseClient({ selector, label }) {
   if (!selector) return
-  writeLocalPref(accountKey(KEY), JSON.stringify({ selector, label: label || selector }))
-  version.value++
+  return save(JSON.stringify({ selector, label: label || selector }))
 }
 
 /** Give the speaking back to the model of KT. */
 export function clearClient() {
-  writeLocalPref(accountKey(KEY), null)
+  return save(null)
+}
+
+function save(value) {
+  const saved = writeLocalPref(accountKey(KEY), value)
   version.value++
+  return saved
 }
 
 if (typeof window !== "undefined")

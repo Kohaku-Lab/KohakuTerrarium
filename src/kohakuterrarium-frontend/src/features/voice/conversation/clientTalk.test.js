@@ -139,7 +139,7 @@ it("hears a sentence in the browser, writes it down and sends it after a pause w
   await talk.open()
   expect(talk.state.value).toBe("open")
   expect(talk.bound.value).toEqual({ kind: "client", ...EAR })
-  expect(server.settings).toBe(0)
+  expect(server.settings).toBe(1)
 
   speakInto(quiet(20))
   speakInto(loud(15))
@@ -179,6 +179,11 @@ it("does not strand the next sentence behind a slow send", async () => {
   release()
   await vi.waitFor(() => expect(server.sent).toBe(2))
   expect(writes).toHaveLength(2)
+  expect(say.calls[1].words).toEqual(["Karyo", "till"])
+  expect(server.settings).toBe(1)
+  talk.end()
+  await talk.open()
+  expect(server.settings).toBe(2)
 })
 
 it("saves pending speech if the recognizer disappears during a pause", async () => {
@@ -256,11 +261,13 @@ it("opens no microphone when the browser recognizer is missing, and hears once i
   expect(mic.opens).toBe(0)
   expect(server.settings).toBe(0)
 
+  clearClient()
   say.engine = async (request) => {
     say.calls.push(request)
     return "back again"
   }
   await talk.open()
+  expect(talk.bound.value).toEqual({ kind: "client", ...EAR })
   expect(talk.state.value).toBe("open")
   expect(mic.opens).toBe(1)
   speakInto(quiet(20))

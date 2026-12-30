@@ -519,6 +519,7 @@ def test_a_package_writes_down_what_is_said_in_the_browser(tmp_path, browser):
 
         # Hands-free with the model in this browser: one pause sends once, nothing uploads.
         box.fill("")
+        before_talk = len(requests)
         page.evaluate("window.__qaAsr = { text: 'Count it' }")
         page.locator("[data-test=talk-button]:visible").click(timeout=SHOWN)
         page.evaluate("window.speaks(false)")
@@ -543,6 +544,8 @@ def test_a_package_writes_down_what_is_said_in_the_browser(tmp_path, browser):
         )
         page.evaluate("window.speaks(false)")
         page.locator("[data-test=talk-line][data-state=failed]").wait_for(timeout=SHOWN)
+        # Both sentences share the vocabulary fetched at the start of the talk.
+        assert sum("/api/settings/voice" in url for url in requests[before_talk:]) == 1
         page.locator("[data-test=talk-end]").click()
         page.locator("[data-test=talk-line]").wait_for(state="detached", timeout=SHOWN)
         write_on_retry("the second try")

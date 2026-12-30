@@ -2,7 +2,7 @@
   <div class="flex flex-col min-w-0" data-test="voice-choices">
     <p v-if="all.error.value" class="m-0 px-2 pb-2 kt-text-caption text-coral-shadow dark:text-coral-light break-words" role="alert" data-test="voice-error">{{ t("voiceModel.failed", { error: all.error.value }) }}</p>
     <div role="group" :aria-label="t('voiceModel.model')" class="flex flex-col">
-      <BrowserModels :server-name="nameOf(settings.model || settings.usual) || ''" :may-change="mayChange" :busy="busy" />
+      <BrowserModels @choose="chooseInBrowser" :server-name="nameOf(settings.model || settings.usual) || ''" :may-change="mayChange" :busy="busy" />
       <template v-if="mayChange">
         <button v-if="!clientChosen || settings.model" type="button" :class="ROW" :aria-pressed="selected === null" :disabled="busy" data-test="voice-follow" @click="chooseOnServer(null)">
           <span class="flex-1 min-w-0">
@@ -45,7 +45,7 @@ import AddVoiceModel from "@/features/voice/settings/AddVoiceModel.vue"
 import BrowserModels from "@/features/voice/settings/BrowserModels.vue"
 import LocalModel from "@/features/voice/settings/LocalModel.vue"
 import OfferedService from "@/features/voice/settings/OfferedService.vue"
-import { clearClient, clientChosen } from "@/features/voice/hearing/client"
+import { chooseClient, clearClient, clientChosen } from "@/features/voice/hearing/client"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 import { openSettingsSection } from "@/state/settings/settingsNav"
@@ -87,8 +87,13 @@ function use(one) {
   return chooseOnServer(one.selector)
 }
 
+function chooseInBrowser(one) {
+  const saved = one ? chooseClient(one) : clearClient()
+  props.all.error.value = saved ? "" : t("voiceModel.browserSaveFailed")
+}
+
 /** A model of KT hears again: the browser is no longer the one that chooses. */
 async function chooseOnServer(selector) {
-  if (await props.all.choose(selector)) clearClient()
+  if (await props.all.choose(selector)) chooseInBrowser(null)
 }
 </script>

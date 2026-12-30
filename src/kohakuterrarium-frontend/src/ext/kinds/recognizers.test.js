@@ -55,6 +55,23 @@ describe("voice recognizers", () => {
     expect(await loadVoiceRecognizer("ext:bad/y")).toBeNull()
   })
 
+  it("can retry a transient entry failure without refreshing the manifest", async () => {
+    const pkg = declare("qa", [{ kind: "voice-recognizer", id: "ear" }])
+    registerPackageContributions(pkg)
+    const key = "ext:qa/ear"
+    expect(
+      await loaded(key, async () => {
+        pkg.status = "error"
+        throw new Error("offline")
+      }),
+    ).toBeNull()
+    const engine = await loaded(key, async () => {
+      pkg.status = "loaded"
+      provideVoiceRecognizer("qa", "ear", async () => "back", new AbortController().signal)
+    })
+    expect(await engine()).toBe("back")
+  })
+
   it("registers only manifest-declared recognizers and keeps the first function", async () => {
     const alpha = declare("alpha", [
       { kind: "voice-recognizer", id: "ear", label: "Ear" },

@@ -3,13 +3,10 @@ import { createPinia, setActivePinia } from "pinia"
 import { nextTick, ref } from "vue"
 import { afterEach, expect, it, vi } from "vitest"
 
-const look = vi.hoisted(() => ({ loaded: [], settings: 0 }))
+const look = vi.hoisted(() => ({ loaded: [] }))
 vi.mock("@/platform/api/voice", () => ({
   voiceAPI: {
-    settings: async () => {
-      look.settings++
-      return { models: [] }
-    },
+    settings: async () => ({ models: [] }),
     hear: async () => {
       throw new Error("the server must not hear this")
     },
@@ -77,10 +74,9 @@ it("is paused when the app of a phone is left before anything was heard, and goe
   expect(talk.state.value).toBe("off")
 })
 
-it("uses a model of this browser with the microphone of the phone, without asking the server for a model", async () => {
+it("uses a model of this browser with the microphone of the phone", async () => {
   setActivePinia(createPinia())
   look.loaded = []
-  look.settings = 0
   chooseClient({ selector: "ext:kt-qa/ear", label: "Ear" })
   const asked = []
   window.KohakuBridge = {
@@ -128,7 +124,6 @@ it("uses a model of this browser with the microphone of the phone, without askin
   })
   expect(asked).toContain("mic-start")
   expect(look.loaded).toEqual(["ext:kt-qa/ear"])
-  expect(look.settings).toBe(0)
   box.unmount()
   expect(talk.state.value).toBe("off")
 })
