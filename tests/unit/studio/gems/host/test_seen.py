@@ -52,9 +52,12 @@ async def test_what_it_looked_at_is_no_news(life, ruby, heard, inside):
 
     # What the session does after that is news again.
     await creature.agent.run("go on")
+    life.minds.gem = ["The text is written."]
     await life.pass_time(120)
     (wake,) = life.wakes(start)
     assert wake["reasons"] == ["a session has finished: Mine"]
+    # What it says of it alone is no quiet wake: the user would miss the result.
+    assert wake["said"] == "The text is written." and not wake["nothing"]
 
 
 @pytest.mark.parametrize("case", ["its turn fails", "it saw only the list"])

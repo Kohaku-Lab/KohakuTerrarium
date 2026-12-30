@@ -108,6 +108,11 @@ def heard(news: Iterable[dict[str, Any]]) -> list[str]:
     return reasons
 
 
+def is_result(reason: str) -> bool:
+    """Whether it woke for what became of a session."""
+    return reason.startswith(tuple(_SESSIONS.values()))
+
+
 def why(reason: str) -> dict[str, str]:
     """A reason to wake as its ``kind`` and, where it has some, its own ``text``."""
     if reason in _WHY:
@@ -170,6 +175,7 @@ __all__ = [
     "WROTE",
     "heard",
     "is_letter",
+    "is_result",
     "trouble",
     "why",
 ]

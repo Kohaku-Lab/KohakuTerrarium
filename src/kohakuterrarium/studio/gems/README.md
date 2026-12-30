@@ -73,7 +73,8 @@ gems/
   says so, once for a letter (`GemState.asked`); a turn the user stopped has none.
 - `host/traces.py` tells whether the commands of a wake left a commit, a branch or a changed
   file; without that, and without a deed, the diary calls the wake `nothing`. A new note or
-  time of an entry of the list is no deed; the look back at the week is never `nothing`.
+  time of an entry of the list is no deed; the look back at the week is never `nothing`, and
+  neither is a wake for what became of a session, when it says something.
 - A wake after an hour's pause begins with `Agent.shorten_old_results`: no provider has the
   conversation in its cache any more, and the tool results of earlier wakes are most of it.
   Results of `NOTES` stay whole, what was shortened stays as it is, and the wake says so.
