@@ -13,7 +13,7 @@ from kohakuterrarium.studio.node.sessions.handles import has_session, session_ha
 from kohakuterrarium.studio.node.sessions.listed import show_in_lists
 from kohakuterrarium.studio.node.sessions.names import file_meta
 from kohakuterrarium.studio.sessions.handles import Session
-from kohakuterrarium.studio.sessions.module_defaults import asking_first
+from kohakuterrarium.studio.sessions.module_defaults import session_defaults
 from kohakuterrarium.studio.sessions.registry import meta_for, session_pwd
 from kohakuterrarium.studio.sessions.store_attach import (
     attach_session_store_for_creature,
@@ -90,7 +90,7 @@ async def _add_creature(
         start=False,
         pwd=session_pwd(service, session_id),
         io="hosted",
-        settings=asking_first() if watched else None,
+        settings={"defaults": session_defaults(watched)},
         **(placed or _place_of_all(engine, session_id)),
     )
     creature_id = creature.creature_id

@@ -1,6 +1,7 @@
 export default {
   "settings.section.modules": "工具與外掛",
-  "settings.desc.modules": "新開的對話裡，工具和外掛怎麼運作。生物自己有設定的話，照它的。",
+  "settings.desc.modules":
+    "新開的對話，還有你加進對話的生物，工具和外掛怎麼運作。生物自己有設定的話，照它的。",
   "settings.modules.sessionHint": "改的是選到的生物在這段對話裡的設定，會跟著對話一起存。",
   "settings.modules.tools": "工具",
   "settings.modules.plugins": "外掛",
