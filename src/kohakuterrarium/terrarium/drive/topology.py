@@ -27,13 +27,14 @@ into the destination graph(s).
   cloning is unsupported in v1.
 """
 
+from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from functools import partial
 from typing import Any
 
-from kohakuterrarium.terrarium.drive.delivery.delivery import RunningTurn
+from kohakuterrarium.terrarium.drive.delivery.delivery import QUEUED_STATES, RunningTurn
 from kohakuterrarium.terrarium.drive.errors import DriveError, DriveValidationError
 from kohakuterrarium.terrarium.drive.models import (
     SYSTEM_ACTOR,
@@ -107,7 +108,7 @@ class _DriveSource:
         payload["deliveries"] = [
             pack_drive_delivery(
                 replace(row, state="admitted", admitted_at=now)
-                if row.delivery_id in self.given and row.state == "claimed"
+                if row.delivery_id in self.given and row.state in QUEUED_STATES
                 else row
             )
             for row in rows
@@ -185,26 +186,43 @@ async def drain(runtime: Any) -> None:
         turns = [turn for m in managers for turn in m.dispatcher.give_up_turns()]
         for source in captured:
             source.given = {turn.delivery.delivery_id for turn in turns}
+        hand_over = partial(_take_over, runtime, turns, after)
         try:
-            await apply()
+            await apply(hand_over)
+        except BaseException:
+            for manager in managers:
+                manager.dispatcher.give_again()
+            raise
         finally:
-            _take_over(runtime, turns)
+            hand_over()
         for gid in after:
             await _reconcile_graph(engine, runtime.registry, gid)
 
 
-def _take_over(runtime: Any, turns: list[RunningTurn]) -> None:
-    """Have the graph each creature is in now settle the Drive turn it is working on."""
-    for turn in turns:
+def _take_over(runtime: Any, turns: list[RunningTurn], graph_ids: list[str]) -> None:
+    """Have the graph each creature is in now settle the Drive turn it is working on.
+
+    Those that are handed over leave ``turns``. The dispatchers of ``graph_ids`` give work.
+    """
+    while turns:
+        turn = turns.pop()
         creature = runtime._engine._creatures.get(turn.delivery.assignee_creature_id)
         manager = runtime.registry.peek(creature.graph_id) if creature else None
         if manager is not None:
             manager.dispatcher.take_over(turn)
+    for graph_id in graph_ids:
+        if (manager := runtime.registry.peek(graph_id)) is not None:
+            manager.dispatcher.give_again()
 
 
 async def _apply_merge(
-    runtime: Any, keep_gid: str, sources: dict[str, _DriveSource]
+    runtime: Any,
+    keep_gid: str,
+    sources: dict[str, _DriveSource],
+    hand_over: Callable[[], None],
 ) -> None:
+    """Move the rows of ``sources`` into one graph. ``hand_over`` gives it their turns
+    before its dispatcher begins."""
     registry = runtime.registry
     payloads = [await src.export() for src in sources.values()]
     merged = _combine(payloads)
@@ -237,6 +255,7 @@ async def _apply_merge(
         # replaced, avoiding competing ownership of the store lifecycle.
         _close_if_persistent(old_repo)
         registry.rebind_repository(keep_gid, new_repo, survivor_store)
+    hand_over()
     await registry.ensure_started(keep_gid)
     # Each non-survivor dispatcher must stop before its graph store is closed.
     for gid in sources:
@@ -249,6 +268,7 @@ async def _apply_split(
     parent_gid: str,
     child_gids: list[str],
     source: _DriveSource,
+    hand_over: Callable[[], None],
 ) -> None:
     registry = runtime.registry
     engine = runtime._engine
@@ -289,7 +309,9 @@ async def _apply_split(
             source.store_path, repo_paths, child_sessions, per_child
         )
     with record:
-        await _install_children_atomic(engine, registry, live_children, per_child)
+        await _install_children_atomic(
+            engine, registry, live_children, per_child, hand_over
+        )
 
 
 def _place_drives(
@@ -493,8 +515,10 @@ async def _install_children_atomic(
     registry: Any,
     gids: list[str],
     payloads: dict[str, dict[str, Any]],
+    hand_over: Callable[[], None],
 ) -> None:
-    """Stage all child rows before publishing any repository binding."""
+    """Stage all child rows before publishing any repository binding. ``hand_over`` gives
+    the children the turns that run before their dispatchers begin."""
     destinations: list[tuple[str, Any, Any, Any, dict[str, Any]]] = []
     for gid in gids:
         repo, store = registry.resolve_destination_repo(gid)
@@ -526,6 +550,8 @@ async def _install_children_atomic(
         if repo is not old_repo:
             _close_if_persistent(old_repo)
             registry.rebind_repository(gid, repo, store)
+    hand_over()
+    for gid in gids:
         await registry.ensure_started(gid)
 
 
