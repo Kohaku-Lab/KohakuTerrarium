@@ -29,6 +29,7 @@ import { OPEN_WORKSPACE_EVENT } from "@/features/shell/desktop/useDesktopOpen"
 import {
   TRAY_ACTION_EVENT,
   buildTrayModel,
+  shortTitle,
   useDesktopTrayMenu,
 } from "@/features/shell/desktop/useDesktopTrayMenu"
 import {
@@ -107,6 +108,17 @@ describe("buildTrayModel", () => {
   })
 })
 
+it.each([
+  ["Alpha", "Alpha"],
+  ["a".repeat(36), "a".repeat(36)],
+  ["a".repeat(37), `${"a".repeat(35)}…`],
+  ["把".repeat(18), "把".repeat(18)],
+  ["把".repeat(19), `${"把".repeat(17)}…`],
+  ["Repair the login\n\nof the shop and then its tests", "Repair the login of the shop and th…"],
+])("a title of the menu stays within its width", (title, shown) => {
+  expect(shortTitle(title)).toBe(shown)
+})
+
 describe("useDesktopTrayMenu", () => {
   it("sends the session entries once, even when nothing about them changed", async () => {
     const wrapper = mountMenu()
@@ -130,6 +142,10 @@ describe("useDesktopTrayMenu", () => {
         quit: "Quit",
         backendRunning: "Backend: running - {mb} MB",
         backendPhase: "Backend: {phase}",
+        phaseStarting: "starting",
+        phaseRunning: "running",
+        phaseRestarting: "restarting",
+        phaseFailed: "stopped",
       },
     })
 
@@ -177,7 +193,14 @@ describe("useDesktopTrayMenu", () => {
           "quit",
           "backendRunning",
           "backendPhase",
-        ].map((name) => [name, words[`tray.${name}`]]),
+        ]
+          .map((name) => [name, words[`tray.${name}`]])
+          .concat([
+            ["phaseStarting", "启动中"],
+            ["phaseRunning", "运行中"],
+            ["phaseRestarting", "重启中"],
+            ["phaseFailed", "已停止"],
+          ]),
       ),
     )
     wrapper.unmount()

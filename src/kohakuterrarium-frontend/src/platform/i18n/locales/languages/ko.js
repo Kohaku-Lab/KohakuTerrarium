@@ -785,6 +785,10 @@ export default {
   "tray.quit": "종료",
   "tray.backendRunning": "백엔드: 실행 중 - {mb} MB",
   "tray.backendPhase": "백엔드: {phase}",
+  "tray.phase.starting": "시작 중",
+  "tray.phase.running": "실행 중",
+  "tray.phase.restarting": "다시 시작 중",
+  "tray.phase.failed": "중지됨",
 
   // ─── Studio (isolated /studio/* section) ─────────────────────────
   "studio.home.title": "KohakuTerrarium Studio",

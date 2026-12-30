@@ -189,8 +189,16 @@ const MAX_LABEL: usize = 60;
 const MAX_UI_LABEL: usize = 80;
 const MAX_ID: usize = 200;
 
-pub(crate) const DEFAULT_BACKEND_RUNNING: &str = "Backend: running - {mb} MB";
-pub(crate) const DEFAULT_BACKEND_PHASE: &str = "Backend: {phase}";
+const LABELS_SETTING: &str = "trayLabels";
+
+/// `label` in at most `MAX_LABEL` characters, with an ellipsis where it was cut.
+fn shortened(label: &str) -> String {
+    if label.chars().count() <= MAX_LABEL {
+        return label.to_string();
+    }
+    let kept: String = label.chars().take(MAX_LABEL - 1).collect();
+    format!("{}…", kept.trim_end())
+}
 
 /// The `(id, label)` pairs of a page-supplied list; invalid, repeated and surplus entries are dropped.
 pub fn sanitize_items(value: &Value, max: usize) -> Vec<(String, String)> {
@@ -208,8 +216,7 @@ pub fn sanitize_items(value: &Value, max: usize) -> Vec<(String, String)> {
         if items.iter().any(|(known, _)| known == id) {
             continue;
         }
-        let label: String = label.chars().take(MAX_LABEL).collect();
-        items.push((id.to_string(), label));
+        items.push((id.to_string(), shortened(label)));
         if items.len() == max {
             break;
         }
@@ -286,6 +293,10 @@ pub struct TrayLabels {
     pub quit: String,
     pub backend_running: String,
     pub backend_phase: String,
+    pub phase_starting: String,
+    pub phase_running: String,
+    pub phase_restarting: String,
+    pub phase_failed: String,
 }
 
 impl Default for TrayLabels {
@@ -300,8 +311,12 @@ impl Default for TrayLabels {
             restart_backend: "Restart backend".to_string(),
             export_diagnostics: "Export diagnostics...".to_string(),
             quit: "Quit".to_string(),
-            backend_running: DEFAULT_BACKEND_RUNNING.to_string(),
-            backend_phase: DEFAULT_BACKEND_PHASE.to_string(),
+            backend_running: "Backend: running - {mb} MB".to_string(),
+            backend_phase: "Backend: {phase}".to_string(),
+            phase_starting: Phase::Starting.name().to_string(),
+            phase_running: Phase::Running.name().to_string(),
+            phase_restarting: Phase::Restarting.name().to_string(),
+            phase_failed: Phase::Failed.name().to_string(),
         }
     }
 }
@@ -335,6 +350,19 @@ impl TrayLabels {
             quit: field("quit", &defaults.quit),
             backend_running: field("backendRunning", &defaults.backend_running),
             backend_phase: field("backendPhase", &defaults.backend_phase),
+            phase_starting: field("phaseStarting", &defaults.phase_starting),
+            phase_running: field("phaseRunning", &defaults.phase_running),
+            phase_restarting: field("phaseRestarting", &defaults.phase_restarting),
+            phase_failed: field("phaseFailed", &defaults.phase_failed),
+        }
+    }
+
+    pub fn phase_name(&self, phase: Phase) -> &str {
+        match phase {
+            Phase::Starting => &self.phase_starting,
+            Phase::Running => &self.phase_running,
+            Phase::Restarting => &self.phase_restarting,
+            Phase::Failed => &self.phase_failed,
         }
     }
 }
@@ -406,12 +434,7 @@ impl TrayState {
         let backend = *self.backend.lock().unwrap();
         let labels = self.labels.lock().unwrap().clone();
         let backend_line = match backend {
-            Some((phase, memory)) => crate::runtime::status_line_with(
-                phase,
-                memory,
-                &labels.backend_running,
-                &labels.backend_phase,
-            ),
+            Some((phase, memory)) => crate::runtime::status_line(phase, memory, &labels),
             None => String::new(),
         };
         layout_with(&waiting, &sessions, &extensions, &backend_line, &labels)
@@ -446,6 +469,11 @@ pub fn set_backend_status(
     rebuild(app, state)
 }
 
+/// `label` with each `&` shown as one, where a menu takes a single one for a shortcut key.
+fn literal(label: &str) -> String {
+    label.replace('&', "&&")
+}
+
 fn build_menu<M: Manager<tauri::Wry>>(
     app: &M,
     entries: &[Entry],
@@ -456,13 +484,17 @@ fn build_menu<M: Manager<tauri::Wry>>(
             Entry::Header(label) => menu.append(&MenuItem::with_id(
                 app,
                 "header",
-                label,
+                literal(label),
                 false,
                 None::<&str>,
             )?)?,
-            Entry::Item { id, label } => {
-                menu.append(&MenuItem::with_id(app, id, label, true, None::<&str>)?)?
-            }
+            Entry::Item { id, label } => menu.append(&MenuItem::with_id(
+                app,
+                id,
+                literal(label),
+                true,
+                None::<&str>,
+            )?)?,
             Entry::Separator => menu.append(&PredefinedMenuItem::separator(app)?)?,
         }
     }
@@ -470,22 +502,26 @@ fn build_menu<M: Manager<tauri::Wry>>(
 }
 
 fn rebuild(app: &AppHandle, state: &TrayState) -> bool {
-    let entries = state.entries();
-    if state.shown.lock().unwrap().as_ref() == Some(&entries) {
-        return true;
-    }
-    let Some(tray) = app.tray_by_id(TRAY_ID) else {
-        return false;
-    };
-    let applied = build_menu(app, &entries).is_ok_and(|menu| tray.set_menu(Some(menu)).is_ok());
-    if applied {
+    // Again until it shows what holds now: threads that rebuild together may end in any order.
+    loop {
+        let entries = state.entries();
+        if state.shown.lock().unwrap().as_ref() == Some(&entries) {
+            return true;
+        }
+        let Some(tray) = app.tray_by_id(TRAY_ID) else {
+            return false;
+        };
+        if !build_menu(app, &entries).is_ok_and(|menu| tray.set_menu(Some(menu)).is_ok()) {
+            return false;
+        }
         *state.shown.lock().unwrap() = Some(entries);
     }
-    applied
 }
 
 pub fn install(app: &App) -> tauri::Result<()> {
     let state = app.state::<TrayState>();
+    let remembered = app.state::<ShellSettings>().get(LABELS_SETTING);
+    *state.labels.lock().unwrap() = TrayLabels::from_value(&remembered);
     let entries = state.entries();
     let menu = build_menu(app, &entries)?;
     *state.shown.lock().unwrap() = Some(entries);
@@ -599,8 +635,18 @@ fn parse_sessions_payload(model: Option<&Value>) -> SessionsPayload {
 
 /// Replaces the session entries with `{ waiting: [{id, label}], sessions: [{id, label}], labels?: {...} }`.
 #[tauri::command]
-pub fn set_tray_sessions(app: AppHandle, state: State<TrayState>, args: Args) -> bool {
+pub fn set_tray_sessions(
+    app: AppHandle,
+    state: State<TrayState>,
+    settings: State<ShellSettings>,
+    args: Args,
+) -> bool {
     let model = args.as_ref().and_then(|values| values.first());
+    if let Some(labels) = model.and_then(|model| model.get("labels")) {
+        if settings.get(LABELS_SETTING) != *labels {
+            settings.set(LABELS_SETTING, labels.clone());
+        }
+    }
     let payload = parse_sessions_payload(model);
     state.apply_sessions(payload.waiting, payload.sessions, payload.labels);
     rebuild(&app, &state)
@@ -710,7 +756,7 @@ mod tests {
         let items = sanitize_items(&value, MAX_ITEMS);
         assert_eq!(items.len(), 2);
         assert_eq!(items[0], ("a".to_string(), "Pause bot".to_string()));
-        assert_eq!(items[1].1.chars().count(), MAX_LABEL);
+        assert_eq!(items[1].1, format!("{}…", "x".repeat(MAX_LABEL - 1)));
 
         let many: Vec<Value> = (0..40)
             .map(|n| json!({ "id": format!("i{n}"), "label": "x" }))
@@ -856,7 +902,8 @@ mod tests {
                 "exportDiagnostics": "导出诊断信息…",
                 "quit": "退出",
                 "backendRunning": "后端：运行中 - {mb} MB",
-                "backendPhase": "后端：{phase}"
+                "backendPhase": "后端：{phase}",
+                "phaseRestarting": "重启中"
             }
         });
         let payload = parse_sessions_payload(Some(&payload));
@@ -892,7 +939,7 @@ mod tests {
         state.apply_backend_status(Phase::Restarting, None);
         assert!(state
             .entries()
-            .contains(&Entry::Header("后端：restarting".into())));
+            .contains(&Entry::Header("后端：重启中".into())));
 
         // Session-only updates without `labels` keep the active localization.
         let next = parse_sessions_payload(Some(&json!({

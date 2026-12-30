@@ -18,6 +18,25 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 export const TRAY_ACTION_EVENT = "kt:desktop-tray-action"
 const PUSH_DELAY_MS = 250
+// About as wide as the longest fixed line of the menu.
+const TITLE_COLUMNS = 36
+const WIDE =
+  /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\u{1f300}-\u{1faff}\u{20000}-\u{3fffd}]/u
+
+/** `title` on one line of at most `TITLE_COLUMNS`, a Chinese character being two, with an ellipsis where it was cut. */
+export function shortTitle(title) {
+  const line = title.replace(/\s+/g, " ").trim()
+  let columns = 0
+  let kept = ""
+  let short = ""
+  for (const char of line) {
+    columns += WIDE.test(char) ? 2 : 1
+    if (columns > TITLE_COLUMNS) return `${short.trimEnd()}…`
+    kept += char
+    if (columns < TITLE_COLUMNS) short = kept
+  }
+  return line
+}
 
 /** The tray's session entries: those of `asks`, with how much waits there, then every listed session not in `left`. */
 export function buildTrayModel(asks, instances, whereAsked, left = new Set(), nameOf = () => "") {
@@ -30,7 +49,7 @@ export function buildTrayModel(asks, instances, whereAsked, left = new Set(), na
     const id = instance.graph_id || instance.id
     const label = nameOf(id) || instance.session_name || instance.config_name || id
     if (id && !left.has(id) && !sessions.some((entry) => entry.id === id))
-      sessions.push({ id, label })
+      sessions.push({ id, label: shortTitle(label) })
   }
   return { waiting, sessions }
 }
@@ -49,6 +68,10 @@ export function buildTrayLabels(t) {
     quit: t("tray.quit"),
     backendRunning: t("tray.backendRunning"),
     backendPhase: t("tray.backendPhase"),
+    phaseStarting: t("tray.phase.starting"),
+    phaseRunning: t("tray.phase.running"),
+    phaseRestarting: t("tray.phase.restarting"),
+    phaseFailed: t("tray.phase.failed"),
   }
 }
 
@@ -66,7 +89,7 @@ export function useDesktopTrayMenu() {
 
   function whoAsks(item) {
     const later = item.awayAt && t("interaction.getsLater", { machine: item.awayAt })
-    return [waiting.whereAsked(item), later].filter(Boolean).join(" · ")
+    return [waiting.whereAsked(item, shortTitle), later].filter(Boolean).join(" · ")
   }
 
   function model() {

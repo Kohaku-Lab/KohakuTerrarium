@@ -803,6 +803,10 @@ export default {
   "tray.quit": "終了",
   "tray.backendRunning": "バックエンド：動作中 - {mb} MB",
   "tray.backendPhase": "バックエンド：{phase}",
+  "tray.phase.starting": "起動中",
+  "tray.phase.running": "動作中",
+  "tray.phase.restarting": "再起動中",
+  "tray.phase.failed": "停止",
 
   // ─── Studio (isolated /studio/* section) ─────────────────────────
   "studio.home.title": "KohakuTerrarium Studio",

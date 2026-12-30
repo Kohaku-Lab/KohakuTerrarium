@@ -14,39 +14,24 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::backend::{self, Backend, Phase};
 use crate::os::image;
-use crate::tray::{self, TrayState};
+use crate::tray::{self, TrayLabels, TrayState};
 
 /// File in the config folder that tells `kt open` where this app is installed.
 pub const SHELL_RECORD: &str = "desktop-shell.json";
 const BYTES_PER_MB: u64 = 1024 * 1024;
 const LINE_REFRESH: Duration = Duration::from_secs(20);
-const LINE_FIRST_DELAY: Duration = Duration::from_secs(5);
 
-/// The tray's one-line summary formatted with caller-supplied templates.
-pub fn status_line_with(
-    phase: Phase,
-    memory: Option<u64>,
-    running_template: &str,
-    phase_template: &str,
-) -> String {
+/// The tray's one-line summary in the words of `labels`: "Backend: running - 612 MB".
+pub fn status_line(phase: Phase, memory: Option<u64>, labels: &TrayLabels) -> String {
     match (phase, memory) {
         (Phase::Running, Some(bytes)) => {
             let mb = (bytes / BYTES_PER_MB).to_string();
-            running_template.replace("{mb}", &mb)
+            labels.backend_running.replace("{mb}", &mb)
         }
-        (phase, _) => phase_template.replace("{phase}", phase.name()),
+        (phase, _) => labels
+            .backend_phase
+            .replace("{phase}", labels.phase_name(phase)),
     }
-}
-
-/// The tray's one-line summary: "Backend: running - 612 MB".
-#[cfg(test)]
-pub fn status_line(phase: Phase, memory: Option<u64>) -> String {
-    status_line_with(
-        phase,
-        memory,
-        tray::DEFAULT_BACKEND_RUNNING,
-        tray::DEFAULT_BACKEND_PHASE,
-    )
 }
 
 /// Everything the settings panel shows about the backend.
@@ -79,29 +64,33 @@ pub fn publish_shell_path(app: &AppHandle) {
 /// Put the current backend summary in the tray menu.
 pub fn refresh_tray_line(app: &AppHandle) {
     let backend = app.state::<Backend>();
-    let usage = backend.pid().and_then(stats::collect);
-    tray::set_backend_status(
-        app,
-        &app.state::<TrayState>(),
-        backend.phase(),
-        usage.map(|(bytes, _)| bytes),
-    );
+    let memory = backend
+        .pid()
+        .and_then(stats::collect)
+        .map(|(bytes, _)| bytes);
+    loop {
+        let phase = backend.phase();
+        tray::set_backend_status(app, &app.state::<TrayState>(), phase, memory);
+        // Another thread may have told of a newer phase meanwhile.
+        if backend.phase() == phase {
+            break;
+        }
+    }
 }
 
-/// Bring the tray's backend summary up to date once the backend had time to start.
+/// Show the backend summary, and keep its memory current where nothing else does.
 ///
-/// Later the pointer over the tray icon does it: a look at every process of the computer
-/// is too much for a line nobody reads. Linux does not tell of the pointer, so there it
-/// goes on.
+/// Every new phase of the backend refreshes the line, and so does the pointer over the tray
+/// icon. Linux does not tell of the pointer, so there the clock does it.
 pub fn watch_tray_line(app: AppHandle) {
-    thread::spawn(move || {
-        thread::sleep(LINE_FIRST_DELAY);
-        while !app.state::<Backend>().is_stopping() {
-            refresh_tray_line(&app);
-            if !cfg!(target_os = "linux") {
-                break;
-            }
-            thread::sleep(LINE_REFRESH);
+    thread::spawn(move || loop {
+        refresh_tray_line(&app);
+        if !cfg!(target_os = "linux") {
+            break;
+        }
+        thread::sleep(LINE_REFRESH);
+        if app.state::<Backend>().is_stopping() {
+            break;
         }
     });
 }
@@ -140,47 +129,18 @@ mod tests {
 
     #[test]
     fn the_tray_line_shows_memory_only_while_the_backend_runs() {
+        let labels = TrayLabels::default();
+        let line = |phase, memory| status_line(phase, memory, &labels);
         assert_eq!(
-            status_line(Phase::Running, Some(612 * BYTES_PER_MB + 5)),
+            line(Phase::Running, Some(612 * BYTES_PER_MB + 5)),
             "Backend: running - 612 MB"
         );
-        assert_eq!(status_line(Phase::Running, None), "Backend: running");
+        assert_eq!(line(Phase::Running, None), "Backend: running");
         assert_eq!(
-            status_line(Phase::Restarting, Some(5 * BYTES_PER_MB)),
+            line(Phase::Restarting, Some(5 * BYTES_PER_MB)),
             "Backend: restarting"
         );
-        assert_eq!(status_line(Phase::Failed, None), "Backend: failed");
-    }
-
-    #[test]
-    fn the_tray_line_templates_substitute_mb_and_phase() {
-        assert_eq!(
-            status_line_with(
-                Phase::Running,
-                Some(612 * BYTES_PER_MB),
-                "后端：运行中 - {mb} MB",
-                "后端：{phase}",
-            ),
-            "后端：运行中 - 612 MB"
-        );
-        assert_eq!(
-            status_line_with(
-                Phase::Restarting,
-                Some(5 * BYTES_PER_MB),
-                "后端：运行中 - {mb} MB",
-                "后端：{phase}",
-            ),
-            "后端：restarting"
-        );
-        assert_eq!(
-            status_line_with(
-                Phase::Running,
-                None,
-                "后端：运行中 - {mb} MB",
-                "后端：{phase}",
-            ),
-            "后端：running"
-        );
+        assert_eq!(line(Phase::Failed, None), "Backend: failed");
     }
 
     #[test]
