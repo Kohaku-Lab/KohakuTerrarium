@@ -10,6 +10,7 @@ Small repairs after [3.0.2](https://github.com/Kohaku-Lab/KohakuTerrarium/releas
 - Above the list of a provider's models stands which program named them, for example Claude Code 2.1.358.
 - KT works with version 2 of the library `mcp` too (2.3 and newer), which another package may bring along when you update it. Where a version does not fit, KT says so in one sentence, with the command that repairs it.
 - A package can bring a model that turns your speech into text in the browser itself: choose it in **Settings** → **Voice** under **In this browser**, and KT does not send the recording to its server (#877, thanks to @SLAPaper).
+- A Gems that you have just made says hello, has a short look around and asks you what you would like, before anything else. In the morning your own matters come first. A Gems you already have takes the new instructions with the next start of KT.
 
 ## Fixes
 
