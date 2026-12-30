@@ -1,12 +1,15 @@
 """Which model works beside a creature."""
 
+from dataclasses import replace
+
 import pytest
 
 from kohakuterrarium.llm.presets import catalog
-from kohakuterrarium.llm.presets.store import load_presets
+from kohakuterrarium.llm.presets.store import load_presets, shipped_preset
 from kohakuterrarium.llm.profiles.background import (
     least_reasoning,
     runs_in_parallel,
+    small_model,
     small_preset,
 )
 from kohakuterrarium.llm.profiles.backends import load_yaml_store, save_yaml_store
@@ -87,6 +90,35 @@ class TestSmallPreset:
             )
         )
         assert small_preset(_own("anthropic")) == "anthropic/claude-haiku-5.5"
+
+    @pytest.mark.parametrize(
+        ("changed", "asked"),
+        [
+            (None, "claude-haiku-5.5@reasoning=low"),
+            ({"max_context": 100_000}, "claude-haiku-5.5@reasoning=low"),
+            ({"extra_body": {"output_config": {"effort": "high"}}}, "claude-haiku-5.5"),
+        ],
+        ids=["as shipped", "another change", "an effort of the user"],
+    )
+    def test_it_thinks_little_unless_the_user_set_that(self, changed, asked):
+        """At its usual effort an answer comes after the creature's own."""
+        if changed:
+            shipped = shipped_preset("anthropic", "claude-haiku-5.5")
+            save_profile(replace(shipped, **changed))
+        assert small_model(_own("anthropic")) == f"anthropic/{asked}"
+
+    def test_a_model_the_user_marked_thinks_as_they_set_it(self):
+        groups = {"reasoning": {"low": {"reasoning_effort": "low"}}}
+        mine = LLMPreset(
+            name="mine",
+            model="gpt-x",
+            provider="codex",
+            reasoning_effort="high",
+            variation_groups=groups,
+            background=True,
+        )
+        save_profile(mine)
+        assert small_model(_own("codex")) == "codex/mine"
 
     def test_every_mark_of_the_catalog_names_one_model_per_vendor(self):
         marked = [

@@ -38,7 +38,8 @@ from kohakuterrarium.llm.profiles.background import (
     BackgroundModel,
     least_reasoning,
     runs_in_parallel,
-    small_preset,
+    selector_with,
+    small_model,
 )
 from kohakuterrarium.llm.profiles.resolve import (
     _get_preset_definition as get_preset_definition,
@@ -406,8 +407,8 @@ class AgentModelMixin:
 
         ``selector`` is the user's choice, and raises when it cannot be built.
         Without one it is the small model of the agent's provider, else the agent's
-        own with the least reasoning, or ``None`` when neither can be built. A model
-        that the caller gave is only copied: its name may stand for another one.
+        own, both with the least reasoning, or ``None`` when neither can be built. A
+        model that the caller gave is only copied: its name may stand for another one.
         """
         if selector:
             llm = create_llm_from_profile_name(selector)
@@ -417,8 +418,8 @@ class AgentModelMixin:
         own = model_identity_for(self.llm)
         if self._llm_is_given:
             own = ModelIdentity(model=own.model)
-        selector = small_preset(own)
-        if selector and selector != f"{own.provider}/{own.preset}":
+        selector = small_model(own)
+        if selector and selector.partition("@")[0] != f"{own.provider}/{own.preset}":
             try:
                 llm = create_llm_from_profile_name(selector)
                 parallel = runs_in_parallel(own.provider)
@@ -442,10 +443,7 @@ class AgentModelMixin:
         )
         if preset is not None:
             chosen = least_reasoning(preset, dict(own.selected_variations or {}))
-            options = ",".join(f"{group}={name}" for group, name in chosen.items())
-            selector = f"{own.provider}/{own.preset}" + (
-                f"@{options}" if options else ""
-            )
+            selector = selector_with(preset, chosen)
             try:
                 llm = create_llm_from_profile_name(selector)
                 return BackgroundModel(llm, selector, is_own=True, parallel=parallel)

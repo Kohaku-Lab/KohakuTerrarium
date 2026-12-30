@@ -161,7 +161,7 @@ class Diary(BasePlugin):
 
 同一个项目的所有子文件夹和 Git worktree，`project_key` 都一样，可以直接拿它当文件夹名。
 
-把用户在你的插件选项里选的 `provider/model` 交给 `background_model()`，它就用这一个，用不了就抛错。不给的话，它只在生物自己的供应商里选，所以内容不会发给任何还没见过它的人。它先用你标了 `background: true` 的模型（[配置](configuration.md)）；没有就用 KT 已知的该供应商和厂商的小模型；再没有就用生物自己的模型，推理开到最低（`is_own`）。`parallel` 为 `False` 表示服务器不该在生物的请求之外同时再收到一个请求，这时等这一轮结束再发。
+把用户在你的插件选项里选的 `provider/model` 交给 `background_model()`，它就用这一个，用不了就抛错。不给的话，它只在生物自己的供应商里选，所以内容不会发给任何还没见过它的人。它先用你标了 `background: true` 的模型（[配置](configuration.md)）；没有就用 KT 已知的该供应商和厂商的小模型；再没有就用生物自己的模型（`is_own`）。后两种的推理开到最低；你标过的，或改过推理强度的，按你的设置来。`parallel` 为 `False` 表示服务器不该在生物的请求之外同时再收到一个请求，这时等这一轮结束再发。
 
 生物[分化成两只](../guides/become-two.md)时，第二只一开始就带着插件用 `set_state` 存在对话里的数据副本。只对第一只成立的 key（比如它花了多少），写进类属性 `not_for_buds = frozenset({"spent"})`。
 
