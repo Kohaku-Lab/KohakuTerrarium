@@ -381,7 +381,7 @@ def update_channel(
 def rename_channel(
     state: TopologyState, graph_id: str, old: str, new: str
 ) -> ChannelInfo:
-    """Rename a channel and its edges without changing graph membership."""
+    """Rename a channel and its edges; it keeps its place among the channels."""
     graph = state.graphs[graph_id]
     info = graph.channels[old]
     if old == new:
@@ -390,8 +390,11 @@ def rename_channel(
         raise ValueError(f"channel {new!r} already declared in graph {graph_id!r}")
     before = [name for name in info.former if name != new]
     renamed = replace(info, name=new, former=(*before, old))
+    names = list(graph.channels)
     graph.channels[new] = renamed
     del graph.channels[old]
+    for name in names[names.index(old) + 1 :]:
+        graph.channels[name] = graph.channels.pop(name)
     for edges in (graph.listen_edges, graph.send_edges):
         for names in edges.values():
             if old in names:

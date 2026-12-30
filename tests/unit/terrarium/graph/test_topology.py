@@ -45,6 +45,9 @@ class TestRenameChannel:
         with pytest.raises(ValueError):
             rename_channel(state, gid, "new", "taken")
         assert graph.channels["new"] is renamed
+        rename_channel(state, gid, "new", "last")
+        assert list(graph.channels) == ["last", "taken"]
+        rename_channel(state, gid, "last", "new")
         with pytest.raises(KeyError):
             rename_channel(state, gid, "missing", "other")
 

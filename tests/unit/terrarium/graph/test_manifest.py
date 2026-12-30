@@ -329,7 +329,7 @@ class TestGraphManifest:
             "under": 5,
         }
 
-    def test_round_trip_keeps_creature_order_and_sorts_the_rest(self):
+    def test_round_trip_keeps_the_order_of_creatures_and_channels(self):
         raw = _raw_manifest(
             creatures=[
                 _creature_row("creature_b", "bob"),
@@ -349,7 +349,7 @@ class TestGraphManifest:
             "creature_b",
             "creature_a",
         ]
-        assert [row["name"] for row in payload["channels"]] == ["alpha", "zeta"]
+        assert [row["name"] for row in payload["channels"]] == ["zeta", "alpha"]
         assert payload["listen"] == [
             ["creature_a", "alpha"],
             ["creature_b", "zeta"],
