@@ -1,13 +1,15 @@
 """Disk-backed, stale-while-revalidate cache in front of :func:`discover_models`.
 
 Each backend keeps one entry keyed by a digest of what changes its catalog:
-config root, backend type, base URL, key variable, and a hash of the
-credential or login identity. Secrets are hashed, never stored. Concurrent
+config root, backend type, base URL, key variable, a hash of the
+credential or login identity, and the code that reads it: the version of
+KT, and for a package its code and the versions of its libraries.
+Secrets are hashed, never stored. Concurrent
 misses share one fetch; failures are not cached. On a cold process the last
 persisted snapshot serves at once — marked ``stale`` when older than the
 TTL — while a single-flight background refresh replaces it; a refresh that
 fails keeps the old data serving. A fingerprint mismatch (changed base URL,
-key, or login) never serves disk data: it waits for a fresh fetch.
+key, login, or an update) never serves disk data: it waits for a fresh fetch.
 ``refresh=True`` always fetches and waits.
 """
 
@@ -25,13 +27,17 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+from kohakuterrarium import __version__
+from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.llm import model_registry
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.discovery import discovery
 from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key
+from kohakuterrarium.llm.profiles.backend_registry import package_backend
 from kohakuterrarium.llm.profiles.backends import load_backends
 from kohakuterrarium.llm.profiles.types import LLMBackend
+from kohakuterrarium.packages.in_use import code_in_use
 from kohakuterrarium.utils.config_dir import config_dir, config_subdir
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
@@ -86,6 +92,16 @@ def _grok_identity() -> str:
     return _digest(*(t.fingerprint for t in GrokTokens.load_bootstrap_candidates()))
 
 
+def _code_of(backend_type: str) -> str:
+    """The code of the package that brings ``backend_type``; "" for KT's own."""
+    try:
+        descriptor = package_backend(backend_type)
+    except ConfigError:
+        # Two packages bring it, and no list is read from either.
+        return ""
+    return code_in_use(descriptor.package) if descriptor is not None else ""
+
+
 def backend_fingerprint(backend: LLMBackend) -> str:
     """Digest of every input that changes ``backend``'s catalog (blocking)."""
     key = backend_api_key(backend.name, backend.api_key_env)
@@ -103,6 +119,8 @@ def backend_fingerprint(backend: LLMBackend) -> str:
         backend.api_key_env or "",
         _digest(key) if key else "",
         login,
+        __version__,
+        _code_of(backend.backend_type),
     )
 
 

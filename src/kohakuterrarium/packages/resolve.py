@@ -25,6 +25,7 @@ from kohakuterrarium.packages.locations import (
     missing_link,
     project_dir,
 )
+from kohakuterrarium.packages.libraries.in_use import note_libraries
 from kohakuterrarium.packages.libraries.place import see_new_libraries
 from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.packages.walk import is_gone, list_packages
@@ -180,6 +181,7 @@ def ensure_package_importable(package_name: str) -> bool:
         return False
     see_new_libraries()
     note_loading(pkg_root)
+    note_libraries(pkg_root)
     root_str = str(pkg_root)
     if root_str not in sys.path:
         sys.path.insert(0, root_str)

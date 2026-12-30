@@ -4,6 +4,7 @@ The digests of a package's code are noted before its first module is loaded. Lin
 packages are the user's own work and do not count.
 """
 
+import json
 import os
 import sys
 import threading
@@ -12,8 +13,10 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
 from kohakuterrarium.packages.fingerprint import code_digests
+from kohakuterrarium.packages.libraries.in_use import versions_in_use
 from kohakuterrarium.packages.libraries.place import library_folders, old_libraries
-from kohakuterrarium.packages.locations import packages_dir
+from kohakuterrarium.packages.locations import get_package_root, packages_dir
+from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.utils.file.path import is_link
 
 # An install writes beside the package first. What is older was left behind.
@@ -23,6 +26,8 @@ _lock = threading.Lock()
 # By package, the digest of each of its code files when its first module was loaded.
 _loaded: dict[str, Future[dict[str, str]]] = {}
 _reader = ThreadPoolExecutor(1, "kt-package-code")
+# How often this process forgot the code of packages.
+_forgotten = 0
 
 
 def note_loading(path: Path) -> None:
@@ -59,14 +64,39 @@ def old_code() -> dict[str, list[str]]:
     return {"packages": sorted(found), "libraries": old_libraries()}
 
 
+def code_in_use(name: str) -> str:
+    """Another text once this process runs the package ``name`` in another version, or
+    with another version of one of its libraries (blocking)."""
+    root = get_package_root(name)
+    if root is None:
+        return ""
+    code: dict[str, str] = {}
+    if (folder := packages_dir() / name).is_dir() and not is_link(folder):
+        code = code_digests(folder)
+        with _lock:
+            reading = _loaded.get(name)
+        before = reading.result() if reading is not None else {}
+        used = _loaded_files().get(name, set()) & before.keys()
+        code.update({file: before[file] for file in used})
+    version = str(_load_manifest(root).get("version") or "")
+    return json.dumps([version, code, versions_in_use(root)], sort_keys=True)
+
+
 def forget_code() -> None:
     """Have every module of a package be loaded anew at its next use."""
+    global _forgotten
     folders = _folders()
     with _lock:
         for name, module in list(sys.modules.items()):
             if _inside(_file_of(module), folders) is not None:
                 del sys.modules[name]
         _loaded.clear()
+        _forgotten += 1
+
+
+def times_forgotten() -> int:
+    """Another number once the code of packages was forgotten."""
+    return _forgotten
 
 
 def changed_at() -> tuple[int, ...]:
@@ -126,4 +156,12 @@ def _inside(path: Path | None, folders: set[Path]) -> Path | None:
     return None if around is None else path.relative_to(around)
 
 
-__all__ = ["changed_at", "forget_code", "is_installing", "note_loading", "old_code"]
+__all__ = [
+    "changed_at",
+    "code_in_use",
+    "forget_code",
+    "is_installing",
+    "note_loading",
+    "old_code",
+    "times_forgotten",
+]
