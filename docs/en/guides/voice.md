@@ -44,6 +44,12 @@ an address such as `http://192.168.1.5:8001` needs the [secure address](use-from
 
 ## The model
 
+**In this browser.** If a package offers a [browser recognizer](ui-extensions.md#browser-dictation), open **Settings → Voice → Model for voice input** on the device where you dictate, then select it under **In this browser**. The same picker is available in **Settings → Models** for users who manage the host. It is never selected automatically. The same recognizer handles dictation and voice conversations. Choose a package you trust: it receives the recording, your custom vocabulary and names related to the input box. It may ignore spelling hints.
+
+A voice conversation keeps the route it started with (KT or the chosen browser recognizer), even after a pause or retry. End it and start another to switch routes. To try a different model on a failed recording, end the conversation and use the recording in the message box. This puts text in the box without sending it.
+
+If transcription fails, KT does not automatically send a browser recording to the host. Retry with the original recognizer, or explicitly choose another destination for this recording only. This does not change the model for the next recording.
+
 While you have chosen none, the first of these hears that is there: one on this computer, one
 that a package brings, one of a provider you have a key for. Where there is none, the Android
 app opens the speech screen of the phone. The line over the box names it while

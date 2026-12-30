@@ -1,16 +1,18 @@
 import { computed, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from "vue"
 
-import { voiceAPI } from "@/platform/api/voice"
 import { dropRecording, keepRecording } from "@/platform/prefs/keptRecordings"
 import { followVoice } from "@/features/voice/conversation/pauses"
 import { isEcho, joinPieces, openEnded } from "@/features/voice/conversation/said"
 import { keepAwake } from "@/features/voice/conversation/keepAwake"
 import { talking } from "@/features/voice/conversation/talking"
 import { aboutFailure, failureOf } from "@/features/voice/hearing/failure"
+import { currentClient } from "@/features/voice/hearing/client"
+import { hearWith, sourceAt, vocabulary } from "@/features/voice/hearing/hearWith"
 import { hearsNear, lookForModel } from "@/features/voice/hearing/model"
+import { browserRecognizers } from "@/features/voice/recognizers"
 import { leaveMicrophone, takeMicrophone } from "@/features/voice/microphone/holder"
 import { microphoneProblem, openMicrophone, reasonOf } from "@/features/voice/microphone/microphone"
-import { joined, secondsOf, toWav } from "@/features/voice/microphone/sound"
+import { joined, secondsOf } from "@/features/voice/microphone/sound"
 import { languageSaid, pauseThatEnds } from "@/features/voice/prefs"
 import {
   goOnReading,
@@ -52,11 +54,15 @@ export function useConversation({ place, at, names, write, send }) {
   const problem = shallowRef(null)
   const speaks = ref(false)
   const levels = ref([])
+  /** The source the microphone opened with, `{ kind, selector?, label? }`, null while off. */
+  const bound = shallowRef(null)
+  let words = null
   /** The pieces that are not written down yet, the first of them under way. */
   const waiting = shallowRef([])
   let microphone = null
   let ear = null
   let round = 0
+  let writing = null
   /** Whether to begin once the conversation is open. */
   let early = false
   let asked = null
@@ -72,6 +78,8 @@ export function useConversation({ place, at, names, write, send }) {
   let here = ""
   /** Whether the browser keeps what could not be written down. */
   let saved = false
+  /** When the recording that waits in the browser was kept, null when none waits. */
+  let keptAt = null
   let lastWord = 0
   let watchman = null
 
@@ -92,12 +100,20 @@ export function useConversation({ place, at, names, write, send }) {
     here = key
     problem.value = null
     reason.value = ""
+    // Pausing and retrying keep the route of this conversation until End.
+    bound.value ??= sourceAt(currentClient())
+    const source = bound.value
+    state.value = "opening"
+    if (source.kind === "client") {
+      const engine = await browserRecognizers.load(source.selector)
+      if (mine !== round) return
+      if (!engine) return blockedOpen("client_missing", source.label)
+    }
     takeMicrophone(taken)
     const missing = microphoneProblem()
     if (missing) return fail(missing)
-    state.value = "opening"
     talking.value = at()
-    const known = lookForModel()
+    const known = source.kind === "server" ? lookForModel() : null
     try {
       const opened = await openMicrophone({
         heard: (samples, level) => mine === round && hear(samples, level),
@@ -105,7 +121,7 @@ export function useConversation({ place, at, names, write, send }) {
       })
       if (mine !== round) return void opened.close()
       microphone = opened
-      await known
+      if (known) await known
       if (mine !== round) return
     } catch (error) {
       if (mine !== round) return
@@ -113,13 +129,15 @@ export function useConversation({ place, at, names, write, send }) {
       if (reasonOf(error) === "off") return pause("away")
       return fail(reasonOf(error))
     }
-    ear = followVoice({ pause: pauseThatEnds.value, ...(!hearsNear.value && { whole: WHOLE_S }) })
+    if (source.kind === "client") words ??= vocabulary()
+    const slow = source.kind === "client" || !hearsNear.value
+    ear = followVoice({ pause: pauseThatEnds.value, ...(slow && { whole: WHOLE_S }) })
     ear.over(!!reading.value)
     state.value = "open"
     lastWord = Date.now()
     keepAwake(true)
     watchman = setInterval(look, LOOK_MS)
-    if (waiting.value.length) void writeDown()
+    if (waiting.value.length) writeDown()
   }
 
   /** Close the microphone; what was being said is still written down. */
@@ -146,6 +164,12 @@ export function useConversation({ place, at, names, write, send }) {
   }
   const taken = () => pause()
 
+  function blockedOpen(code, detail) {
+    if (!waiting.value.length) return fail(code, { detail })
+    asked?.abort()
+    return keep(code, { detail })
+  }
+
   function fail(code, { detail = "", minutes = 0, kept = false } = {}) {
     problem.value = { code, detail, minutes, kept }
     state.value = "failed"
@@ -164,6 +188,10 @@ export function useConversation({ place, at, names, write, send }) {
     texts = []
     written = null
     saved = false
+    keptAt = null
+    bound.value = null
+    words = null
+    writing = null
     problem.value = null
     if (endCurrent !== end) return
     endCurrent = null
@@ -180,14 +208,23 @@ export function useConversation({ place, at, names, write, send }) {
 
   /** Show what is being said before it has ended; what is handed over later replaces it. */
   async function lookAhead() {
-    if (!hearsNear.value || looking || waiting.value.length || !speaks.value) return
+    const source = bound.value
+    if (
+      !source ||
+      source.kind === "client" ||
+      !hearsNear.value ||
+      looking ||
+      waiting.value.length ||
+      !speaks.value
+    )
+      return
     if (Date.now() - lookedAt < SHOWN_EVERY_MS) return
     const samples = ear.soFar()
     if (!samples || secondsOf(samples) < SHOWN_FROM_S) return
     lookedAt = Date.now()
     const mine = (looking = new AbortController())
     try {
-      const { text } = await voiceAPI.hear(toWav(samples), aboutIt(), mine.signal)
+      const { text } = await hearWith(source, samples, aboutIt(), mine.signal)
       if (mine.signal.aborted || !text.trim() || comesBack(text)) return
       // The user types meanwhile: only the whole of it is added.
       if (written && !written.stands()) return
@@ -223,32 +260,50 @@ export function useConversation({ place, at, names, write, send }) {
     }
   }
 
-  async function writeDown() {
+  function writeDown() {
+    if (writing || !bound.value || state.value === "off") return
+    const task = drain(bound.value)
+    writing = task
+    task.finally(() => {
+      if (writing !== task) return
+      writing = null
+      // Another sentence may have ended while the previous send was pending.
+      if (state.value === "open" && waiting.value.length) writeDown()
+    })
+  }
+
+  async function drain(source) {
     while (waiting.value.length && state.value !== "failed") {
       // What has come together goes as one; an answer that comes back is told by its piece.
       const pieces = overReading ? waiting.value.slice(0, 1) : waiting.value
       asked = new AbortController()
       const { signal } = asked
+      let heard = false
       try {
-        const { text } = await voiceAPI.hear(
-          toWav(joined(pieces.map((one) => one.samples))),
+        const { text } = await hearWith(
+          source,
+          joined(pieces.map((one) => one.samples)),
           aboutIt(),
           signal,
+          words,
         )
         if (signal.aborted) return
+        heard = true
         add(text)
       } catch (error) {
         if (signal.aborted) return
-        const code = failureOf(error)
+        const code = heard ? "failed" : failureOf(error)
         if (code !== "silent") return keep(code, aboutFailure(error))
       }
       waiting.value = waiting.value.slice(pieces.length)
     }
     if (saved && !waiting.value.length) {
       saved = false
-      void dropRecording(here)
+      const at = keptAt
+      keptAt = null
+      void dropRecording(here, at)
     }
-    await settle()
+    return settle()
   }
 
   /** The pieces wait here and in the browser until they can be written down. */
@@ -256,7 +311,10 @@ export function useConversation({ place, at, names, write, send }) {
     fail(code, { ...about, kept: true })
     saved = true
     const samples = joined(waiting.value.map((one) => one.samples))
-    void keepRecording(here, { place: here, samples, ...aboutIt(), at: Date.now() })
+    const model = bound.value || sourceAt(currentClient())
+    const recording = { place: here, samples, ...aboutIt(), model, at: Date.now() }
+    keptAt = recording.at
+    void keepRecording(here, recording)
   }
 
   function add(text) {
@@ -264,8 +322,9 @@ export function useConversation({ place, at, names, write, send }) {
     if (!text.trim()) return
     // Somebody spoke: what was being read has been answered.
     if (!texts.length) stopReading()
-    texts.push(text.trim())
-    show(texts)
+    const next = [...texts, text.trim()]
+    show(next)
+    texts = next
   }
 
   /** Let the box hold `pieces`; where the user changed what stood there, the last one is added. */
@@ -318,6 +377,7 @@ export function useConversation({ place, at, names, write, send }) {
     problem,
     speaks,
     levels,
+    bound,
     on,
     writing: computed(() => waiting.value.length > 0),
     toggle: () => (on.value ? end() : open()),

@@ -11,6 +11,7 @@ import { markRaw, watch } from "vue"
 
 import {
   provideContributionComponent,
+  provideVoiceRecognizer,
   registerPackageContributions,
   unregisterAllContributions,
   openExtensionTab,
@@ -37,6 +38,12 @@ import {
 import { startWorkContextTracking } from "@/ext/host/work/workContext"
 import { requestOptions } from "@/ext/host/requestOptions"
 import { contributionKey, extState, findPackage, runtime } from "@/ext/kinds/state"
+import {
+  listVoiceRecognizers,
+  loadVoiceRecognizer,
+  removeVoiceRecognizersByPackage,
+} from "@/ext/kinds/recognizers"
+import { browserRecognizers } from "@/features/voice/recognizers"
 import { inEditor } from "@/platform/desktop/vscode/editor"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useAuthStore } from "@/platform/hosts/auth"
@@ -216,11 +223,13 @@ function createHandle(record) {
       }
     }
     disposers.clear()
+    removeVoiceRecognizersByPackage(pkg)
   }
   const join = (path) => `/ext/${encodeURIComponent(pkg)}/${String(path || "").replace(/^\/+/, "")}`
   const options = (config) => requestOptions(pkg, config)
+  const active = () => !disposed && findPackage(pkg) === record && extState.hostKey === hostKey
   const provide = (kind) => (id, component, options) => {
-    if (disposed || findPackage(pkg) !== record || extState.hostKey !== hostKey) return
+    if (!active()) return
     return provideContributionComponent(pkg, kind, id, component, options)
   }
   return {
@@ -251,6 +260,10 @@ function createHandle(record) {
     registerFileView: provide("file-view"),
     registerGraphBadge: provide("graph-badge"),
     registerGraphPanel: provide("graph-panel"),
+    registerVoiceRecognizer(id, recognize) {
+      if (!active()) return
+      return provideVoiceRecognizer(pkg, id, recognize, abort.signal)
+    },
     storage: createPackageStorage(pkg),
     preferences: createPackagePreferences(pkg),
     consumeStartupFallback: (id) =>
@@ -448,6 +461,8 @@ export function startUiExtensions() {
   _started = true
   startWorkContextTracking()
   installCommandShortcuts()
+  browserRecognizers.list = listVoiceRecognizers
+  browserRecognizers.load = loadVoiceRecognizer
   runtime.ensureLoaded = ensurePackageLoaded
   runtime.loadFrameDocument = loadFrameDocument
   watch(currentHostKey, () => reloadUiExtensions(), { immediate: true })
