@@ -436,13 +436,6 @@ WORDS = {
         "세션 사용량을 합산하는 중…",
         "der Verbrauch der Sitzungen wird addiert…",
     ),
-    "{n} days": (
-        "{n} 天",
-        "{n} 天",
-        "{n} 日間",
-        "{n}일",
-        "{n} Tage",
-    ),
     "Usage": (
         "用量",
         "用量",
