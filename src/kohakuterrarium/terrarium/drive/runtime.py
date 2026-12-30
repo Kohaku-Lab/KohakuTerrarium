@@ -18,6 +18,7 @@ import random
 import uuid
 from collections import defaultdict
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -132,6 +133,13 @@ def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+@dataclass(eq=False)
+class _Giving:
+    """One way of a delivery to its creature."""
+
+    called_back: bool = False
+
+
 class _EngineDriveSink:
     """Deliver Drive events through engine-owned creatures and track settlement."""
 
@@ -142,9 +150,8 @@ class _EngineDriveSink:
         goes_on: Callable[[str], None] = lambda _creature_id: None,
     ) -> None:
         self._engine = engine
-        # Deliveries on their way into a queue, and those called back meanwhile.
-        self._giving: set[str] = set()
-        self._called_back: set[str] = set()
+        # What is on its way into a queue, by delivery: two graphs may give the same one.
+        self._giving: dict[str, list[_Giving]] = {}
         # What each creature with a drive waits for before that goes on.
         self.given = GivenAway(engine, clock or _utc_now)
         # Those that a limit lets make no request.
@@ -155,17 +162,20 @@ class _EngineDriveSink:
     async def deliver(
         self, creature_id: str, event: Any, *, delivery_id: str
     ) -> DeliveryOutcome:
-        self._giving.add(delivery_id)
+        giving = _Giving()
+        self._giving.setdefault(delivery_id, []).append(giving)
         try:
-            return await self._give(creature_id, event, delivery_id)
+            return await self._give(creature_id, event, delivery_id, giving)
         finally:
-            self._giving.discard(delivery_id)
-            self._called_back.discard(delivery_id)
+            self._giving[delivery_id].remove(giving)
+            if not self._giving[delivery_id]:
+                del self._giving[delivery_id]
 
     def withdraw(self, creature_id: str, delivery_id: str) -> bool:
         """Take back a delivery whose turn has not begun; ``False`` when it has."""
         if delivery_id in self._giving:
-            self._called_back.add(delivery_id)
+            for giving in self._giving[delivery_id]:
+                giving.called_back = True
             return True
         creature = self._engine._creatures.get(creature_id)
         return creature is not None and creature.withdraw_event(delivery_id)
@@ -190,7 +200,7 @@ class _EngineDriveSink:
         return creature.is_running or creature.is_naturally_idle()
 
     async def _give(
-        self, creature_id: str, event: Any, delivery_id: str
+        self, creature_id: str, event: Any, delivery_id: str, giving: _Giving
     ) -> DeliveryOutcome:
         if not self.takes_deliveries(creature_id):
             return DeliveryOutcome.rejected_stopped()
@@ -205,14 +215,14 @@ class _EngineDriveSink:
         held = await self.held.is_held(creature_id, told=False)
         if held or creature.stop_requested or not creature.is_running:
             return DeliveryOutcome.rejected_stopped()
-        if delivery_id in self._called_back:
+        if giving.called_back:
             return DeliveryOutcome.rejected_stopped()
         task = asyncio.ensure_future(
             creature.inject_event(event, correlation_id=delivery_id)
         )
         # The task's first step puts the event on the queue.
         await asyncio.sleep(0)
-        if delivery_id in self._called_back or creature_id in self.stopping:
+        if giving.called_back or creature_id in self.stopping:
             creature.withdraw_event(delivery_id)
             return DeliveryOutcome.rejected_stopped()
 

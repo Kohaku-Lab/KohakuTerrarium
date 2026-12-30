@@ -12,7 +12,7 @@ exhausted attempts dead-letter the delivery and normally block its drive.
 
 import asyncio
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
@@ -69,7 +69,7 @@ RECOVERY_WARNING = (
 _CLAIMED_STATE = "claimed"
 # How much of a spec the event of a drive carries.
 _SPEC_CHARS = 4000
-_QUEUED_STATES = frozenset({"pending", "retry_wait", _CLAIMED_STATE})
+QUEUED_STATES = frozenset({"pending", "retry_wait", _CLAIMED_STATE})
 
 
 @dataclass(frozen=True)
@@ -133,6 +133,10 @@ class DriveDispatcher(DeliveryFailureMixin):
         # Serial admission per assignee prevents concurrent drive turns from
         # bypassing fairness accounting.
         self._inflight: dict[str, str] = {}
+        # Whether creatures get work from here: not while the graph changes.
+        self._gives = True
+        # Claimed in this round, and not looked at yet.
+        self._claimed: set[str] = set()
         self._consecutive: dict[str, int] = {}
         self._settle_tasks: set[asyncio.Task] = set()
         self._settling: dict[str, asyncio.Task] = {}
@@ -207,7 +211,8 @@ class DriveDispatcher(DeliveryFailureMixin):
 
     def is_in_flight(self, delivery: DriveDelivery) -> bool:
         """Whether the turn of ``delivery`` is on its way or running here."""
-        return delivery.delivery_id in self._inflight.values()
+        key = delivery.delivery_id
+        return key in self._claimed or key in self._inflight.values()
 
     async def withdraw(self, drive_id: str) -> None:
         """Take back the deliveries of a drive whose turn has not begun.
@@ -274,7 +279,7 @@ class DriveDispatcher(DeliveryFailureMixin):
         now = self._clock()
         async with self._repo.transaction() as txn:
             for delivery in await txn.all_deliveries():
-                if delivery.state not in _QUEUED_STATES:
+                if delivery.state not in QUEUED_STATES:
                     continue
                 assignee = delivery.assignee_creature_id
                 if delivery.available_at > now:
@@ -299,6 +304,15 @@ class DriveDispatcher(DeliveryFailureMixin):
         claimed = await self._repo.claim_deliveries(
             self._owner, limit, lease_seconds=self._lease_seconds, now=now
         )
+        self._claimed = {delivery.delivery_id for delivery in claimed}
+        try:
+            await self._dispatch_claimed(claimed, now)
+        finally:
+            self._claimed = set()
+
+    async def _dispatch_claimed(
+        self, claimed: Iterable[DriveDelivery], now: datetime
+    ) -> None:
         prepared: list[
             tuple[DriveDelivery, DriveRecord | None, DriveAssignment | None]
         ] = []
@@ -312,6 +326,7 @@ class DriveDispatcher(DeliveryFailureMixin):
             await self._consider(
                 delivery, record, assignment, now, dispatched_assignees
             )
+            self._claimed.discard(delivery.delivery_id)
 
     async def _consider(
         self,
@@ -401,6 +416,8 @@ class DriveDispatcher(DeliveryFailureMixin):
         if delivery.delivery_id in self._withdrawn:
             self._withdrawn.discard(delivery.delivery_id)
             return
+        if not self._gives:
+            return
         self._inflight[assignee] = delivery.delivery_id
         try:
             outcome = await self._sink.deliver(
@@ -465,7 +482,16 @@ class DriveDispatcher(DeliveryFailureMixin):
         task.add_done_callback(self._settle_tasks.discard)
 
     def give_up_turns(self) -> list[RunningTurn]:
-        """Stop waiting for the turns that run; another dispatcher takes them over."""
+        """Stop waiting for the turns that run; another dispatcher takes them over.
+
+        Nothing more is given until :meth:`give_again`: a delivery that has not reached
+        its creature is taken back, and stays claimed.
+        """
+        self._gives = False
+        running = {turn.delivery.delivery_id for turn in self._turns.values()}
+        for assignee, key in self._inflight.items():
+            if key not in running and self._sink.withdraw(assignee, key):
+                self._withdrawn.add(key)
         given = [
             replace(turn, withdrawn=turn.delivery.delivery_id in self._withdrawn)
             for turn in self._turns.values()
@@ -473,6 +499,11 @@ class DriveDispatcher(DeliveryFailureMixin):
         for task in self._settle_tasks:
             task.cancel()
         return given
+
+    def give_again(self) -> None:
+        """Go on after :meth:`give_up_turns`, in a graph that is as it will be."""
+        self._gives = True
+        self.notify()
 
     async def wait_settled(self, assignee: str, *, timeout: float = 10.0) -> bool:
         """Wait for the delivery admitted to ``assignee`` to settle.
