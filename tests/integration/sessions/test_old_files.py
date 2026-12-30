@@ -23,6 +23,8 @@ from kohakuterrarium.session.store.lifecycle.lock import (
 )
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
+from kohakuterrarium.api.caller.session_folders import SessionFolders
+from kohakuterrarium.api.routes.persistence.lists.converting import converting_rows
 from tests.helpers.sessions.session_formats import store_whole
 
 pytestmark = pytest.mark.timeout(60)
@@ -215,6 +217,11 @@ def test_a_conversion_is_told_to_every_page_and_done_once(
     [row] = client.get("/api/sessions/converting").json()["converting"]
     assert (row["name"], row["title"], row["converts"]) == ("long", "About long", True)
     assert 0 <= row["done"] < row["total"]
+    # With accounts: who may see this folder beside their own, and who only their own.
+    own = tmp_path / "own"
+    [seen] = converting_rows(SessionFolders(own, tmp_path))
+    assert (seen["name"], seen["title"]) == ("long", "About long")
+    assert converting_rows(SessionFolders(own)) == []
     second = client.post(url, params={"wait": "false"})
     assert second.json()["operation"] == first.json()["operation"]
 
