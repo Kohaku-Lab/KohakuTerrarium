@@ -14,7 +14,7 @@
       <span class="app-frame-title" :title="appTitle">{{ appTitle }}</span>
       <button type="button" class="app-frame-btn" :title="t('app.reload')" :disabled="srcdoc === null" data-test="app-frame-reload" @click="reload"><span class="i-carbon-renew" /></button>
       <button type="button" class="app-frame-btn" :title="t('app.source')" :disabled="sourceHtml === null" data-test="app-frame-source" @click="sourceOpen = true"><span class="i-carbon-code" /></button>
-      <button v-if="!inPhone" type="button" class="app-frame-btn" :title="t('app.openTab')" :disabled="srcdoc === null" data-test="app-frame-tab" @click="openInTab"><span class="i-carbon-new-tab" /></button>
+      <button v-if="!inPhone" type="button" class="app-frame-btn" :title="t('app.openTab')" :disabled="sourceHtml === null" data-test="app-frame-tab" @click="openInTab"><span class="i-carbon-new-tab" /></button>
       <button v-if="!maximized" type="button" class="app-frame-btn" :title="t('app.fullscreen')" :disabled="srcdoc === null" data-test="app-frame-fullscreen" @click="enterFullscreen"><span class="i-carbon-maximize" /></button>
       <button v-else type="button" class="app-frame-btn app-frame-exit" :title="t('app.exitFullscreen')" data-test="app-frame-exit" @click="exitFullscreen"><span class="i-carbon-minimize" /> {{ t("app.exitFullscreen") }}</button>
     </div>
@@ -64,8 +64,9 @@ import { useI18n } from "@/platform/i18n/i18n"
 import { useMediaResolver } from "@/features/markdown/media/mediaResolver"
 
 import { createAppBridge, NEEDS_CLICK, NOT_SENT } from "./appBridge.js"
-import { NO_SAVING_SANDBOX, SANDBOX, buildSrcdoc, buildTabPage, cleanHosts, readTheme } from "./appDocument.js"
-import { gemsReady } from "./page/gems/gems.js"
+import { NO_SAVING_SANDBOX, SANDBOX, buildSrcdoc, buildTabPage, cleanHosts, pieceText, readTheme } from "./appDocument.js"
+import { pageFeed } from "./page/arrivingPage.js"
+import { gemsReady, wantsGems } from "./page/gems/gems.js"
 import { usePageHostsStore } from "./page/pageHosts.js"
 import { createPagePictures, readable } from "./page/pagePictures.js"
 import { usePageFiles } from "./page/pageFiles.js"
@@ -85,6 +86,8 @@ const props = defineProps({
   bridge: { type: Boolean, default: null },
   fixedHeight: { type: Number, default: null },
   bar: { type: Boolean, default: true },
+  // In the place of `html`: a page whose text is still on its way (see `arrivingPage`).
+  arriving: { type: Object, default: null },
   // Hosts the document may load from, when no agent is connected.
   allowedHosts: { type: Array, default: null },
   // The user can point at a place in a `pointable` document, and does while `pointing`.
@@ -96,8 +99,8 @@ const props = defineProps({
 // `pointed`: what the page reports of the place, or null when the user gave up.
 // `openFile`: `{path, hash}`, a file below the `folder` that the page leads to, or with
 // `elsewhere` one by its whole path; `folderGone`: the
-// server gives nothing from that folder any more.
-const emit = defineEmits(["pointed", "openFile", "folderGone"])
+// server gives nothing from that folder any more. `shown`: something of an `arriving` page can be seen.
+const emit = defineEmits(["pointed", "openFile", "folderGone", "shown"])
 
 const { t } = useI18n()
 
@@ -160,7 +163,7 @@ function initPayload() {
 function srcdocFor(html, init, pointable = false) {
   const hosts = props.allowedHosts || (props.host ? spec.value.allowed_hosts : [])
   const openHosts = [...pageHosts.of(props.widget?.id), ...allowedHere]
-  return buildSrcdoc({ html, hosts, openHosts, init, theme: theme.value, bridge: withBridge.value, pointable, inPhone, folder: props.folder && files.inFrame() })
+  return buildSrcdoc({ html, hosts, openHosts, init, theme: theme.value, bridge: withBridge.value, pointable, inPhone, folder: props.folder && files.inFrame(), arriving: html === null })
 }
 
 // The hosts allowed for a page that has no id to keep them by.
@@ -193,8 +196,9 @@ function setDocument(html) {
 }
 
 // What the page may ask for: pictures it names itself, in its text or its data.
-const said = computed(() => readable(`${sourceHtml.value}${JSON.stringify(spec.value.data ?? "")}`))
-const isInText = (address) => said.value.replaceAll("&amp;", "&").includes(address)
+const saidIn = (html) => readable(`${html}${JSON.stringify(spec.value.data ?? "")}`)
+const said = computed(() => saidIn(sourceHtml.value))
+const isInText = (address) => (sourceHtml.value === null && props.arriving ? saidIn(props.arriving.text()) : said.value).replaceAll("&amp;", "&").includes(address)
 const pictures = createPagePictures(useMediaResolver(), (name) => said.value.includes(name))
 
 const files = usePageFiles(() => props.folder, { showFailure, openFile: (file) => emit("openFile", file), comeBack: () => reload(), renew: () => emit("folderGone") })
@@ -223,6 +227,8 @@ const bridge = createAppBridge({
   },
   openLink,
   onFile: files.heard,
+  onNext: giveNext,
+  onShown: () => emit("shown"),
 })
 
 // In the app of a phone an address of KT itself opens in this very page, or is saved: only the user does that.
@@ -247,6 +253,8 @@ function showFailure(failure) {
 // The creature is told of a picture that it named wrongly; the user also of one that cannot be read now.
 async function getPicture(path) {
   try {
+    // It may be named in what is still to come.
+    await props.arriving?.whole
     const found = await pictures.get(path)
     files.isShown(path)
     return found
@@ -273,12 +281,41 @@ function askForPlace() {
 }
 watch(() => props.pointing, askForPlace)
 
-async function dressAndShow(html) {
+async function gemsFor(html) {
   try {
     await gemsReady(html)
   } catch (err) {
     showFailure({ message: err?.message || String(err), line: 0 })
   }
+}
+
+// What the frame of an `arriving` page gets of it, each time that it runs from the start.
+let hasGems = false
+const feed =
+  props.arriving &&
+  pageFeed(props.arriving, async ({ text, framed }) => {
+    await gemsFor(text)
+    // Without the server the page still shows.
+    const names = await files.reachMore(text).catch(() => ({}))
+    const shown = pieceText(text, props.folder && files.inFrame(), { framed, hasGems })
+    hasGems ||= wantsGems(text)
+    return { text: shown, names }
+  })
+
+async function giveNext(asked) {
+  const more = await feed?.(asked)
+  if (!more) return
+  bridge.hand("kt/piece", more)
+  if (!more.next) emit("shown")
+}
+
+function showArriving() {
+  srcdoc.value = srcdocFor(null, initPayload(), props.pointable)
+  void props.arriving.whole.then((html) => (sourceHtml.value = html))
+}
+
+async function dressAndShow(html) {
+  await gemsFor(html)
   // Without the server the page still shows.
   await files.reach(html).catch(() => {})
   setDocument(html)
@@ -287,6 +324,7 @@ async function dressAndShow(html) {
 async function loadDocument() {
   loadError.value = ""
   await pageHosts.ready()
+  if (props.arriving) return showArriving()
   if (typeof props.html === "string") {
     return dressAndShow(props.html)
   }
@@ -317,10 +355,11 @@ function forgetFailures() {
 }
 
 function reload() {
-  if (sourceHtml.value === null) return
+  if (srcdoc.value === null) return
   forgetFailures()
   files.forget()
-  setDocument(sourceHtml.value)
+  if (props.arriving) srcdoc.value = srcdocFor(null, initPayload(), props.pointable)
+  else setDocument(sourceHtml.value)
   frameKey.value += 1
 }
 

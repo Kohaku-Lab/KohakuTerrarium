@@ -7,7 +7,9 @@
  *
  * What a request may say: `url`, `method`, `params`, `data`, `headers`, `timeout` in ms
  * (0: none), `signal`, `responseType` (`text`, `blob`, `arraybuffer`), `keepalive`,
- * `onUploadProgress`, which hears `{loaded, total, progress}`, and the `adapter` that sends it.
+ * `onUploadProgress`, which hears `{loaded, total, progress}`, `onDownloadProgress`, the
+ * same for the `blob` of a good answer, `onPart`, which gets the body of one as it arrives, in the
+ * place of `data`, and the `adapter` that sends it.
  */
 
 const ACCEPT = "application/json, text/plain, */*"
@@ -76,7 +78,38 @@ function sendable(given) {
   return headers
 }
 
-async function readBody(answer, type) {
+/**
+ * Gives `onPart` the body of `answer` as it arrives: `{part, loaded, size, headers}`, `loaded`
+ * bytes with this part of `size` in all, which is 0 when the server does not say it.
+ */
+async function readInParts(answer, onPart) {
+  const headers = Object.fromEntries(answer.headers)
+  const size = headers["content-encoding"] ? 0 : Number(headers["content-length"]) || 0
+  let loaded = 0
+  const give = (part) => {
+    loaded += part.length
+    onPart({ part, loaded, size, headers })
+  }
+  const reader = answer.body?.getReader()
+  if (!reader) give(new Uint8Array(await answer.arrayBuffer()))
+  while (reader) {
+    const { done, value } = await reader.read()
+    if (done) break
+    give(value)
+  }
+  if (loaded < size) throw new TypeError("The answer was cut off")
+}
+
+async function readBody(answer, { responseType: type, onPart, onDownloadProgress }) {
+  if (onPart && answer.ok) return readInParts(answer, onPart)
+  if (onDownloadProgress && answer.ok && type === "blob") {
+    const parts = []
+    await readInParts(answer, ({ part, loaded, size: total }) => {
+      parts.push(part)
+      onDownloadProgress({ loaded, total, progress: total ? loaded / total : undefined })
+    })
+    return new Blob(parts, { type: answer.headers.get("content-type") || "" })
+  }
   if (type in BYTES) return answer[BYTES[type]]()
   const text = await answer.text()
   if (type === "text") return text
@@ -153,7 +186,7 @@ export async function sendByFetch(config) {
       : fetch(url, init))
     config.onAnswer?.()
     response = {
-      data: await readBody(answer, config.responseType),
+      data: await readBody(answer, config),
       status: answer.status,
       statusText: answer.statusText,
       headers: Object.fromEntries(answer.headers),

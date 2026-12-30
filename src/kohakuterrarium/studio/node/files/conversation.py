@@ -20,6 +20,7 @@ from kohakuterrarium.studio.attach.workspace.files import (
     upload_file,
 )
 from kohakuterrarium.utils.file.path import real_path
+from kohakuterrarium.utils.file.tag import file_tag
 from kohakuterrarium.utils.media_types import media_type
 
 # Raises when the caller may not use a resolved path of the working directory.
@@ -171,9 +172,9 @@ def read_text(creature: Any, raw: str, check: PathCheck) -> dict[str, Any]:
     """The text file ``raw`` names, with the metadata of the unscoped read."""
     path = _resolve(creature, raw, check)
     try:
+        stat = path.stat()
         with path.open("rb") as handle:
             data = handle.read(MAX_TEXT_BYTES + 1)
-        modified = path.stat().st_mtime
     except OSError:
         raise WorkspaceFileError("denied", f"{raw} cannot be read.") from None
     if len(data) > MAX_TEXT_BYTES:
@@ -188,7 +189,8 @@ def read_text(creature: Any, raw: str, check: PathCheck) -> dict[str, Any]:
         "path": str(path),
         "content": content,
         "size": len(data),
-        "modified": datetime.fromtimestamp(modified, tz=timezone.utc).isoformat(),
+        "modified": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
+        "tag": file_tag(stat.st_mtime_ns, stat.st_size),
         "language": detect_language(path),
     }
 

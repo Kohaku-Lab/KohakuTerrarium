@@ -27,14 +27,24 @@ export function usePageFiles(folder, { showFailure, openFile, comeBack, renew })
   let elsewhere = {}
 
   /** Let the page `html` load the files elsewhere that it names itself. */
-  async function reach(html) {
-    const now = folder()
+  function reach(html) {
     elsewhere = {}
-    if (!now?.root) return
-    const paths = filesElsewhere(html, onDisk(globalThis, now))
-    if (!paths.length) return
+    return reachMore(html)
+  }
+
+  /** The same for a part of the page, beside those before it; gives the names that are new. */
+  async function reachMore(html) {
+    const now = folder()
+    if (!now?.root) return {}
+    const all = filesElsewhere(html, onDisk(globalThis, now))
+    const paths = all.filter((path) => !(path in elsewhere))
+    if (!paths.length) return {}
     const names = await now.reach(paths)
-    elsewhere = Object.fromEntries(paths.map((path, i) => [path, names[i]]).filter((one) => one[1]))
+    const more = Object.fromEntries(
+      paths.map((path, i) => [path, names[i]]).filter((one) => one[1]),
+    )
+    elsewhere = { ...elsewhere, ...more }
+    return more
   }
   const wholeOf = (name) => Object.keys(elsewhere).find((path) => elsewhere[path] === name)
 
@@ -106,6 +116,7 @@ export function usePageFiles(folder, { showFailure, openFile, comeBack, renew })
   return {
     heard,
     reach,
+    reachMore,
     /** What `onDisk` and the page's own script need of the folder. */
     inFrame: () => {
       const { base, own, root = "", hash = "" } = folder()

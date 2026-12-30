@@ -42,7 +42,7 @@ function query(scope, path) {
   return { path, session: scope.session, creature: scope.creature }
 }
 
-/** Read a text file: `{path, content, size, modified, language}`, `path` being absolute. */
+/** Read a text file: `{path, content, size, modified, tag, language}`, `path` being absolute; `tag` as of `fileTag`. */
 export async function readWorkspaceText(scope, path, { signal } = {}) {
   const params = query(scope, path)
   try {
@@ -52,12 +52,35 @@ export async function readWorkspaceText(scope, path, { signal } = {}) {
   }
 }
 
-async function readBlob(params, { signal, type = "" } = {}) {
+/** The mark of the state in which the answer with `headers` has its file; "" when it says none. */
+const tagIn = (headers) => headers?.etag?.replace(/^W\/|"/g, "") || headers?.["last-modified"] || ""
+
+/** `{blob, tag}`; `onProgress` hears `{loaded, size}`, and `size` is 0 when it is not known. */
+async function readBytes(params, { signal, type = "", onProgress } = {}) {
+  const onDownloadProgress =
+    onProgress && (({ loaded, total }) => onProgress({ loaded, size: total }))
   try {
-    const options = { params, signal, responseType: "blob", timeout: 0 }
-    const { data } = await api.get("/files/raw", options)
-    return type ? new Blob([data], { type }) : data
+    const options = { params, signal, onDownloadProgress, responseType: "blob", timeout: 0 }
+    const { data, headers } = await api.get("/files/raw", options)
+    return { blob: type ? new Blob([data], { type }) : data, tag: tagIn(headers) }
   } catch (error) {
+    throw await toFileError(error)
+  }
+}
+
+const readBlob = async (params, options) => (await readBytes(params, options)).blob
+
+/** What marks the file `path` as it is now: another one once it has changed, "" when the server does not say. */
+export async function fileTag(scope, path, { signal } = {}) {
+  const params = { ...query(scope, path), download: true }
+  const headers = { Range: "bytes=0-0" }
+  try {
+    return tagIn(
+      (await api.get("/files/raw", { params, signal, responseType: "blob", headers })).headers,
+    )
+  } catch (error) {
+    // No byte of an empty file can be asked for.
+    if (error?.response?.status === 416) return "empty"
     throw await toFileError(error)
   }
 }
@@ -117,25 +140,17 @@ export async function openPageFolder(scope, path, root = folderOf(path)) {
 
 /**
  * An address from which a player loads the film or sound `path` in parts, whatever its size:
- * `{url, stamp, missed, close}`. `before` is given back when it still shows the file as it is.
- * Null where it cannot load from the server.
+ * `{url, stamp, tag, missed, close}`, `tag` as of `fileTag`. `before` is given back when it still
+ * shows the file as it is. Null where it cannot load from the server.
  */
 export async function openMedia(scope, path, { signal, before = null } = {}) {
   if (inEditor()) return null
-  const params = { ...query(scope, path), download: true }
-  const first = { params, signal, responseType: "blob", headers: { Range: "bytes=0-0" } }
-  let stamp
-  try {
-    const { headers } = await api.get("/files/raw", first)
-    stamp = `${path} ${headers?.etag} ${headers?.["last-modified"]}`
-  } catch (error) {
-    if (error?.response?.status !== 416) throw await toFileError(error)
-    stamp = `${path} empty`
-  }
+  const tag = await fileTag(scope, path, { signal })
+  const stamp = `${path} ${tag}`
   if (before?.stamp === stamp) return before
   const folder = await openPageFolder(scope, path)
   const { base, own, missed, close } = folder || {}
-  return folder && { url: base + encodeURIComponent(own), stamp, missed, close }
+  return folder && { url: base + encodeURIComponent(own), stamp, tag, missed, close }
 }
 
 /** Why the server does not give the file at its own address `url`: an error with its `code`, or null when it does. */
@@ -154,6 +169,32 @@ export async function fileRefusal(url) {
 /** Read a file's bytes as a Blob typed `type`, or with the server's type. */
 export async function readWorkspaceBlob(scope, path, options = {}) {
   return readBlob(query(scope, path), options)
+}
+
+/** Read a file's bytes to show them: `{blob, tag}`, typed as by `readWorkspaceBlob`, `tag` as of `fileTag`. `onProgress` hears `{loaded, size}`; `size` is 0 when it is not known. */
+export async function readWorkspaceShown(scope, path, options = {}) {
+  return readBytes(query(scope, path), options)
+}
+
+/**
+ * Read a text of any size as it arrives: `onText(text, tag)` gets each part, `tag` as of
+ * `fileTag`, and `onProgress` hears the same as for `readWorkspaceShown`.
+ */
+export async function readWorkspaceParts(scope, path, { signal, onText, onProgress = () => {} }) {
+  const params = { ...query(scope, path), download: true }
+  const decoder = new TextDecoder()
+  let tag = ""
+  const onPart = ({ part, loaded, size, headers }) => {
+    tag = tagIn(headers)
+    onProgress({ loaded, size })
+    onText(decoder.decode(part, { stream: true }), tag)
+  }
+  try {
+    await api.get("/files/raw", { params, signal, onPart, timeout: 0 })
+  } catch (error) {
+    throw await toFileError(error)
+  }
+  onText(decoder.decode(), tag)
 }
 
 /** The bytes of a file to keep, of any size. */

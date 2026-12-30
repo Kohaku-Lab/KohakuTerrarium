@@ -7,6 +7,7 @@
  * bare HTTPS hosts; ``connect-src`` holds the hosts that the user allowed.
  */
 
+import { arrivePage } from "./page/arrivePage.js"
 import { besidePage } from "./page/besidePage.js"
 import { closeWays } from "./page/closeWays.js"
 import { fitPage } from "./page/fitPage.js"
@@ -232,7 +233,7 @@ const inScript = (fn) => String(fn).replace(/<(\/?)s(?=cript)/g, "<$1\\x73")
 
 /** Runs after the bootstrap: makes the page fit in, and hides its way to the host from the app's own code. */
 export function fitScript() {
-  return `(function(){${OWN_NAMES}var inside=window.__ktInside;delete window.__ktInside;if(inside.folder){(${inScript(closeWays)})(window);inside.go=(${besidePage})(window,inside,inside.folder,(${onDisk})(window,inside.folder))}(${fitPage})(window,inside);(${fitWords})(window,${scriptJson(WORDS_ON)})})();`
+  return `(function(){${OWN_NAMES}var inside=window.__ktInside,arriving=window.__ktArriving;delete window.__ktInside;delete window.__ktArriving;if(inside.folder){(${inScript(closeWays)})(window);var disk=(${onDisk})(window,inside.folder);if(arriving)arriving(disk.learn);inside.go=(${besidePage})(window,inside,inside.folder,disk)}(${fitPage})(window,inside);(${fitWords})(window,${scriptJson(WORDS_ON)})})();`
 }
 
 /** Lets the host ask for a place in the page: `kt/point` turns pointing on, `kt/pointed` answers. */
@@ -251,7 +252,10 @@ window.addEventListener("message",function(e){var m=e.data;if(e.source===parent&
  * through the KT app of the phone. `folder` is that of the page of a file,
  * `{base, own}`: `base` the address of what it may load, `own` its name below it, and
  * with `hash` the place in it to begin at. With `root` and `elsewhere` (see `onDisk`) it also
- * loads the files that it names by their place on the disk.
+ * loads the files that it names by their place on the disk. One that is `arriving` has its text
+ * from the host once it runs (`arrivePage`), each piece as `pieceText` makes it, with the same in
+ * front of it: the policy first, before and after the frame writes its page. A browser counts the
+ * lines of a page that is written from each script anew, so its errors come without one.
  */
 export function buildSrcdoc({
   html,
@@ -264,9 +268,11 @@ export function buildSrcdoc({
   resting = false,
   inPhone = false,
   folder = null,
+  arriving = false,
 }) {
+  const policy = `<meta http-equiv="Content-Security-Policy" content="${escapeAttr(buildCsp(hosts, openHosts, folder?.base))}">`
   const head = (linesBefore) => [
-    `<meta http-equiv="Content-Security-Policy" content="${escapeAttr(buildCsp(hosts, openHosts, folder?.base))}">`,
+    policy,
     `<meta charset="utf-8">`,
     // The name of a host that is looked up could carry what the page read.
     ...(folder ? ['<meta http-equiv="x-dns-prefetch-control" content="off">'] : []),
@@ -284,16 +290,22 @@ export function buildSrcdoc({
         ]
       : []),
   ]
-  const linesBefore = head(0).join("").split("\n").length - 1
-  const page = head(linesBefore).join("") + folderText(html, folder)
+  const linesBefore = arriving ? Infinity : head(0).join("").split("\n").length - 1
+  const inFront = head(linesBefore).join("")
+  const page = arriving
+    ? `${policy}<script>"use strict";(${arrivePage})(window,${scriptJson(inFront)})</script>`
+    : inFront + pieceText(html, folder)
   return folder ? shutIn(page, folder.base) : page
 }
 
-/** The text of the page `html` as it stands in its frame. */
-const folderText = (html, folder) => {
+/**
+ * The text of the page `html` as it stands in its frame, or that of a piece of it: `framed` as
+ * for `closeWays`, and with `hasGems` a piece before it has the style sheet of the gems.
+ */
+export function pieceText(html, folder, { framed = false, hasGems = false } = {}) {
   const text = String(html ?? "")
   const named = folder?.root ? withAddresses(text, onDisk(globalThis, folder)) : text
-  return withGems(folder ? closeWays()(named) : named)
+  return withGems(folder ? closeWays(null, framed)(named) : named, hasGems)
 }
 
 const FRAME_OPENS = 'referrerpolicy="no-referrer" srcdoc="'
@@ -303,7 +315,7 @@ const FRAME_ENDS = '"></iframe>'
 function partsAround(srcdoc, html, folder) {
   const begins = srcdoc.indexOf(FRAME_OPENS) + FRAME_OPENS.length
   const page = srcdoc.slice(begins, -FRAME_ENDS.length)
-  const head = page.slice(0, page.length - escapeAttr(folderText(html, folder)).length)
+  const head = page.slice(0, page.length - escapeAttr(pieceText(html, folder)).length)
   const read = head
     .replace(/&lt;/g, "<")
     .replace(/&quot;/g, '"')

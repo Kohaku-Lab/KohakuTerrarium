@@ -21,7 +21,7 @@
         <span class="kt-text-caption text-warm-600 dark:text-warm-300">{{ fileErrorText(error, tGlobal) }}</span>
         <span class="kt-text-caption text-warm-400 font-mono break-all">{{ signsShown(readablePath(payload.path)) }}</span>
       </div>
-      <div v-else-if="loading && !text && !url" class="h-full flex items-center justify-center kt-text-caption text-warm-400">{{ tGlobal("chat.file.loading") }}</div>
+      <div v-else-if="loading && !text && !url" class="h-full flex items-center justify-center kt-text-caption text-warm-400 tabular-nums" data-test="file-loading">{{ loadingText }}</div>
       <div v-else-if="view === 'code' && text" class="h-full flex flex-col">
         <OldLines v-if="oldLines" :style="textZoom('fileText')" :text="oldLines" @close="oldLines = ''" />
         <CodeFileView class="flex-1 min-h-0" :style="textZoom('fileText')" :text="text.content" :language="text.language" :line="place?.from ?? null" :end-line="place?.to ?? null" :wrap="wrap" :asks="ctx.phone.value ? 'tap' : 'mark'" :chosen="chosen" @mark="mark = $event" @tap="$emit('tap', $event)">
@@ -29,7 +29,10 @@
         </CodeFileView>
       </div>
       <div v-else-if="view === 'markdown' && text" class="md-document h-full overflow-auto px-5 py-4 kt-text-emphasis text-warm-800 dark:text-warm-200" :style="textZoom('fileText')" data-test="file-markdown"><MarkdownRenderer :content="text.content" /></div>
-      <AppFrame v-else-if="view === 'html' && text" :key="`${text.modified} ${folder?.base}`" :html="text.content" :title="name" :folder="folder" bridge fill @open-file="openBeside" @folder-gone="load()" />
+      <div v-else-if="view === 'html' && text" class="h-full relative">
+        <div v-if="text.arriving && !isSeen" class="absolute inset-0 flex items-center justify-center kt-text-caption text-warm-400 tabular-nums" data-test="file-loading">{{ loadingText }}</div>
+        <AppFrame :key="`${text.modified} ${folder?.base}`" :class="{ 'opacity-0 pointer-events-none': text.arriving && !isSeen }" :html="text.arriving ? null : text.content" :arriving="text.arriving" :title="name" :folder="folder" bridge fill @shown="isSeen = true" @open-file="openBeside" @folder-gone="load()" />
+      </div>
       <template v-else-if="url || kind === 'binary'">
         <p v-if="unplayable" class="px-3 py-1 border-b kt-v2-line kt-text-caption text-warm-500" role="alert" data-test="file-unplayable">{{ tGlobal("app.fileUnplayable", { name }) }}</p>
         <PictureView v-if="kind === 'image'" :key="payload.path" :src="url" :name="name" :drawing="/\.svg$/i.test(name)" data-test="file-image" />
@@ -46,6 +49,7 @@
 </template>
 
 <script setup>
+import { formatBytes } from "@/design/format/bytes"
 import { signsShown } from "@/design/format/signs"
 import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from "vue"
 
@@ -53,6 +57,7 @@ import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { findPlace, quoteText } from "@/features/files/reference/fileReference"
 import AppFrame from "@/features/pageFrame/AppFrame.vue"
+import { arrivingPage } from "@/features/pageFrame/page/arrivingPage"
 import { rootOf } from "@/features/pageFrame/page/namedFiles"
 import { readablePath } from "@/features/files/uiFiles"
 import { useSettled } from "@/features/session/model/changes/useSettled"
@@ -74,7 +79,7 @@ import { provideFileLinks } from "@/features/markdown/fileLinks"
 import { useEditorStore } from "@/features/editor/editor"
 import { THIS_SERVER } from "@/features/files/filesAt"
 import { useI18n } from "@/platform/i18n/i18n"
-import { downloadWorkspaceFile, fileErrorText, imageUrl, openMedia, openPageFolder, readWorkspaceBlob, readWorkspaceText } from "@/platform/api/workspaceFiles"
+import { downloadWorkspaceFile, fileErrorText, fileTag, imageUrl, openMedia, openPageFolder, readWorkspaceParts, readWorkspaceShown, readWorkspaceText } from "@/platform/api/workspaceFiles"
 import { textZoom } from "@/platform/textSize/sizes"
 import { vTextPlace } from "@/platform/textSize/textPlace"
 
@@ -104,10 +109,19 @@ const { t: tGlobal } = useI18n()
 const editor = useEditorStore()
 const { isCompact } = useDensity()
 
-const text = ref(null)
+const text = shallowRef(null)
 const url = ref("")
 const error = ref(null)
 const loading = ref(false)
+// How far the reading at work is, `{loaded, size}` in bytes, once that is known.
+const progress = shallowRef(null)
+const loadingText = computed(() => {
+  const { loaded, size } = progress.value || {}
+  const said = tGlobal("chat.file.loading")
+  return size ? `${said} ${formatBytes(loaded)} / ${formatBytes(size)}` : said
+})
+// Whether anything of a page that still arrives can be seen.
+const isSeen = ref(false)
 const source = ref(false)
 const { copied, copy } = useCopy()
 const foundPath = ref("")
@@ -136,7 +150,7 @@ const lineLabel = computed(() => {
   return from ? (from === to ? `${from}` : `${from}–${to}`) : ""
 })
 const oldLines = ref("")
-watch(text, (now) => (oldLines.value = now && !place.value ? props.payload.place?.text || "" : ""))
+watch([text, () => props.payload], ([now]) => (oldLines.value = now && !place.value ? props.payload.place?.text || "" : ""))
 const canShowPdf = globalThis.navigator?.pdfViewerEnabled !== false
 const pdfUrl = computed(() => (props.payload.line ? url.value : `${url.value}#view=FitH`))
 
@@ -183,7 +197,15 @@ onActivated(() => ctx.viewing.show(owner, opened.value))
 onDeactivated(() => ctx.viewing.show(owner, null))
 onBeforeUnmount(() => ctx.viewing.show(owner, null))
 
+// The reading at work, when it last got something, and whether the file may have changed meanwhile.
 let request = null
+let heardAt = 0
+let isAskedAgain = false
+// After so long without a byte a reading is begun anew when the file is asked for again.
+const STALLED_MS = 30_000
+// The path and the tag of the file that is shown (see `fileTag`); "" when they are not known.
+let shownTag = ""
+let readings = 0
 
 function dropUrl() {
   if (url.value.startsWith("blob:")) URL.revokeObjectURL(url.value)
@@ -201,37 +223,74 @@ function hold(ref, next) {
 const whose = computed(() => (props.payload.machine ? { machine: props.payload.machine } : props.payload.scope))
 const locate = (read) => readBeside(props.payload.from, props.payload.path, read)
 
-/** The page to show at `path`; one larger than a text that can be read is `forShow` only. */
-async function readPage(path, options) {
+/**
+ * The page to show at `path`. One larger than a text that can be read is `forShow` only, and is
+ * here from its first part on: `arriving` holds what has come, `whole` resolves to its text.
+ */
+async function readPage(path, { isShown, ...options }) {
   try {
     return await readWorkspaceText(whose.value, path, options)
   } catch (cause) {
     if (cause.code !== "too_large") throw cause
-    const content = await (await downloadWorkspaceFile(whose.value, path, options)).text()
-    return { path: wholePath(own.value.pwd, path), content, modified: content.length, forShow: true }
+    const arriving = arrivingPage()
+    let tag = ""
+    let begin
+    const begun = new Promise((done) => (begin = done))
+    const onText = (part, its) => {
+      tag = its
+      arriving.add(part)
+      begin()
+    }
+    const whole = readWorkspaceParts(whose.value, path, { ...options, onText }).then(arriving.end)
+    // What is shown stays until all of the new page is here.
+    if (!isShown) await Promise.race([begun, whole])
+    const content = isShown ? await whole : ""
+    return { path: wholePath(own.value.pwd, path), content, modified: `${tag} ${++readings}`, tag, forShow: true, arriving, whole }
+  }
+}
+
+/** Whether the file that is shown is still the same, for one byte of it. */
+async function isAsShown(options) {
+  if (!shownTag) return false
+  try {
+    const { path, value } = await locate((path) => fileTag(whose.value, path, options))
+    return `${path} ${value}` === shownTag
+  } catch {
+    // Reading it says what is wrong.
+    return false
   }
 }
 
 /**
- * Read the file; with `again` a text that did not change stays as it stands, marks and all.
- * With `again` or `playing` so does a film or a sound, at the place where it is.
+ * Read the file; with `again` one that did not change is not read and stays as it stands, marks
+ * and all. With `playing` so does a film or a sound, at the place where it is.
  */
 async function load({ again = false, playing = again } = {}) {
   request?.abort()
   const mine = new AbortController()
   request = mine
-  if (kind.value === "binary") return
+  heardAt = Date.now()
+  isAskedAgain = false
+  if (kind.value === "binary") return void (request = null)
   loading.value = true
+  progress.value = null
   const asText = wantsText.value
-  const options = { signal: mine.signal, type: BLOB_TYPES[kind.value] || "" }
+  const onProgress = (now) => {
+    if (request !== mine) return
+    heardAt = Date.now()
+    progress.value = now
+  }
+  const options = { signal: mine.signal, type: BLOB_TYPES[kind.value] || "", onProgress }
   try {
+    if (again && (await isAsShown(options))) return
+    if (request !== mine) return
     const opened = again && folder.value
     const isMedia = !asText && ["video", "audio"].includes(kind.value)
     const read = async (path) => {
-      if (asText && kind.value === "html" && !source.value) return readPage(path, options)
+      if (asText && kind.value === "html" && !source.value) return readPage(path, { ...options, isShown: again && !!text.value })
       if (asText) return readWorkspaceText(whose.value, path, options)
       const played = isMedia && (await openMedia(whose.value, path, { ...options, before: playing ? media.value : null }))
-      return played || readWorkspaceBlob(whose.value, path, options)
+      return played || readWorkspaceShown(whose.value, path, options)
     }
     const found = await locate(async (path) => {
       const beside = kind.value === "html" && (opened || openPageFolder(whose.value, path, props.payload.folder))
@@ -245,7 +304,7 @@ async function load({ again = false, playing = again } = {}) {
     })
     const { content, its } = found.value
     const played = content.stamp ? content : null
-    const shown = asText ? "" : played?.url || (await imageUrl(content))
+    const shown = asText ? "" : played?.url || (await imageUrl(content.blob))
     if (request !== mine) {
       if (played !== media.value) played?.close()
       if (its !== opened) its?.close()
@@ -255,40 +314,63 @@ async function load({ again = false, playing = again } = {}) {
     dropUrl()
     hold(media, played)
     const same = again && asText && text.value?.content === content.content
-    if (!same) text.value = asText ? content : null
+    if (!same) {
+      isSeen.value = false
+      text.value = asText ? content : null
+    }
+    shownTag = content.tag ? `${found.path} ${content.tag}` : ""
     hold(folder, its && { ...its, hash: props.payload.hash, root: rootOf(content.path, its.own) })
     url.value = shown
     foundPath.value = found.path
     error.value = null
+    if (content.arriving && !content.content) {
+      const whole = await content.whole
+      if (text.value === content) text.value = { ...content, content: whole }
+    }
   } catch (cause) {
     if (request !== mine) return
     dropUrl()
     text.value = null
+    shownTag = ""
     error.value = cause
   } finally {
-    if (request === mine) loading.value = false
+    if (request === mine) {
+      loading.value = false
+      request = null
+      if (isAskedAgain) void load({ again: true })
+    }
   }
+}
+
+/** Show the file as it is now, for one byte when it has not changed; a reading at work comes to its end first. */
+function refresh() {
+  if (request && Date.now() - heardAt < STALLED_MS) isAskedAgain = true
+  else void load({ again: true })
 }
 
 watch(
   () => props.payload,
   (next, last) => {
+    const wasSource = source.value
+    const isSame = (...keys) => !!last && keys.every((key) => JSON.stringify(last[key]) === JSON.stringify(next[key]))
     // A line number means the text itself, not its rendered page.
     source.value = !!(next.line || next.place) && hasSource(next.path)
     mark.value = null
     if (last && (last.path !== next.path || last.from !== next.from)) {
       text.value = null
+      shownTag = ""
       foundPath.value = ""
       error.value = null
       loading.value = false
       dropUrl()
     }
-    void load({ playing: !!last && ["path", "from", "machine", "scope"].every((key) => JSON.stringify(last[key]) === JSON.stringify(next[key])) })
+    const isSameFile = isSame("path", "from", "machine", "scope")
+    if (isSameFile && isSame("folder", "hash") && wasSource === source.value) refresh()
+    else void load({ playing: isSameFile })
   },
   { immediate: true },
 )
 // What creatures or the reader do to the file shows here too.
-const refresh = () => load({ again: true })
 useSettled(ctx.chat, refresh)
 watch(ctx.undo.times, refresh)
 onBeforeUnmount(() => {

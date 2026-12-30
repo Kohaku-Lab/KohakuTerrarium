@@ -4,18 +4,19 @@
  * A frame that the page makes with a text of its own has them anew, so it is closed in the same
  * way before that text runs. Frames of another kind the policy forbids.
  *
- * Gives `plain(text)`: markup without such links, for a text that is no page yet.
+ * Gives `plain(text)`: markup without such links, for a text that is no page yet. With `isFramed`
+ * the text is a part of a page that has a frame with a text of its own.
  *
  * The app frame gets this function as text, so it uses nothing outside itself.
  */
-export function closeWays(win) {
+export function closeWays(win, isFramed = false) {
   const HINT = /prerender|preconnect|dns-prefetch/gi
   const LINK = /<link\b[^>]*>/gi
   const plain = (text) => {
     let whole = String(text)
     if (/<link/i.test(whole)) whole = whole.replace(LINK, (tag) => tag.replace(HINT, "none"))
     // A frame in a shadow that comes from a text is out of sight.
-    return /srcdoc/i.test(whole) ? whole.replace(/shadowrootmode/gi, "data-$&") : whole
+    return isFramed || /srcdoc/i.test(whole) ? whole.replace(/shadowrootmode/gi, "data-$&") : whole
   }
   if (!win) return plain
 

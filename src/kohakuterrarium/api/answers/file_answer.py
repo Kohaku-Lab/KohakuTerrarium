@@ -1,5 +1,6 @@
 """Answer a request with the bytes of a file, of this server or another machine."""
 
+import os
 import re
 from collections.abc import Mapping
 from email.utils import formatdate
@@ -12,6 +13,7 @@ from starlette.types import Receive, Scope, Send
 
 from kohakuterrarium.api.answers.content_headers import untrusted_content_headers
 from kohakuterrarium.studio.attach.workspace.source import FileSource
+from kohakuterrarium.utils.file.tag import file_tag
 
 if TYPE_CHECKING:
     from kohakuterrarium.studio.persistence.files.raw import RawFile
@@ -23,10 +25,10 @@ def file_answer(source: FileSource, asked: Mapping[str, str]) -> Response:
     """The bytes of ``source`` as they are read, or the part the headers ``asked`` for."""
     headers = untrusted_content_headers(source.media_type)
     if source.path is not None:
-        return FileResponse(source.path, media_type=source.media_type, headers=headers)
+        return _Whole(source.path, media_type=source.media_type, headers=headers)
     size, status = source.size, 200
     headers["Accept-Ranges"] = "bytes"
-    headers["ETag"] = tag = f'"{source.modified:x}-{size:x}"'
+    headers["ETag"] = tag = f'"{file_tag(source.modified, size)}"'
     headers["Last-Modified"] = changed = formatdate(source.modified / 1e9, usegmt=True)
     start, end = 0, size
     wanted = asked.get("range")
@@ -76,6 +78,15 @@ def raw_file_answer(raw: "RawFile") -> Response:
     if raw.size is not None:
         headers["Content-Length"] = str(raw.size)
     return _Raw(raw, media_type=kind, headers=headers)
+
+
+class _Whole(FileResponse):
+    """A file of this computer, with the ``ETag`` that it has when read from elsewhere."""
+
+    def set_stat_headers(self, stat_result: os.stat_result) -> None:
+        tag = file_tag(stat_result.st_mtime_ns, stat_result.st_size)
+        self.headers.setdefault("etag", f'"{tag}"')
+        super().set_stat_headers(stat_result)
 
 
 class _Pieces(StreamingResponse):
