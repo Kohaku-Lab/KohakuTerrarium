@@ -119,7 +119,7 @@ CUT_OFF = """() => [...document.querySelectorAll("[data-test=touch-nav] button")
     return top < 0 || left < 0 || right > innerWidth + 1 || bottom > innerHeight + 1
   })
   .map((one) => one.dataset.test)"""
-GROUND = "(one) => getComputedStyle(one).backgroundColor"
+HAS_NO_GROUND = "(one) => getComputedStyle(one).backgroundColor === 'rgba(0, 0, 0, 0)'"
 # Whether the lines of the conversation have at least this share of the screen.
 HAS_ROOM = """(share) => {
   const views = [...document.querySelectorAll(".kt-transcript-viewport")]
@@ -417,9 +417,9 @@ def test_the_pages_of_the_phone(tmp_path, browser):
             page.go_back()
             gem(place).wait_for(state="hidden", timeout=SHOWN)
             # What the finger pressed is as before, though the browser takes it for hovered.
-            pressed = gem(f"gem-view-{way}")
+            pressed = gem(f"gem-view-{way}").element_handle()
             assert pressed.evaluate("(one) => one.matches(':hover')")
-            assert pressed.evaluate(GROUND) == "rgba(0, 0, 0, 0)"
+            page.wait_for_function(HAS_NO_GROUND, arg=pressed, timeout=SHOWN)
         words.wait_for(timeout=SHOWN)
         page.go_back()
         gem("gem-page").wait_for(state="hidden", timeout=SHOWN)
