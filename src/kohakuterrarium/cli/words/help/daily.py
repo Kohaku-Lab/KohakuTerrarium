@@ -181,7 +181,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The agent to start (default: the one that is installed; of several, KT asks)": (
         "要啟動的 agent（預設：已安裝的那一個；有好幾個時會問你）",
-        "要启动的 agent（默认：已安装的那一个；有好几个时会问你）",
+        "要启动的 Agent（默认：已安装的那一个；有好几个时会问你）",
         "起動するエージェント（既定：インストール済みのもの。複数あれば尋ねる）",
         "시작할 에이전트(기본값: 설치된 것, 여러 개면 물어봄)",
         "Der Agent, der startet (Standard: der installierte; bei mehreren fragt KT)",
