@@ -284,11 +284,11 @@ watch(target, () => retry())
 watch(savedRow, (now, before) => {
   if (gone.value && before && !now) void retry()
 })
-// The machine is back, or another one has taken the session.
+// The machine is back, another one has taken the session, or it is known only now that it left.
 watch(
   () => Boolean(machine.value),
   (waits) => {
-    if (!waits) loadInstance().catch((err) => console.error("Instance refresh failed:", err))
+    if (!waits || (gone.value && !loadedInstance.value)) loadInstance().catch((err) => console.error("Instance refresh failed:", err))
   },
 )
 
