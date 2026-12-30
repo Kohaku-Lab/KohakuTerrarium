@@ -329,6 +329,11 @@ async def _remote_access(caller: Caller, _: str) -> Any:
     return _THIS_RUN, caller.websocket.app.state.remote_access.version
 
 
+async def _ssh_servers(caller: Caller, _: str) -> Any:
+    """Counts what is told of the servers that are machines by SSH."""
+    return _THIS_RUN, caller.websocket.app.state.ssh_servers.version
+
+
 async def _nodes(caller: Caller, _: str) -> Any:
     return await node_rows(nodes_service(caller.websocket, caller.service()))
 
@@ -493,6 +498,7 @@ KINDS: dict[str, Kind] = {
     "symbiont": Kind(_symbiont, of_one=True),
     "remote_access": Kind(_remote_access),
     "joining": Kind(_joining, set=True),
+    "ssh_servers": Kind(_ssh_servers),
     "node": Kind(_node, news=True, of=(PROCESS,)),
     "returns": Kind(_returns, news=True, of=(RUNS,)),
     "prefs": Kind(_prefs, beats=2, set=True, of=(PREFS,)),

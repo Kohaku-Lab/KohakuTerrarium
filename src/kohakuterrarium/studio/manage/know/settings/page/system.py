@@ -336,6 +336,18 @@ ENTRIES = (
     ),
     setting(
         "sites",
+        "machines-ssh",
+        "Servers that the user reaches with SSH and that become machines with one press: KT "
+        "logs in with the user's own SSH, installs itself there and keeps the connection. "
+        "`kt machine` in a terminal lists them.",
+        lambda here: "`kt machine` tells",
+        "laboratory",
+        words=("ssh", "server", "vps", "cluster", "remote machine", "kt machine"),
+        matters_in=("concepts/laboratory",),
+        by_user=ACCESS,
+    ),
+    setting(
+        "sites",
         "machines-join",
         "Whether other computers may join this KT, where they do, and the command for it.",
         _joining,
