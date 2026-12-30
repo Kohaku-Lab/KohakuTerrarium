@@ -742,6 +742,11 @@ server shows the types.
 | `PUT /api/lab/joining` | Open, close or move the address for other machines; it holds at once. | `{on, place, port, address}` |
 | `GET /api/lab/joining/token` | The token machines of the caller, or of `account`, join with. | `?account` |
 | `POST /api/lab/pairing-tokens/rotate` | Install a fresh token for new joins, for the caller or for `account`, also while no address is open. | `?account` |
+| `GET /api/lab/ssh` | Each server and how it stands. |  |
+| `POST /api/lab/ssh` | Make a server a machine: KT logs in, installs itself if it has to and connects. | `{text*, folder, account}` |
+| `POST /api/lab/ssh/{server_id}/again` | Do not wait for the next try. |  |
+| `POST /api/lab/ssh/{server_id}/key` | Accept the key of the server that the user has seen. | `{key*}` |
+| `POST /api/lab/ssh/{server_id}/remove` | Have a server be no machine any more, and with `there` delete KT at it. | `{there}` |
 | `GET /api/lab/status` | Return lab mode, bind address, and the workers of the caller or `account`. | `?account` |
 | `GET /api/node` | Whether the process that runs the creatures is ready, busy or stopped, and whether another KT was installed since this one started. |  |
 | `GET /api/node/losses` | What a restart of the creatures ends for good; their sessions come back. |  |

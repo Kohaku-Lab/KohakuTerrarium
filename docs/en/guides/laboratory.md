@@ -28,6 +28,7 @@ all of them together are the **laboratory**.
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
+| [Add a server over SSH](#add-a-server-you-reach-with-ssh) | Settings → **Machines** → **A server you reach with SSH** → **Add** | `/machines` → **add a server over SSH** | `kt machine add user@server` |
 | Let other machines join | Settings → **Machines** → **Let other machines join** | `/machines` | `kt serve start --mode lab-host` on the first machine |
 | Join a machine | Settings → **Machines** → **Copy command** | `/machines` → **add a machine** gives the line for it | `kt lab-client` on the second machine |
 | [Let one of another network join](#let-a-computer-of-another-network-join) | Settings → **Machines** → **From another network** → **Open** | `/machines` → **add one from another network** | `kt serve tunnel --machines` |
@@ -52,6 +53,61 @@ all of them together are the **laboratory**.
   [the logins of the host](#per-worker-provider-credentials).
 
 One computer alone needs none of this.
+
+## Which way for which computer
+
+- **A server you reach with `ssh user@server`**: [add it with that](#add-a-server-you-reach-with-ssh). Nothing has to be
+  done there, wherever it is.
+- **A computer in your own network**: [let it join](#let-machines-join-from-the-page) with one line.
+- **A computer outside, without SSH**: [pair it over a tunnel](#let-a-computer-of-another-network-join),
+  `kt serve tunnel --machines` here and `kt join <address> <code>` there.
+
+## Add a server you reach with SSH
+
+Settings → **Machines** → **A server you reach with SSH**: type what you would give to `ssh`, such as
+`dev@vps.example` or a name of your SSH config, and press **Add**. In a terminal, while KT runs:
+
+```bash
+kt machine add dev@vps.example
+```
+
+After a minute or two the server is a machine of this KT, and **New session** → **Run on** lists it. KT does the rest
+by itself:
+
+1. It logs in with your own `ssh`, so your keys, agent, SSH config and jump hosts count. A server that is new to this
+   computer shows its fingerprint once: compare it and press **It is this server**. KT asks for no password and keeps
+   none; a login that wants one is told with the command to run once in a terminal.
+2. It looks for a KT there. One of yours that fits is used as it is. Otherwise KT installs itself in a folder of its own,
+   with a Python of its own, and touches no other Python there. No administrator rights are needed. A server
+   without internet gets the libraries from this computer.
+3. It starts KT there and connects through the SSH line. No port is opened on either side, and no other user of the
+   server can join or listen.
+
+**When the line breaks**, because the laptop sleeps, the network changes or KT here restarts, KT connects again by itself.
+The creatures there [go on meanwhile](#when-a-worker-is-away). After 24 hours without this KT, not counting the time the
+server sleeps, the worker there ends; it starts again when this KT is back. Another number of hours is
+`ends_without_host_hours` in `client.yaml` of its folder.
+
+**What KT puts there** is all in `~/.local/share/kohakuterrarium`, and the page shows the folder and its size. When the home
+folder is small, name another one under **More**, or `kt machine add dev@vps.example --folder /scratch/dev`. It needs
+1 GB free while it installs.
+
+**Remove** asks whether KT there goes too: **Remove it, and KT there** ends the work and deletes that folder;
+**Remove it here only** ends the work and leaves the files. In a terminal: `kt machine remove NAME`, with `--keep` for
+the second.
+
+- **When something is in the way** the row says what it is and what to do: no key fits, no room, no build for that
+  processor. **Try again** does so at once; what passes by itself is tried again without you.
+- **Several login nodes behind one name** and a shared home folder: KT remembers on which one the worker runs, goes there,
+  and starts no second one beside it.
+- **The versions** of KT here and there may differ. The one there is renewed at its next start.
+- **With user accounts** only administrators add servers, since KT uses the SSH login of the computer it runs on.
+  **More** chooses whose machine it is.
+- The server runs Linux or macOS, on x86-64 or ARM. For Windows, use one of the other ways.
+- One KT keeps these lines. A second one with the same config folder says so and takes over when the first one ends.
+
+To have only commands and files at the server, without a KT there, see
+[Work on a server or in a container](work-elsewhere.md).
 
 ## Let machines join, from the page
 

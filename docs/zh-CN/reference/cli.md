@@ -1024,6 +1024,28 @@ kt join [--leave]
 
 不带 `--host`、`--token` 直接运行 `kt lab-client`，就能把配对过的 worker 再启动起来，容器和服务里也一样。
 
+### `kt machine`
+
+把[用 SSH 连得上的服务器](../guides/laboratory.md#添加一台用-ssh-连得上的服务器)变成这个 KT 的机器。它会请正在运行、用同一个配置文件夹的 KT 处理；命令结束后，连接由那个 KT 维持。
+
+```
+kt machine
+kt machine add <user@server> [--folder FOLDER]
+kt machine again <name>
+kt machine remove <name> [--keep]
+```
+
+不带动作时，列出服务器和各自的状态。`add` 会显示每一步，直到服务器添加完成或遇到问题；按 Ctrl+C 就交给 KT 继续。
+
+| 参数 | 说明 |
+|---|---|
+| `<user@server>` | 你平时给 `ssh` 的内容，也可以是 SSH 配置里的名称。 |
+| `--folder` | KT 在那里用的文件夹，代替 `~/.local/share`，例如更大的磁盘。 |
+| `again` | 排除问题后，立刻再连一次。 |
+| `remove` | 结束那里的工作，并删除 KT 放在那里的东西。 |
+| `--keep` | 把 KT 和对话留在服务器上。 |
+| `--home-dir` | 放在动作前面：正在运行的 KT 的配置文件夹，不是平常那个时才需要。 |
+
 ### `kt service`
 
 `--client` 可以管理[登录时启动](../guides/laboratory.md#登录时自动启动-worker)的 worker。在 Linux 上加 `sudo`，可以安装和管理整台电脑的 systemd unit：见[用 systemd 部署](../guides/deployment-systemd.md)。
@@ -1264,6 +1286,7 @@ kt mcp logout <name> [--agent <path>]
 | `KT_CLIENT_NAME` | `client_name` | `client`：`--name`；`all`：其中那个 worker 的名称。 |
 | `KT_SESSION_DIR` | `session_dir` | `client`：`--session-dir`。 |
 | `KT_HEARTBEAT_INTERVAL` | `heartbeat_interval` | `client`：`--heartbeat-interval`。不是大于 0 的数字就当作没设置，并写进日志。 |
+| `KT_ENDS_WITHOUT_HOST_HOURS` | `ends_without_host_hours` | `client`：[用 SSH 连接的](../guides/laboratory.md#添加一台用-ssh-连得上的服务器) worker 等不到主机几小时后结束，没设置时是 24。 |
 | `KT_LOG_LEVEL` | `log_level` | `client`：`--log-level`。 |
 | `KT_CONFIG_DIR` | `home_dir` | `--home-dir`。 |
 
