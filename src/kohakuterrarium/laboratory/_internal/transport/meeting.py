@@ -129,7 +129,7 @@ class MeetingTransport:
                 self._server = await asyncio.start_unix_server(self._came, path)
             except OSError as exc:
                 why = exc
-                await asyncio.to_thread(shutil.rmtree, folder, True)
+                await asyncio.to_thread(_remove, folder)
                 continue
             self._folder = folder
             logger.info("waiting for the host at a socket file", path=str(path))
@@ -138,7 +138,7 @@ class MeetingTransport:
 
     async def _leave_folder(self) -> None:
         self._server.close()
-        await asyncio.to_thread(shutil.rmtree, self._folder, True)
+        await asyncio.to_thread(_remove, self._folder)
 
     @property
     def _socket(self) -> str:
@@ -149,7 +149,7 @@ class MeetingTransport:
         note = read_claim(self._home / NOTE)
         folder = Path(note.get("socket") or "/").parent
         if held(note) is Held.NOBODY and folder.name.startswith(_PREFIX):
-            shutil.rmtree(folder, ignore_errors=True)
+            _remove(folder)
 
     async def _came(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
@@ -196,6 +196,11 @@ def _places() -> list[str]:
     named = [tempfile.gettempdir(), "/tmp", os.environ.get("XDG_RUNTIME_DIR", "")]
     named.append("/var/tmp")
     return [one for one in dict.fromkeys(named) if one and len(one) < _MOST_OF_A_PATH]
+
+
+def _remove(folder: Path | None) -> None:
+    if folder is not None:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def _own_folder(place: str) -> Path:

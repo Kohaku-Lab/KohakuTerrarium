@@ -14,10 +14,17 @@ import kohakuterrarium
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
 from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
-from kohakuterrarium.studio.node.losses import losses
+from kohakuterrarium.studio.node.losses import (
+    COMMAND,
+    JOB,
+    LINE,
+    TERMINAL,
+    TURN,
+    UNKNOWN,
+    losses,
+)
 from kohakuterrarium.studio.symbionts.record import present_symbionts
 from kohakuterrarium.studio.symbionts.saved import symbionts_folder
-from kohakuterrarium.terrarium.creature.ops import works_now
 from kohakuterrarium.terrarium.drive.models import DriveStatus
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
 from kohakuterrarium.terrarium.service.node.registry import node_op
@@ -29,6 +36,8 @@ logger = get_logger(__name__)
 _GOING = frozenset({DriveStatus.ACTIVE, DriveStatus.WAITING})
 # Only a user or a creature that works moves a Drive on from any other state.
 _MOVING = frozenset({DriveStatus.ACTIVE, DriveStatus.WAITING, DriveStatus.BLOCKED})
+# What a terminal does nobody can tell, so an open one counts.
+_WORK = frozenset({TURN, COMMAND, LINE, TERMINAL, JOB, UNKNOWN})
 _KT = Path(kohakuterrarium.__file__).resolve().parent
 _LIBRARIES = {
     Path(folder).resolve()
@@ -72,10 +81,11 @@ def _managers(session_dir: str | Path | None) -> list[str]:
 
 
 async def what_works(engine: Any) -> list[str]:
-    """What goes on in this process without anybody: the names of the creatures that are in
-    a turn, have a job that runs or a trigger that wakes them, and a Drive."""
+    """What goes on in this process without anybody: turns, jobs, commands and terminals,
+    triggers that wake a creature, and a Drive."""
+    found = [str(one) for one in losses(engine) if one.kind in _WORK]
     creatures = engine.list_creatures()
-    found = [one.name for one in creatures if works_now(one) or _has_trigger(one)]
+    found += (f"{one.name}: a trigger" for one in creatures if _has_trigger(one))
     if await _any_drive(engine, _GOING):
         found.append("a drive")
     return found

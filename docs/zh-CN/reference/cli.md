@@ -1286,7 +1286,7 @@ kt mcp logout <name> [--agent <path>]
 | `KT_CLIENT_NAME` | `client_name` | `client`：`--name`；`all`：其中那个 worker 的名称。 |
 | `KT_SESSION_DIR` | `session_dir` | `client`：`--session-dir`。 |
 | `KT_HEARTBEAT_INTERVAL` | `heartbeat_interval` | `client`：`--heartbeat-interval`。不是大于 0 的数字就当作没设置，并写进日志。 |
-| `KT_ENDS_WITHOUT_HOST_HOURS` | `ends_without_host_hours` | `client`：[用 SSH 连接的](../guides/laboratory.md#添加一台用-ssh-连得上的服务器) worker 没有工作、也等不到主机，几小时后结束，没设置时是 24。 |
+| `KT_ENDS_WITHOUT_HOST_HOURS` | `ends_without_host_hours` | `client`：[用 SSH 连接的](../guides/laboratory.md#添加一台用-ssh-连得上的服务器) worker 没有工作时，多少小时等不到主机就结束；没设置时是 24。 |
 | `KT_LOG_LEVEL` | `log_level` | `client`：`--log-level`。 |
 | `KT_CONFIG_DIR` | `home_dir` | `--home-dir`。 |
 

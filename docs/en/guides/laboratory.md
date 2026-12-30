@@ -84,8 +84,8 @@ by itself:
    server can join or listen.
 
 **When the line breaks**, because the laptop sleeps, the network changes or KT here restarts, KT connects again by itself.
-The creatures there [go on meanwhile](#when-a-worker-is-away). As long as a creature is in a turn, a command it started
-runs, or a Drive or a timer goes on, KT there stays, however long the line is away. When nothing works there and this KT
+The creatures there [go on meanwhile](#when-a-worker-is-away). As long as a creature is in a turn, a command runs, a
+terminal is open, or a Drive or a timer goes on, KT there stays, however long the line is away. When nothing works there and this KT
 has not come for 24 hours, not counting the time the server sleeps, it ends; it starts again when this KT is back. Another
 number of hours is `ends_without_host_hours` in `client.yaml` of its folder.
 

@@ -118,8 +118,8 @@ WORDS = {
         "KT darf auf dem Server nicht in seinen Ordner schreiben",
     ),
     REASONS["on_other_node"]: (
-        "這台電腦目前在 {node} 上工作，那是同一個登入位址後面的另一台主機，KT 連不過去",
-        "这台机器目前在 {node} 上工作，那是同一个登录地址后面的另一台主机，KT 连不过去",
+        "這台電腦目前在 {node} 上工作，那是同一個登入位址後面的另一個節點，KT 連不過去",
+        "这台机器目前在 {node} 上工作，那是同一个登录地址后面的另一个节点，KT 连不过去",
         "このマシンは、同じログイン先の奥にある別のコンピューター {node} で動いていて、KT はそこに届きません",
         "이 컴퓨터는 같은 로그인 뒤의 다른 컴퓨터 {node}에서 작업 중이며 KT가 그곳에 닿지 못합니다",
         "Diese Maschine arbeitet auf {node}, einem anderen Computer hinter demselben Login, und KT kommt dort nicht hin",
@@ -174,8 +174,8 @@ WORDS = {
         "Schicke KT: {done} von {whole} MB. Es braucht dort etwa {needs} MB",
     ),
     STEPS["unpack"]: (
-        "解開檔案",
-        "正在解包",
+        "解壓縮中",
+        "正在解压",
         "展開しています",
         "압축을 푸는 중",
         "Packe aus",
@@ -188,7 +188,7 @@ WORDS = {
         "Hole die Bibliotheken {library}",
     ),
     STEPS["fetch"]: (
-        "伺服器連不到函式庫，由這台電腦下載",
+        "伺服器下載不到函式庫，改由這台電腦下載",
         "服务器连不上库的下载源，由这台电脑下载",
         "サーバーがライブラリに届かないので、このコンピューターで取得しています",
         "서버가 라이브러리에 닿지 못해 이 컴퓨터가 받는 중",
