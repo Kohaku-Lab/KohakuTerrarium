@@ -68,8 +68,17 @@ const roomVariant = {
   },
 }
 
+// What a finger touched last stays under `:hover`. There a `hover:` class holds only while the
+// finger presses (`src/platform/device/fingerPoints.js`). The last part of a selector is meant:
+// `group-hover:` stays, since it brings out what a row has.
+const HOVER = /(?<!\\):hover(?![^\s>+~]*[\s>+~])/g
+const byPointer = (util) => {
+  util.selector = util.selector.replace(HOVER, ":hover:where(:active, html:not([data-finger]) *)")
+}
+
 export default defineConfig({
   layers: { text: -2 },
+  postprocess: [byPointer],
   // Extensions use them too.
   safelist: Object.keys(TEXT).map((role) => `kt-text-${role}`),
   // Class names also live in .js modules (icon and accent tables), not only in templates.

@@ -45,6 +45,7 @@ import { watchPageVersion } from "@/platform/pageVersion/pageVersion"
 import { watchTyping } from "@/platform/pageVersion/unsavedWork"
 import { takeShow } from "@/platform/device/phoneApp"
 import { savesToPhone } from "@/platform/device/phoneSaves"
+import { installFingerPoints } from "@/platform/device/fingerPoints"
 import { installHeardParts } from "@/platform/device/heardParts"
 import { installInStep } from "@/platform/device/inStep"
 import { installLayers } from "@/platform/keyboard/focus/layers"
@@ -67,6 +68,7 @@ import "./platform/theme/less-motion.css"
 import "./platform/theme/forced-colors.css"
 
 savesToPhone(window)
+installFingerPoints()
 meetBrowser()
 const invitation = takeInvitation()
 takeConnectLink()
