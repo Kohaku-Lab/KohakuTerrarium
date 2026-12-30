@@ -8,6 +8,7 @@ Small repairs after [3.0.1](https://github.com/Kohaku-Lab/KohakuTerrarium/releas
 
 - A provider of your own of the type `codex` takes picture models such as `gemini-nano-banana-3`: add one under **Settings** → **Models** → **Model for pictures** and choose how it is asked, as OpenAI images, Gemini or Codex. One address and key serve both chat and pictures (#861). [Guide](../../../docs/en/guides/models-and-keys.md#the-model-that-draws)
 - Creatures change part of a file with `edit` and `multi_edit` without reading it first, which saves a step. To replace a whole file with `write` they still read it before.
+- When something is wrong with KT, `kt triage` starts the Claude Code, Codex or Antigravity on your computer with all it needs to know about your KT. It finds the fault with you, and asks before it repairs something or files an issue. It works when KT itself does not start (#873). [Reference](../../../docs/en/reference/cli.md#kt-triage)
 
 ## Fixes
 
@@ -33,4 +34,4 @@ Small repairs after [3.0.1](https://github.com/Kohaku-Lab/KohakuTerrarium/releas
 
 ## Thank you
 
-@172908710 for reporting #861 and for the Simplified Chinese (#874).
+@172908710 for reporting #861 and for the Simplified Chinese (#874). @felix920506 for `kt triage` (#873) and #864.

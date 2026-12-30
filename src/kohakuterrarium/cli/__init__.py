@@ -42,7 +42,7 @@ LINK_USER_COMMANDS = (
 FORMER_NAMES = {"gem": "gems"}
 # Commands whose questions may meet Ctrl-C or a closed standard input.
 PROMPTING_COMMANDS = frozenset(
-    {"admin", "config", "history", "login", "memory", "service", "triage"}
+    {"admin", "config", "history", "login", "memory", "service"}
 )
 
 # Commands that run creatures or look at the models and modules of packages
@@ -112,9 +112,10 @@ def _run(args: argparse.Namespace) -> int:
 
 
 def _run_ready(args: argparse.Namespace) -> int:
-    if args.command != "uninstall":
+    if args.command not in ("uninstall", "triage"):
         note_first_use()
-    note_place()
+    if args.command != "triage":
+        note_place()
     if args.command in RUNS_CREATURES:
         import_numpy()
     if args.command in USES_PACKAGES:

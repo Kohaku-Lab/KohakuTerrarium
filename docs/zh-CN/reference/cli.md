@@ -258,17 +258,19 @@ kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 
 ### `kt triage`
 
-用外部编程代理（`claude`、`codex` 或 `agy`）在这台电脑上排查 KohakuTerrarium 的问题，并协助提交结构化的 GitHub issue。
-
-会在 `~/.kohakuterrarium/triage/` 下创建一个带时间戳的文件夹，写入 `context.md`（版本、系统、Python、安装来源、服务器状态、日志与配置路径以及禁止读取的机密路径）和 `triage-playbook.md`，然后在该文件夹中启动已安装的编程代理 CLI。装有多个支持的代理且在终端中运行时会让你选择；一个也没装时会打印文件路径，方便手动贴给任意编程代理。
+把 KT 的问题交给这台电脑上的 Claude Code、Codex 或 Antigravity。agent 会问你出了什么问题，查看日志、安装情况和你这个版本的源代码，告诉你找到了什么；要动手修或提交 issue 之前，都会先问你。
 
 ```
-kt triage [--agent claude|codex|antigravity] [--model NAME] [--home-dir PATH]
+kt triage [--agent claude|codex|agy] [--model NAME] [--home-dir PATH]
 ```
 
-- `--agent`：要使用的编程代理 CLI：`claude`（Claude Code）、`codex`（Codex）或 `antigravity`（`agy`）。默认：只装了一个时自动启动，装有多个时询问。
-- `--model`：传给代理 CLI 的模型（默认使用该代理的默认模型）。
-- `--home-dir`：要检查的配置文件夹（`KT_CONFIG_DIR`）。
+- `--agent`：用哪个 agent。不写就启动已安装的那一个；有好几个时会问你。
+- `--model`：agent 使用的模型。
+- `--home-dir`：设置文件夹不在 `~/.kohakuterrarium` 时，在这里指定。
+
+就算 KT 因为缺少库或文件损坏而启动不了，这个命令还是能用，也会把原因告诉 agent。
+
+KT 会在 `~/.kohakuterrarium/triage/` 下建一个文件夹，并在里面启动 agent。`context.md` 写着版本、安装方式、服务器有没有在运行、日志和设置放在哪里，以及哪些文件存有密钥、token 或登录信息，agent 不可以读；`triage-playbook.md` 写着该怎么查。这三个 agent 都没装时，`kt triage` 会打印一段话，你可以交给任何其他 agent。agent 读到的内容会发给它的厂商，和你平时跟它对话一样。
 
 ### `kt validate`
 

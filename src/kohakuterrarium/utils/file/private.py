@@ -14,6 +14,31 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 PRIVATE_MODE = 0o600
+# In the config folder, what holds keys, tokens, passwords or logins: the one list of them.
+SECRET_PLACES = (
+    "api_keys.yaml",
+    "at-login/start.json",
+    "auth.db",
+    "browser",
+    "client.yaml",
+    "codex-auth.json",
+    "config.toml",
+    "host-token",
+    "host.yaml",
+    "hypha/callers.json",
+    "joined-before.json",
+    "joined.json",
+    "link.db",
+    "mcp-serve",
+    "mcp_servers.yaml",
+    "own_sessions.json",
+    "plugins",
+    "push",
+    "remote-access",
+    "run/web.json",
+    "server-at-login/start.json",
+    "users",
+)
 _SHARED_BITS = stat.S_IRWXG | stat.S_IRWXO
 _reported: set[Path] = set()
 

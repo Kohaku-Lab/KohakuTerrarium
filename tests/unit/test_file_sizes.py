@@ -29,7 +29,7 @@ UNIT_LINES = {
     "laboratory": 14_700,
     "browser": 10_500,
     "computer": 8_800,
-    "cli": 8_300,
+    "cli": 8_000,
     "utils": 7_300,
     "machines": 6_700,
     "modules": 6_100,

@@ -354,22 +354,25 @@ kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 
 ### `kt triage`
 
-Investigate a KohakuTerrarium problem on this machine with an external coding agent
-(`claude`, `codex`, or `agy`), and help file a structured GitHub issue.
-
-Writes a timestamped folder under `~/.kohakuterrarium/triage/` with `context.md` (versions,
-OS, Python, install source, server liveness, log and config paths, and secret paths never to
-read) and `triage-playbook.md`, then launches an installed coding-agent CLI in that folder.
-When multiple supported CLIs are installed in a terminal it asks which one to use; when none
-is installed it prints the file paths so you can paste the prompt into any coding agent by hand.
+Hand a problem with KT to Claude Code, Codex or Antigravity on this computer. The agent asks what
+went wrong, looks at the logs, the install and the source of your version, tells you what it found,
+and asks before it repairs something or files an issue.
 
 ```
-kt triage [--agent claude|codex|antigravity] [--model NAME] [--home-dir PATH]
+kt triage [--agent claude|codex|agy] [--model NAME] [--home-dir PATH]
 ```
 
-- `--agent`: coding-agent CLI to run: `claude` (Claude Code), `codex` (Codex), or `antigravity` (`agy`). Default: auto-select if one is installed, or ask when multiple are installed.
-- `--model`: model passed through to the agent CLI (default: the agent's default).
-- `--home-dir`: config directory to inspect (`KT_CONFIG_DIR`).
+- `--agent`: which agent. Without it the one that is installed starts; of several, KT asks.
+- `--model`: the model the agent uses.
+- `--home-dir`: another config folder than `~/.kohakuterrarium`.
+
+It works when KT itself does not start because a library is missing or a file is damaged; the agent is told why.
+
+KT writes a folder below `~/.kohakuterrarium/triage/` and starts the agent in it: `context.md` with the
+versions, how KT is installed, whether a server runs, where logs and settings lie, and which files the
+agent must not read because they hold keys, tokens or logins; and `triage-playbook.md`, which says how to
+go about it. Without one of the three agents, `kt triage` prints the message to give to any other one.
+What the agent reads goes to its maker, as in every conversation with it.
 
 ### `kt validate`
 

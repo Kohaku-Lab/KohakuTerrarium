@@ -7,7 +7,8 @@ is told in sentences.
 import functools
 import sys
 import threading
-from collections.abc import Callable
+import traceback
+from collections.abc import Callable, Sequence
 
 from kohakuterrarium.errors import NoHomeError
 from kohakuterrarium.launcher.paths import package_releases_dir
@@ -24,6 +25,7 @@ outdated_lines = deferred("kohakuterrarium.utils.install.trouble:outdated_lines"
 translated = deferred("kohakuterrarium.core.config.words:translated")
 note_start = deferred("kohakuterrarium.launcher.keeping:note_start")
 tidy = deferred("kohakuterrarium.launcher.keeping:tidy")
+triage_alone = deferred("kohakuterrarium.hosting.triage.alone:main")
 leave_older_copies = deferred(
     "kohakuterrarium.hosting.installs.follow:leave_older_copies"
 )
@@ -31,14 +33,20 @@ leave_older_copies = deferred(
 logger = get_logger(__name__)
 
 
-def _tell(lines: list[str]) -> None:
+def _tell(lines: Sequence[str]) -> None:
     configure_utf8_stdio(log=False)
     print("\n".join(lines), file=sys.stderr)
 
 
+def _is_triage() -> bool:
+    """Whether this is ``kt triage`` before it began its work."""
+    begun = "kohakuterrarium.hosting.triage.triage" in sys.modules
+    return sys.argv[1:2] == ["triage"] and not begun
+
+
 def told_of_install(command: Callable[..., int]) -> Callable[..., int]:
     """``command``, saying in sentences when it cannot run for an install not whole, or
-    for a user without a home folder."""
+    for a user without a home folder. ``kt triage`` runs then without the rest of KT."""
 
     @functools.wraps(command, updated=())
     def run(*args, **kwargs) -> int:
@@ -50,12 +58,15 @@ def told_of_install(command: Callable[..., int]) -> Callable[..., int]:
             print(translated(str(error)), file=sys.stderr)
             return 1
         except Exception as error:
-            if not (lines := explained(error)):
+            lines = explained(error)
+            if not lines and _is_triage():
+                lines = traceback.format_exc().splitlines()
+            if not lines:
                 raise
             disable_stderr_logging()
             logger.info("the install is not whole", error=str(error), exc_info=True)
             _tell(lines)
-            return 1
+            return triage_alone(sys.argv[2:], lines) if _is_triage() else 1
 
     return run
 

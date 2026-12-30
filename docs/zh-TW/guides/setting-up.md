@@ -104,6 +104,8 @@ KT 推薦的套件也列在旁邊：`kt-biome` 是現成的生物和團隊（應
 
 ## 出問題的時候
 
+電腦上有 Claude Code、Codex 或 Antigravity 的話，可以讓它來找原因：[`kt triage`](../reference/cli.md#kt-triage) 會啟動它，並告訴它你這個 KT 的狀況。KT 本身啟動不了時也能用。
+
 - **KT 說安裝的檔案缺了一部分，或彼此不相容。** 更新中途被打斷，或其他套件改了 KT 用的函式庫。照它印出的指令執行，對話紀錄和設定都會保留。`kt doctor` 會列出所有問題。
 - **搬過資料夾，或更新中途被打斷後，找不到 `kt`，或它說找不到自己的 Python。** 這時 KT 完全跑不起來，照原本的方式重新安裝，例如 `<資料夾>/bin/python -m pip install --force-reinstall --no-deps kohakuterrarium`（Windows 是 `<資料夾>\Scripts\python.exe`）。
 - **更新後沒變化：`kt --version` 還是舊版。** `PATH` 上有另一個 KT 排在前面，例如應用程式裝的排在 pip 裝的前面。`kt --version` 會列出全部，以及各自怎麼移除。

@@ -400,6 +400,7 @@ VS Code 或手機連到同一個 KT。生物可以在你的電腦、別台電腦
 - **公司網路** `大改`：proxy、proxy 腳本、系統的憑證。[指南](guides/company-networks.md)
 - **換電腦** `大改`：複製一個資料夾就好。[備份與搬家](guides/back-up-and-move.md)
 - **`kt doctor`** `大改` 檢查安裝、網路和模型，並指出怎麼解決。
+- **`kt triage`** `新增`：讓你的 Claude Code、Codex 或 Antigravity 找出 KT 哪裡有問題。[說明](reference/cli.md#kt-triage)
 
 ## 用 KT 開發
 
