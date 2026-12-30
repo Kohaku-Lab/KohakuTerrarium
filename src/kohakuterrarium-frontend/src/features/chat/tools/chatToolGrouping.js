@@ -8,6 +8,9 @@
  */
 import { plainEnd } from "./callEnd.js"
 
+/** From how many calls on a run is folded, for pages of others that ask. */
+export const DEFAULT_TOOL_BATCH_THRESHOLD = 1
+
 /**
  * `{type: "part", part}` or `{type: "tool-batch", id, tools, parts}`: the calls of a run, and
  * those with the thoughts among them. One call alone is a part, and so are thoughts without a
