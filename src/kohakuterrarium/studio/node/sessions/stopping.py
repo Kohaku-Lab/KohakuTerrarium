@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.session.store.lifecycle.open import close_owned
+from kohakuterrarium.session.store.lifecycle.open import close_owned, finish_owned
 from kohakuterrarium.studio.node.sessions.handles import has_session
 from kohakuterrarium.studio.persistence.resume.one_at_a_time import one_end
 from kohakuterrarium.studio.sessions import index_hooks
@@ -29,14 +29,15 @@ async def stop_session(
     One that is just starting or being resumed ends at once: of a first start nothing
     stays, and a saved session is as it was before. The files are marked before the
     runtime goes. When marking or stopping fails, the marks are put back and the
-    session goes on running.
+    session goes on running. A stop that has begun ends also for a caller that is
+    cancelled meanwhile.
     """
     stores = service.engine._restoring_stores, service.engine._session_stores
     found = next((one[session_id] for one in stores if session_id in one), None)
     files = () if found is None else (Path(found.path),)
     how = "ended" if end_conversation else "stopped"
     async with one_end(*files, how=how):
-        await _stop(service, session_id, files, how)
+        await finish_owned(_stop(service, session_id, files, how))
 
 
 async def _stop(
