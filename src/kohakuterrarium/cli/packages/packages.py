@@ -17,6 +17,7 @@ from kohakuterrarium.packages.installed.newer import Newer, newer_packages
 from kohakuterrarium.packages.installed.report import Report
 from kohakuterrarium.packages.locations import (
     is_local_project,
+    linked_folder,
     missing_links,
     shown_name,
 )
@@ -190,6 +191,7 @@ def uninstall_cli(name: str | None) -> int:
     """Remove an installed package; without a name, or for KT, say how that is removed."""
     report = Report()
     name = normalize_package_name(name) if name else None
+    folder = linked_folder(name) if name else None
     try:
         removed = bool(name) and uninstall_package_op(name, report=report)
     except OSError as error:
@@ -197,6 +199,8 @@ def uninstall_cli(name: str | None) -> int:
         return 1
     if removed:
         print(say("{name} is removed.", name=name))
+        if folder is not None:
+            print(say("Its folder stays: {path}", path=folder))
         for note in report.notes:
             print(f"- {reason(note)}")
         return 0

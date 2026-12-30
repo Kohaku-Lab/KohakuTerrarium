@@ -346,7 +346,7 @@ kt install <source> [-e|--editable] [--name <name>] [--no-deps]
 
 ### `kt uninstall`
 
-移除已安装的包。你在里面改过的文件保留在 `~/.kohakuterrarium/package-changes/` 下。不给名称时列出已安装的包，并告诉你怎么卸载 KohakuTerrarium 本身：[`kt self-uninstall`](#kt-self-uninstall)。
+移除已安装的包。你在里面改过的文件保留在 `~/.kohakuterrarium/package-changes/` 下。用 `-e` 安装的包只会移除链接，文件夹会保留，命令也会告诉你它在哪里。不给名称时列出已安装的包，并告诉你怎么卸载 KohakuTerrarium 本身：[`kt self-uninstall`](#kt-self-uninstall)。
 
 ```
 kt uninstall [<name>]
@@ -606,7 +606,7 @@ kt config compaction {show | set model <provider/name|default> | set when_idle <
 ```
 kt config pictures list [--all]
 kt config pictures {show | set model <provider/model|default> | set last_pictures <0-16|default>}
-kt config pictures add <provider> <model> [--format openai|gemini]
+kt config pictures add <provider> <model> [--format openai|gemini|codex]
 kt config pictures delete <provider> <model>
 ```
 

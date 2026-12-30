@@ -354,6 +354,7 @@ async function onUninstall(pkg) {
   const { graphs = [] } = await runtimeGraphAPI.snapshot().catch(() => ({}))
   const { running, needing } = usersOf(pkg, installed.value, graphs, target.value)
   const lines = [t("library.uninstall.ask", { name: pkg.name })]
+  if (pkg.editable && !pkg.missing) lines.push(t("library.uninstall.folder", { path: pkg.path }))
   if (running.length) lines.push(t("library.uninstall.running", { names: running.join(", ") }))
   if (needing.length) lines.push(t("library.uninstall.needed", { names: needing.join(", ") }))
   try {

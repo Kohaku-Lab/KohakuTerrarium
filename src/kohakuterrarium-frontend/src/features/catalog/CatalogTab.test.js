@@ -158,6 +158,9 @@ it("gives a copied package the version of the marketplace, and names who uses on
   await onUninstall(mine)
   expect(ask.mock.calls[0][0]).toContain("bob")
   expect(ask.mock.calls[0][0]).toContain("garden")
+  expect(ask.mock.calls[0][0]).not.toContain("Its folder stays")
+  await onUninstall({ ...mine, editable: true, path: "/work/plants" })
+  expect(ask.mock.calls[1][0]).toContain("Its folder stays: /work/plants")
   installed.list.mockResolvedValue([])
 })
 

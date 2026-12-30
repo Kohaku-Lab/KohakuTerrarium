@@ -45,6 +45,7 @@ export default {
     "library.uninstall": "Uninstall",
     "library.uninstall.of": "Uninstall {name}",
     "library.uninstall.ask": "Uninstall {name}?",
+    "library.uninstall.folder": "Its folder stays: {path}",
     "library.uninstall.needed": "These packages need it: {names}",
     "library.uninstall.running":
       "These creatures of it run and go on until their session ends: {names}",
@@ -194,6 +195,7 @@ export default {
     "library.uninstall": "解除安裝",
     "library.uninstall.of": "解除安裝 {name}",
     "library.uninstall.ask": "要解除安裝 {name} 嗎？",
+    "library.uninstall.folder": "它的資料夾會留著：{path}",
     "library.uninstall.needed": "這些套件需要它：{names}",
     "library.uninstall.running": "它的這些生物正在跑，會跑到對話結束為止：{names}",
     "library.uninstall.done": "已解除安裝 {name}",
@@ -338,6 +340,7 @@ export default {
     "library.uninstall": "卸载",
     "library.uninstall.of": "卸载 {name}",
     "library.uninstall.ask": "要卸载 {name} 吗？",
+    "library.uninstall.folder": "它的文件夹会保留：{path}",
     "library.uninstall.needed": "以下扩展包依赖它：{names}",
     "library.uninstall.running": "它的这些生物正在运行，会一直运行到对话结束：{names}",
     "library.uninstall.done": "已卸载 {name}",
@@ -484,6 +487,7 @@ export default {
     "library.uninstall": "アンインストール",
     "library.uninstall.of": "{name} をアンインストール",
     "library.uninstall.ask": "{name} をアンインストールしますか？",
+    "library.uninstall.folder": "フォルダーはそのまま残ります：{path}",
     "library.uninstall.needed": "次のパッケージで必要です：{names}",
     "library.uninstall.running":
       "このパッケージのクリーチャーが実行中です。セッションが終わるまで動き続けます：{names}",
@@ -636,6 +640,7 @@ export default {
     "library.uninstall": "제거",
     "library.uninstall.of": "{name} 제거",
     "library.uninstall.ask": "{name}을(를) 제거할까요?",
+    "library.uninstall.folder": "폴더는 그대로 남습니다: {path}",
     "library.uninstall.needed": "이 패키지들에 필요합니다: {names}",
     "library.uninstall.running":
       "이 패키지의 크리처가 실행 중이며 세션이 끝날 때까지 계속됩니다: {names}",
@@ -788,6 +793,7 @@ export default {
     "library.uninstall": "Deinstallieren",
     "library.uninstall.of": "{name} deinstallieren",
     "library.uninstall.ask": "{name} deinstallieren?",
+    "library.uninstall.folder": "Sein Ordner bleibt: {path}",
     "library.uninstall.needed": "Diese Pakete brauchen es: {names}",
     "library.uninstall.running":
       "Diese Kreaturen daraus laufen gerade und machen bis zum Ende ihrer Sitzung weiter: {names}",

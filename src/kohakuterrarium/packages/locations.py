@@ -17,6 +17,7 @@ import yaml
 from kohakuterrarium.packages.fingerprint import INFO_NAME
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.atomic import write_atomic
+from kohakuterrarium.utils.file.path import is_link
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moved import now_at
 
@@ -181,6 +182,17 @@ def linked_folders() -> list[Path]:
     """The folders of packages that are installed as a link."""
     names = (file.stem for file in _packages_dir().glob(f"*{LINK_SUFFIX}"))
     return [target for name in names if (target := read_link(name)) is not None]
+
+
+def linked_folder(name: str) -> Path | None:
+    """The folder of an installed package that is used where it is; None for one whose
+    files lie in the packages folder."""
+    if not is_package_name(name) or not (name := installed_name(name) or ""):
+        return None
+    if folder := read_link(name):
+        return folder
+    entry = _packages_dir() / name
+    return entry.resolve() if is_link(entry) and entry.is_dir() else None
 
 
 def write_link(name: str, target: Path) -> None:
