@@ -95,7 +95,7 @@ export default {
     "bySsh.step.start": "在那裡啟動 KT…",
     "bySsh.why.already": "這台伺服器已經是這裡的電腦：{name}。",
     "bySsh.why.asks_always":
-      "{host} 每次登入都要密碼或第二道驗證，光有金鑰不夠。這些 KT 給不了，所以沒辦法用 SSH 一直連著這台伺服器，除非你自己有一個登入一直開著（SSH 設定的 ControlMaster，Windows 沒有）。可行的做法：在伺服器上安裝 KT，用 kt join 加入；「設定 > 電腦 > 從別的網路」有要用的那一行。",
+      "{host} 每次登入都要密碼或兩步驟驗證，光有金鑰不夠。KT 沒辦法替你輸入，所以沒辦法靠 SSH 一直連著這台伺服器，除非你自己讓一個登入一直開著（SSH 設定的 ControlMaster，Windows 沒有）。可行的做法是在伺服器上安裝 KT，再用 kt join 加入；要用的那一行在「設定 > 電腦 > 從別的網路」。",
     "bySsh.why.disk_full":
       "伺服器的空間不夠：{folder} 只剩 {free} MB，KT 需要 {needed} MB。請在那裡清出空間，或指定別的資料夾再加入一次。",
     "bySsh.why.failed": "伺服器那邊出了問題。",
@@ -121,7 +121,7 @@ export default {
     "bySsh.remove.all.hint": "那裡的工作會結束，伺服器上的 {folder} 會刪除。對話留在這裡。",
     "bySsh.remove.only": "只在這裡移除",
     "bySsh.remove.only.hint": "那裡的工作會結束。KT 和對話也留在伺服器上。",
-    "bySsh.remove.anyway": "刪除，不要那些內容",
+    "bySsh.remove.anyway": "照樣刪除，那些內容不要了",
     "bySsh.remove.keep": "先留著",
     "bySsh.remove.busy": "正在結束那裡的工作…",
     "bySsh.remove.left":
@@ -156,7 +156,7 @@ export default {
     "bySsh.step.start": "正在那里启动 KT…",
     "bySsh.why.already": "这台服务器已经是这里的机器：{name}。",
     "bySsh.why.asks_always":
-      "{host} 每次登录都要密码或第二道验证，只有密钥不够。这些 KT 给不了，所以没办法用 SSH 一直连着这台服务器，除非你自己有一个登录一直开着（SSH 配置的 ControlMaster，Windows 没有）。可行的做法：在服务器上安装 KT，用 kt join 加入；“设置 > 机器 > 从别的网络”有要用的那一行。",
+      "{host} 每次登录都要密码或两步验证，只有密钥不够。KT 没法替你输入，所以没法靠 SSH 一直连着这台服务器，除非你自己让一个登录一直开着（SSH 配置的 ControlMaster，Windows 没有）。可行的做法是在服务器上安装 KT，再用 kt join 加入；要用的那一行在“设置 > 机器 > 从别的网络”。",
     "bySsh.why.disk_full":
       "服务器空间不够：{folder} 只剩 {free} MB，KT 需要 {needed} MB。请在那里腾出空间，或指定别的文件夹再添加一次。",
     "bySsh.why.failed": "服务器那边出了问题。",
@@ -182,7 +182,7 @@ export default {
     "bySsh.remove.all.hint": "那里的工作会结束，服务器上的 {folder} 会删除。对话留在这里。",
     "bySsh.remove.only": "只在这里移除",
     "bySsh.remove.only.hint": "那里的工作会结束。KT 和对话也留在服务器上。",
-    "bySsh.remove.anyway": "删除，不要那些内容",
+    "bySsh.remove.anyway": "仍然删除，那些内容不要了",
     "bySsh.remove.keep": "先留着",
     "bySsh.remove.busy": "正在结束那里的工作…",
     "bySsh.remove.left":

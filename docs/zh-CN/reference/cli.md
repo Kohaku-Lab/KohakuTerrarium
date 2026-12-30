@@ -1044,7 +1044,7 @@ kt machine remove <name> [--keep] [--anyway]
 | `again` | 排除问题后，立刻再连一次。 |
 | `remove` | 结束那里的工作，并删除 KT 放在那里的东西。 |
 | `--keep` | 把 KT 和对话留在服务器上。 |
-| `--anyway` | 那里最后写的内容没有传过来时，也删除那里的 KT。 |
+| `--anyway` | 就算那里最后写的内容没有传过来，也删除那里的 KT。 |
 | `--home-dir` | 正在运行的 KT 的配置文件夹，不是平常那个时才需要。 |
 
 ### `kt service`

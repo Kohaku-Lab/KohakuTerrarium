@@ -58,8 +58,8 @@ WORDS = {
         "Dieser Server ist hier schon eine Maschine: {name}",
     ),
     REASONS["asks_always"]: (
-        "{host} 每次登入都要密碼或第二道驗證，光有金鑰不夠。這些 KT 給不了，所以沒辦法用 SSH 一直連著這台伺服器，除非你自己有一個登入一直開著（SSH 設定的 ControlMaster，Windows 沒有）。可行的做法：在伺服器上安裝 KT，用 `kt join` 加入；「設定 > 電腦 > 從別的網路」有要用的那一行",
-        "{host} 每次登录都要密码或第二道验证，只有密钥不够。这些 KT 给不了，所以没办法用 SSH 一直连着这台服务器，除非你自己有一个登录一直开着（SSH 配置的 ControlMaster，Windows 没有）。可行的做法：在服务器上安装 KT，用 `kt join` 加入；“设置 > 机器 > 从别的网络”有要用的那一行",
+        "{host} 每次登入都要密碼或兩步驟驗證，光有金鑰不夠。KT 沒辦法替你輸入，所以沒辦法靠 SSH 一直連著這台伺服器，除非你自己讓一個登入一直開著（SSH 設定的 ControlMaster，Windows 沒有）。可行的做法是在伺服器上安裝 KT，再用 `kt join` 加入；要用的那一行在「設定 > 電腦 > 從別的網路」",
+        "{host} 每次登录都要密码或两步验证，只有密钥不够。KT 没法替你输入，所以没法靠 SSH 一直连着这台服务器，除非你自己让一个登录一直开着（SSH 配置的 ControlMaster，Windows 没有）。可行的做法是在服务器上安装 KT，再用 `kt join` 加入；要用的那一行在“设置 > 机器 > 从别的网络”",
         "{host} はログインのたびにパスワードか二段階認証を求め、キーだけでは入れません。KT には答えられないので、あなたのログインが開いたまま（SSH 設定の ControlMaster、Windows にはありません）でない限り、SSH でこのサーバーを保てません。できる方法：サーバーに KT を入れて `kt join` で参加させます。「設定 > マシン > 別のネットワークから」にその行があります",
         "{host}은(는) 로그인할 때마다 암호나 2단계 인증을 요구하며 키만으로는 부족합니다. KT가 답할 수 없으므로, 로그인을 하나 열어 두지 않는 한(SSH 설정의 ControlMaster, Windows에는 없음) SSH로 이 서버를 유지할 수 없습니다. 가능한 방법: 서버에 KT를 설치하고 `kt join`으로 참여시키세요. 설정 > 컴퓨터 > ‘다른 네트워크에서’에 그 명령이 있습니다",
         "{host} will bei jeder Anmeldung ein Passwort oder einen zweiten Faktor, ein Schlüssel allein genügt nicht. KT kann das nicht geben und den Server deshalb nicht über SSH halten, außer eine Anmeldung von dir bleibt offen (ControlMaster in den SSH-Einstellungen, nicht unter Windows). Das geht: installiere KT auf dem Server und lass es mit `kt join` beitreten; Einstellungen > Maschinen > Aus einem anderen Netz zeigt die Zeile dafür",
