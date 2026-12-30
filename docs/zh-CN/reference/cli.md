@@ -264,7 +264,7 @@ kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 kt triage [--agent claude|codex|agy] [--model NAME] [--home-dir PATH]
 ```
 
-- `--agent`：用哪个 Agent。不写就启动已安装的那一个；有好几个时会问你。
+- `--agent`：用哪个 Agent；`agy` 也可以写成 `antigravity`。不写就启动已安装的那一个；有好几个时会问你。
 - `--model`：Agent 使用的模型。
 - `--home-dir`：配置文件夹不在 `~/.kohakuterrarium` 时，在这里指定。
 

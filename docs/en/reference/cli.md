@@ -362,7 +362,7 @@ and asks before it repairs something or files an issue.
 kt triage [--agent claude|codex|agy] [--model NAME] [--home-dir PATH]
 ```
 
-- `--agent`: which agent. Without it the one that is installed starts; of several, KT asks.
+- `--agent`: which agent; `agy` may also be written `antigravity`. Without it the one that is installed starts; of several, KT asks.
 - `--model`: the model the agent uses.
 - `--home-dir`: another config folder than `~/.kohakuterrarium`.
 
