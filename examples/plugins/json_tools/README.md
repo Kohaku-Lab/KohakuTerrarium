@@ -12,9 +12,9 @@ same work, so these are for learning, not for every creature.
 - `resolve_tool_path(path, context)` instead of `Path(path)`.
 - `context.path_guard.check(...)` before touching the filesystem, so the sandbox
   plugin can confine the tool.
-- **`check_edit_guards` / `update_edit_read_state` in the write path.** Without them
-  the tool would be a way around the read-before-write rule that every other
-  file-writing tool enforces.
+- **`check_read_before_write` / `update_edit_read_state` in the write path.** Without
+  them the tool would be a way around the read-before-write rule that `write`
+  enforces.
 
 ## Using them
 

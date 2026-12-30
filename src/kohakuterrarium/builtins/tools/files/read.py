@@ -165,8 +165,7 @@ class ReadTool(BaseTool):
     def description(self) -> str:
         return (
             "Read a file: numbered text, images, PDFs, sound, video. Use it to "
-            "inspect any file, and before write or multi_edit. Not for notebooks - use "
-            "notebook_read."
+            "inspect any file, and before write. Not for notebooks - use notebook_read."
         )
 
     @property

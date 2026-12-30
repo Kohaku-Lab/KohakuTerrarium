@@ -37,7 +37,7 @@ left it.
 - The three policies differ only in what reaches disk after a failure:
   **strict** writes nothing, **partial** (`strict=false`) writes the edits
   before the first failure, **best_effort** writes every edit that matched.
-- Requires a prior `read`; re-read after any external modification.
+- Needs no `read` before; what counts is the file as it stands now.
 - Encoding and line endings of the file stay; write `\n` in `old` and `new`.
 
 ## Limits

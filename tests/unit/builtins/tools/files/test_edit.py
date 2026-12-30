@@ -4,6 +4,7 @@ from difflib import unified_diff
 
 import pytest
 
+from kohakuterrarium.builtins.tools.files import edit as edit_module
 from kohakuterrarium.builtins.tools.files.edit import (
     EditTool,
     apply_hunks,
@@ -16,12 +17,11 @@ from kohakuterrarium.builtins.tools.files.write import WriteTool
 
 @pytest.fixture
 def change(run, tmp_path):
-    """Read a file of these bytes and edit it: the result and the bytes after."""
+    """Edit a file of these bytes that nobody read: the result and the bytes after."""
 
     async def change(tool, before, **args):
         target = tmp_path / "file.txt"
         target.write_bytes(before)
-        assert (await run(ReadTool(), path="file.txt")).error is None
         result = await run(tool, path="file.txt", **args)
         return result, target.read_bytes()
 
@@ -69,7 +69,7 @@ def test_the_end_of_a_file_without_a_newline(after, new):
 )
 async def test_a_wrong_diff_changes_nothing(change, diff):
     result, after = await change(EditTool(), b"a\n", diff=diff)
-    assert result.error and "not been read" not in result.error
+    assert result.error
     assert after == b"a\n"
 
 
@@ -102,6 +102,46 @@ async def test_a_line_end_in_the_new_text_is_not_doubled(change):
     new = {"old": "two", "new": "2\r\nII"}
     _, written = await change(EditTool(), b"one\r\ntwo\r\n", **new)
     assert written == b"one\r\n2\r\nII\r\n"
+
+
+@pytest.mark.parametrize(
+    ("tool", "args"),
+    [
+        (EditTool, {"old": "two", "new": "TWO"}),
+        (EditTool, {"diff": "@@ -2 +2 @@\n-two\n+TWO\n"}),
+        (MultiEditTool, {"edits": [{"old": "two", "new": "TWO"}]}),
+    ],
+)
+async def test_what_a_command_wrote_during_an_edit_is_not_lost(
+    change, tmp_path, monkeypatch, tool, args
+):
+    by_command = b"one\ntwo\nthree\n"
+    text_change = edit_module.text_change
+
+    def with_a_command_beside(*given):
+        (tmp_path / "file.txt").write_bytes(by_command)
+        return text_change(*given)
+
+    monkeypatch.setattr(edit_module, "text_change", with_a_command_beside)
+    result, after = await change(tool(), b"one\ntwo\n", **args)
+    assert "nothing of the edit was written" in result.error
+    assert after == by_command
+
+
+async def test_an_edit_does_not_stand_for_reading_the_file(run, tmp_path):
+    """Fault: after an edit of one line `write` replaces a file nobody read."""
+    path, whole = tmp_path / "a.txt", {"path": "a.txt", "content": "whole\n"}
+    path.write_text("one\ntwo\n", encoding="utf-8")
+    one, two = ({"path": "a.txt", "old": old, "new": "x"} for old in ("one", "two"))
+    assert (await run(EditTool(), **one)).error is None
+    assert "has not been read yet" in (await run(WriteTool(), **whole)).error
+    await run(ReadTool(), path="a.txt")
+    path.write_text("other\ntwo\n", encoding="utf-8")
+    assert (await run(EditTool(), **two)).error is None
+    assert "modified since last read" in (await run(WriteTool(), **whole)).error
+    await run(ReadTool(), path="a.txt")
+    assert (await run(EditTool(), path="a.txt", old="other", new="y")).error is None
+    assert (await run(WriteTool(), **whole)).error is None
 
 
 async def test_an_svg_is_read_and_changed_as_text(run, tmp_path):

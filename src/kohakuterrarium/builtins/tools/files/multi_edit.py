@@ -6,6 +6,7 @@ from typing import Any
 from kohakuterrarium.builtins.tools.files.edit import (
     brief_diff,
     check_edit_guards,
+    open_to_edit,
     write_edited,
 )
 from kohakuterrarium.builtins.tools.files.missing import file_not_found, refused
@@ -19,7 +20,7 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.utils.file.listing import shown_path
 from kohakuterrarium.utils.file.text.closest import lines_with, not_there
-from kohakuterrarium.utils.file.text.form import plain_lines, read_form
+from kohakuterrarium.utils.file.text.form import plain_lines
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -164,7 +165,8 @@ class MultiEditTool(BaseTool):
             return ToolResult(error=f"Not a file: {path}")
 
         try:
-            original, form = await asyncio.to_thread(read_form, file_path)
+            opened = await asyncio.to_thread(open_to_edit, file_path)
+            original = opened.text
 
             current = original
             notes: list[str] = []
@@ -193,8 +195,7 @@ class MultiEditTool(BaseTool):
             file_changed = current != original
             metadata = {}
             if file_changed:
-                change = await write_edited(file_path, original, current, form, context)
-                metadata["change"] = change
+                metadata["change"] = await write_edited(opened, current, context)
 
             folder = context.working_dir if context else None
             output = _answer(shown_path(file_path, folder), notes, original, current)

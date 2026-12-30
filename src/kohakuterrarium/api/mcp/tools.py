@@ -198,7 +198,8 @@ def create_app(
                 else "KT tools only: no local LLM or autonomous turns. "
             )
             + "Workspace is the default directory, "
-            "not a sandbox. Read existing files before modifying them; stale reads require rereading. "
+            "not a sandbox. Read an existing file before you write over it; stale reads require rereading. "
+            "edit and multi_edit need only the exact text. "
             "Jobs and file-read state belong to each workspace runtime. Each agent sees the results of its own jobs; "
             "clients that use the same secret count as one agent. "
             "Use run_in_background for long bash/python work, or job_promote for an already running job. "
