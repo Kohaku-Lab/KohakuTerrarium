@@ -40,6 +40,7 @@ SCRIPT = [
 ]
 COMMAND = "kt admin users add NAME --role admin"
 MARKS = "/api/sessions/marks"
+LARGE = 20_000_000
 
 
 def _ruby(folder: Path) -> Path:
@@ -533,9 +534,13 @@ def test_three_people_share_one_server(tmp_path, browser):
 
         assert ada.http.delete(path).is_success
         assert mira.http.get("/api/auth/users/space").status_code == 403
+        folders = ada.get("/api/auth/users/space")["accounts"]
+        [hers] = [row["folder"] for row in folders if row["username"] == "mira"]
+        (Path(hers) / "large.bin").write_bytes(bytes(LARGE))
         rows = ada.get("/api/auth/users/space")["accounts"]
         space = {row["username"]: row for row in rows}
-        assert space["mira"]["bytes"] > space[None]["bytes"] > 0
+        assert rows[0]["username"] == "mira"
+        assert space["mira"]["bytes"] > LARGE > space[None]["bytes"] > 0
         assert Path(space[None]["folder"]).is_dir()
 
 

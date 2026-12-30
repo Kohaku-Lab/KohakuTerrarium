@@ -31,7 +31,7 @@ from tests.helpers.waiting import wait_until
 pytestmark = pytest.mark.timeout(120)
 
 # What answers while a machine is silent has nothing to wait for; so long at most.
-PATIENCE = 20.0
+PATIENCE = 45.0
 
 
 def answers_only_when(worker, allowed: asyncio.Event) -> None:

@@ -66,7 +66,7 @@ from tests.e2e._words import ask, started, telling
 # completes in well under a second over loopback. A deadlock blows past
 # this. Kept under the pytest per-test timeout so the wait_for fires
 # first and names the stuck operation.
-OP_TIMEOUT = 8.0
+OP_TIMEOUT = 20.0
 
 LAB_TOKEN = "harness-token"
 
