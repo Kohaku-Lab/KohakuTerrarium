@@ -6,7 +6,7 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from kohakuterrarium.errors import InvalidRequestError
-from kohakuterrarium.llm.profiles.length import USUAL_LENGTH
+from kohakuterrarium.llm.profiles.compaction.length import USUAL_LENGTH
 from kohakuterrarium.utils.timing.happenings import read_rule
 
 RHYTHMS = ("day", "patrol", "steady")

@@ -12,7 +12,7 @@ from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.token_ledger import context_figures
 from kohakuterrarium.llm.create import create_llm_from_profile_name
 from kohakuterrarium.llm.profiles.backend_registry import bound_backend
-from kohakuterrarium.llm.profiles.length import split_length, with_context
+from kohakuterrarium.llm.profiles.compaction.length import split_length, with_context
 from kohakuterrarium.llm.profiles.resolve import (
     resolve_controller_llm,
     unresolved_model,

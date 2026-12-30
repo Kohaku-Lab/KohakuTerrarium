@@ -7,7 +7,7 @@ which groups count as legacy, and what folding one yields.
 
 import pytest
 
-from kohakuterrarium.llm.profiles.length import length_held
+from kohakuterrarium.llm.profiles.compaction.length import length_held
 from kohakuterrarium.llm.profiles.context import (
     fold_legacy_context,
     legacy_context_values,

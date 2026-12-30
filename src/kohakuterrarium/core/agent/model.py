@@ -41,7 +41,7 @@ from kohakuterrarium.llm.profiles.background import (
     selector_with,
     small_model,
 )
-from kohakuterrarium.llm.profiles.length import split_length
+from kohakuterrarium.llm.profiles.compaction.length import split_length
 from kohakuterrarium.llm.profiles.resolve import (
     _get_preset_definition as get_preset_definition,
 )
