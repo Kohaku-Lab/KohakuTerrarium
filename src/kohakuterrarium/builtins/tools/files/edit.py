@@ -231,7 +231,7 @@ async def write_edited(opened: OpenedFile, text: str, context: Any) -> dict[str,
         raise ChangedMeanwhile(
             f"Cannot write to '{file_path}': file was modified since last read. "
             "Something else changed it during this call, and nothing of the edit was "
-            "written. Try it again."
+            "written. Read it again, or try the same edit once more."
         )
     reads = context.file_read_state if context else None
     known = check_read_before_write(reads, str(file_path)) is None
