@@ -76,7 +76,7 @@ WORDS: Table = {
     ),
     PLAIN[HERE]: (
         "KohakuTerrarium 還在用這份紀錄做別的事。請稍後再試；如果還是不行，請重新啟動 KohakuTerrarium。",
-        "KohakuTerrarium 还在用这个对话做别的事。请稍后再试；如果还是不行，请重新启动 KohakuTerrarium。",
+        "KohakuTerrarium 还在用这个对话做别的事。请稍后再试；如果还是不行，请重启 KohakuTerrarium。",
         "KohakuTerrarium がこのセッションを別の処理で使っています。少し待ってからもう一度お試しください。それでも開けないときは KohakuTerrarium を再起動してください。",
         "KohakuTerrarium이 이 세션을 다른 작업에 쓰고 있습니다. 잠시 후 다시 시도하세요. 그래도 안 되면 KohakuTerrarium을 다시 시작하세요.",
         "KohakuTerrarium verwendet diese Sitzung noch für etwas anderes. Versuch es gleich noch einmal; hilft das nicht, starte KohakuTerrarium neu.",
