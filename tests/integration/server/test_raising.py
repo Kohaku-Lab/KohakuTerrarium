@@ -395,8 +395,8 @@ def test_the_folder_the_user_picks_is_where_it_is_tried(studio):
     assert "right for the folder of that time" in _Model.read_by_trial[1]
 
 
-def test_a_conversation_that_is_not_loaded_is_ended_all_the_same(studio):
-    """As after a restart of KT, or when nobody looked at the page for a while."""
+def test_a_conversation_is_started_over_whether_or_not_it_is_loaded(studio):
+    """It is not after a restart of KT, or when nobody looked at the page for a while."""
     studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
     for kind in ("trial", "keeper"):
         studio.say(kind, "Hello")
@@ -411,6 +411,16 @@ def test_a_conversation_that_is_not_loaded_is_ended_all_the_same(studio):
     assert (seen["sessions"], seen["hidden"]) == ([], 2)
     assert not studio.ask("GET", "/sessions")["sessions"]
     assert studio.ask("GET", "/sessions?studio=true")["total"] == 2
+
+    # One that was loaded again, and goes by another name now, is started over as well.
+    for kind in ("trial", "keeper"):
+        studio.say(kind, "Hello")
+    studio.raising("/name", name="heron")
+    for kind in ("trial", "keeper"):
+        if found := studio.raising()[kind]["session_id"]:
+            studio.ask("DELETE", f"/sessions/active/{found}")
+        assert studio.raising("/open", kind=kind)[kind]["session_id"]
+        assert not studio.raising("/start-over", kind=kind)[kind]["exists"]
 
 
 def test_studio_tells_what_a_creature_reads_did_and_cost(studio):
