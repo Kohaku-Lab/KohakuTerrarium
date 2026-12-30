@@ -17,8 +17,15 @@ from uuid import uuid4
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.session.creature_ids import _clean_creature_name, next_free
 from kohakuterrarium.terrarium.budding.git import Git, scratch_folder
-from kohakuterrarium.terrarium.budding.lost import files_in, is_safe, tip_of
+from kohakuterrarium.terrarium.budding.lost import (
+    Files,
+    files_in,
+    is_safe,
+    is_spent,
+    tip_of,
+)
 from kohakuterrarium.utils.file.atomic import write_json
+from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.gitview.process import GitViewError
 from kohakuterrarium.utils.gitview.repo import Repo, find_repo, read_small, repo_at
 from kohakuterrarium.utils.logging import get_logger
@@ -115,6 +122,7 @@ def make_own(working_dir: str, place: Path, name: str, session: str = "") -> Own
         git = Git(Path(scratch))
         base = place / project_key(repo.root)
         try:
+            _forget_lost(git, repo.common_dir, place)
             listed = git(
                 repo.root, "for-each-ref", "--format=%(refname:short)", "refs/heads"
             )
@@ -177,19 +185,24 @@ def birth_of(root: Path) -> tuple[OwnFolder, str] | None:
     """
     try:
         repo = repo_at(root)
-        kept = repo and read_small(repo.git_dir / _BIRTH, _BIRTH_MOST)
-        said = json.loads(kept) if kept else None
+        said = _birth_in(repo.git_dir) if repo is not None else None
+        # The copy may have moved with KT.
+        return said and (said[0].placed_at(root), said[1])
     except (GitViewError, OSError, ValueError):
         return None
+
+
+def _birth_in(git_dir: Path) -> tuple[OwnFolder, str] | None:
+    """What Git keeps of the birth of a copy in the folder it has for that worktree."""
+    kept = read_small(git_dir / _BIRTH, _BIRTH_MOST)
+    said = json.loads(kept) if kept else None
     if not isinstance(said, dict):
         return None
     known = {one.name: said[one.name] for one in fields(OwnFolder) if one.name in said}
     try:
-        # The copy may have moved with KT.
-        own = OwnFolder(**known).placed_at(root)
-    except (TypeError, ValueError):
+        return OwnFolder(**known), str(said.get("session") or "")
+    except TypeError:
         return None
-    return own, str(said.get("session") or "")
 
 
 def guessed(root: Path) -> OwnFolder:
@@ -217,12 +230,9 @@ def tidy(own: OwnFolder, *, wait: bool = True) -> bool:
     with scratch_folder() as scratch:
         git = Git(Path(scratch))
         try:
-            repo = repo_at(root)
-            if repo is None or not repo.is_linked:
+            if (whole := _spare(git, own)) is None:
                 return False
-            before = files_in(root)
-            if not is_safe(git, own, repo, before, _born_at(repo)):
-                return False
+            repo, before = whole
             away = _remove(git, repo.common_dir, root, own.branch, before)
         except (GitViewError, OSError) as exc:
             logger.debug("The copy of a bud stays", folder=own.root, reason=str(exc))
@@ -237,6 +247,29 @@ def tidy(own: OwnFolder, *, wait: bool = True) -> bool:
     else:
         _deleting.submit(_delete_in_peace, away)
     return True
+
+
+def _spare(git: Git, own: OwnFolder) -> tuple[Repo, Files] | None:
+    """The copy and its files when nothing would be lost with it, else None."""
+    repo = repo_at(Path(own.root))
+    if repo is None or not repo.is_linked:
+        return None
+    files = files_in(repo.root)
+    return (repo, files) if is_safe(git, own, repo, files, _born_at(repo)) else None
+
+
+def holds_work(own: OwnFolder) -> bool:
+    """Whether something would be lost with the copy, or nobody can tell."""
+    if not Path(own.root).exists():
+        return False
+    with scratch_folder() as scratch:
+        try:
+            return _spare(Git(Path(scratch)), own) is None
+        except (GitViewError, OSError) as exc:
+            logger.debug(
+                "A copy of a bud is not known", folder=own.root, error=str(exc)
+            )
+            return True
 
 
 def _born_at(repo: Repo) -> int:
@@ -290,6 +323,26 @@ def _forget(git: Git, common: Path, root: Path, branch: str) -> None:
                 logger.warning(
                     "The branch of a bud stays", branch=branch, error=str(exc)
                 )
+
+
+def _forget_lost(git: Git, common: Path, place: Path) -> None:
+    """Have Git drop what it has of copies below ``place`` whose folder is gone, such as
+    with the whole folder of KT, and their branches when those hold nothing of their own.
+    """
+    if any(place.glob(f"{GOING}/*")):
+        # One that is being removed has another place meanwhile.
+        return
+    place = real_path(place)
+    for kept in (common / "worktrees").glob(f"*/{_BIRTH}"):
+        try:
+            born = _birth_in(kept.parent)
+            root = born and real_path(born[0].root)
+            if not root or not root.is_relative_to(place) or root.exists():
+                continue
+            if is_spent(git, born[0], common, kept.parent):
+                _forget(git, common, Path(born[0].root), born[0].branch)
+        except (GitViewError, OSError, ValueError) as exc:
+            logger.debug("Git keeps a lost copy", kept=str(kept), error=str(exc))
 
 
 def _patiently(act: Callable[[], Any]) -> None:
@@ -362,6 +415,7 @@ __all__ = [
     "birth_of",
     "clear_going",
     "guessed",
+    "holds_work",
     "make_own",
     "tidy",
     "why_not",

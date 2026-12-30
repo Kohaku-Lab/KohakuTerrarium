@@ -20,6 +20,7 @@ from kohakuterrarium.terrarium.creature.typed_input import (
     typed_text,
 )
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from tests.helpers.packages.git_tree import Tree
 
 LINE = {"type": "text", "text": "/clear"}
 
@@ -51,7 +52,10 @@ class _Settings(BaseUserCommand):
 
 @pytest.fixture
 async def host(tmp_path):
-    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+    # /bud makes a copy of the project that the creature works in.
+    project = Tree(tmp_path / "project")
+    project.commit(**{"a.txt": "one\n"})
+    engine = Terrarium(session_dir=str(tmp_path / "sessions"), pwd=str(project.root))
     config = AgentConfig(name="host", system_prompt="hi", agent_path=tmp_path)
     creature = await engine.add_creature(config, io="none")
     service = LocalTerrariumService(engine)

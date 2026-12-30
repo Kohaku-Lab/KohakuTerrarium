@@ -197,6 +197,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "세션, 설정, 키, 패키지: {folder}",
         "Sitzungen, Einstellungen, Schlüssel und Pakete: {folder}",
     ),
+    "work of a creature that is nowhere else, on branch {branch}: {folder}": (
+        "生物還沒合併的工作，只有這裡有，在分支 {branch}：{folder}",
+        "生物还没合并的工作，只有这里有，在分支 {branch}：{folder}",
+        "ほかのどこにもないクリーチャーの作業（ブランチ {branch}）: {folder}",
+        "다른 곳에는 없는 크리처의 작업(브랜치 {branch}): {folder}",
+        "Arbeit einer Kreatur, die es sonst nirgends gibt, auf dem Branch {branch}: {folder}",
+    ),
     "saved sessions: {folder}": (
         "存下來的紀錄：{folder}",
         "已保存的对话记录：{folder}",

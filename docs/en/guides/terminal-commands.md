@@ -110,6 +110,7 @@ desktop app put it there.
 | What KT downloaded: Chromium, `cloudflared`, what `computer` uses | goes; KT fetches it again when it is needed | goes |
 | Sessions, settings, keys, packages, the logins of the kept browser | stay in `~/.kohakuterrarium` | go |
 | Desktops of creatures | stay | go |
+| Copies of projects that [creatures that became two](become-two.md#what-becomes-of-its-copy) worked in | stay | go, with their branches; one with work that is nowhere else stays, and KT names it |
 | Keys and logins in the keychain of the system | stay | go |
 
 Install KT again, in the same way or another, and it goes on with what stayed. Switch the start at login on again

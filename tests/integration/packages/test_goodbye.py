@@ -25,10 +25,13 @@ from kohakuterrarium.hosting.installs.shims import apply_plan, build_plan, shim_
 from kohakuterrarium.laboratory.pairing.joined import Joined
 from kohakuterrarium.launcher import listing
 from kohakuterrarium.machines.joined.places import keep
+from kohakuterrarium.terrarium.budding.folder import make_own
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.platform import user_path
+from tests.helpers.packages.git_tree import Tree
 from tests.helpers.system.login_starts import SYSTEMS, use_system
 
+GIT = shutil.which("git")
 MINE = {
     "sessions/talk.kohakutr": "what was said",
     "api_keys.yaml": "openai: not-a-key\n",
@@ -77,6 +80,15 @@ def home(tmp_path, monkeypatch) -> Path:
 def _kt(*words: str) -> int:
     args = build_parser().parse_args(words)
     return COMMANDS[words[0]](args)
+
+
+def _with_git(folder: Path) -> str:
+    """A PATH with Git, and none of the other programs of the computer."""
+    if sys.platform == "win32":
+        return str(Path(GIT).parent)
+    folder.mkdir()
+    (folder / "git").symlink_to(GIT)
+    return str(folder)
 
 
 def _put_commands(python: str) -> Path:
@@ -165,10 +177,29 @@ def test_somebody_removes_kt_and_comes_back(
     assert "desktops of creatures in it: 1" in said()
     assert (desk / "home/drawing.txt").is_file() and _there(home, DOWNLOADED) == set()
 
+    # Two buds of theirs worked in copies of a project, one of an account; one has work.
+    monkeypatch.setenv("PATH", _with_git(tmp_path / "git"))
+    project = Tree(tmp_path / "project")
+    project.commit(**{"a.txt": "one\n"})
+    done = make_own(str(project.root), home / "users/1/buds", "done")
+    busy = make_own(str(project.root), home / "buds", "busy")
+    work = Path(busy.root) / "new.txt"
+    work.write_text("not committed", encoding="utf-8")
     link = Path.home() / ".kt-link"
     _lay(link, {"one.json": "{}"})
     assert _kt("self-uninstall", "--purge", "--yes") == 0
-    assert not home.exists() and not link.exists()
+    goes, stays = said().split("This stays")
+    assert busy.root in stays and busy.branch in stays and done.root not in stays
+    assert [one for one in home.rglob("new.txt")] == [work] and not link.exists()
+    assert [one.name for one in home.iterdir()] == ["buds"]
+    branches = project.git("branch", "--format=%(refname:short)").split()
+    assert branches == [busy.branch, "main"]
+
+    # They take it over, and nothing is left, in the project neither.
+    work.unlink()
+    assert _kt("self-uninstall", "--purge", "--yes") == 0
+    assert not home.exists()
+    assert project.git("branch", "--format=%(refname:short)") == "main"
 
 
 @pytest.mark.parametrize("of", ["its Python", "a Mac's environment"])

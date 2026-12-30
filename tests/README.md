@@ -39,6 +39,10 @@ waits, the process ends a minute later on every system, and the failure reads `S
 still past its limit: <test>` with the place of every thread
 (`tests/helpers/system/standstill.py`).
 
+A run fails at its end when a test left a worktree in the repository of the checkout, and in
+CI also for a branch (`tests/helpers/system/checkout.py`). A creature without a `pwd` works in
+the checkout: one that may use Git, as `/bud` does, gets a folder of its own (`Tree`).
+
 ### Parallel runs
 
 Every run is parallel through pytest-xdist (`addopts = "-n auto --dist
