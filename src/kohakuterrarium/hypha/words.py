@@ -97,14 +97,14 @@ WORDS = {
     ),
     "{host} does not answer": (
         "{host} 沒有回應",
-        "{host} 没有回应",
+        "{host} 没有响应",
         "{host} が応答しません",
         "{host}이(가) 응답하지 않습니다",
         "{host} antwortet nicht",
     ),
     "{host} does not answer: {why}": (
         "{host} 沒有回應：{why}",
-        "{host} 没有回应：{why}",
+        "{host} 没有响应：{why}",
         "{host} が応答しません：{why}",
         "{host}이(가) 응답하지 않습니다: {why}",
         "{host} antwortet nicht: {why}",
@@ -153,7 +153,7 @@ WORDS = {
     ),
     "The other computer runs {system}; a creature can work on Linux and macOS": (
         "那台電腦是 {system}；生物可以在 Linux 和 macOS 上工作",
-        "那台电脑是 {system}；生物只能在 Linux 和 macOS 上这样工作",
+        "对方电脑运行的是 {system}；生物只能在 Linux 和 macOS 上这样工作",
         "そのコンピューターは {system} です。クリーチャーが作業できるのは Linux と macOS です",
         "그 컴퓨터는 {system}입니다. 크리처는 Linux와 macOS에서 작업할 수 있습니다",
         "Auf dem anderen Computer läuft {system}; eine Kreatur kann unter Linux und macOS arbeiten",
@@ -223,7 +223,7 @@ WORDS = {
     ),
     "{name} did not answer within {n} s": (
         "{name} 在 {n} 秒內沒有回應",
-        "{name} 在 {n} 秒内没有回应",
+        "{name} 在 {n} 秒内没有响应",
         "{name} は {n} 秒以内に応答しませんでした",
         "{name}이(가) {n}초 안에 응답하지 않았습니다",
         "{name} hat nicht innerhalb von {n} s geantwortet",

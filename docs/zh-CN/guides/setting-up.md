@@ -74,7 +74,7 @@ npm run build --prefix src/kohakuterrarium-frontend
 
 别的程序的登录信息，只有你选了这个登录或它的某个模型时，KT 才会去读；`kt setup --forget` 可以撤销。选了 Codex CLI 的登录后，它仍然存在 CLI 自己的文件里，KT 在那里给它续期，两边都能一直用。
 
-旁边还会推荐几个包：带现成生物和团队的 `kt-biome`（应用里自带）；电脑上装了 Claude Code 或 Google Antigravity 时，还有 `kt-claude-code` 或 `kt-agy`。之后实验室页面和终端界面里的一行提示会列出还没装的包，直到你装上，或者点 **不用了**。手动装：`kt install @kt-biome`，再 `kt list`。
+旁边还会推荐几个包：带现成生物和团队的 `kt-biome`（应用里自带）；电脑上装了 Claude Code 或 Google Antigravity 时，还有 `kt-claude-code` 或 `kt-agy`。之后实验室页面和终端界面里的一行提示会列出还没装的包，直到你装上，或者点 **暂不需要**。手动装：`kt install @kt-biome`，再 `kt list`。
 
 ## 在网页里第一次启动
 
@@ -82,7 +82,7 @@ npm run build --prefix src/kohakuterrarium-frontend
 
 **一步一步带我做** 一次带你走通一种接法：ChatGPT 订阅、Claude Code 或 Google Antigravity（从安装开始）、OpenRouter 密钥，或其他供应商。开了账号的服务器只有管理员能做设置，其他人会看到提示：主机还没设置好。
 
-如果 KT 就跑在手机上，Claude Code 和 Antigravity 可以[直接装在手机里](connect-agents.md#在-android-应用里不需要电脑)。Grok 只能在电脑上运行：点 **连接电脑上的 KT** 就能连过去。
+如果 KT 就跑在手机上，Claude Code 和 Antigravity 可以[直接装在手机里](connect-agents.md#在-android-应用里不需要电脑)。Grok 只能在电脑上运行：点 **连接电脑端的 KT** 就能连过去。
 
 以后想改这些回答：
 

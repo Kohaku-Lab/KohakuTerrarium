@@ -10,7 +10,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "did not receive a valid HTTP response": (
         "那個位址上沒有 KT 主機回應",
-        "那里没有主机回应",
+        "该地址没有 KT 主机响应",
         "そこでホストが応答していません",
         "그곳에서 호스트가 응답하지 않습니다",
         "Dort antwortet kein Host",

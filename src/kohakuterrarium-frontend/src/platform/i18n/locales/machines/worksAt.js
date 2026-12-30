@@ -321,7 +321,7 @@ export default {
     "worksAt.calls.address": "这个 KT 的网址",
     "worksAt.calls.address.hint": "KT 挂在你自己的反向代理或隧道后面时填这里。",
     "worksAt.calls.open": "去打开",
-    "worksAt.packages": "也使用我的包里的工具",
+    "worksAt.packages": "也使用我的扩展包里的工具",
     "worksAt.packages.hint": "它们在这台电脑上运行：{tools}",
     "worksAt.off": "在那边不能用：{what}",
     "worksAt.at": "在 {place} 工作",
@@ -354,9 +354,9 @@ export default {
     "worksAt.why.host_differs": "{host} 现在的密钥和你刚才看到的不一样。请先查清楚再继续。",
     "worksAt.why.no_list":
       "你的 SSH 设置没有指定记录已知服务器的文件，KT 没法记住 {host}。请把 UserKnownHostsFile 设成一个文件，再试。",
-    "worksAt.why.closed": "{host} 没有回应。",
+    "worksAt.why.closed": "{host} 没有响应。",
     "worksAt.why.no_name": "找不到叫 {host} 的电脑。请检查有没有打错。",
-    "worksAt.why.no_answer": "{host} 没有回应。可能没开机，或中间的网络不通。",
+    "worksAt.why.no_answer": "{host} 没有响应。可能没开机，或中间的网络不通。",
     "worksAt.why.no_ssh": "这台电脑没有 ssh 程序。请先安装 OpenSSH 再试。",
     "worksAt.why.no_docker":
       "这台电脑没有 Docker。请先安装 Docker Desktop（Linux 装 Docker）再回来。",

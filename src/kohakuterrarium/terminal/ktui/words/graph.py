@@ -224,11 +224,11 @@ WORDS = {
         "{alive}마리 살아 있음, {most}: 가득 참",
         "{alive} leben, {most}: voll",
     ),
-    "below it": ("它開出來的生物", "下面", "配下", "아래", "darunter"),
+    "below it": ("它開出來的生物", "下属生物", "配下", "아래", "darunter"),
     "new ones": ("新開的", "新生物", "新しいもの", "새 크리처", "neue"),
     "{most} below each": (
         "每隻再開{most}",
-        "每个下面{most}",
+        "每只下属：{most}",
         "それぞれの配下は{most}",
         "각각 아래에 {most}",
         "{most} unter jeder",
@@ -309,7 +309,7 @@ WORDS = {
     ),
     "the graph is gone": (
         "關係圖已經不在了",
-        "这个团队已经不在了",
+        "这张关系图已经不在了",
         "グラフがもうありません",
         "그래프가 더는 없습니다",
         "den Graphen gibt es nicht mehr",
@@ -498,7 +498,7 @@ WORDS = {
     ),
     "type to filter installed creatures": (
         "輸入以篩選已安裝的生物",
-        "输入以筛选已安装的生物",
+        "输入文字筛选已安装的生物",
         "入力してインストール済みのクリーチャーを絞り込み",
         "입력해서 설치된 크리처 필터",
         "tippen filtert die installierten Kreaturen",
@@ -512,7 +512,7 @@ WORDS = {
     ),
     "{name} is working. Stop it and what it runs?": (
         "{name} 正在忙。要連同它在跑的東西一起停掉嗎？",
-        "{name} 正在工作。要停止它和它运行的项目吗？",
+        "{name} 正在工作。要将它和它正在运行的任务一并停止吗？",
         "{name} は作業中です。実行中のものと一緒に停止しますか？",
         "{name}이(가) 작업 중입니다. 실행 중인 것과 함께 중지할까요?",
         "{name} arbeitet. Sie und alles, was sie ausführt, anhalten?",
@@ -693,7 +693,7 @@ WORDS = {
     ),
     "turns since it wrote there; a message of yours is for those": (
         "它在那裡寫過話後的這幾輪內，你的訊息就是給它們的",
-        "轮以内在那里写过；你的消息是给这些生物的",
+        "在那里发言后的几轮内算作参与中；你在频道里发的话面向这些生物",
         "ターン以内にそこで書いたもの。あなたのメッセージはそれらに宛てられます",
         "턴 안에 그곳에 쓴 크리처; 당신의 메시지는 이들에게 갑니다",
         "Runden seit ihrem letzten Beitrag; deine Nachricht ist für diese",

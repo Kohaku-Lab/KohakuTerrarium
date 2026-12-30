@@ -153,7 +153,7 @@ export default {
     "status.site": "机器",
     "status.model": "模型",
     "status.provider": "供应商",
-    "status.sessionId": "Session ID",
+    "status.sessionId": "对话 ID",
     "status.promptIn": "输入",
     "status.completion": "输出",
     "status.cached": "缓存",
@@ -207,7 +207,7 @@ export default {
     "status.compaction.skipped": "跳过",
     "status.compaction.round": "第 {n} 次",
     "status.compaction.messages": "{n} 条消息",
-    "status.copyId": "复制 Session ID",
+    "status.copyId": "复制对话 ID",
     "status.copied": "已复制",
   },
   ja: {

@@ -3,7 +3,7 @@
 WORDS: dict[str, tuple[str, ...]] = {
     "Print the answer as JSON for programs": (
         "以 JSON 輸出回答，給程式讀",
-        "以 JSON 输出回答，给程序读",
+        "以 JSON 格式输出回答，便于程序读取",
         "答えを JSON で出力（プログラム向け）",
         "답을 JSON으로 출력(프로그램용)",
         "Die Antwort als JSON ausgeben, für Programme",
@@ -17,7 +17,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Set up a Gems; it wakes at once": (
         "設定一隻 Gems；它馬上就會醒來",
-        "设置一只 Gems；它马上就会醒来",
+        "创建一只 Gems，创建后立即唤醒",
         "Gems を用意する。すぐに目を覚まします",
         "Gems를 만듭니다. 바로 깨어납니다",
         "Ein Gems einrichten; es wacht sofort auf",
@@ -172,7 +172,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "mine: only for you; or a group": (
         "mine：只給你；group：一群人",
-        "mine：只给你；group：一群人",
+        "mine：仅自己使用；group：群聊",
         "mine：自分だけ、group：グループ",
         "mine: 나만, group: 그룹",
         "mine: nur für dich; group: eine Gruppe",

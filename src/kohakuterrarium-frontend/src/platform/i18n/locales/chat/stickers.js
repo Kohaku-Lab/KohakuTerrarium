@@ -38,7 +38,7 @@ export default {
     "stickers.download": "下载 KT 贴纸（{size}）",
     "stickers.loading": "下载中",
     "stickers.away": "目前连不到贴纸。",
-    "stickers.again": "再试一次",
+    "stickers.again": "重试",
     "stickers.failed": "没有下载完成：{why}",
     "stickers.search": "用文字或名字搜索",
     "stickers.character": "图上是谁",

@@ -184,14 +184,14 @@ _WORDS = {
     ),
     TITLES["empty"]: (
         "{service} 的這個頁面沒有 KT 讀得到的內容",
-        "{service} 的这个页面没有 KT 读得到的内容",
+        "{service} 的这个页面没有 KT 可提取的正文",
         "{service} のページに KT が読める内容がありません",
         "{service} 페이지에 KT가 읽을 수 있는 내용이 없습니다",
         "Auf der Seite von {service} ist nichts, was KT lesen kann",
     ),
     TITLES["denied"]: (
         "{service} 需要有效的登入，不讓 KT 進去",
-        "{service} 需要有效的登录，不让 KT 进去",
+        "{service} 需要有效登录，拒绝了 KT 的访问",
         "{service} は有効なログインがないと KT を受け付けません",
         "{service}에 들어가려면 올바른 로그인이 필요합니다",
         "{service} lässt KT ohne gültige Anmeldung nicht hinein",
@@ -205,7 +205,7 @@ _WORDS = {
     ),
     TITLES["ended"]: (
         "{service} 的程式一啟動就結束了",
-        "{service} 的程序一启动就结束了",
+        "{service} 的程序刚启动就退出了",
         "{service} のプログラムはすぐに終了しました",
         "{service} 프로그램이 시작하자마자 끝났습니다",
         "Das Programm von {service} hat sich gleich wieder beendet",
@@ -219,14 +219,14 @@ _WORDS = {
     ),
     _MCP_STARTING: (
         "第一次啟動時可能還在下載。過一會兒再試，或到 MCP 設定給它更多秒數。",
-        "第一次启动时可能还在下载。过一会儿再试，或到 MCP 设置给它更多秒数。",
+        "首次启动可能还在下载依赖。请稍后再试，或在 MCP 设置里调大连接超时时间。",
         "初回の起動ではまだダウンロード中かもしれません。少し待ってもう一度試すか、MCP 設定で秒数を増やしてください。",
         "처음 시작할 때는 아직 내려받는 중일 수 있습니다. 잠시 뒤 다시 시도하거나 MCP 설정에서 시간을 늘리세요.",
         "Beim ersten Start wird es vielleicht noch heruntergeladen. Versuche es gleich noch einmal, oder gib ihm in den MCP-Einstellungen mehr Sekunden.",
     ),
     TITLES["no_server"]: (
         "{service} 的網址上回應的不是 MCP 伺服器",
-        "{service} 的地址上响应的不是 MCP 服务器",
+        "{service} 的地址返回的不是 MCP 服务器",
         "{service} のアドレスで応答したのは MCP サーバーではありません",
         "{service} 주소에서 응답한 것은 MCP 서버가 아닙니다",
         "Unter der Adresse von {service} antwortet kein MCP-Server",
@@ -317,7 +317,7 @@ _WORDS = {
     ),
     _OPEN: (
         "自己打開頁面，把重要的部分貼到這裡。",
-        "自己打开页面，把重要的部分贴到这里。",
+        "请自行打开该网页，将需要的内容粘贴到这里。",
         "ページを自分で開いて、必要な部分をここに貼ってください。",
         "페이지를 직접 열어 필요한 부분을 여기에 붙여 넣으세요.",
         "Öffne die Seite selbst und füge hier ein, was wichtig ist.",

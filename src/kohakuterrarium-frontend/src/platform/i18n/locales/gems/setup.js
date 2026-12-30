@@ -236,9 +236,9 @@ export default {
     "gems.setup.remembers": "记得以前的事",
     "gems.setup.remembersHint":
       "让模型把发生过的事再看一遍，记下来以后用，换哪个项目都一样。每次醒来会另外用 token。",
-    "gems.setup.remembersInstalls": "打开后 KT 会装好 kt-biome 包。",
-    "gems.setup.remembersAdmin": "等管理员装好 kt-biome 包就会开始。",
-    "gems.setup.remembersOld": "等 kt-biome 包更新后就会开始。",
+    "gems.setup.remembersInstalls": "打开后 KT 会装好 kt-biome 扩展包。",
+    "gems.setup.remembersAdmin": "等管理员装好 kt-biome 扩展包就会开始。",
+    "gems.setup.remembersOld": "等 kt-biome 扩展包更新后就会开始。",
     "gems.setup.browser": "它自己的浏览器",
     "gems.setup.browserHint": "上网用，也能进你替它登录的网站。画面你看得到，随时能接手。",
     "gems.setup.computer": "它自己的电脑",

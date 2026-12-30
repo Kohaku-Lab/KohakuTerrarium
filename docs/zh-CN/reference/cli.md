@@ -792,7 +792,7 @@ kt gems [--json] {list | new | show | open | wake | rest | diary | work | connec
 | 子命令 | 形式 | 说明 |
 |---|---|---|
 | `list` | `list` | 所有 Gems 和各自下次醒来的时间。默认子命令。 |
-| `new` | `new [name] [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady] [--remember]` | 设置一只新的 Gems，它马上醒来。不给名称时用一种宝石的名字。它能看到整个 KT；`--folder` 指定要它特别留意的文件夹，可以给多次。`--remember`：让它记得以前的事；KT 会为它安装 kt-biome，每次醒来会另外用 token。 |
+| `new` | `new [name] [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady] [--remember]` | 创建一只新的 Gems，它马上醒来。不给名称时用一种宝石的名字。它能看到整个 KT；`--folder` 指定要它特别留意的文件夹，可以给多次。`--remember`：让它记得以前的事；KT 会为它安装 kt-biome，每次醒来会另外用 token。 |
 | `show` | `show <name>` | 它的状态和全部设置。 |
 | `open` | `open <name>` | 在终端界面里和它对话。 |
 | `wake` | `wake <name>` | 现在就叫醒它，休息中也一样。 |

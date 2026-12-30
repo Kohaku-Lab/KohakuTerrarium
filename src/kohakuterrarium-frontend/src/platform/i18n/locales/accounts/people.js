@@ -63,7 +63,7 @@ export default {
   "zh-CN": {
     "people.title": "多人共用这个 KT",
     "people.hint":
-      "每个人有自己的用户名、密码和对话。之后不管从哪里打开 KT（包括从外面）都要先登录。",
+      "每个人都有自己的用户名、密码和对话。启用后，无论从哪里打开 KT（包括从外网访问），都要先登录。",
     "people.first":
       "你会成为第一位管理员。现在这里的东西仍然是你的：对话、Gems、外部 Agent 和机器。",
     "people.before":
@@ -79,7 +79,7 @@ export default {
     "people.accounts.hint": "账号可以做什么，在创建时选择。",
     "people.accounts.open": "查看账号",
     "people.machines": "机器",
-    "people.machines.hint": "每台机器属于一个账号。各个账号的命令都在那里。",
+    "people.machines.hint": "每台机器归属一个账号，各账号对应的连接命令都在里面。",
     "people.machines.open": "查看机器",
     "people.off": "改回不用账号",
     "people.off.hint":

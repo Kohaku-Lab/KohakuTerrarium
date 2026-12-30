@@ -4,14 +4,14 @@
 WORDS: dict[str, tuple[str, ...]] = {
     "Let this creature become two: the second goes on with the same past": (
         "讓這隻生物分化成兩隻：第二隻帶著同樣的過去往下走",
-        "让这只生物分化成两只：第二只带着同样的过去继续",
+        "让这只生物分化成两只：新生物带着之前的全部上下文独立往下走",
         "このクリーチャーを 2 つに分ける：2 つ目は同じ過去を持って進みます",
         "이 크리처를 둘로 나누기: 둘째는 같은 과거를 가지고 이어 갑니다",
         "Diese Kreatur wird zu zweien: Die zweite macht mit derselben Vergangenheit weiter",
     ),
     "Have this bud tell the creature it came from what it learned, and leave": (
         "讓這隻芽體把學到的告訴原本那隻，然後離開",
-        "让这只芽体把学到的告诉原来那只，然后离开",
+        "让这只芽体把所得结论汇报给原生物，随后离开",
         "この芽に、学んだことを元のクリーチャーへ伝えてもらい、去らせる",
         "이 싹이 배운 것을 원래 크리처에게 알리고 떠나게 하기",
         "Dieser Ableger sagt der Kreatur, von der er stammt, was er gelernt hat, und geht",

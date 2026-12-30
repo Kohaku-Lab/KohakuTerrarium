@@ -24,7 +24,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Print the host_token": (
         "印出 host_token",
-        "打印 host_token",
+        "输出 host_token",
         "host_token を表示",
         "host_token 표시",
         "Das host_token ausgeben",
@@ -108,7 +108,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Turn an account off and sign it out everywhere": (
         "停用帳號，並在所有裝置上登出",
-        "停用账号，并在所有设备上登出",
+        "停用账号，并在所有设备上退出登录",
         "アカウントを止め、すべてのデバイスでログアウトさせる",
         "계정을 끄고 모든 기기에서 로그아웃",
         "Ein Konto abschalten und überall abmelden",
@@ -122,7 +122,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Set a new password and sign the account out everywhere": (
         "設定新密碼，並在所有裝置上登出",
-        "设置新密码，并在所有设备上登出",
+        "设置新密码，并在所有设备上退出登录",
         "新しいパスワードにして、すべてのデバイスでログアウトさせる",
         "새 비밀번호를 정하고 모든 기기에서 로그아웃",
         "Ein neues Passwort setzen und das Konto überall abmelden",

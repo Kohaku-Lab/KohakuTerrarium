@@ -345,7 +345,7 @@ WORDS = {
     ),
     "connect Claude Code, Codex, agy …; who is here": (
         "接上 Claude Code、Codex、agy…；看有誰在",
-        "连接 Claude Code、Codex、agy…；看谁在",
+        "连接 Claude Code、Codex、agy…；查看谁在",
         "Claude Code、Codex、agy などをつなぐ、誰がいるか",
         "Claude Code, Codex, agy 등 연결, 누가 있는지",
         "Claude Code, Codex, agy … verbinden; wer da ist",
@@ -740,14 +740,14 @@ WORDS = {
     ),
     "go on with more": (
         "加預算繼續",
-        "加额继续",
+        "增加额度继续",
         "上限を増やして続行",
         "한도를 늘려 계속",
         "mit mehr weiter",
     ),
     "when a money limit ended the turn: go on with more": (
         "因為金額上限停下這一輪時：加預算繼續",
-        "花费上限让这一轮结束时：加额继续",
+        "达到花费上限而停下时：增加额度继续",
         "金額の上限でターンが終わったとき：上限を増やして続行",
         "금액 한도로 턴이 끝났을 때: 한도를 늘려 계속",
         "wenn eine Geldgrenze die Runde beendet hat: mit mehr weitermachen",

@@ -145,7 +145,7 @@ export default {
     "settings.left.before": "升级前的旧副本，对话不需要它们。",
     "settings.left.maybe": "其他对话可能还会显示其中一些。",
     "settings.left.kept": "有些文件没删掉，可能有程序正在使用。",
-    "settings.old.row": "升级过的对话的旧文件",
+    "settings.old.row": "已升级对话的旧记录文件",
     "settings.old.hint":
       "在 KT 3 里继续过的对话会改用新文件，旧文件留在旁边。KT 2.x 只能打开旧文件，对话记录损坏时 KT 也靠它修复。删掉后这两件事都做不到了；对话本身不受影响。",
     "settings.old.ask":
@@ -173,7 +173,7 @@ export default {
       "更新之后，KT 会保留前一个版本，让你可以回去。删除之后，只能重新下载。",
     "settings.copies.kept": "KohakuTerrarium {version}，保留给你回滚用",
     "settings.copies.hint":
-      "KT 改由系统更新，或换了更新的 Python 之后，这些就不再用了。对话、设置和包都不受影响。",
+      "KT 改由系统更新，或换用新版 Python 后，这些就不再使用了。对话、设置和扩展包都不受影响。",
     "settings.copies.release": "KohakuTerrarium {version}",
     "settings.copies.libraries": "给 Python {version} 用的库",
   },

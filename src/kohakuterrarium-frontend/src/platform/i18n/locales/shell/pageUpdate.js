@@ -76,7 +76,7 @@ export default {
       "桌面版还是 {own}，里面的 KohakuTerrarium 已经是 {release}。有些修复要更新桌面版才会有。",
     "update.app.install": "更新并重启",
     "update.app.download": "打开下载页面",
-    "update.app.failed": "桌面版没有更新成功，新版可以从下载页面获取。",
+    "update.app.failed": "桌面版更新失败，可前往下载页面获取新版本。",
     "replaced.newer": "KT {version} 已经装好了，重启 KT 就能用上。",
     "replaced.harmed": "更新替换了这里正在运行的 KT 的文件。重启之前，部分功能可能出错。",
     "replaced.gone": "KT 已经从这台电脑上卸载。这里还在运行的这一份可能出错。",

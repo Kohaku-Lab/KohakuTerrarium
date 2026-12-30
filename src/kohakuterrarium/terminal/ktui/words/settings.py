@@ -91,7 +91,7 @@ WORDS = {
     ),
     "{name} cannot ask before it changes something": (
         "{name} 沒辦法在改東西前先問你",
-        "{name} 没办法在更改前先问",
+        "{name} 无法在修改内容前先询问你",
         "{name} は変更前に確認できません",
         "{name}은(는) 변경 전에 물을 수 없습니다",
         "{name} kann vor Änderungen nicht fragen",
@@ -237,7 +237,7 @@ WORDS = {
     ),
     "try it again": (
         "再試一次",
-        "再试一次",
+        "重试",
         "もう一度試す",
         "다시 시도",
         "noch einmal versuchen",
@@ -289,7 +289,7 @@ WORDS = {
     ),
     "every 30m, every 2h, hourly 15, daily 09:00; on some days: daily 09:00 on mon,thu; on a phone: when charging, when tag desk. A time that comes while it works is left out, but not one of a day": (
         "every 30m（每 30 分鐘）、every 2h（每 2 小時）、hourly 15（每小時第 15 分）、daily 09:00（每天）；只在某幾天：daily 09:00 on mon,thu；手機事件：when charging（開始充電）、when tag 書桌（感應貼紙）。時間到時它正好在忙就跳過，每天一次的不會跳",
-        "every 30m（每 30 分钟）、every 2h（每 2 小时）、hourly 15（每小时第 15 分）、daily 09:00（每天）；只在某几天：daily 09:00 on mon,thu；手机事件：when charging（开始充电）、when tag 书桌（碰一下贴纸）。它在工作时遇到的时间会略过，每天一次的不会",
+        "every 30m（每 30 分钟）、every 2h（每 2 小时）、hourly 15（每小时第 15 分）、daily 09:00（每天）；只在某几天：daily 09:00 on mon,thu；手机事件：when charging（开始充电）、when tag 书桌（感应标签）。到点时若它正在忙则会跳过，但每天一次的不会跳过",
         "every 30m（30 分ごと）、every 2h（2 時間ごと）、hourly 15（毎時 15 分）、daily 09:00（毎日）。曜日を限る：daily 09:00 on mon,thu。スマホでの出来事：when charging（充電開始）、when tag desk（タグにタッチ）。作業中に来た時刻は飛ばします（毎日のものは飛ばしません）",
         "every 30m(30분마다), every 2h(2시간마다), hourly 15(매시 15분), daily 09:00(매일); 특정 요일만: daily 09:00 on mon,thu; 휴대폰에서 일어난 일: when charging(충전 시작), when tag desk(태그에 대기). 작업 중에 온 시각은 건너뛰지만 매일 한 번인 것은 건너뛰지 않습니다",
         "every 30m (alle 30 Minuten), every 2h (alle 2 Stunden), hourly 15 (jede Stunde zur Minute 15), daily 09:00 (täglich); nur an manchen Tagen: daily 09:00 on mon,thu; was am Handy geschieht: when charging (es lädt), when tag desk (ein Tag wird berührt). Eine Zeit, die kommt, während sie arbeitet, fällt aus, eine tägliche nicht",
@@ -370,7 +370,7 @@ WORDS = {
         "이 세션의 비용. 모델 제조사의 가격표에 따릅니다.",
         "Diese Sitzung, nach den Preislisten der Modellhersteller.",
     ),
-    "Packages": ("套件", "包", "パッケージ", "패키지", "Pakete"),
+    "Packages": ("套件", "扩展包", "パッケージ", "패키지", "Pakete"),
     "Installed with `kt install`.": (
         "用 `kt install` 安裝的。",
         "用 `kt install` 安装的。",
@@ -788,7 +788,7 @@ WORDS = {
     # /config
     "type to filter settings": (
         "輸入以篩選設定",
-        "输入以筛选设置",
+        "输入文字筛选设置",
         "入力して設定を絞り込み",
         "입력해서 설정 필터",
         "tippen filtert die Einstellungen",
@@ -881,14 +881,14 @@ WORDS = {
     ),
     "deleted {n} day after their last line": (
         "最後一次紀錄 {n} 天後刪除",
-        "最后一行的 {n} 天后删除",
+        "最后一条日志写入 {n} 天后删除",
         "最後の行から {n} 日後に削除",
         "마지막 줄에서 {n}일 뒤 삭제",
         "{n} Tag nach der letzten Zeile gelöscht",
     ),
     "deleted {n} days after their last line": (
         "最後一次紀錄 {n} 天後刪除",
-        "最后一行的 {n} 天后删除",
+        "最后一条日志写入 {n} 天后删除",
         "最後の行から {n} 日後に削除",
         "마지막 줄에서 {n}일 뒤 삭제",
         "{n} Tage nach der letzten Zeile gelöscht",
@@ -1236,7 +1236,7 @@ WORDS = {
     ),
     "below each: {limits}": (
         "每隻最多再開：{limits}",
-        "每个下面：{limits}",
+        "每只下属上限：{limits}",
         "それぞれの配下：{limits}",
         "각각 아래에: {limits}",
         "unter jeder: {limits}",

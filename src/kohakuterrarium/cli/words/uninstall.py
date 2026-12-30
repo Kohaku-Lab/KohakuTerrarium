@@ -10,7 +10,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "To remove a package: {command}": (
         "要移除套件：{command}",
-        "要移除包：{command}",
+        "要卸载扩展包：{command}",
         "パッケージを削除するには: {command}",
         "패키지를 제거하려면: {command}",
         "Ein Paket entfernen: {command}",
@@ -185,14 +185,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "all sessions, settings, keys and packages: {folder}": (
         "所有紀錄、設定、金鑰和套件：{folder}",
-        "所有对话记录、设置、密钥和包：{folder}",
+        "所有对话记录、设置、密钥和扩展包：{folder}",
         "すべてのセッション、設定、キー、パッケージ: {folder}",
         "모든 세션, 설정, 키, 패키지: {folder}",
         "alle Sitzungen, Einstellungen, Schlüssel und Pakete: {folder}",
     ),
     "sessions, settings, keys and packages: {folder}": (
         "紀錄、設定、金鑰和套件：{folder}",
-        "对话记录、设置、密钥和包：{folder}",
+        "对话记录、设置、密钥和扩展包：{folder}",
         "セッション、設定、キー、パッケージ: {folder}",
         "세션, 설정, 키, 패키지: {folder}",
         "Sitzungen, Einstellungen, Schlüssel und Pakete: {folder}",

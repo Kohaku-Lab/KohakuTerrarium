@@ -121,7 +121,7 @@ def said_in_result(text: str, say: Callable[..., str]) -> str:
 _WORDS = {
     TITLES["key"]: (
         "{service} 不接受這把金鑰",
-        "{service} 不接受这把密钥",
+        "{service} 不接受这个密钥",
         "{service} がこのキーを受け付けません",
         "{service}에서 이 키를 받아들이지 않습니다",
         "{service} nimmt den Schlüssel nicht an",
@@ -189,7 +189,7 @@ _WORDS = {
     ),
     TITLES["context"]: (
         "對話對 {model} 來說太長了",
-        "上下文对 {model} 来说太长了",
+        "上下文超出了 {model} 的长度上限",
         "会話が {model} には長すぎます",
         "대화가 너무 길어 {model}이(가) 처리할 수 없습니다",
         "Das Gespräch ist zu lang für {model}",
@@ -210,14 +210,14 @@ _WORDS = {
     ),
     TITLES["size"]: (
         "這次的請求對 {service} 來說太大了",
-        "这次的请求对 {service} 来说太大了",
+        "本次请求超出了 {service} 的大小上限",
         "リクエストが {service} には大きすぎます",
         "요청이 너무 커서 {service}에서 받을 수 없습니다",
         "Die Anfrage ist zu groß für {service}",
     ),
     TITLES["address"]: (
         "{service} 的網址上回應的不是模型服務",
-        "{service} 的地址上响应的不是模型服务",
+        "{service} 的地址返回的不是模型服务",
         "{service} のアドレスで応答したのはモデルのサービスではありません",
         "{service} 주소에서 응답한 것은 모델 서비스가 아닙니다",
         "Unter der Adresse von {service} antwortet kein Modelldienst",
@@ -231,7 +231,7 @@ _WORDS = {
     ),
     TITLES["busy"]: (
         "{service} 收到太多請求",
-        "发给 {service} 的请求太多了",
+        "向 {service} 发送的请求过于频繁",
         "{service} へのリクエストが多すぎます",
         "{service}에 요청이 너무 많습니다",
         "{service} bekommt zu viele Anfragen",
@@ -350,7 +350,7 @@ _WORDS = {
     ),
     _ADDRESS: (
         "用 {command} 檢查網址。要填的是 API 的網址，結尾常常是 /v1。",
-        "用 {command} 检查地址。要填的是 API 的地址，结尾常常是 /v1。",
+        "请用 {command} 检查地址。此处应填 API 接口地址，通常以 /v1 结尾。",
         "{command} でアドレスを確かめてください。API のアドレスで、多くは /v1 で終わります。",
         "{command}(으)로 주소를 확인하세요. API의 주소이며 보통 /v1로 끝납니다.",
         "Prüfe die Adresse mit {command}. Es ist die der API und endet oft auf /v1.",

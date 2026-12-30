@@ -31,7 +31,7 @@ KohakuTerrarium 里这些词是什么意思。读文档时被某个词卡住了�
 
 ## Output / 输出
 
-生物怎么对外说话。路由器接收控制器发出的一切（文字片段、工具活动、Token 用量），分发给一个或多个 sink：stdout、TTS、Discord、文件。完整说明：[输出](modules/output.md)。
+生物怎么对外输出。路由器接收控制器发出的一切（文字片段、工具活动、Token 用量），分发到一个或多个输出端（sink）：stdout、TTS、Discord、文件。完整说明：[输出](modules/output.md)。
 
 ## Tool / 工具
 
@@ -47,7 +47,7 @@ LLM 能带参数调用的一项有名字的能力。shell 命令、改文件、�
 
 ## Channel / 频道
 
-有名字的广播管道。每个订阅者都收到上面发的每一条消息；在[团队](#graph--团队)这一层没有排队消费这回事。频道要么在某只生物私有的对话里，要么在团队共用的 environment 里。生物之间通信，靠的就是 `send_channel` 工具加 `ChannelTrigger`。完整说明：[频道](modules/channel.md)。
+有名字的广播管道。每个订阅者都收到上面发的每一条消息；在[团队](#graph--团队)这一层没有排队消费这回事。频道要么在某只生物私有的对话里，要么在团队共用的环境（environment）里。生物之间通信，靠的就是 `send_channel` 工具加 `ChannelTrigger`。完整说明：[频道](modules/channel.md)。
 
 <a id="output-wiring--输出接线"></a>
 
@@ -69,7 +69,7 @@ LLM 能带参数调用的一项有名字的能力。shell 命令、改文件、�
 
 ## Environment / 环境
 
-整个生态瓶**共用**的状态：共享频道 registry，加一个可选的共享 context dict。生物默认私有，共用要自己开：它只看得到自己明确收听的共享频道。完整说明：[Session 与 Environment](modules/session-and-environment.md)。
+整个生态瓶**共用**的状态：共享频道注册表，加一个可选的共享上下文字典。生物默认私有，显式声明才共享：它只看得到自己明确收听的共享频道。完整说明：[Session 与 Environment](modules/session-and-environment.md)。
 
 ## Memory / 记忆
 
@@ -106,7 +106,7 @@ LLM 在一轮中途可以发出的行内指示，用来和框架对话，不用�
 
 ## Studio
 
-[生态瓶](#terrarium--生态瓶)引擎之上的管理层。它是一个 Python 类（`kohakuterrarium.Studio`），分成六个命名空间（`catalog`、`identity`、`sessions`、`persistence`、`editors`、`attach`），管的是每个 UI 和自动化脚本原本都得自己再写一遍的事：查找包、LLM 配置档和 API 密钥、运行中对话的生命周期、已保存对话的继续 / 分支 / 导出、工作区里生物和模块的增删改查，以及公布可用的连接策略。网页界面、桌面应用、`kt` 命令行和你自己的 Python 代码都交给 Studio 去做，各自只是它上面的一个适配器。完整说明：[Studio](studio.md)。页面上叫 **Studio** 的那一页，是你[培养和修改自己的生物](../guides/raising-creatures.md)的地方。
+[生态瓶](#terrarium--生态瓶)引擎之上的管理层。它是一个 Python 类（`kohakuterrarium.Studio`），分成六个命名空间（`catalog`、`identity`、`sessions`、`persistence`、`editors`、`attach`），管的是每个 UI 和自动化脚本原本都得自己再写一遍的事：查找扩展包、LLM 配置与 API 密钥、运行中对话的生命周期、已保存对话的继续 / 分支 / 导出、工作区里生物和模块的增删改查，以及公布可用的连接策略。网页界面、桌面应用、`kt` 命令行和你自己的 Python 代码都交给 Studio 去做，各自只是它上面的一个适配器。完整说明：[Studio](studio.md)。页面上叫 **Studio** 的那一页，是你[培养和修改自己的生物](../guides/raising-creatures.md)的地方。
 
 ## Terrarium / 生态瓶
 
@@ -173,14 +173,15 @@ KT 外面的 Agent（比如 Claude Code 或 Codex），人在自己的窗口里�
 拓扑变化影响到连通性时，引擎的应对。`connect` 跨了两个团队时，引擎合并它们：把两边的 environment 并起来，两份对话记录复制进一个合并后的 store，用 `parent_session_ids` 记血缘。`disconnect`，或移除生物 / 频道，切断了两半之间唯一的路径时，引擎拆开团队：每一边分配一个新 environment，把频道触发器对着新 env 重新注入，对话记录复制给每一边。这些全自动完成；旁观者会在 `EngineEvent` 通知里看到新的团队 id 出现。
 
 <a id="package--套件"></a>
+<a id="package--包"></a>
 
-## Package / 包
+## Package / 扩展包
 
-一个可安装的目录，装着生物、生态瓶、自定义工具、插件、LLM 预设和 Python 依赖，由 `kohaku.yaml` 清单描述。用 `kt install` 装到 `~/.kohakuterrarium/packages/`。在配置和命令行里用 `@<pkg>/<path>` 引用。完整说明：[包](../guides/packages.md)。
+一个可安装的目录，装着生物、生态瓶、自定义工具、插件、LLM 预设和 Python 依赖，由 `kohaku.yaml` 清单描述。用 `kt install` 装到 `~/.kohakuterrarium/packages/`。在配置和命令行里用 `@<pkg>/<path>` 引用。完整说明：[扩展包](../guides/packages.md)。
 
 ## kt-biome
 
-官方的开箱即用包，带一批好用的生物、生态瓶和插件。它和 KT 分开维护，以包的形式安装：可以直接用，也可以在它上面改。见 [github.com/Kohaku-Lab/kt-biome](https://github.com/Kohaku-Lab/kt-biome)。
+官方的开箱即用扩展包，内置一批好用的生物、生态瓶和插件。它和 KT 分开维护，以扩展包的形式安装：可以直接使用，也可以在它上面修改。见 [github.com/Kohaku-Lab/kt-biome](https://github.com/Kohaku-Lab/kt-biome)。
 
 <a id="compose-代数"></a>
 

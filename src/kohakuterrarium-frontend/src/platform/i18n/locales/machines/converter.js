@@ -69,7 +69,7 @@ export default {
       "这种电脑没有可下载的组件。WAV 和 MP3 可以播放；PATH 上有 ffmpeg 时，所有格式都可以。",
     "converter.starting": "正在开始。",
     "converter.progress": "正在下载：{now} / {of} MB。",
-    "converter.failed": "没有成功：{detail}。已经下载的部分会保留。",
+    "converter.failed": "未能完成：{detail}。已下载的部分会保留。",
     "converter.goOn": "继续",
     "converter.get": "下载（{size} MB）",
     "converter.newer": "有较新的版本。",

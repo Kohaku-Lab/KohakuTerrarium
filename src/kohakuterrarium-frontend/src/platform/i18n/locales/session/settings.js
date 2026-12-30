@@ -130,7 +130,7 @@ export default {
   "zh-CN": {
     "set.group.agent": "生物",
     "set.group.activity": "活动",
-    "set.group.packages": "包",
+    "set.group.packages": "扩展包",
     "set.creature": "生物",
     "set.pending": "{n} 项未保存的更改",
     "set.reset": "重置",
@@ -184,8 +184,8 @@ export default {
     "set.workspace.switch": "切换",
     "set.workspace.switched": "已切换到 {path}",
     "set.extensions.title": "扩展",
-    "set.extensions.hint": "此主机已安装的包：生物、生态瓶、工具与插件。",
-    "set.extensions.empty": "尚未安装任何包。",
+    "set.extensions.hint": "当前主机已安装的扩展包：生物、生态瓶、工具与插件。",
+    "set.extensions.empty": "尚未安装任何扩展包。",
   },
   ja: {
     "set.group.agent": "クリーチャー",

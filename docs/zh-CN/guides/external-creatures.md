@@ -100,7 +100,7 @@ harness 的一轮结束时，`run_turn` 返回。harness 说的话、做的事�
 | `compaction` | `emit_activity("compact_start" / "compact_done")` 显示 harness 的压缩 | 不显示 |
 | `history_edit` | 子类重写 `regenerate_last_response`、`edit_and_rerun`、`rewind_to` | 重新生成、编辑、回退、接着别的分支做，都回复 “not supported by this creature”；切换 `/branch` 还要重写 `select_branch` |
 
-外部生物一律是这样：KT 的压缩关闭（`/compact` 回复“没有配置压缩。”），LLM 层的插件 hook（`pre_llm_call`、`post_llm_call`）从不触发，因为根本没有 KT 的模型调用。它也不能[分化成两只](become-two.md)，因为 KT 手里只有它对话的一部分。界面上也不提供这个操作。
+外部生物一律是这样：KT 的压缩关闭（`/compact` 回复“未配置上下文压缩。”），LLM 层的插件 hook（`pre_llm_call`、`post_llm_call`）从不触发，因为根本没有 KT 的模型调用。它也不能[分化成两只](become-two.md)，因为 KT 手里只有它对话的一部分。界面上也不提供这个操作。
 
 <a id="host-服务"></a>
 

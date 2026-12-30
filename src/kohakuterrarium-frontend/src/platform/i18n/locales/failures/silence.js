@@ -14,10 +14,10 @@ export default {
     "silence.again": "{service} 的服務沒有回答，正在再問一次（第 {try} 次，最多 {of} 次）",
   },
   "zh-CN": {
-    "silence.silent": "{service} 已收到请求，还没开始回答",
-    "silence.works": "{service} 正在处理，还没开始回答",
-    "silence.thinks": "{service} 的模型正在思考，还没开始回答",
-    "silence.again": "{service} 没有响应，正在重试（第 {try} 次，最多 {of} 次）",
+    "silence.silent": "{service} 已收到请求，尚未开始返回内容",
+    "silence.works": "{service} 正在处理中，尚未开始返回内容",
+    "silence.thinks": "{service} 的模型正在思考，尚未开始输出回答",
+    "silence.again": "{service} 无响应，正在重试（第 {try}/{of} 次）",
   },
   ja: {
     "silence.silent": "{service} のサービスはリクエストを受け取り、まだ答え始めていません",

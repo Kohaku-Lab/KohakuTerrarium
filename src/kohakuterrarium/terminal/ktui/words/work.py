@@ -444,7 +444,7 @@ WORDS = {
     ),
     "Progress": ("進度", "进度", "進捗", "진행 상황", "Fortschritt"),
     "Status": ("狀態", "状态", "状態", "상태", "Status"),
-    "Deliveries": ("送達紀錄", "投递", "配信", "전달", "Zustellungen"),
+    "Deliveries": ("送達紀錄", "投递记录", "配信", "전달", "Zustellungen"),
     # the memory
     "note": ("筆記", "笔记", "ノート", "노트", "Notiz"),
     "the creature": ("生物自己", "生物自己", "クリーチャー", "크리처", "die Kreatur"),
@@ -556,7 +556,7 @@ WORDS = {
     ),
     "{who} changed it meanwhile: {text}": (
         "{who} 剛好也改了它：{text}",
-        "同时被改动了（{who}）：{text}",
+        "{who} 刚刚也修改了它：{text}",
         "その間に変更されました（{who}）：{text}",
         "그사이 변경됨({who}): {text}",
         "inzwischen geändert ({who}): {text}",
@@ -745,7 +745,7 @@ WORDS = {
     ),
     "on its way": (
         "送出中",
-        "送出中",
+        "发送中",
         "送信中",
         "보내는 중",
         "unterwegs",

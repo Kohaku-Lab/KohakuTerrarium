@@ -1,13 +1,13 @@
 {
-  "description": "在代码旁边和 KohakuTerrarium 的生物一起工作：聊天、关系图、画布，还有可以撤销的改动。",
-  "ask": "问这段",
-  "fix": "修一下",
-  "explain": "解释",
-  "openTab": "在编辑器标签页打开",
+  "description": "在代码旁与 KohakuTerrarium 生物协作：聊天、关系图、画布，以及可单处撤销的改动。",
+  "ask": "询问选中代码",
+  "fix": "修复此处",
+  "explain": "解释这段代码",
+  "openTab": "在编辑器标签页中打开",
   "reload": "重新加载",
-  "configure": "设置 KohakuTerrarium 的地址",
+  "configure": "配置 KohakuTerrarium 地址",
   "useAutomaticDiscovery": "自动查找 KohakuTerrarium",
   "open": "打开 KohakuTerrarium",
-  "setting.startAutomatically": "打开 KohakuTerrarium 视图时，如果没有正在运行的就启动它。关掉 VS Code 之后它会继续运行。",
-  "setting.command": "kt 命令的完整路径。留空就用 PATH 上的，或安装程序放的那一个。"
+  "setting.startAutomatically": "打开 KohakuTerrarium 视图时，若后台尚未运行则自动启动。关闭 VS Code 后服务仍会保持运行。",
+  "setting.command": "kt 命令的完整路径。留空则自动使用 PATH 中的 kt，或 KT 安装程序的默认安装位置。"
 }

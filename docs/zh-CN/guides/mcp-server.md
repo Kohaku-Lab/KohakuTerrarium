@@ -308,7 +308,7 @@ kt mcp-serve workspace remove myproject
 
 从运行中的端点 `remove` 工作区时，如果它还有正在运行的调用、没做完的任务或没关的委派对话，命令会拒绝，让你先把任务做完、把对话关掉，或者加 `--force`。`--force` 会取消这些调用、关掉运行时，然后删除注册。移除之后，这个工作区的所有 `job_id` 和 `session_id` 都作废。
 
-如果命令说不知道有没有做成（`不知道有没有做成。再试之前，请先看 kt mcp-serve workspace list`），那它可能执行了，也可能没有。先用 `workspace list` 看实际状态，再决定要不要重试，千万别直接再跑一遍。如果管理通道一直不正常，`status` 会把服务器显示为“只有部分可用”（`--json` 里 `state` 是 `degraded`），这时要停掉端点再启动；正在运行的工具调用和 HTTP 服务不受影响。
+如果命令说未能确认操作结果（`未能确认操作结果。重试前请先运行 kt mcp-serve workspace list 查看状态。`），那它可能执行了，也可能没有。先用 `workspace list` 看实际状态，再决定要不要重试，千万别直接再跑一遍。如果管理通道一直不正常，`status` 会把服务器显示为“只有部分可用”（`--json` 里 `state` 是 `degraded`），这时要停掉端点再启动；正在运行的工具调用和 HTTP 服务不受影响。
 
 ## 调用工具与管理任务
 
@@ -587,7 +587,7 @@ kt mcp-serve url
 | 工具调用报 `Unknown workspace` | 名字拼错了或没注册；调用 `workspaces` 看注册了哪些 |
 | `workspaces` 里某个工作区是 `unavailable` | 看它的 `error`：常见原因是目录被删或挪走、插件加载失败。修好后下次调用会重新加载；目录挪走了的话，移除旧注册，再 `workspace add` |
 | `workspace remove` 报 `工作区正在使用` | 工作区还有正在运行的调用、任务或没关的对话；先做完或关掉，或者加 `--force` |
-| 报错 `不知道有没有做成。再试之前，请先看 kt mcp-serve workspace list` | 命令可能已经执行了；先用 `workspace list` 确认，再决定要不要重试，千万别直接再跑一遍 |
+| 报错 `未能确认操作结果。重试前请先运行 kt mcp-serve workspace list 查看状态。` | 命令可能已经执行了；先用 `workspace list` 确认，再决定要不要重试，千万别直接再跑一遍 |
 | 状态是“只有部分可用”（`degraded`），或报错 `运行中的 MCP 服务器不接受命令。请先停止再启动它。` | 本地管理通道不正常；已有的工具调用不受影响，但要停掉端点再启动，`workspace` 命令才能用 |
 | 改了配置没生效 | 看 `pending_changes` 和 `restart_required`，然后停掉再启动；只重复执行 `start` 不会重启。如果改的是委派目标定义或 ngrok 配置文件，状态差异里看不出来 |
 | 加了委派目标，客户端却找不到工具 | 改目标清单要重启服务器，还要刷新客户端的工具列表 |

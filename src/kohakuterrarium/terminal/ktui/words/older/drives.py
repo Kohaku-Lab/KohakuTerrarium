@@ -108,7 +108,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "{action}: not possible for this drive now": (
         "{action}：這個 Drive 現在不能這樣做",
-        "{action}：这个 Drive 现在做不到",
+        "{action}：当前无法对此 Drive 执行该操作",
         "{action}: このドライブでは今できません",
         "{action}: 이 드라이브에서는 지금 할 수 없습니다",
         "{action}: bei diesem Drive jetzt nicht möglich",
@@ -171,14 +171,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The settings file is not right: {why}": (
         "設定檔不對：{why}",
-        "设置文件不对：{why}",
+        "配置文件有误：{why}",
         "設定ファイルに誤りがあります：{why}",
         "설정 파일이 올바르지 않습니다: {why}",
         "Die Einstellungsdatei stimmt nicht: {why}",
     ),
     "The settings file is not right. Repair it first.": (
         "設定檔不對，請先修好它。",
-        "设置文件不对，请先修好它。",
+        "配置文件有误，请先修复。",
         "設定ファイルに誤りがあります。先に直してください。",
         "설정 파일이 올바르지 않습니다. 먼저 고치세요.",
         "Die Einstellungsdatei stimmt nicht. Bring sie erst in Ordnung.",
@@ -222,7 +222,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The new settings were not taken.": (
         "沒有套用新設定。",
-        "新设置没有被采用。",
+        "新设置未生效。",
         "新しい設定は反映されませんでした。",
         "새 설정이 적용되지 않았습니다.",
         "Die neuen Einstellungen wurden nicht übernommen.",
@@ -236,7 +236,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "could not be loaded": (
         "載入不了",
-        "加载不了",
+        "无法加载",
         "読み込めません",
         "불러올 수 없음",
         "ließ sich nicht laden",
@@ -271,21 +271,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "active ones per creature, at most": (
         "每隻生物最多幾個進行中",
-        "每只生物进行中的，最多",
+        "每只生物最多同时进行",
         "クリーチャーごとの進行中、最大",
         "크리처당 진행 중, 최대",
         "aktive je Kreatur, höchstens",
     ),
     "waiting turns per graph, at most": (
         "每個團隊最多幾輪在等",
-        "每个团队等待中的轮次，最多",
+        "每个团队最多等待轮次",
         "グラフごとの待機ターン、最大",
         "그래프당 대기 턴, 최대",
         "wartende Runden je Graph, höchstens",
     ),
     "turns in a row for a drive, at most": (
         "一個 Drive 最多連續幾輪",
-        "一个 Drive 连续的轮次，最多",
+        "单个 Drive 最多连续运行轮次",
         "ドライブの連続ターン、最大",
         "드라이브의 연속 턴, 최대",
         "Runden eines Drive am Stück, höchstens",

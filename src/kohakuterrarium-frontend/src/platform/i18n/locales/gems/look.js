@@ -169,10 +169,10 @@ export default {
     "gems.look.fault.heavy": "超过 {most} MB。",
     "gems.look.fault.not_picture": "不是 PNG、WebP 或 GIF 图片。",
     "gems.look.fault.no_webp": "手机上的 KT 读不了 WebP，请存成 PNG、APNG 或 GIF。",
-    "gems.look.fault.broken": "文件坏了，没办法完整读完。",
+    "gems.look.fault.broken": "文件已损坏，无法完整读取。",
     "gems.look.fault.wide": "宽或高超过 {most} 像素。",
     "gems.look.fault.long": "超过 {most} 帧。",
-    "gems.look.fault.too_much": "以这么多帧来说太大了，请缩小或剪短。",
+    "gems.look.fault.too_much": "帧数这么多时画面尺寸太大了，请缩小长宽或减少帧数。",
     "gems.look.fault.empty": "图里什么都没有。",
   },
   ja: {

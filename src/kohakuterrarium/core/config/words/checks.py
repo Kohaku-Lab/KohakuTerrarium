@@ -18,14 +18,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "{given} is given to an object that already exists; only a class takes options": (
         "給了 {given}，但這是已經做好的物件；只有類別能收選項",
-        "给了 {given}，但这是已经做好的对象；只有类能收选项",
+        "传入了 {given}，但目标是已创建好的对象；只有类才能接收选项",
         "{given} が指定されていますが、これは作成済みのオブジェクトです。オプションを受け取るのはクラスだけです",
         "{given}을(를) 지정했지만 이것은 이미 만들어진 객체입니다. 옵션은 클래스만 받습니다",
         "{given} ist für ein fertiges Objekt angegeben; nur eine Klasse nimmt Optionen",
     ),
     "{class} cannot be copied for each creature; name the class instead of an object: {why}": (
         "{class} 無法給每隻生物各複製一份；請改寫類別，不要寫物件：{why}",
-        "{class} 无法给每只生物各复制一份；请改写类，不要写对象：{why}",
+        "无法为每只生物各复制一份 {class}；请传入类而非实例对象：{why}",
         "{class} はクリーチャーごとに複製できません。オブジェクトではなくクラスを指定してください：{why}",
         "{class}은(는) 크리처마다 복사할 수 없습니다. 객체 대신 클래스를 적으세요: {why}",
         "{class} lässt sich nicht für jede Kreatur kopieren; nenne die Klasse statt eines Objekts: {why}",

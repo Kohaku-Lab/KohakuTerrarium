@@ -25,7 +25,7 @@ WORDS = {
     ),
     "Or open this link, and press Start if it is there: {url}": (
         "或開啟這個連結，有「開始」就按一下：{url}",
-        "或打开这个链接，有“开始”就按一下：{url}",
+        "或打开这个链接，看到“开始”就点一下：{url}",
         "またはこのリンクを開き、「開始」があれば押してください: {url}",
         "또는 이 링크를 열고 '시작'이 있으면 누르세요: {url}",
         "Oder öffne diesen Link und drücke „Starten“, wenn es da steht: {url}",
@@ -74,7 +74,7 @@ WORDS = {
     ),
     "No installed package brings a chat app. For Discord, Telegram and QQ: {command}": (
         "已安裝的套件都沒有聊天軟體。要用 Discord、Telegram 和 QQ：{command}",
-        "已安装的包都没有聊天软件。要用 Discord、Telegram 和 QQ：{command}",
+        "已安装的扩展包都没有提供聊天软件支持。要用 Discord、Telegram 和 QQ：{command}",
         "インストール済みのパッケージにチャットアプリがありません。Discord、Telegram、QQ には: {command}",
         "설치된 패키지에 채팅 앱이 없습니다. Discord, Telegram, QQ를 쓰려면: {command}",
         "Kein installiertes Paket bringt eine Chat-App mit. Für Discord, Telegram und QQ: {command}",
@@ -109,7 +109,7 @@ WORDS = {
     ),
     "a group: only what it says there appears there": (
         "群組：只出現它在群組裡說的話",
-        "一群人：只出现它在那里说的话",
+        "群聊：只显示它在群里说的话",
         "グループ：そこで話したことだけが出ます",
         "그룹: 거기서 한 말만 나타납니다",
         "eine Gruppe: Dort steht nur, was es dort sagt",

@@ -12,7 +12,7 @@ WORDS: Table = {
     ),
     "Get some: {command}": (
         "裝幾隻現成的：{command}",
-        "获取一些：{command}",
+        "安装几只现成的：{command}",
         "入手するには：{command}",
         "가져오기: {command}",
         "Welche holen: {command}",
@@ -61,7 +61,7 @@ WORDS: Table = {
     ),
     "(type to search)": (
         "（打字搜尋）",
-        "（输入以搜索）",
+        "（输入文字搜索）",
         "（入力して検索）",
         "(입력해 검색)",
         "(tippen, um zu suchen)",

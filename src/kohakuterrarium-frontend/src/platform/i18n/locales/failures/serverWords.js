@@ -91,13 +91,14 @@ export default {
     "studio.starters.tools.web_api.label": "调用 Web API",
     "studio.starters.tools.web_api.summary": "通过 HTTP 请求一个 URL，把返回内容交给模型。",
     "studio.starters.tools.workspace_file.label": "操作工作区",
-    "studio.starters.tools.workspace_file.summary": "拿到生物的上下文，路径按它的工作目录解析。",
+    "studio.starters.tools.workspace_file.summary":
+      "获取生物的运行上下文，按它的工作目录解析文件路径。",
     "studio.starters.triggers.blank.label": "定时唤醒",
     "studio.starters.triggers.blank.summary":
       "每隔几秒用它的提示词唤醒生物；在选项里设置 interval。",
     "studio.starters.triggers.file_change.label": "文件变化时唤醒",
     "studio.starters.triggers.file_change.summary":
-      "轮询一个文件，文件被修改时唤醒生物；在选项里设置 path。",
+      "持续监测指定文件，文件有改动时唤醒生物；在选项里设置 path。",
   },
   ja: {
     "settings.drive.registration.generic.description":

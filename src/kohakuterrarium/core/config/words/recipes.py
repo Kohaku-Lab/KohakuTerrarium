@@ -3,7 +3,7 @@
 WORDS: dict[str, tuple[str, ...]] = {
     "{path} is larger than {most} KB and cannot be sent to another machine.": (
         "{path} 超過 {most} KB，沒辦法送到另一台電腦。",
-        "{path} 超过 {most} KB，没办法送到另一台机器。",
+        "{path} 超过 {most} KB，无法发送到另一台机器。",
         "{path} は {most} KB より大きいため、別のマシンに送れません。",
         "{path}은(는) {most}KB보다 커서 다른 컴퓨터로 보낼 수 없습니다.",
         "{path} ist größer als {most} KB und kann nicht an eine andere Maschine geschickt werden.",

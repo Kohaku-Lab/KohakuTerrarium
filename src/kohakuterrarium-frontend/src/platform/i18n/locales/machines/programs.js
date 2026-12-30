@@ -174,7 +174,7 @@ export default {
       "这里是 {program} 本身。打开它的页面登录，复制那里的验证码，回来点“粘贴验证码”。",
     "kept.window.paste": "粘贴验证码",
     "kept.window.over": "{program} 结束了，没有登录。",
-    "kept.window.again": "再试一次",
+    "kept.window.again": "重试",
     "kept.window.noPaste": "这个浏览器不让页面读剪贴板，请用键盘粘贴到终端里。",
   },
   ja: {

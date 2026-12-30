@@ -97,7 +97,7 @@ WORDS = {
     ),
     "a base URL of your own": (
         "自訂的 base URL",
-        "你自己的基础 URL",
+        "自定义基础 URL",
         "自分のベース URL",
         "직접 쓰는 기본 URL",
         "eine eigene Basis-URL",
@@ -142,7 +142,7 @@ WORDS = {
     "Price": ("價格", "价格", "価格", "가격", "Preis"),
     "input / output / cached input / writing to the cache, dollars per million": (
         "每百萬 token 的美元：輸入 / 輸出 / 快取讀取 / 快取寫入",
-        "输入 / 输出 / 缓存的输入 / 写入缓存，每百万 Token 的美元",
+        "每百万 Token 的美元价格：输入 / 输出 / 缓存读取 / 缓存写入",
         "入力 / 出力 / キャッシュ済みの入力 / キャッシュへの書き込み、100 万トークンあたりのドル",
         "입력 / 출력 / 캐시된 입력 / 캐시에 쓰기, 토큰 백만 개당 달러",
         "Eingabe / Ausgabe / Eingabe aus dem Cache / Schreiben in den Cache, Dollar je Million Tokens",
@@ -522,7 +522,7 @@ WORDS = {
     ),
     "Takes beside text": (
         "除了文字還收",
-        "除了文字还收",
+        "除文本外还支持",
         "テキスト以外に受け取るもの",
         "텍스트 외에 받는 것",
         "Nimmt außer Text",
@@ -627,21 +627,21 @@ WORDS = {
     ),
     "type to filter by provider or model": (
         "輸入以依供應商或模型篩選",
-        "输入以按供应商或模型筛选",
+        "输入文字按供应商或模型筛选",
         "入力してプロバイダーやモデルで絞り込み",
         "입력해서 제공자나 모델로 필터",
         "tippen filtert nach Anbieter oder Modell",
     ),
     "type to filter by provider or model · reading {n} provider's list…": (
         "輸入以依供應商或模型篩選 · 正在讀取 {n} 個供應商的清單…",
-        "输入以按供应商或模型筛选 · 正在读取 {n} 个供应商的列表…",
+        "输入文字按供应商或模型筛选 · 正在读取 {n} 个供应商的列表…",
         "入力してプロバイダーやモデルで絞り込み · {n} 件の一覧を読み込み中…",
         "입력해서 제공자나 모델로 필터 · 제공자 {n}곳의 목록을 읽는 중…",
         "tippen filtert nach Anbieter oder Modell · liest die Liste von {n} Anbieter…",
     ),
     "type to filter by provider or model · reading {n} providers' lists…": (
         "輸入以依供應商或模型篩選 · 正在讀取 {n} 個供應商的清單…",
-        "输入以按供应商或模型筛选 · 正在读取 {n} 个供应商的列表…",
+        "输入文字按供应商或模型筛选 · 正在读取 {n} 个供应商的列表…",
         "入力してプロバイダーやモデルで絞り込み · {n} 件の一覧を読み込み中…",
         "입력해서 제공자나 모델로 필터 · 제공자 {n}곳의 목록을 읽는 중…",
         "tippen filtert nach Anbieter oder Modell · liest die Listen von {n} Anbietern…",
@@ -701,7 +701,7 @@ WORDS = {
     ),
     "Arguments": ("參數", "参数", "引数", "인수", "Argumente"),
     "Variables": ("變數", "变量", "変数", "변수", "Variablen"),
-    "Headers": ("標頭", "标头", "ヘッダー", "헤더", "Header"),
+    "Headers": ("標頭", "请求头", "ヘッダー", "헤더", "Header"),
     "the working folder if empty": (
         "留空就用工作資料夾",
         "留空就用工作目录",
@@ -896,7 +896,7 @@ WORDS = {
     ),
     "Use a code": (
         "改用代碼",
-        "使用验证码",
+        "改用验证码",
         "コードを使う",
         "코드 사용",
         "Einen Code benutzen",
@@ -931,7 +931,7 @@ WORDS = {
     ),
     "Continue only if you started this sign-in in KohakuTerrarium. If a website or another person gave you this code, cancel.": (
         "這次登入是你自己在 KohakuTerrarium 開始的，才繼續。如果代碼是別人或某個網站給你的，請取消。",
-        "只有在这次登录是你自己从 KohakuTerrarium 发起时才继续。如果这个验证码是某个网站或别人给你的，请取消。",
+        "仅当你本人刚在 KohakuTerrarium 中发起了这次登录时才继续。如果这个验证码是别人或某个网站发给你的，请取消。",
         "KohakuTerrarium で自分が始めたログインの場合だけ続けてください。このコードをウェブサイトや他の人から渡された場合は、キャンセルしてください。",
         "KohakuTerrarium에서 직접 시작한 로그인일 때만 계속하세요. 웹사이트나 다른 사람에게서 받은 코드라면 취소하세요.",
         "Mach nur weiter, wenn du diese Anmeldung selbst in KohakuTerrarium begonnen hast. Hast du den Code von einer Website oder einer anderen Person, brich ab.",

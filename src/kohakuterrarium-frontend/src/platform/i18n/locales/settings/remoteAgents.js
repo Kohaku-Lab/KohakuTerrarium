@@ -208,10 +208,10 @@ export default {
     "remote.agents.openai.title": "隧道 ID",
     "remote.agents.openai.open": "已打开。只有 ChatGPT 能从你的隧道进来。",
     "remote.agents.openai.only": "只有 ChatGPT 能从你的隧道进来。",
-    "remote.agents.openai.1": "打开 chatgpt.com/plugins，按 +，选“Add custom MCP server”。",
+    "remote.agents.openai.1": "打开 chatgpt.com/plugins，点 +，选“Add custom MCP server”。",
     "remote.agents.openai.2": "在“Connection”选“Tunnel”，再选你的隧道，或粘贴上面的 ID。",
     "remote.agents.openai.3":
-      "按“I understand and want to continue”和“Create as a plugin”，再安装这个插件。之后在聊天里输入 @，选 KT。",
+      "点“I understand and want to continue”和“Create as a plugin”，再安装这个插件。之后在聊天里输入 @，选 KT。",
     "remote.agents.setupAgain": "重新设置",
     "remote.setup.tunnel.hint": "在 OpenAI 创建一条隧道和一个密钥，再下载 tunnel-client 并解压：",
     "remote.setup.tunnel.id": "隧道 ID",
@@ -282,17 +282,17 @@ export default {
     "remote.agents.manage.hint": "看得到所有对话，能启动和停止生物、给它们发消息、回答它们的问题。",
     "remote.agents.refresh": "改了之后，要在 ChatGPT 或 Claude 里刷新 KT 的工具，它才看得到。",
     "remote.agents.chatgpt.plans":
-      "ChatGPT 商务版、企业版和教育版可以用。其他版本请按 + 看看：没有“Add custom MCP server”，就是你的账号还不能用，设置里也开不出来。",
-    "remote.agents.chatgpt.1": "打开 chatgpt.com/plugins，按 +，选“Add custom MCP server”。",
+      "ChatGPT 商务版、企业版和教育版可用。其他版本请点 + 看看：没有“Add custom MCP server”，说明你的账号暂不支持，设置里也无法开启。",
+    "remote.agents.chatgpt.1": "打开 chatgpt.com/plugins，点 +，选“Add custom MCP server”。",
     "remote.agents.chatgpt.2": "填一个名称，例如 KT，把上面的网址贴到“Server URL”。",
     "remote.agents.chatgpt.3":
-      "选 OAuth，再按“I understand and want to continue”和“Create as a plugin”。",
-    "remote.agents.chatgpt.4": "安装这个插件。会打开一个有数字的页面，回到这里按允许。",
+      "选 OAuth，再点“I understand and want to continue”和“Create as a plugin”。",
+    "remote.agents.chatgpt.4": "安装这个插件。会打开一个带数字的页面，回到这里点允许。",
     "remote.agents.chatgpt.5": "在聊天里输入 @，选 KT。",
     "remote.agents.claude.1":
-      "打开 claude.ai/customize/connectors，按“Add”，选“Add custom connector”。",
-    "remote.agents.claude.2": "粘贴上面的网址，按“Continue”，再按“Add”。",
-    "remote.agents.claude.3": "按“Connect”。会打开一个有数字的页面，回到这里按允许。",
+      "打开 claude.ai/customize/connectors，点“Add”，选“Add custom connector”。",
+    "remote.agents.claude.2": "粘贴上面的网址，点“Continue”，再点“Add”。",
+    "remote.agents.claude.3": "点“Connect”。会打开一个带数字的页面，回到这里点允许。",
   },
   ja: {
     "remote.agents.unused": "まだ使われていません",

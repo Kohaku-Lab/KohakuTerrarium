@@ -164,7 +164,7 @@ export default {
     "voice.undo": "撤销",
     "voice.dropped": "这段录音已丢弃。",
     "voice.getBack": "还是转成文字",
-    "voice.retry": "再试一次",
+    "voice.retry": "重试",
     "voice.forget": "删除录音",
     "voice.close": "关闭",
     "voice.choose": "选一个模型",
@@ -184,7 +184,7 @@ export default {
       minutes
         ? `这个服务的请求额度暂时用完了，大约 ${minutes} 分钟后可以再用。`
         : "发给这个服务的请求太多了，稍后再试。",
-    "voice.failed.too_long": "这段录音对这个模型来说太长了。",
+    "voice.failed.too_long": "这段录音超出了该模型的时长上限。",
     "voice.failed.waits": "这里有一段录音还没转成文字。",
     "voice.read": "朗读",
     "voice.reading": "正在朗读",

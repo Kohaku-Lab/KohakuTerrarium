@@ -51,7 +51,7 @@ WORDS: Table = {
     ),
     NO_ACCESS: (
         "供應商不讓這把金鑰或這個登入讀取模型清單。檢查它是否正確，以及它有哪些權限。",
-        "供应商不让这把密钥或这个登录读取模型列表。检查它是否正确，以及它有哪些权限。",
+        "供应商不允许当前密钥或登录账号读取模型列表。请检查凭据是否正确，以及权限是否足够。",
         "プロバイダーは、このキーまたはログインにモデル一覧を渡しません。正しいか、何に使えるものかを確かめてください。",
         "제공자가 이 키나 로그인에는 모델 목록을 주지 않습니다. 올바른지, 무엇에 쓸 수 있는지 확인하세요.",
         "Der Anbieter gibt diesem Schlüssel oder dieser Anmeldung seine Modellliste nicht. Prüfe, ob sie stimmen und wofür sie gelten.",
@@ -121,7 +121,7 @@ WORDS: Table = {
     ),
     PACKAGE_FAILED: (
         "這個供應商的套件讀不到模型清單。更新這個套件，或直接用名稱新增模型。",
-        "这个供应商的包读不到模型列表。更新这个包，或直接用名称添加模型。",
+        "该供应商的扩展包无法读取模型列表。请更新扩展包，或直接按名称添加模型。",
         "このプロバイダーのパッケージはモデル一覧を読めませんでした。パッケージを更新するか、名前でモデルを追加してください。",
         "이 제공자의 패키지가 모델 목록을 읽지 못했습니다. 패키지를 업데이트하거나 이름으로 모델을 추가하세요.",
         "Das Paket dieses Anbieters konnte seine Modellliste nicht lesen. Aktualisiere es oder füge das Modell mit seinem Namen hinzu.",
@@ -149,7 +149,7 @@ WORDS: Table = {
     ),
     ANSWERED: (
         "它的回應：{said}",
-        "它返回：{said}",
+        "返回内容：{said}",
         "応答：{said}",
         "응답: {said}",
         "Seine Antwort: {said}",

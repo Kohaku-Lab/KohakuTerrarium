@@ -675,7 +675,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "headers": (
         "標頭",
-        "标头",
+        "请求头",
         "ヘッダー",
         "헤더",
         "Header",
@@ -794,7 +794,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Headers JSON object": (
         "標頭（JSON 物件）",
-        "标头（JSON 对象）",
+        "请求头（JSON 对象）",
         "ヘッダー（JSON オブジェクト）",
         "헤더(JSON 객체)",
         "Header (JSON-Objekt)",
@@ -822,7 +822,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "This JSON has a mistake in line {line}, column {column}: {why}": (
         "這段 JSON 在第 {line} 行第 {column} 字有錯：{why}",
-        "这段 JSON 在第 {line} 行第 {column} 字有错：{why}",
+        "这段 JSON 在第 {line} 行第 {column} 列有误：{why}",
         "この JSON の {line} 行 {column} 文字目に誤りがあります：{why}",
         "이 JSON의 {line}줄 {column}칸에 오류가 있습니다: {why}",
         "Dieses JSON hat einen Fehler in Zeile {line}, Spalte {column}: {why}",

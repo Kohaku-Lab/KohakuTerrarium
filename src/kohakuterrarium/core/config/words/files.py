@@ -38,14 +38,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "parse failed: {said}": (
         "無法解讀：{said}",
-        "无法解读：{said}",
+        "解析失败：{said}",
         "読み取れません：{said}",
         "읽을 수 없습니다: {said}",
         "nicht lesbar: {said}",
     ),
     "Unsupported config format: {suffix}": (
         "KT 不能讀這種格式的設定檔：{suffix}",
-        "KT 不能读这种格式的配置文件：{suffix}",
+        "不支持这种配置文件格式：{suffix}",
         "この形式の設定ファイルは読めません：{suffix}",
         "이 형식의 설정 파일은 읽을 수 없습니다: {suffix}",
         "Dieses Format einer Konfiguration kann KT nicht lesen: {suffix}",
@@ -73,7 +73,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "base_config {ref} could not be resolved (from {path}). Install the missing package or fix the path.": (
         "找不到 base_config {ref}（寫在 {path}）。請安裝缺少的套件，或改正路徑。",
-        "找不到 base_config {ref}（写在 {path}）。请安装缺少的包，或改正路径。",
+        "找不到 {path} 中指定的 base_config {ref}。请安装缺少的扩展包，或修正路径。",
         "base_config {ref} が見つかりません（{path} から）。足りないパッケージを入れるか、パスを直してください。",
         "base_config {ref}을(를) 찾을 수 없습니다({path}에서). 빠진 패키지를 설치하거나 경로를 고치세요.",
         "base_config {ref} ist nicht zu finden (genannt in {path}). Installiere das fehlende Paket oder berichtige den Pfad.",

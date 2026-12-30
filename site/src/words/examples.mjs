@@ -50,7 +50,7 @@ export default {
   'ex.pack': [
     'The `@kt-biome` ones come with one package: `kt install @kt-biome`.',
     '`@kt-biome` 開頭的都在同一個套件裡：`kt install @kt-biome`。',
-    '`@kt-biome` 开头的都在同一个包里：`kt install @kt-biome`。',
+    '`@kt-biome` 开头的都在同一个扩展包里：`kt install @kt-biome`。',
   ],
   'ex.swe_team.p': [
     'One writes the code and never ships it. The other has the last word, and sends it back until it is right.',
@@ -73,7 +73,7 @@ export default {
   'ex.general.p': [
     'Ask it to keep an eye on something. It sets its own timer, looks every minute and speaks when something has changed.',
     '請它幫你盯一件事。它自己設定時器，每分鐘看一次，有變化才開口。',
-    '请它帮你盯一件事。它自己设定时器，每分钟看一次，有变化才开口。',
+    '请它帮你盯一件事。它自己设定定时器，每分钟看一次，有变化才开口。',
   ],
   'ex.general.add_timer': ['wakes it', '叫醒它', '叫醒它'],
   'ex.general.bash': ['takes the look', '去看一眼', '去看一眼'],

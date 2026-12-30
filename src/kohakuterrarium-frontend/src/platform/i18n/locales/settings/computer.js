@@ -414,7 +414,7 @@ export default {
     "browser.open": "生物可以用浏览器",
     "browser.open.hint":
       "对所有生物有效，正在运行的也是。个别生物可以在它的插件“browser”里另外设置。",
-    "browser.open.missing": "还没准备好，生物还不能用。请按下面的按钮。",
+    "browser.open.missing": "还没准备好，生物暂时不能用。请点下面的按钮。",
     "browser.program": "浏览器程序",
     "browser.program.here": "{name} 已经准备好了。",
     "browser.program.system": "使用这台电脑上的 {name} 程序，跟你自己的标签页和登录分开。",
@@ -422,7 +422,7 @@ export default {
     "browser.program.driver": "这里有 {name}，还缺操作它的组件，{size} MB。",
     "browser.program.notHere": "这种电脑没有可用的浏览器。",
     "browser.program.starting": "正在开始。",
-    "browser.program.failed": "没有成功：{detail}。已经下载的部分会保留。",
+    "browser.program.failed": "未能完成：{detail}。已下载的部分会保留。",
     "browser.program.lacks": "Chromium 缺少系统库。请管理员运行：{command}",
     "browser.program.oneApp":
       "生物在用 {name} 的时候，你自己的会打不开：点图标没反应，链接还可能跑到生物的浏览器里。这是因为 macOS 把两边当成同一个应用，改用 Chromium 就没这个问题。",
@@ -483,7 +483,7 @@ export default {
     "computer.mac.off": "还没允许",
     "computer.mac.open": "打开系统设置",
     "computer.mac.again":
-      "开关已经打开，这里还是写着“还没允许”？在那份列表里用 − 把 {app} 移除，再按一次按钮。没有签名的应用更新后，macOS 会忘记之前的允许。",
+      "开关已经打开，这里还是写着“还没允许”？在那份列表里用 − 把 {app} 移除，再点一次按钮。没有签名的应用更新后，macOS 会忘记之前的允许。",
     "computer.experimental": "实验功能",
     "computer.background.fact.programs":
       "由生物打开的 VS Code、Obsidian 这类程序可以完整操作。其他程序大多可以点击和打字，Chrome 和 Edge 只能点击。",
@@ -534,7 +534,7 @@ export default {
     "computer.settingUp": "安装中，需要几分钟。",
     "computer.stage.step": "第 {now} 步，共 {of} 步。",
     "computer.stage.download": "正在下载 {name}：{now} / {of} MB。",
-    "computer.stage.words": "正在下载读文字的组件：{now} / {of} MB。",
+    "computer.stage.words": "正在下载文字识别组件：{now} / {of} MB。",
     "computer.stage.unpack": "正在解压 {name}。",
     "computer.stage.android": "正在第一次启动 Android。",
     "computer.stage.debian": "正在获取 Debian。",
@@ -543,7 +543,7 @@ export default {
       "还没有安装 WSL。请以管理员身份打开终端，运行 wsl --install，重启电脑后再回来点一次安装。{why}",
     "computer.stage.wslRestart": "WSL 装好了，但还不能用。请重启电脑，再回来点一次安装。",
     "computer.stage.programs": "正在安装程序。",
-    "computer.failed": "安装没成功：{detail}",
+    "computer.failed": "安装失败：{detail}",
     "computer.clear": "全部删除",
     "computer.clear.confirm": "要删除这个地方的所有桌面和里面的文件，以及为它安装的东西吗？",
     "computer.clear.confirm.open":
@@ -551,16 +551,16 @@ export default {
     "computer.reason.image_missing": "还没安装，约需 {size} GB。",
     "computer.reason.driver_missing": "还没安装，约需 {size} GB。",
     "computer.reason.image_older":
-      "可以用，但少了较新的部分，例如更准的文字读取。重新安装约需 {size} GB，之后的新桌面就会有。",
+      "可以用，但缺少较新的部分，例如更准的文字识别。重新安装约需 {size} GB，之后新建的桌面就会包含。",
     "computer.reason.system_older":
-      "可以用，但少了较新的部分，例如更准的文字读取。重新安装就会补上；WSL 里正在运行的桌面会先结束，文件会留着。",
+      "可以用，但缺少较新的部分，例如更准的文字识别。重新安装即可补上；WSL 里正在运行的桌面会先关闭，文件会保留。",
     "computer.reason.runtime_missing":
       "可以用，但生物在那里读不到文字：缺少 Microsoft 的 Visual C++ 运行库。请从 Microsoft 下载安装，再重新开一个对话。",
     "computer.runtime.get": "到 Microsoft 下载",
     "computer.reason.words_missing":
       "可以用，但生物在那里还读不到文字。重新安装就能读，约需 {size} GB。",
     "computer.reason.reader_missing":
-      "可以用，但生物在那里读文字读得不准，或完全读不到。按安装就会下载读得准的组件，约需 {size} GB。",
+      "可以用，但生物在那里识别文字不准，或完全识别不到。点“安装”会下载更准的识别组件，约需 {size} GB。",
     "computer.reason.no_driver": "这种处理器没有可用的驱动程序。",
     "computer.reason.system_missing": "还没安装，约需 {size} GB。",
     "computer.reason.wsl_not_installed":
@@ -578,7 +578,7 @@ export default {
     "computer.reason.permissions_missing": "快好了：还要让 macOS 允许。",
     "computer.reason.programs_missing": "还缺东西：",
     "computer.reason.hand_missing":
-      "安装后才能用。按安装会下载在那里操作鼠标、打字和读文字的组件，约需 {size} GB。",
+      "安装后才能用。点“安装”会下载用于在那里操作鼠标、打字和识别文字的组件，约需 {size} GB。",
     "computer.reason.sdk_missing":
       "还没安装，约需 {size} GB，之后每部手机再加 3 到 4 GB。电脑上已有的 Android SDK 会直接拿来用，不会改动它。",
     "computer.reason.phone_missing":

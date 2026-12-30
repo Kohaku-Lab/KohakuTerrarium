@@ -152,7 +152,7 @@ WORDS = {
     # What a chat app or its connection refuses
     "No installed package brings the chat app '{app}'. Install one that does, for Discord: {command}": (
         "已安裝的套件都沒有提供聊天軟體「{app}」。請安裝有提供的套件，例如 Discord 用：{command}",
-        "已安装的包都没有提供聊天软件“{app}”。请安装有提供的包，例如 Discord 用：{command}",
+        "已安装的扩展包都没有提供聊天软件“{app}”。请安装对应的扩展包，例如 Discord：{command}",
         "このチャットアプリ（{app}）を含むパッケージがありません。Discord なら: {command}",
         "이 채팅 앱({app})이 든 패키지가 설치되어 있지 않습니다. Discord라면: {command}",
         "Kein installiertes Paket bringt diese Chat-App ({app}) mit. Für Discord: {command}",
@@ -180,7 +180,7 @@ WORDS = {
     ),
     "The chat app did not answer ({error}). Look whether this computer is online, then try again.": (
         "聊天軟體沒有回應（{error}）。看看這台電腦有沒有連上網路，再試一次。",
-        "聊天软件没有响应（{error}）。看看这台电脑有没有连上网络，再试一次",
+        "聊天软件没有响应（{error}）。请检查这台电脑是否已联网，然后再试一次。",
         "チャットアプリが応答しませんでした（{error}）。このコンピューターがオンラインか確かめて、もう一度試してください。",
         "채팅 앱이 응답하지 않았습니다({error}). 이 컴퓨터가 온라인인지 확인하고 다시 시도하세요.",
         "Die Chat-App hat nicht geantwortet ({error}). Sieh nach, ob dieser Computer online ist, und versuche es noch einmal.",

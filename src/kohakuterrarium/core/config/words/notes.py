@@ -80,7 +80,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "More than one trigger has the `name` '{name}'; only the last of them runs, so give each its own": (
         "不只一個觸發器的 `name` 是「{name}」；只有最後一個會運作，請各取不同的名稱",
-        "不止一个触发器的 `name` 是“{name}”；只有最后一个会运作，请各取不同的名称",
+        "多个触发器的 `name` 都是“{name}”；只有最后一个会生效，请分别起不同的名称",
         "`name` が「{name}」のトリガーが複数あります。動くのは最後の一つだけなので、別々の名前を付けてください",
         "`name`이 '{name}'인 트리거가 여러 개입니다. 마지막 것만 작동하니 서로 다른 이름을 붙이세요",
         "Mehrere Trigger haben den `name` '{name}'; nur der letzte läuft, gib jedem einen eigenen",
@@ -108,7 +108,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "`{place}.enabled` is neither true nor false, so the server is on": (
         "`{place}.enabled` 不是 true 也不是 false，所以伺服器是開著的",
-        "`{place}.enabled` 既不是 true 也不是 false，所以服务器是打开的",
+        "`{place}.enabled` 既不是 true 也不是 false，该服务器保持开启",
         "`{place}.enabled` が true でも false でもないため、サーバーはオンのままです",
         "`{place}.enabled`이(가) true도 false도 아니어서 서버가 켜져 있습니다",
         "`{place}.enabled` ist weder true noch false, deshalb ist der Server an",
@@ -129,7 +129,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Skipping unavailable builtin sub-agent '{name}' of the package {package} {installed}. The remaining configuration will still load. Use explore/critic for bounded inspection and graph creatures for substantial delegated work.": (
         "套件 {package} {installed} 用到內建 sub-agent「{name}」，現在沒有它了，已略過，其餘設定照常載入。小範圍的查看用 explore 或 critic，較大的工作交給團隊裡的生物。",
-        "包 {package} {installed} 用到内置子代理“{name}”，现在没有它了，已跳过，其余配置照常加载。小范围的查看用 explore 或 critic，较大的工作交给团队里的生物。",
+        "扩展包 {package} {installed} 用到了已移除的内置子代理“{name}”，已跳过，其余配置照常加载。小范围查看请用 explore 或 critic，较大的工作请交给团队里的生物。",
         "パッケージ {package} {installed} が使う組み込みのサブエージェント「{name}」はもうないため飛ばしました。ほかの設定は読み込まれます。小さな調べものには explore や critic を、大きな仕事にはグラフのクリーチャーを使います。",
         "패키지 {package} {installed}이(가) 쓰는 내장 하위 에이전트 '{name}'은(는) 이제 없어 건너뛰었습니다. 나머지 설정은 그대로 불러옵니다. 작은 조사에는 explore나 critic을, 큰 일에는 그래프의 크리처를 쓰세요.",
         "Das Paket {package} {installed} nutzt den eingebauten Sub-Agenten '{name}', den es nicht mehr gibt; er wird übersprungen, der Rest wird geladen. Für kleine Prüfungen gibt es explore und critic, für größere Arbeit Kreaturen im Graphen.",

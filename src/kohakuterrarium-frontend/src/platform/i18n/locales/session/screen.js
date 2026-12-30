@@ -157,7 +157,7 @@ export default {
     "side.screen.starting": "桌面启动中…",
     "side.screen.connecting": "连接中…",
     "side.screen.closed": "没有连上画面。",
-    "side.screen.again": "再试一次",
+    "side.screen.again": "重试",
     "side.screen.none": "这只生物还没有电脑。先选择生物可以在哪里工作。",
     "side.screen.settings": "打开设置",
     "side.screen.noCreature": "这个对话里没有生物。",

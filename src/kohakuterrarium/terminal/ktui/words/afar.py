@@ -52,7 +52,7 @@ WORDS = {
     ),
     "It did not open. What is in the way is told on the page, and by: {command}": (
         "沒開成功。原因寫在網頁上，也能用 {command} 查。",
-        "没打开。原因在网页上能看到，也可以运行 {command}",
+        "未能开启。原因可在网页上查看，也可运行 {command}",
         "開けませんでした。理由はページか、次のコマンドで分かります：{command}",
         "열리지 않았습니다. 이유는 페이지나 다음 명령에서 볼 수 있습니다: {command}",
         "Sie hat sich nicht geöffnet. Was im Weg ist, sagen die Seite und: {command}",

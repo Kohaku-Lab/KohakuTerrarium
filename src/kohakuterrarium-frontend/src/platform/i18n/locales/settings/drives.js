@@ -77,7 +77,7 @@ export default {
     "driveSettings.intro":
       "Drive 是生物会自己一直做下去的任务，不会回答一次就结束。进行中的 Drive 在各个对话的 Drive 面板里。",
     "driveSettings.notLoaded": "无法加载这些设置",
-    "driveSettings.again": "再试一次",
+    "driveSettings.again": "重试",
     "driveSettings.broken": "配置文件无法读取",
     "driveSettings.broken.hint": "这里显示的是默认值。更改任何一项，就会重新写入文件。",
     "driveSettings.on": "生物可以有 Drive",
@@ -105,7 +105,7 @@ export default {
       "没有开始时间、也不用等别的事的 Drive，会直接开始。关闭后它会一直等到有人让它继续。",
     "driveSettings.kind.goal": "目标",
     "driveSettings.kind.generic": "其他任务",
-    "driveSettings.twice": "有不止一个包提供这个种类，移除其中一个才能使用。",
+    "driveSettings.twice": "有不止一个扩展包提供这个种类，移除其中一个才能使用。",
     "driveSettings.loadFailed": "无法在这台机器上加载：{error}",
   },
   ja: {

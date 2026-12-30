@@ -209,7 +209,7 @@ export default {
     "gems.chat.state.connecting": "连接中",
     "gems.chat.state.problem": "没有连上",
     "gems.chat.refused.app_missing":
-      "提供这个聊天软件（{app}）的包已经不在了。请到资源库重新安装。",
+      "已安装的扩展包里已经没有提供这个聊天软件（{app}）的了。请到资源库重新安装。",
     "gems.chat.refused.no_connection": "连不上（{error}）。KT 会自己再试。",
     "gems.chat.refused.token_gone": "密钥库里已经没有这个 Token，请重新粘贴。",
     "gems.chat.refused.no_answer":
@@ -223,11 +223,11 @@ export default {
     "gems.chat.pairLink": "或打开这个链接",
     "gems.chat.write": "现在到 {app} 写给它：私信，或在频道、群组里写 @{name}。",
     "gems.chat.missed": "KT 关着时你写的话，{app} 不会保留。KT 开着时请再写一次。",
-    "gems.chat.invite": "添加到服务器或群",
+    "gems.chat.invite": "添加到服务器或群聊",
     "gems.chat.disconnect": "断开连接",
     "gems.chat.forget": "移除 {place}",
     "gems.chat.mine": "只给我：整段聊天都出现在这里",
-    "gems.chat.group": "群组：只出现它在那里说的话",
+    "gems.chat.group": "群聊：只显示它在群里说的话",
     "gems.chat.everybody": "听这里每个人说话",
     "gems.chat.heard": "它会听的人：",
     "gems.chat.heardHint": "你说的话它都会听，其他人不会得到回答。",

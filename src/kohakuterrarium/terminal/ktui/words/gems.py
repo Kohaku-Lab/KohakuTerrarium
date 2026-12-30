@@ -248,14 +248,14 @@ WORDS = {
     ),
     "with the package kt-biome, which KT installs for it": (
         "要用 kt-biome 套件，KT 會幫它裝",
-        "要用 kt-biome 包，KT 会帮它装",
+        "要用 kt-biome 扩展包，KT 会帮它装",
         "パッケージ kt-biome を使います。KT がインストールします",
         "kt-biome 패키지를 씁니다. KT가 설치합니다",
         "mit dem Paket kt-biome, das KT dafür installiert",
     ),
     "begins once the package kt-biome is updated": (
         "等 kt-biome 套件更新後開始",
-        "等 kt-biome 包更新后开始",
+        "等 kt-biome 扩展包更新后开始",
         "パッケージ kt-biome を更新すると始まります",
         "kt-biome 패키지를 업데이트하면 시작합니다",
         "beginnt, sobald das Paket kt-biome aktualisiert ist",
@@ -353,7 +353,7 @@ WORDS = {
     ),
     "Try again": (
         "再試一次",
-        "再试一次",
+        "重试",
         "もう一度試す",
         "다시 시도",
         "Erneut versuchen",
@@ -430,7 +430,7 @@ WORDS = {
     ),
     "Add to a server or group": (
         "加到伺服器或群組",
-        "添加到服务器或群",
+        "添加到服务器或群聊",
         "サーバーやグループに追加",
         "서버나 그룹에 추가",
         "Zu Server oder Gruppe hinzufügen",
@@ -521,7 +521,7 @@ WORDS = {
     ),
     "This Gems lives in another KT that runs on this computer. Look there.": (
         "這隻 Gems 住在這台電腦的另一個 KT 裡，到那邊看。",
-        "这只 Gems 活在这台电脑的另一个 KT 里，请到那边看。",
+        "这只 Gems 运行在这台电脑的另一个 KT 里，请去那边查看。",
         "この Gems は、このコンピューターで動いている別の KT にいます。そちらで見てください。",
         "이 Gems는 이 컴퓨터에서 실행 중인 다른 KT에 있습니다. 그쪽에서 확인하세요.",
         "Dieses Gems lebt in einem anderen KT auf diesem Computer. Sieh dort nach.",
@@ -549,7 +549,7 @@ WORDS = {
     ),
     "Set up a Gems": (
         "設定一隻 Gems",
-        "设置一只 Gems",
+        "创建一只 Gems",
         "Gems を用意する",
         "Gems 설정하기",
         "Ein Gems einrichten",
@@ -563,14 +563,14 @@ WORDS = {
     ),
     "A group: only what it says there": (
         "群組：只出現它在群組裡說的話",
-        "群组：只出现它在那里说的话",
+        "群聊：只显示它在群里说的话",
         "グループ：ここで話したことだけが出ます",
         "그룹: 여기서 한 말만 나타납니다",
         "Eine Gruppe: Hier steht nur, was es hier sagt",
     ),
     "Wait for more before it answers": (
         "等對方說完再回答",
-        "等消息说完再回答",
+        "等对方发完再回答",
         "続きを待ってから返事",
         "말이 끝나길 기다렸다가 답하기",
         "Vor der Antwort auf weitere Nachrichten warten",
@@ -759,7 +759,7 @@ WORDS = {
     ),
     "Write it as: when charging, when unplugged, when tag desk or when arrived home.": (
         "請寫成 when charging（開始充電）、when unplugged（拔掉充電線）、when tag 書桌（感應貼紙）或 when arrived 家裡（到了那裡）。",
-        "请写成 when charging（开始充电）、when unplugged（拔掉充电线）、when tag 书桌（碰一下标签）或 when arrived 家里（到了那里）。",
+        "请写成 when charging（开始充电）、when unplugged（拔掉充电线）、when tag 书桌（感应标签）或 when arrived 家里（到达地点）。",
         "when charging（充電開始）、when unplugged（充電をやめた）、when tag desk（タグにタッチ）、when arrived 家（着いたとき）のように書いてください。",
         "when charging(충전 시작), when unplugged(충전기 분리), when tag desk(태그에 대기), when arrived 집(도착)처럼 쓰세요.",
         "Schreibe es so: when charging, when unplugged, when tag desk oder when arrived Zuhause.",
@@ -829,7 +829,7 @@ WORDS = {
     ),
     "Holds from its next wake on.": (
         "下次醒來起生效。",
-        "从它下次醒来开始算。",
+        "从下次醒来起生效。",
         "次に起きたときから有効です。",
         "다음에 일어날 때부터 적용됩니다.",
         "Gilt ab dem nächsten Aufwachen.",

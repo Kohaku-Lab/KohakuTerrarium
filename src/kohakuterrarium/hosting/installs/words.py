@@ -110,7 +110,7 @@ WORDS: Table = {
     ),
     "The commands lead to the desktop app.": (
         "這些指令會交給桌面 app。",
-        "这些命令会通往桌面应用。",
+        "这些命令会交给桌面应用处理。",
         "これらのコマンドはデスクトップアプリにつながります。",
         "이 명령들은 데스크톱 앱으로 이어집니다.",
         "Die Befehle führen zur Desktop-App.",

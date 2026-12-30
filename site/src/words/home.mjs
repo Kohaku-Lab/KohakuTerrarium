@@ -78,7 +78,7 @@ export default {
   'toy.full': ['That is enough for this terrarium.', '先這樣，生態瓶裡很擠了。', '先这样，生态瓶里很挤了。'],
   'toy.new': ['{id} is here, in a terrarium of its own.', '{id} 來了，住在自己的生態瓶裡。', '{id} 来了，住在自己的生态瓶里。'],
   'toy.born': ['{parent} spawned {id}, in the same terrarium.', '{parent} 開了 {id}，同一個生態瓶。', '{parent} 创建了帮手 {id}，在同一个生态瓶里。'],
-  'looks.h': ['You can step in anywhere', '哪個畫面都能直接動手', '生物干到一半，你也能插手'],
+  'looks.h': ['You can step in anywhere', '哪個畫面都能直接動手', '哪个界面都能随时插手'],
   'looks.window': ['`Ctrl+K` finds what was said', '`Ctrl+K` 連聊過的話都搜得到', '`Ctrl+K` 能搜到聊过的话'],
   'looks.window.1': [
     'In every session, running or saved. Settings, commands and Pearls are in the same field.',
@@ -192,7 +192,7 @@ export default {
   'shot.models': [
     'With an API key: one field takes the key of any company, below it the companies by name',
     '用 API 金鑰：一個欄位收任何一家的金鑰，下面是各家名字',
-    '用 API 密钥：一个框粘哪家的密钥都行，下面按名字列出各家',
+    '用 API 密钥：一个输入框粘贴哪家的密钥都行，下面按名称列出各家',
   ],
   'inside.h': ['What is in it', '裡面有什麼', '里面有什么'],
   'inside.p': ['Seventeen areas. Each leads to its list in the docs, line by line.', '分成十七類，每一類都連到文件裡逐項列出的清單。', '十七个方面，每个都链到文档里的逐条清单。'],
@@ -228,8 +228,8 @@ export default {
   'inside.sessions.p': ['search, branch, share, one file each', '搜尋、分支、分享，一段一個檔案', '搜索、分支、分享、一个对话一个文件'],
   'inside.install': ['Apps and installing', 'App 和安裝', '应用和安装'],
   'inside.install.p': ['Windows, macOS, Linux, Docker, VS Code', 'Windows、macOS、Linux、Docker、VS Code', 'Windows、macOS、Linux、Docker、VS Code'],
-  'inside.people': ['Accounts and packages', '帳號和套件', '账号和包'],
-  'inside.people.p': ['several people on one KT, a marketplace', '多人共用一個 KT、套件市集', '多人共用一个 KT、市场'],
+  'inside.people': ['Accounts and packages', '帳號和套件', '账号和扩展包'],
+  'inside.people.p': ['several people on one KT, a marketplace', '多人共用一個 KT、套件市集', '多人共用一个 KT、扩展包市场'],
   'inside.all': ['See everything, line by line', '一項一項全部看', '逐条看完整清单'],
   'theme.a': [
     '1.0 was about building agents. 2.0 was about running them.',
@@ -272,7 +272,7 @@ export default {
   'with.agents.p': [
     'Claude Code runs as a creature, with its own tools and login. Codex, or any agent that can run a command, comes in from its own window: paste one text, and it talks with the others in the channel.',
     'Claude Code 可以直接當一隻生物，用它自己的工具和登入。Codex，或任何能執行指令的 agent，從自己的視窗加入：貼一段文字，它就在頻道裡跟大家講話。',
-    'Claude Code 可以当团队里的一只生物，用它自己的工具和账号。Codex，或任何能跑命令的 Agent，从自己的窗口进来：粘一段文字，就能在频道里和其他生物聊上。',
+    'Claude Code 可以当团队里的一只生物，用它自己的工具和账号。Codex，或任何能跑命令的 Agent，从自己的窗口进来：粘贴一段文字，就能在频道里和其他生物聊上。',
   ],
   'with.place': ['It works where the files are', '檔案在哪，就在哪做', '文件在哪，它就在哪干'],
   'with.place.p': [
@@ -328,7 +328,7 @@ export default {
   'see.ask.p': [
     'You write to it as in any chat; what it changed in your files, you undo with one press. Work that needs your yes comes as a card with the changed lines. Click one, write what you think, and the next version comes. After your yes, the commands on the card run without asking again.',
     '平常像聊天一樣交代就好，它改過的檔案按一下就能復原。要你點頭的事，它把改過的每一行列給你看。點一行寫下意見，它就再交一版。你按「是」，它才執行卡片上的指令，不會再問第二次。',
-    '平常像聊天一样交代就好，它改过的文件点一下就能撤销。要你点头的事，它把改过的每一行列给你看。点一行写下意见，它就再交一版。你按“是”，它才执行卡片上的命令，不会再问第二次。',
+    '平常像聊天一样交代就好，它改过的文件点一下就能撤销。要你点头的事，它把改过的每一行列给你看。点一行写下意见，它就再交一版。你点“是”，它才执行卡片上的命令，不会再问第二次。',
   ],
   'see.studio': [
     'Say what you need, and it takes shape',
@@ -394,7 +394,7 @@ export default {
   'dev.all': ['For developers: all the code', '給開發者：全部的寫法', '给开发者：全部的写法'],
   'dev.more': ['Or start with', '或從這裡開始', '或从这里开始'],
   'dev.code': ['Code', '程式', '代码'],
-  'dev.out': ['What it prints', '執行結果', '跑出来'],
+  'dev.out': ['What it prints', '執行結果', '输出结果'],
   'dev.tool': ['Hand it your function', '把你的函式交給它', '把你的函数交给它'],
   'dev.plugin': ['Stop it before it acts', '在動手前攔下來', '在动手前拦下来'],
   'dev.later': ['Sessions are files', '對話就是檔案', '对话就是文件'],

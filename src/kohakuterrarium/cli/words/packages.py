@@ -4,7 +4,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "KohakuTerrarium {version} needs another Python than the one installed here. "
     "Install it from {site} over this one: sessions, settings and packages stay.": (
         "KohakuTerrarium {version} 需要和這裡不同版本的 Python。請從 {site} 直接安裝在現有的上面；紀錄、設定和套件都會保留。",
-        "KohakuTerrarium {version} 需要和这里不同版本的 Python。请从 {site} 下载并直接覆盖安装；对话记录、设置和包都会保留。",
+        "KohakuTerrarium {version} 需要其他版本的 Python。请从 {site} 下载并直接覆盖安装；对话记录、设置和扩展包都会保留。",
         "KohakuTerrarium {version} には、ここに入っているものとは別の Python が必要です。"
         "{site} から上書きで入れ直してください。セッション、設定、パッケージは残ります。",
         "KohakuTerrarium {version}에는 여기에 설치된 것과 다른 Python이 필요합니다. "
@@ -23,7 +23,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     # at the start of a command, after KT came with another Python
     "Installing the Python libraries of these packages again: {names}": (
         "正在重新安裝這些套件的 Python 函式庫：{names}",
-        "正在重新安装这些包的 Python 库：{names}",
+        "正在重新安装这些扩展包的 Python 依赖库：{names}",
         "次のパッケージの Python ライブラリを入れ直しています：{names}",
         "다음 패키지의 Python 라이브러리를 다시 설치하는 중: {names}",
         "Die Python-Bibliotheken dieser Pakete werden neu installiert: {names}",
@@ -80,7 +80,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "There is no package '{name}' here.": (
         "這裡沒有「{name}」這個套件。",
-        "这里没有“{name}”这个包。",
+        "这里没有“{name}”这个扩展包。",
         "「{name}」というパッケージはありません。",
         "'{name}' 패키지가 없습니다.",
         "Ein Paket '{name}' gibt es hier nicht.",
@@ -102,7 +102,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Name a package, or update all: {command}": (
         "請寫出套件名稱，或全部更新：{command}",
-        "请写出包名称，或全部更新：{command}",
+        "请指定扩展包名称，或全部更新：{command}",
         "パッケージ名を指定するか、すべて更新してください: {command}",
         "패키지 이름을 쓰거나 모두 업데이트하세요: {command}",
         "Nenne ein Paket oder aktualisiere alle: {command}",
@@ -138,7 +138,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "No marketplace entry named '{name}' — '{spec}' looks like a package path reference (used in configs / kt run), not an install spec. To install the package, run: {command}": (
         "{spec} 是套件裡的一個項目，不是套件。先安裝套件：{command}",
-        "{spec} 是包里的一个项目，不是包。先安装包：{command}",
+        "{spec} 是扩展包内的路径引用，不是扩展包本身。请先安装扩展包：{command}",
         "{spec} はパッケージの中のもので、パッケージではありません。まずパッケージをインストールしてください: {command}",
         "{spec}은(는) 패키지 안의 항목이지 패키지가 아닙니다. 먼저 패키지를 설치하세요: {command}",
         "{spec} ist etwas aus einem Paket, kein Paket. Installiere zuerst das Paket: {command}",
@@ -152,21 +152,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Could not reach any configured marketplace source and no cache is available": (
         "連不上市集。看看這台電腦有沒有連上網路，再試一次",
-        "连不上市场。看看这台电脑有没有连上网络，再试一次",
+        "无法连接扩展包市场。请检查这台电脑的网络连接后再试。",
         "マーケットプレイスにつながりません。ネットワークを確認してもう一度試してください",
         "마켓플레이스에 연결할 수 없습니다. 네트워크를 확인하고 다시 시도하세요",
         "Der Marktplatz ist nicht erreichbar. Prüfe die Netzverbindung und versuche es noch einmal",
     ),
     "Refreshed. Packages in all sources: {count}": (
         "已更新。所有來源共有 {count} 個套件",
-        "已更新。所有来源共有 {count} 个包",
+        "已刷新。所有来源共有 {count} 个扩展包",
         "更新しました。すべての取得元のパッケージ数：{count}",
         "새로 고쳤습니다. 모든 출처의 패키지 수: {count}",
         "Aktualisiert. Pakete in allen Quellen: {count}",
     ),
     "No source answered. Packages in stored lists: {count}": (
         "沒有任何來源回應。先前存下的清單裡有 {count} 個套件",
-        "没有任何来源响应。之前存下的列表里有 {count} 个包",
+        "没有任何来源响应。本地缓存列表中有 {count} 个扩展包",
         "どの取得元からも応答がありません。保存済みの一覧のパッケージ数：{count}",
         "응답한 출처가 없습니다. 저장된 목록의 패키지 수: {count}",
         "Keine Quelle hat geantwortet. Pakete in den gespeicherten Listen: {count}",
@@ -194,7 +194,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Package not found: {name}": (
         "沒有「{name}」這個套件",
-        "没有“{name}”这个包",
+        "没有“{name}”这个扩展包",
         "「{name}」というパッケージはありません",
         "'{name}' 패키지가 없습니다",
         "Ein Paket '{name}' gibt es nicht",
@@ -214,7 +214,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "In {path} liegt keine config.yaml",
     ),
     # kt list, kt info
-    "Packages": ("套件", "包", "パッケージ", "패키지", "Pakete"),
+    "Packages": ("套件", "扩展包", "パッケージ", "패키지", "Pakete"),
     "used where it is": (
         "直接使用原本的資料夾",
         "直接使用原来的文件夹",
@@ -267,7 +267,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "terrariums": ("生態瓶", "生态瓶", "テラリウム", "테라리움", "Terrarien"),
     "No package is installed yet. Ready-made creatures: {command}": (
         "還沒有安裝套件。要現成的生物：{command}",
-        "还没有安装任何包。要现成的生物：{command}",
+        "尚未安装任何扩展包。获取现成的生物：{command}",
         "パッケージはまだありません。用意されたクリーチャーを入れるには: {command}",
         "아직 설치된 패키지가 없습니다. 준비된 크리처를 받으려면: {command}",
         "Noch ist kein Paket installiert. Fertige Kreaturen: {command}",
@@ -309,7 +309,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "invalid package name {name} (use a-z, 0-9, - and _)": (
         "{name} 不能當套件名稱（只用 a-z、0-9、- 和 _）",
-        "{name} 不能作为包名称（只用 a-z、0-9、- 和 _）",
+        "{name} 不能作为扩展包名称（只能用 a-z、0-9、- 和 _）",
         "{name} はパッケージ名に使えません（a-z、0-9、-、_ だけを使ってください）",
         "{name}은(는) 패키지 이름으로 쓸 수 없습니다(a-z, 0-9, -, _만 쓰세요)",
         "{name} geht nicht als Paketname (nur a-z, 0-9, - und _)",

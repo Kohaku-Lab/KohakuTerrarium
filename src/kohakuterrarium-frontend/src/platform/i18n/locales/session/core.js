@@ -166,7 +166,7 @@ export default {
     "transcript.startIn": "聊天记录开头 · {folder}",
     "folder.other": "更换",
     "folder.change": "更换工作目录：{path}",
-    "chat.dropHint": "松开以附加文件",
+    "chat.dropHint": "松开即可添加附件",
     "composer.remove": "移除 {name}",
     "composer.noTab": "请先选一个聊天再发送。",
     "composer.notConnected": "还没连接到对话。",
