@@ -172,6 +172,27 @@ WORDS: dict[str, tuple[str, ...]] = {
         "모델에 실제로 한 번 질문(약간의 비용이 들 수 있음)",
         "Dem Modell auch eine echte Frage stellen (kann ein wenig kosten)",
     ),
+    "Write down what this KT is and how it is installed, and start Claude Code, Codex or Antigravity with it to find the fault and, if you want, report it.": (
+        "寫下這個 KT 的版本和安裝方式，並啟動 Claude Code、Codex 或 Antigravity 找出問題；你同意的話，也能幫你回報。",
+        "写下这个 KT 的版本和安装方式，并启动 Claude Code、Codex 或 Antigravity 找出问题；你同意的话，也能帮你反馈。",
+        "この KT のバージョンとインストール方法を書き出し、Claude Code、Codex、Antigravity のいずれかを起動して原因を調べます。希望すれば報告も手伝います。",
+        "이 KT의 버전과 설치 방식을 적고 Claude Code, Codex 또는 Antigravity를 시작해 문제를 찾습니다. 원하면 제보도 돕습니다.",
+        "Schreibt auf, welches KT das ist und wie es installiert wurde, und startet damit Claude Code, Codex oder Antigravity, um den Fehler zu finden und auf Wunsch zu melden.",
+    ),
+    "The agent to start (default: the one that is installed; of several, KT asks)": (
+        "要啟動的 agent（預設：已安裝的那一個；有好幾個時會問你）",
+        "要启动的 agent（默认：已安装的那一个；有好几个时会问你）",
+        "起動するエージェント（既定：インストール済みのもの。複数あれば尋ねる）",
+        "시작할 에이전트(기본값: 설치된 것, 여러 개면 물어봄)",
+        "Der Agent, der startet (Standard: der installierte; bei mehreren fragt KT)",
+    ),
+    "The model the agent uses (default: the one it uses anyway)": (
+        "agent 使用的模型（預設：它平常用的那個）",
+        "agent 使用的模型（默认：它平时用的那个）",
+        "エージェントが使うモデル（既定：普段使うもの）",
+        "에이전트가 쓸 모델(기본값: 평소 쓰는 것)",
+        "Das Modell des Agenten (Standard: sein übliches)",
+    ),
     "The provider, for example codex, openai, anthropic or openrouter (kt config key list shows all)": (
         "供應商，例如 codex、openai、anthropic、openrouter（kt config key list 會列出全部）",
         "供应商，例如 codex、openai、anthropic、openrouter（kt config key list 会列出全部）",

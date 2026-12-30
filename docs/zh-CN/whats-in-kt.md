@@ -401,6 +401,7 @@ KohakuTerrarium（KT）是给 Agent 安家的地方。在 KT 里，一个 Agent 
 - **公司网络** `大改`：网络代理、代理脚本、系统证书。[指南](guides/company-networks.md)
 - **换电脑** `大改`：复制一个文件夹就行。[备份与搬家](guides/back-up-and-move.md)
 - **`kt doctor`** `大改` 检查安装、网络和模型，并指出该怎么修。
+- **`kt triage`** `新增`：让你的 Claude Code、Codex 或 Antigravity 找出 KT 哪里有问题。[说明](reference/cli.md#kt-triage)
 
 ## 用 KT 做开发
 

@@ -402,6 +402,7 @@ Switched on and off while a creature runs. [Guide](guides/plugins.md) · [Refere
 - **Company networks** `changed`: proxies, proxy scripts, certificates of the system. [Guide](guides/company-networks.md)
 - **To another computer** `changed`: copy one folder. [Back up and move](guides/back-up-and-move.md)
 - **`kt doctor`** `changed` checks the install, the network and the model, and names what helps.
+- **`kt triage`** `new` has your Claude Code, Codex or Antigravity find out what is wrong with KT. [Reference](reference/cli.md#kt-triage)
 
 ## Build with KT
 

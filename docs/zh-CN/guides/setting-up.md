@@ -100,6 +100,8 @@ npm run build --prefix src/kohakuterrarium-frontend
 
 ## 出问题的时候
 
+电脑上有 Claude Code、Codex 或 Antigravity 的话，可以让它来找原因：[`kt triage`](../reference/cli.md#kt-triage) 会启动它，并告诉它你这个 KT 的情况。KT 本身启动不了时也能用。
+
 - **KT 提示自己缺了文件，或各部分对不上。** 可能是更新中途断了，也可能是别的扩展包动了 KT 依赖的某个库。运行它给出的命令就行，对话和设置不会丢。`kt doctor` 会列出所有问题。
 - **挪过安装目录或更新中途断掉之后，找不到 `kt`，或它说找不到自己的 Python。** 这时 KT 的任何部分都跑不起来，按当初的方式重装一遍，比如 `<folder>/bin/python -m pip install --force-reinstall --no-deps kohakuterrarium`（Windows 上是 `<folder>\Scripts\python.exe`）。
 - **更新了却没变化，`kt --version` 还是旧版本号。** `PATH` 里还有另一个 KT 排在前面，比如应用带的那个排在 pip 装的前面。`kt --version` 会把它们全列出来，并给出删掉每一个的命令。

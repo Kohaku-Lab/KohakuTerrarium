@@ -52,7 +52,7 @@ USES_PACKAGES = frozenset({"run", "resume", "model", *TERMINAL_DOORS})
 RUNS_CREATURES = frozenset({"run", *TERMINAL_DOORS})
 
 # Commands that work in the folder of ``--home-dir``. Others look for a server with it.
-WORKS_IN_HOME_DIR = frozenset({"admin", "config", "doctor", "login", "setup"})
+WORKS_IN_HOME_DIR = frozenset({"admin", "config", "doctor", "login", "setup", "triage"})
 
 ready_libraries = deferred("kohakuterrarium.cli.install.libraries:ready_libraries")
 format_version_report = deferred(
@@ -112,9 +112,10 @@ def _run(args: argparse.Namespace) -> int:
 
 
 def _run_ready(args: argparse.Namespace) -> int:
-    if args.command != "uninstall":
+    if args.command not in ("uninstall", "triage"):
         note_first_use()
-    note_place()
+    if args.command != "triage":
+        note_place()
     if args.command in RUNS_CREATURES:
         import_numpy()
     if args.command in USES_PACKAGES:

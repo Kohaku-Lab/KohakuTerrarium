@@ -254,6 +254,22 @@ kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 - `--ping`：另外進行一次真實（會計費）的模型呼叫。
 - `--home-dir`: 伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
+### `kt triage`
+
+把 KT 的問題交給這台電腦上的 Claude Code、Codex 或 Antigravity。agent 會問你出了什麼問題，查看日誌、安裝狀況和你這一版的原始碼，告訴你找到什麼；要動手修或回報 issue 之前，都會先問你。
+
+```
+kt triage [--agent claude|codex|agy] [--model NAME] [--home-dir PATH]
+```
+
+- `--agent`：用哪個 agent。不寫就啟動已安裝的那一個；有好幾個時會問你。
+- `--model`：agent 使用的模型。
+- `--home-dir`：設定資料夾不在 `~/.kohakuterrarium` 時，在這裡指定。
+
+就算 KT 因為缺函式庫或檔案損壞而啟動不了，這個指令還是能用，也會把原因告訴 agent。
+
+KT 會在 `~/.kohakuterrarium/triage/` 底下建一個資料夾，並在裡面啟動 agent。`context.md` 寫著版本、安裝方式、伺服器有沒有在執行、日誌和設定放在哪裡，以及哪些檔案存有金鑰、token 或登入資料，agent 不可以讀；`triage-playbook.md` 寫著該怎麼查。這三個 agent 都沒裝時，`kt triage` 會印出一段話，你可以交給任何其他 agent。agent 讀到的內容會傳給它的廠商，和你平常跟它對話一樣。
+
 ### `kt validate`
 
 分享之前檢查套件、生物或配方，不需要模型。

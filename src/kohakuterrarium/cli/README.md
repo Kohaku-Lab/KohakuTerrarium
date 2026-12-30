@@ -35,6 +35,7 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | `doctor/left_programs.py` | The part of `kt doctor` about programs that commands left running and whose KT has ended |
 | `doctor/way_out.py`     | The part of `kt doctor` about the way to the internet: proxy, certificates, what is out of reach |
 | `doctor/speeds.py`      | The part of `kt doctor` that measures the places KT downloads from |
+| `doctor/triage.py`      | `kt triage`; the work is in `hosting/triage/` |
 | `auth.py`        | `kt login`: API key / Codex OAuth flow for a backend                                                                    |
 | `setup/`         | `kt setup`: connect a model by questions (`dialog.py`) or flags (`headless.py`), then start (`command.py`)             |
 | `packages/packages.py`    | `kt list` / `kt info` / `kt install` / `kt uninstall` / `kt update` / `kt edit`                                          |

@@ -116,6 +116,8 @@ it again; all of them are in Settings → **Learn KT**. Whoever already has sess
 
 ## When something does not work
 
+With Claude Code, Codex or Antigravity on the computer, let it look: [`kt triage`](../reference/cli.md#kt-triage) starts it with all it needs to know about your KT. It works when KT itself does not start.
+
 - **KT says that parts of it are missing or do not fit together.** An update broke off, or another package changed a library of KT. Run the command it names; sessions and settings stay. `kt doctor` lists everything that is wrong.
 - **`kt` is not found, or says that its Python is not there, after its folder was moved or an update broke off.** Nothing of KT runs then, so install it again the way you did, for example `<folder>/bin/python -m pip install --force-reinstall --no-deps kohakuterrarium` (on Windows `<folder>\Scripts\python.exe`).
 - **An update changed nothing: `kt --version` still shows the old version.** Another KT comes first on `PATH`, such as the one of the app before the one of pip. `kt --version` lists them all and the command that removes each.

@@ -244,7 +244,7 @@ exclude = ["kohakuterrarium-frontend*"]
 
 [tool.setuptools.package-data]
 "kohakuterrarium.builtin_skills" = ["**/*.md"]
-"kohakuterrarium.hosting" = ["on_phone/skills/**/*.md"]
+"kohakuterrarium.hosting" = ["on_phone/skills/**/*.md", "triage/PLAYBOOK.md"]
 "kohakuterrarium.builtins.module_words" = ["*.json"]
 "kohakuterrarium.builtins.subagents" = ["*.md"]
 "kohakuterrarium.builtins.tool_words" = ["*.json"]

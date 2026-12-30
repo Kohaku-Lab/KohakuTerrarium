@@ -352,6 +352,28 @@ kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 - `--ping`: also make one real, billed model call.
 - `--home-dir`: folder of the server, when it was started with one of its own (`--home-dir` or `KT_CONFIG_DIR`).
 
+### `kt triage`
+
+Hand a problem with KT to Claude Code, Codex or Antigravity on this computer. The agent asks what
+went wrong, looks at the logs, the install and the source of your version, tells you what it found,
+and asks before it repairs something or files an issue.
+
+```
+kt triage [--agent claude|codex|agy] [--model NAME] [--home-dir PATH]
+```
+
+- `--agent`: which agent. Without it the one that is installed starts; of several, KT asks.
+- `--model`: the model the agent uses.
+- `--home-dir`: another config folder than `~/.kohakuterrarium`.
+
+It works when KT itself does not start because a library is missing or a file is damaged; the agent is told why.
+
+KT writes a folder below `~/.kohakuterrarium/triage/` and starts the agent in it: `context.md` with the
+versions, how KT is installed, whether a server runs, where logs and settings lie, and which files the
+agent must not read because they hold keys, tokens or logins; and `triage-playbook.md`, which says how to
+go about it. Without one of the three agents, `kt triage` prints the message to give to any other one.
+What the agent reads goes to its maker, as in every conversation with it.
+
 ### `kt validate`
 
 Check a package, a creature or a recipe before you share it, without a model.
