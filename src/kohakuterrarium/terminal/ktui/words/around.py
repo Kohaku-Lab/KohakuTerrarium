@@ -354,7 +354,7 @@ WORDS = {
     ),
     "restore this one": (
         "還原這一版",
-        "恢复这一版",
+        "还原这一版",
         "この版に戻す",
         "이 버전으로 되돌리기",
         "diese wiederherstellen",
@@ -375,7 +375,7 @@ WORDS = {
     ),
     "Restored": (
         "已還原",
-        "已恢复",
+        "已还原",
         "元に戻しました",
         "되돌렸습니다",
         "Wiederhergestellt",
@@ -1180,7 +1180,7 @@ WORDS = {
     ),
     "Restored an earlier version": (
         "還原較早的一版",
-        "恢复较早的一版",
+        "还原较早的一版",
         "以前の版を復元",
         "이전 버전 복원",
         "Frühere Version zurückgeholt",

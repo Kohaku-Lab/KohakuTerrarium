@@ -353,7 +353,7 @@ WORDS = {
     ),
     "Try again": (
         "再試一次",
-        "再试一次",
+        "重试",
         "もう一度試す",
         "다시 시도",
         "Erneut versuchen",

@@ -78,7 +78,7 @@ export default {
   'toy.full': ['That is enough for this terrarium.', '先這樣，生態瓶裡很擠了。', '先这样，生态瓶里很挤了。'],
   'toy.new': ['{id} is here, in a terrarium of its own.', '{id} 來了，住在自己的生態瓶裡。', '{id} 来了，住在自己的生态瓶里。'],
   'toy.born': ['{parent} spawned {id}, in the same terrarium.', '{parent} 開了 {id}，同一個生態瓶。', '{parent} 创建了帮手 {id}，在同一个生态瓶里。'],
-  'looks.h': ['You can step in anywhere', '哪個畫面都能直接動手', '生物干到一半，你也能插手'],
+  'looks.h': ['You can step in anywhere', '哪個畫面都能直接動手', '哪个界面都能随时插手'],
   'looks.window': ['`Ctrl+K` finds what was said', '`Ctrl+K` 連聊過的話都搜得到', '`Ctrl+K` 能搜到聊过的话'],
   'looks.window.1': [
     'In every session, running or saved. Settings, commands and Pearls are in the same field.',
