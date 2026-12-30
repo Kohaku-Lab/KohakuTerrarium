@@ -67,6 +67,18 @@ def repair_lines(found: Sequence[Fault]) -> list[str]:
     return [say(INSTALL_AGAIN, site=SITE)]
 
 
+def misfit(package: str) -> str:
+    """That the library ``package`` is not one KT can use, and the command that repairs
+    it, in one line; empty when it fits. Reads the file lists of every library."""
+    found = [
+        fault
+        for fault in faults()
+        if fault.package.lower() == package and fault.kind != NEWER
+    ]
+    lines = (*fault_lines(found), " ".join(repair_lines(found))) if found else ()
+    return "; ".join(" ".join(line.split()) for line in lines)
+
+
 def _causes(error: BaseException | None) -> Iterator[BaseException]:
     while error is not None:
         yield error
@@ -122,6 +134,7 @@ __all__ = [
     "explained_text",
     "fault_lines",
     "install_lines",
+    "misfit",
     "newer_lines",
     "outdated_lines",
     "repair_lines",

@@ -85,7 +85,7 @@ def _needs(texts: Iterable[str], extras: set[str]) -> Iterator[Requirement]:
 def _is_newer(need: Requirement, version: str) -> bool:
     """Whether ``version`` is only above what KT is tested with.
 
-    ``~=`` in the line of ``pyproject.toml`` says that a newer version breaks KT.
+    ``~=`` or ``!=`` in the line of ``pyproject.toml`` says that a newer version breaks KT.
     """
     if any(spec.operator == "~=" for spec in need.specifier):
         return False

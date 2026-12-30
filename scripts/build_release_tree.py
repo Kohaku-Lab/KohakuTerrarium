@@ -57,6 +57,9 @@ FILES = "https://files.pythonhosted.org/packages/"
 # The oldest glibc a Linux tree runs on (MIN_GLIBC in packaging/terminal/install.sh).
 GLIBC_FLOOR = (2, 28)
 
+# A release cannot change its libraries for a package, and kt-agy works with mcp 1.x.
+HELD = ("mcp<2",)
+
 # Compiled packages the framework cannot do without; importing them loads their libraries.
 NATIVE_MODULES = (
     "bcrypt",
@@ -244,6 +247,7 @@ def _pip_install_to(target: Path, source: str, extras: str, report: Path) -> Non
         "--report",
         str(report),
         spec,
+        *HELD,
     ]
     print(f"[release-tree] $ {' '.join(cmd)}", flush=True)
     with tempfile.TemporaryDirectory() as scratch:

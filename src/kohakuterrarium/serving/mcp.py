@@ -14,7 +14,6 @@ from urllib.parse import urlsplit
 
 import httpx
 import uvicorn
-from mcp.types import LATEST_PROTOCOL_VERSION
 
 from kohakuterrarium.api.mcp.tools import create_app
 from kohakuterrarium.api.remote_access.shared_address import has_open
@@ -30,6 +29,7 @@ from kohakuterrarium.hosting.tunnel.openai.client import (
     probe_client,
 )
 from kohakuterrarium.hosting.tunnel.running import Reader
+from kohakuterrarium.mcp.sdk import newest_handshake
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.management import (
     management_snapshot,
@@ -38,9 +38,12 @@ from kohakuterrarium.mcp_server.management import (
     stop_requested,
 )
 from kohakuterrarium.utils.config_dir import speaks_from
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.lock import FileLockBusy
 from kohakuterrarium.utils.network import host_api
 from kohakuterrarium.utils.process.interpreter import python_command
+
+misfit = deferred("kohakuterrarium.utils.install.trouble:misfit")
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +82,7 @@ async def probe_public(record, instance_id: str) -> bool:
                     "id": 1,
                     "method": "initialize",
                     "params": {
-                        "protocolVersion": LATEST_PROTOCOL_VERSION,
+                        "protocolVersion": newest_handshake(),
                         "capabilities": {},
                         "clientInfo": {"name": "kt-ingress-check", "version": "1"},
                     },
@@ -412,8 +415,8 @@ async def serve(store: EndpointStore, run_id: str) -> None:
             base_dir=store.home_dir,
         )
         snapshot["instance_id"] = app.state.mcp_instance_id
-        logging.getLogger("httpx").setLevel(logging.WARNING)
-        logging.getLogger("httpcore").setLevel(logging.WARNING)
+        for library in ("httpx", "httpcore", "httpx2", "httpcore2"):
+            logging.getLogger(library).setLevel(logging.WARNING)
         server = QuietServer(
             uvicorn.Config(
                 app,
@@ -442,9 +445,9 @@ async def serve(store: EndpointStore, run_id: str) -> None:
             if not stop_requested(store, run_id):
                 snapshot["error"] = "Local server exited"
     except Exception as exc:
-        snapshot.update(
-            state="failed", error=str(exc).replace(record.secret, "<redacted>")
-        )
+        said = str(exc) if isinstance(exc, (OSError, RuntimeError)) else misfit("mcp")
+        said = (said or str(exc)).replace(record.secret, "<redacted>")
+        snapshot.update(state="failed", error=said)
     finally:
         if management is not None:
             management.cancel()

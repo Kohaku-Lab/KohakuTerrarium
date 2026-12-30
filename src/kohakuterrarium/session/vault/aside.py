@@ -23,6 +23,7 @@ from kohakuterrarium.session.vault.read import open_read_file
 from kohakuterrarium.session.vault.states import NotEarlierError, missing_of_whole
 from kohakuterrarium.utils.config_dir import config_dir, config_path
 from kohakuterrarium.utils.file.atomic import replace_file
+from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -82,12 +83,23 @@ def _files() -> Iterator[Path]:
 
 
 def _files_of(session: str | Path) -> list[Path]:
-    """The whole session comes before what was to be added to it."""
-    folders = (config_path() / _FOLDER, _temporary())
-    files = [
-        folder / _name(session, end) for end in (_WHOLE, _ENDING) for folder in folders
-    ]
-    return [file for file in files if file.exists()]
+    """What is kept for ``session``, whatever name of its folder it was closed under.
+
+    The whole session comes before what was to be added to it.
+    """
+    found = [file for file in _files() if _is_for(file, session)]
+    return sorted(found, key=lambda file: not file.name.endswith(_WHOLE))
+
+
+def _is_for(file: Path, session: str | Path) -> bool:
+    if file.name in (_name(session), _name(session, _WHOLE)):
+        return True
+    try:
+        named = _rows(file, _ABOUT)[b"session"]
+    except Exception as error:  # noqa: BLE001 - it may be for another session
+        logger.warning("Kept rows unreadable", path=str(file), error=str(error))
+        return False
+    return file_key(named) == file_key(session)
 
 
 def _first_place(

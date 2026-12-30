@@ -22,6 +22,7 @@ from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm import ScriptEntry
 from tests.helpers.computer.fake_computer import FakePlace
+from tests.helpers.network.mcp_agent import SMALL_SERVER_IMPORT
 
 pytestmark = pytest.mark.timeout(120)
 
@@ -43,7 +44,7 @@ OPEN = {
 SERVER = """
 import sys
 from pathlib import Path
-from mcp.server.fastmcp import FastMCP
+FASTMCP
 
 Path(sys.argv[1]).write_text("started")
 server = FastMCP("greeter")
@@ -129,7 +130,9 @@ async def test_every_way_obeys_the_rules_of_the_user(tmp_path, monkeypatch):
     out.mkdir()
     for name in ("alpha", "bravo", "delta"):
         (out / f"{name}.txt").write_text(f"SECRET-{name}", "utf-8")
-    (tmp_path / "server.py").write_text(SERVER, "utf-8")
+    (tmp_path / "server.py").write_text(
+        SERVER.replace("FASTMCP", SMALL_SERVER_IMPORT), "utf-8"
+    )
     other = out / "bob"
     other.mkdir()
     bob = {"name": "bob", "system_prompt": "You are bob.", "input": {"type": "none"}}

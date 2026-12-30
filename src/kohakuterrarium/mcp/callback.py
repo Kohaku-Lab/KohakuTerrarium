@@ -6,10 +6,12 @@ import secrets
 import socket
 import threading
 from contextlib import suppress
+from typing import Any
 from urllib.parse import parse_qs, urlsplit
 from weakref import finalize
 
 from kohakuterrarium.errors import MCPConfigError
+from kohakuterrarium.mcp.sdk import signed_in
 from kohakuterrarium.utils.browser_page import shown_in_browser
 from kohakuterrarium.utils.network.listening import keep_listening
 from kohakuterrarium.utils.network.staying import end_stays, stay
@@ -71,7 +73,7 @@ def _authorization(url: str) -> dict[str, list[str]]:
         raise MCPConfigError("Invalid OAuth authorization URL") from None
 
 
-def _has_code(result: asyncio.Future[tuple[str, str]]) -> bool:
+def _has_code(result: asyncio.Future[tuple[str, str, str | None]]) -> bool:
     return result.done() and not result.cancelled() and result.exception() is None
 
 
@@ -81,7 +83,7 @@ class BrowserCallback:
     With ``uri=None`` a fresh ``127.0.0.1`` port is reserved for client
     registration; a saved loopback callback URI is validated and reused.
     ``redirect`` opens the authorization URL and awaits a state-verified
-    callback; ``wait`` returns the ``(code, state)`` pair for the SDK. The page of a
+    callback; ``wait`` returns the code and the state for the SDK. The page of a
     callback that was taken can be loaded again for a while, until the next sign-in.
     """
 
@@ -90,7 +92,7 @@ class BrowserCallback:
         self._reserved: socket.socket | None = None
         self._finalizer: finalize | None = None
         self._server: asyncio.Server | None = None
-        self._result: asyncio.Future[tuple[str, str]] | None = None
+        self._result: asyncio.Future[tuple[str, str, str | None]] | None = None
         self._state: str | None = None
         self._clients: set[asyncio.StreamWriter] = set()
         self._tasks: set[asyncio.Task[None]] = set()
@@ -209,7 +211,8 @@ class BrowserCallback:
             elif len(codes) != 1 or not codes[0]:
                 return
             else:
-                result.set_result((codes[0], states[0]))
+                issuer = params.get("iss", [None])[0]
+                result.set_result((codes[0], states[0], issuer))
             writer.write(_RESPONSE)
             await writer.drain()
         except (
@@ -248,8 +251,8 @@ class BrowserCallback:
         for writer in list(self._clients):
             writer.close()
 
-    async def wait(self) -> tuple[str, str]:
-        """Return the ``(code, state)`` pair captured by ``redirect``."""
+    async def wait(self) -> Any:
+        """What ``redirect`` captured, as the SDK takes it."""
         if self._result is None:
             raise MCPConfigError("No browser authorization in progress")
-        return await asyncio.shield(self._result)
+        return signed_in(*await asyncio.shield(self._result))

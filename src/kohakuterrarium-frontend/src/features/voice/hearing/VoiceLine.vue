@@ -6,7 +6,7 @@
       <template v-if="state === 'recording'">
         <VoiceLevels :levels="voice.levels.value" />
         <span class="tabular-nums text-warm-500" data-test="voice-time">{{ time }}</span>
-        <span v-if="hearingModel" class="flex-1 basis-20 min-w-0 truncate text-warm-500" :title="t('voice.goesTo', { model: hearingModel })" data-test="voice-goes-to">{{ hearingModel }}</span>
+        <span v-if="goesTo" class="flex-1 basis-20 min-w-0 truncate text-warm-500" :title="t('voice.goesTo', { model: goesTo })" data-test="voice-goes-to">{{ goesTo }}</span>
       </template>
       <span class="ml-auto shrink-0 flex items-center gap-1">
         <button type="button" :class="QUIET" data-test="voice-discard" @mousedown.prevent @click="voice.cancel()">{{ t("voice.discard") }}</button>
@@ -26,8 +26,10 @@
     <template v-else>
       <span class="shrink-0" :class="wrong ? 'i-carbon-warning text-amber-shadow dark:text-amber-light' : 'i-carbon-microphone-off text-warm-500'" aria-hidden="true" />
       <span class="flex-1 basis-48 min-w-0 text-warm-700 dark:text-warm-200 break-words" role="status" data-test="voice-problem">{{ said }}</span>
+      <span v-if="retries && retryTo" class="shrink-0 text-warm-500" data-test="voice-retry-to">{{ t("voice.retryTo", { model: retryTo }) }}</span>
       <button v-if="repair" type="button" :class="LOUD" data-test="voice-choose" @click="repair.go()">{{ t(repair.label) }}</button>
-      <button v-if="again" type="button" :class="LOUD" data-test="voice-retry" @click="voice.retry()">{{ t(state === "dropped" ? "voice.getBack" : "voice.retry") }}</button>
+      <button v-if="retries" type="button" :class="LOUD" data-test="voice-retry" @click="voice.retry()">{{ t(state === "dropped" ? "voice.getBack" : "voice.retry") }}</button>
+      <button v-for="option in options" :key="option.kind" type="button" :class="blocked ? LOUD : QUIET" :data-test="option.kind === 'server' ? 'voice-retry-kt' : 'voice-retry-client'" @click="voice.retryWith(option.source)">{{ option.kind === "server" ? t("voice.tryKt") : t("voice.tryClient", { model: option.label }) }}</button>
       <button type="button" :class="[QUIET, 'inline-flex items-center']" :title="t(again ? 'voice.forget' : 'voice.close')" :aria-label="t(again ? 'voice.forget' : 'voice.close')" data-test="voice-dismiss" @click="voice.dismiss()"><span :class="again ? 'i-carbon-trash-can' : 'i-carbon-close'" /></button>
     </template>
   </div>
@@ -54,9 +56,22 @@ const LOUD = `${BUTTON} font-medium text-iolite dark:text-iolite-light hover:bg-
 const { t } = useI18n()
 const state = computed(() => props.voice.state.value)
 const problem = computed(() => props.voice.problem.value)
+/** The source the recording began with, also when this browser was chosen meanwhile. */
+const goesTo = computed(() => {
+  const model = props.voice.bound.value
+  return model?.kind === "client" ? model.label : hearingModel.value
+})
 const shown = computed(() => state.value !== "idle")
 const wrong = computed(() => state.value === "failed" && problem.value?.code !== "waits")
 const again = computed(() => state.value === "dropped" || props.voice.hasRecording.value)
+const blocked = computed(() => again.value && props.voice.retryBlocked.value)
+const retries = computed(() => again.value && !blocked.value)
+const options = computed(() => (again.value ? props.voice.retryOptions.value : []))
+const retryTo = computed(() => {
+  const source = props.voice.retrySource.value
+  if (!source) return ""
+  return source.kind === "client" ? source.label : hearingModel.value || t("voice.ktModel")
+})
 const repair = computed(() => state.value === "failed" && repairOf(problem.value?.code))
 const said = computed(() => {
   if (state.value === "dropped") return t("voice.dropped")

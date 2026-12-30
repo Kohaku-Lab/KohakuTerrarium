@@ -118,6 +118,7 @@ export function createMockHost(options = {}) {
     "file-view": new Map(),
     "graph-badge": new Map(),
     "graph-panel": new Map(),
+    "voice-recognizer": new Map(),
   }
   const overlayVisible = reactive({})
   const storageData = new Map()
@@ -171,6 +172,7 @@ export function createMockHost(options = {}) {
     registerFileView: provide("file-view"),
     registerGraphBadge: provide("graph-badge"),
     registerGraphPanel: provide("graph-panel"),
+    registerVoiceRecognizer: provide("voice-recognizer"),
     scopeKey: crypto.randomUUID(),
     storage: {
       get: (key, fallback = null) => (storageData.has(key) ? storageData.get(key) : fallback),

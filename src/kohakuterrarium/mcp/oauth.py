@@ -8,7 +8,6 @@ from contextlib import aclosing
 from urllib.request import parse_http_list
 from weakref import WeakValueDictionary
 
-import httpx
 from mcp.client.auth import OAuthClientProvider
 from mcp.client.auth.utils import extract_field_from_www_auth
 from mcp.shared.auth import (
@@ -21,6 +20,7 @@ from mcp.shared.auth import (
 
 from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.mcp.callback import BrowserCallback
+from kohakuterrarium.mcp.sdk import http
 from kohakuterrarium.utils.config_dir import config_dir
 
 try:
@@ -103,7 +103,7 @@ class _Store:
         data = json.loads(self.raw)
         client = OAuthClientInformationFull.model_validate(data["client"])
         metadata = OAuthMetadata.model_validate(data["metadata"])
-        if not client.issuer or httpx.URL(str(client.issuer)) != httpx.URL(
+        if not client.issuer or http.URL(str(client.issuer)) != http.URL(
             str(metadata.issuer)
         ):
             raise MCPConfigError("Mismatched MCP issuer")
@@ -115,7 +115,12 @@ class _Store:
                 ProtectedResourceMetadata.model_validate(resource)
             )
         if data.get("token"):
-            self.token = OAuthToken.model_validate(data["token"])
+            # A grant that 1.x kept does not name its issuer, without which 2.x drops it.
+            of = {
+                "bound_issuer": str(metadata.issuer),
+                "bound_client_id": client.client_id,
+            }
+            self.token = OAuthToken.model_validate({**of, **data["token"]})
             self.context.token_expiry_time = data["expires"]
 
     async def save(self):
@@ -123,7 +128,7 @@ class _Store:
         if (
             not self.client.issuer
             or not metadata
-            or httpx.URL(str(self.client.issuer)) != httpx.URL(str(metadata.issuer))
+            or http.URL(str(self.client.issuer)) != http.URL(str(metadata.issuer))
         ):
             raise MCPConfigError("MCP registration has no verified issuer")
         data = dict(
@@ -266,7 +271,7 @@ def auth_for(config):
         for k in config.headers
     ):
         return None
-    url = httpx.URL(config.url)
+    url = http.URL(config.url)
     if not _allowed(url, True) or url.query:
         return None
     key = _key(config)

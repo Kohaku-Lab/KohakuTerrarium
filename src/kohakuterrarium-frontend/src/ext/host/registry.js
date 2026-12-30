@@ -46,6 +46,11 @@ import {
   widgetRenderers,
 } from "@/ext/kinds/chat/widgets"
 import {
+  VOICE_RECOGNIZER_KIND,
+  clearVoiceRecognizers,
+  registerVoiceRecognizer,
+} from "@/ext/kinds/recognizers"
+import {
   contributionComponents,
   contributionKey,
   extState,
@@ -87,6 +92,7 @@ export const MOUNT_OWNER_KINDS = {
   "graph-panel": "package",
   "tray-item": "package",
   "notification-channel": "package",
+  "voice-recognizer": "package",
 }
 
 const HANDLER_KINDS = ["command", "action", "tray-item", "notification-channel"]
@@ -338,6 +344,8 @@ export function registerContribution(pkg, contribution, record = null) {
         options: actionOptions(contribution.action),
       })
       break
+    case "voice-recognizer":
+      break
     default:
       return null
   }
@@ -374,6 +382,7 @@ export function unregisterAllContributions() {
   unregisterCommands(removed.filter((r) => r.kind === "command").map((r) => r.key))
   unregisterRenderers(removed.map((r) => r.key))
   unregisterWidgetRenderersByKey(removed.map((r) => r.key))
+  clearVoiceRecognizers()
   contributionComponents.clear()
 }
 
@@ -462,6 +471,31 @@ export function provideContributionComponent(pkg, kind, id, component, options =
         )
     }
   }
+}
+
+/**
+ * Store the recognise function of a manifest-declared ``voice-recognizer``,
+ * bound to the ``signal`` of the package's handle.
+ */
+export function provideVoiceRecognizer(pkg, id, recognize, signal) {
+  if (typeof id !== "string" || !id) {
+    throw new Error(`${pkg}: registerVoiceRecognizer needs an id`)
+  }
+  if (typeof recognize !== "function") {
+    throw new Error(`${pkg}: registerVoiceRecognizer ${id} needs a function`)
+  }
+  const declared = findContribution(pkg, id)
+  if (!declared) {
+    throw new Error(`${pkg}: voice-recognizer ${id} is not declared in the package manifest`)
+  }
+  if (declared.kind !== VOICE_RECOGNIZER_KIND) {
+    throw new Error(`${pkg}: ${id} is declared as a ${declared.kind}, not a voice-recognizer`)
+  }
+  return registerVoiceRecognizer({
+    key: contributionKey(pkg, id),
+    engine: recognize,
+    signal,
+  })
 }
 
 /** Apply a package's ``version`` option to its registered message renderer. */

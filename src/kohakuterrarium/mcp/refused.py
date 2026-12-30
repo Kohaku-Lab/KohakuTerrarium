@@ -11,7 +11,7 @@ from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.outside.refused import refusal_by
 from kohakuterrarium.utils.refusal import MCP, Refusal
 
-httpx = deferred_module("httpx")
+sdk = deferred_module("kohakuterrarium.mcp.sdk")
 
 
 def refusal_of_server(name: str, exc: BaseException) -> Refusal | None:
@@ -38,12 +38,12 @@ def refusal_of_server(name: str, exc: BaseException) -> Refusal | None:
     if isinstance(exc, MCPTimeoutError) and not exc.url:
         return Refusal("starting", service)
     if isinstance(exc, MCPTimeoutError) or isinstance(
-        cause, (httpx.TimeoutException, httpx.RemoteProtocolError)
+        cause, (sdk.http.TimeoutException, sdk.http.RemoteProtocolError)
     ):
         return Refusal("away", service)
-    if isinstance(cause, (httpx.TransportError, ConnectionError)):
+    if isinstance(cause, (sdk.http.TransportError, ConnectionError)):
         return Refusal("unreached", service, said=str(cause) or type(cause).__name__)
-    if type(cause).__name__ == "McpError":
+    if sdk.code_of(cause) is not None:
         return Refusal("no_server" if exc.url else "ended", service)
     return None
 

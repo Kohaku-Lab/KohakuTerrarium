@@ -3,10 +3,10 @@
     <span class="shrink-0" :class="sign" aria-hidden="true" />
     <VoiceLevels v-if="hears" :levels="talk.levels.value.slice(-10)" />
     <span class="flex-1 basis-28 min-w-0 text-warm-700 dark:text-warm-200 break-words" role="status">{{ said }}</span>
-    <span v-if="hears && hearingModel" class="min-w-0 max-w-32 truncate text-warm-500 max-md:hidden" :title="t('voice.goesTo', { model: hearingModel })">{{ hearingModel }}</span>
+    <span v-if="goesTo" class="min-w-0 max-w-32 truncate text-warm-500" :title="t('voice.goesTo', { model: goesTo })" data-test="talk-goes-to">{{ goesTo }}</span>
     <span class="ml-auto shrink-0 flex items-center gap-1">
       <button v-if="reading" type="button" :class="LOUD" data-test="talk-hush" @mousedown.prevent @click="stopReading()">{{ t("talk.hush") }}</button>
-      <button v-if="repair" type="button" :class="LOUD" @click="repair.go()">{{ t(repair.label) }}</button>
+      <button v-if="repair" type="button" :class="LOUD" data-test="talk-choose" @click="repair.go()">{{ t(repair.label) }}</button>
       <button v-if="failed" type="button" :class="LOUD" data-test="talk-retry" @click="talk.open()">{{ t("voice.retry") }}</button>
       <button v-else-if="talk.state.value === 'paused'" type="button" :class="LOUD" data-test="talk-go-on" @click="talk.open()">{{ t("talk.goOn") }}</button>
       <button v-else type="button" :class="QUIET" data-test="talk-pause" @mousedown.prevent @click="talk.pause()">{{ t("talk.pause") }}</button>
@@ -38,11 +38,17 @@ const LOUD = `${BUTTON} font-medium text-iolite dark:text-iolite-light hover:bg-
 const { t } = useI18n()
 const failed = computed(() => props.talk.state.value === "failed")
 const hears = computed(() => props.talk.state.value === "open")
+/** Where what is said is written down: the source bound at the microphone, or the model of KT. */
+const goesTo = computed(() => {
+  const source = props.talk.bound?.value
+  if (!source) return ""
+  return source.kind === "client" ? source.label : hearingModel.value || t("voiceModel.browserServer")
+})
 const repair = computed(() => failed.value && repairOf(props.talk.problem.value?.code))
 /** What goes on now, the nearest to the user first. */
 const doing = computed(() => {
   const state = props.talk.state.value
-  if (state !== "open") return state
+  if (state !== "open") return state === "opening" && props.talk.writing.value ? "writing" : state
   if (props.talk.speaks.value) return "hearing"
   if (reading.value) return "reading"
   if (props.talk.writing.value) return "writing"

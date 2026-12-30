@@ -1,5 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.core.memory.related`."""
 
+import time
+
 import pytest
 
 from kohakuterrarium.core.memory.model import KEPT, NoteChange
@@ -30,3 +32,13 @@ def test_what_a_change_replaced_is_found_in_other_notes(before, now, other, word
     found = out_of_date(before, note, others)
     assert [name for name, _ in found] == words
     assert all(notes == [others[0]] for _, notes in found)
+
+
+def test_a_long_note_without_spaces_is_compared_at_once():
+    """A Chinese note holds up every session of this KT while it is compared."""
+    line = "這份計畫由p4-plan決定，三月上線，由大家一起完成，細節之後再補上去"
+    before = line * 400
+    now = NoteChange(name="plan", text=before.replace("三月", "四月"), by="user")
+    begun = time.perf_counter()
+    out_of_date(before, now, [now])
+    assert time.perf_counter() - begun < 20

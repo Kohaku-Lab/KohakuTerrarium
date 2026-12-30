@@ -119,7 +119,7 @@ async def test_name_model_and_end(desk):
     assert '"Better"' in (await desk("kt_look")).text
     assert (await desk("kt_change", action="model", at=sid)).failed
     store = desk.life.engine._session_stores[sid]
-    desk.book.follows[str(store.path)] = True
+    desk.book.follows[store.kept_path] = True
     ended = await desk("kt_change", action="end", at=sid)
     assert ended.did == {"do": "end", "session": word, "title": "Better", "at": sid}
     assert desk.book.follows == {}, "it does not hear of what it did itself"

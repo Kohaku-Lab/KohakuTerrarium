@@ -7,12 +7,9 @@ import re
 from types import SimpleNamespace
 
 import anyio
-import httpx
 import pytest
-from mcp.shared.exceptions import McpError
 from mcp.types import (
     BlobResourceContents,
-    ErrorData,
     ListResourcesResult,
     ListResourceTemplatesResult,
     ReadResourceResult,
@@ -28,9 +25,11 @@ from kohakuterrarium.errors import (
     MCPToolError,
 )
 from kohakuterrarium.mcp.client import MCPClientManager, MCPServerConfig
+from kohakuterrarium.mcp.sdk import http
+from tests.helpers.network.mcp_agent import ProtocolError, protocol_error
 
-METHOD_NOT_FOUND = McpError(ErrorData(code=-32601, message="Method not found"))
-BROKE = McpError(ErrorData(code=-32603, message="broke"))
+METHOD_NOT_FOUND = protocol_error(-32601, "Method not found")
+BROKE = protocol_error(-32603, "broke")
 WITH_RESOURCES = SimpleNamespace(capabilities=SimpleNamespace(resources=object()))
 
 
@@ -67,18 +66,18 @@ class _Session:
             await asyncio.Event().wait()
         return self.init
 
-    async def list_tools(self, cursor=None):
+    async def list_tools(self, params=None):
         return SimpleNamespace(tools=_answer(self.tools), nextCursor=None)
 
     async def call_tool(self, name, arguments=None):
         self.calls.append((name, arguments))
         return _answer(self.result)
 
-    async def list_resources(self, cursor=None):
-        self.cursors.append(cursor)
+    async def list_resources(self, params=None):
+        self.cursors.append(params and params.cursor)
         return self.pages[min(len(self.cursors), len(self.pages)) - 1]
 
-    async def list_resource_templates(self, cursor=None):
+    async def list_resource_templates(self, params=None):
         return ListResourceTemplatesResult(resourceTemplates=_answer(self.templates))
 
     async def read_resource(self, uri):
@@ -99,9 +98,8 @@ class _Transport:
         return self
 
     async def __aenter__(self):
-        if factory := self.opened_with.get("httpx_client_factory"):
-            async with factory() as client:
-                await client.post(self.opened_with["target"], json={})
+        if client := self.opened_with.get("http_client"):
+            await client.post(self.opened_with["target"], json={})
         return "read", "write"
 
     async def __aexit__(self, *exc):
@@ -120,15 +118,15 @@ def sdk(monkeypatch):
         for name in (
             "stdio.stdio_client",
             "sse.sse_client",
-            "streamable_http.streamablehttp_client",
+            "streamable_http.streamable_http_client",
         ):
             monkeypatch.setattr(f"mcp.client.{name}", transport)
         return transport
 
     async def accepted(self, request, **kwargs):
-        return httpx.Response(202, request=request)
+        return http.Response(202, request=request)
 
-    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", accepted)
+    monkeypatch.setattr(http.AsyncHTTPTransport, "handle_async_request", accepted)
     return install
 
 
@@ -419,7 +417,7 @@ class TestResources:
         session.templates = BROKE
         sdk(session)
         manager = await _connected()
-        with pytest.raises(McpError, match="broke"):
+        with pytest.raises(ProtocolError, match="broke"):
             await manager.list_resources("srv")
 
     async def test_read_joins_text_and_names_binary_contents(self, sdk):

@@ -224,7 +224,7 @@ def running_here(engine: Any, only: Collection[str] = ()) -> dict[str, SessionVi
         if is_coming(engine, graph_id):
             continue
         store = engine._session_stores.get(graph_id)
-        path = lasting_path(store.path) if store is not None else ""
+        path = store.kept_path if store is not None else ""
         if only and graph_id not in only and path not in wanted:
             continue
         found[graph_id] = SessionView(

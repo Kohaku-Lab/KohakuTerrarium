@@ -21,6 +21,7 @@ from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.clock import FakeClock
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import install_llm_seam
+from tests.helpers.system.links import link_folder
 
 MONDAY = datetime(2027, 1, 4, tzinfo=timezone.utc).timestamp()
 HOUR, DAY = 3600, 86400
@@ -323,4 +324,7 @@ def new_life(folder: Path, monkeypatch: Any, start: float) -> tuple[Life, Minds]
         (folder / name).mkdir()
         text = CREATURE.format(name=name)
         (folder / name / "config.yaml").write_text(text, encoding="utf-8")
-    return Life(folder, FakeClock(start)), minds
+    # KT knows the folder by its other name, as that of an Android app has one.
+    other = folder.with_name(f"{folder.name}-by-link")
+    link_folder(other, folder)
+    return Life(other, FakeClock(start)), minds

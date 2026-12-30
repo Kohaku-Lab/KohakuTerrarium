@@ -23,6 +23,8 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `memory/`           | Former import paths of `search/`                                                                                             |
 | `output/`           | `output` (`SessionOutput`), `line` (a row for every change of the conversation), `beside` (`BesideOutput`: an agent that a plugin runs beside a creature), `activity`, `assistant`, `widgets`, `text_buffer`                                                 |
 | `attach/`           | `agent` (methods bound onto `Agent`), `service` (host-scoped attach/detach; `attach_beside` for the agents of plugins), `compat` (legacy re-exports)                      |
+| `files.py`          | Which session a file path stands for: the one name KT keeps it under (`kept_path`), whatever its folder is called by whoever opens it, and how paths are compared |
+| `path_list.py`      | A small list on disk of which file belongs to which session                                                                  |
 | `session.py`        | Async wrapper around a running agent + `SessionStore`                                                                        |
 | `drives/`           | The Drives beside a session file as rows: `schema`, `rows` (read, write, delete), `changes` (tells who listens which rows were written) |
 | `sync/`             | The machine's end of a mirrored session: `send` (`SessionEventTee`: what a store records goes to the host, in order), `ask` (what the machine asks and tells the host about the copy), `complete` (bring the copy of a session that no longer runs up to date from its file), `wire` (names and marks that both ends use) |

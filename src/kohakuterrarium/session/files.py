@@ -2,8 +2,14 @@
 
 A session that is continued in a newer format goes on in a new file beside the old
 one, ``name.kohakutr`` in ``name.kohakutr-v4``. Whoever keeps the path of a session
-keeps :func:`lasting_path`, compares with :func:`session_key` or
-:func:`same_session`, and opens what ``session.resume.target.current_file`` gives.
+keeps :func:`kept_path` and opens what ``session.resume.target.current_file`` gives.
+
+A folder may have two names, as a home behind a link and that of an Android app have, and
+``SessionStore.path`` is spelled as whoever opened it did. ``SessionStore.kept_path`` is
+the same for all of them and is looked up once, at the opening. Two that are kept are
+compared as they are. A path from elsewhere, such as from the user or a list of a folder,
+is compared with :func:`session_key` or :func:`same_session`. What was saved is made a
+:func:`kept_path` when it is read. Only :func:`lasting_path` leaves the disk alone.
 
 Formats 2 and 3 end in ``.vN``. KT 2.2 refuses a session with a ``.vN`` it does not
 know beside it, and takes no notice of ``-vN``.
@@ -14,6 +20,7 @@ import re
 from pathlib import Path
 
 from kohakuterrarium.utils.file.look import file_key, once
+from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.file.versioned import lasting_path, version_in_name
 
 _FIRST_WITH_DASH = 4
@@ -69,6 +76,20 @@ def session_key(path: str | Path) -> str:
     return lasting_path(file_key(path))
 
 
+def kept_path(path: str | Path) -> str:
+    """The one name under which KT keeps the session with that file; "" for none.
+
+    One that is not whole, or of another system, stays as it is. Of several paths into
+    one folder that is looked at once, see ``utils.file.look``.
+    """
+    whole = Path(path)
+    if not whole.is_absolute():
+        return lasting_path(path)
+    above = whole.parent
+    folder = once(("folder of", str(above)), lambda: real_path(above))
+    return lasting_path(folder / whole.name)
+
+
 def same_session(one: str | Path, other: str | Path) -> bool:
     """Whether two paths stand for one session."""
     return str(one) == str(other) or session_key(one) == session_key(other)
@@ -122,6 +143,7 @@ __all__ = [
     "changed_at",
     "is_session_database",
     "is_session_file_name",
+    "kept_path",
     "lasting_path",
     "name_with_version",
     "newest_sessions",

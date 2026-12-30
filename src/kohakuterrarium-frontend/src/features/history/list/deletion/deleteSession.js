@@ -7,6 +7,7 @@ import DeleteSessionQuestion from "@/features/history/list/deletion/DeleteSessio
 import { forgetSaved } from "@/features/history/list/deletion/forgetSaved"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { inPageLanguage } from "@/platform/api/said"
 import "@/platform/i18n/deletionTexts"
 
 /** Ask before `sessions` are deleted; `{ artifacts }` as chosen, or null when they are to stay. */
@@ -91,7 +92,7 @@ function outcomeOfSeveral(t, done) {
 function failures(t, failed, sessions) {
   const labels = failed.map(({ name }) => sessions.find((one) => one.name === name)?.label || name)
   const names = labels.slice(0, 3).join(", ") + (labels.length > 3 ? ", …" : "")
-  return t("sessionDelete.several.failed", { names, message: failed[0].error })
+  return t("sessionDelete.several.failed", { names, message: inPageLanguage(failed[0], "error") })
 }
 
 function outcome(t, done) {

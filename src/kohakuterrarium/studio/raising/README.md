@@ -40,9 +40,9 @@ raising/
   says so with `grows` when it opens a conversation.
 - `Raised.id` is what the marks of the sessions call a creature (`WHOSE`). A session belongs
   to that one whatever its folder is called later, and not to another one that gets its name.
-- One folder may have two names, as that of an Android app has: a session that was loaded
-  again names its file by where links lead to, the record by how it was made. Sessions are
-  told apart with `same_session` (`Placed.members`), folders with `Records.known_as`.
+- One folder may have two names, as that of an Android app has. The record holds sessions by
+  their `kept_path` (`session/files.py`), the folders of creatures are told apart with
+  `Records.known_as`.
 - A session is loaded and ended in its turn (`one_resume`, `one_end`): what somebody else is
   loading is joined, and gives way to an end.
 - The files of the creature are the only truth. `look` compares them with what the trial

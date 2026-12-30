@@ -241,7 +241,10 @@ def test_several_are_deleted_after_one_question_and_what_others_show_stays(
     done = client.post("/api/sessions/delete", json=asked).json()
     assert done["deleted"] == [*chosen[:-1], "never"]
     assert [one["name"] for one in done["failed"]] == ["used"]
-    assert "in use" in done["failed"][0]["error"]
+    # The page tells it in its own language, without the process and the file.
+    said = done["failed"][0]["said"]
+    assert said["en"] != done["failed"][0]["error"]
+    assert all(str(used.path) not in one and one for one in said.values())
     assert done["artifacts"] == "kept"
     used.close()
 

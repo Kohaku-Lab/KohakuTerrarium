@@ -54,6 +54,7 @@ from kohakuterrarium.studio.manage import calling
 from kohakuterrarium.studio.manage.point.pages import pages_of
 from kohakuterrarium.studio.manage.rooms import manager_id
 from kohakuterrarium.studio.manage.unattended import started_by
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
 from kohakuterrarium.studio.sessions import lifecycle
@@ -445,6 +446,35 @@ class TestGemsIntegration:
         await life.pass_time(120)
         assert life.wakes(start) == []
         assert life.ruby.folder.work.get(item.id).state == "stopped_by_user"
+
+        # KT restarts, and the user goes on with the one its list names: it still hears it.
+        (left,) = life.members(own[1])
+        name, file = left.name, f"sessions/{life.file_of(left)}.kohakutr"
+        note = call("kt_work", what="wait for it", session=own[1], state="waiting")
+        minds.gem = [note, "Noted."]
+        life.ruby.wake_now()
+        await life.settled()
+        folder = life.ruby.folder.path
+        await life.end()
+        # An older KT wrote the files of sessions under the other name of their folder.
+        names = life.folder.resolve(), life.folder
+        real, link = (json.dumps(str(one / "sessions"))[1:-1] for one in names)
+        for kept in (folder / "gem.json", folder / "work.json"):
+            written = kept.read_text("utf-8")
+            assert real in written
+            kept.write_text(written.replace(real, link), "utf-8")
+        await life.begin()
+        await life.settled()
+        await resume_session(life.service, life.folder / file)
+        await life.pass_time(120)
+        (left,) = [one for one in life.engine.list_creatures() if one.name == name]
+        start = life.clock.now() + 1
+        await left.agent.run("go on")
+        await life.pass_time(60)
+        (heard,) = life.wakes(start)
+        assert heard["reasons"] == [f"a session has finished: {name}"]
+        read = next(text for text in minds.read[::-1] if "What happened" in text)
+        assert "wait for it" in read and "not running" not in read
 
     async def _questions(self, life: Life, minds: Minds) -> None:
         def answer(text: str) -> str:

@@ -45,7 +45,7 @@ async def converted(life, monkeypatch):
     get_session_index_default(old.parent)
     session = await resume_session(life.service, old)
     store = life.engine._session_stores[session.session_id]
-    assert store.path == f"{old}-v{FORMAT_VERSION}" and old.exists()
+    assert Path(store.path).samefile(f"{old}-v{FORMAT_VERSION}") and old.exists()
     return old, session.session_id
 
 

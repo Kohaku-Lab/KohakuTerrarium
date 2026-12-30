@@ -14,9 +14,7 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from mcp import ClientSession
 from mcp.client.auth import OAuthClientProvider
-from mcp.client.streamable_http import streamable_http_client
 from mcp.shared.auth import OAuthClientMetadata
 
 from kohakuterrarium.api.app import create_app
@@ -27,11 +25,18 @@ from kohakuterrarium.api.remote_access.ways import openai
 from kohakuterrarium.api.remote_access.ways.ngrok import NgrokWay
 from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.settings import save_settings
+from kohakuterrarium.mcp.sdk import signed_in
 
 from tests.helpers.network import fake_tunnel_client
 from tests.helpers.computer.fake_computer import FakePlace
 from tests.helpers.network.fake_internet import FakeInternet, name_known
 from tests.helpers.network.fake_tunnel_programs import about, launcher
+from tests.helpers.network.mcp_agent import (
+    ClientSession,
+    ProtocolError,
+    client,
+    streamable_http_client,
+)
 from tests.helpers.network.stranger import got_in
 from tests.helpers.waiting import wait_until
 
@@ -149,7 +154,7 @@ class _Computer:
             assert back["iss"] == [address.removesuffix("/mcp")]
             if "error" in back:
                 raise _Out(back["error"][0])
-            return back["code"][0], back["state"][0]
+            return signed_in(back["code"][0], back["state"][0], back["iss"][0])
 
         about_it = OAuthClientMetadata(redirect_uris=[CLAUDE], client_name="Claude")
         return OAuthClientProvider(address, about_it, keeps, browse, returned)
@@ -157,9 +162,7 @@ class _Computer:
     @asynccontextmanager
     async def agent(self, address, sign_in=None):
         """An agent that is connected to ``address``."""
-        async with httpx.AsyncClient(
-            transport=self.internet, auth=sign_in, timeout=30
-        ) as http:
+        async with client(self.internet, auth=sign_in, timeout=30) as http:
             async with streamable_http_client(address, http_client=http) as (r, w, _):
                 async with ClientSession(r, w) as session:
                     await session.initialize()
@@ -219,7 +222,8 @@ async def _is_out(computer, address, sign_in=None):
     with pytest.raises(BaseException) as failed:
         async with computer.agent(address, sign_in) as session:
             await _reads(session)
-    return failed.group_contains(_Out) or failed.group_contains(httpx.HTTPStatusError)
+    refused = (_Out, httpx.HTTPStatusError, ProtocolError)
+    return isinstance(failed.value, refused) or failed.group_contains(refused)
 
 
 async def test_agents_come_in_work_are_removed_and_find_kt_again(tmp_path, monkeypatch):

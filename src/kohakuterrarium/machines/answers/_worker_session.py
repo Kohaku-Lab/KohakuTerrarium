@@ -49,6 +49,7 @@ from kohakuterrarium.terrarium.session.autosession import (
 from kohakuterrarium.terrarium.session.observers import observe_session_stores
 from kohakuterrarium.terrarium.session.successor import awaits_successor
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -400,9 +401,9 @@ class WorkerSessionAttacher:
             *((sid, item.path) for sid, item in self._engine._session_stores.items()),
             *self._listed.items(),
         ]
-        wanted = Path(path).resolve()
-        found = next((sid for sid, at in known if Path(at).resolve() == wanted), None)
-        return found or self._ran_before.get(str(Path(path).absolute()))
+        wanted = file_key(path)
+        found = next((sid for sid, at in known if file_key(at) == wanted), None)
+        return found or self._ran_before.get(wanted)
 
     def _new_tee(self, graph_id: str, store: SessionStore, **held) -> None:
         """Record that the graph's session runs here, and mirror its store from now on."""
@@ -443,7 +444,7 @@ class WorkerSessionAttacher:
         waiting = [
             item for item in self._listed.items() if item[0] not in self._graph_tees
         ]
-        self._ran_before = {str(path): session_id for session_id, path in waiting}
+        self._ran_before = {file_key(path): session_id for session_id, path in waiting}
         for session_id, path in waiting:
             self._left.add(session_id, path)
 

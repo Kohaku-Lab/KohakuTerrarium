@@ -2,35 +2,38 @@
   <div class="flex flex-col min-w-0" data-test="voice-choices">
     <p v-if="all.error.value" class="m-0 px-2 pb-2 kt-text-caption text-coral-shadow dark:text-coral-light break-words" role="alert" data-test="voice-error">{{ t("voiceModel.failed", { error: all.error.value }) }}</p>
     <div role="group" :aria-label="t('voiceModel.model')" class="flex flex-col">
-      <button type="button" :class="ROW" :aria-pressed="!settings.model" :disabled="busy" data-test="voice-follow" @click="all.choose(null)">
-        <span class="flex-1 min-w-0">
-          <span class="block kt-text-body" :class="tone(!settings.model)">{{ t("voiceModel.usual") }}</span>
-          <span class="block kt-text-caption text-warm-600 dark:text-warm-400 break-words">{{ nameOf(settings.usual) || t("voiceModel.nothing") }}</span>
-        </span>
-        <span v-if="!settings.model" :class="CHOSEN" aria-hidden="true" />
-      </button>
-
-      <template v-if="settings.local.length">
-        <h3 :class="HEAD">{{ t("voiceModel.here") }}</h3>
-        <p :class="HINT">{{ t("voiceModel.hereHint") }}</p>
-        <LocalModel v-for="one in here" :key="one.id" :one="one" :chosen="one.selector === settings.model" :busy="busy" :may-change="mayChange" @choose="all.choose(one.selector)" @download="all.download(one.id)" @stop="all.stopDownload(one.id)" @remove="all.deleteLocal(one.id)" />
-      </template>
-
-      <h3 :class="HEAD">{{ t("settings.tabs.providers") }}</h3>
-      <p :class="HINT" data-test="voice-names-go">{{ t("voiceModel.cloudHint") }}</p>
-      <div v-for="one in shown" :key="one.selector" class="flex items-center">
-        <button type="button" :class="ROW" :aria-pressed="one.selector === settings.model" :disabled="busy" :data-test="`voice-${one.selector}`" @click="use(one)">
-          <span class="flex-1 min-w-0 flex flex-wrap items-baseline gap-x-2">
-            <span class="kt-text-body break-words" :class="tone(one.selector === settings.model)">{{ one.name }}</span>
-            <span class="kt-text-caption text-warm-500 break-words">{{ about(one) }}</span>
+      <BrowserModels @choose="chooseInBrowser" :server-name="nameOf(settings.model || settings.usual) || ''" :may-change="mayChange" :busy="busy" />
+      <template v-if="mayChange">
+        <button v-if="!clientChosen || settings.model" type="button" :class="ROW" :aria-pressed="selected === null" :disabled="busy" data-test="voice-follow" @click="chooseOnServer(null)">
+          <span class="flex-1 min-w-0">
+            <span class="block kt-text-body" :class="tone(selected === null)">{{ t("voiceModel.usual") }}</span>
+            <span class="block kt-text-caption text-warm-600 dark:text-warm-400 break-words">{{ nameOf(settings.usual) || t("voiceModel.nothing") }}</span>
           </span>
-          <span v-if="one.selector === settings.model" :class="CHOSEN" aria-hidden="true" />
+          <span v-if="selected === null" :class="CHOSEN" aria-hidden="true" />
         </button>
-        <button v-if="one.own && mayChange" type="button" class="shrink-0 w-9 h-9 max-md:w-11 max-md:h-11 flex items-center justify-center rounded-md text-warm-500 hover:bg-warm-200/60 dark:hover:bg-warm-800" :title="t('voiceModel.remove', { model: one.name })" :aria-label="t('voiceModel.remove', { model: one.name })" :disabled="busy" @click="all.removeModel(one)"><span class="i-carbon-trash-can" /></button>
-      </div>
-      <OfferedService v-for="one in mayChange ? settings.offered : []" :key="one.name" :service="one" :busy="busy" :add="all.addService" />
-      <button v-if="locked && !unfolded" type="button" :class="[ROW, 'text-warm-600 dark:text-warm-300 kt-text-body']" data-test="voice-locked" @click="unfolded = true"><span class="i-carbon-chevron-down text-warm-500" aria-hidden="true" />{{ t("voiceModel.more", { count: locked }) }}</button>
-      <AddVoiceModel v-if="mayChange" :providers="settings.providers" :busy="busy" :add="all.addModel" />
+
+        <template v-if="settings.local.length">
+          <h3 :class="HEAD">{{ t("voiceModel.here") }}</h3>
+          <p :class="HINT">{{ t("voiceModel.hereHint") }}</p>
+          <LocalModel v-for="one in here" :key="one.id" :one="one" :chosen="one.selector === selected" :busy="busy" :may-change="mayChange" @choose="chooseOnServer(one.selector)" @download="all.download(one.id)" @stop="all.stopDownload(one.id)" @remove="all.deleteLocal(one.id)" />
+        </template>
+
+        <h3 :class="HEAD">{{ t("settings.tabs.providers") }}</h3>
+        <p :class="HINT" data-test="voice-names-go">{{ t("voiceModel.cloudHint") }}</p>
+        <div v-for="one in shown" :key="one.selector" class="flex items-center">
+          <button type="button" :class="ROW" :aria-pressed="one.selector === selected" :disabled="busy" :data-test="`voice-${one.selector}`" @click="use(one)">
+            <span class="flex-1 min-w-0 flex flex-wrap items-baseline gap-x-2">
+              <span class="kt-text-body break-words" :class="tone(one.selector === selected)">{{ one.name }}</span>
+              <span class="kt-text-caption text-warm-500 break-words">{{ about(one) }}</span>
+            </span>
+            <span v-if="one.selector === selected" :class="CHOSEN" aria-hidden="true" />
+          </button>
+          <button v-if="one.own" type="button" class="shrink-0 w-9 h-9 max-md:w-11 max-md:h-11 flex items-center justify-center rounded-md text-warm-500 hover:bg-warm-200/60 dark:hover:bg-warm-800" :title="t('voiceModel.remove', { model: one.name })" :aria-label="t('voiceModel.remove', { model: one.name })" :disabled="busy" @click="all.removeModel(one)"><span class="i-carbon-trash-can" /></button>
+        </div>
+        <OfferedService v-for="one in settings.offered" :key="one.name" :service="one" :busy="busy" :add="all.addService" />
+        <button v-if="locked && !unfolded" type="button" :class="[ROW, 'text-warm-600 dark:text-warm-300 kt-text-body']" data-test="voice-locked" @click="unfolded = true"><span class="i-carbon-chevron-down text-warm-500" aria-hidden="true" />{{ t("voiceModel.more", { count: locked }) }}</button>
+        <AddVoiceModel :providers="settings.providers" :busy="busy" :add="all.addModel" />
+      </template>
     </div>
   </div>
 </template>
@@ -39,8 +42,10 @@
 import { computed, ref } from "vue"
 
 import AddVoiceModel from "@/features/voice/settings/AddVoiceModel.vue"
+import BrowserModels from "@/features/voice/settings/BrowserModels.vue"
 import LocalModel from "@/features/voice/settings/LocalModel.vue"
 import OfferedService from "@/features/voice/settings/OfferedService.vue"
+import { chooseClient, clearClient, clientChosen } from "@/features/voice/hearing/client"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 import { openSettingsSection } from "@/state/settings/settingsNav"
@@ -59,7 +64,8 @@ const { t, locale } = useI18n()
 const auth = useAuthStore()
 const mayChange = computed(() => auth.mayChangeHost)
 const settings = computed(() => props.all.settings.value)
-const busy = computed(() => props.all.busy.value || !mayChange.value)
+const selected = computed(() => clientChosen.value?.selector || settings.value.model || null)
+const busy = computed(() => props.all.busy.value)
 const unfolded = ref(false)
 
 /** Those made for the language of the page come first, then those for many. */
@@ -78,6 +84,16 @@ const about = (one) => [one.provider_title, one.note, price(one), !one.available
 
 function use(one) {
   if (!one.available) return openSettingsSection("providers")
-  props.all.choose(one.selector)
+  return chooseOnServer(one.selector)
+}
+
+function chooseInBrowser(one) {
+  const saved = one ? chooseClient(one) : clearClient()
+  props.all.error.value = saved ? "" : t("voiceModel.browserSaveFailed")
+}
+
+/** A model of KT hears again: the browser is no longer the one that chooses. */
+async function chooseOnServer(selector) {
+  if (await props.all.choose(selector)) chooseInBrowser(null)
 }
 </script>

@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.terrarium.budding.copies import (
     PLACE,
     is_inside,
@@ -15,6 +14,7 @@ from kohakuterrarium.terrarium.budding.copies import (
 )
 from kohakuterrarium.terrarium.budding.folder import OwnFolder, birth_of, tidy
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -31,8 +31,9 @@ _MOST_TOLD = 200
 
 
 def buds_place(engine: "Terrarium") -> Path:
-    """Where the copies of projects are that buds work in."""
-    return Path(engine.data_dir or config_dir()) / PLACE
+    """Where the copies of projects are that buds work in, by the name that the working
+    folder of a creature has."""
+    return real_path(Path(engine.data_dir or config_dir()) / PLACE)
 
 
 def session_folders(engine: "Terrarium") -> list[Path]:
@@ -109,9 +110,7 @@ class CopiesOfBuds:
                 one.creature_id == creature.creature_id
                 for one in engine.left_running.running()
             )
-            own_sessions = {
-                lasting_path(Path(one.path)) for one in engine._session_stores.values()
-            }
+            own_sessions = {one.kept_path for one in engine._session_stores.values()}
             folders = session_folders(engine)
             return await asyncio.to_thread(
                 _tidy, leaving, folders, own_sessions, is_used

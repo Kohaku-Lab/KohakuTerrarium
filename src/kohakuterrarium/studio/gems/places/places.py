@@ -11,7 +11,7 @@ from kohakuterrarium.core.agent.observability import open_text
 from kohakuterrarium.core.given.part import part_of
 from kohakuterrarium.core.given.unseen import agent_sees, agent_senses
 from kohakuterrarium.llm.media.reference import session_media_path
-from kohakuterrarium.session.files import lasting_path
+from kohakuterrarium.session.files import kept_path
 from kohakuterrarium.studio.chat.conversation import (
     Conversation,
     HasRead,
@@ -171,10 +171,10 @@ class GemPlaces:
             self._watch(creature.agent.outage if creature is not None else None)
             if store is None:
                 return
-            path, since, after = lasting_path(store.path), self._read_to, 0.0
+            path, since, after = store.kept_path, self._read_to, 0.0
             position = self.door.record.position
             if path != self._path:
-                read = lasting_path(position.get("path") or "")
+                read = await asyncio.to_thread(kept_path, position.get("path") or "")
                 since = position.get("event") if path == read else None
                 if self._conversation is None:
                     self._conversation = Conversation()
@@ -273,7 +273,7 @@ class GemPlaces:
         if not again:
             self.door.say(
                 found.text,
-                source=f"{lasting_path(session)}:{found.event}",
+                source=f"{self._path}:{found.event}",
                 user=found.by_user,
                 not_to=came_from,
                 quiet=found.quiet,

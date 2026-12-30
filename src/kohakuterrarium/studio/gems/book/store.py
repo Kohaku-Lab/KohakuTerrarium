@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import ConflictError, NotFoundError
+from kohakuterrarium.session.files import kept_path
 from kohakuterrarium.studio.gems.book.model import (
     PORTRAIT,
     Line,
@@ -18,6 +19,7 @@ from kohakuterrarium.studio.gems.book.model import (
 )
 from kohakuterrarium.utils.file.atomic import read_json_to_change, write_json
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
+from kohakuterrarium.utils.file.look import one_look
 
 BOOK_FILE = "book.json"
 FORMAT = 1
@@ -204,6 +206,10 @@ class UserBook:
         saved = saved if isinstance(saved, dict) else {}
         self._last = int(saved.get("last") or 0)
         self.pages = tuple(Page.from_dict(one) for one in saved.get("pages") or [])
+        with one_look():
+            for line in (line for page in self.pages for line in page.lines):
+                if line.source and line.source.get("path"):
+                    line.source["path"] = kept_path(line.source["path"])
 
     def _to_dict(self) -> dict[str, Any]:
         return {

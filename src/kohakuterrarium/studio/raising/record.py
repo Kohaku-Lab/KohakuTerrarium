@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from kohakuterrarium.session.files import kept_path
 from kohakuterrarium.studio.editors.utils_paths import free_name
 from kohakuterrarium.utils.file.atomic import read_json, write_json
 from kohakuterrarium.utils.file.look import file_key, stat_of
@@ -134,6 +135,8 @@ class Records:
         if not isinstance(saved, dict):
             return None
         kinds = {one.name: _kind_of(one) for one in fields(Raised)}
+        # The paths of sessions as this KT names them, whoever wrote them.
+        kinds |= {"trial": kept_path, "keeper": kept_path}
         rows = {
             folder_key(row["folder"]): {
                 key: kinds[key](row[key]) for key in kinds.keys() & row.keys()

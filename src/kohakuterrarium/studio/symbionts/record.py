@@ -6,6 +6,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.studio.manage.record.paths import with_kept_paths
 from kohakuterrarium.studio.manage.record.work import WorkList
 from kohakuterrarium.studio.symbionts.saved import SYMBIONT_FILE, saved_symbionts
 from kohakuterrarium.utils.file.atomic import read_json, write_json
@@ -72,7 +73,7 @@ class SymbiontFolder:
         saved = read_json(self.path / SYMBIONT_FILE)
         if not isinstance(saved, dict) or not saved.get("id"):
             return None
-        state = saved.get("state") if isinstance(saved.get("state"), dict) else {}
+        state = with_kept_paths(saved.get("state"))
         known = {f.name for f in fields(SymbiontState)}
         return Symbiont(
             id=str(saved["id"]),
