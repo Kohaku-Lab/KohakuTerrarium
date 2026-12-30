@@ -3,7 +3,7 @@
     <button type="button" :class="[ICON, 'relative', panel ? ON : '']" :aria-pressed="panel" :title="says" :aria-label="says" data-test="gem-view-list" @click="$emit('panel')">
       <span class="i-carbon-list-checked" /><span v-if="waits" class="absolute right-0.5 top-0.5 min-w-4 h-4 px-1 rounded-full bg-amber-shadow text-white kt-text-micro leading-4 font-bold text-center" data-test="gem-waits">{{ waits }}</span>
     </button>
-    <button type="button" :class="[ICON, 'relative', settings ? ON : '']" :aria-pressed="settings" :title="settingsSay" :aria-label="settingsSay" data-control="gem.settings" data-test="gem-view-settings" @click="$emit('settings')"><span class="i-carbon-settings" /><span v-if="unsaved && !settings" class="absolute right-1.5 top-1.5 [@media(pointer:coarse)]:right-2.5 [@media(pointer:coarse)]:top-2.5 w-2 h-2 rounded-full bg-iolite dark:bg-iolite-light" data-test="gem-unsaved" /></button>
+    <button type="button" :class="[ICON, 'relative', settings ? ON : '']" :aria-pressed="settings" :title="settingsSay" :aria-label="settingsSay" data-control="gem.settings" data-test="gem-view-settings" @click="$emit('settings')"><span class="i-carbon-settings" /><span v-if="unsaved && !settings" class="absolute right-1.5 top-1.5 [@media(pointer:coarse)]:right-2.5 [@media(pointer:coarse)]:top-2.5 w-2 h-2 rounded-full bg-iolite-mark dark:bg-iolite-light" data-test="gem-unsaved" /></button>
   </div>
 </template>
 

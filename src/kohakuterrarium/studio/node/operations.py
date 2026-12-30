@@ -124,6 +124,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "gems.diary",
             "gems.happened",
             "gems.list",
+            "gems.memory_model",
             "gems.month",
             "gems.named",
             "gems.open",

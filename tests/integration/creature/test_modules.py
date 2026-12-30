@@ -3427,7 +3427,7 @@ class TestModulesIntegration:
                 rename_creature(engine, ann, "Anna")
                 await _checkpoint.checkpoint(engine, ann.graph_id)
                 path = ann.agent.session_store.path
-        assert set(used) == {"anthropic/claude-haiku-5.5"}
+        assert set(used) == {"anthropic/claude-haiku-5.5@reasoning=low"}
         first, second = journals
         assert first != second
         assert first.relative_to(tmp_path / "users" / "1") == second.relative_to(
