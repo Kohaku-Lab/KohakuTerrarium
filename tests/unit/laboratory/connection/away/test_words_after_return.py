@@ -10,6 +10,7 @@ import pytest
 from fastapi import FastAPI
 
 import kohakuterrarium.session.run_state as run_state
+import kohakuterrarium.terrarium.multi_node.group.node as group_node
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.deps import (
@@ -25,6 +26,7 @@ from kohakuterrarium.api.routes.persistence.resume.absent import bring_back
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.machines.answers import (
     TerrariumBroadcastAdapter,
@@ -282,35 +284,78 @@ async def test_whoever_speaks_is_told_when_nobody_will_listen_again(
         assert one.engine._broadcast_adapter.waiting_of(far.creature_id) == []
 
 
-@pytest.mark.parametrize("way", ["directly", "by a wire", "in a channel"])
+def _send(engine, way, lead, far, text):
+    """``lead``, which ``engine`` runs, says something to ``far`` on another machine."""
+    if way == "directly":
+        return engine._group_link.send(lead, "far", text)
+    if way == "in a channel":
+        message = ChannelMessage("lead", text, sender_id=lead.creature_id)
+        return send_and_confirm(_channel(engine, "lead")[1], message)
+    return engine._output_wire_adapter.forward_event(
+        target_name="far",
+        event={"type": "creature_output", "content": text},
+        source_creature_id=lead.creature_id,
+        source_graph_id=lead.graph_id,
+    )
+
+
+WAYS = ["directly", "by a wire", "in a channel"]
+
+
+@pytest.mark.parametrize("way", WAYS)
 async def test_words_have_arrived_when_the_file_of_the_receiver_has_them(
     tmp_path, monkeypatch, way
 ):
     """Fault: a worker killed just after its answer has lost what nobody sends again."""
     async with host_and_worker(tmp_path, monkeypatch) as one:
         lead, far = await _team(one)
-        engine, writes = one.node.engine, threading.Event()
+        writes = threading.Event()
         # The disk of the worker is slow.
         far.agent.session_store.submit(writes.wait, 20)
-        if way == "directly":
-            sending = engine._group_link.send(lead, "far", "hello")
-        elif way == "in a channel":
-            message = ChannelMessage("lead", "hello", sender_id=lead.creature_id)
-            sending = send_and_confirm(_channel(engine, "lead")[1], message)
-        else:
-            sending = engine._output_wire_adapter.forward_event(
-                target_name="far",
-                event={"type": "creature_output", "content": "hello"},
-                source_creature_id=lead.creature_id,
-                source_graph_id=lead.graph_id,
-            )
-        sent = asyncio.create_task(sending)
+        sent = asyncio.create_task(_send(one.node.engine, way, lead, far, "hello"))
         await asyncio.wait([sent], timeout=0.5)
         arrived_early = sent.done()
         writes.set()
         assert await sent
         assert not arrived_early
         await wait_until(lambda: "hello" in read_by(far))
+
+
+@pytest.mark.parametrize("way", [*WAYS, "of the user in a channel"])
+async def test_words_count_once_when_the_receiver_ends_before_its_answer_arrives(
+    tmp_path, monkeypatch, way
+):
+    """Fault: the next process of the receiver took the words that were sent again for
+    new ones, and the creature read them twice."""
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        lead, far = await _team(one)
+
+        def send(text):
+            if way != "of the user in a channel":
+                return _send(one.node.engine, way, lead, far, text)
+            return one.service.send_channel_message(far.graph_id, "talk", text)
+
+        if "in a channel" in way:
+            channel = _channel(one.engine, "far")[1]
+            channel.on_send(lambda *_: one.wire.mute_worker())
+        else:
+            one.wire.mute_worker()
+
+        sent = asyncio.create_task(send("hello"))
+        await wait_until(lambda: "hello" in read_by(far))
+        await one.leave()
+        await sent
+        monkeypatch.setattr(group_node, "_seen", SeenMessages())
+        await one.restart_worker()
+        where = {"on_node": "w1"}
+        done = await one.http.post(f"/sessions/{far.graph_id}/resume", json=where)
+        assert done.status_code == 200, done.text
+
+        await send("goodbye")
+        far, _talk = _channel(one.engine, "far")
+        await wait_until(lambda: "goodbye" in read_by(far))
+        assert [read_by(far).count(word) for word in ("hello", "goodbye")] == [1, 1]
 
 
 async def test_an_output_is_on_disk_before_its_turn_ends(tmp_path):

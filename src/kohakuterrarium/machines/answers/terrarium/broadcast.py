@@ -33,6 +33,7 @@ from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.machines.answers.telling import tell_sender
 from kohakuterrarium.machines.answers.terrarium.hearers import Hearers
 from kohakuterrarium.machines.answers.terrarium.listeners import PeerListeners
+from kohakuterrarium.session.machines.taken_in import was_taken_in
 from kohakuterrarium.terrarium.attention.hearers import Listener
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.channels.subscribing import (
@@ -911,7 +912,8 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         msg_id = message.get("message_id") or ""
         # Without the channel, which may have another name when the message comes again.
         seen_as = (*place[:2], msg_id)
-        had = self._seen.had_by(seen_as) if msg_id else frozenset()
+        before = await self._taken_before(place, msg_id)
+        had = self._seen.had_by(seen_as) | before if msg_id else frozenset()
         found = self._local_channels(*place) if had else self._listening(*place)
         # A graph that merged or split since is known by its creatures.
         known = {gid: {gid, *self._members(gid)} for gid in found}
@@ -923,6 +925,16 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             await self._send_into(channels, message)
         await self._until_kept(known)
         return {"injected": True}
+
+    async def _taken_before(self, place: Key, message_id: str) -> set[str]:
+        """The graphs here that have a message by their files, which an earlier process
+        may have written."""
+        stores = self._engine._session_stores
+        return {
+            gid
+            for gid in self._local_channels(*place)
+            if await was_taken_in(stores.get(gid), message_id)
+        }
 
     async def _until_kept(self, graph_ids: Iterable[str]) -> None:
         """Return once what these graphs were sent outlasts the end of KT."""

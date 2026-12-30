@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
+from kohakuterrarium.session.machines.taken_in import note_taken_in, was_taken_in
 from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.terrarium.attention.earlier import will_join
 from kohakuterrarium.terrarium.attention.hearers import tell_listeners
@@ -106,6 +107,10 @@ async def deliver(
             await until_kept(service.engine.get_creature(creature_id).agent)
         return ""
     target = service.engine.get_creature(creature_id)
+    store = getattr(target.agent, "session_store", None)
+    if await was_taken_in(store, message_id) or key in _seen:
+        await until_kept(target.agent)
+        return ""
     if not target.is_running:
         return f"target {target.name!r} is not running"
     with _seen.taking(key):
@@ -113,6 +118,7 @@ async def deliver(
         known = target.parent_creature_id if sender == creator else None
         source = RemoteSender(sender, from_guest, known)
         deliver_direct(source, target, message, kind, other_machine=True)
+    note_taken_in(store, message_id)
     await until_kept(target.agent)
     return ""
 

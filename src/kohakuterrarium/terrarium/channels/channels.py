@@ -28,6 +28,7 @@ from kohakuterrarium.core.host_resources import TERRARIUM_ENGINE_KEY
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
 from kohakuterrarium.modules.trigger.channel_text import MESSAGE_PROMPT
+from kohakuterrarium.session.machines.taken_in import note_taken_in
 from kohakuterrarium.terrarium.attention.earlier import give_earlier
 from kohakuterrarium.terrarium.attention.stamp import stamp
 from kohakuterrarium.terrarium.attention.watch import follow_rule
@@ -181,7 +182,11 @@ def _ensure_channel_persistence(
         if store is None:
             return None
         try:
-            return store.submit(_save_message, store, channel_name, shared)
+            saved = store.submit(_save_message, store, channel_name, shared)
+            if getattr(message, "_injected", False):
+                # The listeners have it, and their unread mail is on its way to disk.
+                note_taken_in(store, message.message_id)
+            return saved
         except Exception as exc:
             _not_saved(channel_name, exc)
             return None
