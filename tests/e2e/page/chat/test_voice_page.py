@@ -548,11 +548,18 @@ def test_a_package_writes_down_what_is_said_in_the_browser(tmp_path, browser):
         assert sum("/api/settings/voice" in url for url in requests[before_talk:]) == 1
         page.locator("[data-test=talk-end]").click()
         page.locator("[data-test=talk-line]").wait_for(state="detached", timeout=SHOWN)
+        wait_until_sync(
+            lambda: page.evaluate(KEPT) == 1, what="failed speech to be kept"
+        )
+        page.reload()
+        assert LABEL in page.locator("[data-test=voice-retry-to]").inner_text(
+            timeout=SHOWN
+        )
         write_on_retry("the second try")
         assert box.input_value() == "the second try"
+        wait_until_sync(lambda: page.evaluate(KEPT) == 0, what="the recording to go")
         assert len(said_by_user()) == 1
         assert sent() == (0, 0)
-        page.evaluate("window.speaks(true)")
 
         # A page that reloads retries with the same recognizer.
         fail_to_hear()
