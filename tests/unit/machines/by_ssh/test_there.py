@@ -1,4 +1,5 @@
-"""What runs at the server: whether a worker is alive, and why an install failed."""
+"""What runs at the server: whether a worker is alive, what a host takes away with it, and
+why an install failed."""
 
 import json
 import os
@@ -15,6 +16,7 @@ if sys.platform == "win32":
     pytest.skip("the other end is Linux or macOS", allow_module_level=True)
 
 from kohakuterrarium.machines.by_ssh.there import install, look, worker
+from kohakuterrarium.machines.by_ssh.there.place import FROM, WHOLE
 
 
 @pytest.mark.parametrize(
@@ -46,6 +48,20 @@ async def test_no_second_worker_is_started_beside_one(
     if state != "off":
         now = await worker.start(str(tmp_path), "one", "", "/no/such/kt")
         assert (now["state"], (home / worker.LOG).exists()) == (state, False)
+
+
+async def test_a_host_takes_away_only_what_is_its_own(tmp_path):
+    for name in ("mine", "theirs"):
+        (tmp_path / "workers" / name).mkdir(parents=True)
+        (tmp_path / "workers" / name / FROM).write_text(f"1-{name}")
+        (tmp_path / "kt" / f"1-{name}").mkdir(parents=True)
+        (tmp_path / "kt" / f"1-{name}" / WHOLE).touch()
+    # Another host installs its KT just now.
+    (tmp_path / "kt" / "2-coming").mkdir()
+    done = await worker.remove(str(tmp_path), "mine")
+    assert done == {"ended": True, "left": False}
+    found = {str(one.relative_to(tmp_path)) for one in tmp_path.glob("*/*")}
+    assert found == {"workers/theirs", "kt/1-theirs", "kt/2-coming"}
 
 
 @pytest.mark.parametrize(

@@ -23,7 +23,7 @@ from kohakuterrarium.terminal.launch.ktui_remote import attach_cli
 from tests.e2e._kt import Server, free_port
 from tests.e2e._terminal import Screen, at_the_terminal
 from tests.e2e.machines.joining.test_join import WHOLE, _begin, _machine, _names
-from tests.helpers.network.fake_ssh import FINGERPRINT, FakeServer
+from tests.helpers.machines.fake_ssh import FINGERPRINT, FakeServer
 from tests.helpers.waiting import wait_until, wait_until_sync
 
 pytestmark = [

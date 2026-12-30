@@ -103,7 +103,7 @@ the second.
 - **The versions** of KT here and there may differ. The one there is renewed at its next start.
 - **With user accounts** only administrators add servers, since KT uses the SSH login of the computer it runs on.
   **More** chooses whose machine it is.
-- The server runs Linux or macOS, on x86-64 or ARM. For Windows, use one of the other ways.
+- The server runs Linux or macOS, on x86-64 or ARM. For Windows and Alpine Linux, use one of the other ways.
 - One KT keeps these lines. A second one with the same config folder says so and takes over when the first one ends.
 
 To have only commands and files at the server, without a KT there, see
