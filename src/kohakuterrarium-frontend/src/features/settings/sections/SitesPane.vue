@@ -1,5 +1,6 @@
 <template>
   <div ref="pane" class="settings-pane flex flex-col gap-6 max-w-4xl">
+    <AddServer v-if="auth.mayChangeHost && ssh.servers" @remove="(server) => (leaving = server)" />
     <template v-if="auth.mayChangeHost && joining.status">
       <JoinSwitch />
       <AddMachine v-if="joining.address" />
@@ -86,6 +87,7 @@
       <div v-if="cluster.error" class="text-coral kt-text-caption">{{ cluster.error }}</div>
     </div>
     <p v-else-if="joining.address || !auth.mayChangeHost" class="kt-text-caption text-warm-500" data-test="no-machines">{{ t("joining.none") }}</p>
+    <RemoveServer v-if="leaving" :server="leaving" @close="leaving = null" @removed="serverRemoved" />
     <KnowsCode v-if="knows" :machine="knows" @done="knows = null" />
     <p v-if="!auth.mayChangeHost" class="kt-text-caption text-warm-500" data-test="machines-ask">{{ withContact(t("joining.none.ask")) }}</p>
     <JoinOther v-if="auth.mayChangeHost" />
@@ -118,6 +120,9 @@ import LoginSwitch from "@/features/settings/lab/LoginSwitch.vue"
 import MachineCards from "@/features/settings/lab/machines/MachineCards.vue"
 import MachineMenu from "@/features/settings/lab/machines/MachineMenu.vue"
 import NoteRow from "@/features/settings/lab/machines/NoteRow.vue"
+import AddServer from "@/features/settings/lab/ssh/AddServer.vue"
+import RemoveServer from "@/features/settings/lab/ssh/RemoveServer.vue"
+import { useSshServersStore } from "@/features/settings/lab/ssh/servers"
 import { cannotStartAtLogin } from "@/features/settings/lab/startAtLogin"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useDensity } from "@/platform/device/useDensity"
@@ -132,6 +137,7 @@ import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 const cluster = useClusterStore()
 const joining = useJoiningStore()
 const remote = useRemoteAccessStore()
+const ssh = useSshServersStore()
 const auth = useAuthStore()
 const { t, locale } = useI18n()
 const { isCompact } = useDensity()
@@ -143,6 +149,8 @@ const { own, others } = usePairedMachines()
 const refreshing = ref(false)
 /** The paired machine just removed that can still come in with the pass code. */
 const knows = ref(null)
+/** The server reached with SSH that is asked about before it is removed. */
+const leaving = ref(null)
 const blocked = ref([])
 /** Per machine whether it joins again when its user logs in, as it said last. */
 const logins = ref({})
@@ -197,9 +205,14 @@ async function readBlocked() {
 }
 onMounted(() => {
   void readBlocked()
-  if (auth.mayChangeHost) joining.start()
+  if (!auth.mayChangeHost) return
+  joining.start()
+  ssh.start()
 })
-onBeforeUnmount(joining.stop)
+onBeforeUnmount(() => {
+  joining.stop()
+  ssh.stop()
+})
 useServerChanged(["joining"], readBlocked)
 // Its lists are empty where nobody may join.
 watch(
@@ -217,7 +230,14 @@ async function readLogins() {
 const machines = computed(() => cluster.sites.map((site) => site.nodeId).join("\n"))
 watch(machines, readLogins, { immediate: true })
 
+async function serverRemoved(said) {
+  knows.value = said.knows_code
+  await cluster.hydrate()
+}
+
 async function removePaired({ id, name }) {
+  const server = ssh.ofPairing(id)
+  if (server) return void (leaving.value = server)
   const removed = await remote.removeMachine(id)
   if (!removed) return
   knows.value = removed.knows_code
