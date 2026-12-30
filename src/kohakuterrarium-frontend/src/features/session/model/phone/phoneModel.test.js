@@ -97,7 +97,7 @@ describe("contextOfCreature", () => {
     const instance = {
       creatures: [
         { name: "lead", is_privileged: true, max_context: 200000, context_window: 400000 },
-        { name: "worker", max_context: 128000 },
+        { name: "worker", max_context: 128000, context_limit: 100000, context_length: 0 },
       ],
     }
     const chat = {
@@ -107,11 +107,16 @@ describe("contextOfCreature", () => {
     expect(contextOfCreature(instance, chat, "lead")).toEqual({
       maxContext: 500000,
       contextWindow: 1000000,
+      limit: 500000,
+      length: null,
     })
     expect(contextOfCreature(instance, chat, "worker")).toEqual({
       maxContext: 128000,
       contextWindow: null,
+      limit: 100000,
+      length: 0,
     })
-    expect(contextOfCreature(instance, chat, "")).toEqual({ maxContext: 0, contextWindow: null })
+    const nothing = { maxContext: 0, contextWindow: null, limit: 0, length: null }
+    expect(contextOfCreature(instance, chat, "")).toEqual(nothing)
   })
 })
