@@ -690,7 +690,7 @@ async def test_joined_with_a_session_of_the_user_it_stays_itself(life, ruby):
     await life.engine.connect(creature, own, channel="talk")
     await life.settled()
     assert creature.graph_id == own.graph_id == ruby.session.id
-    path = str(life.engine._session_stores[own.graph_id].path)
+    path = life.engine._session_stores[own.graph_id].kept_path
     assert ruby.gem.state.session_path == path
     assert path not in [row["path"] for row in live_sessions().rows()]
     assert creature.agent.plugins.is_enabled(

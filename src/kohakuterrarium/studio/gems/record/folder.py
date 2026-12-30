@@ -7,6 +7,7 @@ from pathlib import Path
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.record.results import Results
 from kohakuterrarium.studio.gems.saved import GEM_FILE
+from kohakuterrarium.studio.manage.record.paths import with_kept_paths
 from kohakuterrarium.studio.manage.record.work import WorkList
 from kohakuterrarium.utils.file.atomic import read_json, write_json
 from kohakuterrarium.utils.file.entry_log import EntryLog
@@ -18,7 +19,7 @@ def load_gem(folder: Path) -> Gem | None:
     saved = read_json(folder / GEM_FILE)
     if not isinstance(saved, dict) or not saved.get("id"):
         return None
-    return Gem.from_dict(saved)
+    return Gem.from_dict({**saved, "state": with_kept_paths(saved.get("state"))})
 
 
 class GemFolder:
