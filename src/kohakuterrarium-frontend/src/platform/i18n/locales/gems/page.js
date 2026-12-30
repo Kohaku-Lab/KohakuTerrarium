@@ -226,7 +226,7 @@ export default {
   "zh-CN": {
     "gems.row.more": "还有 {n} 只",
     "gems.row.fewer": "收起",
-    "gems.row.setUp": "设置一只",
+    "gems.row.setUp": "创建一只",
     "gems.row.working": "工作中",
     "gems.row.results": "有结果",
     "gems.row.elsewhere": "在另一个 KT 里",
@@ -288,7 +288,7 @@ export default {
     "gems.page.writeTo": "跟 {name} 说…",
     "gems.page.menu": "{name} 的菜单",
     "gems.page.whole": "打开整个对话",
-    "gems.page.another": "再设置一只 Gems",
+    "gems.page.another": "再创建一只 Gems",
     "gems.page.settings": "设置",
     "gems.page.next": "下次醒来：{when} · {why}",
     "gems.page.used": "最近 {days} 天，包括它开的对话：{tokens} Token，{cost}",

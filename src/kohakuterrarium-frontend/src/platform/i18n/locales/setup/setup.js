@@ -197,7 +197,7 @@ export default {
       "可以由 KT 在团队里启动，也可以从它们自己的窗口加入对话，还能替你管理 KT。",
     "setup.after.more.title": "找更多生物",
     "setup.after.more.detail": "资源库里有别人做好的生物和团队。",
-    "setup.after.gems.go": "设置一只 Gems",
+    "setup.after.gems.go": "创建一只 Gems",
     "setup.after.agents.go": "连接一个",
     "setup.pick.search": "搜索",
     "setup.noAccount": "没有账号也没有密钥？先看演示",

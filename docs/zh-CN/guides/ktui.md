@@ -120,7 +120,7 @@ kt run my-creature --mode ktui         # the same from kt run
 
 | 命令 | 作用 |
 | --- | --- |
-| `/gems` | 你的 [Gems](gems.md)：设置一只、跟它聊天、看它的日记和清单、叫醒它或让它休息、改它的设置和聊天软件。 |
+| `/gems` | 你的 [Gems](gems.md)：创建一只、跟它聊天、看它的日记和清单、叫醒它或让它休息、改它的设置和聊天软件。 |
 | `/pearls` | 所有对话里的[珍珠](canvas.md)，按名称、内容或生物查找：阅读、看历史版本、复制、删除。 |
 | `/studio` | [你自己的生物](raising-creatures.md)：养一只、用说话的方式改它、试用、启动、给它需要的登录或密钥，或把正在聊天的这只生物做成你自己的。 |
 | `/invite` | 接入 [Claude Code、Codex、agy 等](connect-agents.md)：加入这个团队、接进这个对话，或让它管理整个 KT。还能看到从外面进来的（[共生者](symbionts.md)）以及各自最后做了什么；给某一个发消息，或把它移出去。 |
