@@ -6,7 +6,7 @@ Small repairs after [3.0.2](https://github.com/Kohaku-Lab/KohakuTerrarium/releas
 
 ## What is new
 
-- **Add a Linux server with nothing but its SSH login.** Write `user@server` in **Settings** → **Machines** (or `kt machine add user@server`), and creatures can work there a minute or two later. KT installs itself on the server without administrator rights, keeps the connection and comes back to it after a break. The server needs no open port, no tunnel and not even the internet. Removing it can delete KT there too.
+- **Add a Linux server with nothing but its SSH login.** Write `user@server` in **Settings** → **Machines** (or `kt machine add user@server`), and creatures can work there a minute or two later. The server has to let you in with a key, not a password. KT installs itself on the server without administrator rights, keeps the connection and comes back to it after a break. The server needs no open port, no tunnel and not even the internet. Removing it can delete KT there too.
 - **Settings** → **Providers** shows how much of your Claude Code plan is used, as it does for Codex. It needs kt-claude-code 0.4.17, and any other package can do the same.
 - Above the list of a provider's models stands which program named them, for example Claude Code 2.1.358.
 - KT works with version 2 of the library `mcp` too (2.3 and newer), which another package may bring along when you update it. Where a version does not fit, KT says so in one sentence, with the command that repairs it.
@@ -27,6 +27,7 @@ Small repairs after [3.0.2](https://github.com/Kohaku-Lab/KohakuTerrarium/releas
 - On macOS, opening a conversation no longer hangs now and then.
 - On Windows, a team that you stop while it is still starting no longer leaves files of its Drives behind.
 - Starting over, stopping or deleting a conversation while it is still loading no longer leaves it locked until KohakuTerrarium is restarted.
+- A creature no longer gets the same piece of work twice when its team is joined or split at the moment the work is handed to it.
 - Changing a long note without spaces, as in Chinese or Japanese, no longer makes the whole of KT stand still for seconds.
 - Where KT's folder has two names, as on Android or behind a link, Gems and outside agents that manage KT go on hearing from the conversations they follow after a restart, and a last answer is not sent into the chat twice.
 - What was said while the disk was full comes back into its conversation there too.

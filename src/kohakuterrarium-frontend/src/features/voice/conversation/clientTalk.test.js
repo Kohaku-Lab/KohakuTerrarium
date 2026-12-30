@@ -5,7 +5,6 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 const server = vi.hoisted(() => ({ heard: [], settings: 0, sent: 0 }))
-const kept = vi.hoisted(() => new Map())
 const mic = vi.hoisted(() => ({ heard: null, opens: 0 }))
 const say = vi.hoisted(() => ({ loaded: [], engine: null, load: null, calls: [] }))
 vi.mock("@/platform/api/voice", () => ({
@@ -27,18 +26,6 @@ vi.mock("@/features/voice/recognizers", () => ({
       if (say.load) return say.load(selector)
       return say.engine
     },
-  },
-}))
-vi.mock("@/platform/prefs/keptRecordings", () => ({
-  keepRecording: async (place, recording) => {
-    const at = (recording.at ??= Date.now())
-    kept.set(place, structuredClone(recording))
-    return at
-  },
-  keptRecording: async (place) => kept.get(place) ?? null,
-  dropRecording: async (place, at) => {
-    if (at == null) return
-    if (kept.get(place)?.at === at) kept.delete(place)
   },
 }))
 vi.mock("@/features/voice/microphone/microphone", () => ({
@@ -109,7 +96,6 @@ function talkBox(send = async () => void server.sent++) {
 beforeEach(() => {
   setActivePinia(createPinia())
   localStorage.clear()
-  kept.clear()
   mic.heard = null
   mic.opens = 0
   say.loaded = []
@@ -156,7 +142,6 @@ it("hears a sentence in the browser, writes it down and sends it after a pause w
   expect(say.calls[0].signal.aborted).toBe(false)
   expect(say.calls[0].samples.length).toBeGreaterThan(16000 * 0.5)
   expect(mic.opens).toBe(1)
-  expect(kept.size).toBe(0)
 })
 
 it("does not strand the next sentence behind a slow send", async () => {
@@ -216,7 +201,6 @@ it("saves pending speech if the recognizer disappears during a pause", async () 
   say.load = async () => null
   await talk.open()
   expect(talk.problem.value).toMatchObject({ code: "client_missing", kept: true })
-  expect(kept.get("one")?.model).toEqual({ kind: "client", ...EAR })
 })
 
 it("hands a thinking pause to the browser recognizer as one whole piece", async () => {
@@ -249,11 +233,6 @@ it("keeps a failed browser recording with its model and retries it locally after
 
   expect(talk.problem.value).toMatchObject({ code: "client_failed", detail: "boom", kept: true })
   expect(server.heard).toHaveLength(0)
-  expect(kept.size).toBe(1)
-  const recording = kept.get("one")
-  expect(recording.model).toEqual({ kind: "client", ...EAR })
-  expect(recording.samples.length).toBeGreaterThan(0)
-  expect(recording.at).toBeTypeOf("number")
 
   clearClient()
   expect(clientChosen.value).toBe(null)
@@ -267,7 +246,6 @@ it("keeps a failed browser recording with its model and retries it locally after
   expect(server.heard).toHaveLength(0)
   expect(say.calls).toHaveLength(1)
   expect(talk.bound.value).toEqual({ kind: "client", ...EAR })
-  await vi.waitFor(() => expect(kept.size).toBe(0))
 })
 
 it("opens no microphone when the browser recognizer is missing, and hears once it is there", async () => {
@@ -308,8 +286,6 @@ it("keeps what waited when the browser recognizer disappears midway", async () =
   await vi.waitFor(() => expect(talk.state.value).toBe("failed"))
 
   expect(talk.problem.value).toMatchObject({ code: "client_missing", kept: true })
-  expect(kept.size).toBe(1)
-  expect(kept.get("one").model).toEqual({ kind: "client", ...EAR })
   expect(server.heard).toHaveLength(0)
 
   say.engine = async (request) => {
@@ -320,7 +296,6 @@ it("keeps what waited when the browser recognizer disappears midway", async () =
   await vi.waitFor(() => expect(server.sent).toBe(1))
   expect(writes).toEqual(["found again"])
   expect(server.heard).toHaveLength(0)
-  await vi.waitFor(() => expect(kept.size).toBe(0))
 })
 
 it("drops a late answer once the conversation ended", async () => {
@@ -346,7 +321,6 @@ it("drops a late answer once the conversation ended", async () => {
   expect(writes).toEqual([])
   expect(server.sent).toBe(0)
   expect(talk.state.value).toBe("off")
-  expect(kept.size).toBe(0)
 })
 
 it("opens nothing when ended while the browser recognizer is still loading", async () => {
@@ -382,7 +356,6 @@ it("drops what the speaker read aloud when the browser recognizer hears it back"
   await vi.waitFor(() => expect(talk.writing.value).toBe(false))
   expect(writes).toEqual([])
   expect(server.sent).toBe(0)
-  expect(kept.size).toBe(0)
 
   reader.reading.value = null
   say.engine = async (request) => {

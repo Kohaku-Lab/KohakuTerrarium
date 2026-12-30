@@ -66,4 +66,14 @@ A round also leaves behind by which time each creature gets its next turn, as fa
 is known (`Rest.expected`, `DriveRuntime.next_turn_at`). A creature is not compacted while
 idle when that is before its provider's cache runs out.
 
+## When a graph is joined or split
+
+`topology.drain` moves the rows to the graph their creature is in now. Work is given once:
+
+- The dispatchers of the graphs that change give nothing meanwhile (`give_up_turns`), and
+  take back what is on its way to a creature. The graph that gets the row gives it.
+- A turn that runs is handed over (`take_over`) before the dispatcher of its new graph
+  begins. Its row goes over as `admitted`, whatever the storage says by then.
+- `reconcile` leaves alone what the dispatcher has claimed and is about to give.
+
 Unit tests mirror the tree under `tests/unit/terrarium/drive/`.

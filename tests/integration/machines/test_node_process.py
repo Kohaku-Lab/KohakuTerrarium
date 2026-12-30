@@ -752,13 +752,15 @@ class TestNodeProcessIntegration:
                         frames.append(frame)
                     else:
                         shown.add(frame["path"])
-            pids = {
+            pids = [
                 int(LOG_NAME.fullmatch(path.name)["pid"]) for path in keeper.log_paths
-            }
-            assert pids == {first_pid, crashed, keeper.status.pid}
-            names = [one.name for one in keeper.log_paths[0].parent.iterdir()]
-            for pid in (first_pid, keeper.status.pid):
-                assert sum(f"_pid{pid}_" in name for name in names) == 1
+            ]
+            assert pids == [first_pid, crashed, keeper.status.pid]
+            # Each process has one file; Windows gives the id of an ended one again.
+            folder = keeper.log_paths[0].parent
+            for path in (one for pid in pids for one in folder.glob(f"*_pid{pid}_*")):
+                said = path.read_text(encoding="utf-8")
+                assert said.count("node process starts") == 1, path.name
             ended = [
                 i for i, one in enumerate(frames) if "process ended" in one["text"]
             ]
@@ -768,8 +770,7 @@ class TestNodeProcessIntegration:
                 if "node process starts" in one["text"]
             ]
             # The page shows only the last lines of a file, its start may stand before them.
-            (log,) = (one for one in keeper.log_paths if f"_pid{crashed}_" in one.name)
-            written = log.read_text(encoding="utf-8").splitlines()
+            written = keeper.log_paths[1].read_text(encoding="utf-8").splitlines()
             (start,) = (one for one in written if "node process starts" in one)
             assert "why=again" in start
             before = [one["text"] for one in frames[: starts[-1]] if one["text"]]
