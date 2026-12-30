@@ -1119,7 +1119,7 @@ kt self-update [flags]
 kt self-uninstall [--purge] [-y|--yes]
 ```
 
-- `--purge`：連同對話、設定、金鑰與套件（整個 `~/.kohakuterrarium`）、生物的桌面，以及 KT 存在系統鑰匙圈裡的內容一起移除。
+- `--purge`：連同對話、設定、金鑰與套件（整個 `~/.kohakuterrarium`）、生物的桌面，以及 KT 存在系統鑰匙圈裡的內容一起移除。生物用的專案副本裡有別處沒有的成果時，那份副本會留下。
 - `-y`、`--yes`：不詢問。
 
 什麼都沒有移除時，exit code 是 `1`。[哪些移除、哪些留下](../guides/terminal-commands.md#移除-kt以後再回來)。

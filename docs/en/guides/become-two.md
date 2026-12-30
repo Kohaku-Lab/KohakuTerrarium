@@ -94,6 +94,7 @@ marked as a cache (`CACHEDIR.TAG`) do not count as work. Anything else that Git 
 | is in a session that you close | Stays: the bud finds it as it was when the session comes back. If you deleted it meanwhile, the bud gets a new one, made of the project as it is then, and is told so. |
 | was in a session that you delete | Goes, in the background. With work that is not merged it stays. |
 | shares its copy with another creature | Goes when the last of them leaves. |
+| belonged to a KT whose whole folder you deleted | Its files are gone. The next `/bud` in that project takes its branch away and what Git still lists of it, unless there are commits that no other branch has. |
 
 What an earlier run left behind, KT looks for a minute after its server starts, or when a creature becomes two, by
 the same rule. It leaves alone what is not a day old and what a saved session goes on in.

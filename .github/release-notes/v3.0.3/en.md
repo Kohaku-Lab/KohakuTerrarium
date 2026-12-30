@@ -27,3 +27,4 @@ Small repairs after [3.0.2](https://github.com/Kohaku-Lab/KohakuTerrarium/releas
 - Changing a long note without spaces, as in Chinese or Japanese, no longer makes the whole of KT stand still for seconds.
 - Where KT's folder has two names, as on Android or behind a link, Gems and outside agents that manage KT go on hearing from the conversations they follow after a restart, and a last answer is not sent into the chat twice.
 - What was said while the disk was full comes back into its conversation there too.
+- `kt self-uninstall --purge` no longer deletes the copy of a project in which a creature has work that is nowhere else; it tells you where that copy is.

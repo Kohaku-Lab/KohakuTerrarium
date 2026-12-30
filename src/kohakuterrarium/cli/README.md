@@ -62,7 +62,7 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | `worker/service_page.py` | who can open the page of a systemd service, and which addresses a new install keeps |
 | `worker/login_service.py` | `kt service --client` on Windows and macOS: workers that start at login (`hosting/at_login/`) |
 | `install/self_update.py` | Launcher-managed self-update                                                                                             |
-| `uninstall/`     | `kt self-uninstall` (`command.py`): what of this computer belongs to this KT (`own.py`), its commands, downloads, window files, system services and keychain logins, and what removes the program itself |
+| `uninstall/`     | `kt self-uninstall` (`command.py`): what of this computer belongs to this KT (`own.py`), its commands, downloads, window files, system services and keychain logins, the copies of projects that buds worked in (`buds.py`), and what removes the program itself |
 | `hosting/installs/version.py`     | `kt --version` report (Python, git, platform, install source)                                                            |
 
 The top-level `kt run` entry point invokes `cli/__init__.py:main()` via the

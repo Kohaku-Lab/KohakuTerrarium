@@ -1394,7 +1394,8 @@ kt self-uninstall [--purge] [-y|--yes]
 ```
 
 - `--purge`: also remove sessions, settings, keys and packages (all of `~/.kohakuterrarium`), the desktops of
-  creatures, and what KT keeps in the keychain of the system.
+  creatures, and what KT keeps in the keychain of the system. The copy of a project that a creature works in stays
+  when it holds work that is nowhere else.
 - `-y`, `--yes`: do not ask.
 
 Exit code `1` when nothing was removed. [What goes and what stays](../guides/terminal-commands.md#remove-kt-and-come-back).
