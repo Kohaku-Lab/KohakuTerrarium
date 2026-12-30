@@ -4,6 +4,7 @@ Read-only consumers remain lock-free, and operating-system lock ownership is
 released automatically when a process exits.
 """
 
+import asyncio
 import os
 import time
 from collections.abc import Callable, Iterable
@@ -12,6 +13,7 @@ from typing import Any
 
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.occupancy.open_words import CHANGING, HERE, OPEN
+from kohakuterrarium.session.occupancy.registry import leaving_store_of
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
@@ -44,7 +46,8 @@ def acquire_writer_lock(
     Return the held lock for release at store close. If another writer owns it,
     raise :class:`SessionLockedError` with the holder's name and process identifier. A
     holder in this same process is reported as such: the message points at the
-    live session rather than at a second instance that does not exist.
+    live session rather than at a second instance that does not exist. One that has
+    ended and closes its file is waited for.
 
     ``brief``: it is given back within a moment, by the thread that takes it. Whoever
     wants the lock meanwhile waits here for that instead of being refused. ``known`` is
@@ -52,7 +55,7 @@ def acquire_writer_lock(
     """
     lock = known or FileLock(path + ".lock", brief=brief)
     try:
-        _acquire_after_brief(lock)
+        _acquire_after_others(lock, path)
     except FileLockBusy as exc:
         holder = exc.holder_pid
         if lock.is_held_briefly():
@@ -73,20 +76,41 @@ def acquire_writer_lock(
     return lock
 
 
-def _acquire_after_brief(lock: FileLock) -> None:
-    """Take ``lock``; one that is held for a moment is waited for (requires blocking)."""
+def _acquire_after_others(lock: FileLock, path: str) -> None:
+    """Take ``lock``; who holds it for a moment, or closes the session, is waited for
+    (requires blocking)."""
     end = time.monotonic() + _BRIEF_WAIT
     was_brief = True
     while True:
         try:
             return lock.acquire()
         except FileLockBusy:
+            if _has_closed(path, end - time.monotonic()):
+                continue
             # Who has just taken it has not noted yet how long: it is looked at twice.
             is_brief = lock.is_held_briefly()
             if not (is_brief or was_brief) or time.monotonic() > end:
                 raise
             was_brief = is_brief
         time.sleep(_PAUSE)
+
+
+def _has_closed(path: str, seconds: float) -> bool:
+    """Whether a session of this process was closing the file, and has done so within
+    ``seconds``."""
+    store = leaving_store_of(path)
+    if store is None or (_on_event_loop() and not store.closed):
+        return False
+    return store.wait_closed(max(0.0, seconds))
+
+
+def _on_event_loop() -> bool:
+    """Whether this thread runs a loop: what has yet to end there cannot be waited for."""
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    return True
 
 
 def is_open_elsewhere(path: str | Path) -> bool:

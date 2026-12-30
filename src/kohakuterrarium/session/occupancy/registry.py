@@ -17,6 +17,8 @@ _lock = threading.RLock()
 _open: dict[str, list["weakref.ReferenceType[Any]"]] = {}
 # Files that another one is put in the place of just now.
 _replaced: set[str] = set()
+# The stores that write to a file and are about to close it, by file.
+_leaving: dict[str, "weakref.ReferenceType[Any]"] = {}
 
 
 def register_open_store(path: str | Path, store: Any) -> None:
@@ -67,6 +69,26 @@ def unregister_open_store(path: str | Path, store: Any) -> None:
             _open[key] = remaining
         else:
             _open.pop(key, None)
+
+
+def note_leaving(path: str | Path, store: Any) -> None:
+    """Say that ``store``, the writer of ``path``, closes it now or in a moment."""
+    with _lock:
+        _leaving[file_identity(path)] = weakref.ref(store)
+
+
+def note_left(store: Any) -> None:
+    """The file of ``store`` is closed, and its writer lock given back."""
+    with _lock:
+        for key in [key for key, ref in _leaving.items() if ref() in (None, store)]:
+            del _leaving[key]
+
+
+def leaving_store_of(path: str | Path) -> Any | None:
+    """The writer of ``path`` in this process that is about to close it, or ``None``."""
+    with _lock:
+        ref = _leaving.get(file_identity(path)) if _leaving else None
+        return None if ref is None else ref()
 
 
 def live_store_for(path: str | Path) -> Any | None:

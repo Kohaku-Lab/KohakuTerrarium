@@ -27,7 +27,7 @@ from kohakuterrarium.session.migrations.v4.copying import copy_drives
 from kohakuterrarium.session.own.resuming import known_of
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.resume.held import held_as_it_is
+from kohakuterrarium.session.resume.held import held_off_loop
 from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.run_sync.leave_out import (
     discard,
@@ -156,7 +156,7 @@ async def push_and_resume_member(
     saved_id = normalize_session_stem(path)
     known = await asyncio.to_thread(lambda: known_of(path, read_session_meta(path)))
     defaults = await asyncio.to_thread(guard_defaults)
-    with held_as_it_is(path):
+    async with held_off_loop(path):
         sending = _push(
             host,
             request,
