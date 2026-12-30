@@ -112,10 +112,16 @@ async def end(folder: str, worker: str) -> bool:
     """
     home = home_of(folder, worker)
     now = await asyncio.to_thread(worker_at, home)
-    if now["state"] == "off":
-        return True
     if now["state"] == "elsewhere":
         return await _end_elsewhere(home)
+    if now["state"] == "here":
+        await _end_here(home)
+    # One that was killed left it.
+    (home / NOTE).unlink(missing_ok=True)
+    return True
+
+
+async def _end_here(home: Path) -> None:
     pid = int(read_claim(home / NOTE).get("pid") or 0)
     with suppress(ProcessLookupError):
         os.kill(pid, signal.SIGTERM)
@@ -124,9 +130,8 @@ async def end(folder: str, worker: str) -> bool:
         if asyncio.get_running_loop().time() > until:
             with suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGKILL)
-            return True
+            return
         await asyncio.sleep(_LOOK_S)
-    return True
 
 
 async def _end_elsewhere(home: Path) -> bool:

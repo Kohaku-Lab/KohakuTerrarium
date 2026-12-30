@@ -470,12 +470,22 @@ async def _wait_and_work(
             why = "it is asked to" if stay.meeting.over.is_set() else "nobody needs it"
             logger.info("the worker ends", why=why)
     finally:
-        for one in (work, over):
-            one.cancel()
-        await asyncio.wait({work, over})
-        await stay.meeting.close()
+        ending = asyncio.create_task(_end_whole((work, over), stay.meeting))
+        while not ending.done():
+            # Whoever asks for the end once more does not cut it short.
+            with suppress(asyncio.CancelledError):
+                await asyncio.wait({ending})
+        ending.result()
     if not work.cancelled():
         work.result()
+
+
+async def _end_whole(tasks: tuple[asyncio.Task[None], ...], meeting: Any) -> None:
+    """End what the worker does, with its sessions saved, and then its place to meet."""
+    for one in tasks:
+        one.cancel()
+    await asyncio.wait(tasks)
+    await meeting.close()
 
 
 async def _work(
