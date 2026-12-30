@@ -299,6 +299,14 @@ def _server(
         set_service(None)
 
 
+@contextmanager
+def _line_kept() -> Iterator[None]:
+    """A silent server is not given up meanwhile, so what is typed still goes to it."""
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(remote, "GIVE_UP_AFTER", 60.0)
+        yield
+
+
 def _what_attach_says(*args: str) -> str:
     """What ``kt attach`` says in a process without a terminal."""
     command = [sys.executable, "-m", "kohakuterrarium", "attach", *args]
@@ -617,11 +625,12 @@ async def _together(
     # a choice in a widget is taken once, and known to be
     terminal.line("let us vote")
     await terminal.shows("[ Rice ]")
-    road.cut(answers_only=True)
-    terminal.keys("tab")
-    await terminal.shows("enter press")
-    terminal.keys("down", "enter")
-    await other.rests("chosen: rice")
+    with _line_kept():
+        road.cut(answers_only=True)
+        terminal.keys("tab")
+        await terminal.shows("enter press")
+        terminal.keys("down", "enter")
+        await other.rests("chosen: rice")
     await terminal.shows("connection lost", "not sent yet: ")
     road.mend()
     await terminal.shows("thanks for the vote")
@@ -632,19 +641,22 @@ async def _together(
     # a question that a typed message answers is not said to be answered by somebody else
     terminal.line("ask me")
     await terminal.shows("Which colour?", "F2")
-    road.cut(answers_only=True)
-    terminal.line("the amber one")
-    await other.rests("amber it is")
+    with _line_kept():
+        road.cut(answers_only=True)
+        terminal.line("the amber one")
+        await other.rests("amber it is")
     await terminal.shows("connection lost")
     road.mend()
     await terminal.shows("amber it is", "Which colour? · the amber one")
     assert "answered elsewhere" not in terminal.screen
     # nor does it stand as queued when the question itself was lost with the line
-    road.cut(answers_only=True)
-    terminal.line("ask me more")
-    await other.sees(lambda h: "Which size?" in str(h["events"]), "the second question")
-    terminal.line("the small one")
-    await other.rests("small it is")
+    with _line_kept():
+        road.cut(answers_only=True)
+        terminal.line("ask me more")
+        asked = lambda h: "Which size?" in str(h["events"])  # noqa: E731
+        await other.sees(asked, "the second question")
+        terminal.line("the small one")
+        await other.rests("small it is")
     await terminal.shows("connection lost")
     road.mend()
     await terminal.shows("small it is")
@@ -671,9 +683,7 @@ async def _together(
     await terminal.shows("now it is done")
 
     # what the server does not have yet does not stand between the words of others
-    with pytest.MonkeyPatch.context() as patient:
-        # A server that is quiet for a moment is not given up: no words get there to ask it.
-        patient.setattr(remote, "GIVE_UP_AFTER", 60.0)
+    with _line_kept():
         road.cut(words_only=True)
         terminal.line("my words")
         await terminal.shows("not sent yet · my words")

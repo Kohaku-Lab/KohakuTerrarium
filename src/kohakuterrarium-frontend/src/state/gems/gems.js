@@ -41,6 +41,8 @@ export const useGemsStore = defineStore("gems", {
     called: "",
     // What is filled in for a new Gem, until it starts: `{ host, step, draft, … }`.
     begun: null,
+    // What is changed in the settings of a Gems and not saved, by its host and id.
+    unsaved: {},
   }),
   getters: {
     byId: (state) => (id) => state.gems.find((gem) => gem.id === id) || null,

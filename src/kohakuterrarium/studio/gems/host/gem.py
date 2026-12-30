@@ -46,6 +46,7 @@ from kohakuterrarium.studio.gems.talk.reasons import (
     WROTE,
     heard,
     is_letter,
+    is_result,
     trouble,
 )
 from kohakuterrarium.studio.gems.talk.wake_text import shorter, wake_text
@@ -691,7 +692,8 @@ class LivingGem:
                 "said": report.said,
                 "nothing": report.outcome == "done"
                 and not (did or report.changed or self.desk.wrote)
-                and not {FIRST, GIVEN, WEEK}.intersection(reasons),
+                and not {FIRST, GIVEN, WEEK}.intersection(reasons)
+                and not (report.said and any(map(is_result, reasons))),
                 "calls": report.calls,
                 "tokens": {
                     "in": report.tokens_in,

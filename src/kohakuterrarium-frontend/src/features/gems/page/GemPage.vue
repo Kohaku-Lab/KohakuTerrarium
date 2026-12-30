@@ -27,7 +27,7 @@
             <button v-if="session" type="button" class="block mx-auto mt-6 h-9 px-3 rounded-lg kt-text-body text-iolite dark:text-iolite-light hover:bg-iolite/10" data-test="gem-back-to-chat" @click="only = false">{{ t("gems.page.back") }}</button>
           </div>
           <GemPanel v-else-if="shows === 'list'" v-bind="panel" @team="openTeam($event)" @open="openSession" />
-          <GemSettings v-else-if="gem.settings" :gem="gem" :begin-chat="beginChat" @chat-begun="beginChat = false" @save="(draft) => act(gemsAPI.change(id, draft))" @remove="remove" />
+          <GemSettings v-else-if="gem.settings" :gem="gem" :begin-chat="beginChat" @chat-begun="beginChat = false" @save="save" @remove="remove" />
         </div>
       </div>
       <aside v-if="panelBeside" class="kt-v2-panel kt-v2-edge w-80 shrink-0 border-l overflow-y-auto px-4 py-5" data-region><GemPanel v-bind="panel" @team="openTeam($event)" @open="openSession" /></aside>
@@ -60,6 +60,8 @@ import StepsLine from "@/features/gems/page/stream/StepsLine.vue"
 import { useStream } from "@/features/gems/page/stream/useStream"
 import TouchHeader from "@/features/phone/TouchHeader.vue"
 import { useTouchBack } from "@/features/phone/useTouchBack"
+import { useUnsaved } from "@/features/gems/store/useUnsaved"
+import { useBackClose } from "@/platform/navigation/useBackClose"
 import AttachTab from "@/features/session/tab/AttachTab.vue"
 import { troubleText, whyText } from "@/state/gems/why"
 import { whenNext } from "@/state/gems/times"
@@ -135,6 +137,11 @@ watch(
   },
   { immediate: true },
 )
+// Back on the phone leads to where the arrow of the page does.
+useBackClose(
+  () => (view.value = "chat"),
+  () => isCompact.value && view.value !== "chat",
+)
 watch(oneColumn, (one) => !one && view.value === "list" && (view.value = "chat"))
 
 const session = ref("")
@@ -192,8 +199,6 @@ const usedText = computed(() => {
 })
 // A new entry of the list wakes it, unless it rests.
 const soon = computed(() => ["working", "waiting"].includes(gem.value?.state) && !node.isStopped)
-
-watch(gone, () => emit("gone"))
 
 // What came before the user looked, or looked again, is marked as new; what is on the screen counts as seen.
 const fresh = ref(new Set())
@@ -289,10 +294,20 @@ const onWork = {
   remove: (item) => act(gemsAPI.removeWork(props.id, item)),
 }
 
+const unsaved = useUnsaved(props.id, () => gem.value)
+watch(gone, () => {
+  unsaved.forget()
+  emit("gone")
+})
+async function save(draft) {
+  const sent = JSON.parse(JSON.stringify(draft))
+  if (await act(gemsAPI.change(props.id, sent))) unsaved.settle(sent)
+}
+
 const wake = () => act(gemsAPI.wake(props.id))
 const here = computed(() => !!gem.value && gem.value.state !== "elsewhere")
 const head = computed(() => ({ gem: gem.value, says: stateText.value, does: here.value, diary: only.value && view.value === "chat", stopped: node.isStopped, session: session.value, used: usedText.value }))
-const open = computed(() => ({ panel: oneColumn.value ? view.value === "list" : beside.value && view.value === "chat", settings: view.value === "settings", waits: openCount(asks.value) }))
+const open = computed(() => ({ panel: oneColumn.value ? view.value === "list" : beside.value && view.value === "chat", settings: view.value === "settings", unsaved: unsaved.isUnsaved.value, waits: openCount(asks.value) }))
 const does = {
   wake,
   diary: () => {

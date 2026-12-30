@@ -489,6 +489,7 @@ async def test_a_call_names_the_machine_that_takes_long_to_answer(monkeypatch):
             sending = asyncio.create_task(use(name, **args))
             await wait_until(lambda: waits() == [(f"{name}_1", "w1")], what=name)
             if name == "send_channel":
+                await wait_until(lambda: line.held_in(b.graph_id), what="the room")
                 [(_message, machines)] = line.held_in(b.graph_id)["news"].items()
                 assert machines == ["w1"], "the message says it in its room too"
             go_on.set()

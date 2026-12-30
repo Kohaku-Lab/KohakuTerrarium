@@ -1,89 +1,89 @@
 {
-  "version": "3.0.0",
-  "published": "2026-12-29",
-  "notes": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/tag/v3.0.0",
-  "image": "ghcr.io/kohaku-lab/kohakuterrarium:3.0.0",
+  "version": "3.0.1",
+  "published": "2026-12-30",
+  "notes": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/tag/v3.0.1",
+  "image": "ghcr.io/kohaku-lab/kohakuterrarium:3.0.1",
   "files": [
     {
       "system": "windows",
       "kind": "exe",
-      "name": "KohakuTerrarium_3.0.0_x64-setup.exe",
-      "size": 166760111,
-      "sha256": "f89a6fb9f57e6ab37fe0966e6d786a884a10f3cbe0e81db5cfb1743d0267276c",
-      "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.0/KohakuTerrarium_3.0.0_x64-setup.exe"
+      "name": "KohakuTerrarium_3.0.1_x64-setup.exe",
+      "size": 166991949,
+      "sha256": "bfcd1de9a37a9c57ffc2061443d76d952df89c00884779f5b53d38ded4a9c101",
+      "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.1/KohakuTerrarium_3.0.1_x64-setup.exe"
     },
     {
       "system": "windows",
       "kind": "msi",
-      "name": "KohakuTerrarium_3.0.0_x64_en-US.msi",
-      "size": 177487288,
-      "sha256": "e75c303df885f001f29cf2aa1e670ce2024e2a9c518d807d602189047b7e6172",
-      "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.0/KohakuTerrarium_3.0.0_x64_en-US.msi"
+      "name": "KohakuTerrarium_3.0.1_x64_en-US.msi",
+      "size": 177704376,
+      "sha256": "eac84d00d9c129674b02aceae0db5f0123810751dd58aaddc88d340f82ce7001",
+      "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.1/KohakuTerrarium_3.0.1_x64_en-US.msi"
     },
     {
       "system": "macos",
       "kind": "dmg",
-      "name": "KohakuTerrarium_3.0.0_aarch64.dmg",
-      "size": 195829416,
-      "sha256": "b91ea496e9c03b96a30e3f29f3235d72239286e718bb8d9ce91fe88d77a29935",
-      "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.0/KohakuTerrarium_3.0.0_aarch64.dmg"
+      "name": "KohakuTerrarium_3.0.1_aarch64.dmg",
+      "size": 202794195,
+      "sha256": "46929c15695de2700fc8c6465936c93125fdd99311b1334d02990eb921e3830f",
+      "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.1/KohakuTerrarium_3.0.1_aarch64.dmg"
     },
     {
       "system": "linux",
       "kind": "appimage-x64",
-      "name": "KohakuTerrarium_3.0.0_amd64.AppImage",
-      "size": 282511864,
-      "sha256": "496145fc6e16b4202263a7bc99eebca45d583db548c240db5dc740257779f8ba",
-      "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.0/KohakuTerrarium_3.0.0_amd64.AppImage"
+      "name": "KohakuTerrarium_3.0.1_amd64.AppImage",
+      "size": 282757624,
+      "sha256": "f725ea4a482d30cb83052afdd11938ae52dde99cab4080b12aaaf7a3e7086f25",
+      "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.1/KohakuTerrarium_3.0.1_amd64.AppImage"
     },
     {
       "system": "linux",
       "kind": "appimage-arm64",
-      "name": "KohakuTerrarium_3.0.0_aarch64.AppImage",
-      "size": 270973448,
-      "sha256": "6b96ae1a447cc555f49e983b5741d4df5f412e3ba452df5401f94425d18e7ce0",
-      "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.0/KohakuTerrarium_3.0.0_aarch64.AppImage"
+      "name": "KohakuTerrarium_3.0.1_aarch64.AppImage",
+      "size": 271198728,
+      "sha256": "2ce4e4ec6dc3576f75d43b91d263048d0174d27007a839dce5250b4bad548e83",
+      "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.1/KohakuTerrarium_3.0.1_aarch64.AppImage"
     },
     {
       "system": "linux",
       "kind": "deb-x64",
-      "name": "KohakuTerrarium_3.0.0_amd64.deb",
-      "size": 185406304,
-      "sha256": "f63eada4db31fdeff4a1bb45f339c90c56278dd21862ce360909b04d2dc2da8d",
-      "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.0/KohakuTerrarium_3.0.0_amd64.deb"
+      "name": "KohakuTerrarium_3.0.1_amd64.deb",
+      "size": 185655812,
+      "sha256": "044cdc8d1fd961a5bc962406be15fe73d499326389a4080cf99008da839b6586",
+      "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.1/KohakuTerrarium_3.0.1_amd64.deb"
     },
     {
       "system": "linux",
       "kind": "deb-arm64",
-      "name": "KohakuTerrarium_3.0.0_arm64.deb",
-      "size": 173496868,
-      "sha256": "c263a907c623c5d415a91cd06c831e5d67001a74b5108b18a588a5a2de6200a9",
-      "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.0/KohakuTerrarium_3.0.0_arm64.deb"
+      "name": "KohakuTerrarium_3.0.1_arm64.deb",
+      "size": 173709044,
+      "sha256": "e06d93bf6eef9272a06c00d1e30759631374977b2b1d80041499894fa9188c89",
+      "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.1/KohakuTerrarium_3.0.1_arm64.deb"
     },
     {
       "system": "linux",
       "kind": "rpm-x64",
-      "name": "KohakuTerrarium-3.0.0-1.x86_64.rpm",
-      "size": 202374822,
-      "sha256": "69ab2dc5b0cdc2048f5587a535c049df3f5c3890940499248ef9f9ff1e35a3f3",
-      "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.0/KohakuTerrarium-3.0.0-1.x86_64.rpm"
+      "name": "KohakuTerrarium-3.0.1-1.x86_64.rpm",
+      "size": 202554641,
+      "sha256": "e0000063a86d03b7ced8165fe70ca8c26577f2c5465656300a0475d0ac889696",
+      "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.1/KohakuTerrarium-3.0.1-1.x86_64.rpm"
     },
     {
       "system": "linux",
       "kind": "rpm-arm64",
-      "name": "KohakuTerrarium-3.0.0-1.aarch64.rpm",
-      "size": 193163379,
-      "sha256": "a5d97a235e1525ea563720d6170f7b007b151a4fe94f8e769f379ef9783ddfe5",
-      "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.0/KohakuTerrarium-3.0.0-1.aarch64.rpm"
+      "name": "KohakuTerrarium-3.0.1-1.aarch64.rpm",
+      "size": 193398807,
+      "sha256": "01aee21634257df0134789c902af8931a149fccaea4c0c41b16fb92e67503b3b",
+      "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.1/KohakuTerrarium-3.0.1-1.aarch64.rpm"
     }
   ],
   "android": {
-    "version": "3.0.0",
+    "version": "3.0.1",
     "system": "android",
     "kind": "apk",
-    "name": "kohakuterrarium-3.0.0-android.apk",
-    "size": 143070803,
-    "sha256": "8a1f68f523e3f1da9019c385b1f22fb7c9d9c90bcd99ccc710d50a32fe26eb4c",
-    "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.0/kohakuterrarium-3.0.0-android.apk"
+    "name": "kohakuterrarium-3.0.1-android.apk",
+    "size": 143390291,
+    "sha256": "8290c3618999ac7fefbfe9212637840a2e944b89f33ede87d6f7fc9e4eda761b",
+    "url": "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/v3.0.1/kohakuterrarium-3.0.1-android.apk"
   }
 }
