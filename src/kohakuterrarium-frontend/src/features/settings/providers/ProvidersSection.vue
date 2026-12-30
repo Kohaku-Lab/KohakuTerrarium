@@ -59,6 +59,7 @@ import { useInnerPage } from "@/state/settings/innerPage"
 import { askedAnchor, revealAnchor } from "@/state/settings/settingsNav"
 import { backToAsker, backToBefore, connecting, leaveConnecting, loadSetup } from "@/state/setup/state"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /**
  * Settings → Providers: each that is there once, with its state, what is left of it and its next
@@ -76,6 +77,8 @@ const { t } = useI18n()
 const { isCompact } = useDensity()
 const form = useOwnProvider(props.providers, (name) => backToAsker() || added({ text: t("providers.added", { name }), name }))
 loadSetup()
+// Whoever connects something elsewhere changes what is still offered here.
+useServerChanged(["settings", "packages"], loadSetup)
 
 const ways = ref(null)
 const trying = computed(() => Boolean(ways.value?.trying))
