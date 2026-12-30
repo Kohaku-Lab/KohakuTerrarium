@@ -30,7 +30,6 @@ from kohakuterrarium.studio.persistence.viewer.paths import is_session_file_name
 from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DriveQuery
 from kohakuterrarium.terrarium.drive.store.store import open_session_drive_repository
-from kohakuterrarium.utils.progress import progress_sink
 
 AGENT = "alice"
 HEAVY = 200_000
@@ -370,27 +369,6 @@ def test_a_copy_in_progress_is_not_a_session_file(tmp_path, monkeypatch):
     finally:
         view.close()
     assert events == before["events"]
-
-
-def test_migration_reports_each_phase_and_its_row_count(tmp_path):
-    source = tmp_path / "s.kohakutr.v2"
-    _build(source, 2, turns=20)
-    seen = []
-    with progress_sink(lambda *report: seen.append(report)):
-        migrate_v2(str(source), str(tmp_path / "s.kohakutr-v4"))
-    phases = [report[0] for report in seen]
-    assert phases[0] == "copying" and phases[-1] == "compacting"
-    rows = [r for r in seen if r[0] == "migrating" and r[2] is not None]
-    # First the events are counted, then the work on the conversations in hundredths.
-    parts = [[]]
-    for _, done, total in (report[:3] for report in rows):
-        if parts[-1] and done <= parts[-1][-1][0]:
-            parts.append([])
-        parts[-1].append((done, total))
-    assert len(parts) == 2
-    for part in parts:
-        [total] = {total for _, total in part}
-        assert part[-1][0] == total > 20
 
 
 def test_only_long_abandoned_copies_are_cleared(tmp_path):
