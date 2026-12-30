@@ -43,7 +43,7 @@ def add_gem_subparser(subparsers: Any) -> None:
     new.add_argument(
         "--remember",
         action="store_true",
-        help="Remember earlier things: KT installs kt-biome for it, and it uses tokens of its own at every wake",
+        help="Remember earlier things: KT installs kt-biome for it, and it uses tokens of its own whenever something new reaches it",
     )
 
     for name, about in (

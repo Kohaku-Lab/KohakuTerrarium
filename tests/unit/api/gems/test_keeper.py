@@ -377,3 +377,12 @@ def test_what_remembers_is_installed_only_when_it_is_chosen(accounts, monkeypatc
         assert get_package_root("kt-biome") is None and has(ben) == "missing"
         client.patch(f"{GEMS}/jade", json=chosen, headers=ann)
         _until(lambda: has(ann) == "ready")
+        # What it runs on is a small model of the same service, where there is one.
+        for model, small in (
+            ("anthropic/claude-opus-5.6", "anthropic/claude-haiku-5.5"),
+            ("anthropic/claude-haiku-5.5", ""),
+            ("grok-subscription/no-such-model", ""),
+        ):
+            address = f"{GEMS}/options/memory-model"
+            told = client.get(address, params={"model": model}, headers=ben).json()
+            assert told == {"model": small or model, "why": "small" if small else "own"}

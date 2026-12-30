@@ -239,9 +239,9 @@ WORDS = {
         "예전 일 기억하기",
         "Sich an Früheres erinnern",
     ),
-    "uses tokens of its own at every wake": (
-        "每次醒來會另外用 token",
-        "每次醒来会另外用 token",
+    "uses tokens of its own whenever something new reaches it": (
+        "有新的事才會另外用 token",
+        "有新的事才会另外用 token",
         "起きるたびに別にトークンを使います",
         "깨어날 때마다 토큰을 따로 씁니다",
         "braucht bei jedem Aufwachen eigene Tokens",

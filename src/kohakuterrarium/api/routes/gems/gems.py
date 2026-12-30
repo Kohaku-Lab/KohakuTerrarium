@@ -101,6 +101,15 @@ async def gem_month(
     return await gems.ask("month", model=model, gem_id=gem)
 
 
+@router.get("/options/memory-model")
+async def gem_memory_model(
+    model: str = "", gem: str = "", gems: AccountManagers = Depends(get_gems)
+) -> dict[str, Any]:
+    """The model that remembers earlier things beside `model`, and `why`: `chosen` by the
+    user, a `small` one of the same service, or its `own`."""
+    return await gems.ask("memory_model", model=model, gem_id=gem)
+
+
 @router.get("/{gem_id}")
 async def show_gem(
     gem_id: str, gems: AccountManagers = Depends(get_gems)

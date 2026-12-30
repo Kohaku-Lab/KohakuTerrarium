@@ -45,10 +45,14 @@ export default {
     "gems.setup.screens": "Browser and computer",
     "gems.setup.remembers": "Remember earlier things",
     "gems.setup.remembersHint":
-      "A model looks once more at what happened and keeps it for later, in every project. That uses tokens of its own at every wake.",
+      "A model looks once more at what happened and keeps it for later, in every project. That uses tokens of its own whenever something new reaches it.",
     "gems.setup.remembersInstalls": "KT installs the package kt-biome when you switch it on.",
     "gems.setup.remembersAdmin":
       "Begins once the administrator has installed the package kt-biome.",
+    "gems.setup.remembersWith": "Its model is {model}, a small one of the same service.",
+    "gems.setup.remembersWithOwn":
+      "Its model is {model}, the one it works with: KT knows no smaller one of this service.",
+    "gems.setup.remembersChosen": "Its model is {model}.",
     "gems.setup.remembersOld": "Begins once the package kt-biome is updated.",
     "gems.setup.browser": "A browser of its own",
     "gems.setup.browserHint":
@@ -142,9 +146,12 @@ export default {
     "gems.setup.screens": "瀏覽器和電腦",
     "gems.setup.remembers": "記得以前的事",
     "gems.setup.remembersHint":
-      "讓模型把發生過的事再看一遍，記下來以後用，換哪個專案都一樣。每次醒來會另外用 token。",
+      "讓模型把發生過的事再看一遍、記下來，以後用得到，換哪個專案都一樣。有新的事才會另外用 token。",
     "gems.setup.remembersInstalls": "打開後 KT 會裝好 kt-biome 套件。",
     "gems.setup.remembersAdmin": "等管理員裝好 kt-biome 套件就會開始。",
+    "gems.setup.remembersWith": "用的是同一個服務的小模型 {model}。",
+    "gems.setup.remembersWithOwn": "就用它平常用的 {model}：這個服務沒有 KT 認得的更小模型。",
+    "gems.setup.remembersChosen": "用的是 {model}。",
     "gems.setup.remembersOld": "等 kt-biome 套件更新後就會開始。",
     "gems.setup.browser": "它自己的瀏覽器",
     "gems.setup.browserHint": "上網用，也能進你替它登入的網站。畫面你看得到，隨時能接手。",
@@ -235,9 +242,12 @@ export default {
     "gems.setup.screens": "浏览器和电脑",
     "gems.setup.remembers": "记得以前的事",
     "gems.setup.remembersHint":
-      "让模型把发生过的事再看一遍，记下来以后用，换哪个项目都一样。每次醒来会另外用 token。",
+      "让模型把发生过的事再看一遍、记下来，以后用得上，换哪个项目都一样。有新的事才会另外用 token。",
     "gems.setup.remembersInstalls": "打开后 KT 会装好 kt-biome 扩展包。",
     "gems.setup.remembersAdmin": "等管理员装好 kt-biome 扩展包就会开始。",
+    "gems.setup.remembersWith": "用的是同一个服务的小模型 {model}。",
+    "gems.setup.remembersWithOwn": "就用它平时用的 {model}：这个服务没有 KT 认得的更小模型。",
+    "gems.setup.remembersChosen": "用的是 {model}。",
     "gems.setup.remembersOld": "等 kt-biome 扩展包更新后就会开始。",
     "gems.setup.browser": "它自己的浏览器",
     "gems.setup.browserHint": "上网用，也能进你替它登录的网站。画面你看得到，随时能接手。",
@@ -330,9 +340,13 @@ export default {
     "gems.setup.screens": "ブラウザーとコンピューター",
     "gems.setup.remembers": "以前のことを覚えておく",
     "gems.setup.remembersHint":
-      "モデルが起きたことをもう一度見て、あとのために書き留めます。どのプロジェクトでも同じです。起きるたびに別にトークンを使います。",
+      "モデルが起きたことをもう一度見て、あとのために書き留めます。どのプロジェクトでも同じです。新しいことが届くたびに別にトークンを使います。",
     "gems.setup.remembersInstalls": "オンにすると、KT がパッケージ kt-biome をインストールします。",
     "gems.setup.remembersAdmin": "管理者がパッケージ kt-biome を入れると始まります。",
+    "gems.setup.remembersWith": "同じサービスの小さなモデル {model} で動きます。",
+    "gems.setup.remembersWithOwn":
+      "{model} 自身で動きます。このサービスの小さなモデルを KT は知りません。",
+    "gems.setup.remembersChosen": "{model} で動きます。",
     "gems.setup.remembersOld": "パッケージ kt-biome を更新すると始まります。",
     "gems.setup.browser": "専用のブラウザー",
     "gems.setup.browserHint":
@@ -426,9 +440,13 @@ export default {
     "gems.setup.screens": "브라우저와 컴퓨터",
     "gems.setup.remembers": "예전 일 기억하기",
     "gems.setup.remembersHint":
-      "모델이 있었던 일을 한 번 더 살펴보고 나중을 위해 적어 둡니다. 어느 프로젝트에서든 같습니다. 깨어날 때마다 토큰을 따로 씁니다.",
+      "모델이 있었던 일을 한 번 더 살펴보고 나중을 위해 적어 둡니다. 어느 프로젝트에서든 같습니다. 새로운 일이 전해질 때마다 토큰을 따로 씁니다.",
     "gems.setup.remembersInstalls": "켜면 KT가 패키지 kt-biome을 설치합니다.",
     "gems.setup.remembersAdmin": "관리자가 패키지 kt-biome을 설치하면 시작합니다.",
+    "gems.setup.remembersWith": "같은 서비스의 작은 모델 {model}(으)로 돌아갑니다.",
+    "gems.setup.remembersWithOwn":
+      "{model} 자체로 돌아갑니다. 이 서비스의 더 작은 모델을 KT가 모릅니다.",
+    "gems.setup.remembersChosen": "{model}(으)로 돌아갑니다.",
     "gems.setup.remembersOld": "패키지 kt-biome을 업데이트하면 시작합니다.",
     "gems.setup.browser": "자기만의 브라우저",
     "gems.setup.browserHint":
@@ -523,10 +541,14 @@ export default {
     "gems.setup.screens": "Browser und Computer",
     "gems.setup.remembers": "Sich an Früheres erinnern",
     "gems.setup.remembersHint":
-      "Ein Modell sieht sich noch einmal an, was war, und behält es für später, in jedem Projekt. Das braucht bei jedem Aufwachen eigene Tokens.",
+      "Ein Modell sieht sich noch einmal an, was war, und behält es für später, in jedem Projekt. Das braucht eigene Tokens, sooft etwas Neues kommt.",
     "gems.setup.remembersInstalls": "Beim Einschalten installiert KT das Paket kt-biome.",
     "gems.setup.remembersAdmin":
       "Beginnt, sobald der Administrator das Paket kt-biome installiert hat.",
+    "gems.setup.remembersWith": "Dafür läuft {model}, ein kleines desselben Dienstes.",
+    "gems.setup.remembersWithOwn":
+      "Dafür läuft {model} selbst: KT kennt kein kleineres dieses Dienstes.",
+    "gems.setup.remembersChosen": "Dafür läuft {model}.",
     "gems.setup.remembersOld": "Beginnt, sobald das Paket kt-biome aktualisiert ist.",
     "gems.setup.browser": "Ein eigener Browser",
     "gems.setup.browserHint":

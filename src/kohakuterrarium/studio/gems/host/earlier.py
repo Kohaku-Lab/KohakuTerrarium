@@ -27,6 +27,13 @@ def whose(gem: Gem) -> str:
     return f"{gem.id}-{int(gem.state.created):x}"
 
 
+def model_of(creature: Any) -> str:
+    """The model that the user chose for the memory of ``creature``, else empty."""
+    plugins = creature.agent.plugins if creature is not None else None
+    plugin = plugins.get_plugin(PLUGIN) if plugins is not None else None
+    return str((plugin.get_options() if plugin else {}).get("model") or "")
+
+
 async def follow(agent: Any, gem: Gem) -> bool:
     """Switch the memory of ``agent`` as its user has set it; False while the plugin is
     still to come."""
@@ -64,4 +71,4 @@ async def part(agent: Any, gem: Gem) -> None:
         agent.plugin_options.set(PLUGIN, {"identity": None})
 
 
-__all__ = ["PLUGIN", "follow", "part", "standing", "whose"]
+__all__ = ["PLUGIN", "follow", "model_of", "part", "standing", "whose"]

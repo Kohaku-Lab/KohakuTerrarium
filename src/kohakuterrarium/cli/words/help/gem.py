@@ -134,9 +134,9 @@ WORDS: dict[str, tuple[str, ...]] = {
         "하루의 리듬",
         "Wie seine Tage verlaufen",
     ),
-    "Remember earlier things: KT installs kt-biome for it, and it uses tokens of its own at every wake": (
-        "記得以前的事：KT 會安裝 kt-biome，每次醒來會另外用 token",
-        "记得以前的事：KT 会安装 kt-biome，每次醒来会另外用 token",
+    "Remember earlier things: KT installs kt-biome for it, and it uses tokens of its own whenever something new reaches it": (
+        "記得以前的事：KT 會安裝 kt-biome，有新的事才會另外用 token",
+        "记得以前的事：KT 会安装 kt-biome，有新的事才会另外用 token",
         "以前のことを覚えておく：KT が kt-biome をインストールし、起きるたびに別にトークンを使う",
         "예전 일 기억하기: KT가 kt-biome을 설치하며, 깨어날 때마다 토큰을 따로 씀",
         "Sich an Früheres erinnern: KT installiert dafür kt-biome, und jedes Aufwachen kostet eigene Tokens",

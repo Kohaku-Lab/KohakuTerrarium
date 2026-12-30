@@ -20,7 +20,7 @@ from kohakuterrarium.studio.gems.rhythm.times import (
     zone_of,
     zone_to_keep,
 )
-from kohakuterrarium.studio.gems.uses import a_month, its_own
+from kohakuterrarium.studio.gems.uses import a_month, beside, its_own
 from kohakuterrarium.studio.identity.ui_prefs import language_of
 from kohakuterrarium.studio.manage.hosts import Hosts, Operation
 from kohakuterrarium.studio.manage.targets import session_path
@@ -75,6 +75,13 @@ async def month(host: GemHost, *, model: str, gem_id: str) -> dict[str, Any]:
     """What a month uses with ``model``, of a new Gems where ``gem_id`` is empty."""
     gem = host.get(gem_id) if gem_id else None
     return await asyncio.to_thread(a_month, gem, model)
+
+
+@hosts.op("memory_model")
+async def memory_model(host: GemHost, *, model: str, gem_id: str) -> dict[str, Any]:
+    """What remembers earlier things beside ``model``, for a new Gems without ``gem_id``."""
+    gem = host.get(gem_id) if gem_id else None
+    return await asyncio.to_thread(beside, gem, model)
 
 
 @hosts.op("create")

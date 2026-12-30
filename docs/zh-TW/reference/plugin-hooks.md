@@ -68,7 +68,7 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 | `await conversation()` | `list[ConversationRecord]`：生物目前分支上發生的事，由舊到新。對話沒有儲存時為空。 |
 | `creature` | `CreatureInfo`：`name`（建立時的名字，改名不會變）、`config_ref`（建立時用的引用；路徑會寫成完整的，KT 知道資料夾搬過家時也不變；沒有就是設定的名字）、`project_key`、`working_dir`、`called`（現在的名字）。 |
 | `agent_name`、`record_name` | 前者是生物建立時的名字，用來比較或顯示；後者是它在這段對話紀錄裡存資料用的名字，從 `session_store` 讀它的資料時用。同一段對話以前有過同名的生物時，兩者不同。 |
-| `await memory()` | `list[MemoryNote]`：生物現在有的筆記，包括對話的、團隊的和保留的，各有 `name`、`text`、`where`、`changed`、`whole`。`whole` 為 `False` 表示在對話開始和壓縮之後，生物只拿到筆記的名字或開頭。KT 自己擺在它面前的東西（像 Gems 的清單和關於你的冊子），`where` 是 `elsewhere`。 |
+| `await memory()` | `list[MemoryNote]`：生物現在有的筆記，包括對話的、團隊的和保留的，各有 `name`、`text`、`where`、`changed`、`whole`。`whole` 為 `False` 表示在對話開始和壓縮之後，生物只拿到筆記的名字或開頭。KT 另外擺在它面前、不算記憶的東西（像 Gems 的清單和記得你的那本冊子），`where` 是 `elsewhere`。 |
 | `await sessions(ids)` | `dict[str, SessionInfo]`：外掛記著的那些對話後來怎麼樣了，每個 id 一項。見[下文](#外掛記著的對話)。 |
 | `await drives()` | `list[DriveInfo]`：生物正在做的目標與其他 Drive，由舊到新，已結束的也在內。各有 `drive_id`、`kind`（目標為 `goal`）、`title`、`status`、`objective`（目標要達成什麼）、`stopped`（進行中或受阻的為什麼沒有下一輪，否則為空）、`created`、`changed`。 |
 | `data_dir()` | 外掛放檔案的資料夾，比對話活得久：`<帳號資料>/plugins/<外掛名>`，不存在就建立。沒有帳號時在設定目錄裡。UI owner 用 `context.data_dir` 拿到同一個資料夾。 |
@@ -283,7 +283,7 @@ callback 只是通知。除了表格寫明的以外，回傳值會被忽略。
 |---|---|---|
 | `on_agent_start` | `async on_agent_start() -> None` | `agent.start()` 完成。 |
 | `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` 已經結束正在進行的輪（它的 `on_turn_end` 在此之前）和背景 sub-agent。接著是 `on_unload`。 |
-| `on_event` | `async on_event(event: TriggerEvent) -> None` | 任何事件被注入控制器。 |
+| `on_event` | `async on_event(event: TriggerEvent) -> None` | 任何事件被注入控制器。沒有人說新的話時，例如 Gems 自己到點醒來，`event.context["routine"]` 為真。 |
 | `on_turn_end` | `async on_turn_end(event: TriggerEvent, interrupted: bool) -> None` | `event` 開始的輪次已結束，在送出 `processing_end` 之前。使用者提前中斷時 `interrupted` 為 true。 |
 | `on_interrupt` | `async on_interrupt() -> None` | 使用者中斷 agent。 |
 | `on_session_attach` | `async on_session_attach() -> None` | 事件迴圈執行期間接上對話儲存（引擎可能在 `start()` 之後才接上）。 |

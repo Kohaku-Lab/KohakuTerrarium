@@ -300,6 +300,7 @@ tags:
 | `POST /api/gems/book/lines/{line_id}/restore` | Put a line back that was taken out. |  |
 | `PATCH /api/gems/book/pages/{page_id}` |  | `{title*}` |
 | `GET /api/gems/options` |  |  |
+| `GET /api/gems/options/memory-model` | The model that remembers earlier things beside `model`, and `why`: `chosen` by the user, a `small` one of the same service, or its `own`. | `?model, gem` |
 | `GET /api/gems/options/month` | By rhythm, about what a month uses: tokens, and money where it is paid by use. | `?model, gem` |
 | `DELETE /api/gems/{gem_id}` |  |  |
 | `GET /api/gems/{gem_id}` |  |  |

@@ -37,7 +37,7 @@ class GemSettings:
     # Whether the app of the user shows a notification for a result.
     app_notices: bool = True
     # Whether it remembers earlier things, with the plugin Agentic Memory of kt-biome,
-    # which looks with a model of its own at every wake.
+    # which asks a model beside it when something new reached it.
     remembers: bool = False
     # Whether it may end an answer with a sticker, when there is a pack.
     stickers: bool = True
