@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from kohakuterrarium.computer.macos.hand.names import is_named
-from kohakuterrarium.computer.macos.hand.sight import UNKNOWN, WINDOW
+from kohakuterrarium.computer.macos.hand.sight import UNKNOWN, WINDOW, has_place
 
 USERS, CREATURES = "user", "creature"
 # So long after a step a window still counts as one that came with it.
@@ -108,7 +108,8 @@ class Owners:
             if window.id not in self._kinds:
                 self._kinds[window.id] = self._judged(window)
                 self._unsorted[window.id] = self._clock()
-            if window.id in self._unsorted:
+            # what it is shows in where it lies
+            if window.id in self._unsorted and has_place(window.box):
                 self._sort(window)
             return self._kinds[window.id]
 

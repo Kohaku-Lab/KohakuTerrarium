@@ -1,12 +1,33 @@
 """What a window is, and how the desk sees it."""
 
+import math
 from dataclasses import dataclass
+
+Box = tuple[int, int, int, int]
 
 WINDOW, DIALOG, OTHER, UNKNOWN = "window", "dialog", "other", ""
 # A dialog that hangs on its window and has no frame of its own.
 SHEET = "sheet"
 # What lies on a desk where no window is.
 BACKGROUND = (38, 36, 34)
+# The box of a window that has no place: it is there, but nobody can see or press it.
+NOWHERE: Box = (0, 0, 0, 0)
+# No monitor reaches this far; macOS names a rectangle without bounds with larger numbers.
+_FARTHEST = 1_000_000
+
+
+def box_of(left: float, top: float, width: float, height: float) -> Box | None:
+    """A rectangle of macOS in whole points; ``None`` for one that is no place, such as
+    ``CGRectNull``."""
+    parts = left, top, width, height
+    if not all(math.isfinite(part) and abs(part) <= _FARTHEST for part in parts):
+        return None
+    return tuple(round(part) for part in parts)
+
+
+def has_place(box: Box) -> bool:
+    """Whether there is anything of it to see or to press."""
+    return min(box[2:]) > 0
 
 
 @dataclass(frozen=True)

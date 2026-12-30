@@ -13,6 +13,7 @@ from kohakuterrarium.computer.macos.hand.sight import (
     SHEET,
     WINDOW,
     DeskWindow,
+    has_place,
 )
 
 SIZE = (1600, 1000)
@@ -88,6 +89,8 @@ class MacDesk:
         inner_x, inner_y = window.inside(x, y)
         with self.acting_on(window):
             for there in self._api.lookup({window.id}):
+                if not has_place(there.box):
+                    continue
                 at = there.box[0] + inner_x, there.box[1] + inner_y
                 return self._api.click_in_panel(there, *at, count)
         return False
@@ -114,7 +117,7 @@ class MacDesk:
         there = {
             number: window
             for number, window in (hidden | seen).items()
-            if self._belongs(number) and min(window.box[2:]) > 0
+            if self._belongs(number) and has_place(window.box)
         }
         self._order = [number for number in self._order if number in there]
         # the front one comes first in what the window server says
@@ -129,7 +132,8 @@ class MacDesk:
             if window.id in there and self._api.is_put_away(window):
                 self._api.bring_back(window)
         mains = {self._owners.main_of(number) for number in there}
-        frames = {w.id: w.box for w in self._api.lookup(mains - there.keys())}
+        covered = self._api.lookup(mains - there.keys())
+        frames = {w.id: w.box for w in covered if has_place(w.box)}
         frames |= {number: window.box for number, window in there.items()}
         return [self._described(there[number], frames) for number in self._order]
 
@@ -202,8 +206,8 @@ class MacDesk:
             title,
             round((left - corner[0]) * scale),
             round((top - corner[1]) * scale),
-            round(width * scale),
-            round(height * scale),
+            max(1, round(width * scale)),
+            max(1, round(height * scale)),
             main,
             sort if sort else WINDOW,
             is_users,

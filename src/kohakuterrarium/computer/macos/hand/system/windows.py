@@ -5,9 +5,8 @@ from collections.abc import Iterable
 from ctypes import c_bool, c_int32, c_uint32, c_void_p
 from dataclasses import dataclass
 
+from kohakuterrarium.computer.macos.hand.sight import NOWHERE, Box
 from kohakuterrarium.computer.macos.hand.system import core
-
-Box = tuple[int, int, int, int]
 
 _ALL, _ON_SCREEN, _NO_DESKTOP = 0, 1 << 0, 1 << 4
 _EVERY_SPACE = 0x7
@@ -32,7 +31,11 @@ _spaces = core.function(
 
 @dataclass(frozen=True)
 class Shown:
-    """A window as it lies there, in points; ``owner`` is the name of its program."""
+    """A window as it lies there, in points; ``owner`` is the name of its program.
+
+    One whose geometry macOS does not tell is listed all the same, with the box
+    ``NOWHERE``: it still belongs to somebody, and its program is not without windows.
+    """
 
     id: int
     process: int
@@ -70,7 +73,7 @@ def _shown(row: int) -> Shown:
         said("Number") or 0,
         said("OwnerPID") or 0,
         said("Name") or "",
-        rect.box,
+        rect.box or NOWHERE,
         said("Layer") or 0,
         said("OwnerName") or "",
         seen,
@@ -92,7 +95,10 @@ def on_some_space(windows: Iterable[int]) -> set[int]:
 
 def work_area() -> Box:
     """The main monitor below the bar with the menus."""
-    left, top, width, height = _bounds(_main_display()).box
+    monitor = _bounds(_main_display()).box
+    if monitor is None:
+        raise OSError("macOS does not say how large the main monitor is")
+    left, top, width, height = monitor
     bar = next(
         (
             window.box[3]

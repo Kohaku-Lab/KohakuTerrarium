@@ -2,7 +2,9 @@
 
 The dock at the bottom right belongs to the conversation: it stays left of the list
 of members at every width, and is back in its corner when the list is closed. An open
-window still covers the list first. What a creature says to the person stands out, and
+window still covers the list first. A dock that gets wider and reaches over the message box
+is lifted onto it, and no message moves; the room it needs comes when the person makes the
+page narrower. What a creature says to the person stands out, and
 the model that wrote it is beside its name, also once the creature has another one.
 On a phone the channel has one line at each side, the person chooses where the faces stand,
 and a long name of the session ends before the number of members.
@@ -126,6 +128,36 @@ def test_the_dock_stands_beside_the_members_of_a_channel(tmp_path, browser):
         # Each of them says it once, before they get another model.
         wait_until_sync(lambda: to_you.count() == 2, what="the words of both")
         assert all("Red or blue?" in said for said in to_you.all_text_contents())
+
+        def edges() -> dict:
+            """Of the last message, the message box and the dock; each a box on the screen."""
+            page.wait_for_timeout(400)
+            composer = page.locator("[data-test=v2-composer-area]:visible > div")
+            return {
+                "last": page.locator(".room-row:visible").last.bounding_box(),
+                "composer": composer.bounding_box(),
+                "dock": box("v2-dock-slot"),
+            }
+
+        page.set_viewport_size({"width": 1900, "height": 420})
+        before = edges()
+        free = (
+            before["dock"]["x"] - before["composer"]["x"] - before["composer"]["width"]
+        )
+        assert free > 0
+        dock = page.locator("[data-test=v2-dock-slot]:visible")
+        for wider in (free - 1, free + 1, free + 60, free - 1):
+            width = before["dock"]["width"] + wider
+            dock.evaluate("(dock, width) => (dock.style.width = `${width}px`)", width)
+            after = edges()
+            assert after["last"] == before["last"], wider
+        foot = after["dock"]["y"] + after["dock"]["height"]
+        assert 0 <= after["composer"]["y"] - foot < 8
+        dock.evaluate("(dock) => (dock.style.width = '')")
+        page.set_viewport_size({"width": 1240, "height": 420})
+        rests = edges()
+        assert rests["last"]["y"] + rests["last"]["height"] <= rests["dock"]["y"]
+        page.set_viewport_size({"width": 1900, "height": 860})
         members = f"/api/sessions/{session['session_id']}/creatures"
         [team] = server.get("/api/runtime/graph")["graphs"]
         wrote = {one["name"]: one["llm_name"] for one in team["creatures"]}

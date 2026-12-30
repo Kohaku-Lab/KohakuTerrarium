@@ -6,6 +6,8 @@ from contextlib import contextmanager
 from ctypes import c_bool, c_char_p, c_double, c_int32, c_int64, c_long, c_void_p
 from typing import Any
 
+from kohakuterrarium.computer.macos.hand.sight import Box, box_of
+
 FRAMEWORKS = "/System/Library/Frameworks/{0}.framework/{0}"
 PRIVATE = "/System/Library/PrivateFrameworks/{0}.framework/{0}"
 _UTF8 = 0x08000100
@@ -39,9 +41,9 @@ class Rect(ctypes.Structure):
     _fields_ = [("at", Point), ("size", Size)]
 
     @property
-    def box(self) -> tuple[int, int, int, int]:
-        there = self.at.x, self.at.y, self.size.width, self.size.height
-        return tuple(round(part) for part in there)
+    def box(self) -> Box | None:
+        """In whole points; ``None`` when it is no place on a monitor."""
+        return box_of(self.at.x, self.at.y, self.size.width, self.size.height)
 
 
 _cf = library("CoreFoundation")
