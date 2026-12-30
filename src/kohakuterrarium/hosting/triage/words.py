@@ -5,14 +5,14 @@ from kohakuterrarium.utils.wording.sentences import Table, speaker
 WORDS: Table = {
     "Which agent shall look for the fault?": (
         "要讓哪個 agent 來找問題？",
-        "让哪个 agent 来找问题？",
+        "让哪个 Agent 来找问题？",
         "どのエージェントに原因を調べさせますか？",
         "어느 에이전트에게 문제를 찾게 할까요?",
         "Welcher Agent soll den Fehler suchen?",
     ),
     "No agent was started.": (
         "沒有啟動任何 agent。",
-        "没有启动任何 agent。",
+        "没有启动任何 Agent。",
         "エージェントは起動していません。",
         "에이전트를 시작하지 않았습니다.",
         "Es wurde kein Agent gestartet.",
@@ -32,22 +32,22 @@ WORDS: Table = {
         "{agent} startet und fragt gleich, was nicht geht.",
     ),
     "{agent} ended with code {code}.": (
-        "{agent} 結束了，代碼 {code}。",
-        "{agent} 结束了，代码 {code}。",
+        "{agent} 結束了，exit code {code}。",
+        "{agent} 结束了，退出码 {code}。",
         "{agent} はコード {code} で終了しました。",
         "{agent}가 코드 {code}(으)로 끝났습니다.",
         "{agent} endete mit Code {code}.",
     ),
     "Several agents are installed. Name one:": (
         "裝了好幾個 agent，請指定一個：",
-        "装了好几个 agent，请指定一个：",
+        "装了好几个 Agent，请指定一个：",
         "複数のエージェントがあります。一つ指定してください：",
         "에이전트가 여러 개 설치되어 있습니다. 하나를 지정하세요:",
         "Mehrere Agenten sind installiert. Nenne einen:",
     ),
     "Any coding agent can do it: open it in this folder": (
         "任何寫程式的 agent 都可以：在這個資料夾裡打開它",
-        "任何编程 agent 都可以：在这个文件夹里打开它",
+        "任何编程 Agent 都可以：在这个文件夹里打开它",
         "どのコーディングエージェントでもできます。このフォルダーで開き、",
         "어떤 코딩 에이전트로도 할 수 있습니다. 이 폴더에서 열고",
         "Jeder Coding-Agent kann das: Öffne ihn in diesem Ordner",

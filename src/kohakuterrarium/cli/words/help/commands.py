@@ -126,7 +126,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Find out with a coding agent what is wrong with this KT": (
         "讓寫程式的 agent 找出這個 KT 哪裡有問題",
-        "让编程 agent 找出这个 KT 哪里有问题",
+        "让编程 Agent 找出这个 KT 哪里有问题",
         "コーディングエージェントで、この KT の不具合を調べる",
         "코딩 에이전트로 이 KT의 문제를 찾기",
         "Mit einem Coding-Agenten herausfinden, was an diesem KT nicht geht",

@@ -256,7 +256,7 @@ kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 
 ### `kt triage`
 
-把 KT 的問題交給這台電腦上的 Claude Code、Codex 或 Antigravity。agent 會問你出了什麼問題，查看日誌、安裝狀況和你這一版的原始碼，告訴你找到什麼；要動手修或回報 issue 之前，都會先問你。
+把 KT 的問題交給這台電腦上的 Claude Code、Codex 或 Antigravity。agent 會問你出了什麼問題，查看 log、安裝狀況和你這一版的原始碼，告訴你找到什麼；要動手修或回報 issue 之前，都會先問你。
 
 ```
 kt triage [--agent claude|codex|agy] [--model NAME] [--home-dir PATH]
@@ -268,7 +268,7 @@ kt triage [--agent claude|codex|agy] [--model NAME] [--home-dir PATH]
 
 就算 KT 因為缺函式庫或檔案損壞而啟動不了，這個指令還是能用，也會把原因告訴 agent。
 
-KT 會在 `~/.kohakuterrarium/triage/` 底下建一個資料夾，並在裡面啟動 agent。`context.md` 寫著版本、安裝方式、伺服器有沒有在執行、日誌和設定放在哪裡，以及哪些檔案存有金鑰、token 或登入資料，agent 不可以讀；`triage-playbook.md` 寫著該怎麼查。這三個 agent 都沒裝時，`kt triage` 會印出一段話，你可以交給任何其他 agent。agent 讀到的內容會傳給它的廠商，和你平常跟它對話一樣。
+KT 會在 `~/.kohakuterrarium/triage/` 底下建一個資料夾，並在裡面啟動 agent。`context.md` 寫著版本、安裝方式、伺服器有沒有在執行、log 和設定放在哪裡，以及哪些檔案存有金鑰、token 或登入資料，agent 不可以讀；`triage-playbook.md` 寫著該怎麼查。這三個 agent 都沒裝時，`kt triage` 會印出一段話，你可以交給任何其他 agent。agent 讀到的內容會傳給它的廠商，和你平常跟它對話一樣。
 
 ### `kt validate`
 
