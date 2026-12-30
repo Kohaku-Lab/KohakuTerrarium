@@ -53,7 +53,7 @@
   "chat.said.mcpOff": "MCP 服务器 {name} 未连接。",
   "chat.said.mcpNoServer": "找不到 MCP 服务器 {name}。",
   "chat.said.mcpNoTool": "MCP 服务器 {name} 没有 {tool} 工具。",
-  "chat.said.mcpNever": "当前电脑未安装 MCP 支持。",
+  "chat.said.mcpNever": "当前电脑无法使用 MCP。",
   "chat.said.mcpUnreached": "连不上 MCP 服务器 {name}。",
   "chat.said.mcpFailed": "MCP 服务器返回了错误。",
   "chat.said.notInTeam": "{name} 不在这只生物的团队里。",

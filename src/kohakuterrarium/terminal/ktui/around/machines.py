@@ -102,14 +102,15 @@ async def show_machines(shell: "KtuiShell") -> None:
             status, joining = await kt.get("/api/lab/status"), await _joining(shell)
             afar, keys = await side_of(shell), {}
             servers = await servers_of(shell)
-            if servers is not None:
-                keys["h"] = "add a server over SSH"
-            if joining:
+            adds = {
+                "Add a server over SSH": servers is not None,
+                "Add one from this network": bool(joining),
+                "Add one from another network": bool(afar),
+            }
+            if any(adds.values()):
                 keys["a"] = "add a machine"
-                if joining["state"] != CLOSED and not joining["given"]:
-                    keys["c"] = "let no other join"
-            if afar:
-                keys["f"] = "add one from another network"
+            if joining and joining["state"] != CLOSED and not joining["given"]:
+                keys["c"] = "let no other join"
             if shell.kt.session is None:
                 keys["s"] = "go on in the KT server"
             if ways := [
@@ -123,13 +124,17 @@ async def show_machines(shell: "KtuiShell") -> None:
             text = "\n".join((text, *lines_of_servers(servers or []), *lines_of(afar)))
             match await read(shell, say("Machines"), text, keys):
                 case "a":
-                    await _add(shell, joining)
+                    match await _way_to_add(
+                        [way for way, can in adds.items() if can], shell
+                    ):
+                        case "Add a server over SSH":
+                            await add_by_ssh(shell, servers or [])
+                        case "Add one from this network":
+                            await _add(shell, joining)
+                        case "Add one from another network":
+                            await add_from_afar(shell)
                 case "c":
                     await kt.put(JOINING, {"on": False})
-                case "h":
-                    await add_by_ssh(shell, servers or [])
-                case "f":
-                    await add_from_afar(shell)
                 case "m":
                     await _change(shell, ways)
                 case "s":
@@ -142,6 +147,14 @@ async def show_machines(shell: "KtuiShell") -> None:
                     return
     except RemoteError as exc:
         kt.refused(exc)
+
+
+async def _way_to_add(ways: list[str], shell: "KtuiShell") -> str | None:
+    """The one of ``ways`` that is chosen; the only one without a question."""
+    if len(ways) == 1:
+        return ways[0]
+    items = [{"label": say(way), "value": way} for way in ways]
+    return await shell.panel(Picker(items=items, title=say("Add a machine")))
 
 
 async def _joining(shell: "KtuiShell") -> dict[str, Any]:

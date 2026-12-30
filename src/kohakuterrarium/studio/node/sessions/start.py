@@ -260,9 +260,9 @@ async def _start_terrarium(
         store = await _recipe_store(
             path, cfg, config_path=config_path, pwd=pwd, name=name
         )
-        if clock_rests:
-            await store.run(store.meta.__setitem__, CLOCK_RESTS, True)
         try:
+            if clock_rests:
+                await store.run(store.meta.__setitem__, CLOCK_RESTS, True)
             await engine.attach_session(sid, store)
         except BaseException:
             store.close(update_status=False)

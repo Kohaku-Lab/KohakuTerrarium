@@ -63,7 +63,7 @@
     ["mcpNoServer", "MCP server not found: {name}"],
     ["mcpNoServer", "Server not found: {name}"],
     ["mcpNoTool", "Tool '{tool}' not found on server '{name}'"],
-    ["mcpNever", "MCP SDK not installed."],
+    ["mcpNever", "MCP cannot be used here: "],
     ["mcpUnreached", "Failed to connect to {name}: "],
     ["mcpFailed", "MCP call failed: "],
     ["notInTeam", "`{name}` is not in your team"],

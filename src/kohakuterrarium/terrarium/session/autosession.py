@@ -309,6 +309,7 @@ async def end_failed_session(
     store = engine._session_stores.pop(graph_id, None)
     if store is None:
         return False
+    store.note_leaving()
     try:
         return await finish_owned(
             asyncio.to_thread(_end_session, store, created, names)

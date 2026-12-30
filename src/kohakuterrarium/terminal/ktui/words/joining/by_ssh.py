@@ -11,12 +11,12 @@ WORDS = {
         "SSH로 연결하는 서버",
         "Ein Server über SSH",
     ),
-    "add a server over SSH": (
+    "Add a server over SSH": (
         "用 SSH 加入伺服器",
         "用 SSH 添加服务器",
         "SSH でサーバーを追加",
         "SSH로 서버 추가",
-        "einen Server über SSH hinzufügen",
+        "Einen Server über SSH hinzufügen",
     ),
     "Another server": (
         "另一台伺服器",

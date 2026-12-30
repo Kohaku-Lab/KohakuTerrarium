@@ -159,8 +159,10 @@ def test_a_person_at_the_terminal_adds_a_server(tmp_path, monkeypatch):
 
         await screen.shows("message bay")
         await screen.type("/machines")
-        await screen.shows("h add a server over SSH")
-        press("h")
+        await screen.shows("a add a machine")
+        press("a")
+        await screen.shows("Add a server over SSH")
+        press("enter")
         await screen.shows("Server: user@server")
         for sign in "dev@box":
             press(sign)

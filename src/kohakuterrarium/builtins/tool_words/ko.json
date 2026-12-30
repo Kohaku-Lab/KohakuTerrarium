@@ -53,7 +53,7 @@
   "chat.said.mcpOff": "MCP 서버 {name}에 연결되어 있지 않습니다.",
   "chat.said.mcpNoServer": "없는 MCP 서버입니다: {name}.",
   "chat.said.mcpNoTool": "MCP 서버 {name}에 없는 도구입니다: {tool}.",
-  "chat.said.mcpNever": "이 컴퓨터에 MCP가 설치되어 있지 않습니다.",
+  "chat.said.mcpNever": "이 컴퓨터에서는 MCP를 사용할 수 없습니다.",
   "chat.said.mcpUnreached": "MCP 서버 {name}에 연결하지 못했습니다.",
   "chat.said.mcpFailed": "MCP 서버가 오류를 돌려주었습니다.",
   "chat.said.notInTeam": "이 크리처의 팀에 없습니다: {name}.",

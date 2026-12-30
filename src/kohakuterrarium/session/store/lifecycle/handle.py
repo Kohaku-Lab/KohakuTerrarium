@@ -233,6 +233,7 @@ class StoreHandleMixin:
 
         What others left for this session is appended then.
         """
+        self.note_leaving()
         enders, self._work_enders = self._work_enders, []
         for error in await asyncio.gather(
             *(ender() for ender in enders), return_exceptions=True

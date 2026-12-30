@@ -53,7 +53,7 @@
   "chat.said.mcpOff": "Der MCP-Server {name} ist nicht verbunden.",
   "chat.said.mcpNoServer": "Es gibt keinen MCP-Server {name}.",
   "chat.said.mcpNoTool": "Der MCP-Server {name} hat kein Werkzeug {tool}.",
-  "chat.said.mcpNever": "MCP ist auf diesem Computer nicht installiert.",
+  "chat.said.mcpNever": "MCP kann auf diesem Computer nicht verwendet werden.",
   "chat.said.mcpUnreached": "Der MCP-Server {name} wurde nicht erreicht.",
   "chat.said.mcpFailed": "Der MCP-Server hat einen Fehler gemeldet.",
   "chat.said.notInTeam": "{name} gehört nicht zum Team der Kreatur.",

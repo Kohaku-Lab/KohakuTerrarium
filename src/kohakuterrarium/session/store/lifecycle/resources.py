@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.occupancy.registry import (
+    note_leaving,
+    note_left,
     register_open_store,
     unregister_open_store,
 )
@@ -99,6 +101,7 @@ class OpenedAnew:
         store._hold.close()
         store._hold = FileHold(self.path)
         if store._locks_writers:
+            note_left(store)
             release_writer_lock(store._writer_lock)
             store._writer_lock = None
             store._writer_lock = acquire_writer_lock(self.path, brief=store._brief)
@@ -215,6 +218,13 @@ class StoreResourceMixin:
         self._resource_lease = None
         lease.finish(source_released=bool(source_released))
 
+    def note_leaving(self) -> None:
+        """Have whoever wants to write to the file wait until this store has closed it."""
+        if self.holds_writer_lock:
+            # The folder of a drive that went away has no name to wait by.
+            with suppress(OSError):
+                note_leaving(self._path, self)
+
     def wait_closed(self, seconds: float) -> bool:
         """Wait until a store that is closing has its file whole and closed (blocking)."""
         return self._let_go.wait(seconds)
@@ -232,5 +242,6 @@ class StoreResourceMixin:
             self._writer_lock = None
             self._hold.close()
             self._finish_resource_lease(released)
+            note_left(self)
             self._let_go.set()
             logger.debug("SessionStore closed", path=self._path)

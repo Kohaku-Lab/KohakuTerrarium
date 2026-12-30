@@ -35,6 +35,7 @@ from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.fork import new_child_id
 from kohakuterrarium.session.store.identity import new_conversation_id
+from kohakuterrarium.session.store.lifecycle.open import finish_owned
 from kohakuterrarium.session.store.owners import add_owners
 from kohakuterrarium.session.machines.unanswered import note_unanswered
 from kohakuterrarium.studio.sessions.live.run_classes import (
@@ -307,13 +308,19 @@ class TerrariumSessionAdapter:
             }
         if path and (store is None or session_key(store.path) != session_key(path)):
             raise ValueError("session_path does not match the live graph")
+        removed = await finish_owned(self._unload(graph_id, store))
+        return {"ok": True, "removed": list(removed)}
+
+    async def _unload(
+        self, graph_id: str, store: SessionStore | None
+    ) -> tuple[str, ...]:
         removed = await unload_session_graph(self._engine, graph_id)
         if self._session_attacher is not None:
             self._session_attacher.end_graph(graph_id)
         if store is not None:
             store.close(update_status=False)
         self._forget_graph_tokens(graph_id)
-        return {"ok": True, "removed": list(removed)}
+        return removed
 
     async def _op_set_aside(self, body: dict[str, Any]) -> dict[str, Any]:
         """Stop a session that was resumed on another worker, named ``resumed_on``.

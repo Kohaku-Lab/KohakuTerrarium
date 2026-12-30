@@ -11,7 +11,8 @@ from kohakuterrarium.session.store.lifecycle.alone import (
     is_open_to_write,
     kept_for_copy,
 )
-from kohakuterrarium.session.store.lifecycle.open import open_owned_store
+from kohakuterrarium.session.store.lifecycle.brief import opened_briefly
+from kohakuterrarium.session.store.lifecycle.open import close_owned, open_owned_store
 from tests.helpers.system.links import link_folder
 
 
@@ -115,3 +116,51 @@ def test_a_session_that_is_handed_over_takes_what_its_machine_sends(tmp_path):
         assert not is_open_to_write(copy)
         with alone_in(copy):
             pass
+
+
+@pytest.mark.parametrize("still", ["ends its work", "closes its file"])
+async def test_who_wants_a_session_that_ends_waits_until_its_file_is_closed(
+    tmp_path, still
+):
+    """By another name of its folder, too."""
+    (tmp_path / "data").mkdir()
+    link_folder(tmp_path / "user", tmp_path / "data")
+    store = SessionStore(tmp_path / "data" / "one.kohakutr", writer_lock=True)
+    store.init_meta("one", "agent", "config", str(tmp_path), ["ag"])
+    ends, waited_for = threading.Event(), threading.Event()
+    wait_closed = store.wait_closed
+
+    async def work():
+        ends.set()
+        assert await asyncio.to_thread(waited_for.wait, 30)
+
+    def file():
+        ends.set()
+        assert waited_for.wait(30)
+
+    def asked(seconds):
+        waited_for.set()
+        return wait_closed(seconds)
+
+    store.wait_closed = asked
+    if still == "ends its work":
+        store.register_work_ender(work)
+    else:
+        store.register_companion_closer(file)
+
+    async def end():
+        await store.end_work()
+        await close_owned(store)
+
+    def write():
+        with opened_briefly(tmp_path / "user" / "one.kohakutr") as other:
+            other.meta["seen"] = True
+            return store.closed
+
+    ending = asyncio.create_task(end())
+    assert await asyncio.to_thread(ends.wait, 30)
+    try:
+        assert await asyncio.to_thread(write)
+    finally:
+        waited_for.set()
+        await ending

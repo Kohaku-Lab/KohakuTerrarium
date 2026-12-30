@@ -141,12 +141,19 @@ WORDS = {
         "다른 네트워크에서 참여할 주소: {address}",
         "Offen für andere Netze unter {address}",
     ),
-    "add one from another network": (
+    "Add one from this network": (
+        "從這個網路加一台",
+        "从这个网络加一台",
+        "このネットワークから追加",
+        "이 네트워크에서 추가",
+        "Eine aus diesem Netz hinzufügen",
+    ),
+    "Add one from another network": (
         "從別的網路加一台",
         "从别的网络加一台",
         "別のネットワークから追加",
         "다른 네트워크에서 추가",
-        "eine aus einem anderen Netz hinzufügen",
+        "Eine aus einem anderen Netz hinzufügen",
     ),
     "Same number, allow": (
         "數字相同，允許",

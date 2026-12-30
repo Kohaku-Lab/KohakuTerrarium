@@ -15,7 +15,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `__init__.py`       | Lazy facade: `SessionStore`                                                                                                  |
 | `store/`            | `SessionStore` (8 table groups via KohakuVault), assembled from parts, plus its internals: key index, branch index, table policy, format version, artifacts, rollups, conversations, identity, token views; see `store/README.md` |
 | `vault/`            | `handles` (release a file or a table), `io` (batched reads/copies), `read` (read-only table opens), `pages` (page size of the files, and files on a network share), `lenient` (damaged rows read as absent), `watched` (tells of every row written or deleted), `held` (one commit for all tables: when it is made, and what happens while the file cannot be written), `aside` (what the file did not take before the closing, or a whole session whose file was exchanged, kept in a file elsewhere), `states` (what an earlier state of a session lacks), `apart/` (Python's own SQLite on these files, see below) |
-| `occupancy/`        | Process-local admission and occupancy: `gate` (resource gate), `registry` (open stores, and files that are being replaced), `family` (sidecar identities), `mutation` (cancellation-safe mutation workers) |
+| `occupancy/`        | Process-local admission and occupancy: `gate` (resource gate), `registry` (open stores, those that are about to close, and files that are being replaced), `family` (sidecar identities), `mutation` (cancellation-safe mutation workers) |
 | `readonly/`         | `metadata` (strict metadata reads), `view` (selective queries), `reader` (`SessionReader`), `candidate` (admission-controlled reads), `live` (whole-log reads of an open store), `logged` (whether the log holds a message that is still listed as waiting, read from its end) |
 | `history/`          | `replay` (normalize, branch-select, replay events), `paging`, `page_paths`, `files` (a channel message too large for a page gets addresses for the bytes it carries), `records`, `selection`, `raw`, `assistant`, `branch_paths`      |
 | `resume/`           | `resume` (rebuild and restore stages), `looking` (what a session would go without), `async_flow` (`resume_agent_async` and its blocking form `resume_agent`), `images` (pictures that are gone), `open`, `target` (retired-file resolution), `unfinished` (a merge or split that was stopped in the middle) |
@@ -87,7 +87,10 @@ its event as a row `left_event:...` in `state` (`store/events/left.py`); the hol
 event of it when it opens the session or ends its work, in one commit with the end of that row.
 Of a session that a machine has, the host's copy leaves it too. Who needs the lock of a saved
 session only for some rows takes it with `opened_briefly` (`store/lifecycle/brief.py`): whoever
-opens the session meanwhile waits for the end of that instead of being told that it is open. Rows with a name of their own,
+opens the session meanwhile waits for the end of that instead of being told that it is open. In
+the same way it waits for a session of this process that has ended until its file is closed: a
+store says so with `note_leaving` (`end_work` and `close` do), up to ten seconds. "Stop it first" is
+the answer for one that runs. Rows with a name of their own,
 such as the mark that a conversation has ended, may be written without the lock.
 
 The last row of a turn is `processing_end`, or `processing_error`. A stop runs the hook

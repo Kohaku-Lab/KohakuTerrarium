@@ -1,12 +1,14 @@
 """Keep a saved session as it is while another machine gets it."""
 
-from collections.abc import Iterator
-from contextlib import contextmanager
+import asyncio
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.store.lifecycle.alone import kept_for_copy
+from kohakuterrarium.session.store.lifecycle.open import finish_owned
 
 
 def check_in_use(path: Path) -> None:
@@ -32,4 +34,20 @@ def held_as_it_is(path: Path) -> Iterator[None]:
         yield
 
 
-__all__ = ["check_in_use", "held_as_it_is"]
+@asynccontextmanager
+async def held_off_loop(path: Path) -> AsyncIterator[None]:
+    """:func:`held_as_it_is` for the event loop: the wait for a session that has just
+    ended, and whose file is being closed, is on another thread."""
+    holding = held_as_it_is(path)
+    try:
+        await finish_owned(asyncio.to_thread(holding.__enter__))
+    except asyncio.CancelledError:
+        await finish_owned(asyncio.to_thread(holding.__exit__, None, None, None))
+        raise
+    try:
+        yield
+    finally:
+        await finish_owned(asyncio.to_thread(holding.__exit__, None, None, None))
+
+
+__all__ = ["check_in_use", "held_as_it_is", "held_off_loop"]

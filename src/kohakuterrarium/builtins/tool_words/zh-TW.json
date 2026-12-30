@@ -53,7 +53,7 @@
   "chat.said.mcpOff": "MCP 伺服器 {name} 沒有連線。",
   "chat.said.mcpNoServer": "沒有 {name} 這個 MCP 伺服器。",
   "chat.said.mcpNoTool": "MCP 伺服器 {name} 沒有 {tool} 這個工具。",
-  "chat.said.mcpNever": "這台電腦沒有安裝 MCP。",
+  "chat.said.mcpNever": "這台電腦不能用 MCP。",
   "chat.said.mcpUnreached": "連不上 MCP 伺服器 {name}。",
   "chat.said.mcpFailed": "MCP 伺服器回報了錯誤。",
   "chat.said.notInTeam": "{name} 不在這隻生物的團隊裡。",

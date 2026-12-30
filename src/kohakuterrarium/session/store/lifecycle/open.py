@@ -1,14 +1,11 @@
 """Stores opened off the event loop for one owner, closed also when it is cancelled."""
 
 import asyncio
-import os
-import time
 from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, TypeVar
 
-from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.building import building_name, discard
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.apart.process import database_copy
@@ -18,25 +15,6 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 _T = TypeVar("_T")
-
-# How long a session that stops may take to close its file, and how often that is looked at.
-_CLOSING_SECONDS, _LOOK_SECONDS = 10.0, 0.05
-
-
-async def once_closed(work: Callable[..., _T], /, *args: Any, **kwargs: Any) -> _T:
-    """Do ``work`` off-loop in the file of a session that has stopped.
-
-    A session is off the engine a moment before its file is closed; ``work`` that finds
-    it open in this process is done again until then.
-    """
-    end = time.monotonic() + _CLOSING_SECONDS
-    while True:
-        try:
-            return await asyncio.to_thread(work, *args, **kwargs)
-        except SessionLockedError as exc:
-            if exc.holder_pid != os.getpid() or time.monotonic() > end:
-                raise
-        await asyncio.sleep(_LOOK_SECONDS)
 
 
 async def _finish_cleanup(task: asyncio.Task[_T]) -> _T:
