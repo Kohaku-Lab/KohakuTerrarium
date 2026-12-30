@@ -87,7 +87,6 @@ from kohakuterrarium.studio.sessions.store_attach import (
 )
 from kohakuterrarium.studio.sessions.store_attach import mirror_dir
 from kohakuterrarium.studio.sessions.undone_start import cut_off_told, undone_on_failure
-from kohakuterrarium.studio.setup.approvals import gate_defaults
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
 from kohakuterrarium.terrarium.graph.topology import successor
@@ -924,7 +923,7 @@ async def add_creature(
             "a worker-hosted session takes a config path only; wire channels after adding"
         )
     on_node = meta["on_node"]
-    defaults = gate_defaults() if watched else {}
+    defaults = session_defaults(watched)
     with cut_off_told(service, on_node, joins=True, asked=False):
         info = await service.add_creature(
             data["base_config"],

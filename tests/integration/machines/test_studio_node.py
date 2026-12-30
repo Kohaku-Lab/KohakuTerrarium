@@ -29,6 +29,10 @@ from kohakuterrarium.modules.ui_owner import UICallContext
 from kohakuterrarium.session.history import paging
 from kohakuterrarium.session.machines.parts import PART_KEY
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.identity.module_defaults import (
+    defaults_path,
+    patch_defaults,
+)
 from kohakuterrarium.studio.node.sessions.changing.remaking import is_at_work
 from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.sessions.summary.record import read_summary
@@ -398,7 +402,9 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     alone = await ask("sessions.team", name=sid)
     assert (Path(alone["path"]).is_file(), alone["team"]) == (True, {})
 
-    # Who is in it.
+    # Who is in it. Who joins starts with the defaults of a new session.
+    defaults = defaults_path().read_bytes()
+    patch_defaults("plugin", "sandbox", {}, enabled=True)
     config = {"name": "bob", "config_data": {"name": "bob", "system_prompt": "hi"}}
     bob = await ask(
         "sessions.add_creature",
@@ -418,6 +424,12 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         "sessions.apply_recipe", session_id=sid, config_path=str(root / "team")
     )
     assert engine.get_creature(joined[0]).name == "rex"
+    guarded = {
+        one: engine.get_creature(one).agent.plugins.is_enabled("sandbox")
+        for one in (alice, bob, joined[0])
+    }
+    assert guarded == {alice: False, bob: True, joined[0]: True}
+    defaults_path().write_bytes(defaults)
     await engine.remove_creature(bob)
 
     decided = await ask("approvals.team_read", graph_id=sid)

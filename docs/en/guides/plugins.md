@@ -24,7 +24,7 @@ Concept primer: [plugin](../concepts/modules/plugin.md), [patterns](../concepts/
 | To do | Web page, desktop app | ktui | Command line, files |
 |---|---|---|---|
 | Switch a plugin on or off for a running creature, change its options | The session's **Settings** → **Tools & Plugins** | `/plugin` | |
-| Default for every new session | Settings → **Tools & Plugins** | | |
+| Default for every new session and every creature you add to one | Settings → **Tools & Plugins** | | |
 | Switch one tool off for a running creature | The session's **Settings** → **Tools & Plugins** | `/module` | |
 | Part of a creature | **Studio** → the creature → **Plugins** | | `plugins:` in its config |
 | Install one of a package | **Library** → **Browse** | | `kt install @<name>` |

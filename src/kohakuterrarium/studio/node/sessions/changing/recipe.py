@@ -14,7 +14,7 @@ from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.studio.node.sessions.handles import has_session
-from kohakuterrarium.studio.sessions.module_defaults import asking_first
+from kohakuterrarium.studio.sessions.module_defaults import session_defaults
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.studio.sessions.store_attach import (
     attach_session_store_for_creature,
@@ -35,7 +35,8 @@ async def apply_recipe(
 ) -> list[str]:
     """Apply ``config_path``'s recipe into ``session_id``; return the added creature ids.
 
-    No creature gets an id of ``apart``. With ``watched`` they ask as this KT does.
+    No creature gets an id of ``apart``. They start with
+    the defaults of a new session, ``watched`` or not.
 
     A relative ``config_path`` resolves against the session's working
     folder. Raises ``NotFoundError`` for an unknown session;
@@ -91,7 +92,7 @@ async def apply_recipe(
             io="hosted",
             created_ids=created,
             on_applied=bind_and_start,
-            settings=asking_first() if watched else None,
+            settings={"defaults": session_defaults(watched)},
         )
     await engine.enroll_members(session_id)
     return created

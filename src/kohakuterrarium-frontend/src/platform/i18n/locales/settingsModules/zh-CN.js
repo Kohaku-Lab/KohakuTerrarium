@@ -1,6 +1,7 @@
 export default {
   "settings.section.modules": "工具与插件",
-  "settings.desc.modules": "新对话中工具和插件的默认行为。生物自己有配置的，以生物自己的为准。",
+  "settings.desc.modules":
+    "新对话，以及你加进对话的生物，工具和插件的默认行为。生物自己有配置的，以生物自己的为准。",
   "settings.modules.sessionHint": "编辑所选生物在这个对话里的配置，修改随对话一起保存。",
   "settings.modules.tools": "工具",
   "settings.modules.plugins": "插件",

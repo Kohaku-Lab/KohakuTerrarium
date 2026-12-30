@@ -81,6 +81,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionEventTee, SessionMirrorWriter
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.catalog.packages.scan import invalidate_scan_caches
+from kohakuterrarium.studio.identity.module_defaults import patch_defaults
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.targets import Targets
 from kohakuterrarium.studio.persistence.resume.resume import resume_session
@@ -2788,7 +2789,7 @@ class TestWorkerSessionResume:
                 config_data={"name": "broken", "base_config": str(folder)},
                 base_dir=folder,
             )
-            await lifecycle.add_creature(service, apart, config, watched=watched)
+            return await lifecycle.add_creature(service, apart, config, watched=watched)
 
         def left():
             files = set(sessions.parent.rglob("*.kohakutr"))
@@ -2814,6 +2815,13 @@ class TestWorkerSessionResume:
                         now - was for now, was in zip(after, before)
                     ]
         assert not kept
+
+        # Who joins there starts with the defaults of the user here.
+        patch_defaults("plugin", "sandbox", {"fs_deny": ["kept"]}, enabled=True)
+        joined = cluster.workers["w1"][1].get_creature(await join(False)).agent
+        assert joined.plugins.is_enabled("sandbox")
+        assert joined.plugins.get_plugin("sandbox").get_options()["fs_deny"] == ["kept"]
+        patch_defaults("plugin", "sandbox", {"fs_deny": []}, enabled=False)
 
         # An older worker is told each step; one that fails still leaves no creature.
         ask = cluster.host.request

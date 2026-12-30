@@ -1813,8 +1813,18 @@ class TestStudioIntegration:
                 },
                 base_dir=isolated_paths["tmp_path"],
             )
+            patch_defaults("plugin", "sandbox", {"fs_deny": ["kept"]}, enabled=True)
             hp_id = await studio.sessions.add_creature(team_sid, hp_cfg)
             assert hp_id
+            # It starts with the defaults as they are now; who was there keeps theirs.
+            guarded = {
+                c["name"]: studio.sessions.find_creature(
+                    team_sid, c["creature_id"]
+                ).agent.plugins.is_enabled("sandbox")
+                for c in studio.sessions.list_creatures(team_sid)
+            }
+            assert guarded == {"lead": False, "worker": False, "scout-hp": True}
+            patch_defaults("plugin", "sandbox", {"fs_deny": []}, enabled=False)
             after_add = {c["name"] for c in studio.sessions.list_creatures(team_sid)}
             assert after_add == {"lead", "worker", "scout-hp"}
             # Wire the hot-plugged creature's output to the lead creature.

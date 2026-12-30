@@ -10,7 +10,7 @@ from kohakuterrarium.terrarium.service.service import TerrariumService
 
 
 def session_defaults(watched: bool) -> dict[str, Any]:
-    """The defaults a new session starts with.
+    """The defaults of a new session, and of a creature that the user adds to one.
 
     A session that a person sees also gets the approvals of this install. They and
     the logins it may read are settled with the first session of any kind, so that
@@ -27,7 +27,7 @@ def guard_defaults() -> dict[str, Any]:
 
 
 def asking_first() -> dict[str, Any]:
-    """The settings of a creature that a person adds by hand: it asks as this KT does."""
+    """The settings of a creature added in a terminal session, which has only the gate."""
     return {"defaults": gate_defaults()}
 
 
