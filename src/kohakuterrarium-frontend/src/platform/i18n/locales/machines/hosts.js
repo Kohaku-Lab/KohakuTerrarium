@@ -154,7 +154,7 @@ export default {
     "hosts.gate.unreachable": "“{name}”没有响应",
     "hosts.gate.mixed": "浏览器阻止了“{name}”",
     "hosts.gate.notKt": "“{name}”不是 KohakuTerrarium 服务器",
-    "hosts.gate.again": "再试一次",
+    "hosts.gate.again": "重试",
     "hosts.gate.home": "回到：{name}",
     "hosts.gate.other": "其他服务器",
     "hosts.status.page": "不识别当前网页",

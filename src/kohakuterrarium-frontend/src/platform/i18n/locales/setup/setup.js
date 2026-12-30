@@ -175,7 +175,7 @@ export default {
     "setup.finish": "完成",
     "setup.more": "再加一个",
     "setup.goesOn": "你可以先做别的，它会自己装完。",
-    "setup.tryAgain": "再试一次",
+    "setup.tryAgain": "重试",
     "setup.chooseFolder": "选择文件夹",
     "setup.connect": "添加供应商",
     "setup.library": "打开资源库",

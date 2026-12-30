@@ -362,7 +362,7 @@ export default {
     "library.installed": "已安装",
     "library.installedVersion": "已安装 {version}",
     "library.withdrawn": "作者已撤回",
-    "library.again": "再试一次",
+    "library.again": "重试",
     "library.official": "官方",
     "library.official.hint": "官方扩展包",
     "library.editable": "可编辑",

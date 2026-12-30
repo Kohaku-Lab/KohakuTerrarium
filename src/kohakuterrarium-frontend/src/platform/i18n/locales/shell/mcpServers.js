@@ -95,7 +95,7 @@ export default {
       "这个项目的每个对话都用这份列表，之后新开的也是。这里的开关管整个项目。",
     "settings.mcp.ofProjectNone": "这个项目还没有 MCP 服务器。",
     "settings.mcp.waiting": "下一条消息时连接",
-    "settings.mcp.again": "再试一次",
+    "settings.mcp.again": "重试",
     "settings.mcp.whose.everyone": "所有生物都有",
     "settings.mcp.whose.config": "写在它的配置文件里",
     "settings.mcp.connected": "已连接 · {n} 个工具",

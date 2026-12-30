@@ -164,7 +164,7 @@ export default {
     "voice.undo": "撤销",
     "voice.dropped": "这段录音已丢弃。",
     "voice.getBack": "还是转成文字",
-    "voice.retry": "再试一次",
+    "voice.retry": "重试",
     "voice.forget": "删除录音",
     "voice.close": "关闭",
     "voice.choose": "选一个模型",

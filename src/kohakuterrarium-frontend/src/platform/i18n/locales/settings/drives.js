@@ -77,7 +77,7 @@ export default {
     "driveSettings.intro":
       "Drive 是生物会自己一直做下去的任务，不会回答一次就结束。进行中的 Drive 在各个对话的 Drive 面板里。",
     "driveSettings.notLoaded": "无法加载这些设置",
-    "driveSettings.again": "再试一次",
+    "driveSettings.again": "重试",
     "driveSettings.broken": "配置文件无法读取",
     "driveSettings.broken.hint": "这里显示的是默认值。更改任何一项，就会重新写入文件。",
     "driveSettings.on": "生物可以有 Drive",

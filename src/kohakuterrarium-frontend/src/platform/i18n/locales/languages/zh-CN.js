@@ -476,7 +476,7 @@ export default {
   "chat.inlineUi.check": "检查",
   "chat.inlineUi.correct": "正确",
   "chat.inlineUi.wrong": "不对。答案是 {answer}。",
-  "chat.inlineUi.retry": "再试一次",
+  "chat.inlineUi.retry": "重试",
   "chat.inlineUi.drawing": "绘制中…",
   "chat.inlineUi.emptyHtml": "空白视图",
   "chat.inlineUi.start": "开始",
