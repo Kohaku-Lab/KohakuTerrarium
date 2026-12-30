@@ -382,8 +382,9 @@ together. KohakuTerrarium removes no damaged session by itself.
 
 Opening a session of an older format to continue it writes a new file beside it,
 `<name>.kohakutr-v4`, and continues there. The old file stays as it was, so the
-two together need more disk space. A very long session takes some seconds for this,
-once. Looking at an older session in **History**, searching in it and forking it change
+two together need more disk space. This happens once. A session of thousands of turns takes
+a minute or several: every page and the terminal show how far it is and since when. Keep
+KohakuTerrarium open meanwhile; if it ends, the conversion starts over. Looking at an older session in **History**, searching in it and forking it change
 nothing in its file. The search index of a session is a file of its own in
 `.kt-search` beside the sessions. It can be deleted: the next search builds the part
 for words again, and `kt history index` the vectors, with what the model costs. KohakuTerrarium 2.x

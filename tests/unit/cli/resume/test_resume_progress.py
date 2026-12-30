@@ -10,6 +10,7 @@ from kohakuterrarium.cli.resume import resume as resume_mod
 from kohakuterrarium.cli.resume import progress as resume_progress
 from kohakuterrarium.cli.resume.progress import progress_line
 from kohakuterrarium.session.migrations import ensure_latest_version
+from kohakuterrarium.session.migrations.converting import reading_first
 from kohakuterrarium.session.migrations.v4 import copying
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine import engine as engine_mod
@@ -64,23 +65,20 @@ def test_a_conversion_shows_its_steps_in_one_line(quick, old_session, monkeypatc
     seal = copying._seal
 
     def slow(building, packed):
-        _wait_for(terminal, "Compacting session")
+        _wait_for(terminal, "Converting 88%")
         seal(building, packed)
 
     monkeypatch.setattr(copying, "_seal", slow)
     with progress_line(old_session, terminal):
-        report_progress("opening")
-        _wait_for(terminal, "Opening session")
+        with reading_first(old_session):
+            _wait_for(terminal, "Converting 0%")
         # Seen already, so its own length does not matter.
         monkeypatch.setattr(resume_progress, "SHOWN_AFTER", 3600)
         ensure_latest_version(old_session)
-        assert len(terminal.rows()) == 1
-        report_progress("migrating", 1, 4)
-        _wait_for(terminal, "Migrating session 25%")
         report_progress("loading")
         _wait_for(terminal, "Restoring creatures")
-        assert len(terminal.rows()) == 1
-    (left,) = terminal.rows()
+        assert len(terminal.rows()) == 2
+    _told, left = terminal.rows()
     assert left.startswith("Session converted to the present format in ")
     assert left.endswith("s.kohakutr stays as it was.")
 
@@ -97,12 +95,13 @@ def test_a_quick_conversion_shows_nothing(old_session, monkeypatch):
 
 def test_outside_a_terminal_each_step_is_a_row_once(quick, tmp_path):
     terminal = Terminal(tty=False)
+    steps = {"opening": "Opening", "copying": "Converting", "loading": "Restoring"}
     with progress_line(tmp_path / "s", terminal):
-        for step, words in (("copying", "Copying"), ("migrating", "Migrating")):
+        for step, words in steps.items():
             report_progress(step)
             _wait_for(terminal, words)
-            time.sleep(0.05)
-    assert terminal.getvalue().splitlines() == ["Copying session", "Migrating session"]
+    first = [row.split()[0] for row in terminal.rows()]
+    assert first == ["Opening", "KT", "Converting", "Restoring", "Session"]
 
 
 def test_a_conversion_that_failed_is_not_told_as_done(quick, tmp_path):
@@ -110,12 +109,12 @@ def test_a_conversion_that_failed_is_not_told_as_done(quick, tmp_path):
     with pytest.raises(RuntimeError):
         with progress_line(tmp_path / "s", terminal):
             report_progress("migrating")
-            _wait_for(terminal, "Migrating")
+            _wait_for(terminal, "Converting")
             raise RuntimeError("damaged")
-    assert terminal.rows() == []
+    assert "stays as it was" not in terminal.getvalue()
 
 
-def test_a_resume_in_the_terminal_shows_them(quick, tmp_path, monkeypatch, capsys):
+def test_a_resume_in_the_terminal_shows_them(quick, old_session, monkeypatch, capsys):
     class Engine:
         @staticmethod
         async def resume(*_args, **_kwargs):
@@ -128,5 +127,5 @@ def test_a_resume_in_the_terminal_shows_them(quick, tmp_path, monkeypatch, capsy
 
     monkeypatch.setattr(engine_mod, "Terrarium", Engine)
     with pytest.raises(RuntimeError, match="far enough"):
-        asyncio.run(resume_mod._run(tmp_path / "s", None, None, "ktui"))
-    assert "Migrating session" in capsys.readouterr().err
+        asyncio.run(resume_mod._run(old_session, None, None, "ktui"))
+    assert "Converting" in capsys.readouterr().err

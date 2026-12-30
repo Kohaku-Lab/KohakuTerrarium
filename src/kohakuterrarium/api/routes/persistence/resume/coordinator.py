@@ -6,7 +6,7 @@ import inspect
 import os
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TypeVar
 from uuid import uuid4
@@ -14,6 +14,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 
+from kohakuterrarium.session.migrations.converting import Standing
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.readonly.target import resolve_resume_path
 from kohakuterrarium.errors import SessionNotResumableError
@@ -72,23 +73,15 @@ class ResumeFlight:
     intent: str
     in_turn: bool = False
     task: asyncio.Task[object] | None = None
-    phase: str = "starting"
-    done: int | None = None
-    total: int | None = None
+    standing: Standing = field(default_factory=Standing)
     finished_at: float | None = None
-
-    def report(self, phase: str, done: int | None, total: int | None) -> None:
-        """Record progress; callable from any thread."""
-        self.phase, self.done, self.total = phase, done, total
 
     def status(self) -> dict[str, object]:
         """The running operation as a client sees it."""
         return {
             "status": "running",
             "operation": self.operation,
-            "phase": self.phase,
-            "done": self.done,
-            "total": self.total,
+            **self.standing.told(),
         }
 
 
@@ -138,7 +131,7 @@ class ResumeCoordinator:
             return current
         self._forget_expired()
         flight = ResumeFlight(operation=uuid4().hex, intent=intent, in_turn=in_turn)
-        with progress_sink(flight.report):
+        with progress_sink(flight.standing.report):
             flight.task = asyncio.create_task(resume())
         self._in_flight[key] = flight
         self._operations[flight.operation] = flight

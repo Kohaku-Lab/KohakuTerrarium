@@ -3,6 +3,7 @@
 import os
 import shutil
 import sqlite3
+import threading
 from contextlib import closing
 from pathlib import Path
 
@@ -12,18 +13,22 @@ from fastapi.testclient import TestClient
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.cli.session_file import resolve_session
-from kohakuterrarium.session.migrations import ensure_latest_version
+from kohakuterrarium.core.config.serde import pack_agent_config
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.session.migrations import MIGRATORS, ensure_latest_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.lock import (
     acquire_writer_lock,
     release_writer_lock,
 )
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from tests.helpers.sessions.session_formats import store_whole
 
 pytestmark = pytest.mark.timeout(60)
 
 OLD = "/api/sessions/old-files"
+MIGRATE = MIGRATORS[(3, 4)]
 
 
 @pytest.fixture
@@ -35,12 +40,35 @@ def client(monkeypatch, tmp_path):
     deps.set_service(None)
 
 
-def save(path: Path, *pictures: str, name: str | None = None) -> Path:
+def save(
+    path: Path,
+    *pictures: str,
+    name: str | None = None,
+    config: AgentConfig | None = None,
+) -> Path:
     """A closed session of format 3 with one message and these pictures."""
     path.parent.mkdir(exist_ok=True)
     store = SessionStore(str(path))
     store.init_meta(path.name.split(".")[0], "agent", "/p", "/w", ["alice"])
     store.meta["name"] = f"About {path.name.split('.')[0]}" if name is None else name
+    if config is not None:
+        alice = {
+            "creature_id": "alice",
+            "name": "alice",
+            "config_snapshot": pack_agent_config(config),
+            "pwd": str(path.parent),
+            "is_privileged": True,
+        }
+        store.meta[MANIFEST_KEY] = {
+            "kind": "kohakuterrarium.live_graph",
+            "version": 1,
+            "revision": 1,
+            "graph_id": "graph-saved",
+            "creatures": [alice],
+            "channels": [],
+            "listen": [],
+            "send": [],
+        }
     for kind in ("user_input", "user_message"):
         store.append_event(
             "alice", kind, {"content": "hello"}, turn_index=1, branch_id=1
@@ -150,6 +178,53 @@ def test_old_files_are_listed_with_their_size_and_only_safe_ones_are_deleted(
     assert resolve_session(str(away)) == away_now
     assert not (tmp_path / "done.artifacts").exists()
     assert client.get("/api/sessions/left-files").json()["items"] == []
+
+
+def test_a_conversion_is_told_to_every_page_and_done_once(
+    client, tmp_path, monkeypatch
+):
+    """Fault caught: a page that is loaded again, or another one, sees nothing of the
+    conversion it waits for, or begins a second one."""
+    old = save(tmp_path / "long.kohakutr", config=AgentConfig(name="alice"))
+    before = old.read_bytes()
+    is_read, go_on, begun = threading.Event(), threading.Event(), []
+
+    def held(source: str, target: str) -> None:
+        begun.append(source)
+        is_read.set()
+        assert go_on.wait(30)
+        MIGRATE(source, target)
+
+    monkeypatch.setitem(MIGRATORS, (3, 4), held)
+    url = "/api/sessions/long/resume"
+
+    def told(at: str) -> list[bool]:
+        rows = client.get(at).json()
+        rows = rows if isinstance(rows, list) else rows["sessions"]
+        return [row["converts"] for row in rows]
+
+    lists = ("/api/sessions?refresh=true", "/api/sessions/open")
+    assert [told(at) for at in lists] == [[True], [True]]
+    assert client.post(f"{url}/preflight", json={}).json()["converts"] is True
+    assert client.get("/api/sessions/long/history").json()["converts"] is True
+    assert client.get("/api/sessions/converting").json() == {"converting": []}
+
+    first = client.post(url, params={"wait": "false"})
+    assert first.status_code == 202, first.text
+    assert is_read.wait(30)
+    [row] = client.get("/api/sessions/converting").json()["converting"]
+    assert (row["name"], row["title"], row["converts"]) == ("long", "About long", True)
+    assert 0 <= row["done"] < row["total"]
+    second = client.post(url, params={"wait": "false"})
+    assert second.json()["operation"] == first.json()["operation"]
+
+    go_on.set()
+    ended = client.post(url)
+    assert ended.status_code == 200, ended.text
+    assert client.get("/api/sessions/converting").json() == {"converting": []}
+    assert told(lists[0]) == [False]
+    assert len(begun) == 1
+    assert old.read_bytes() == before
 
 
 def test_a_picture_only_the_old_folder_has_stays(client, tmp_path):

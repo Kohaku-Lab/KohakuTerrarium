@@ -11,7 +11,6 @@
         <p v-else-if="under && !(open && under === row.asked)" class="m-0 kt-text-caption leading-4 text-warm-500" :class="open ? 'whitespace-pre-wrap break-words' : 'truncate'" data-test="lab-recent-asked">
           {{ under }}<span v-if="writtenBy" class="text-warm-400"> · {{ writtenBy }}</span>
         </p>
-        <p v-if="resuming === row.key && resumeNote(t, resuming)" class="m-0 kt-text-caption leading-4 text-warm-500" role="status" data-test="lab-recent-note">{{ resumeNote(t, resuming) }}</p>
         <div v-if="chip || machine || row.keptFrom" class="mt-0.5 flex items-center gap-1.5 min-w-0">
           <span v-if="chip" class="shrink-0 kt-text-micro px-1.5 rounded flex items-center gap-1" :class="chip" :title="statusHint(row, t)" :data-test="`lab-recent-status-${row.status}`"
             ><span class="shrink-0 w-1.5 h-1.5 rounded-full bg-current" /><span class="truncate max-w-40">{{ statusText(row, t) }}</span></span
@@ -34,7 +33,7 @@
 </template>
 
 <script setup>
-import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
+import { resumeLabel } from "@/platform/api/resumeProgress"
 import { computed, useId } from "vue"
 
 import RowButton from "@/design/RowButton.vue"

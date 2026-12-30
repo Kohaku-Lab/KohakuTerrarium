@@ -2,6 +2,7 @@
 team. Attached to a server, the new session runs there too."""
 
 import asyncio
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
@@ -12,6 +13,7 @@ from kohakuterrarium.terminal.ktui.asked.elsewhere import Next
 from kohakuterrarium.terminal.ktui.format import reason_line
 from kohakuterrarium.terminal.ktui.palette.entry import Entry
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
+from kohakuterrarium.terminal.ktui.remote.resuming import resumed
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.terminal.select.select import enumerate_runnables
 from kohakuterrarium.terrarium.config import load_terrarium_config
@@ -92,12 +94,16 @@ class Starting:
             self.shell.leave_for(Next(session_id))
 
     async def session_of(self, path: str, body: dict[str, Any] | None = None) -> str:
-        """The id of the session that the server answers ``path`` with; empty, and said why,
-        when it does not start."""
+        """The id of the session that the server answers ``path`` with, one to begin or,
+        without ``body``, one to resume; empty, and said why, when it does not start."""
         shell = self.shell
-        shell.app.notify(say("the server starts it…"), "info")
+        post = partial(shell.engine.session.post, body=body, timeout=START_SECONDS)
         try:
-            made = await shell.engine.session.post(path, body, timeout=START_SECONDS)
+            if body is None:
+                made = await resumed(post, path, shell.app.notify)
+            else:
+                shell.app.notify(say("the server starts it…"), "info")
+                made = await post(path)
         except RemoteError as exc:
             self._not_started(exc.detail)
             return ""

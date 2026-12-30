@@ -78,6 +78,7 @@ from kohakuterrarium.studio.persistence.session_index.exchange import saved_summ
 from kohakuterrarium.studio.persistence.session_index.folding import (
     PARTS,
     called,
+    is_old_row,
     place_of_row,
 )
 from kohakuterrarium.studio.persistence.session_index.late_talk import look
@@ -320,6 +321,7 @@ def _dormant_row(
         "type": ("terrarium" if row.get("config_type") == "terrarium" else "creature"),
         "status": str(row.get("status", "") or "paused"),
         "is_live": False,
+        "converts": is_old_row(row),
         "pwd": str(row.get("pwd", "") or ""),
         "pwd_exists": (
             None

@@ -19,6 +19,7 @@ from kohakuterrarium.session.store.events.seq_index import EventSeqIndex
 from kohakuterrarium.session.store.events.tally import TurnTally, usage_among
 from kohakuterrarium.session.vault.io import READ_CHUNK, read_values
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.progress import work_done
 
 logger = get_logger(__name__)
 
@@ -186,6 +187,8 @@ class EventDigestMixin:
             for seq, event in self._seq_events(agent, digest.seq):
                 digest.fold(seq, event)
                 folded += 1
+                if self._readonly and folded % READ_CHUNK == 0:
+                    work_done(folded, total)
                 if folded % BUILD_LOG_EVERY == 0:
                     logger.info(
                         "Folding event digest", agent=agent, done=folded, events=total

@@ -103,6 +103,7 @@ export function useRecentSessions(refreshKey) {
       await tabs.createSession({
         kind: "resume",
         sessionName: row.key,
+        converting: row.converts ? { label: row.label } : undefined,
         attachMode: "chat",
         onNode: resumeNode(session, "", cluster.connected),
       })

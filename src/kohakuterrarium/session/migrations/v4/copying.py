@@ -13,6 +13,7 @@ from kohakuterrarium.session.building import (
     place,
 )
 from kohakuterrarium.session.drives.migration_lock import drive_sidecar_path
+from kohakuterrarium.session.migrations.converting import COPYING, PACKING, tell
 from kohakuterrarium.session.occupancy.gate import acquire_legacy, occupied
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.vault.apart.process import (
@@ -24,7 +25,6 @@ from kohakuterrarium.session.vault.apart.program import is_corruption
 from kohakuterrarium.session.vault.pages import SESSION_PAGE_SIZE
 from kohakuterrarium.session.vault.read import is_snapshot_target
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.progress import report_progress
 
 logger = get_logger(__name__)
 
@@ -61,10 +61,10 @@ def migrate_copy(source: Path, target: Path, rewrite: Callable[[Path], None]) ->
         cleanup.callback(discard, packed)
         for attempt in range(1, COPIES + 1):
             with watched(source) as changed:
-                report_progress("copying")
+                tell(COPYING)
                 copy_database(source, building)
                 rewrite(building)
-                report_progress("compacting")
+                tell(PACKING)
                 _seal(building, packed)
                 if not changed():
                     break

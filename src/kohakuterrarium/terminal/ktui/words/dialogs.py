@@ -200,6 +200,13 @@ WORDS = {
         "서버가 시작하는 중…",
         "der Server startet es…",
     ),
+    "converting to the new format, once: {percent}% · {minutes}:{seconds} · keep KT running, or it starts over": (
+        "正在轉成新格式，只需要做這一次：{percent}% · {minutes}:{seconds} · 請讓 KT 開著，關掉就得從頭來過",
+        "正在转换成新格式，只需这一次：{percent}% · {minutes}:{seconds} · 请让 KT 开着，关掉就要从头再来",
+        "新しい形式に変換しています（一度だけ）：{percent}% · {minutes}:{seconds} · KT を閉じると最初からやり直しです",
+        "새 형식으로 변환 중(한 번만): {percent}% · {minutes}:{seconds} · KT를 닫으면 처음부터 다시 시작합니다",
+        "Umwandlung in das neue Format, einmalig: {percent}% · {minutes}:{seconds} · KT laufen lassen, sonst beginnt es von vorn",
+    ),
     "not started: {why}": (
         "沒有啟動：{why}",
         "没有启动：{why}",

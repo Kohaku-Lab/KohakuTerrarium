@@ -15,6 +15,15 @@ from kohakuterrarium.session.migrations import (
     migrate,
     path_for_version,
 )
+from kohakuterrarium.session.migrations.converting import (
+    PHASES,
+    Standing,
+    reading_first,
+)
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.sessions.live.run_classes import read_last_run
+from kohakuterrarium.utils.progress import progress_sink
+from tests.helpers.sessions.session_formats import store_whole
 
 
 def make(path, version=None):
@@ -110,6 +119,68 @@ def test_a_file_that_is_there_already_is_kept(bare, steps):
     existing = make(bare.with_name("a.kohakutr.v2"), 2)
     assert migrate(bare, 2) == migrate(existing, 2) == existing
     assert steps == []
+
+
+def _told(reports):
+    standing, out = Standing(), []
+    for report in reports:
+        standing.report(*report)
+        out.append((standing.phase, standing.done, standing.converts))
+    return out
+
+
+@pytest.mark.parametrize(
+    "reports, last",
+    [
+        # Files are opened between two steps: it still converts.
+        (
+            [("reading", 20, 100), ("opening", None, None)],
+            ("reading", 20, True),
+        ),
+        # An older machine begins anew with every step.
+        (
+            [("migrating", 9, 9), ("migrating", 1, 9), ("compacting", None, None)],
+            ("compacting", 100, True),
+        ),
+        ([("copying", 25, 100), ("loading", None, None)], ("loading", None, False)),
+        # The next session of a team is not done already.
+        (
+            [("compacting", 88, 100), ("loading", None, None), ("reading", 0, 100)],
+            ("reading", 0, True),
+        ),
+        ([("opening", None, None)], ("opening", None, False)),
+    ],
+)
+def test_how_far_a_conversion_is_for_all_who_wait(reports, last):
+    assert _told(reports)[-1] == last
+
+
+@pytest.mark.parametrize("version", [2, 3])
+def test_the_share_that_is_done_grows_through_every_step(tmp_path, version):
+    """Fault caught: a step whose share begins below that of the one before, or that says
+    nothing for long."""
+    path = tmp_path / "s.kohakutr"
+    store = SessionStore(path)
+    store.init_meta("s", "agent", "/p", "/w", ["a"])
+    for turn in range(1, 301):
+        for kind in ("user_input", "user_message", "text"):
+            words = {"content": f"{kind} {turn}"}
+            store.append_event("a", kind, words, turn_index=turn, branch_id=1)
+    store.close()
+    store_whole(path, version)
+    reports = []
+    with progress_sink(lambda *report: reports.append(report)):
+        with reading_first(path):
+            read_last_run(path)
+        ensure_latest_version(str(path))
+    shares = [done for phase, done, _ in reports if phase in PHASES]
+    assert shares == sorted(shares)
+    assert shares[0] == 0
+    steps = {phase for phase, *_ in reports}
+    assert steps >= PHASES
+    # Reading the old file is a part of it, and so is each half of the migration.
+    assert any(0 < share <= 25 for share in shares)
+    assert any(28 < share <= 75 for share in shares)
 
 
 def test_a_newest_a_missing_and_a_future_file(bare):

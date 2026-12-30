@@ -370,8 +370,7 @@ class Sessions:
     async def _resume_there(self, row: saved_there.Row) -> None:
         """Go on with a session that the server lists, on the machine it is on."""
         shell, url = self.shell, self.there.base_url
-        shell.app.notify(say("the server starts it…"), "info")
-        session, why = await saved_there.resume(url, row)
+        session, why = await saved_there.resume(url, row, shell.app.notify)
         if not session:
             said = say("not started: {why}", why=reason_line(why))
             shell.app.notify(said, "error", ttl=REASON_SECONDS)

@@ -7,6 +7,7 @@
       <span v-if="pinned" class="i-carbon-pin-filled shrink-0 kt-text-micro text-warm-500" role="img" :aria-label="t('marks.pinned')" data-test="session-pinned" />
       <span v-if="conversation?.pwd_change_pending" class="shrink-0 kt-text-micro text-amber-shadow dark:text-amber-light" data-test="project-move-pending">{{ t("projectDrag.pendingBadge") }}</span>
       <span v-if="away" class="shrink-0 kt-text-micro text-warm-500" :title="awaySentence(away)" data-test="project-session-away">{{ sessionLine(useClusterStore().stoppingOf(session.name), away) }}</span>
+      <span v-else-if="converts" class="shrink-0 kt-text-micro text-warm-600 dark:text-warm-300 tabular-nums" data-test="project-session-converting">{{ t("sessions.resumePhase.converting") }} {{ converts.percent }}%</span>
       <span v-else class="shrink-0 kt-text-micro text-warm-500 tabular-nums">{{ whenLabel(row.lastActive, t) }}</span>
     </button>
     <!-- A mouse has the right-click; not every touch screen has a long press. -->
@@ -30,6 +31,7 @@ import { useMachineTexts } from "@/state/machines/useMachineTexts"
 import InlineName from "@/design/InlineName.vue"
 import { historyRow, knownBy, resumeNode, whenLabel } from "@/state/sessions/saved/historyRows"
 import { MARKS } from "@/features/history/list/markEntries"
+import { useConvertingStore } from "@/state/sessions/saved/converting"
 import { openSaved } from "@/state/sessions/saved/openSaved"
 import { recentUnder } from "@/features/history/list/touch/recentRow"
 import { sessionMenuItems } from "@/features/shell/rail/projects/sessionMenu"
@@ -68,6 +70,7 @@ useFloatingMenu({ backdropEl, menuEl, anchor: () => menuAt.value, onClose: () =>
 const row = computed(() => historyRow(props.session))
 const { awaySentence, sessionLine } = useMachineTexts()
 const away = computed(() => useClusterStore().waitsFor({ ...props.session, ...props.conversation, saved_name: props.session.name }))
+const converts = computed(() => useConvertingStore().of(props.session.name))
 const marks = useSessionMarksStore()
 const pinned = computed(() => marks.isPinned(props.session.name))
 const hidden = computed(() => marks.isHidden(props.session.name))
@@ -81,7 +84,7 @@ async function open() {
     if (props.conversation) {
       await conversations.openSurface(props.conversation, "chat")
     } else {
-      const id = await tabs.createSession({ kind: "resume", sessionName: props.session.name, attachMode: "chat", onNode: resumeNode(props.session, "", useClusterStore().connected) })
+      const id = await tabs.createSession({ kind: "resume", sessionName: props.session.name, converting: row.value.converts ? { label: row.value.label } : undefined, attachMode: "chat", onNode: resumeNode(props.session, "", useClusterStore().connected) })
       if (id) void conversations.fetchAll({ force: true })
     }
   } catch (err) {

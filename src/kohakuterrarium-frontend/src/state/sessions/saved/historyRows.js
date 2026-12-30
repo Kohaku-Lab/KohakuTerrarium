@@ -202,6 +202,8 @@ export function historyRow(session, t = null) {
     migratedFrom: session?.migrated_from_version || 0,
     lastActive: session?.last_active || "",
     createdAt: session?.created_at || "",
+    // It is brought into the present format when it is resumed.
+    converts: Boolean(session?.converts),
     hasVectorIndex: !!session?.has_vector_index,
     // The part of the conversation with the words of a search, when nothing else here has them.
     said: session?.said?.text || "",

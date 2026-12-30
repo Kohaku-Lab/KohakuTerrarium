@@ -207,6 +207,7 @@ server shows the types.
 | `GET /api/sessions/bud-copies` | The copies of Git projects that buds work in, on this computer. |  |
 | `POST /api/sessions/bud-copies/delete` | Delete those of the copies `ids` in which nothing is lost, with their branches. | `{ids*}` |
 | `GET /api/sessions/choices` | What the list can be narrowed to: `oldest`, a time, and `creatures` by name. |  |
+| `GET /api/sessions/converting` | List the saved sessions that are being converted to the present format. |  |
 | `POST /api/sessions/delete` | Delete these sessions one after the other, as `DELETE /{session_name}` does. | `?wait, operation` `{names*, artifacts}` |
 | `POST /api/sessions/deletion` | What deleting these sessions concerns, each with its parts on all machines. | `{names*}` |
 | `GET /api/sessions/disk-usage` | What the caller's saved sessions take on the disk: files in use, old files, search, media. |  |

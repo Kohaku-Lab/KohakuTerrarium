@@ -121,7 +121,6 @@
                 <p v-if="why.who" class="m-0 kt-text-caption font-medium text-warm-700 dark:text-warm-200">{{ why.who }}</p>
               </ReturnFailed>
               <p v-if="takeoverOf(r)" class="m-0 mt-1 kt-text-caption text-warm-500" data-test="history-takeover">{{ takeoverOf(r) }}</p>
-              <p v-if="resuming === r.key && resumeNote(t, r.key)" class="m-0 mt-1 kt-text-caption text-warm-500" role="status" data-test="history-resume-note">{{ resumeNote(t, r.key) }}</p>
             </div>
             <span class="history-when kt-text-caption text-warm-500 tabular-nums" data-test="history-when" :title="r.lastActive">{{ whenLabel(r.lastActive, t) }}</span>
             <div v-if="!choosing" class="history-actions flex items-center gap-1.5">
@@ -189,7 +188,7 @@ import { useIndexReading } from "@/state/sessions/saved/useIndexReading"
 import { PAGE, useSavedSessions } from "@/features/history/list/useSavedSessions"
 import TeamsHere from "@/features/history/list/TeamsHere.vue"
 import { NO_PROJECT } from "@/state/sessions/projects/projects"
-import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
+import { resumeLabel } from "@/platform/api/resumeProgress"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

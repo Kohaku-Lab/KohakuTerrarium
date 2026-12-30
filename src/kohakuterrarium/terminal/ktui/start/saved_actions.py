@@ -153,8 +153,7 @@ async def act_on_listed(
         choice = await ui.ask(Picker(items=items, title=title))
     match choice:
         case "resume":
-            ui.notify(say("the server starts it…"), "info")
-            session, why = await saved_there.resume(url, row)
+            session, why = await saved_there.resume(url, row, ui.notify)
             if session:
                 return ("attach", f"{url}{SEP}{session}")
             said = say("not started: {why}", why=reason_line(why))

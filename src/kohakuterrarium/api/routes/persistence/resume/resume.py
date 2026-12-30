@@ -117,6 +117,7 @@ from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.files import same_session, session_key
 from kohakuterrarium.session.readonly.models import saved_models
 from kohakuterrarium.session.machines.unanswered import cut_short
+from kohakuterrarium.session.migrations.converting import is_old
 from kohakuterrarium.session.repair.damage import shows_damage
 from kohakuterrarium.terrarium.multi_node.bridges import hear_again
 from kohakuterrarium.terrarium.multi_node.claims import (
@@ -195,7 +196,10 @@ async def preflight_resume(
     metadata_reader: MetadataReader | None = Depends(local_metadata_reader),
     work: WorkFolders = Depends(get_work_folders),
 ) -> dict[str, Any]:
-    """Inspect local session workspaces without creating a runtime."""
+    """Inspect local session workspaces without creating a runtime.
+
+    ``converts`` says that the resume brings the session into the present format first.
+    """
     if req is not None and req.pwd is not None and req.workspace_overrides:
         raise HTTPException(
             status_code=422,
@@ -220,6 +224,22 @@ async def _preflight(
     if path is None:
         raise HTTPException(status_code=404, detail="Session not found")
     path, is_other = await read_local_preflight(path_to_open, path, session_dir)
+    converts = await asyncio.to_thread(is_old, path)
+    checked = await _check_workspaces(
+        path, session_dir, is_other, req, service_factory, metadata_reader, work
+    )
+    return checked | {"converts": converts}
+
+
+async def _check_workspaces(
+    path: Path,
+    session_dir: Path,
+    is_other: bool,
+    req: WorkspacePreflightRequest | None,
+    service_factory: Callable[[], TerrariumService],
+    metadata_reader: MetadataReader | None,
+    work: WorkFolders,
+) -> dict[str, Any]:
     requested_members = req.members if req is not None and req.members else None
     on_node = None if is_other else _chosen_node(req)
     saved_members = await asyncio.to_thread(_read_saved_cluster_members, path)

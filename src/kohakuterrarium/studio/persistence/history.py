@@ -23,6 +23,7 @@ from kohakuterrarium.studio.persistence.store import (
     session_history_payload,
     session_targets,
 )
+from kohakuterrarium.studio.persistence.session_index.folding import is_old_row
 from kohakuterrarium.studio.persistence.viewer.agents import viewer_agent_names
 from kohakuterrarium.terrarium.session.joined_name import title_in_meta
 
@@ -36,6 +37,7 @@ def history_index_from_store(store: SessionStore, session_name: str) -> dict[str
         return {
             "session_name": session_name,
             "meta": meta,
+            "converts": is_old_row(meta),
             "title": title,
             "summary": summary,
             "preview": "" if title or summary else first_said_in(store, meta),

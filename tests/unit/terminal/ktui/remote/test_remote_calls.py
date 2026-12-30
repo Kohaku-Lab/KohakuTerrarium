@@ -14,6 +14,7 @@ from kohakuterrarium.terminal.ktui.pages.work.goals import _history
 from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
 from kohakuterrarium.terminal.ktui.remote.drives import RemoteDrives, view_of
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
+from kohakuterrarium.terminal.ktui.remote.resuming import resumed
 from kohakuterrarium.terminal.ktui.remote.parts import RemoteChannel
 from kohakuterrarium.terminal.ktui.remote.proxies import (
     RemoteAgent,
@@ -48,6 +49,30 @@ class _Session:
 
     async def refresh_creatures(self):
         self.calls.append("read again")
+
+
+async def test_a_resume_is_followed_for_as_long_as_the_server_converts():
+    """Fault caught: ktui gives up after its time for one answer, or says nothing."""
+    at = {"operation": "op", "total": 100}
+    answers = [
+        {**at, "phase": "starting", "converts": False, "done": None, "seconds": 0},
+        {**at, "phase": "migrating", "converts": True, "done": 43, "seconds": 72},
+        {"session_id": "s1"},
+    ]
+    asked, shown = [], []
+
+    async def post(path):
+        asked.append(path)
+        return answers[len(asked) - 1]
+
+    def notify(text, *_args, key=None, **_kwargs):
+        shown.append((key, text))
+
+    assert await resumed(post, "/r", notify) == {"session_id": "s1"}
+    assert asked == ["/r?wait=false", "/r?operation=op", "/r?operation=op"]
+    # The newest takes the place of the one before.
+    assert len({key for key, _ in shown}) == 1
+    assert "43%" in shown[-1][1] and "1:12" in shown[-1][1]
 
 
 async def test_job_output_reads_on_and_an_unknown_job_is_none():

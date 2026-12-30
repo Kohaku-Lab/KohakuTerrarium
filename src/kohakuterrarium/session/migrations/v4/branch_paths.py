@@ -4,12 +4,12 @@ import time
 from collections import Counter
 from typing import Any
 
+from kohakuterrarium.session.migrations.converting import EVENTS, tell
 from kohakuterrarium.session.pearls.record import is_by_others
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.path_codec import NODE_FORMAT_VERSION
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.progress import report_progress
 
 logger = get_logger(__name__)
 
@@ -78,7 +78,7 @@ def convert_events(store: SessionStore, *, rewrite: bool) -> Counter[str]:
         # Committed per batch, so rewritten rows never pile up in memory.
         store.events.flush_cache()
         rewritten += len(rows)
-        report_progress("migrating", start + len(chunk), len(keys))
+        tell(EVENTS, (start + len(chunk)) / len(keys))
         if time.monotonic() - reported >= PROGRESS_SECONDS:
             reported = time.monotonic()
             logger.info(

@@ -33,6 +33,7 @@ export function useResumeSession() {
       const id = await tabs.createSession({
         kind: "resume",
         sessionName: row.key,
+        converting: row.converts ? { label: row.label } : undefined,
         attachMode,
         onNode: resumeNode(
           { node_id: row.node, parts: row.parts },

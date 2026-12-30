@@ -2,7 +2,7 @@
 the launcher of a named server: those of its machines too."""
 
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from datetime import datetime
 from typing import Any
 from urllib.parse import quote
@@ -17,6 +17,7 @@ from kohakuterrarium.studio.persistence.session_index.said.finding import (
     SaidPlaces,
 )
 from kohakuterrarium.terminal.ktui.format import age, one_line, said_line, who_is_in
+from kohakuterrarium.terminal.ktui.remote.resuming import resumed
 from kohakuterrarium.terminal.ktui.remote.servers import (
     OPEN,
     client_of,
@@ -209,8 +210,9 @@ def _is_partly_here(row: Row) -> bool:
     return any(one.get("node_id") in (None, "", HOST_NODE) for one in parts)
 
 
-async def resume(url: str, row: Row) -> tuple[str, str]:
-    """Have the server go on with the session: its id there and "", or "" and why not."""
+async def resume(url: str, row: Row, notify: Callable[..., Any]) -> tuple[str, str]:
+    """Have the server go on with the session: its id there and "", or "" and why not.
+    ``notify`` shows meanwhile what it does."""
     path = f"{_path_of(str(row['name']))}/resume"
     try:
         async with client_of(url) as http:
@@ -221,12 +223,16 @@ async def resume(url: str, row: Row) -> tuple[str, str]:
                 )
                 if away:
                     return "", away_words(say, called(row), away)
-            response = await http.post(
-                path, json=_resume_body(row), timeout=RESUME_SECONDS
-            )
-            if response.is_error:
-                return "", refusal(response)
-            made = response.json()
+
+            async def post(at: str) -> Any:
+                response = await http.post(
+                    at, json=_resume_body(row), timeout=RESUME_SECONDS
+                )
+                if response.is_error:
+                    raise ValueError(refusal(response))
+                return response.json()
+
+            made = await resumed(post, path, notify)
             return str(made.get("session", made)["session_id"]), ""
     except (httpx.HTTPError, ValueError, KeyError) as exc:
         return "", str(exc) or type(exc).__name__

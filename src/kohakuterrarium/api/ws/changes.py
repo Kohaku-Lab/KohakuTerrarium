@@ -60,6 +60,7 @@ from kohakuterrarium.api.routes.identity.audit import audit_of
 from kohakuterrarium.api.routes.machines.nodes import node_rows, nodes_service
 from kohakuterrarium.api.routes.metrics import read_metrics
 from kohakuterrarium.api.routes.own_node import shown_state
+from kohakuterrarium.api.routes.persistence.lists.converting import converting_rows
 from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
     refreshed_open_list,
 )
@@ -303,6 +304,12 @@ async def _saved_sessions(caller: Caller, _: str) -> Any:
     return await run_in_io_executor(lambda: folders.index(ready=False).shown_stamp())
 
 
+async def _converting(caller: Caller, _: str) -> Any:
+    """Which sessions are being converted; how far each is, the page asks by itself."""
+    rows = await run_in_io_executor(converting_rows, caller.folders)
+    return sorted(row["name"] for row in rows)
+
+
 async def _pearls(caller: Caller, _: str) -> Any:
     return await pearls_mark(caller.folders, caller.service())
 
@@ -485,6 +492,7 @@ KINDS: dict[str, Kind] = {
         of=(RUNS, SAVED, PROJECTS, FOLDERS),
     ),
     "saved_sessions": Kind(_saved_sessions, news=True, of=(SAVED,)),
+    "converting": Kind(_converting),
     "session_marks": Kind(_session_marks, of=(PROJECTS,)),
     # The newest version of every pearl of all saved sessions.
     "pearls": Kind(_pearls),

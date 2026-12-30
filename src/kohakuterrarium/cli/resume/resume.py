@@ -17,7 +17,7 @@ import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from kohakuterrarium.cli.asking import asked, tell
 from kohakuterrarium.cli.kept_aside import tell_unsaved
@@ -85,6 +85,7 @@ gem_of = deferred("kohakuterrarium.studio.gems.saved:gem_of")
 TaskRun = deferred("kohakuterrarium.cli.task.work:TaskRun")
 wait_only_if_set = deferred("kohakuterrarium.core.recovery.outage:wait_only_if_set")
 _run_classes = deferred_module("kohakuterrarium.studio.sessions.live.run_classes")
+reading_first = deferred("kohakuterrarium.session.migrations.converting:reading_first")
 check_picked_model = deferred("kohakuterrarium.llm.profiles.resolve:check_picked_model")
 seat_who_asks = deferred("kohakuterrarium.terrarium.guest.seat:seat_who_asks")
 damaged_error = deferred("kohakuterrarium.session.repair.damage:damaged_error")
@@ -313,6 +314,19 @@ def _resolve_missing_pwd(path, pwd_override: str | None) -> str | None | Literal
         tell(say("This is not a folder: {path}", path=entered))
 
 
+def _last_run_of(path) -> dict[str, Any]:
+    """What the creatures were at when the session last ran (requires blocking)."""
+    with reading_first(path):
+        last_run = _run_classes.read_last_run(path)
+    # Whoever opens a session in a terminal wants its creatures to work.
+    last_run["classes"] = {
+        name: found
+        for name, found in last_run["classes"].items()
+        if found != run_state.STOPPED
+    }
+    return last_run
+
+
 async def _run(
     path,
     pwd_override,
@@ -328,17 +342,12 @@ async def _run(
     register_group_hooks()
     if task is not None or _reads_lines(io_mode):
         wait_only_if_set()
-    last_run = await asyncio.to_thread(_run_classes.read_last_run, path)
-    # Whoever opens a session in a terminal wants its creatures to work.
-    last_run["classes"] = {
-        name: found
-        for name, found in last_run["classes"].items()
-        if found != run_state.STOPPED
-    }
-    confirmation = None
+    last_run, confirmation = None, None
     while True:
         try:
             with progress_line(path):
+                if last_run is None:
+                    last_run = await asyncio.to_thread(_last_run_of, path)
                 engine = await _engine.Terrarium.resume(
                     str(path),
                     pwd=pwd_override,

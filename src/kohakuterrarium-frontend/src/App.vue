@@ -5,6 +5,7 @@
       <DeviceRequest />
       <NodeStoppedBar />
       <DiskFullBar />
+      <ConvertingBar />
       <ReplacedBar />
       <AtHand v-if="atHand" />
     </AuthGate>
@@ -41,6 +42,7 @@ import AuthGate from "@/features/accounts/auth/AuthGate.vue"
 import AddressClosedBar from "@/features/shell/macro/AddressClosedBar.vue"
 import ServerBars from "@/features/shell/macro/ServerBars.vue"
 import CommandPalette from "@/features/shell/palette/CommandPalette.vue"
+import ConvertingBar from "@/features/shell/macro/ConvertingBar.vue"
 import DiskFullBar from "@/features/shell/macro/DiskFullBar.vue"
 import NodeStoppedBar from "@/features/shell/macro/NodeStoppedBar.vue"
 import ShortcutHelp from "@/features/shell/commands/ShortcutHelp.vue"

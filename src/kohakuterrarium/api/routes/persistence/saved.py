@@ -97,6 +97,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
     index_reading,
 )
+from kohakuterrarium.studio.persistence.session_index.folding import is_old_row
 from kohakuterrarium.studio.persistence.session_index.joined import (
     JoinedIndex,
     as_one_index,
@@ -385,6 +386,7 @@ def _list_via_index(
     for row in result.get("sessions", []):
         row.pop("owners", None)
         row["kept_by"] = kept.get(row["name"])
+        row["converts"] = is_old_row(row)
         now = raised.get(row["name"])
         row["studio"] = raised_in(row.get("studio"), now, records)
         if row.get("node_id") or row.get("place"):

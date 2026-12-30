@@ -1640,6 +1640,11 @@ export const sessionAPI = {
   },
 
   /** Sessions the server brought back (or failed to) after a restart. */
+  /** The saved sessions that are being converted now, each with how far that is. */
+  async converting() {
+    return (await api.get("/sessions/converting")).data.converting
+  },
+
   async getRestoreState() {
     const { data } = await api.get("/sessions/restore-state")
     return data
