@@ -99,7 +99,7 @@ async def test_slow_machines_share_after_their_return_what_was_noted_meanwhile(
         for one in (a, b):
             await wait_until(
                 lambda: one.agent.team_notes.current().keys() == {"of a", "of b"},
-                timeout=5,
+                what="the notes of both halves",
             )
 
 
