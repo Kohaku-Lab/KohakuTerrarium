@@ -351,7 +351,7 @@ const _sessionDetailOptions = {
     },
 
     _setMeta(data) {
-      this.meta = data.meta || null
+      this.meta = data.converts ? { ...data.meta, converts: true } : data.meta || null
       this.title = data.title || ""
       this.summaryLine = data.summary || ""
       this.firstSaid = data.preview || ""

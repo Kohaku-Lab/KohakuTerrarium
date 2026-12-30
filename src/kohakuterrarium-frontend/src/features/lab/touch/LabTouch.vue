@@ -56,7 +56,6 @@
           <span v-if="r.damage" class="block text-[13px] leading-[18px]" :class="r.damage === 'unreadable' ? 'text-coral-shadow dark:text-coral-light' : 'text-amber-shadow dark:text-amber-light'" data-test="lab-saved-damage">{{ t(`history.damage.${r.damage}`) }}</span>
           <span v-else-if="recentUnder(r)" class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="lab-saved-asked">{{ recentUnder(r) }}</span>
           <span class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">{{ savedLine(r) }}</span>
-          <span v-if="recent.resuming.value === r.key && resumeNote(t, r.key)" class="block text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" role="status" data-test="lab-resume-note">{{ resumeNote(t, r.key) }}</span>
         </button>
         <button v-if="r.damage !== 'unreadable'" type="button" class="shrink-0 min-h-11 px-4 text-sm whitespace-nowrap text-iolite dark:text-iolite-light" :class="recent.resuming.value && recent.resuming.value !== r.key ? 'opacity-50' : ''" :disabled="!!recent.resuming.value" :aria-label="`${t('common.resume')}: ${r.label}`" data-test="lab-resume" @click="recent.resume(r)">{{ recent.resuming.value === r.key ? resumeLabel(t, recent.resuming.value) : t("common.resume") }}</button>
       </div>
@@ -131,7 +130,7 @@ import { usePaletteStore } from "@/state/palette/palette"
 import { railGroups } from "@/state/tabs/tabKindRegistry"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
-import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
+import { resumeLabel } from "@/platform/api/resumeProgress"
 
 /**
  * The Lab on a phone, one column in the order things need the user: where KT runs, the way

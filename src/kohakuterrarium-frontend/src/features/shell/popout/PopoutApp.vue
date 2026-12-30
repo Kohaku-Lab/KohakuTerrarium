@@ -3,6 +3,7 @@
     <div class="flex-1 min-h-0">
       <AuthGate follows>
         <AttachTab :tab="tab" />
+        <ConvertingBar />
       </AuthGate>
     </div>
     <ServerBars tells-only />
@@ -16,6 +17,7 @@ import { computed, onMounted, onScopeDispose } from "vue"
 import AuthGate from "@/features/accounts/auth/AuthGate.vue"
 import ToastCenter from "@/features/attention/ToastCenter.vue"
 import { useFollowSettings } from "@/features/settings/store/followSettings"
+import ConvertingBar from "@/features/shell/macro/ConvertingBar.vue"
 import ServerBars from "@/features/shell/macro/ServerBars.vue"
 import AttachTab from "@/features/session/tab/AttachTab.vue"
 import { acquireScope, releaseScope } from "@/platform/scope/useScope"

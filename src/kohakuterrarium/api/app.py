@@ -164,6 +164,7 @@ from kohakuterrarium.api.routes.persistence import (
     search_index as persistence_search_index,
 )
 from kohakuterrarium.api.routes.persistence.lists import (
+    converting as persistence_converting,
     open_sessions as persistence_open,
 )
 from kohakuterrarium.api.routes.persistence import pearls as persistence_pearls
@@ -492,6 +493,9 @@ def create_app(
     )
     app.include_router(
         persistence_open.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        persistence_converting.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         persistence_session_marks.router, prefix="/api/sessions", tags=["sessions"]

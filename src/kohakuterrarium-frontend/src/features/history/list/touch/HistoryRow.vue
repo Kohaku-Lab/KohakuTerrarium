@@ -29,7 +29,6 @@
             ><span v-if="stands" class="inline-block w-3.5 text-center">·</span><span data-test="history-parts">{{ parts.join(" · ") }}</span></span
           >
         </span>
-        <span v-if="resuming && resumeNote(t, row.key)" class="block text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" role="status" data-test="history-resume-note">{{ resumeNote(t, row.key) }}</span>
       </span>
     </button>
     <button v-if="!choosing" type="button" class="shrink-0 w-12 h-11 flex items-center justify-center border-0 bg-transparent text-warm-500 active:text-iolite" :aria-label="t('history.actionsOf', { name: row.label })" aria-haspopup="dialog" :data-control="`history.more:${row.key}`" data-test="history-more" @click="$emit('more')"><span class="i-carbon-overflow-menu-horizontal text-lg" /></button>
@@ -49,7 +48,7 @@ import SessionJar from "@/features/history/list/touch/SessionJar.vue"
 import { isPatient } from "@/features/questions/model"
 import { waitLine } from "@/state/waiting/approval"
 import { waitersOf } from "@/state/waiting/asks"
-import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
+import { resumeLabel } from "@/platform/api/resumeProgress"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useLongPress } from "@/platform/navigation/useLongPress"
 

@@ -121,7 +121,8 @@ async def test_a_long_resume_tells_how_far_it_is_and_how_it_ended(
         while running["phase"] == "starting":
             running = (await client.post(url, params=read)).json()
         shown = [running[key] for key in ("status", "phase", "done", "total")]
-        assert shown == ["running", "migrating", 3, 9]
+        assert shown == ["running", "migrating", 33, 100]
+        assert running["converts"]
         again = await client.post(url, params={"wait": "false"})
         assert again.json()["operation"] == running["operation"]
         if not failure:

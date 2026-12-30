@@ -15,6 +15,7 @@ from urllib.parse import quote
 from kohakuterrarium.cli.asking import asked, tell
 from kohakuterrarium.cli.resume.left_out import parts_there
 from kohakuterrarium.cli.resume.missing_pictures import NotRepaired, ask_about
+from kohakuterrarium.cli.resume.progress import progress_line
 from kohakuterrarium.cli.session_file import called, given_title, session_dir
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.session.files import normalize_session_stem
@@ -44,6 +45,8 @@ read_session_meta = deferred(
     "kohakuterrarium.session.readonly.metadata:read_session_meta"
 )
 
+# The status of an answer that says how far a resume is.
+RUNS_ON = 202
 _RENDERERS = {"cli": "inline", "plain": "inline", "tui": "fullscreen"}
 
 
@@ -254,7 +257,7 @@ def _resumed(
         asks and "pwd" not in body,
     )
     while True:
-        answer = http.post(path, json=body)
+        answer = _followed(http, path, body, name)
         if answer.is_success:
             return str(answer.json()["session"]["session_id"])
         detail = _detail(answer)
@@ -274,6 +277,21 @@ def _resumed(
                     raise _NotResumed(_servers.refusal(answer))
             case _:
                 raise _NotResumed(_servers.refusal(answer))
+
+
+def _followed(http: Any, path: str, body: dict[str, Any], name: str) -> Any:
+    """The answer of the server once it has resumed the session or refused to; a line
+    says meanwhile how far it is."""
+    answer = http.post(path, json=body, params={"wait": "false"})
+    if answer.status_code != RUNS_ON:
+        return answer
+    with progress_line(Path(name)) as line:
+        while answer.status_code == RUNS_ON:
+            status = answer.json()
+            line.report(status["phase"], status["done"], status["total"])
+            operation = {"operation": status["operation"]}
+            answer = http.post(path, json=body, params=operation)
+    return answer
 
 
 def _detail(answer: Any) -> dict[str, Any]:

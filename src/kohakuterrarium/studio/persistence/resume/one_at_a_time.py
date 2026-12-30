@@ -16,6 +16,7 @@ from typing import Any, TypeVar
 from weakref import WeakValueDictionary
 
 from kohakuterrarium.session.files import session_key
+from kohakuterrarium.session.migrations.converting import Standing
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import progress_sink, reporter
 
@@ -114,6 +115,8 @@ class _Turn:
         return next((found[0] for found in ends if found), "stopped")
 
 
+# What is resumed now: the file that was asked for, and how far that is.
+_standings: dict[int, tuple[Path, Standing]] = {}
 # By session file, for as long as one resumes it or waits for that.
 _files: WeakValueDictionary[str, FileResumes] = WeakValueDictionary()
 # The turns that the running code is a part of.
@@ -135,10 +138,11 @@ async def one_resume(*paths: str | Path) -> AsyncIterator[bool]:
         return
     files = [_files.setdefault(key, FileResumes()) for key in keys]
     waited = any(file.busy for file in files)
-    tell = reporter()
+    tell, standing = reporter(), Standing()
 
     def report(phase: str, done: int | None, total: int | None) -> None:
         tell(phase, done, total)
+        standing.report(phase, done, total)
         for file in files:
             file.report(phase, done, total)
 
@@ -146,8 +150,18 @@ async def one_resume(*paths: str | Path) -> AsyncIterator[bool]:
         # Always in the same order, so that two teams never wait for each other.
         for file in files:
             await stack.enter_async_context(file.turn(tell))
-        with progress_sink(report), _as_mine(dict(zip(keys, files, strict=True))):
-            yield waited
+        _standings[id(standing)] = Path(paths[0]), standing
+        try:
+            with progress_sink(report), _as_mine(dict(zip(keys, files, strict=True))):
+                yield waited
+        finally:
+            del _standings[id(standing)]
+
+
+def conversions() -> list[tuple[Path, Standing]]:
+    """The sessions that are being converted here to the present format, and how far
+    each is."""
+    return [(path, one) for path, one in [*_standings.values()] if one.converts]
 
 
 def _held_already() -> set[str]:
@@ -258,6 +272,7 @@ __all__ = [
     "FileResumes",
     "GaveWayError",
     "by_itself",
+    "conversions",
     "giving_way",
     "leave_as_it_is",
     "one_end",

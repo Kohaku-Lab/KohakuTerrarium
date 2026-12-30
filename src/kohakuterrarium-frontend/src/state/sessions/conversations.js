@@ -9,6 +9,7 @@ import { useInstancesStore } from "@/state/sessions/instances"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { useTabsStore } from "@/state/tabs/tabs"
+import { sessionLabel } from "@/state/sessions/names/sessionLabels"
 import { useSessionRenameStore } from "@/state/sessions/names/sessionRename"
 import { noteRuns } from "@/state/sessions/lastRun"
 import { fromSidebar } from "@/state/sessions/sidebarStart"
@@ -329,6 +330,9 @@ export const useConversationsStore = defineStore("conversations", {
         const runtimeId = await tabs.createSession({
           kind: "resume",
           sessionName: row.saved_name,
+          converting: row.converts
+            ? { label: sessionLabel({ ...row, preview: row.said_first }) || row.config_name }
+            : undefined,
           attachMode: "none",
           onNode: resumeNode(row, "", useClusterStore().connected),
         })
@@ -451,6 +455,8 @@ function mapConversation(data, hostScope) {
     conversation_id: data.conversation_id || data.id,
     runtime_id: data.runtime_id || null,
     saved_name: data.saved_name || null,
+    converts: Boolean(data.converts),
+    said_first: data.preview || "",
     title: data.title,
     summary: data.summary || "",
     summary_source: data.summary_source || "",

@@ -10,9 +10,10 @@
     <TouchHeader v-if="isCompact && !creature" :root="alone" :title="title" @back="back" />
     <MachineNotice v-if="machine && !machine.silent" class="flex-1 min-h-0" :machine="machine" :session-id="target" :session-name="sessionName" :title="title" />
     <div v-else class="flex-1 flex flex-col items-center justify-center text-secondary kt-text-body gap-2">
-      <span :class="waits ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-warning-alt'" class="text-2xl text-warm-400" />
-      <div>{{ t(waits ? "touch.session.loading" : removed ? "machine.removed" : unsaved ? "touch.session.unsaved" : "touch.session.gone") }}</div>
-      <template v-if="waits || removed || unsaved" />
+      <span :class="waits || converts ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-warning-alt'" class="text-2xl text-warm-400" />
+      <div v-if="converts" data-test="attach-converting">{{ t("sessions.resumePhase.converting") }} {{ converts.percent }}%</div>
+      <div v-else>{{ t(waits ? "touch.session.loading" : removed ? "machine.removed" : unsaved ? "touch.session.unsaved" : "touch.session.gone") }}</div>
+      <template v-if="waits || converts || removed || unsaved" />
       <button v-else-if="savedRow" class="kt-tap-around kt-text-body text-iolite hover:underline" data-test="attach-resume" @click="resumeSaved">{{ t("common.resume") }}</button>
       <button v-else class="kt-tap-around kt-text-body text-iolite hover:underline" data-test="attach-retry" @click="retry">{{ t("common.retry") }}</button>
     </div>
@@ -42,6 +43,7 @@ import { useClusterStore } from "@/state/machines/cluster"
 import { tellNotResumed } from "@/state/resume/notResumed"
 import { useConversationsStore } from "@/state/sessions/conversations"
 import { useInstancesStore } from "@/state/sessions/instances"
+import { useConvertingStore } from "@/state/sessions/saved/converting"
 import { useSessionTitle } from "@/state/sessions/names/useSessionTitle"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { sessionAPI } from "@/platform/api/api"
@@ -134,6 +136,7 @@ const { machine, removed, sessionName, savedRow } = useSessionMachine(
   () => gone.value,
   () => savedAs.value,
 )
+const converts = computed(() => useConvertingStore().of(savedAs.value || sessionName.value))
 const nameInList = computed(() => {
   const running = conversations.liveRows.find((row) => row.runtime_id === target.value)
   return running?.saved_name || (savedRow.value ? savedAs.value || sessionName.value : "")

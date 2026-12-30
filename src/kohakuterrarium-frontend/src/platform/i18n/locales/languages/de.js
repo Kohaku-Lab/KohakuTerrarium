@@ -58,12 +58,13 @@ export default {
   "sessions.noMatch": "Keine Sitzungen zu „{query}“ gefunden",
   "sessions.agentCount": ({ count }) => `${count} Kreatur${count === 1 ? "" : "en"}`,
   "sessions.resuming": "Wird fortgesetzt…",
-  "sessions.resumeConverts": "Diese lange Sitzung wird einmalig in das neue Format gebracht",
+  "sessions.convertingTitle": "„{name}“ wird in das neue Format umgewandelt",
+  "sessions.convertingUnnamed": "Diese Unterhaltung wird in das neue Format umgewandelt",
+  "sessions.convertingHint":
+    "Das geschieht einmal und kann bei einer langen Unterhaltung mehrere Minuten dauern. Lass KT offen, bis es fertig ist: Wird KT geschlossen, beginnt es von vorn. Die alte Datei bleibt, wie sie ist.",
   "sessions.resumePhase.starting": "Wird gestartet",
   "sessions.resumePhase.opening": "Sitzung wird geöffnet",
-  "sessions.resumePhase.copying": "Sitzung wird kopiert",
-  "sessions.resumePhase.migrating": "Sitzung wird umgestellt",
-  "sessions.resumePhase.compacting": "Sitzung wird verdichtet",
+  "sessions.resumePhase.converting": "Wird umgewandelt",
   "sessions.resumePhase.loading": "Kreaturen werden wiederhergestellt",
 
   "sessions.total": ({ count }) => `${count} ${count === 1 ? "Sitzung" : "Sitzungen"} insgesamt`,

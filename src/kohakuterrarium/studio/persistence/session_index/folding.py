@@ -6,6 +6,7 @@ from typing import Any
 from kohakuterrarium.hypha.place import files_node
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.resume.joined import home_of
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.persistence.teams.teams import team_of
 
 Row = dict[str, Any]
@@ -255,6 +256,11 @@ def called(parts: Iterable[Row]) -> dict[str, str]:
     return told | {key: str(about.get(key) or "") for key in keys}
 
 
+def is_old_row(row: Row) -> bool:
+    """Whether the session of a row is converted when it is resumed."""
+    return int(row.get("format_version") or FORMAT_VERSION) < FORMAT_VERSION
+
+
 def _one_row(parts: list[Row]) -> Row:
     """The row of a team: that of the leading session with what the others add.
 
@@ -337,6 +343,7 @@ __all__ = [
     "fold",
     "fold_words",
     "home_part",
+    "is_old_row",
     "judge",
     "merged_homes",
     "merged_under",

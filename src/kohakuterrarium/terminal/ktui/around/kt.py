@@ -2,6 +2,7 @@
 computer, which is started when something is asked of it."""
 
 import asyncio
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
@@ -9,6 +10,7 @@ from urllib.parse import quote
 from kohakuterrarium.terminal.ktui.asked.elsewhere import Next
 from kohakuterrarium.terminal.ktui.format import reason_line
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
+from kohakuterrarium.terminal.ktui.remote.resuming import resumed
 from kohakuterrarium.terminal.ktui.remote.servers import client_of, refusal
 from kohakuterrarium.terminal.ktui.words import said_by_server, say
 from kohakuterrarium.studio.gems.words import refused
@@ -140,9 +142,9 @@ class Kt:
         if self.held(name) is not None:
             self._is_here()
             return
-        self.shell.app.notify(say("the server starts it…"), "info")
         at = f"/api/sessions/{named(name)}/resume"
-        made = await self.post(at, seconds=START_SECONDS)
+        post = partial(self.post, seconds=START_SECONDS)
+        made = await resumed(post, at, self.shell.app.notify)
         await self.attach(made.get("session", made)["session_id"])
 
     def engine(self) -> LocalTerrariumService:

@@ -182,26 +182,21 @@ WORDS: dict[str, tuple[str, ...]] = {
         "세션을 여는 중",
         "Sitzung wird geöffnet",
     ),
-    "Copying session": (
-        "正在複製紀錄",
-        "正在复制记录",
-        "セッションをコピーしています",
-        "세션을 복사하는 중",
-        "Sitzung wird kopiert",
+    "Converting": (
+        "轉換中",
+        "转换中",
+        "変換中",
+        "변환 중",
+        "Wird umgewandelt",
     ),
-    "Migrating session": (
-        "正在轉換紀錄",
-        "正在转换记录",
-        "セッションを変換しています",
-        "세션을 변환하는 중",
-        "Sitzung wird umgewandelt",
-    ),
-    "Compacting session": (
-        "正在整理紀錄檔",
-        "正在整理记录文件",
-        "セッションのファイルを整理しています",
-        "세션 파일을 정리하는 중",
-        "Sitzungsdatei wird verkleinert",
+    "KT is converting this conversation to its new format. This happens once and can "
+    "take several minutes for a long conversation. Keep KT running until it is done: "
+    "if KT is closed, it starts over. The old file stays as it is.": (
+        "KT 正在把這段對話轉成新格式。這只需要做一次，對話很長時可能要幾分鐘。完成前請讓 KT 開著：中途關掉就得從頭來過。舊檔案原樣保留。",
+        "KT 正在把这段对话转换成新格式。只需要转换这一次，对话很长时可能要几分钟。完成前请让 KT 开着：中途关掉就要从头再来。旧文件会原样保留。",
+        "KT がこの会話を新しい形式に変換しています。変換は一度だけで、長い会話では数分かかることがあります。終わるまで KT を開いたままにしてください。途中で閉じると最初からやり直しになります。元のファイルはそのまま残ります。",
+        "KT가 이 대화를 새 형식으로 변환하고 있습니다. 한 번만 하면 되며, 긴 대화는 몇 분이 걸릴 수 있습니다. 끝날 때까지 KT를 켜 두세요. 중간에 닫으면 처음부터 다시 시작합니다. 원래 파일은 그대로 남습니다.",
+        "KT wandelt diese Unterhaltung in das neue Format um. Das geschieht einmal und kann bei einer langen Unterhaltung mehrere Minuten dauern. Lass KT laufen, bis es fertig ist: Wird KT geschlossen, beginnt es von vorn. Die alte Datei bleibt, wie sie ist.",
     ),
     "Restoring creatures": (
         "正在還原生物",

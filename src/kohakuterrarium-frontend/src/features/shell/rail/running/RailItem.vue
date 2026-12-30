@@ -9,7 +9,7 @@
     <div class="flex-1 min-w-0">
       <button type="button" class="block w-full min-w-0 text-left disabled:cursor-wait" :title="shownName" :disabled="resuming" @click.stop="onRowClick">
         <InlineName :defer-click="!instance.is_live" class="block kt-text-body truncate text-warm-800 dark:text-warm-200" :value="shownName" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @activate="onRowClick" @editing="editingName = $event" />
-        <span v-if="resuming" class="block truncate kt-text-micro text-warm-500" data-test="rail-resuming">{{ resumeLabel(t, instance.saved_name) }}</span>
+        <span v-if="resuming || converts" class="block truncate kt-text-micro text-warm-600 dark:text-warm-300" data-test="rail-resuming">{{ converts ? `${t("sessions.resumePhase.converting")} ${converts.percent}%` : resumeLabel(t, instance.saved_name) }}</span>
         <!-- One line: the time wraps out of it when the state needs the room. -->
         <span v-if="turnState && !asks.length" class="flex flex-wrap gap-x-2 h-[1lh] overflow-hidden kt-text-micro" :class="statusColor" data-test="rail-turn">
           <span class="max-w-full truncate" :title="turnState === 'outage' ? t('outage.state') : undefined">{{ partAway || (turnState === "idle" && rested ? rested : t(statusKey)) }}</span>
@@ -38,6 +38,7 @@
 </template>
 
 <script setup>
+import { useConvertingStore } from "@/state/sessions/saved/converting"
 import { resumeLabel } from "@/platform/api/resumeProgress"
 import { computed, ref } from "vue"
 import { ElMessage } from "element-plus"
@@ -90,6 +91,8 @@ const surfaces = computed(() => (runtimeTarget.value ? tabs.surfaceTabsForTarget
 const chatOpen = computed(() => Boolean(surfaces.value.chat))
 const inspectorOpen = computed(() => Boolean(surfaces.value.inspector))
 const resuming = computed(() => conversations.isResuming(props.instance.conversation_id || props.instance.id))
+
+const converts = computed(() => (props.instance.is_live ? null : useConvertingStore().of(props.instance.saved_name)))
 
 const { state: turnState, elapsed, restsSince } = useRailTurn(() => props.instance)
 const rested = computed(() => whenLabel(restsSince.value, t))

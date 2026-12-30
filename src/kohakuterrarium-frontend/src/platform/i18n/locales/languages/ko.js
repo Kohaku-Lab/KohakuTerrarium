@@ -59,12 +59,13 @@ export default {
   "sessions.noMatch": '"{query}"와 일치하는 세션이 없습니다',
   "sessions.agentCount": ({ count }) => `크리처 ${count}마리`,
   "sessions.resuming": "재개 중...",
-  "sessions.resumeConverts": "이 긴 세션을 새 형식으로 바꾸고 있습니다. 한 번만 하면 됩니다",
+  "sessions.convertingTitle": "“{name}”을(를) 새 형식으로 변환하고 있습니다",
+  "sessions.convertingUnnamed": "이 대화를 새 형식으로 변환하고 있습니다",
+  "sessions.convertingHint":
+    "한 번만 하면 되며, 긴 대화는 몇 분이 걸릴 수 있습니다. 끝날 때까지 KT를 켜 두세요. 중간에 닫으면 처음부터 다시 시작합니다. 원래 파일은 그대로 남습니다.",
   "sessions.resumePhase.starting": "시작 중",
   "sessions.resumePhase.opening": "세션 여는 중",
-  "sessions.resumePhase.copying": "세션 복사 중",
-  "sessions.resumePhase.migrating": "세션 변환 중",
-  "sessions.resumePhase.compacting": "세션 압축 중",
+  "sessions.resumePhase.converting": "변환 중",
   "sessions.resumePhase.loading": "크리처 복원 중",
 
   "sessions.total": ({ count }) => `총 ${count}개 세션`,

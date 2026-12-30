@@ -49,7 +49,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `conversation/`     | The conversation of a creature as its session has it: `line` (`SavedLines`: to go on with, on a branch, up to a question), `chosen` (which branch the user looks at), `older/` (the same for files without rows; `store/README.md`, "Conversations"), `continuation` and `message_history` (installs one in a running agent), `replayed`, `settled_refresh` (the ends of calls that came later), `media` |
 | `conversation/written_by.py`     | Puts the name of the giver on what the user of a copied session said and did                                                 |
 | `errors.py`         | Session-level exceptions                                                                                                     |
-| `migrations/`       | Format migrations: a new file beside the untouched source; `v4/` (from formats 2 and 3), `v1_to_v2`                          |
+| `migrations/`       | Format migrations: a new file beside the untouched source; `v4/` (from formats 2 and 3), `v1_to_v2`, `converting` (how far a conversion is, one share for all its steps) |
 
 ## The life of a row
 

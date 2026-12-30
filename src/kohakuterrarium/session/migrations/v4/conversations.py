@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from functools import partial
 
+import kohakuterrarium.session.migrations.converting as converting
 from kohakuterrarium.session.conversation.older.runs import runs_before_rows
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.conversation.snapshot import (
@@ -14,7 +15,7 @@ from kohakuterrarium.session.vault.lenient import is_damage
 from kohakuterrarium.session.vault.library import KohakuVaultError
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.progress import counted_work, report_progress
+from kohakuterrarium.utils.progress import counted_work
 
 logger = get_logger(__name__)
 
@@ -34,7 +35,7 @@ def _teller(creatures: int) -> Callable[[int, float], None]:
         nonlocal told
         if (now := int(100 * (done + share) / creatures)) > told:
             told = now
-            report_progress("migrating", told, 100)
+            converting.tell(converting.CONVERSATIONS, told / 100)
 
     return tell
 

@@ -60,12 +60,13 @@ export default {
   "sessions.noMatch": "「{query}」に一致するセッションはありません",
   "sessions.agentCount": ({ count }) => `${count} 体のクリーチャー`,
   "sessions.resuming": "再開中…",
-  "sessions.resumeConverts": "この長いセッションを新しい形式に変換しています（一度だけです）",
+  "sessions.convertingTitle": "「{name}」を新しい形式に変換しています",
+  "sessions.convertingUnnamed": "この会話を新しい形式に変換しています",
+  "sessions.convertingHint":
+    "変換は一度だけで、長い会話では数分かかることがあります。終わるまで KT を開いたままにしてください。途中で閉じると最初からやり直しになります。元のファイルはそのまま残ります。",
   "sessions.resumePhase.starting": "準備中",
   "sessions.resumePhase.opening": "セッションを開いています",
-  "sessions.resumePhase.copying": "セッションをコピーしています",
-  "sessions.resumePhase.migrating": "セッションを移行しています",
-  "sessions.resumePhase.compacting": "セッションを圧縮しています",
+  "sessions.resumePhase.converting": "変換中",
   "sessions.resumePhase.loading": "クリーチャーを復元しています",
 
   "sessions.total": ({ count }) => `全 ${count} 件のセッション`,

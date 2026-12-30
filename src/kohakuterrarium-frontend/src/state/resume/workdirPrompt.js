@@ -34,12 +34,14 @@ function describeGap(gap) {
   return `${gap.saved_pwd || gap.path || "workspace"}${suffix}`
 }
 
-export async function prepareWorkspaceResume(sessionName, opts = {}) {
+/** Where a saved session goes on; `asks` is called before the user is asked for a folder. */
+export async function prepareWorkspaceResume(sessionName, { asks, ...opts } = {}) {
   const { sessionAPI } = await import("@/platform/api/api")
   const preflight = await sessionAPI.preflightResume(sessionName, opts)
   if (preflight?.ready !== false) {
     return {
       action: "resume",
+      converts: preflight?.converts,
       workspaceOverrides: {},
       memberWorkspaceOverrides: {},
       memberPwdOverrides: {},
@@ -48,6 +50,7 @@ export async function prepareWorkspaceResume(sessionName, opts = {}) {
     }
   }
 
+  asks?.()
   const chooseWorkspace = opts.chooseWorkspace || requestWorkspaceResumeChoice
   const memberResults = (preflight.members || []).filter(
     (item) =>
@@ -106,6 +109,7 @@ export async function prepareWorkspaceResume(sessionName, opts = {}) {
   if (validated?.ready === false) return { action: "cancel", workspaceOverrides: {} }
   return {
     action: "resume",
+    converts: preflight.converts,
     workspaceOverrides,
     memberWorkspaceOverrides,
     memberPwdOverrides,

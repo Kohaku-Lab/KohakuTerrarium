@@ -18,6 +18,7 @@ from kohakuterrarium.session.machines.holder import (
     take_from_worker,
 )
 from kohakuterrarium.session.migrations import discover_versions
+from kohakuterrarium.session.migrations.converting import reading_first
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.opening import once_open
@@ -203,7 +204,7 @@ async def _resume(
     file = Path(path)
     if cut:
         await asyncio.to_thread(leave_open_turns, file)
-    last_run = await asyncio.to_thread(read_last_run, file) if restore_runs else {}
+    last_run = await asyncio.to_thread(_last_run_of, file) if restore_runs else {}
     if last_run and await asyncio.to_thread(live_sessions().get, file) is None:
         # It did not run when KT ended: what is cut off in it is no news.
         last_run["restart"] = ""
@@ -242,6 +243,11 @@ async def _resume(
             restore_runs=restore_runs,
         )
     )
+
+
+def _last_run_of(file: Path) -> dict[str, Any]:
+    with reading_first(file):
+        return read_last_run(file)
 
 
 async def _register(

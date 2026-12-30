@@ -816,6 +816,7 @@ export const useTabsStore = defineStore("tabs", {
     /**
      * High-level "start a session and open its surfaces" action used by
      * the dashboard's Quick Start modals + the rail's "+ New…" entry.
+     * `converting` ({label}) is for a resume of a session in an older format.
      * Returns the new instance id on success, or throws. A resume on a
      * machine that is away opens the session's tab instead and returns null.
      */
@@ -832,6 +833,7 @@ export const useTabsStore = defineStore("tabs", {
       onNode = "_host",
       worksAt = "",
       packageTools = false,
+      converting = null,
     }) {
       const { useInstancesStore } = await import("@/state/sessions/instances")
       const instances = useInstancesStore()
@@ -845,19 +847,31 @@ export const useTabsStore = defineStore("tabs", {
         }
         const { sessionAPI } = await import("@/platform/api/api")
         const { prepareWorkspaceResume } = await import("@/state/resume/workdirPrompt")
-        const prepared = await prepareWorkspaceResume(sessionName, { onNode })
+        const { clearResumeProgress, expectConversion } =
+          await import("@/platform/api/resumeProgress")
+        if (converting) expectConversion(sessionName, converting.label)
+        const prepared = await prepareWorkspaceResume(sessionName, {
+          onNode,
+          asks: () => clearResumeProgress(sessionName),
+        }).catch((err) => {
+          clearResumeProgress(sessionName)
+          throw err
+        })
         if (prepared.action === "history") {
           const { openSavedSessionHistory } = await import("@/state/resume/workdirPrompt")
           openSavedSessionHistory(sessionName)
           return null
         }
         if (prepared.action !== "resume") return null
+        const converts = prepared.converts ?? Boolean(converting)
+        if (!converts) clearResumeProgress(sessionName)
         const { useConversationsStore } = await import("@/state/sessions/conversations")
         const { handOver, lastRunOf } = await import("@/state/sessions/lastRun")
         const row = useConversationsStore().rows.find((one) => one.saved_name === sessionName)
         const last = lastRunOf([row?.conversation_id, sessionName])
-        const result = await resumeWithImageChoices((imageOptions) =>
-          sessionAPI.resume(sessionName, {
+        const result = await resumeWithImageChoices((imageOptions) => {
+          if (converts) expectConversion(sessionName, converting?.label)
+          return sessionAPI.resume(sessionName, {
             onNode,
             members: prepared.members,
             workspaceOverrides: prepared.workspaceOverrides,
@@ -865,8 +879,8 @@ export const useTabsStore = defineStore("tabs", {
             memberPwdOverrides: prepared.memberPwdOverrides,
             pwd: prepared.pwd,
             ...imageOptions,
-          }),
-        )
+          })
+        })
         if (!result) return null
         id = result.instance_id
         resumeMeta = resumedTabMeta(result, sessionName)
