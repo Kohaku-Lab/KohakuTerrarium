@@ -54,7 +54,7 @@ export default {
     "bySsh.remove.only.hint": "Its work ends. KT and its conversations stay at the server too.",
     "bySsh.remove.busy": "Ending the work there…",
     "bySsh.remove.left":
-      "It is removed here. {folder} is still at the server; this line deletes it:",
+      "It is removed here. {folder} is still at the server. If no other KT uses it, this line deletes it:",
   },
   "zh-TW": {
     "bySsh.title": "用 SSH 連得到的伺服器",
@@ -105,7 +105,8 @@ export default {
     "bySsh.remove.only": "只在這裡移除",
     "bySsh.remove.only.hint": "那裡的工作會結束。KT 和對話也留在伺服器上。",
     "bySsh.remove.busy": "正在結束那裡的工作…",
-    "bySsh.remove.left": "這裡已經移除。{folder} 還在伺服器上，用這一行刪除：",
+    "bySsh.remove.left":
+      "這裡已經移除。{folder} 還在伺服器上。如果沒有別的 KT 在用，可以用這一行刪除：",
   },
   "zh-CN": {
     "bySsh.title": "用 SSH 连得上的服务器",
@@ -156,7 +157,8 @@ export default {
     "bySsh.remove.only": "只在这里移除",
     "bySsh.remove.only.hint": "那里的工作会结束。KT 和对话也留在服务器上。",
     "bySsh.remove.busy": "正在结束那里的工作…",
-    "bySsh.remove.left": "这里已经移除。{folder} 还在服务器上，用这一行删除：",
+    "bySsh.remove.left":
+      "这里已经移除。{folder} 还在服务器上。如果没有别的 KT 在用，可以用这一行删除：",
   },
   ja: {
     "bySsh.title": "SSH でつながるサーバー",
@@ -210,7 +212,7 @@ export default {
     "bySsh.remove.only.hint": "作業は終わります。KT と会話はサーバーにも残ります。",
     "bySsh.remove.busy": "そこでの作業を終了しています…",
     "bySsh.remove.left":
-      "ここからは削除しました。{folder} はサーバーに残っています。次の行で削除できます：",
+      "ここからは削除しました。{folder} はサーバーに残っています。ほかの KT が使っていなければ、次の行で削除できます：",
   },
   ko: {
     "bySsh.title": "SSH로 닿는 서버",
@@ -264,7 +266,7 @@ export default {
     "bySsh.remove.only.hint": "작업이 끝납니다. KT와 대화는 서버에도 남습니다.",
     "bySsh.remove.busy": "그곳의 작업을 끝내는 중…",
     "bySsh.remove.left":
-      "여기서는 제거했습니다. {folder}은(는) 서버에 남아 있으며, 다음 줄로 지웁니다:",
+      "여기서는 제거했습니다. {folder}은(는) 서버에 남아 있습니다. 다른 KT가 쓰지 않으면 다음 줄로 지울 수 있습니다:",
   },
   de: {
     "bySsh.title": "Ein Server, den du mit SSH erreichst",
@@ -322,6 +324,6 @@ export default {
       "Seine Arbeit endet. KT und seine Unterhaltungen bleiben auch auf dem Server.",
     "bySsh.remove.busy": "Beende die Arbeit dort…",
     "bySsh.remove.left":
-      "Hier ist er entfernt. {folder} ist noch auf dem Server; diese Zeile löscht es:",
+      "Hier ist er entfernt. {folder} ist noch auf dem Server. Wenn kein anderes KT ihn benutzt, löscht ihn diese Zeile:",
   },
 }

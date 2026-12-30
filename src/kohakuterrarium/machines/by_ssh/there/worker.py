@@ -129,16 +129,18 @@ async def end(folder: str, worker: str) -> bool:
 
 async def remove(folder: str, worker: str) -> dict[str, Any]:
     """End the worker and delete its folder, every install that no other worker here was
-    started from, and the Python that KT brought to look around. Says what is left of KT's folder, empty when that is gone.
-    """
-    ended = await end(folder, worker)
+    started from, and the Python that KT brought to look around. ``left``: whether
+    something of it is still there; what other hosts have here does not count."""
+    ended, home = await end(folder, worker), home_of(folder, worker)
     if ended:
-        await asyncio.to_thread(shutil.rmtree, home_of(folder, worker), True)
+        await asyncio.to_thread(shutil.rmtree, home, True)
         await asyncio.to_thread(drop_unused, folder, "")
         await asyncio.to_thread(_drop_empty, folder)
         await _drop_python()
-    base = base_of(folder)
-    return {"ended": ended, "left": str(base) if base.exists() else ""}
+    left = home.exists() or (
+        base_of(folder).exists() and not any(home.parent.glob("*"))
+    )
+    return {"ended": ended, "left": left}
 
 
 def drop_unused(folder: str, wanted: str) -> None:

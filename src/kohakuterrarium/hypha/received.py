@@ -387,7 +387,7 @@ ANSWERS: dict[str, Shape] = {
     f"{_SSH}worker:start": _WORKER,
     f"{_SSH}worker:end": flag,
     f"{_SSH}worker:drop_unused": nothing,
-    f"{_SSH}worker:remove": fields("ended", ended=flag, left=text(_MOST_PATH)),
+    f"{_SSH}worker:remove": fields("ended", "left", ended=flag, left=flag),
     f"{_STATE}forget": nothing,
     "kohakuterrarium.hypha.there.project:gather": fields(
         "marks", "changed", marks=by_name(word), changed=by_name(text())

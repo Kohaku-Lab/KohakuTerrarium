@@ -170,7 +170,7 @@ class KeptServer:
                 return True, False
             if there:
                 done = await link.ask(f"{_THERE}.worker:remove", **names)
-                return done["ended"], bool(done.get("left"))
+                return done["ended"], done["left"]
             return await link.ask(f"{_THERE}.worker:end", **names), True
         finally:
             await link.close()

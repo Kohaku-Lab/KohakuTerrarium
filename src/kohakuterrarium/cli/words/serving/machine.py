@@ -113,19 +113,19 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{name}은(는) 더 이상 이 KT의 컴퓨터가 아닙니다.",
         "{name} ist keine Maschine dieses KT mehr.",
     ),
-    "Nothing of KT is left there.": (
-        "那裡已經沒有 KT 的東西了。",
-        "那里已经没有 KT 的东西了。",
-        "そこに KT のものは残っていません。",
-        "그곳에 KT의 것은 남아 있지 않습니다.",
-        "Dort ist nichts mehr von KT.",
+    "What it put there is deleted.": (
+        "它放在那裡的東西已經刪除。",
+        "它放在那里的东西已经删除。",
+        "そこに置いたものは削除しました。",
+        "그곳에 둔 것은 지웠습니다.",
+        "Was es dort abgelegt hat, ist gelöscht.",
     ),
-    "{folder} is still there. To delete it: {command}": (
-        "{folder} 還在那裡。要刪除：{command}",
-        "{folder} 还在那里。要删除：{command}",
-        "{folder} は残っています。削除するには：{command}",
-        "{folder}은(는) 그대로 있습니다. 지우려면: {command}",
-        "{folder} ist noch da. Löschen mit: {command}",
+    "{folder} is still there. If no other KT uses it, delete it: {command}": (
+        "{folder} 還在那裡。如果沒有別的 KT 在用，可以刪除：{command}",
+        "{folder} 还在那里。如果没有别的 KT 在用，可以删除：{command}",
+        "{folder} は残っています。ほかの KT が使っていなければ削除できます：{command}",
+        "{folder}은(는) 그대로 있습니다. 다른 KT가 쓰지 않으면 지우세요: {command}",
+        "{folder} ist noch da. Wenn kein anderes KT ihn benutzt, lösche ihn: {command}",
     ),
     "The server did not answer, so what KT put there stayed.": (
         "伺服器沒有回應，所以 KT 放在那裡的東西還在。",

@@ -220,7 +220,8 @@ def _full(facts: dict[str, Any]) -> ServerError:
 def _reason(failed: _Failed, facts: dict[str, Any]) -> ServerError:
     if failed.code == "disk_full":
         return _full(facts)
-    kind = f"{facts['system']} {facts['machine']}"
+    libc = " musl" if facts["libc"] == "musl" else ""
+    kind = f"{facts['system']} {facts['machine']}{libc}"
     if failed.code == "no_build":
         return ServerError("no_build", what=str(failed), machine=kind)
     return ServerError(failed.code, str(failed))
