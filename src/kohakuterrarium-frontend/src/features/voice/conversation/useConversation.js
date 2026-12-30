@@ -268,7 +268,7 @@ export function useConversation({ place, at, names, write, send }) {
       if (writing !== task) return
       writing = null
       // Another sentence may have ended while the previous send was pending.
-      if (state.value === "open" && waiting.value.length) writeDown()
+      if (["open", "paused"].includes(state.value) && waiting.value.length) writeDown()
     })
   }
 

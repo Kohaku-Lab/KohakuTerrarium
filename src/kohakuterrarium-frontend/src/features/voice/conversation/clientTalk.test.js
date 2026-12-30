@@ -186,6 +186,25 @@ it("does not strand the next sentence behind a slow send", async () => {
   expect(server.settings).toBe(2)
 })
 
+it("writes down what was said behind a slow send although a pause came", async () => {
+  chooseClient(EAR)
+  let release
+  const talk = talkBox(async () => {
+    server.sent++
+    await new Promise((resolve) => (release = resolve))
+  })
+  await talk.open()
+  speakInto(quiet(20))
+  speakInto(loud(55))
+  speakInto(quiet(70))
+  await vi.waitFor(() => expect(server.sent).toBe(1))
+  speakInto(loud(55))
+  talk.pause()
+  release()
+  await vi.waitFor(() => expect(writes).toHaveLength(2))
+  expect(server.sent).toBe(1)
+})
+
 it("saves pending speech if the recognizer disappears during a pause", async () => {
   chooseClient(EAR)
   say.engine = () => new Promise(() => {})
