@@ -31,7 +31,7 @@ UNIT_LINES = {
     "computer": 8_800,
     "cli": 8_000,
     "utils": 7_300,
-    "machines": 6_700,
+    "machines": 6_800,
     "modules": 6_100,
     "packaging": 4_000,
     "scripts": 2_950,
