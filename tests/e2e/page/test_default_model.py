@@ -137,8 +137,8 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
         name = pill.locator("[data-test=model-pill-name]")
         column = page.locator("[data-test=v2-chat-column-host]:visible")
         for width, options in (
-            (850, "Reasoning medium · Context 32k"),
-            (790, "medium · 32k"),
+            (850, "Context 32k · Reasoning medium"),
+            (790, "32k · medium"),
             (250, ""),
         ):
             column.evaluate(TO_WIDTH, f"{width}px")
