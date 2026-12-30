@@ -155,7 +155,9 @@ def test_mcp_direct_tool_arguments_match_effective_schema(tool_catalog, name, su
     if surface == "native":
         schemas = {schema.name: schema.parameters for schema in tool_catalog.schemas()}
     else:
-        schemas = {tool.name: field(tool, "inputSchema") for tool in _tool_list(tool_catalog)}
+        schemas = {
+            tool.name: field(tool, "inputSchema") for tool in _tool_list(tool_catalog)
+        }
         assert schemas[name]["additionalProperties"] is False
     _assert_argument_contract(tool_catalog.registry.get_tool(name), schemas[name])
 
