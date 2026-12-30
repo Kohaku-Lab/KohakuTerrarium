@@ -54,7 +54,12 @@ _seen: list[tuple[str, str]] = []
 def telling(log: Path, env: dict[str, str]) -> dict[str, str]:
     """``env`` for a process that prints into ``log``, with which it can be asked."""
     paths = [_FOLDER, *filter(None, [env.get("PYTHONPATH")])]
-    asked = {"KT_TEST_TELL": str(_asked(log)), "PYTHONPATH": os.pathsep.join(paths)}
+    # One that a library ends in the middle of its work says where each thread was.
+    asked = {
+        "KT_TEST_TELL": str(_asked(log)),
+        "PYTHONPATH": os.pathsep.join(paths),
+        "PYTHONFAULTHANDLER": "1",
+    }
     return {**env, **asked}
 
 

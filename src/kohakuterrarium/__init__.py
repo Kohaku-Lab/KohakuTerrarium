@@ -3,9 +3,43 @@
 import functools
 import importlib
 import os
+import platform
 import sys
 import warnings
 from importlib.machinery import PathFinder
+
+try:
+    import winreg
+except ImportError:
+    winreg = None
+
+
+def _processor_of_windows() -> str:
+    """The processor of this computer, also for a Python made for another one."""
+    place = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
+    name = "PROCESSOR_ARCHITECTURE"
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, place) as key:
+            return str(winreg.QueryValueEx(key, name)[0])
+    except OSError:
+        return os.environ.get("PROCESSOR_ARCHITEW6432") or os.environ.get(name, "")
+
+
+def _ask_windows_without_wmi() -> None:
+    """Have ``platform`` tell the computer by what Windows says at once.
+
+    Its query to WMI gives up after a second and leaves a thread behind, which on a busy
+    computer ends the whole process. Without WMI it would start a shell for the version.
+    """
+    if getattr(platform, "_wmi", None) is None:
+        return
+    platform._wmi = None
+    platform._get_machine_win32 = _processor_of_windows
+    version = ".".join(str(part) for part in sys.getwindowsversion()[:3])
+    platform._syscmd_ver = lambda *_: ("Microsoft Windows", "", version)
+
+
+_ask_windows_without_wmi()
 
 
 def _canonical_path(path: str) -> str:
