@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.config.creature_servers import GONE, is_switch
+from kohakuterrarium.core.config.own_imports import FROM_A_FILE
 from kohakuterrarium.core.config.secrets.fields import change_secrets
 from kohakuterrarium.core.config.secrets.marks import read_mark
 from kohakuterrarium.utils.file.scope import share_of
@@ -19,8 +20,6 @@ At = tuple[str | int, ...]
 
 HIDDEN = "[…]"
 _OWN_MODULES = "kohakuterrarium."
-# How the loader calls the modules it makes of files.
-FROM_A_FILE = "kohaku_custom_"
 FOLDER = "folder"
 MODEL = "model"
 MODEL_OPTIONS = "model_options"
@@ -314,7 +313,6 @@ HERE = Part("here", "", "", form_of("here"))
 __all__ = [
     "ALLOWED",
     "FOLDER",
-    "FROM_A_FILE",
     "GUARD_OFF",
     "GUARD_OPTIONS",
     "HERE",

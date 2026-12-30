@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.config.foreign.parts import (
-    FROM_A_FILE,
     MCP,
     MODEL,
     MODEL_OPTIONS,
@@ -15,6 +14,7 @@ from kohakuterrarium.core.config.foreign.parts import (
     server_part,
 )
 from kohakuterrarium.core.config.mcp_servers import load_global_mcp_servers
+from kohakuterrarium.core.config.own_imports import FROM_A_FILE
 from kohakuterrarium.packages.resolve import (
     package_for_module,
     package_ref,

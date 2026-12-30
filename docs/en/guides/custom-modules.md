@@ -33,6 +33,11 @@ Concept primer: [modules](../concepts/modules/README.md), and the per-module pag
 
 Each module lives in a Python file (anywhere you like; usually under your creature folder or inside a package). The config points at `module: ./path/to/file.py` + `class: YourClass`. (The YAML key is `class` for every module kind. Plugins also accept `class_name` for back-compat; see [Plugins](plugins.md).)
 
+A module may import what lies beside it, or in the creature's `custom/` folder: `import helper`, or `from .helper import price`
+for a file beside it, at the top or inside a function. Each folder has its own helpers, so two creatures may both have a
+`helper.py`. Modules from one folder share its helpers. A creature that starts after a helper changed gets the new one. An
+installed library goes before a file of the same name, except in `custom/`.
+
 All of them are wired in the same way. They differ only in the methods their class has.
 
 ## Tools

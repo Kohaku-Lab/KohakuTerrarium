@@ -43,6 +43,7 @@ concerns stay at the top level.
 | `metrics_hook.py`     | Process-wide metrics observation hook                                                                    |
 | `constants.py`        | Framework magic numbers (truncation limits, status preview lengths)                                      |
 | `loader.py`           | `ModuleLoader`: dynamic import of custom tools / inputs / outputs / subagents                            |
+| `config/own_imports.py` | Imports of those files: each folder has its own helpers, whichever creatures share the process           |
 | `registry.py`         | `Registry`: generic module registry for tools and sub-agents                                             |
 | `hands.py`            | `hands_of`: what works at another place for an agent, or None; the one way to ask                        |
 | `config/mcp_servers.py`     | Global MCP server registry shared by config assembly and the identity surface                            |
