@@ -169,7 +169,9 @@ alike, and most services count each one as input.
 **A model that is not in the list**, or a service of your own: **Add another model** below the list,
 with its provider and its id. A provider of the type `openai` is asked in one of two formats:
 *OpenAI images* (`/images/generations` and `/images/edits`), or *Gemini* (Google's own
-`generateContent`) at the base URL of that provider. KT waits up to ten minutes for a picture, and you can stop it
+`generateContent`) at the base URL of that provider. A provider of your own of the type `codex` has both, and
+*Codex*, the way its GPT Image models are asked, so one address and key can serve its chat models and
+`gemini-nano-banana-3`. KT waits up to ten minutes for a picture, and you can stop it
 meanwhile. What is drawn is counted under the costs of the conversation; for a model whose price KT
 does not know, the picture is counted without one.
 

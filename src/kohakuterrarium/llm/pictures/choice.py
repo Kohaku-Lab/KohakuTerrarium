@@ -14,12 +14,12 @@ from kohakuterrarium.llm.pictures.models import (
     GEMINI,
     GROK,
     IMAGES,
-    OWN_FORMATS,
     Abilities,
     abilities_of,
     format_of,
     host_of,
     name_of,
+    own_formats,
     shipped_models,
 )
 from kohakuterrarium.llm.presets.store import (
@@ -107,12 +107,16 @@ def list_pictures() -> list[PictureChoice]:
     for provider in sorted(backends, key=_place):
         backend = backends[provider]
         form, added = format_of(backend), own.get(provider, {})
-        shipped = shipped_models(backend)
-        found += [PictureChoice(provider, m, form, backend) for m in shipped]
-        if form in OWN_FORMATS:
+        shipped, may = shipped_models(backend), own_formats(backend)
+        asked = {model: how if how in may else form for model, how in added.items()}
+        found += [
+            PictureChoice(provider, model, asked.get(model, form), backend)
+            for model in shipped
+        ]
+        if may:
             found += [
-                PictureChoice(provider, model, asked or form, backend, own=True)
-                for model, asked in added.items()
+                PictureChoice(provider, model, how, backend, own=True)
+                for model, how in asked.items()
                 if model not in shipped
             ]
     return found
@@ -160,7 +164,7 @@ def resolve(selector: str, own_provider: str = "") -> PictureChoice:
         raise ValueError(f"{selector!r} is no picture model")
     own = get_picture_settings()["picture_models"].get(provider, {})
     asked = own.get(model) or _told_formats.get((provider, model))
-    if form in OWN_FORMATS and asked:
+    if asked in own_formats(backend):
         form = asked
     known = model in shipped_models(backend)
     return PictureChoice(provider, model, form, backend, own=model in own and not known)
@@ -241,14 +245,16 @@ def add_picture_model(provider: str, model: str, form: str = "") -> PictureChoic
     model = model.strip().strip("/")
     if backend is None:
         raise ValueError(f"No provider is called {provider!r}")
-    if format_of(backend) not in OWN_FORMATS:
+    formats, usual_form = own_formats(backend), format_of(backend)
+    if not formats:
         raise ValueError(f"No picture model can be added to {provider}")
     if not model:
         raise ValueError("The model needs its id")
-    if form not in ("", *OWN_FORMATS):
-        raise ValueError(f"Unknown format: {form}")
-    if model not in shipped_models(backend) or form not in ("", format_of(backend)):
-        _change_own(provider, model, form or format_of(backend))
+    if form not in ("", *formats):
+        raise ValueError(f"{provider} is asked as {', '.join(formats)}, not as {form}")
+    form = form or usual_form
+    as_shipped = model in shipped_models(backend) and form == usual_form
+    _change_own(provider, model, None if as_shipped else form)
     return resolve(f"{provider}/{model}")
 
 

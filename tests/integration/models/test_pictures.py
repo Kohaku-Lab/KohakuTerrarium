@@ -259,6 +259,38 @@ def test_what_a_config_says_and_models_of_ones_own(
     assert chosen.json()["model"] == "house/painter-x"
     wrong = client.put(f"{SETTINGS}/pictures", json={"model": "nobody/x"})
     assert wrong.status_code == 400
+    # A Codex service of one's own takes each format, one address and key for all.
+    backend = {"name": "gate", "backend_type": "codex"}
+    backend["base_url"] = f"https://{GEMINI}/v1"
+    assert client.post(f"{SETTINGS}/backends", json=backend).status_code == 200
+    _key(client, "gate")
+    listed = client.get(f"{SETTINGS}/pictures").json()["providers"]
+    formats = {one["name"]: one["formats"] for one in listed}
+    assert formats["gate"] == ["codex", "openai", "gemini"]
+    assert formats["house"] == ["openai", "gemini"] and "codex" not in formats
+    for name, form in {"gemini-nano-banana-3": "gemini", "pen-1": ""}.items():
+        model = {"provider": "gate", "model": name, "format": form}
+        row = client.post(f"{SETTINGS}/pictures/models", json=model).json()
+        assert (row["format"], row["own"]) == (form or "codex", True)
+    painter = _open(client, tmp_path, "image_gen", "gatekeeper")
+    here = {"model": "gate/gemini-nano-banana-3"}
+    assert client.put(f"/api/{painter}/pictures", json=here).status_code == 200
+    with client.websocket_connect(f"/ws/{painter}/chat") as ws:
+        _turn(ws, talker, "draw", prompt="a gate")
+    asked = services.last
+    assert (asked.host, asked.path, asked.key) == (
+        GEMINI,
+        "gemini-nano-banana-3",
+        "key-of-gate",
+    )
+    # A model KT knows there is asked in the other format, and as before again.
+    known = {"provider": "gate", "model": "gpt-image-2.6-flare"}
+    for form in ("openai", "codex"):
+        client.post(f"{SETTINGS}/pictures/models", json={**known, "format": form})
+        rows = client.get(f"{SETTINGS}/pictures").json()["models"]
+        [row] = [one for one in rows if one["selector"] == "gate/gpt-image-2.6-flare"]
+        assert (row["format"], row["own"]) == (form, False)
+
     # With its provider it goes, from the default too.
     gone = client.delete(f"{SETTINGS}/backends/house")
     assert gone.status_code == 200, gone.text

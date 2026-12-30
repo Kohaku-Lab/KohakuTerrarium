@@ -12,8 +12,6 @@ from kohakuterrarium.llm.profiles.types import LLMBackend
 
 # How a service is asked for a picture.
 CODEX, GROK, IMAGES, GEMINI = "codex", "grok", "openai", "gemini"
-# What a user may choose for a model of their own.
-OWN_FORMATS = (IMAGES, GEMINI)
 
 GOOGLE_HOST = "generativelanguage.googleapis.com"
 OPENAI_HOST = "api.openai.com"
@@ -139,6 +137,17 @@ def format_of(backend: LLMBackend) -> str:
             return ""
 
 
+def own_formats(backend: LLMBackend) -> tuple[str, ...]:
+    """How a model that a user adds to a provider can be asked; empty where none can be
+    added, as at a sign-in."""
+    match format_of(backend):
+        case "openai" | "gemini":
+            return (IMAGES, GEMINI)
+        case "codex" if backend.base_url:
+            return (CODEX, IMAGES, GEMINI)
+    return ()
+
+
 def shipped_models(backend: LLMBackend) -> tuple[str, ...]:
     """The ids of the picture models KT knows at a provider, the first one first."""
     match format_of(backend), host_of(backend):
@@ -184,12 +193,12 @@ __all__ = [
     "GROK",
     "IMAGES",
     "OPENROUTER_HOST",
-    "OWN_FORMATS",
     "SIZES",
     "XAI_HOSTS",
     "abilities_of",
     "format_of",
     "host_of",
     "name_of",
+    "own_formats",
     "shipped_models",
 ]

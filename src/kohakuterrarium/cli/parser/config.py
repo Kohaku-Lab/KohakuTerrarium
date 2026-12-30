@@ -211,7 +211,7 @@ def add_config_subparser(subparsers):
     i_add.add_argument("model")
     i_add.add_argument(
         "--format",
-        choices=["openai", "gemini"],
+        choices=["openai", "gemini", "codex"],
         default="",
         help="how it is asked; without it as is usual at the provider",
     )
