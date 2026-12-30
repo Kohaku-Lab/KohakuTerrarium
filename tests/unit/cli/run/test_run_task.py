@@ -292,6 +292,7 @@ def test_a_failed_task_has_its_exit_code_and_its_session_ends_well(
     told = json.loads(out)
     assert (told["exit_code"], told["status"]) == (code, status)
     assert told["error"] in err and told["session"] == str(session)
+    assert "outage" not in err
     # Nothing is written to the store any more once it is closed.
     closed = [r for r in caplog.records if "closed" in f"{r.getMessage()}{r.__dict__}"]
     assert [r for r in closed if r.levelno >= logging.WARNING] == []

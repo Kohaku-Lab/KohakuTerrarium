@@ -5,6 +5,7 @@ import sys
 from typing import Any
 
 from kohakuterrarium.cli.words import reason, say
+from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.deferred import deferred
 
 said_prompt = deferred("kohakuterrarium.terminal.ktui.questions:said_prompt")
@@ -21,6 +22,14 @@ LEFT = (
 _LEFT_THERE = (
     "Still running, but only waiting for requests: {jobs}. The command does not wait "
     "for it; it goes on in KT."
+)
+_WAIT_BY_COMMAND = (
+    "To have KT wait for the service instead, run {command} or write `outage: true` "
+    "under `controller:` in the creature's config."
+)
+_WAIT_BY_CONFIG = (
+    "To have KT wait for the service instead, write `outage: true` under `controller:` "
+    "in the creature's config."
 )
 _AWAY = "There is no connection to {machine} at the moment. The answer comes once it is back."
 
@@ -98,11 +107,24 @@ def tell_trouble(news: dict[str, Any]) -> None:
                 "", news["error"], refusal=news["refusal"], script=True
             )
             why = f"{kind}\n{text}" if kind else news["text"]
-            _print(say("Error: {error}", error=reason(why)))
+            why = with_way_to_wait(reason(why), news.get("waiting_off"))
+            _print(say("Error: {error}", error=why))
+
+
+def with_way_to_wait(error: str, waiting_off: str | None) -> str:
+    """``error`` of a turn, with the setting that would have had it wait for the service.
+
+    ``waiting_off`` is that of ``core.recovery.outage.Tries``.
+    """
+    if waiting_off is None:
+        return error
+    command = to_run(f"kt config provider outage {waiting_off} on")
+    text = _WAIT_BY_COMMAND if waiting_off else _WAIT_BY_CONFIG
+    return f"{error}\n{say(text, command=command)}"
 
 
 def _print(text: str) -> None:
     print(text, file=sys.stderr)
 
 
-__all__ = ["LEFT", "TaskNews", "tell_trouble", "tell_unanswered"]
+__all__ = ["LEFT", "TaskNews", "tell_trouble", "tell_unanswered", "with_way_to_wait"]

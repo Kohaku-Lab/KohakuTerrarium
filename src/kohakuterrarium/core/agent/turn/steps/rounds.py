@@ -208,6 +208,8 @@ class AgentRoundsMixin:
         if by_model:
             if passing_fault(exc) is not None:
                 metadata["passing"] = True
+            if (provider := turn.tries.waiting_off) is not None:
+                metadata["waiting_off"] = provider
             if (returns_at := self.outage.returns_at(exc)) is not None:
                 metadata["returns_at"] = returns_at
             if (refusal := refusal_of(exc, controller.llm)) is not None:

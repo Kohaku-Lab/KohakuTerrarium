@@ -126,7 +126,11 @@ async def _until_a_key_is_back(
 
 
 class Tries:
-    """The tries of one piece of work; an answer or the user starts them anew."""
+    """The tries of one piece of work; an answer or the user starts them anew.
+
+    ``waiting_off`` is set while a fault stands that would be waited out if a setting
+    said so: the provider to set it for, "" when only the creature's config counts.
+    """
 
     def __init__(self, desk: "OutageDesk", who: str = "") -> None:
         self._desk = desk
@@ -134,6 +138,7 @@ class Tries:
         self._made = 0
         self._asked_at_once = False
         self._wait: _Wait | None = None
+        self.waiting_off: str | None = None
 
     def answered(self) -> None:
         self._made = 0
@@ -158,6 +163,7 @@ class Tries:
         pass, or only after hours, the setting is off, the tries are used up, or
         the user gave up. With another key of the provider the model is asked at once.
         """
+        self.waiting_off = None
         if await take_next_key(llm, exc):
             return Woken.TIME
         desk = self._desk
@@ -172,6 +178,8 @@ class Tries:
         policy = outage_policy(provider, desk.own, unless_set=desk.unless_set)
         attempt = self._made + 1
         if not policy.allows(attempt):
+            if not policy.enabled:
+                self.waiting_off = provider if desk.own is None else ""
             return None
         service = service_name(llm)
         wait_s = policy.wait_s(attempt)

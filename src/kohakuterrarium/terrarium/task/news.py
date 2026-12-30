@@ -67,7 +67,8 @@ class News(BaseOutputModule):
                 self._tell({"news": "returns", "at": told["returns_at"]})
             if self._failures:
                 why = {"error": str(told.get("error", "")), "text": detail}
-                self._tell({"news": "failed", **why, "refusal": told.get("refusal")})
+                more = {name: told.get(name) for name in ("refusal", "waiting_off")}
+                self._tell({"news": "failed", **why, **more})
 
 
 __all__ = ["News", "Tell"]

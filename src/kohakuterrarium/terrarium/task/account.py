@@ -77,6 +77,7 @@ class Account:
             "status": result.status,
             "error": result.error,
             "refusal": result.error_details.get("refusal"),
+            "waiting_off": result.error_details.get("waiting_off"),
             "model": selector_of(self._agent.llm) or None,
             "tools": _tools(result),
             "tokens": _told(own),
