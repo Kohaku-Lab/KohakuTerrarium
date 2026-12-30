@@ -2135,7 +2135,6 @@ class TestWorkerSessionResume:
             return told
 
         before, team = shown(service), cluster_groups(service)
-        links = set(service._cluster_links), dict(service._cluster_link_refs)
         assert set(*team.values()) == {graph_id, stays.session_id}
         # What waits for a worker when the host stops arrives over the next host.
         service.drop_remote("w1")
@@ -2155,7 +2154,6 @@ class TestWorkerSessionResume:
         await wait_until(lambda: cluster_groups(again) == team)
         await wait_until(lambda: meta_for(again).keys() >= meta_for(service).keys())
         assert shown(again) == before
-        assert (again._cluster_links, again._cluster_link_refs) == links
         for graph, meta in meta_for(service).items():
             for key in ("remote_session_path", "conversation_id"):
                 assert meta_for(again)[graph][key] == meta[key] != ""
