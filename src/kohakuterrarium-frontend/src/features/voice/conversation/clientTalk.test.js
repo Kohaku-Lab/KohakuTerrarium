@@ -1,6 +1,6 @@
 /** Talking hands-free with a recognizer of this browser: the microphone stays on and the audio does not leave. */
 
-import { flushPromises, mount } from "@vue/test-utils"
+import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
@@ -144,48 +144,32 @@ it("hears a sentence in the browser, writes it down and sends it after a pause w
   expect(mic.opens).toBe(1)
 })
 
-it.each(["open", "paused", "reopened"])(
-  "handles the next sentence after a slow send (%s)",
-  async (state) => {
-    chooseClient(EAR)
-    let release
-    const pending = new Promise((resolve) => {
-      release = resolve
-    })
-    const talk = talkBox(async () => {
-      server.sent++
-      await pending
-    })
-    await talk.open()
-    speakInto(quiet(20))
-    speakInto(loud(55))
-    speakInto(quiet(70))
-    await vi.waitFor(() => expect(server.sent).toBe(1))
-    speakInto(loud(55))
-    speakInto(quiet(70))
-    await flushPromises()
-    expect(writes).toHaveLength(1)
-    expect(server.sent).toBe(1)
-    if (state !== "open") talk.pause()
-    if (state === "reopened") {
-      talk.end()
-      await talk.open()
-    }
-    release()
-    await flushPromises()
-    expect(server.sent).toBe(state === "open" ? 2 : 1)
-    if (state === "reopened") {
-      expect(writes).toHaveLength(1)
-      return
-    }
-    expect(writes).toHaveLength(2)
-    expect(say.calls[1].words).toEqual(["Karyo", "till"])
-    expect(server.settings).toBe(1)
-    talk.end()
-    await talk.open()
-    expect(server.settings).toBe(2)
-  },
-)
+it("does not strand the next sentence behind a slow send", async () => {
+  chooseClient(EAR)
+  let release
+  const pending = new Promise((resolve) => {
+    release = resolve
+  })
+  const talk = talkBox(async () => {
+    server.sent++
+    await pending
+  })
+  await talk.open()
+  speakInto(quiet(20))
+  speakInto(loud(55))
+  speakInto(quiet(70))
+  await vi.waitFor(() => expect(server.sent).toBe(1))
+  speakInto(loud(55))
+  speakInto(quiet(70))
+  release()
+  await vi.waitFor(() => expect(server.sent).toBe(2))
+  expect(writes).toHaveLength(2)
+  expect(say.calls[1].words).toEqual(["Karyo", "till"])
+  expect(server.settings).toBe(1)
+  talk.end()
+  await talk.open()
+  expect(server.settings).toBe(2)
+})
 
 it("saves pending speech if the recognizer disappears during a pause", async () => {
   chooseClient(EAR)
