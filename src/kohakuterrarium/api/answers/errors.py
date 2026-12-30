@@ -117,7 +117,8 @@ def _content(detail: Any) -> dict[str, Any]:
     """The body of a refusal: ``detail`` in English, and ``said`` for a config error or a
     session that is open elsewhere or damaged.
 
-    ``said`` maps each language of the page to the same sentence.
+    ``said`` maps each language of the page to the same sentence, English too where the
+    page says it without the process and the file.
     """
     text = detail.get("message") if isinstance(detail, dict) else detail
     said = said_in_all(text) if isinstance(text, str) else {}

@@ -40,7 +40,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `job_reaper.py`     | Finds jobs a server restart killed                                                                                           |
 | `building.py`       | A session file on its way: made under a hidden name, then put in its place                                                    |
 | `occupancy/open_elsewhere.py` | Whether another KT has a saved session open, for the lists of sessions                                                       |
-| `occupancy/open_words.py`     | What is said of a session that another KT has open, in the languages of the user                                             |
+| `occupancy/open_words.py`     | What is said of a session that somebody has open, in the languages of the user; to a page without process and file         |
 | `reasons.py`                  | Why a session or a config could not be used, in every language of the page                                                   |
 | `command_answers.py` | What a command answered a person: a row every view of the conversation shows and the model never reads                         |
 | `given.py`          | The mark of a copy that another person gave: by whom, and up to which turn somebody else was the user                     |
