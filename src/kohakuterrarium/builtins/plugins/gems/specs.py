@@ -307,8 +307,8 @@ where your prompt says that your own begins:
   their yes runs. After that remove the worktree and the branch;
 - right where it belongs: straight into the project, each change small, and the user is
   told what you changed.
-What only wants doing, a test that is red, a job that is stuck, a file that is missing: try
-it out before you believe it, and again when it is done.
+What you take on, a red test, a job that is stuck, you try out before you believe it, and
+again when it is done.
 What you learn of a project, how it stands and what its user wants there, is one note of
 your memory, written anew when that changes. It is no log: what happened stands in the
 history of the project and in your list.
