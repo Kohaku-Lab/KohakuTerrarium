@@ -162,7 +162,7 @@ kt ui creatures/tutorial-creature
 | `BACKGROUND` | 耗时长（几秒以上）。返回一个任务句柄，结果稍后以事件送到，LLM 可以接着干别的。 | `bash`（长命令）、子代理 |
 | `STATEFUL` | 多轮交互。工具交出一步，Agent 做出反应，工具再交出下一步。 | 带状态的向导、REPL |
 
-`DIRECT` 是默认值，所以示例里不写 `execution_mode` 也行。要跑几分钟的工具写明 `BACKGROUND`。KT 2.x 里默认是 `BACKGROUND`：还要支持 2.x 的包，每个工具都把模式写出来。
+`DIRECT` 是默认值，所以示例里不写 `execution_mode` 也行。要跑几分钟的工具写明 `BACKGROUND`。KT 2.x 里默认是 `BACKGROUND`：还要支持 2.x 的扩展包，每个工具都把模式写出来。
 
 执行流水线见[工具：我们怎么实现它](../concepts/modules/tool.md#我们怎么实现它)。一次回答里的调用在回答写完时一起启动，并行执行。用文字格式的 `tool_format` 时，每个调用在它的块结束时就启动。
 

@@ -1,6 +1,6 @@
 ---
 title: Python API
-summary: kohakuterrarium 公开的 Python 接口：错误类型、Agent、轮次结果、生态瓶引擎、Creature、对话记录、包、browser、compose、validate 和 testing。
+summary: kohakuterrarium 公开的 Python 接口：错误类型、Agent、轮次结果、生态瓶引擎、Creature、对话记录、扩展包、browser、compose、validate 和 testing。
 tags:
   - reference
   - python
@@ -35,7 +35,7 @@ kt.__version__    # the version of KT
 
 `compose`、`packages`、`browser` 和 `testing` 是子包，要自己导入（`from kohakuterrarium import packages`、`from kohakuterrarium.compose import agent, factory, pure`、`from kohakuterrarium.testing.llm import ScriptedLLM`）。
 
-按用法一步步讲的文档：[从 Python 使用](../guides/programmatic-usage.md)、[用 Python 编排流程](../guides/composition.md)、[对话与继续](../guides/sessions.md)、[包](../guides/packages.md)。`Studio` 见 [Studio 指南](../guides/studio.md)和 [Studio 的概念](../concepts/studio.md)。
+按用法一步步讲的文档：[从 Python 使用](../guides/programmatic-usage.md)、[用 Python 编排流程](../guides/composition.md)、[对话与继续](../guides/sessions.md)、[扩展包](../guides/packages.md)。`Studio` 见 [Studio 指南](../guides/studio.md)和 [Studio 的概念](../concepts/studio.md)。
 
 ---
 
@@ -49,11 +49,11 @@ kt.__version__    # the version of KT
   - `ConfigError(KTError, ValueError)`：Agent / 生态瓶的配置内容无效。
   - `ConfigNotFoundError(ConfigError, FileNotFoundError)`：找不到配置路径或 `@pkg` 引用。
   - `ClosedPathError(ConfigError, PermissionError)`：配置本身，或它指到的某个文件，在不对生物开放的文件夹里。
-- 包：
-  - `PackageError(KTError, RuntimeError)`：包系统错误的基类。
+- 扩展包：
+  - `PackageError(KTError, RuntimeError)`：扩展包系统错误的基类。
   - `PackageRefError(PackageError, ValueError)`：`@` 引用格式不对。
-  - `PackageNotInstalledError(PackageError, FileNotFoundError)`：`@<pkg>/...` 指的包没有安装。
-  - `PackagePathNotFoundError(PackageError, FileNotFoundError)`：包在，子路径不存在。
+  - `PackageNotInstalledError(PackageError, FileNotFoundError)`：`@<pkg>/...` 指的扩展包没有安装。
+  - `PackagePathNotFoundError(PackageError, FileNotFoundError)`：扩展包在，子路径不存在。
 - LLM：
   - `LLMError(KTError)`：供应商构建或调用失败。
   - `LLMNotConfiguredError(LLMError, ValueError)`：解析不出可用的 LLM（缺密钥、profile 不存在）。
@@ -74,7 +74,7 @@ kt.__version__    # the version of KT
 - 轮次执行：
   - `TurnError(KTError)`：这一轮失败了（供应商出错、工具崩溃且无法恢复）。
   - `TurnTimeoutError(TurnError, TimeoutError)`：这一轮超过了 `timeout=` 给的时间，已被取消。
-  - `HeldUpError(KTError, RuntimeError)`：某个包的代码一直跑、中间没有 `await`，直到 KT [把它结束掉](../guides/serving.md#服务器停止响应时)；有 `seconds`，以及当时停在哪一行 `place`。
+  - `HeldUpError(KTError, RuntimeError)`：某个扩展包的代码一直跑、中间没有 `await`，直到 KT [把它结束掉](../guides/serving.md#服务器停止响应时)；有 `seconds`，以及当时停在哪一行 `place`。
   - `FlowStoppedError(TurnError)`：有人停掉了[流水线](#compose)某一步里的生物，整条流水线跟着停了。
   - `NotDoneError(TurnError)`：`.until()` 把轮数用完了；`last` 是最后一次输出。
   - `AgentNotRunningError(KTError, RuntimeError)`：这个操作要求 Agent 已经启动。
@@ -452,16 +452,16 @@ with kt.SessionReader("runs/student-42.kohakutr") as r:
 
 ---
 
-## 包
+## 扩展包
 
 模块：`kohakuterrarium.packages`，一个惰性门面（PEP 562）：名称到第一次访问属性时才解析，所以导入它开销很小。
 
 安装与卸载：
 
-- `ensure(spec, *, deps="auto") -> str`：幂等安装；已经装过就立即返回包名（不检查版本，即使 spec 固定了版本）。批处理脚本开头就该调它。
+- `ensure(spec, *, deps="auto") -> str`：幂等安装；已经装过就立即返回扩展包名（不检查版本，即使 spec 固定了版本）。批处理脚本开头就该调它。
 - `install_package_spec(spec, editable=False, name_override=None, *, deps="auto") -> str`：`@name` / `@name@version` / `@source/name` 通过市场解析；git URL 和本地路径不经市场，按原样安装。
 - `install_package(source, editable=False, name_override=None, ref=None, *, deps="auto") -> str`：git URL 或本地目录。
-- `update_package(name, *, deps="auto") -> str`：从市场安装、当时没指定版本的包，会换成最新版；普通的 git clone 做 fast-forward。固定了版本的、可编辑安装的，以及不是 git clone 的包，都会拒绝更新。
+- `update_package(name, *, deps="auto") -> str`：从市场安装、当时没指定版本的扩展包，会换成最新版；普通的 git clone 做 fast-forward。固定了版本的、可编辑安装的，以及不是 git clone 的扩展包，都会拒绝更新。
 - `untried_note(name) -> str | None`：装的版本没在当前这个 KT 上试过时，要显示给你的那句话。
 - `uninstall_package(name) -> bool`
 
@@ -471,7 +471,7 @@ with kt.SessionReader("runs/student-42.kohakutr") as r:
 
 - `is_package_ref(path) -> bool`：这是不是一个 `@pkg/...` 路径引用？
 - `resolve_package_path(ref) -> Path` / `resolve_any_path(path) -> Path`
-- `packages_dir() -> Path`：当前使用的包目录；遵循 `KT_CONFIG_DIR`（默认 `~/.kohakuterrarium/packages`）。
+- `packages_dir() -> Path`：当前使用的扩展包目录；遵循 `KT_CONFIG_DIR`（默认 `~/.kohakuterrarium/packages`）。
 - `get_package_root(name) -> Path | None` / `find_package_root_for_path(path) -> Path | None`
 - `list_packages()` / `get_package_modules(...)`
 
@@ -496,7 +496,7 @@ for pkg in packages.list_packages():
 
 session 与页面读取：
 
-- `BrowserSession(options, *, downloads_dir=None, driver=None, external_check=None, ...)`：一个用到时才启动的 Chromium，前面挂着做过滤的网络代理。操作一次执行一个；空闲超过 `options.idle_close_s` 后浏览器关闭，下次调用时重新启动；`await session.close()` 则是彻底关掉。`async with BrowserSession(...) as session:` 在退出时关闭它。没有 `downloads_dir` 时，下载会被取消。每个连接都会询问 `external_check(host, port) -> str | None`（返回原因就拒绝）。`reach() -> Reach` 说明网页之外还能打开什么；不给的话什么都能打开。
+- `BrowserSession(options, *, downloads_dir=None, driver=None, external_check=None, ...)`：一个用到时才启动的 Chromium，前面挂着做过滤的网络代理。操作一次执行一个；空闲超过 `options.idle_close_s` 后浏览器关闭，下次调用时重启；`await session.close()` 则是彻底关掉。`async with BrowserSession(...) as session:` 在退出时关闭它。没有 `downloads_dir` 时，下载会被取消。每个连接都会询问 `external_check(host, port) -> str | None`（返回原因就拒绝）。`reach() -> Reach` 说明网页之外还能打开什么；不给的话什么都能打开。
 - `await session.read_page(url, *, max_chars=1_000_000) -> PageRead`：在一个临时标签页里加载 `url`，session 的其他操作看不到这个标签页，内容以数据形式返回。URL 检查、网络代理和网络策略都和 `navigate` 一样。它并不是隔离的：这个标签页和 session 共用 cookie、存储、缓存和 service worker。
 - `await read_page(url, options=None, *, external_check=None, max_chars=1_000_000, driver=None) -> PageRead`：同样的读取，但单开一个浏览器，返回前关掉。和 `BrowserSession` 一样，除了 `external_check` 不套用任何框架策略。
 - `await read_page_for(context, url, options=None, *, max_chars=1_000_000, driver=None) -> PageRead`（在模块 `kohakuterrarium.builtins.plugins.browser.reading` 里，不在门面上）：给框架工具用的读取。它接收工具的 `ToolContext`，不管插件有没有加载，都做浏览器插件对自己的调用做的那些检查：沙箱要求 OS 级隔离，或 `options` 要用这只生物无权使用的主机资源时，在启动任何东西之前就抛 `BrowserUnavailableError`；这样的生物只用自带的 Chromium；每个连接都按沙箱的网络规则判断；不写任何下载文件。用的是调用开始时上下文 runtime services 里的那个沙箱：它的选项在读取过程中改变会生效，之后才加入或移除的服务不生效。
@@ -579,7 +579,7 @@ async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
 - `validate.llm(selector=None) -> str`：选择器能解析，并且供应商构造得出来（检查凭据，不走网络）；返回规范形式的标识 `provider/name[@variations]`。抛 `LLMNotConfiguredError` / `ValueError`。
 - `validate.creature(path, *, llm_binding=None) -> ValidationReport`：完整试构建一次（`strict=True`、headless IO、从不启动）。`ValidationReport`：`name`、`config_path`、`model_identifier`、`tools`、`plugins`、`subagents`、`warnings`（配置里写了、但 KT 不会用的内容）。
 - `await validate.terrarium(path, *, llm_binding=None) -> TeamReport`：对配方的整个团队做同样的检查，按实际运行的方式连好。`TeamReport`：`name`、`config_path`、`creatures`（每只一个 `ValidationReport`）、`channels`、`warnings`。
-- `validate.package(path=".") -> Checked`：检查一个包文件夹，连同它列出的所有内容、它的生物和配方；不必先安装，代码会被导入。有问题时抛 `PackageError`，每个问题一行。`Checked`：`name`、`parts`（每一类有多少个）、`faults`、`warnings`（每条有 `file`、`line`、`text`）。
+- `validate.package(path=".") -> Checked`：检查一个扩展包文件夹，连同它列出的所有内容、它的生物和配方；不必先安装，代码会被导入。有问题时抛 `PackageError`，每个问题一行。`Checked`：`name`、`parts`（每一类有多少个）、`faults`、`warnings`（每条有 `file`、`line`、`text`）。
 - `await validate.ping(selector_or_provider=None, *, timeout=30.0) -> str`：做一次最小的 LLM 往返，返回回复的文字。
 - `await validate.answers(selector, *, timeout=20.0) -> str`：发一个很短的请求，返回最先回来的文字；比 `ping` 快。只有这两个会访问网络。
 
@@ -627,7 +627,7 @@ await agent.stop()
 
 ## 另请参阅
 
-- 指南：[从 Python 使用](../guides/programmatic-usage.md)、[用 Python 编排流程](../guides/composition.md)、[对话与继续](../guides/sessions.md)、[包](../guides/packages.md)、[Studio](../guides/studio.md)、[自定义模块](../guides/custom-modules.md)、[插件](../guides/plugins.md)。
+- 指南：[从 Python 使用](../guides/programmatic-usage.md)、[用 Python 编排流程](../guides/composition.md)、[对话与继续](../guides/sessions.md)、[扩展包](../guides/packages.md)、[Studio](../guides/studio.md)、[自定义模块](../guides/custom-modules.md)、[插件](../guides/plugins.md)。
 - 教程：[第一次从 Python 使用](../tutorials/first-python-embedding.md)。
 - 参考：[命令行参考](cli.md)、[HTTP API](http.md)、[配置文件参考](configuration.md)、[内置功能](builtins.md)、[插件 hook](plugin-hooks.md)。
 - 可直接运行的脚本：[`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code)；批处理的标准写法看 `batch_grading.py`。

@@ -20,7 +20,7 @@ tags:
 | 要做什么 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
 | 做一只新生物 | **Studio** → 回答“它要做什么？” → **养一只** | | `kt setup --start own`，或者一个带 `config.yaml` 的文件夹 |
-| 改它的提示词、工具和插件 | **Studio** → 这只生物 | | 文本编辑器；包里的生物用 `kt edit @<package>/creatures/<name>` |
+| 改它的提示词、工具和插件 | **Studio** → 这只生物 | | 文本编辑器；扩展包里的生物用 `kt edit @<package>/creatures/<name>` |
 | 启动它 | **新对话** → **一只生物** | 在对话里输入 `/spawn <folder>` | `kt ui <folder>` |
 | 只改正在运行的这一只 | 这个对话的**设置** | 全屏模式（`ctrl+t`）下：设置（`alt+5`）里的**这个对话**部分 | |
 
@@ -184,9 +184,9 @@ prompt_context_files:
 
 除非你想让提示词里带上所有工具的文档，否则用 `standard`。
 
-流程类技能（skill）和工具文档是两回事。从包里发现的技能默认是关闭的，要生物在 `skills:` 里启用；提示词里只放一份有字节上限的技能索引，不会塞进每个 `SKILL.md` 的全文。
+流程类技能（skill）和工具文档是两回事。从扩展包里发现的技能默认是关闭的，要生物在 `skills:` 里启用；提示词里只放一份有字节上限的技能索引，不会塞进每个 `SKILL.md` 的全文。
 
-一个技能就是一个带 `SKILL.md` 的文件夹：两行 `---` 之间写 `name` 和 `description`，后面是正文。模型靠 `description` 挑技能，所以什么时候该用它，要写在那里。技能可以放在生物的 `prompts/skills/`，放在项目或用户的某个[技能文件夹](configuration.md#怎么选择从哪些文件夹找技能)里，或者放在包里（[示例](../tutorials/first-package.md#第-5-步技能)）。
+一个技能就是一个带 `SKILL.md` 的文件夹：两行 `---` 之间写 `name` 和 `description`，后面是正文。模型靠 `description` 挑技能，所以什么时候该用它，要写在那里。技能可以放在生物的 `prompts/skills/`，放在项目或用户的某个[技能文件夹](configuration.md#怎么选择从哪些文件夹找技能)里，或者放在扩展包里（[示例](../tutorials/first-package.md#第-5-步技能)）。
 
 用 `skill`、`info` 或 `/<skill-name>` 加载流程类技能时，如果它是从文件读的，内容里会带上它所在目录的绝对路径。技能附带的参考资料、脚本和素材都按这个目录查找，调用工具时用绝对路径。明确写成相对项目的路径仍然指项目里的文件；加载技能不会改变工作目录。`/skill show <name>` 显示同样的说明。辅助文件只在需要时才读。
 
@@ -387,7 +387,7 @@ Agent 用这些命令读取流式的工具输出、查它没记住的文档，�
 | `/<skill-name> [args]` | （无） | 用户直接调用一个已启用的技能 |
 | `/exit` | `/quit`, `/q` | 正常退出 |
 
-自定义命令可以来自[包](packages.md)（它 `kohaku.yaml` 里的 `user_commands:`），也可以来自[插件](plugins.md)（`contribute_user_commands`）。
+自定义命令可以来自[扩展包](packages.md)（它 `kohaku.yaml` 里的 `user_commands:`），也可以来自[插件](plugins.md)（`contribute_user_commands`）。
 
 `/model` 接受带供应商前缀的名字，比如 `codex/gpt-6.2-sol` 或 `openai/gpt-6.2-sol`；配了好几个供应商时，这样写才不会有歧义。
 
@@ -462,7 +462,7 @@ plugins:
 
 ## 给别人用
 
-把生物文件夹包进一个包：
+把生物文件夹包进一个扩展包：
 
 ```
 my-creatures/
@@ -491,19 +491,19 @@ kt install ./my-creatures -e
 kt run @my-creatures/creatures/my-agent
 ```
 
-把仓库推到 git，别人就能 `kt install <url>`。完整流程见[包](packages.md)。
+把仓库推到 git，别人就能 `kt install <url>`。完整流程见[扩展包](packages.md)。
 
 ## 常见问题
 
 - **Agent 不理会工具调用语法。** 检查 `tool_format`。如果设的是 `native`，底层供应商必须支持它。
 - **系统提示词里有两份工具列表。** 你在 `system.md` 里手写了一份。删掉它，聚合器会自动加。
 - **继承来的生物把什么都覆盖了。** 单个值本来就是这样。想保留基础列表，就别在子层重新声明它。
-- **`base_config: "@pkg/..."` 解析不了。** 用 `kt list` 确认包已经装了；包引用在 `~/.kohakuterrarium/packages/` 下。
+- **`base_config: "@pkg/..."` 解析不了。** 用 `kt list` 确认扩展包已经装了；扩展包引用在 `~/.kohakuterrarium/packages/` 下。
 
 ## 延伸阅读
 
 - [按任务查配置](configuration.md)：按你要做的事整理的写法。
 - [自定义模块](custom-modules.md)：写自己的工具、输入、输出、触发器和子代理。
 - [插件](plugins.md)：不 fork 模块就能改行为。
-- [包](packages.md)：打包生物给别人复用。
+- [扩展包](packages.md)：打包生物给别人复用。
 - [配置文件参考](../reference/configuration.md)：每一个字段。

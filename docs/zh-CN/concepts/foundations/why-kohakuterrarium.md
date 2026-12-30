@@ -67,7 +67,7 @@ tags:
 
 ## 你运行的是什么
 
-你运行的是生物。现成的生物在 [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome) 包里；你自己的生物是一个装着配置和提示词的文件夹。下一步做什么由生物自己决定；需要固定顺序的地方，用交接线接起来，或者写成一段[用 Python 编排的流程](../../guides/composition.md)。
+你运行的是生物。现成的生物在 [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome) 扩展包里；你自己的生物是一个装着配置和提示词的文件夹。下一步做什么由生物自己决定；需要固定顺序的地方，用交接线接起来，或者写成一段[用 Python 编排的流程](../../guides/composition.md)。
 
 <a id="用一句话定位"></a>
 

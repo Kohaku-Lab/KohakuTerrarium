@@ -1,6 +1,6 @@
 ---
 title: 命令行参考
-summary: kt 的每个子命令和选项：运行、继续、连接、包、模型、搜索、Drive 记录、网页服务器、多台机器、管理、扩展和 MCP。
+summary: kt 的每个子命令和选项：运行、继续、连接、扩展包、模型、搜索、Drive 记录、网页服务器、多台机器、管理、扩展和 MCP。
 tags:
   - reference
   - cli
@@ -8,7 +8,7 @@ tags:
 
 # 命令行参考
 
-这里列出 `kt` 的每个命令、子命令和选项。命令行是给使用和运维 KT 的人操作框架用的：启动生物和生态瓶、管理包、配置 LLM、提供网页界面、搜索保存下来的对话记录。
+这里列出 `kt` 的每个命令、子命令和选项。命令行是给使用和运维 KT 的人操作框架用的：启动生物和生态瓶、管理扩展包、配置 LLM、提供网页界面、搜索保存下来的对话记录。
 
 生物、生态瓶和特权生物分别是什么，看[适用范围](../concepts/boundaries.md)。想按任务上手，看[快速开始](../guides/getting-started.md)和[生物](../guides/creatures.md)。
 
@@ -22,7 +22,7 @@ tags:
 
 | 选项 | 用途 |
 |---|---|
-| `--version` | 打印版本、安装来源、包路径、Python 版本、Python 可执行文件和 git commit（在 git 检出的代码里还带分支）。 |
+| `--version` | 打印版本、安装来源、扩展包路径、Python 版本、Python 可执行文件和 git commit（在 git 检出的代码里还带分支）。 |
 | `--verbose` | 和 `--version` 一起用，再打印完整的 commit、系统、处理器、当前文件夹和 `$VIRTUAL_ENV`。 |
 
 ## 语言
@@ -49,7 +49,7 @@ kt run <agent_path> [flags]
 
 位置参数：
 
-- `agent_path`：生物文件夹（里面有 `config.yaml`）、生态瓶配方（含 `terrarium.yaml` 的文件夹，或这个文件本身），或 `@kt-biome/creatures/swe` 这样的包引用。
+- `agent_path`：生物文件夹（里面有 `config.yaml`）、生态瓶配方（含 `terrarium.yaml` 的文件夹，或这个文件本身），或 `@kt-biome/creatures/swe` 这样的扩展包引用。
 
 选项：
 
@@ -63,7 +63,7 @@ kt run <agent_path> [flags]
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置里的 I/O | `cli`：直接在终端滚动区里的 rich CLI。`tui`：全屏 TUI，配方里的每只生物、每个频道各占一个标签页。`ktui`：`kt ui` 用的前端。`plain`：一行行输入文字，输出纯文本，不管配置里写的是什么输入输出；工具调用前的询问，或队友提出的问题，用你输入的下一行回答；运行配方时，由 root（或第一只生物）和你对话。不给这个选项或给 `none` 时不挂任何界面，由生物自己配置的输入和输出驱动，机器人和监听程序需要这样。配方里的生物同样用各自配置的输入，读终端的那种除外。不给这个选项、又是在终端里运行，而且没有哪个成员带触发器、启动提示词或这类输入时，你输入的文字交给 root（或第一只生物），除非它自己的 `input` 不是终端类的；想看到整个团队就指定一种模式。`none` 从不读终端。在终端里，`/exit` 或输入结束会结束运行；没有终端时见下文。 |
 | `--add` | path or package ref | （无） | 往同一个团队里再加一只生物；和你自己添加的生物一样，它是特权生物。可重复使用。 |
 | `--at` | 地点 | （无） | 让生物[在服务器或容器里工作](../guides/work-elsewhere.md)：`user@host:/folder`、SSH 配置文件里的名称、`container:NAME:/folder`，或你保存过的地点。用在团队时，没有自己指定地点的成员都按这个来。 |
-| `--package-tools` | flag | （无） | 搭配 `--at`：也使用包里没有说明在哪里工作的工具。它们在这台电脑上运行。 |
+| `--package-tools` | flag | （无） | 搭配 `--at`：也使用扩展包里没有说明在哪里工作的工具。它们在这台电脑上运行。 |
 | `--channel` | str | （无） | 创建一个公共频道，团队里的每只生物都收听它，也都能往里发言。可重复使用。 |
 | `--task` | str | （无） | 把这段输入交给生物（配方则交给 root），做完就退出。见下文和[在脚本里使用 KT](../guides/scripts.md)。 |
 | `--task-file` | path | （无） | 和 `--task` 一样，只是从文件读输入（`-` = stdin）。按 UTF-8 读，读不了就按系统编码。同时给了 `--task` 时，文件内容接在它的文字后面。 |
@@ -74,7 +74,7 @@ kt run <agent_path> [flags]
 
 行为：
 
-- `@package/...` 会解析到 `~/.kohakuterrarium/packages/<pkg>/...`；可编辑安装的包，会顺着 `.link` 指针找过去。
+- `@package/...` 会解析到 `~/.kohakuterrarium/packages/<pkg>/...`；可编辑安装的扩展包，会顺着 `.link` 指针找过去。
 - 除非给了 `--no-session`，否则会在 `~/.kohakuterrarium/sessions/` 下自动建一个 `.kohakutr` 记录文件。
 - 退出时打印继续这个对话的命令，对话有标题就用标题。什么都没发生过的对话不会保留，也就不打印这条提示。
 - 在 Rich CLI 模式下，Ctrl+C 打断当前这一轮；空闲时连按两次 Ctrl+C（或 Ctrl+D / `/exit`）正常退出。
@@ -145,7 +145,7 @@ kt resume [session] [flags]
 
 ### `kt list`
 
-列出已安装的包和本地生物。落后版本的包会多一行，写着新版本号和升级用的命令（[有新版的时候](../guides/packages.md#有新版的时候)）。
+列出已安装的扩展包和本地生物。落后版本的扩展包会多一行，写着新版本号和升级用的命令（[有新版的时候](../guides/packages.md#有新版的时候)）。
 
 ```
 kt list [--path agents]
@@ -153,7 +153,7 @@ kt list [--path agents]
 
 | 选项 | 类型 | 默认 | 说明 |
 |---|---|---|---|
-| `--path` | str | `agents` | 除已安装的包外，再扫描一个本地文件夹。主要用于当前目录是带 `agents/` 文件夹的项目；不管 `--path` 是什么，已安装的包总会列出来。 |
+| `--path` | str | `agents` | 除已安装的扩展包外，再扫描一个本地文件夹。主要用于当前目录是带 `agents/` 文件夹的项目；不管 `--path` 是什么，已安装的扩展包总会列出来。 |
 
 ### `kt info`
 
@@ -223,7 +223,7 @@ kt setup --tutorial
 kt setup --check [--json]
 ```
 
-- `--source`：`key`、`env`、`server`、`codex`、`openrouter`、别的程序的登录（`codex-cli`、`grok-cli`、`opencode`），或自带登录的程序（`claude-code`、`agy`）。写上某个登录，就是允许 KT 读取它；`codex-cli` 还允许 KT 把续期后的登录写回那个 CLI 的文件。写上某个程序，会安装它对应的包。
+- `--source`：`key`、`env`、`server`、`codex`、`openrouter`、别的程序的登录（`codex-cli`、`grok-cli`、`opencode`），或自带登录的程序（`claude-code`、`agy`）。写上某个登录，就是允许 KT 读取它；`codex-cli` 还允许 KT 把续期后的登录写回那个 CLI 的文件。写上某个程序，会安装它对应的扩展包。
 - `--provider`：密钥是哪家公司的。
 - `--key-env NAME`：存着密钥的环境变量。`key` 把密钥复制进 KT；`env` 每次读这个变量，什么都不复制。
 - `--url`：模型服务器的地址，或列表里没有的供应商的地址；密钥从 `--key-env` 取。
@@ -243,30 +243,30 @@ kt setup --check [--json]
 
 ### `kt doctor`
 
-检查安装是否正常：配置文件夹、已安装的包、KT 自己依赖的库、终端命令、桌面窗口支持和默认模型。只有没有任何检查失败时，退出码才是 `0`；只是还没配置的项（比如新装好还没有模型）标 `–`，不算失败。检查完后还会列出目前对外开放了什么，和 **设置 → 安全检查** 是同一份清单：从这台电脑上运行着的服务器读取；没有服务器在运行时，直接查这台电脑本身。这份清单从不影响退出码。
+检查安装是否正常：配置文件夹、已安装的扩展包、KT 自己依赖的库、终端命令、桌面窗口支持和默认模型。只有没有任何检查失败时，退出码才是 `0`；只是还没配置的项（比如新装好还没有模型）标 `–`，不算失败。检查完后还会列出目前对外开放了什么，和 **设置 → 安全检查** 是同一份清单：从这台电脑上运行着的服务器读取；没有服务器在运行时，直接查这台电脑本身。这份清单从不影响退出码。
 
-KT 依赖的某个库缺失、版本对不上或缺文件时，会指出是哪个，并给出修好当前安装的那一条命令。`PATH` 上有不止一个 KT 时，全部列出，每个都附上移除它的命令；`kt --version` 也会列出它们。落后版本的包用 `!` 标出。
+KT 依赖的某个库缺失、版本对不上或缺文件时，会指出是哪个，并给出修好当前安装的那一条命令。`PATH` 上有不止一个 KT 时，全部列出，每个都附上移除它的命令；`kt --version` 也会列出它们。落后版本的扩展包用 `!` 标出。
 
 ```
 kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 ```
 
-- `target`：生物文件夹、配方、包或包引用，对它做严格检查。KT 不认识但很像某个已知键名的键、没有任何意义的子代理设置、KT 没有的内置子代理，都用 `!` 列出，不算失败。配方里点名了、团队里却没有的频道或生物也一样。
+- `target`：生物文件夹、配方、扩展包或扩展包引用，对它做严格检查。KT 不认识但很像某个已知键名的键、没有任何意义的子代理设置、KT 没有的内置子代理，都用 `!` 列出，不算失败。配方里点名了、团队里却没有的频道或生物也一样。
 - `--llm`：检查这个模型，而不是默认模型。
 - `--ping`：再发一次真实的、会计费的模型调用。
 - `--home-dir`：服务器的文件夹，用于服务器启动时另外指定过的情况（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
 ### `kt validate`
 
-分享包、生物或配方之前检查一遍，不需要模型。
+分享扩展包、生物或配方之前检查一遍，不需要模型。
 
 ```
 kt validate [target]
 ```
 
-- `target`：包的文件夹（默认当前文件夹）、生物或配方的文件夹，或 `@package`、`@package/creatures/name` 这样的引用。不需要先安装。
+- `target`：扩展包的文件夹（默认当前文件夹）、生物或配方的文件夹，或 `@package`、`@package/creatures/name` 这样的引用。不需要先安装。
 
-每个问题占一行，格式是 `文件:行号: 哪里不对`。以“提醒：”标出的行不算问题。没有问题时退出码为 `0`，否则为 `1`。检查时会导入包里的代码。`kt doctor PACKAGE` 除了检查这台电脑，也做同样的检查。见[检查包](../guides/packages.md#检查包)。
+每个问题占一行，格式是 `文件:行号: 哪里不对`。以“提醒：”标出的行不算问题。没有问题时退出码为 `0`，否则为 `1`。检查时会导入扩展包里的代码。`kt doctor PACKAGE` 除了检查这台电脑，也做同样的检查。见[检查扩展包](../guides/packages.md#检查扩展包)。
 
 ### `kt open`
 
@@ -287,7 +287,7 @@ kt link list [--session NAME | --kt] [--url URL] [--home-dir PATH]
 kt link remove NAME [--session NAME | --kt] [--url URL] [--home-dir PATH]
 ```
 
-- `add`：KT 在对话里启动 Claude Code（`claude-code`）、一只用你的 ChatGPT 订阅里模型的生物（`codex`）或 Antigravity（`agy`）；没有打开的对话时，在当前文件夹新开一个。不写 `PROGRAM` 就问你。缺少的包会自动安装。
+- `add`：KT 在对话里启动 Claude Code（`claude-code`）、一只用你的 ChatGPT 订阅里模型的生物（`codex`）或 Antigravity（`agy`）；没有打开的对话时，在当前文件夹新开一个。不写 `PROGRAM` 就问你。缺少的扩展包会自动安装。
 - `invite`：打印一行内容，交给那个 Agent。里面的验证码只能用一次，10 分钟内有效。
 - `list`：邀请过谁、加入了哪个对话还是管理整个 KT、现在有没有在收听，没有的话从什么时候起。
 - `remove`：把某个 Agent 移出去；它的密钥随即失效。
@@ -319,11 +319,11 @@ kt shims {install | status | check | uninstall}
 
 ---
 
-## 包
+## 扩展包
 
 ### `kt install`
 
-从市场、git 地址、文件夹或 zip 文件安装一个包，连同它需要的其他包。
+从市场、git 地址、文件夹或 zip 文件安装一个扩展包，连同它需要的其他扩展包。
 
 ```
 kt install <source> [-e|--editable] [--name <name>] [--no-deps]
@@ -342,11 +342,11 @@ kt install <source> [-e|--editable] [--name <name>] [--no-deps]
 - 文件夹（复制进去；加 `-e` 则链接）。
 - zip 文件，给路径或网址都行。
 
-包没装上，或装上了但缺它需要的某个 Python 库时，退出码为 1。
+扩展包没装上，或装上了但缺它需要的某个 Python 库时，退出码为 1。
 
 ### `kt uninstall`
 
-移除已安装的包。你在里面改过的文件保留在 `~/.kohakuterrarium/package-changes/` 下。用 `-e` 安装的包只会移除链接，文件夹会保留，命令也会告诉你它在哪里。不给名称时列出已安装的包，并告诉你怎么卸载 KohakuTerrarium 本身：[`kt self-uninstall`](#kt-self-uninstall)。
+移除已安装的扩展包。你在里面改过的文件保留在 `~/.kohakuterrarium/package-changes/` 下。用 `-e` 安装的扩展包只会移除链接，文件夹会保留，命令也会告诉你它在哪里。不给名称时列出已安装的扩展包，并告诉你怎么卸载 KohakuTerrarium 本身：[`kt self-uninstall`](#kt-self-uninstall)。
 
 ```
 kt uninstall [<name>]
@@ -354,7 +354,7 @@ kt uninstall [<name>]
 
 ### `kt update`
 
-从 git 或市场更新一个包，加 `--all` 更新全部。链接和复制进来的包会跳过，只补装它们缺的 Python 库。你在包里做的改动[会保留下来或另存](../guides/packages.md#你改过的文件)。
+从 git 或市场更新一个扩展包，加 `--all` 更新全部。链接和复制进来的扩展包会跳过，只补装它们缺的 Python 库。你在扩展包里做的改动[会保留下来或另存](../guides/packages.md#你改过的文件)。
 
 ```
 kt update [target] [--all]
@@ -362,7 +362,7 @@ kt update [target] [--all]
 
 | 选项 | 类型 | 说明 |
 |---|---|---|
-| `--all` | flag | 更新所有来自 git 的包。 |
+| `--all` | flag | 更新所有来自 git 的扩展包。 |
 
 ### `kt edit`
 
@@ -372,11 +372,11 @@ kt update [target] [--all]
 kt edit <target>
 ```
 
-`target` 是包引用（`@pkg/creatures/name`），`@` 可以省略。
+`target` 是扩展包引用（`@pkg/creatures/name`），`@` 可以省略。
 
 ### `kt marketplace`
 
-浏览包，并管理 `kt install @<name>` 查找包用的来源。见[包](../guides/packages.md)。
+浏览扩展包，并管理 `kt install @<name>` 查找扩展包用的来源。见[扩展包](../guides/packages.md)。
 
 ```
 kt marketplace {list | add | remove | reset | refresh | search | info}
@@ -432,7 +432,7 @@ kt config edit [name]
 
 #### `kt config provider add`
 
-交互式命令。依次询问后端类型、Base URL、`api_key_env`、供应商身份（`provider_name`），再用勾选列表让你选要开放哪些供应商原生工具。可选类型有 `openai`、`anthropic`、`codex`、`grok-subscription`，以及已安装的包带来的类型。
+交互式命令。依次询问后端类型、Base URL、`api_key_env`、供应商身份（`provider_name`），再用勾选列表让你选要开放哪些供应商原生工具。可选类型有 `openai`、`anthropic`、`codex`、`grok-subscription`，以及已安装的扩展包带来的类型。
 
 ```
 kt config provider add [name]
@@ -640,7 +640,7 @@ kt config logs {show | set keep_days <days|default>}
 
 ### `kt config moved`
 
-告诉 KT 某个搬走的文件夹现在在哪里，这样那些还写着旧位置的对话记录、项目、保存的记忆、链接安装的包和 MCP 服务器都能找到它（[备份与搬家](../guides/back-up-and-move.md)）。旧位置可以是另一种系统上的路径。不带参数时列出告诉过它的记录；把旧位置写两遍，则忘掉这一条。运行中的 KT 立即生效。
+告诉 KT 某个搬走的文件夹现在在哪里，这样那些还写着旧位置的对话记录、项目、保存的记忆、链接安装的扩展包和 MCP 服务器都能找到它（[备份与搬家](../guides/back-up-and-move.md)）。旧位置可以是另一种系统上的路径。不带参数时列出告诉过它的记录；把旧位置写两遍，则忘掉这一条。运行中的 KT 立即生效。
 
 ```
 kt config moved [<old folder> <new folder>]
@@ -676,7 +676,7 @@ kt login [<provider>] [--device-auth] [--home-dir PATH]
 - 没设 `base_url` 的 `codex` 后端：在这台电脑的浏览器里用 ChatGPT 登录，完成后回调到 `127.0.0.1` 的 1455 或 1457 端口。通过 SSH、没有桌面环境，或两个端口都被占用时，打印一个网址和一个验证码，你可以在任何设备上输入；`--device-auth` 则直接走验证码方式。Token 存在 `~/.kohakuterrarium/codex-auth.json`。设了 `base_url`（自定义的 OpenAI Responses 端点）时，改为让你输入 API 密钥。
 - `kt login grok-subscription` 显示登录指引，以 `1` 退出。用 `grok login` 登录，确认 `grok models` 显示 grok.com 后，运行 `kt setup --source grok-cli`，让 KT 使用这次登录。这个后端无法使用 cursor.com 的登录。如果 xAI 是在 OpenCode 里登录的，改为运行 `kt setup --source opencode`。
 - 用 API 密钥的后端：提示你输入（打码），保存到 `~/.kohakuterrarium/api_keys.yaml`。
-- 靠自己的包来登录的供应商，命令会指出是哪个包；KT 不保存它的密钥。
+- 靠自己的扩展包来登录的供应商，命令会指出是哪个扩展包；KT 不保存它的密钥。
 - 不给供应商时列出所有供应商名称，以 `2` 退出。
 - `--home-dir`：服务器的文件夹，用于服务器启动时另外指定过的情况（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
@@ -771,7 +771,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 | `show` | `show <drive_id>` | 完整记录（用它读当前 revision）。 |
 | `create` | `create --kind K --title T [--scope graph\|creature] [--creature ID] [--graph ID] [--priority N] [--spec-json JSON]` | 所有者是操作者的 Drive。`--scope creature` 必须带 `--creature`；对话里有多个团队时必须带 `--graph`。 |
 | `assign` | `assign <drive_id> <creature> --revision N` | 指派给团队里的某个成员。 |
-| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | 暂停、继续、取消等；`active` 还能把已取消的重新启动。 |
+| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | 暂停、继续、取消等；`active` 还能把已取消的重启。 |
 | `deliveries` | `deliveries <drive_id>` | 投递历史。 |
 | `replay` | `replay <delivery_id>` | 重放一条进了死信的投递。 |
 
@@ -905,7 +905,7 @@ kt serve status [--home-dir PATH]
 kt serve at-login [on | off | status] [flags of start]
 ```
 
-接受 `start` 的选项，`--dev`、`--foreground` 和 `--lab-token` 除外。`on` 会记住这些选项，以及说明 KT 文件在哪里、谁能访问它的 `KT_*` 变量。什么词都不给时告诉你当前状态。它只为当前用户生效，不需要管理员权限：Windows 上是一个启动应用（列表里叫 **KohakuTerrarium**），macOS 上是 launch agent，Linux 上是用户级 systemd unit。服务器崩溃后会重新启动；用 `kt serve stop` 停掉后，则到下次登录前都保持停止。
+接受 `start` 的选项，`--dev`、`--foreground` 和 `--lab-token` 除外。`on` 会记住这些选项，以及说明 KT 文件在哪里、谁能访问它的 `KT_*` 变量。什么词都不给时告诉你当前状态。它只为当前用户生效，不需要管理员权限：Windows 上是一个启动应用（列表里叫 **KohakuTerrarium**），macOS 上是 launch agent，Linux 上是用户级 systemd unit。服务器崩溃后会重启；用 `kt serve stop` 停掉后，则到下次登录前都保持停止。
 
 #### `kt serve logs`
 
@@ -1085,7 +1085,7 @@ kt self-update [flags]
 kt self-uninstall [--purge] [-y|--yes]
 ```
 
-- `--purge`：连对话记录、设置、密钥和包（整个 `~/.kohakuterrarium`）、生物的桌面，以及 KT 存在系统钥匙串里的内容一起删掉。
+- `--purge`：连对话记录、设置、密钥和扩展包（整个 `~/.kohakuterrarium`）、生物的桌面，以及 KT 存在系统钥匙串里的内容一起删掉。
 - `-y`、`--yes`：不询问。
 
 什么都没删时退出码为 `1`。[哪些删掉、哪些留下](../guides/terminal-commands.md#卸载-kt以后再回来)。
@@ -1096,11 +1096,11 @@ kt self-uninstall [--purge] [-y|--yes]
 
 ### `kt extension list`
 
-列出已安装的包贡献的所有工具、插件、LLM 预设和 Drive 注册项。可编辑安装的会标出来。
+列出已安装的扩展包贡献的所有工具、插件、LLM 预设和 Drive 注册项。可编辑安装的会标出来。
 
 ### `kt extension info`
 
-显示包的元数据，以及它的生物、生态瓶、工具、插件、LLM 预设和 Drive 注册项。
+显示扩展包的元数据，以及它的生物、生态瓶、工具、插件、LLM 预设和 Drive 注册项。
 
 ```
 kt extension info <name>
@@ -1108,13 +1108,13 @@ kt extension info <name>
 
 ### `kt extension new`
 
-生成一个马上能用的小包，供你改成自己的：一个工具、一个带设置项的插件、一只两样都用的生物，再加一个测试。它就是[第一个包](../tutorials/first-package.md)里的那个包。命令还会告诉你接下来两步：怎么安装，怎么和包里的生物对话。
+生成一个马上能用的小扩展包，供你改成自己的：一个工具、一个带设置项的插件、一只两样都用的生物，再加一个测试。它就是[第一个扩展包](../tutorials/first-package.md)里的那个扩展包。命令还会告诉你接下来两步：怎么安装，怎么和扩展包里的生物对话。
 
 ```
 kt extension new <name> [--ui] [--dir .]
 ```
 
-- `--ui`：改为生成一个扩展网页界面的包：一个设置区块和一个侧边面板（[UI 扩展](../guides/ui-extensions.md)）。
+- `--ui`：改为生成一个扩展网页界面的扩展包：一个设置区块和一个侧边面板（[UI 扩展](../guides/ui-extensions.md)）。
 - `--dir`：在哪个文件夹里创建（默认当前文件夹）。
 
 ---
@@ -1189,7 +1189,7 @@ kt mcp logout <name> [--agent <path>]
 | `~/.kohakuterrarium/ui_prefs_devices.json` | 每台设备自己的样子：主题、大小、布局、各栏的宽度。 |
 | `~/.kohakuterrarium/codex-auth.json` | Codex 的 OAuth Token。 |
 | `~/.kohakuterrarium/sessions/*.kohakutr` | 保存的记录文件（旧的 `*.kt` 也认）。 |
-| `~/.kohakuterrarium/packages/` | 已安装的包（复制的副本或 `.link` 指针）。 |
+| `~/.kohakuterrarium/packages/` | 已安装的扩展包（复制的副本或 `.link` 指针）。 |
 | `~/.kohakuterrarium/run/web.{pid,json,log}` | 网页守护进程的状态。 |
 | `~/.kohakuterrarium/logs/` | 日志文件，每个进程一个；[`logs.json`](configuration.md#日志文件-logsjson) 决定保留多久。 |
 | `~/.kohakuterrarium/config.toml`、`auth.db` | 服务器的 Token 和账号；见[登录与 Token](../guides/authentication.md)。 |
@@ -1209,12 +1209,12 @@ kt mcp logout <name> [--agent <path>]
 | `<PROVIDER>_API_KEY` | 各供应商 `api_key_env` 指向的变量。 |
 | `KT_LOOP_STALL_MS` | 服务器进程：事件循环超过这么多毫秒没有响应，就记下它停在哪里。默认 `500`，最小 `20`；`0` 关闭。见[服务器停止响应时](../guides/serving.md#服务器停止响应时)。 |
 | `KT_LOOP_STALL_LOG_SECONDS` | 服务器进程：两条这类日志之间的最短间隔。默认 `10`。 |
-| `KT_LOOP_END_SECONDS` | 服务器进程、`kt run`、`kt resume`：包里的代码连续运行这么久都没有 `await`，就终止它；正在等结果的调用，时限是十倍。默认 `60`；`0` 表示从不终止。 |
+| `KT_LOOP_END_SECONDS` | 服务器进程、`kt run`、`kt resume`：扩展包里的代码连续运行这么久都没有 `await`，就终止它；正在等结果的调用，时限是十倍。默认 `60`；`0` 表示从不终止。 |
 | `KT_SECRET_STORE` | API 密钥存在哪里：`file` 或 `keychain`。优先于设置里的开关，此时开关会锁住。 |
 | `KT_NODE_PROCESS` | 服务器进程：`separate` 让生物在单独的进程里运行，`same` 则在服务器进程里。优先于 `node.json`；见[节点进程](configuration.md#节点进程-nodejson)。 |
 | `KT_<SHELL>_PATH` | 指定某个 shell 的可执行文件（例如 `KT_BASH_PATH`）；优先于 `KT_SHELL_PATH`。 |
 | `KT_SHELL_PATH` | 通用的 shell 可执行文件设置，`bash` 工具在没有按 shell 单独指定时用它。 |
-| `KT_CONFIG_DIR` | 设置、密钥、对话记录、包和网页守护进程状态文件放在哪里（默认 `~/.kohakuterrarium`）。 |
+| `KT_CONFIG_DIR` | 设置、密钥、对话记录、扩展包和网页守护进程状态文件放在哪里（默认 `~/.kohakuterrarium`）。 |
 | `KT_SESSION_DIR` | 命令行、Studio 和网页 API 使用的记录文件夹（默认 `<KT_CONFIG_DIR>/sessions`）。生成的产物跟着记录文件，放在旁边的 `*.artifacts/` 目录里。 |
 | `KT_SERVER_URL` | 没给 `--url` 时，`kt ui` 和 `kt attach` 找的 KT 服务器。 |
 | `KT_HOST_TOKEN` | 服务器要求时，`kt ui`、`kt attach`、`kt link`、`kt gems` 发给它的主机 Token；对主机和它的 worker 来说，是共享 Token。 |
@@ -1224,7 +1224,7 @@ kt mcp logout <name> [--agent <path>]
 | `KT_VOICE_BACKEND` | `cpu`：[在这台电脑上转写语音的模型](../guides/voice.md#模型)不使用显卡。 |
 | `KT_SANDBOX_ALLOW_UNLOCK` | `1` 允许放宽已锁定的 [sandbox](builtin-plugins.md)。 |
 | `KT_CREATURES_DIRS`、`KT_TERRARIUMS_DIRS` | 服务器进程：另外到哪些文件夹里找生物和配方，用逗号分隔。 |
-| `KT_MARKETPLACE_SOURCES`、`KT_MARKETPLACE_CACHE_TTL` | 市场的来源（逗号分隔），以及来源的列表缓存多少秒（默认 `3600`）。见[包](../guides/packages.md)。 |
+| `KT_MARKETPLACE_SOURCES`、`KT_MARKETPLACE_CACHE_TTL` | 市场的来源（逗号分隔），以及来源的列表缓存多少秒（默认 `3600`）。见[扩展包](../guides/packages.md)。 |
 | `KT_DOWNLOAD_SOURCES` | `automatic`、`official` 或 `china`，以及 `https://START/=https://MIRROR/`，用空格隔开。设置后以它为准。见[下载不动时](../guides/downloads.md)。 |
 | `KT_AUTH_*` | Token 和账号：见[登录与 Token](../guides/authentication.md)。 |
 | `KT_UI_DEV` | 开发 [UI 扩展](../guides/ui-extensions.md)。 |
@@ -1275,7 +1275,7 @@ kt mcp logout <name> [--agent <path>]
 - `kt gems connect`、`kt serve tunnel`、`kt mcp-serve setup`、`kt mcp-serve start`。
 - `kt admin users add`、`reset-password`、`delete`；`kt service uninstall`；`kt self-uninstall`。
 
-## 包引用语法
+## 扩展包引用语法
 
 `@<pkg-name>/<path-inside-pkg>` 解析为 `~/.kohakuterrarium/packages/<pkg-name>/<path-inside-pkg>`，或顺着 `<pkg-name>.link` 走。`kt run`、`kt ui`、`kt info`、`kt edit`、`kt doctor` 和 `--add` 都接受这种写法。
 

@@ -29,7 +29,7 @@ kt doctor
 |---|---|
 | Python 库，包括浏览器、图片、声音和语音用的 | 华为云、阿里云、腾讯云、清华大学（TUNA）的 PyPI 镜像站 |
 | [浏览器](browser.md)用的 Chromium、给其他电脑用的 Python | npmmirror |
-| 新版本列表、包市场和里面的包、安装脚本、贴纸、模型价格 | KT 自己的网站 `terrarium.kohaku-lab.org` |
+| 新版本列表、扩展包市场和里面的扩展包、安装脚本、贴纸、模型价格 | KT 自己的网站 `terrarium.kohaku-lab.org` |
 | 语音模型 Whisper large v3 turbo | ModelScope（魔搭） |
 
 **选 `automatic` 时，镜像站没法偷改文件。** KT 会用官方或自己网站上的 SHA-256 校验镜像站发来的文件。对不上的就丢掉，换别的地方下载。列表本身没有这种数字可以校验，所以只从 GitHub 或 KT 自己的网站获取；较旧的列表也不会让版本倒退。`pip` 自己查找的库，由 KT 的网站转发 PyPI 的列表和校验值，文件则来自镜像站。镜像站自己的列表，只有你选了 `china` 才会用。
@@ -100,5 +100,5 @@ KT 本身就带了几只生物，所以装好之后不用再下载什么就能�
 - **桌面应用，以及 apt、dnf、winget、Homebrew 的软件包**都放在 GitHub。
 - **Docker 镜像**放在 GitHub 的 `ghcr.io`。
 - **其他公司的程序**，例如 Claude Code，KT 不会代为下载，请按它们自己的说明安装。
-- **直接用 Git 网址安装、市场里没有的包**，只能从那个网址下载。
+- **直接用 Git 网址安装、市场里没有的扩展包**，只能从那个网址下载。
 - **模型本身。** 请用你那里连得到的供应商，见[模型与密钥](models-and-keys.md)。

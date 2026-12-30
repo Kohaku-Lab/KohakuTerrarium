@@ -93,7 +93,7 @@ WORDS: Table = {
     ),
     NO_CPP_RUNTIME: (
         "這台 Windows 缺少 Microsoft Visual C++ 可轉散發套件。請從 {url} 安裝，再重新啟動 KT。",
-        "这台 Windows 缺少 Microsoft Visual C++ 可再发行组件。请从 {url} 安装，再重新启动 KT。",
+        "这台 Windows 缺少 Microsoft Visual C++ 可再发行组件。请从 {url} 安装，再重启 KT。",
         "この Windows には Microsoft Visual C++ 再頒布可能パッケージがありません。{url} から"
         "インストールして、KT をもう一度起動してください。",
         "이 Windows에는 Microsoft Visual C++ 재배포 가능 패키지가 없습니다. {url}에서 설치한 "

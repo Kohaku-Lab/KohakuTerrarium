@@ -318,7 +318,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Changed settings that wait for a restart ({command}):": (
         "改過、等重新啟動才生效的設定（{command}）：",
-        "改过、等重新启动才生效的设置（{command}）：",
+        "改过、等重启才生效的设置（{command}）：",
         "変更済みで、再起動を待っている設定（{command}）：",
         "다시 시작해야 적용되는 바뀐 설정({command}):",
         "Geänderte Einstellungen, die auf einen Neustart warten ({command}):",
@@ -451,7 +451,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The public address changed: update the connection URL in ChatGPT after the restart.": (
         "公開位址變了：重新啟動後，請在 ChatGPT 更新連線 URL。",
-        "公开地址变了：重新启动后，请在 ChatGPT 更新连接 URL。",
+        "公开地址变了：重启后，请在 ChatGPT 更新连接 URL。",
         "公開アドレスが変わりました。再起動後に ChatGPT の接続 URL を更新してください。",
         "공개 주소가 바뀌었습니다. 다시 시작한 뒤 ChatGPT의 연결 URL을 바꾸세요.",
         "Die öffentliche Adresse ist eine andere: Ändere nach dem Neustart die URL der Verbindung in ChatGPT.",
@@ -465,7 +465,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "There is no connection URL any more: after the restart, choose the tunnel in ChatGPT.": (
         "不再有連線 URL：重新啟動後，請在 ChatGPT 選擇 tunnel。",
-        "不再有连接 URL：重新启动后，请在 ChatGPT 选择隧道。",
+        "不再有连接 URL：重启后，请在 ChatGPT 选择隧道。",
         "接続 URL はなくなりました。再起動後に ChatGPT でトンネルを選んでください。",
         "이제 연결 URL이 없습니다. 다시 시작한 뒤 ChatGPT에서 터널을 고르세요.",
         "Es gibt keine URL mehr: Wähle nach dem Neustart den Tunnel in ChatGPT.",

@@ -74,7 +74,7 @@ tags:
 
 开了用户账号后，只有管理员能看到并改这个开关。设置 → **安全检查** 会列出在你网络里开着的地址，旁边有关闭按钮。
 
-用 `--mode lab-host` 启动的 KT，会按启动参数一直开着，直到去掉这些参数重新启动；这时页面上没有这个开关。
+用 `--mode lab-host` 启动的 KT，会按启动参数一直开着，直到去掉这些参数重启；这时页面上没有这个开关。
 
 ## 让别的网络里的电脑加入
 
@@ -114,13 +114,13 @@ tags:
 
 ## 在 worker 上启动生物
 
-**在页面上。** **新对话** → **在哪运行**列出这台电脑和已连接的机器。选一台，再选生物和它的工作目录；**浏览…** 列出那台机器上的文件夹。可选的生物包括那边装好的和这个 KT 有的：那边缺什么，启动时一起带过去，包按这边的版本装过去，来自文件夹的生物原样发过去。进行中的对话里，**添加生物**也能选机器（**运行位置**）；新生物通过对话里已有的频道加入，或者新建一个 `team` 频道。
+**在页面上。** **新对话** → **在哪运行**列出这台电脑和已连接的机器。选一台，再选生物和它的工作目录；**浏览…** 列出那台机器上的文件夹。可选的生物包括那边装好的和这个 KT 有的：那边缺什么，启动时一起带过去，扩展包按这边的版本装过去，来自文件夹的生物原样发过去。进行中的对话里，**添加生物**也能选机器（**运行位置**）；新生物通过对话里已有的频道加入，或者新建一个 `team` 频道。
 
 **在 ktui 里。** 在关系图页面按 `a`，先问新生物在哪里运行，再问是哪一只、用那边的哪个文件夹。
 
 **由生物来开。** `group_add_node` 接受 `machine`，生物可以把帮手启动在合适的机器上。跑在 worker 上的生物，帮手也开在 worker 上，绝不开在主机上。
 
-**直接在那台机器上**装包和别处一样，`kt install @kt-biome`；worker 带了 `--home-dir` 的话，用同样的 `KT_CONFIG_DIR`。资源库里的机器列表可以从这边装。生物的模型需要某个包而它所在的机器没有时，聊天里会指出是哪个包，并给一个按钮。
+**直接在那台机器上**装包和别处一样，`kt install @kt-biome`；worker 带了 `--home-dir` 的话，用同样的 `KT_CONFIG_DIR`。资源库里的机器列表可以从这边装。生物的模型需要某个扩展包而它所在的机器没有时，聊天里会指出是哪个扩展包，并给一个按钮。
 
 别的机器上的对话，在网页、手机和 ktui 里和本机的一样操作：改名、置顶、搜索、导出，移到那台机器上的另一个项目，或者从中间接出一个新对话（新对话也在那台机器上启动）。跨多台机器的团队在所有机器上是同一个名字，归在它本机那部分所在的项目下；这种团队不能移到别的项目，也不能从中间接出新对话。
 
@@ -171,7 +171,7 @@ worker 只能向主机要运行生物所需的东西，向其他 worker 只能�
 
 ## 断开一台机器
 
-**断开连接**之后，那台机器会一直离线，直到有人要它回来。任何一边重新启动都不会改变这一点。
+**断开连接**之后，那台机器会一直离线，直到有人要它回来。任何一边重启都不会改变这一点。
 
 - **在那台机器上**，生物会继续做手头的事。worker 的终端会说明连接被断开，以及是哪台主机断开的。
 - **在这里**，机器显示为已断开，它的生物显示为离线。你发给它们的消息会先留着，它们的问题也一样。
@@ -202,7 +202,7 @@ kt service uninstall --client --name gpu1
 - Linux 上可以不依赖登录：`sudo loginctl enable-linger <user>` 让它在注销后继续运行（ssh 退出也一样），开机就启动。`install` 会打印这条命令。
 - 地址、Token 和名字存在 worker 目录的 `client.yaml` 里。系统启动项里和运行中 worker 的命令行里都没有 Token。macOS 和 Linux 上只有你能读这个文件；Windows 上它沿用所在文件夹的访问权限。
 - 目录是 `~/.kohakuterrarium`；同一台电脑上的另一个 worker 用 `~/.kohakuterrarium-workers/<name>`。加了 `--home-dir` 时，用该目录下以 worker 名字命名的子目录。
-- 日志写在目录里的 `at-login/worker.log`。启动失败或被主机拒绝时，5 秒后重新启动，之后每次等待时间翻倍，最长 10 分钟。
+- 日志写在目录里的 `at-login/worker.log`。启动失败或被主机拒绝时，5 秒后重启，之后每次等待时间翻倍，最长 10 分钟。
 - KohakuTerrarium 升级后，启动的是新版本。安装时用的 Python 不在了的话，`status` 和设置页会提示，重新安装一次即可。
 - 更换配对 Token 时，已连接且设置了登录时启动的 worker 会拿到新的。其他 worker 要带上新 Token 重新运行 `install`。你自己指定给主机的 Token 在主机重启后会重新生效，所以更换出来的 Token 不会传给 worker。
 
@@ -343,7 +343,7 @@ curl -X POST http://localhost:8001/api/sessions/active/creature \
           "on_node": "worker-gpu-1"}'
 ```
 
-不带 `on_node`，或写 `_host`，生物在主机上运行。`config_path` 是 worker 上的绝对路径，或者 `@kt-biome/creatures/general` 这样的包引用，由 worker 用自己装的包解析；只有这个 KT 有的包会先装过去，前提是账号有权安装包。`POST /api/registry/bring` 带上 `name` 和 `on_node` 就只做这一步。`GET /api/configs/creatures?on_node=<worker>` 返回某一台机器的列表：`from_here` 标记来自这个 KT 的项，`installs` 是启动时会安装的包名。
+不带 `on_node`，或写 `_host`，生物在主机上运行。`config_path` 是 worker 上的绝对路径，或者 `@kt-biome/creatures/general` 这样的扩展包引用，由 worker 用自己装的扩展包解析；只有这个 KT 有的扩展包会先装过去，前提是账号有权安装包。`POST /api/registry/bring` 带上 `name` 和 `on_node` 就只做这一步。`GET /api/configs/creatures?on_node=<worker>` 返回某一台机器的列表：`from_here` 标记来自这个 KT 的项，`installs` 是启动时会安装的扩展包名。
 
 ## 用 Python
 
@@ -449,7 +449,7 @@ target_path = await deploy_creature_to_node(
 info = await service.add_creature(target_path, on_node="worker-gpu-1")
 ```
 
-生物依赖的东西会一起发过去：`base_config` 指向的文件夹、它的配置里写到的文件，不管在本机哪个位置。已安装的包（`@package/...`）不会发：worker 上要自己装。超过 512 KB 的文件发不了，错误信息会指出是哪个。
+生物依赖的东西会一起发过去：`base_config` 指向的文件夹、它的配置里写到的文件，不管在本机哪个位置。已安装的扩展包（`@package/...`）不会发：worker 上要自己装。超过 512 KB 的文件发不了，错误信息会指出是哪个。
 
 改动之后重新发一次文件夹：文件会放进单独的新目录，正在运行的生物继续用原来那份。一定要用返回的路径。
 
@@ -541,7 +541,7 @@ curl http://localhost:8001/api/runtime/graph \
 |---------|--------------|
 | 生物跑在了主机上，没去 worker | 请求没带 `on_node`。在**在哪运行**里选那台 worker。配方会整份跑在你选的机器上，不会自动拆到多台。 |
 | worker 连上又马上断开 | Token 不一致。主机日志里有一行 `rejecting client: auth failed`。 |
-| `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | 保存的记录文件没写明是哪只生物。重新启动那只生物。 |
+| `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | 保存的记录文件没写明是哪只生物。重启那只生物。 |
 | `The host has no valid Codex login to lend to this machine` | worker 没有自己的 Codex 登录，主机的登录也没有或已过期。在主机上登录（`kt login codex`）后重新选一次模型；或[在 worker 上登录](#在-worker-上用-codex)。 |
 | `Codex subscription login expired. Run: kt login codex` | worker 自己的登录过期了。在 [worker 上重新登录](#在-worker-上用-codex)。 |
 | `kt join` 说这个地址没有响应 | 临时网址重新打开后换了新的。主机的页面上写着现在的地址。 |

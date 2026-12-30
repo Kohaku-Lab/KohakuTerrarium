@@ -452,7 +452,7 @@ async with Studio() as studio:
 - **把 Studio 当 Agent 用。** Studio 里没有 LLM。它只管理对话；跑 LLM 控制器的是引擎里的生物。
 - **忘了对话这一层。** 针对单只生物的操作要同时给 `session_id` 和 `creature_id`。
 - **脚本里一直不关 Studio。** 用 `async with Studio()`，或者调用 `await studio.shutdown()`。
-- **在界面里把设置、包、对话的逻辑重写一遍。** 调用 Studio，或调用转给 Studio 的 HTTP 路由；别把这些规则复制一份。
+- **在界面里把设置、扩展包、对话的逻辑重写一遍。** 调用 Studio，或调用转给 Studio 的 HTTP 路由；别把这些规则复制一份。
 
 ## 延伸阅读
 

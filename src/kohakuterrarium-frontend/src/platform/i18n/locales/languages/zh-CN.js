@@ -221,7 +221,7 @@ export default {
   "software.progress.background": "在后台继续",
   "software.progress.line": "正在更新 KT，{percent}%",
   "software.progress.lost": "连接中断，无法再显示进度。请重新加载页面，查看当前安装的版本。",
-  "software.restart": "退出 KT 再重新启动，就会使用新版本。",
+  "software.restart": "退出 KT 再重启，就会使用新版本。",
   "software.build": "构建 {id}",
   "software.status.current": "已是最新版本",
   "software.status.available": "有新版本 {version}",
@@ -324,7 +324,7 @@ export default {
   "settings.desktop.keychainTitle": "将 API 密钥保存在系统钥匙串中",
   "settings.desktop.keychainHint": "供应商密钥会从密钥文件移到 {backend}；关闭后会移回。",
   "settings.desktop.keychainLocked":
-    "KT 的环境里设置了 {variable}，由它决定。要在这里选择，请移除它并重新启动 KT。",
+    "KT 的环境里设置了 {variable}，由它决定。要在这里选择，请移除它并重启 KT。",
   "settings.desktop.keychainFailed": "无法移动密钥，未做任何更改。",
   "desktop.openFailed": "无法打开 {path}：{reason}",
   "settings.desktop.summonTitle": "唤出快捷键",

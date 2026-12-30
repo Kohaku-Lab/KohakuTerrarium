@@ -1,6 +1,6 @@
 ---
 title: 外部生物
-summary: 把外部的 Agent harness 当一只生物来跑：绑定到包里的后端，挑选它用 KT 的哪些接口。
+summary: 把外部的 Agent harness 当一只生物来跑：绑定到扩展包里的后端，挑选它用 KT 的哪些接口。
 tags:
   - guides
   - creature
@@ -9,11 +9,11 @@ tags:
 
 # 外部生物
 
-外部生物的控制器（推理循环和模型）是一个外部的 Agent harness，也就是自己跑循环的程序或服务。包要实现这样一只生物，就继承 `kohakuterrarium.external.ExternalCreature` 写一个子类。
+外部生物的控制器（推理循环和模型）是一个外部的 Agent harness，也就是自己跑循环的程序或服务。扩展包要实现这样一只生物，就继承 `kohakuterrarium.external.ExternalCreature` 写一个子类。
 
 `ExternalCreature` 继承 KT 的生物运行时类（`Agent`）。引擎、Studio、HTTP/WS API、网页界面、TUI、频道、输出转发和对话记录，用它和用任何别的生物完全一样。只有一步不同：普通生物跑 KT 的控制器循环，外部生物调用子类的 `run_turn`。
 
-有两个包带着现成能用的外部生物，前提是对应的程序已经在这台电脑上装好并登录：[`@kt-claude-code`](https://github.com/Kohaku-Lab/kt-claude-code) 对应 Claude Code，[`@kt-agy`](https://github.com/Kohaku-Lab/kt-agy) 对应 Google Antigravity（先 `kt install @kt-agy`，再 `kt run @kt-agy/creatures/agy`）。[连接 Claude Code、Codex、agy 等](connect-agents.md)会替你安装并启动它们。这一页剩下的内容讲怎么自己写一个。
+有两个扩展包带着现成能用的外部生物，前提是对应的程序已经在这台电脑上装好并登录：[`@kt-claude-code`](https://github.com/Kohaku-Lab/kt-claude-code) 对应 Claude Code，[`@kt-agy`](https://github.com/Kohaku-Lab/kt-agy) 对应 Google Antigravity（先 `kt install @kt-agy`，再 `kt run @kt-agy/creatures/agy`）。[连接 Claude Code、Codex、agy 等](connect-agents.md)会替你安装并启动它们。这一页剩下的内容讲怎么自己写一个。
 
 **循环归 harness 管。** KT 从不一步步驱动 harness，也从不把 harness 或它的后端当模型用。KT 给 harness 提供的东西（工具、子代理、策略、确认、输出）都是服务，由 harness 来调用。
 
@@ -120,7 +120,7 @@ harness 的一轮结束时，`run_turn` 返回。harness 说的话、做的事�
 
 ## 把后端绑定到生物类
 
-包的 `llm_backends:` 条目多了一个 `creature_class`：
+扩展包的 `llm_backends:` 条目多了一个 `creature_class`：
 
 ```yaml
 llm_backends:
@@ -162,6 +162,6 @@ llm_backends:
 - 模型选择器用同一条规则。模型列表（`/api/settings/models`、`/api/configs/models`、profile、后端记录和类型、发现到的条目）带 `exclusive_to`：值是 `creature_class` 的 id，或 `null`。生物状态带 `creature_class`（有后端绑定了这只生物的类时是那个 id）和 `locked_backend`（后端名，或 `null`）。网页的模型切换器会藏起 `exclusive_to` 和生物的类对不上的后端；设了 `locked_backend` 时只显示它。`/model` 和 TUI 的选择器只列可以选的模型。
 - 两个开关都关着时，KT 不加任何选择规则。普通生物选了某个绑定后端的模型，仍会走到供应商构建这一步，那里拒绝绑定后端（`ExternalBackendBindingError`）。声明了 `model` 的外部生物，每次选择都在下一轮之前从 `set_model()` 收到（别的后端的模型也一样），可以在里面拒绝；失败时恢复旧模型。没声明 `model` 时，所有切换都以 `ExternalCreatureUnsupportedError` 拒绝。
 
-## 测试一个包
+## 测试一个扩展包
 
-`kohakuterrarium.testing.external.ScriptedExternalCreature` 通过 host 按轮次脚本演出，并记录 KT 交给它的东西。想测某个默认行为，就写一个 `interfaces` 更少的子类；想端到端测一个包的绑定，就把它绑到一个测试后端上。
+`kohakuterrarium.testing.external.ScriptedExternalCreature` 通过 host 按轮次脚本演出，并记录 KT 交给它的东西。想测某个默认行为，就写一个 `interfaces` 更少的子类；想端到端测一个扩展包的绑定，就把它绑到一个测试后端上。

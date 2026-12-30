@@ -115,7 +115,7 @@ KT 重启后，进行中的 Drive 接着做。生物会被告知上一次尝试�
 
 `/goal` 以你的名义操作。不带 id 的命令，作用于这只生物最近一个适用该命令的 Drive；要选别的就给 id。`/goal set` 一定新建一个 Drive，直接写一句话、不带动作也一样：`/goal make every test pass`。
 
-`/goal set` 默认 `autonomy=continue_when_ready`：生物自己一直做，直到它认为目标达成。`autonomy=manual` 时，它现在做一轮，之后用 `/goal resume` 叫它做下一轮。`/goal list` 列出当前聚焦生物所在团队里所有还活着的带目标 Drive，连负责人一起列，所以交给别的生物的 Drive 也看得到。`/goal resume` 让暂停、等待或卡住的 Drive 重新跑起来，并给它一轮；对本来就在进行中的 manual Drive，就是单纯叫醒一次。带 id 时，已取消的 Drive 也能重新启动，原有内容都还在。已经有别的 Drive 活着时又新建一个，命令会把那些也报给你；每只生物同时进行的 Drive 数量由运行时限制，到上限时，命令会让你先暂停或取消一个。
+`/goal set` 默认 `autonomy=continue_when_ready`：生物自己一直做，直到它认为目标达成。`autonomy=manual` 时，它现在做一轮，之后用 `/goal resume` 叫它做下一轮。`/goal list` 列出当前聚焦生物所在团队里所有还活着的带目标 Drive，连负责人一起列，所以交给别的生物的 Drive 也看得到。`/goal resume` 让暂停、等待或卡住的 Drive 重新跑起来，并给它一轮；对本来就在进行中的 manual Drive，就是单纯叫醒一次。带 id 时，已取消的 Drive 也能重启，原有内容都还在。已经有别的 Drive 活着时又新建一个，命令会把那些也报给你；每只生物同时进行的 Drive 数量由运行时限制，到上限时，命令会让你先暂停或取消一个。
 
 在网页上、Python 里、通过 HTTP，或由生物用 `drive_create(kind="goal")` 建的 Drive，和用 `/goal` 建的是同一种东西。
 

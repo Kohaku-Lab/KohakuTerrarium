@@ -13,7 +13,7 @@ tags:
 
 1. **Agent 运行时**：生命周期、控制器循环、工具流水线、子代理、触发器、提示词组装、插件、等待模型服务。
 2. **持久化与记忆**：对话记录的持久化、上下文压缩。
-3. **生态瓶、Studio 与适配层**：图运行时、频道、environment 和 session 的区别、Studio 管理门面、API/CLI 适配层、组合代数、包系统、MCP、机器与进程、服务器、保留登录的浏览器。
+3. **生态瓶、Studio 与适配层**：图运行时、频道、environment 和 session 的区别、Studio 管理门面、API/CLI 适配层、组合代数、扩展包系统、MCP、机器与进程、服务器、保留登录的浏览器。
 
 最后一节[跨流程不变量](#跨流程不变量)收集了整个系统都要遵守的规则。
 
@@ -127,7 +127,7 @@ registry 初始化分三步：接上生物声明的工具；去掉当前供应�
 
 LLM 之后是一条改写链：插件可以改写最终的 assistant 文本，改写后运行时发一个 `assistant_message_edited` activity 事件，方便审计。
 
-包在 `kohaku.yaml` 里声明插件；`config.plugins[]` 里列出的插件在 Agent 启动时加载。
+扩展包在 `kohaku.yaml` 里声明插件；`config.plugins[]` 里列出的插件在 Agent 启动时加载。
 
 见 [concepts/modules/plugin.md](../concepts/modules/plugin.md)。
 
@@ -251,19 +251,19 @@ HTTP 路由这一侧走 `api/deps.py:get_service()`，以及 Studio 的路由和
 
 <a id="36-package--extension-系统"></a>
 
-### 3.6 包与扩展系统
+### 3.6 扩展包与扩展系统
 
 安装：`packages/install.py:install_package(source, editable=False)`。三种模式：git clone、本地复制、可编辑安装（放一个 `.link` 指针）。安装到 `~/.kohakuterrarium/packages/<name>/`。
 
 解析：`packages/resolve.py:resolve_package_path("@<pkg>/<sub>")` 顺着 `.link` 指针走，或者直接在目录里找。配置加载器（例如 `base_config: "@pkg/creatures/…"`）和 CLI 命令都用它。
 
-`kohaku.yaml` manifest 声明一个包的 `creatures`、`terrariums`、`tools`、`plugins`、`io`、`triggers`、`skills`、`commands`、`user_commands`、`prompts` / `templates`、`framework_hints`、`llm_presets` 和 `python_dependencies`。
+`kohaku.yaml` manifest 声明一个扩展包的 `creatures`、`terrariums`、`tools`、`plugins`、`io`、`triggers`、`skills`、`commands`、`user_commands`、`prompts` / `templates`、`framework_hints`、`llm_presets` 和 `python_dependencies`。
 
 术语：
 
-- **扩展（Extension）**：包提供的一个 Python 模块（工具、插件或 LLM preset）。
+- **扩展（Extension）**：扩展包提供的一个 Python 模块（工具、插件或 LLM preset）。
 - **插件（Plugin）**：生命周期 hook 的一个实现。
-- **包（Package）**：可安装的单位，里面可以有上面任意几种，再加配置。
+- **扩展包（Package）**：可安装的单位，里面可以有上面任意几种，再加配置。
 
 ### 3.7 MCP 集成
 

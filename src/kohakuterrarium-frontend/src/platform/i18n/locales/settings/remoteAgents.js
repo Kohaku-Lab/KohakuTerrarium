@@ -242,9 +242,9 @@ export default {
       "KT 退出或连接中断后，这个网址就失效。那时要在 ChatGPT 或 Claude 里移除 KT、用新网址重新添加，再回来允许一次。",
     "remote.agents.ways.more": "再打开一个网址",
     "remote.agents.ways.title": "Agent 如何连到这台电脑",
-    "remote.agents.ways.hint": "固定的网址在 KT 重新启动后会自动再打开，Agent 可以直接继续用。",
+    "remote.agents.ways.hint": "固定的网址在 KT 重启后会自动再打开，Agent 可以直接继续用。",
     "remote.agents.way.cloudflare_quick":
-      "不用账号，适合试用。网址每次都不同，所以每次重新启动后，都要在 ChatGPT 或 Claude 里重新添加 KT。",
+      "不用账号，适合试用。网址每次都不同，所以每次重启后，都要在 ChatGPT 或 Claude 里重新添加 KT。",
     "remote.agents.way.cloudflare_fixed":
       "网址固定。需要免费的 Cloudflare 账号，和一个由它管理的域名。",
     "remote.agents.way.ngrok": "网址固定。需要免费的 ngrok 账号，每月 20,000 个请求。",

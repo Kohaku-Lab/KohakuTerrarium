@@ -147,9 +147,9 @@ export default {
   "zh-CN": {
     "node.stopped": "运行生物的进程总是退出，现在停下来等你处理。对话都已保存。",
     "node.stoppedUntil": "运行生物的进程总是退出，所以先停下，{time} 再试一次。对话都已保存。",
-    "node.start": "重新启动",
+    "node.start": "重启",
     "node.diskFull": "磁盘已满。原有内容仍可查看，但腾出空间前无法保存新内容。",
-    "node.restarting": "运行生物的进程退出了，正在重新启动。",
+    "node.restarting": "运行生物的进程退出了，正在重启。",
     "node.busy": "有一步很长的操作占住了所有生物，做完才会继续。",
     "node.hangs":
       "生物从 {time} 起就没有响应：有一步操作卡住了所有生物。它可能还在执行。重启会结束这一步，那一轮之后由你决定要不要继续。",
@@ -182,9 +182,9 @@ export default {
     "settings.node.separate": "在自己的进程里",
     "settings.node.next": "下次启动 KohakuTerrarium 时生效",
     "settings.node.env": "环境变量 KT_NODE_PROCESS 选择了 {value}，优先于此设置。",
-    "settings.node.restart": "重新启动生物",
+    "settings.node.restart": "重启生物",
     "settings.node.restartHint": "对话会自动恢复，页面照常可用。",
-    "settings.node.restarted": "生物正在重新启动",
+    "settings.node.restarted": "生物正在重启",
     "settings.node.restartEnds": "现在重启会结束：{losses}。",
     "settings.node.restartFree": "现在重启，什么都不会丢。",
     "node.newCode.soon": "已更新：{packages}。生物马上就会用上新版本。",

@@ -30,7 +30,7 @@ export default {
   },
   "zh-CN": {
     "notifications.which": "显示哪些标记",
-    "behaviour.restart": "重新启动",
+    "behaviour.restart": "重启",
     "files.where": "文件位置",
     "files.where.sessions": "对话记录",
     "files.where.packages": "扩展包",

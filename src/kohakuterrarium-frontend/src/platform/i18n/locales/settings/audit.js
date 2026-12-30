@@ -253,7 +253,7 @@ export default {
       "本机发出的请求无需 Token 即可获得响应，本机浏览器中打开的其他网站也不例外。其他电脑仍需 Token。",
     "audit.settings.unread.title": "有些设置的值 KohakuTerrarium 看不懂",
     "audit.settings.unread.meaning":
-      "这些设置会被当作没有设置。后面是可以用的值：到启动 KohakuTerrarium 的地方或 config.toml 改好，再重新启动。",
+      "这些设置会被当作没有设置。后面是可以用的值：到启动 KohakuTerrarium 的地方或 config.toml 改好，再重启。",
     "audit.settings.damaged.title": "KohakuTerrarium 未能完整解析的配置文件",
     "audit.settings.damaged.meaning":
       "更改设置时会写一份新的文件。原来的内容还在，用下面的名称保存着：把需要的部分复制回去，再删掉保存的文件，这里就不会再列出。",
@@ -277,7 +277,7 @@ export default {
     "audit.packages.full_access.title": "已安装的扩展包能做 KohakuTerrarium 能做的所有事",
     "audit.packages.full_access.meaning":
       "它们的代码没有限制，也能用到你的密钥和文件。只留下你信任的。",
-    "audit.packages.untried.title": "尚未在此版本测试过的扩展包",
+    "audit.packages.untried.title": "未在此版本试过的扩展包",
     "audit.packages.untried.meaning":
       "作者还没有用这个版本的 KohakuTerrarium 试过，可能照样能用；用起来不对劲时，先更新它。",
     "audit.sandbox.commands.title": "当前电脑上的沙箱无法限制命令",

@@ -56,7 +56,7 @@ from kohakuterrarium import Studio, Terrarium, Creature, EngineEvent, EventFilte
 
 Studio 的命名空间有：
 
-- `studio.catalog`：包、内置内容、工作区里的生物和模块、模板、内省。
+- `studio.catalog`：扩展包、内置内容、工作区里的生物和模块、模板、内省。
 - `studio.identity`：API 密钥、Codex OAuth、LLM 模型配置/后端/默认值、原生工具设置、MCP、界面偏好。
 - `studio.sessions`：活动对话的生命周期，每只生物的聊天、控制和状态，拓扑、输出转发、插件、换模型、记忆搜索。
 - `studio.persistence`：保存下来的记录的列表、查找、继续、开分支、历史、查看器、产物和导出。

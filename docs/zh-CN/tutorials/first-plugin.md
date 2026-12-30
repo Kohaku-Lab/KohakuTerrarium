@@ -216,7 +216,7 @@ kt ui creatures/tutorial-creature
 
 ## 接下来读什么
 
-- [第一个包](first-package.md)：把插件交给别的生物和别人用。
+- [第一个扩展包](first-package.md)：把插件交给别的生物和别人用。
 - [插件概念](../concepts/modules/plugin.md)：插件为什么存在、能做成什么事，包括在插件里放一个 Agent 的用法。
 - [插件指南](../guides/plugins.md)：完整的 hook 参考，带例子。
 - [用法模式](../concepts/patterns.md)：“聪明守卫”和“无感记忆”这两种模式，把这里的思路做大。

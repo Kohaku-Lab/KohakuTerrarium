@@ -8,7 +8,7 @@ tags:
 
 # 配置文件参考
 
-生物、生态瓶、LLM profile、MCP 服务器和包 manifest 的所有配置字段。文件格式是 YAML（推荐）、JSON 或 TOML；生态瓶的配方只能用 YAML。
+生物、生态瓶、LLM profile、MCP 服务器和扩展包 manifest 的所有配置字段。文件格式是 YAML（推荐）、JSON 或 TOML；生态瓶的配方只能用 YAML。
 
 加载生物配置或配方时，`${VAR}` 和 `${VAR:default}` 会换成环境变量的值。在 Studio 里填过值的（见[只有你有的东西](../guides/raising-creatures.md#只有你有的东西)）优先用 Studio 的，它以 `variable:<name>` 的名字存在 `api_keys.yaml` 里。没设置、也没有默认值的变量会变成空字符串。在 MCP 服务器里，这条规则适用于 `command`、`args`、`env`、`url` 和 `headers`；而在 `mcp_servers.yaml` 里，没设置又没有默认值的变量算错误，那个 server 不会连接。`llm_profiles.yaml` 里只有 `base_url` 会替换，`api_keys.yaml` 里是密钥。其他设置文件的内容按原样读取。
 
@@ -18,7 +18,7 @@ tags:
 
 `base_config` 按这个顺序解析：
 
-1. `@<pkg>/<path-inside-pkg>` → `~/.kohakuterrarium/packages/<pkg>/<path-inside-pkg>`（可编辑安装的包会跟着 `<pkg>.link` 走）。
+1. `@<pkg>/<path-inside-pkg>` → `~/.kohakuterrarium/packages/<pkg>/<path-inside-pkg>`（可编辑安装的扩展包会跟着 `<pkg>.link` 走）。
 2. `creatures/<name>` → 从 Agent 文件夹往上找，取第一个包含它的文件夹，最多往上十层。
 3. 其他情况相对于 Agent 文件夹。
 
@@ -74,7 +74,7 @@ tags:
 | `spawn` | dict | `{}` | 否 | 一只生物下面最多能活着多少只生物：`first`、`ratio`、`limit`。见[帮手数量上限](#帮手数量上限)。 |
 | `attention` | dict | `{}` | 否 | 频道名 → 这只生物什么时候读那里的消息，和别的生物不一样时才写。见[频道消息什么时候读](#频道消息什么时候读)。 |
 | `output_wiring` | list | `[]` | 否 | 这只生物每轮的输出自动交给谁。见[输出转发](#输出转发)。 |
-| `skills` | list[str] | `[]` | 否 | 要启用的包里技能。包里的技能默认停用，列在这里才启用；`"*"` 启用找到的所有包技能。 |
+| `skills` | list[str] | `[]` | 否 | 要启用的扩展包里技能。扩展包里的技能默认停用，列在这里才启用；`"*"` 启用找到的所有扩展包技能。 |
 | `skill_index_budget_bytes` | int | `4096` | 否 | 系统提示词里自动调用的流程技能索引最多占多少字节。 |
 | `framework_hint_overrides` | dict[str,str] | `{}` | 否 | 用自己的文字替换系统提示词里的内置段落；空字符串表示去掉那一段。key 有 `framework.execution_model`、`framework.call_syntax`、`framework.output_model`、`framework.untrusted_content`、`framework.group_model`、`framework.group_growth`。`framework_hints` 是它的别名，这个字段为空时才读。 |
 | `disable_provider_tools` | list[str] | `[]` | 否 | 去掉生物自动得到的工具：当前后端的供应商原生工具，以及 MCP meta-tool。 |
@@ -82,7 +82,7 @@ tags:
 | `subagent_models`、`child_models` | dict[str,str] | `{}` | 否 | 子代理和它创建的帮手用什么模型。见[为单一生物覆盖模型设置](#为单一生物覆盖模型设置)。 |
 | `pwd_guard` | str | `"warn"` | 否 | 访问工作目录之外的文件时怎么办：`warn`（放行；某个路径第一次用到时，结果里会说一声）、`block`（一律拒绝）或 `off`（不检查）。工作目录只是默认位置，不是沙箱；要真正限制能力，用 `sandbox` 插件。 |
 | `works_at` | str | `""` | 否 | 工具[在另一个地方工作](../guides/work-elsewhere.md)：`user@host:/folder`、SSH 配置文件里的名称、`container:NAME:/folder`，或保存过的地点。生物本身留在这里。在团队里每个成员各有自己的。 |
-| `package_tools_here` | bool | `false` | 否 | 搭配 `works_at`：也使用包里没有说明在哪里工作的工具；它们在 KT 所在的电脑上运行。 |
+| `package_tools_here` | bool | `false` | 否 | 搭配 `works_at`：也使用扩展包里没有说明在哪里工作的工具；它们在 KT 所在的电脑上运行。 |
 
 ### Controller 块
 
@@ -159,7 +159,7 @@ codex/gpt-6.2-sol@reasoning=high,context=500k
 codex/gpt-6.2-sol@context=500000                # same budget
 ```
 
-标准标识用最短的写法记大小（`context=500k`、`context=1m`），所以存下来的选择器再解析还是同一个数。如果一个 `context` 组里每个选项都只设 `max_context`（旧的 `200k`／`1m` 写法，有些包里还在用），就按上面的数字选择来读：它不作为组列出，`context_window` 默认取最大的选项，名字不是大小的选项（比如 `long`）仍然解析成它对应的数字。选项里还改别的东西的 `context` 组保留原来的命名选项；其他值一律按大小解析。预设里有一个仅供参考的 `context_window`（KT 知道的模型窗口大小）。它什么也不限制：界面用它在 `max_context` 更大时提醒你。
+标准标识用最短的写法记大小（`context=500k`、`context=1m`），所以存下来的选择器再解析还是同一个数。如果一个 `context` 组里每个选项都只设 `max_context`（旧的 `200k`／`1m` 写法，有些扩展包里还在用），就按上面的数字选择来读：它不作为组列出，`context_window` 默认取最大的选项，名字不是大小的选项（比如 `long`）仍然解析成它对应的数字。选项里还改别的东西的 `context` 组保留原来的命名选项；其他值一律按大小解析。预设里有一个仅供参考的 `context_window`（KT 知道的模型窗口大小）。它什么也不限制：界面用它在 `max_context` 更大时提醒你。
 
 每个预设有哪些组和选项，见[内置功能里的 Variation groups](builtins.md#变体组)。
 
@@ -288,7 +288,7 @@ tools:
       request_replay: forbid
 ```
 
-在代码里构造时用 `MyTool(config=ToolConfig(request_replay="forbid"))`，`ToolConfig` 来自 `kohakuterrarium.modules.tool.base`。自定义工具和包里的工具配置也认这个保留选项，不会把它传给工具的构造函数。Studio 里没有这个字段的控件。
+在代码里构造时用 `MyTool(config=ToolConfig(request_replay="forbid"))`，`ToolConfig` 来自 `kohakuterrarium.modules.tool.base`。自定义工具和扩展包里的工具配置也认这个保留选项，不会把它传给工具的构造函数。Studio 里没有这个字段的控件。
 
 直接写的 `extra_body.tools` 条目也可以带 `request_replay: allow | forbid`。只有最后选定的工具列表决定 WebSocket 恢复。框架会从发出的 HTTP 和 WebSocket 工具定义里删掉这个字段；无效的声明会被拒绝。选定的策略在这个请求的各次 WebSocket 尝试中固定不变，修改只影响之后的请求。
 
@@ -545,7 +545,7 @@ output_wiring:
 
 ### 终止
 
-任何非零的门槛都会生效，从生物启动时开始计。达到其中一个，生物结束并说明是哪一个；重新启动后从零计起。输出里出现关键词时，关键词匹配会停下 Agent。
+任何非零的门槛都会生效，从生物启动时开始计。达到其中一个，生物结束并说明是哪一个；重启后从零计起。输出里出现关键词时，关键词匹配会停下 Agent。
 
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
@@ -760,7 +760,7 @@ attention:
 { "process": "same", "idle_minutes": 15 }
 ```
 
-- `separate`（默认）：某只生物卡住它的进程时，页面仍有响应；那个进程退出时，KT 重新启动它并打开它的对话。每个账号一个进程，各约 60 MB；两种模式下一只生物都约占 3 MB。
+- `separate`（默认）：某只生物卡住它的进程时，页面仍有响应；那个进程退出时，KT 重启它并打开它的对话。每个账号一个进程，各约 60 MB；两种模式下一只生物都约占 3 MB。
 - `same`：一个进程做所有事，省下这部分内存。生物卡住或弄垮进程时，页面跟着一起挂。
 - `idle_minutes`（默认 15；`0` 表示从不）：开了[账号](../guides/authentication.md)时，一个账号的进程闲了这么多分钟就退出，账号需要时再启动。没开账号时一直运行。
 
@@ -941,7 +941,7 @@ registrations:                    # left out: these two; written: only what it n
 
 ### `registrations`：已安装不等于已启用
 
-`registrations` 下每个 key 是一个注册项固定的 **name**，值是 `{ enabled: bool, unconditional_wake: bool, options: {...} }`。注册项要先**安装**（由某个包在 [`drive_registrations:`](#包-manifest-kohakuyaml) 这个 manifest 位置声明，或直接传给 `Terrarium`），*并且*在这里启用，它的 `kind` 才能被创建、校验、投影和调度。光安装什么都不会启用。打开运行时却没有任何启用的注册项会被拒绝。只有启用的注册项会被导入，也只有它们往提示词里加内容。
+`registrations` 下每个 key 是一个注册项固定的 **name**，值是 `{ enabled: bool, unconditional_wake: bool, options: {...} }`。注册项要先**安装**（由某个扩展包在 [`drive_registrations:`](#扩展包-manifest-kohakuyaml) 这个 manifest 位置声明，或直接传给 `Terrarium`），*并且*在这里启用，它的 `kind` 才能被创建、校验、投影和调度。光安装什么都不会启用。打开运行时却没有任何启用的注册项会被拒绝。只有启用的注册项会被导入，也只有它们往提示词里加内容。
 
 `unconditional_wake` 是框架层的策略，和扩展自己的 `options` 分开。默认 `false`：没有 `not_before` 或 `dependency_ids` 时，Drive 一直停在 `waiting`，直到被明确恢复。设 `true` 后，这个注册项对应的 kind 会自动从 `waiting` 变为 `active`。明确写的时间和依赖条件仍然要满足才能变；`paused` 和投递就绪状态不受影响。就绪回调仍然会收到 active 的记录，即使它们自己的投递条件还没满足。
 
@@ -982,7 +982,7 @@ apply_registration_wake_policy(registration, unconditional_wake=True)
 
 ### 按节点设置（Laboratory）
 
-设置的作用范围是**每个执行节点／配置目录**，不是每个配方，也不是每只生物。在 Laboratory 部署里，每个 worker 在自己的 `KT_CONFIG_DIR` 下有自己的 `drive-settings.yaml`；设置操作带一个目标节点，路由到将要运行这些 Drive 的机器，主机也是其中之一。能用哪些注册项按节点而定，因为包是按节点安装的。L4 多用户模式下，运维策略默认共享；每个用户的引擎拿到一份全新、不可变的解析结果，Drive 记录仍按用户分开。
+设置的作用范围是**每个执行节点／配置目录**，不是每个配方，也不是每只生物。在 Laboratory 部署里，每个 worker 在自己的 `KT_CONFIG_DIR` 下有自己的 `drive-settings.yaml`；设置操作带一个目标节点，路由到将要运行这些 Drive 的机器，主机也是其中之一。能用哪些注册项按节点而定，因为扩展包是按节点安装的。L4 多用户模式下，运维策略默认共享；每个用户的引擎拿到一份全新、不可变的解析结果，Drive 记录仍按用户分开。
 
 ---
 
@@ -1081,7 +1081,7 @@ presets:
 - `codex`：OpenAI Responses API 传输。不设 `base_url` 时走 ChatGPT 订阅的 Codex OAuth 登录；设了 `base_url`（自定义的 OpenAI Responses 兼容接口）就改用 API 密钥认证，不走 OAuth。只看 `base_url` 一项来区分。
 - `grok-subscription`：Grok 订阅，用它自己的登录。
 
-包可以添加更多类型（[自定义 LLM 后端](../guides/packages.md#自定义-llm-后端llm_backends)）。
+扩展包可以添加更多类型（[自定义 LLM 后端](../guides/packages.md#自定义-llm-后端llm_backends)）。
 
 旧的 `codex-oauth` 为向后兼容仍然接受，会归一化为 `codex`。
 
@@ -1128,7 +1128,7 @@ child_models:
 key 和选择器都要是非空字符串。`base_config` 按 key 合并这两个映射。生物里写的条目只替换 `llm_profiles.yaml` 里同名的 key；被创建的帮手自己发起调用时，不继承调用方的映射。
 
 - `subagents[].model` 写了具体模型时它优先。否则（即使写的是 `inherit`）按子代理名字查表，再退回父模型。没有 `subagent_models.default` 这种兜底。
-- 创建帮手时显式给的 `llm` 优先。包引用在**合并之后**由近到远匹配：全局里的精确引用胜过生物本地的祖先引用。帮手自己写的具体模型优先于 `child_models.default`。
+- 创建帮手时显式给的 `llm` 优先。扩展包引用在**合并之后**由近到远匹配：全局里的精确引用胜过生物本地的祖先引用。帮手自己写的具体模型优先于 `child_models.default`。
 
 ### OpenAI 兼容的重试
 
@@ -1254,7 +1254,7 @@ presets:
 
 ---
 
-## 包 manifest (`kohaku.yaml`)
+## 扩展包 manifest (`kohaku.yaml`)
 
 ```yaml
 name: my-package
@@ -1313,31 +1313,31 @@ python_dependencies:
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `name` | str | 包名；装到 `~/.kohakuterrarium/packages/<name>/`。 |
+| `name` | str | 扩展包名；装到 `~/.kohakuterrarium/packages/<name>/`。 |
 | `version` | str | 语义化版本号。 |
-| `description` | str | 这个包是干什么的。 |
+| `description` | str | 这个扩展包是干什么的。 |
 | `description_i18n` | dict[str,str] | 其他语言的 `description`，按界面语言区分：`zh-TW`、`zh-CN`、`ja`、`ko`、`de`。下面各列表里的每一项也可以在自己的 `description` 旁边带一份。网页和 ktui 显示它；缺哪种语言就显示 `description`。 |
-| `framework` | str | 作者用来试过这个包的 KT 版本，比如 `>=3.0,<4.0`。 |
-| `author`、`authors`、`license`、`homepage`、`repository`、`tags` | | 关于这个包的介绍信息。 |
-| `packages` | list | [需要的其他包](../guides/packages.md#需要的其他包)：`kt install` 能接受的写法，或 `{name, from}`。 |
+| `framework` | str | 作者用来试过这个扩展包的 KT 版本，比如 `>=3.0,<4.0`。 |
+| `author`、`authors`、`license`、`homepage`、`repository`、`tags` | | 关于这个扩展包的介绍信息。 |
+| `packages` | list | [需要的其他扩展包](../guides/packages.md#需要的其他扩展包)：`kt install` 能接受的写法，或 `{name, from}`。 |
 | `creatures` | list | `[{name, path?, description?}]`：生物配置，没写 `path` 时在 `creatures/<name>/` 下。 |
 | `terrariums` | list | `[{name, path?, description?}]`：生态瓶配置，没写 `path` 时在 `terrariums/<name>/` 下。 |
 | `tools` | list | `[{name, module, class}]`：提供的工具类。 |
 | `plugins` | list | `[{name, module, class}]`：提供的插件。 |
 | `subagents` | list | `[{name, module, config?}]`：提供的子代理。`config` 指模块里的 `SubAgentConfig`；不写时取名字等于 `name` 的那个，或模块里唯一的那个。 |
-| `io` | list | `[{name, module, class}]`：提供的输入／输出模块，按包里的名字解析。 |
+| `io` | list | `[{name, module, class}]`：提供的输入／输出模块，按扩展包里的名字解析。 |
 | `triggers` | list | `[{name, module, class}]`：提供的触发器类。 |
 | `chat_apps` | list | `[{name, title?, module, class}]`：联系 Gems 用的[聊天软件](../guides/custom-modules.md#聊天应用)。 |
 | `voice_services` | list | `[{name, title?, module, class}]`：听写语音或朗读的[服务](../guides/custom-modules.md#语音服务) |
 | `stickers` | list | `[{name, path}]`：[贴纸包](../guides/stickers.md#自己的贴纸包)，每个是带 `stickers.json` 的文件夹。 |
 | `llm_backends` | list | 增加 `backend_type` 的 [LLM 后端](../guides/packages.md#自定义-llm-后端llm_backends)。 |
 | `ui` | dict | 网页界面的部分。见 [UI 扩展](../guides/ui-extensions.md)。 |
-| `skills` | list | `[{name, path, description?}]`：提供的流程技能包。 |
+| `skills` | list | `[{name, path, description?}]`：提供的流程技能扩展包。 |
 | `commands` | list | `[{name, module, class, override?}]`：控制器的 `##name##` 命令。 |
 | `user_commands` | list | `[{name, module, class}]`：给人用的斜杠命令。 |
 | `drive_registrations` | list | `[{name, kind, module, class, description?}]`：确定性的 [Drive](../concepts/multi-agent/drive.md) 种类／策略注册项。在这里能被发现，但在 [`drive-settings.yaml`](#drive-设置-drive-settingsyaml) 里**启用之前不起作用**；扫描目录时列出它们，但不导入模块。 |
 | `prompts`／`templates` | list | `[{name, path}]`：给 Jinja `{% include %}` 复用的提示词片段。 |
-| `framework_hints` | dict[str,str] | 包级别对框架提示段落的覆盖表。`framework_hint_overrides` 是它的别名。 |
+| `framework_hints` | dict[str,str] | 扩展包级别对框架提示段落的覆盖表。`framework_hint_overrides` 是它的别名。 |
 | `llm_presets` | list | `[{name, provider, model, ...}]`：提供的 LLM 预设，字段和 [LLM profile](#llm-profile-kohakuterrariumllm_profilesyaml) 里的预设一样。 |
 | `python_dependencies` | list[str] | pip 的依赖写法。 |
 

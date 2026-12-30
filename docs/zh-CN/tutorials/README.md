@@ -28,9 +28,9 @@ tags:
 3. [第一次从 Python 使用](first-python-embedding.md)：在 Python 脚本里驱动一只生物：一轮一轮地跑、给它你自己的工具、保存对话。
 4. [第一个自定义工具](first-custom-tool.md)：写一个 `BaseTool` 子类，在配置里注册，让模型调用它。
 5. [第一个插件](first-plugin.md)：在框架的接缝处加行为：一个往提示词里注入内容，一个给工具调用把关。
-6. [第一个包](first-package.md)：把一个工具、一个带设置项的插件和一只生物放进同一个文件夹，让 `kt install` 能装。
-7. [在 Studio 做第一个包](first-package-in-studio.md)：在网页上做一只带自有工具的生物，搬到另一台电脑上。
-8. [分享包](sharing-a-package.md)：用 git 地址发给别人、发布下一个版本、上架到市场。
+6. [第一个扩展包](first-package.md)：把一个工具、一个带设置项的插件和一只生物放进同一个文件夹，让 `kt install` 能装。
+7. [在 Studio 做第一个扩展包](first-package-in-studio.md)：在网页上做一只带自有工具的生物，搬到另一台电脑上。
+8. [分享扩展包](sharing-a-package.md)：用 git 地址发给别人、发布下一个版本、上架到市场。
 
 ## 跑到服务器上以后
 

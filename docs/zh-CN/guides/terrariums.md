@@ -172,7 +172,7 @@ kt ui @kt-biome/terrariums/swe_team
 
 [ktui](ktui.md) 显示整个团队：每只生物、每个频道都是一个聊天，用 `alt+↑`、`alt+↓` 依次切换。你在频道里写的内容以 `human` 的身份发出去：没有 root 的团队，第一个任务就这么交给它。关系图页（`alt+2`）显示谁在哪里发言、收听。在网页上启动团队，用 **新对话**。
 
-凡是能填生物的地方，`kt ui` 和 `kt run` 都能填配方：带 `terrarium.yaml` 的文件夹、配方文件本身，或包引用。`kt run` 用于脚本和没人盯着的团队：
+凡是能填生物的地方，`kt ui` 和 `kt run` 都能填配方：带 `terrarium.yaml` 的文件夹、配方文件本身，或扩展包引用。`kt run` 用于脚本和没人盯着的团队：
 
 - `--mode ktui|tui|cli`：选界面。不给 `--mode` 时，你打的字交给 root，但只在终端里、并且没有任何成员带触发器或启动提示词时才这样；由 Discord 机器人或定时器唤醒的团队，没有终端也能运行。
 - `--llm <profile>`：给每只生物换模型
@@ -277,7 +277,7 @@ asyncio.run(main())
 
 更多用法（订阅事件、热插拔、单独的生物和配方并存）见[从 Python 使用](programmatic-usage.md)，以及 [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code) 里能直接运行的脚本（`terrarium_recipe.py`、`terrarium_hotplug.py`）。
 
-运行时引擎之上的管理工作（包、活跃对话的句柄、已保存记录的持久化、连接（attach）策略、编辑器流程），用 [`Studio`](studio.md)。
+运行时引擎之上的管理工作（扩展包、活跃对话的句柄、已保存记录的持久化、连接（attach）策略、编辑器流程），用 [`Studio`](studio.md)。
 
 <a id="输出接线"></a>
 

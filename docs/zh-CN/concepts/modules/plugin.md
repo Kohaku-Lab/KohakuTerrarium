@@ -66,11 +66,11 @@ tags:
 
 ## 我们怎么实现它
 
-`PluginManager` 在每次调 hook 之前，按启用/停用状态和 `should_apply(context)` 过滤插件。`bootstrap/plugins.py` 在 Agent 启动时加载配置里声明的插件；包里声明的插件通过 `kohaku.yaml` 被发现。
+`PluginManager` 在每次调 hook 之前，按启用/停用状态和 `should_apply(context)` 过滤插件。`bootstrap/plugins.py` 在 Agent 启动时加载配置里声明的插件；扩展包里声明的插件通过 `kohaku.yaml` 被发现。
 
 hook 之外还有两个扩展点：
 
-- **控制器命令。** 插件和包可以在控制器的命名空间里注册自定义的 `##name##` 命令。
+- **控制器命令。** 插件和扩展包可以在控制器的命名空间里注册自定义的 `##name##` 命令。
 - **终止投票者。** 插件可以提供一个接收 `TerminationContext` 的检查函数；任何一个检查函数都能让运行停下。
 
 <a id="于是你能做什么"></a>

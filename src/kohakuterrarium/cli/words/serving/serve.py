@@ -148,7 +148,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Restart them on the page: {url}": (
         "可以在頁面上重新啟動它們：{url}",
-        "可以在页面上重新启动它们：{url}",
+        "可以在页面上重启它们：{url}",
         "ページで再起動できます: {url}",
         "페이지에서 다시 시작할 수 있습니다: {url}",
         "Auf der Seite startest du sie neu: {url}",

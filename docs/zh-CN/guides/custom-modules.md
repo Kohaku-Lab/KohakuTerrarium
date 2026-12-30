@@ -30,7 +30,7 @@ tags:
 
 ## 一个自定义模块长什么样
 
-每个模块写在一个 Python 文件里（放哪都行，一般放在生物的文件夹下面，或者某个包里）。配置里用 `module: ./path/to/file.py` 加 `class: YourClass` 指到它。（不管哪种模块，YAML 的键都是 `class`。插件为了兼容旧写法还接受 `class_name`，见[插件](plugins.md)。）
+每个模块写在一个 Python 文件里（放哪都行，一般放在生物的文件夹下面，或者某个扩展包里）。配置里用 `module: ./path/to/file.py` 加 `class: YourClass` 指到它。（不管哪种模块，YAML 的键都是 `class`。插件为了兼容旧写法还接受 `class_name`，见[插件](plugins.md)。）
 
 所有模块接入的方式都一样，区别只是类里有哪些方法。
 
@@ -132,7 +132,7 @@ class UploadTool(BaseTool):
     path_arguments = {"media": "read", "save_to": "write"}
 ```
 
-这样内置的 `sandbox` 插件会在工具运行前，对每个声明过的参数套用 `fs_read` / `fs_write` / `fs_deny` 策略。值可以是一个路径，也可以是路径列表；相对路径按 Agent 的工作目录解析，和 `ToolContext.resolve_path` 一样。不声明的话沙箱看不到路径，所以包里会碰文件的工具一定要声明。插件在 `pre_tool_execute` 里通过 `tool` 关键字参数拿到工具实例。
+这样内置的 `sandbox` 插件会在工具运行前，对每个声明过的参数套用 `fs_read` / `fs_write` / `fs_deny` 策略。值可以是一个路径，也可以是路径列表；相对路径按 Agent 的工作目录解析，和 `ToolContext.resolve_path` 一样。不声明的话沙箱看不到路径，所以扩展包里会碰文件的工具一定要声明。插件在 `pre_tool_execute` 里通过 `tool` 关键字参数拿到工具实例。
 
 ### 声明网络使用
 
@@ -165,7 +165,7 @@ class ReportTool(BaseTool):
 
 ### 受限账号能用什么
 
-开了账号的服务器可以有[受限账号](authentication.md)，他们的生物不能执行命令。来自包的工具、插件、触发器、输入、输出、命令默认不给他们用，除非类里声明自己不启动程序，也不运行传给它的代码：
+开了账号的服务器可以有[受限账号](authentication.md)，他们的生物不能执行命令。来自扩展包的工具、插件、触发器、输入、输出、命令默认不给他们用，除非类里声明自己不启动程序，也不运行传给它的代码：
 
 ```python
 class LookupTool(BaseTool):
@@ -193,7 +193,7 @@ class CountLinesTool(BaseTool):
 
 没有说明的工具，这种生物不能用，直到用户打开**也使用我的扩展包里的工具**；打开后它在这里运行。继承内置工具的类要自己写出这个词。
 
-`"there"` 适合纯 Python 的类：只导入标准库、内置文件工具用到的 KT 模块，以及自己包里的模块。它拿到的 `ToolContext` 有那台电脑的 `working_dir`、`resolve_path` 和 `path_guard`，没有 agent 也没有 session。它在那边用和这里一样的 `options` 创建，所以**里面的密钥或密码也会发到那台电脑**。需要密钥的工具，写 `"here"` 或 `"here_with_files"` 更好。
+`"there"` 适合纯 Python 的类：只导入标准库、内置文件工具用到的 KT 模块，以及自己扩展包里的模块。它拿到的 `ToolContext` 有那台电脑的 `working_dir`、`resolve_path` 和 `path_guard`，没有 agent 也没有 session。它在那边用和这里一样的 `options` 创建，所以**里面的密钥或密码也会发到那台电脑**。需要密钥的工具，写 `"here"` 或 `"here_with_files"` 更好。
 
 在这里运行的工具只拿得到这里的文件：把那台电脑上的路径传给 `context.resolve_path`，它会抛出 `ValueError`。改成 `"here_with_files"` 并声明参数，工具就会拿到副本。
 
@@ -210,7 +210,7 @@ class CountLinesTool(BaseTool):
 
 ### 需要 UI 渲染器的工具
 
-有些工具只有客户端画得出它的界面时才有意义（比如 `kt.app` 这样的组件渲染器，或者某个包自己的渲染器 id），在 `requires_renderers` 里声明：
+有些工具只有客户端画得出它的界面时才有意义（比如 `kt.app` 这样的组件渲染器，或者某个扩展包自己的渲染器 id），在 `requires_renderers` 里声明：
 
 ```python
 class ShowBoardTool(BaseTool):
@@ -698,7 +698,7 @@ subagents:
 
 ## 打包自定义模块
 
-放进一个包里：
+放进一个扩展包里：
 
 ```
 my-pack/
@@ -728,7 +728,7 @@ python_dependencies:
 
 之后其他配置就可以用 `type: package` 引用它，框架从 `my_pack.tools.my_tool:MyTool` 取出这个类。
 
-见[包](packages.md)。
+见[扩展包](packages.md)。
 
 ## 测试自定义模块
 
@@ -746,7 +746,7 @@ async def _execute(self, args, **kwargs):
     return ToolResult(output=found)
 ```
 
-某个模块或插件让别人跟着遭殃时，KT 会绕开它继续运行，并指出它的名称和所在的包：
+某个模块或插件让别人跟着遭殃时，KT 会绕开它继续运行，并指出它的名称和所在的扩展包：
 
 | 代码做了什么 | 会怎样 |
 |---|---|
@@ -764,6 +764,6 @@ async def _execute(self, args, **kwargs):
 ## 延伸阅读
 
 - [插件](plugins.md)：在模块之间的*衔接处*加行为（pre/post hook）。
-- [包](packages.md)：把模块打包复用。
+- [扩展包](packages.md)：把模块打包复用。
 - [参考 / Python API](../reference/python.md)：`BaseTool`、`BaseInputModule`、`BaseOutputModule`、`BaseTrigger`、`SubAgentConfig`。
 - [概念 / 模块](../concepts/modules/README.md)：每种模块一页。

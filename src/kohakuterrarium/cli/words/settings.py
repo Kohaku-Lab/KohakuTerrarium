@@ -535,7 +535,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Saved (revision {number}). A running server takes it when it starts again. To check it: {command}": (
         "已儲存（版次 {number}）。執行中的伺服器重新啟動後採用。要檢查：{command}",
-        "已保存（版次 {number}）。运行中的服务器重新启动后采用。要检查：{command}",
+        "已保存（版次 {number}）。运行中的服务器重启后采用。要检查：{command}",
         "保存しました（リビジョン {number}）。動作中のサーバーには再起動後に反映されます。確認するには：{command}",
         "저장했습니다(리비전 {number}). 실행 중인 서버는 다시 시작할 때 적용합니다. 확인하려면: {command}",
         "Gespeichert (Fassung {number}). Ein laufender Server übernimmt es beim Neustart. Zum Prüfen: {command}",
@@ -556,14 +556,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The settings are right, and Drives are off. A running server ends them when it starts again.": (
         "設定沒問題，Drive 是關著的。跑著的伺服器重新啟動時會結束它們。",
-        "设置正确，Drive 已关闭。运行中的服务器重新启动时会结束它们。",
+        "设置正确，Drive 已关闭。运行中的服务器重启时会结束它们。",
         "設定は正しく、ドライブはオフです。動作中のサーバーは再起動時に終了させます。",
         "설정은 올바르고 드라이브는 꺼져 있습니다. 실행 중인 서버는 다시 시작할 때 끝냅니다.",
         "Die Einstellungen stimmen, und Drives sind aus. Ein laufender Server beendet sie beim Neustart.",
     ),
     "The settings are right. A running server takes them when it starts again.": (
         "設定正確。執行中的伺服器重新啟動後採用。",
-        "设置正确。运行中的服务器重新启动后采用。",
+        "设置正确。运行中的服务器重启后采用。",
         "設定は正しいです。動作中のサーバーには再起動後に反映されます。",
         "설정이 올바릅니다. 실행 중인 서버는 다시 시작할 때 적용합니다.",
         "Die Einstellungen stimmen. Ein laufender Server übernimmt sie beim Neustart.",
@@ -619,7 +619,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The sign-in for {name} is removed from this computer. Sessions that are open keep it until they start again.": (
         "{name} 的登入資料已從這台電腦移除。開著的對話在重新啟動前仍會保留。",
-        "{name} 的登录信息已从这台电脑移除。开着的对话在重新启动前仍会保留。",
+        "{name} 的登录信息已从这台电脑移除。开着的对话在重启前仍会保留。",
         "{name} のログイン情報をこのコンピューターから削除しました。開いているセッションでは、再起動するまで残ります。",
         "{name}의 로그인 정보를 이 컴퓨터에서 제거했습니다. 열려 있는 세션은 다시 시작할 때까지 유지합니다.",
         "Die Anmeldung für {name} ist von diesem Computer entfernt. Offene Sitzungen behalten sie, bis sie neu starten.",

@@ -61,8 +61,8 @@ $env:HTTPS_PROXY = "http://name:password@proxy.example:3128"
 
 | 地址 | 谁要用 |
 |---|---|
-| `github.com`、`*.githubusercontent.com` | 安装、更新、包的资源库，以及包本身 |
-| `pypi.org`、`files.pythonhosted.org` | KT 的包需要的 Python 包 |
+| `github.com`、`*.githubusercontent.com` | 安装、更新、扩展包的资源库，以及扩展包本身 |
+| `pypi.org`、`files.pythonhosted.org` | KT 的扩展包需要的 Python 包 |
 | 你的供应商的地址，比如 `api.openai.com` | 模型 |
 | `auth.openai.com`、`chatgpt.com` | 用 ChatGPT 登录，以及它的模型 |
 
@@ -77,7 +77,7 @@ $env:HTTPS_PROXY = "http://name:password@proxy.example:3128"
 | 一行安装 | `KT_INSTALL_BASE`：存放某个版本发布文件的文件夹地址 |
 | 更新 | 安装时用 `KT_FEED_URL`，或在设置里填自定义镜像，见[应用更新](app-update.md#自定义更新源镜像--离线服务器) |
 | Python 包，包括[浏览器](browser.md)要用的 | `PIP_INDEX_URL` 或 pip 设置里的 `index-url`；用 uv 时是 `UV_DEFAULT_INDEX` |
-| KT 的包 | `KT_MARKETPLACE_SOURCES`：见[包](packages.md)；git 的 `insteadOf` 把 GitHub 的地址转到你们自己的服务器 |
+| KT 的扩展包 | `KT_MARKETPLACE_SOURCES`：见[扩展包](packages.md)；git 的 `insteadOf` 把 GitHub 的地址转到你们自己的服务器 |
 | 浏览器用的 Chromium | `PLAYWRIGHT_DOWNLOAD_HOST` |
 | [贴纸](stickers.md) | `KT_STICKERS_URL` |
 | [在这台电脑上听写](voice.md)的模型 | 模型用 `HF_ENDPOINT`；运行模型的程序跟 Python 包从同一个地方下载 |
