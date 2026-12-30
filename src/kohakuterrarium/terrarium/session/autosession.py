@@ -42,6 +42,7 @@ from kohakuterrarium.terrarium.session.joined_name import write_name
 from kohakuterrarium.terrarium.session.observers import ObservingSessionStores
 from kohakuterrarium.terrarium.session.precopy import close_retired, drain_retired
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
@@ -339,7 +340,7 @@ def _end_session(
     store.close(update_status=False)
     delete_store_files(Path(store.path))
     for sidecar in drive_sidecar_family(store.path):
-        Path(sidecar).unlink(missing_ok=True)
+        remove_file(Path(sidecar))
     return True
 
 
