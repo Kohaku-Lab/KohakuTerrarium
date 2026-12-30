@@ -156,6 +156,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "그 기기는 이제 기다리지 않습니다",
         "das Gerät wartet nicht mehr",
     ),
+    "a library of KT does not fit; run `{command}`": (
+        "KT 有一個函式庫不相容；請執行 `{command}`",
+        "KT 有一个库不兼容；请运行 `{command}`",
+        "KT のライブラリの一つが合っていません。`{command}` を実行してください",
+        "KT의 라이브러리 하나가 맞지 않습니다. `{command}`을(를) 실행하세요",
+        "eine Bibliothek von KT passt nicht; führe `{command}` aus",
+    ),
     "the setup failed; see `{command}`": (
         "設定失敗；請看 `{command}`",
         "设置失败；请看 `{command}`",

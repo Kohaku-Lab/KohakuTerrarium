@@ -25,6 +25,7 @@ if TYPE_CHECKING:
 
 anyio = deferred_module("anyio")
 pydantic = deferred_module("pydantic")
+sdk = deferred_module("kohakuterrarium.mcp.sdk")
 _observe = deferred("kohakuterrarium.mcp.diagnose:HandshakeObserver")
 answer_of = deferred("kohakuterrarium.mcp.answers:answer_of")
 contents_of = deferred("kohakuterrarium.mcp.answers:contents_of")
@@ -72,7 +73,7 @@ def no_program_here(name: str) -> str:
 
 def _method_missing(exc: Exception) -> bool:
     """Whether ``exc`` is the server reporting an unsupported method."""
-    return getattr(getattr(exc, "error", None), "code", None) == _METHOD_NOT_FOUND
+    return sdk.code_of(exc) == _METHOD_NOT_FOUND
 
 
 def _never_sent(exc: Exception) -> bool:
@@ -82,35 +83,35 @@ def _never_sent(exc: Exception) -> bool:
 
 def _cut_off(exc: Exception) -> bool:
     """Whether the server ended while it worked on the request."""
-    error = getattr(exc, "error", None)
-    code, message = getattr(error, "code", None), getattr(error, "message", None)
-    return (code, message) == _CONNECTION_CLOSED
+    message = getattr(getattr(exc, "error", None), "message", None)
+    return (sdk.code_of(exc), message) == _CONNECTION_CLOSED
 
 
 async def _list_pages(fetch: Callable[..., Awaitable[Any]], key: str) -> list[Any]:
     """Collect the ``key`` items from every page of an MCP listing."""
     items: list[Any] = []
     seen: set[str] = set()
-    cursor: str | None = None
+    params = None
     while True:
-        page = await fetch(cursor=cursor)
-        items.extend(getattr(page, key))
-        cursor = getattr(page, "nextCursor", None)
+        page = await fetch(params=params)
+        items.extend(sdk.field(page, key))
+        cursor = sdk.field(page, "nextCursor")
         if not cursor or cursor in seen:
             return items
         seen.add(cursor)
+        params = sdk.types.PaginatedRequestParams(cursor=cursor)
 
 
 def _is_read_only(tool: Any) -> bool:
     said = getattr(tool, "annotations", None)
-    return getattr(said, "readOnlyHint", None) is True
+    return sdk.field(said, "readOnlyHint") is True
 
 
 def _tool_entry(tool: Any) -> dict[str, Any]:
     return {
         "name": tool.name,
         "description": tool.description or "",
-        "input_schema": getattr(tool, "inputSchema", None) or {},
+        "input_schema": sdk.field(tool, "inputSchema") or {},
         "read_only": _is_read_only(tool),
     }
 
@@ -120,7 +121,7 @@ def _resource_entry(item: Any, uri: Any, *, template: bool) -> dict[str, Any]:
         "uri": str(uri),
         "name": item.name,
         "description": item.description or "",
-        "mime_type": item.mimeType or "",
+        "mime_type": sdk.field(item, "mimeType") or "",
         "template": template,
     }
 
@@ -392,7 +393,7 @@ class MCPClientManager:
                     )
                 told = True
                 return
-            said = getattr(getattr(message, "root", None), "method", None)
+            said = getattr(getattr(message, "root", message), "method", None)
             if said == "notifications/tools/list_changed":
                 # Its answer comes on the stream that waits for this function.
                 task = asyncio.create_task(self._list_again(name))
@@ -409,12 +410,11 @@ class MCPClientManager:
             return None
 
         async def roots(_context: Any) -> Any:
-            from mcp.types import ListRootsResult, Root
-
             folder = self.folder()
             if folder is None:
-                return ListRootsResult(roots=[])
-            return ListRootsResult(roots=[Root(uri=folder.as_uri(), name=folder.name)])
+                return sdk.types.ListRootsResult(roots=[])
+            root = sdk.types.Root(uri=folder.as_uri(), name=folder.name)
+            return sdk.types.ListRootsResult(roots=[root])
 
         return roots
 
@@ -483,8 +483,8 @@ class MCPClientManager:
         """
         self._require(server_name)
         session = self._sessions.get(server_name)
-        if session is None:
-            session = await self._start_again(server_name, None)
+        if session is None or sdk.is_over(session):
+            session = await self._start_again(server_name, session)
         try:
             return await request(session)
         except Exception as e:
@@ -549,7 +549,7 @@ class MCPClientManager:
         answer = await asyncio.to_thread(
             answer_of, result, f"{server_name}/{tool_name}"
         )
-        if result.isError:
+        if sdk.field(result, "isError"):
             raise MCPToolError(
                 answer
                 if isinstance(answer, str)
@@ -605,7 +605,10 @@ class MCPClientManager:
                 raise
             templates = []
         entries = [_resource_entry(r, r.uri, template=False) for r in resources]
-        entries += [_resource_entry(t, t.uriTemplate, template=True) for t in templates]
+        entries += [
+            _resource_entry(t, sdk.field(t, "uriTemplate"), template=True)
+            for t in templates
+        ]
         return list({entry["uri"]: entry for entry in entries}.values())
 
     async def read_resource(
@@ -619,7 +622,7 @@ class MCPClientManager:
         """
         self._require_resources(server_name)
         try:
-            target = pydantic.AnyUrl(uri)
+            target = str(pydantic.AnyUrl(uri))
         except pydantic.ValidationError as e:
             raise ValueError(f"Invalid resource URI: {uri}") from e
         result = await self._ask(server_name, lambda s: s.read_resource(target))

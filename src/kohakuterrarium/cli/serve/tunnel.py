@@ -48,6 +48,7 @@ REASONS = {
     "fingerprint_wrong": "the program is not the published one, so it was deleted",
     "key_invalid": "this does not look like an ngrok key",
     "key_refused": "ngrok did not accept the key; run `{command}`",
+    "library_unfit": "a library of KT does not fit; run `{command}`",
     "login_failed": "the login at Cloudflare was not finished",
     "name_needed": "the desktop app needs the address of your proxy",
     "name_invalid": "this is not a name like kt.example.com",
@@ -74,6 +75,7 @@ REASONS = {
 
 # The commands that a reason names; the others name the log.
 _COMMANDS = {
+    "library_unfit": "kt doctor",
     "key_refused": "kt serve tunnel forget ngrok",
     "not_open": "kt serve tunnel",
 }

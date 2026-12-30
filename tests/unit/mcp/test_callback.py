@@ -15,12 +15,14 @@ import pytest
 from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.mcp import callback
 from kohakuterrarium.mcp.callback import BrowserCallback
+from kohakuterrarium.mcp.sdk import signed_in
 from kohakuterrarium.utils.network.staying import end_stays
 from kohakuterrarium.utils.timing.work_clock import WorkClock, counting
 
 STATE = "expected-state"
 CODE = "accepted-code"
 SITE = "https://auth.example/authorize"
+ISSUER = "https://auth.example"
 
 
 class _Browser:
@@ -157,7 +159,7 @@ async def test_saved_loopback_uri_is_reused(browser):
     async with _signing_in(cb, browser) as task:
         assert b"200 OK" in await _return(uri, code=CODE)
         await asyncio.wait_for(task, 30)
-    assert await cb.wait() == (CODE, STATE)
+    assert await cb.wait() == signed_in(CODE, STATE, None)
 
 
 async def test_no_other_program_gets_the_port_before_the_listener(monkeypatch, browser):
@@ -244,12 +246,12 @@ async def test_only_the_matching_return_ends_the_wait(browser):
     assert b"Cache-Control: no-store" in response
     assert b"Referrer-Policy: no-referrer" in response
     assert browser.urls == [_auth_url(cb)]
-    assert await cb.wait() == (CODE, STATE)
+    assert await cb.wait() == signed_in(CODE, STATE, None)
 
     async with _signing_in(cb, browser, state="state-two") as task:
-        await _return(cb.uri, code="two", state="state-two")
+        await _return(cb.uri, code="two", state="state-two", iss=ISSUER)
         await asyncio.wait_for(task, 30)
-    assert await cb.wait() == ("two", "state-two")
+    assert await cb.wait() == signed_in("two", "state-two", ISSUER)
 
 
 async def test_the_page_can_be_loaded_again_after_the_sign_in(browser):
@@ -260,7 +262,7 @@ async def test_the_page_can_be_loaded_again_after_the_sign_in(browser):
     assert b"Return to KT." in first
     assert await _return(cb.uri, code=CODE) == first
     assert await _return(cb.uri, code="another", state="wrong") == b""
-    assert await cb.wait() == (CODE, STATE)
+    assert await cb.wait() == signed_in(CODE, STATE, None)
 
 
 async def test_authorization_denied_fails_redirect(browser):

@@ -407,11 +407,12 @@ _ANDROID_STRIP_EXTRAS: dict[str, str] = {
     "uvicorn": "uvicorn",  # Preserve the base package without native extras.
 }
 
-# Pure-Python packages that ask for exactly one version of a package in
-# ``_ANDROID_URL_REFS``: the version that goes with the wheel there. pip ends the
-# build when the two do not fit.
+# Pure-Python packages held at one version. pydantic asks for exactly one version of a
+# package in ``_ANDROID_URL_REFS``: the one that goes with the wheel there, and pip ends
+# the build when the two do not fit. mcp is held as in ``scripts/build_release_tree.py``.
 _ANDROID_PINS: dict[str, str] = {
     "pydantic": "2.12.0",  # pydantic-core 2.41.1
+    "mcp": "1.30.0",
 }
 
 # Packages that need to be installed from a direct URL on Android

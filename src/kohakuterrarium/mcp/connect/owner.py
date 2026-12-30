@@ -98,7 +98,12 @@ class Connection:
         # Open succeeded — let the connect() caller proceed, then hold
         # the connection open until disconnect requests teardown.
         self._ready.set()
-        await self._close.wait()
+        try:
+            await self._close.wait()
+        except asyncio.CancelledError as e:
+            # The event loop ends; a transport left open would keep it from that.
+            await self._unwind(e, session, ctx)
+            raise
         try:
             await session.__aexit__(None, None, None)
         except Exception as e:

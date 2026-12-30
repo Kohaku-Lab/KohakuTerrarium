@@ -32,9 +32,10 @@ from kohakuterrarium.mcp.listing import (
 from kohakuterrarium.mcp.parameters import parameter_lines
 from kohakuterrarium.mcp.refused import said_no
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
-from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
 
+misfit = deferred("kohakuterrarium.utils.install.trouble:misfit")
 pydantic = deferred_module("pydantic")
 
 logger = get_logger(__name__)
@@ -790,10 +791,8 @@ class MCPConnectTool(BaseTool):
             return ToolResult(
                 output=f"Connected to {name}, {tool_names(info.tools)}", exit_code=0
             )
-        except ImportError:
-            return ToolResult(
-                error="MCP SDK not installed. Install with: pip install mcp"
-            )
+        except ImportError as e:
+            return ToolResult(error=misfit("mcp") or f"MCP cannot be used here: {e}")
         except MCPError as e:
             return ToolResult(error=said_no(name, e))
         except Exception as e:

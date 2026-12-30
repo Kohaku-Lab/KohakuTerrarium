@@ -111,8 +111,9 @@ dependencies = [
     "pymupdf>=1.24.3,<2",
     # >=11 floor for Chaquopy (Android) compat; the Image API we use is stable.
     "Pillow>=11.0.0",
-    # MCP 2.x removed APIs used by the current client integration.
-    "mcp>=1.30.0,~=1.30",
+    # What 1.x and 2.x spell differently is in mcp/sdk.py. !=: 3.x breaks KT. The packaged
+    # apps hold 1.x (scripts/build_release_tree.py, packaging/android/postcreate.py).
+    "mcp>=1.30.0,!=3.*,<3",
     "truststore>=0.10; sys_platform == 'darwin' or sys_platform == 'win32'",
     # Direct dep for the Android wheel URL ref (transitive via mcp).
     "rpds-py>=0.30.0",

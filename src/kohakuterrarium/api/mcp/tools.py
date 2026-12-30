@@ -6,7 +6,6 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Protocol
 
-from mcp.server.lowlevel import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.types import CallToolResult, ImageContent, TextContent, Tool, ToolAnnotations
 from starlette.applications import Starlette
@@ -19,6 +18,7 @@ from kohakuterrarium.api.mcp.delegation import call_delegation, delegation_tools
 from kohakuterrarium.core.jobs.waited import PromotionResult
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
+from kohakuterrarium.mcp.sdk import field, tool_server
 from kohakuterrarium.mcp_server.config import GlobalToolsConfig, MCPToolsConfig
 from kohakuterrarium.hosting.records import CALLER_SCOPE_KEY
 from kohakuterrarium.mcp_server.runtime import (
@@ -48,6 +48,7 @@ def _tool_list(runtime: ToolRuntime) -> list[Tool]:
     tools = []
     for schema in runtime.schemas():
         params = copy.deepcopy(schema.parameters)
+        params.setdefault("type", "object")
         params["additionalProperties"] = False
         bg = params.get("properties", {}).get("run_in_background")
         if bg is not None:
@@ -178,42 +179,38 @@ def create_app(
     )
     owner = pool if pool is not None else ToolRuntime(config, llm_factory=llm_factory)
     catalog = ToolCatalog(config, base_dir or Path.cwd()) if pool is not None else owner
-    server = Server(
-        config.name,
-        instructions=(
-            f"KT instance_id: {owner.instance_id}\n"
-            + (
-                "Registered workspace mode. No default workspace is selected. "
-                "Call workspaces to discover names. Every workspace tool requires workspace_id. "
-                "Unknown or expired job/session IDs must never be retried in another workspace. "
-                if pool is not None
-                else (
-                    f"Fixed workspace mode. Default working directory: {config.workspace}. "
-                    "Do not pass workspace_id to tools. No workspaces discovery tool is available. "
-                )
+    instructions = (
+        f"KT instance_id: {owner.instance_id}\n"
+        + (
+            "Registered workspace mode. No default workspace is selected. "
+            "Call workspaces to discover names. Every workspace tool requires workspace_id. "
+            "Unknown or expired job/session IDs must never be retried in another workspace. "
+            if pool is not None
+            else (
+                f"Fixed workspace mode. Default working directory: {config.workspace}. "
+                "Do not pass workspace_id to tools. No workspaces discovery tool is available. "
             )
-            + (
-                "KT tools and locally registered delegation targets. Creatures may run autonomous triggers. "
-                if config.delegation
-                else "KT tools only: no local LLM or autonomous turns. "
-            )
-            + "Workspace is the default directory, "
-            "not a sandbox. Read an existing file before you write over it; stale reads require rereading. "
-            "edit and multi_edit need only the exact text. "
-            "Jobs and file-read state belong to each workspace runtime. Each agent sees the results of its own jobs; "
-            "clients that use the same secret count as one agent. "
-            "Use run_in_background for long bash/python work, or job_promote for an already running job. "
-            "Use job_status/job_wait to retrieve results; background completion cannot send an automatic reply. "
-            "Job history is bounded and lost on restart. Never resubmit a write merely because its HTTP reply was lost."
-        ),
+        )
+        + (
+            "KT tools and locally registered delegation targets. Creatures may run autonomous triggers. "
+            if config.delegation
+            else "KT tools only: no local LLM or autonomous turns. "
+        )
+        + "Workspace is the default directory, "
+        "not a sandbox. Read an existing file before you write over it; stale reads require rereading. "
+        "edit and multi_edit need only the exact text. "
+        "Jobs and file-read state belong to each workspace runtime. Each agent sees the results of its own jobs; "
+        "clients that use the same secret count as one agent. "
+        "Use run_in_background for long bash/python work, or job_promote for an already running job. "
+        "Use job_status/job_wait to retrieve results; background completion cannot send an automatic reply. "
+        "Job history is bounded and lost on restart. Never resubmit a write merely because its HTTP reply was lost."
     )
 
-    @server.list_tools()
-    async def list_tools():
+    async def list_tools(scope):
         tools = [tool.model_copy(deep=True) for tool in _tool_list(catalog)]
         if pool is not None:
             for tool in tools:
-                params = tool.inputSchema
+                params = field(tool, "inputSchema")
                 params.setdefault("properties", {})["workspace_id"] = {
                     "type": "string",
                     "description": "Registered workspace name returned by workspaces.",
@@ -232,7 +229,7 @@ def create_app(
                 )
             )
         if more is not None:
-            tools += await more.list(server.request_context.request.scope)
+            tools += await more.list(scope)
         return tools
 
     async def dispatch(runtime, name, arguments, caller=""):
@@ -270,10 +267,8 @@ def create_app(
             result=result,
         )
 
-    @server.call_tool()
-    async def call_tool(name, arguments):
-        args = dict(arguments or {})
-        scope = server.request_context.request.scope
+    async def call_tool(scope, name, arguments):
+        args = dict(arguments)
         caller = scope.get(CALLER_SCOPE_KEY, "")
         if more is not None:
             answer = await more.call(scope, name, args)
@@ -289,21 +284,20 @@ def create_app(
         try:
             async with pool.use(workspace_id, caller) as runtime:
                 result = await dispatch(runtime, name, args, caller)
-                if result.structuredContent is not None:
-                    result.structuredContent.update(
+                data = field(result, "structuredContent")
+                if data is not None:
+                    data.update(
                         workspace_id=workspace_id,
                         instance_id=runtime.instance_id,
                         server_instance_id=pool.instance_id,
                     )
-                    if result.isError:
-                        result.structuredContent["recovery_hint"] = (
+                    if field(result, "isError"):
+                        data["recovery_hint"] = (
                             "Handles belong to their original workspace runtime and expire on restart/removal. Never replay side effects automatically."
                         )
                     result.content[0] = TextContent(
                         type="text",
-                        text=json.dumps(
-                            result.structuredContent, ensure_ascii=False, default=str
-                        ),
+                        text=json.dumps(data, ensure_ascii=False, default=str),
                     )
                 return result
         except (ValueError, RuntimeError, OSError) as exc:
@@ -315,6 +309,7 @@ def create_app(
                 }
             )
 
+    server = tool_server(config.name, instructions, list_tools, call_tool)
     manager = StreamableHTTPSessionManager(
         server,
         json_response=json_response,

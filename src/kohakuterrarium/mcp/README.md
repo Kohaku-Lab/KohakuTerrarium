@@ -39,9 +39,16 @@ sessions. Cross-process refresh is best effort. `kt mcp logout example --agent
 ./my-agent` forgets the local credentials; omit `--agent` for global entries.
 Restart active sessions to disconnect. Logout does not revoke a grant remotely.
 
-`oauth.py` restores SDK 1.x issuer metadata and expiry, and preserves non-rotated
-refresh tokens ([SDK #2270](https://github.com/modelcontextprotocol/python-sdk/issues/2270)).
+`oauth.py` restores the issuer metadata, the expiry and the issuer a kept token belongs
+to, and preserves non-rotated refresh tokens ([SDK #2270](https://github.com/modelcontextprotocol/python-sdk/issues/2270)).
 `callback.py` owns the browser interaction and loopback listener.
+
+## Versions of the SDK
+
+KT works with `mcp` 1.30 and later 1.x, and with 2.x. A difference is named in `sdk.py`
+and nowhere else; the tests around MCP run with either. As a client KT begins with
+`initialize` in both (protocol 2025-11-25). As a server on 2.x it also answers clients
+that speak 2026-07-28 without a handshake.
 
 ## Files
 
@@ -56,6 +63,7 @@ refresh tokens ([SDK #2270](https://github.com/modelcontextprotocol/python-sdk/i
 | `refused.py`  | A failure as one of KT's known reasons, for the chat |
 | `diagnose.py` | `HandshakeObserver` (fail fast on an HTTP error or refused connection during the handshake), `explain_failure` / `explain_timeout`: one typed `MCPError` naming the root cause |
 | `listing.py`  | Bounded text helpers, pagination bounds, server-instruction caps, and casefold keyword ranking for `mcp_list`                                                   |
+| `sdk.py`      | What the library `mcp` spells differently in 1.x and 2.x: its HTTP library, the names of fields, errors, sign-in answers, the low-level server |
 | `transports.py` | `MCP_TRANSPORT_NAMES` / `MCP_TRANSPORT_CHOICES` / `MCPTransportName`: the transport list the API, `kt config mcp`, rich CLI, ktui and web UI share; `normalize_mcp_transport`, `parse_transport`, `choice_for_transport` |
 | `tools.py`    | Six builtin tools (`@register_builtin`): `mcp_list`, `mcp_call`, `mcp_list_resources`, `mcp_read_resource`, `mcp_connect`, `mcp_disconnect`                                                    |
 

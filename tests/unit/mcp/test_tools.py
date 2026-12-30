@@ -215,7 +215,7 @@ _TYPED = MCPConnectionError("MCP server s: HTTP 401 Unauthorized")
         (MCPReadResourceTool, _malformed(), "MCP resource read failed: "),
         (MCPConnectTool, _TYPED, "MCP server s: HTTP 401 Unauthorized"),
         (MCPConnectTool, RuntimeError("no"), "Failed to connect to s: no"),
-        (MCPConnectTool, ImportError("no mcp"), "MCP SDK not installed."),
+        (MCPConnectTool, ImportError("no mcp"), "MCP cannot be used here: no mcp"),
     ],
     ids=[
         "call refused",

@@ -4,7 +4,6 @@ import asyncio
 import json
 from urllib.parse import parse_qs
 
-import httpx
 import pytest
 from mcp.shared.auth import (
     OAuthClientInformationFull,
@@ -17,6 +16,7 @@ from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.mcp import oauth
 from kohakuterrarium.mcp.client import MCPServerConfig
 from kohakuterrarium.mcp.diagnose import HandshakeObserver
+from kohakuterrarium.mcp.sdk import IS_FIRST, http
 
 URL = "https://resource.example/mcp"
 ISSUER = "https://issuer.example/"
@@ -67,9 +67,9 @@ async def test_public_without_backend(memory, monkeypatch):
     p = oauth.auth_for(config())
 
     async def send(self, request):
-        return httpx.Response(200, json={"ok": True})
+        return http.Response(200, json={"ok": True})
 
-    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", send)
+    monkeypatch.setattr(http.AsyncHTTPTransport, "handle_async_request", send)
     async with HandshakeObserver("streamable_http").client_factory(auth=p) as c:
         assert (await c.post(URL)).json() == {"ok": True}
     assert p.callback is None
@@ -115,13 +115,13 @@ async def test_refresh_and_logout(memory, monkeypatch, resource):
                 [resource] if resource else None
             )
             await asyncio.sleep(0)
-            return httpx.Response(
+            return http.Response(
                 200, json=dict(access_token="new", token_type="Bearer", expires_in=3600)
             )
         assert request.headers["authorization"] == "Bearer new"
-        return httpx.Response(200)
+        return http.Response(200)
 
-    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", send)
+    monkeypatch.setattr(http.AsyncHTTPTransport, "handle_async_request", send)
     async with HandshakeObserver("streamable_http").client_factory(auth=cold) as c:
         await asyncio.gather(c.post(URL), c.post(URL))
     assert calls == [ISSUER + "custom", URL, URL]
@@ -137,6 +137,44 @@ async def test_refresh_and_logout(memory, monkeypatch, resource):
     assert memory.value is None
 
 
+@pytest.mark.skipif(IS_FIRST, reason="1.x always asks for a sign-in after a 401")
+async def test_a_grant_kept_by_the_first_version_is_refreshed_after_a_401(
+    memory, monkeypatch
+):
+    """Fault: 2.x drops a grant that names no issuer, and the user signs in again."""
+    about = dict(
+        issuer=ISSUER,
+        authorization_endpoint=ISSUER + "auth",
+        token_endpoint=ISSUER + "token",
+        response_types_supported=["code"],
+    )
+    client = dict(client_id="client", issuer=ISSUER, redirect_uris=["http://127.0.0.1:5050/callback"])
+    kept = dict(access_token="old", token_type="Bearer", refresh_token="kept")
+    grant = dict(client=client, metadata=about, token=kept, expires=None)
+    memory.value = json.dumps(grant)
+    home = URL.removesuffix("/mcp") + "/"
+
+    async def send(self, request):
+        path = request.url.path
+        if "oauth-protected-resource" in path:
+            found = dict(resource=home, authorization_servers=[ISSUER])
+            return http.Response(200, json=found)
+        if ".well-known" in path:
+            return http.Response(200, json=about)
+        if path == "/token":
+            assert b"refresh_token=kept" in request.content
+            return http.Response(
+                200, json=dict(access_token="new", token_type="Bearer")
+            )
+        taken = request.headers["authorization"] == "Bearer new"
+        return http.Response(200 if taken else 401)
+
+    monkeypatch.setattr(http.AsyncHTTPTransport, "handle_async_request", send)
+    auth = oauth.auth_for(config())
+    async with HandshakeObserver("streamable_http").client_factory(auth=auth) as c:
+        assert (await c.post(URL)).status_code == 200
+
+
 @pytest.mark.parametrize("separate_clients", [False, True])
 async def test_public_requests_overlap(memory, monkeypatch, separate_clients):
     started = asyncio.Event()
@@ -146,9 +184,9 @@ async def test_public_requests_overlap(memory, monkeypatch, separate_clients):
         if request.content == b"first":
             started.set()
             await release.wait()
-        return httpx.Response(200)
+        return http.Response(200)
 
-    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", send)
+    monkeypatch.setattr(http.AsyncHTTPTransport, "handle_async_request", send)
     factory = HandshakeObserver("streamable_http").client_factory
     async with (
         factory(auth=oauth.auth_for(config())) as a,
@@ -181,9 +219,9 @@ async def test_delete_never_authorizes(memory, monkeypatch, expiry, expected):
 
     async def send(self, request):
         calls.append((request.method, request.headers.get("authorization")))
-        return httpx.Response(401, headers={"WWW-Authenticate": "Bearer"})
+        return http.Response(401, headers={"WWW-Authenticate": "Bearer"})
 
-    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", send)
+    monkeypatch.setattr(http.AsyncHTTPTransport, "handle_async_request", send)
     async with HandshakeObserver("streamable_http").client_factory(auth=p) as c:
         assert (await c.delete(URL)).status_code == 401
     assert calls == [("DELETE", expected)]
@@ -200,11 +238,11 @@ async def test_basic_challenge_stops_at_resource(memory, monkeypatch, cached):
 
     async def send(self, request):
         calls.append(str(request.url))
-        return httpx.Response(
+        return http.Response(
             401, headers={"WWW-Authenticate": 'Basic realm="internal"'}
         )
 
-    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", send)
+    monkeypatch.setattr(http.AsyncHTTPTransport, "handle_async_request", send)
     async with HandshakeObserver("streamable_http").client_factory(auth=p) as c:
         assert (await c.post(URL)).status_code == 401
     assert calls == [URL]
@@ -221,10 +259,10 @@ async def test_basic_challenge_stops_at_resource(memory, monkeypatch, cached):
 )
 async def test_challenge_handoff_and_cancellation(memory, status, headers):
     p = oauth.auth_for(config())
-    request = httpx.Request("POST", URL)
+    request = http.Request("POST", URL)
     flow = p.async_auth_flow(request)
     assert await anext(flow) is request
-    response = httpx.Response(
+    response = http.Response(
         status,
         request=request,
         headers=headers,
@@ -238,9 +276,9 @@ async def test_challenge_handoff_and_cancellation(memory, status, headers):
 async def test_callback_for_delayed_challenge(memory):
     p = oauth.auth_for(config())
     await p._initialize()
-    await p.on_response(httpx.Response(200, request=httpx.Request("POST", URL)))
+    await p.on_response(http.Response(200, request=http.Request("POST", URL)))
     assert p.callback is None
-    await p.on_response(httpx.Response(401, request=httpx.Request("POST", URL + "/")))
+    await p.on_response(http.Response(401, request=http.Request("POST", URL + "/")))
     assert p.callback.uri.startswith("http://127.0.0.1:")
     with pytest.raises(MCPConfigError):
-        await p.check_request(httpx.Request("POST", "http://unsafe.example/token"))
+        await p.check_request(http.Request("POST", "http://unsafe.example/token"))

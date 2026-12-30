@@ -14,8 +14,11 @@ from kohakuterrarium.hosting.records import (
 )
 from kohakuterrarium.mcp_server.endpoint import Endpoint, EndpointStore
 from kohakuterrarium.mcp_server.patience import Patience
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.process.interpreter import python_command
+
+misfit = deferred("kohakuterrarium.utils.install.trouble:misfit")
 
 # A busy computer needs its time to start Python; only then ``wait`` begins to count.
 _COMING_UP_SECONDS = 60
@@ -247,6 +250,7 @@ def _start(
                 result = status(store)
                 result["error"] = (
                     snapshot.get("error")
+                    or misfit("mcp")
                     or "MCP supervisor exited during startup; inspect server.log"
                 )
                 return result
