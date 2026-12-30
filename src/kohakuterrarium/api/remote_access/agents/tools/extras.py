@@ -10,6 +10,7 @@ from kohakuterrarium.api.remote_access.agents.store import Agent
 from kohakuterrarium.api.remote_access.agents.tools.manager import Managers
 from kohakuterrarium.api.remote_access.agents.tools.screen import AgentScreen
 from kohakuterrarium.hosting.records import CALLER_SCOPE_KEY
+from kohakuterrarium.mcp.sdk import made
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -82,7 +83,9 @@ class Extras:
 
 
 def _refused(text: str) -> CallToolResult:
-    return CallToolResult(content=[TextContent(type="text", text=text)], isError=True)
+    return made(
+        CallToolResult, content=[TextContent(type="text", text=text)], isError=True
+    )
 
 
 __all__ = ["Extras"]

@@ -166,7 +166,7 @@ def test_requirements_keep_only_what_android_can_install(project, monkeypatch):
     dropped += ["primp>=1.2.3", "lxml_html_clean>=0.4.0", "lxml-html-clean"]
     replaced = ["kohakuvault[fast]>=1.2.3,<2", "rpds-py>=0.30.0"]
     path = project / "app" / "requirements.txt"
-    changed = ["pydantic>=2.12.0,<3", "uvicorn[standard]>=0.34.0"]
+    changed = ["pydantic>=2.12.0,<3", "uvicorn[standard]>=0.34.0", "mcp>=1.30.0,<3"]
     lines = [*kept, *dropped, *changed, *replaced]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -177,6 +177,7 @@ def test_requirements_keep_only_what_android_can_install(project, monkeypatch):
             # The one version that asks for the core of the wheel below.
             "pydantic==2.12.0",
             "uvicorn>=0.34.0",
+            "mcp==1.30.0",
             *_wheels(
                 "kohakuvault",
                 f"{RELEASES}/v1.2.3/kohakuvault-1.2.3-cp313-cp313-android_24",

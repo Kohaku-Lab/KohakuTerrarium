@@ -14,8 +14,6 @@ from pathlib import Path
 
 import httpx
 import pytest
-from mcp import ClientSession
-from mcp.client.streamable_http import streamable_http_client
 
 from kohakuterrarium.api.mcp.tools import create_app
 from kohakuterrarium.mcp_server.config import GlobalToolsConfig
@@ -23,6 +21,11 @@ from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.service import is_running, status
 from kohakuterrarium.mcp_server.workspaces import WorkspaceRegistry
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from tests.helpers.network.mcp_agent import (
+    ClientSession,
+    client as mcp_client,
+    streamable_http_client,
+)
 from tests.helpers.network.ports import free_port
 from tests.helpers.waiting import wait_until, wait_until_sync
 
@@ -110,7 +113,7 @@ class _Endpoint:
 
     async def call(self, name, args=None):
         record = self.store.load_active(self.store.runtime()["run_id"])
-        async with httpx.AsyncClient(trust_env=False) as http:
+        async with mcp_client(trust_env=False) as http:
             async with streamable_http_client(
                 f"http://127.0.0.1:{record.port}/mcp/{record.secret}",
                 http_client=http,
@@ -583,8 +586,8 @@ class TestMCPServer:
             base_dir=tmp_path,
         )
         async with app.router.lifespan_context(app):
-            async with httpx.AsyncClient(
-                transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
+            async with mcp_client(
+                httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
             ) as http:
                 for path in ("/mcp", "/mcp/wrong", "/", "/mcp/" + secret + "/"):
                     for method in ("GET", "POST", "DELETE"):
@@ -980,9 +983,7 @@ class TestMCPServer:
             llm_factory=provider,
         )
         async with restarted.router.lifespan_context(restarted):
-            async with httpx.AsyncClient(
-                transport=httpx.ASGITransport(restarted)
-            ) as http:
+            async with mcp_client(httpx.ASGITransport(restarted)) as http:
                 async with streamable_http_client(
                     "http://127.0.0.1:8765/mcp/" + secret, http_client=http
                 ) as (read, write, _):

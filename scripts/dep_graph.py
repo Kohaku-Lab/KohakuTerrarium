@@ -86,6 +86,7 @@ FROM_ELSEWHERE = {
     "gi": "the packages of a Linux desktop",
     "httpcore": "httpx",
     "java": "Chaquopy, the Python of the Android app",
+    "jsonschema": "mcp",
     "onnxruntime": "on a creature's screen, for reading its text",
     "tomllib": "the standard library from Python 3.11 on",
     "watchfiles": "uvicorn[standard], but not on Android",

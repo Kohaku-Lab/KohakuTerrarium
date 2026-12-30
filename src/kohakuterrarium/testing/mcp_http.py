@@ -1,6 +1,6 @@
 """Local streamable-HTTP MCP server guarded by a bearer token, for tests.
 
-:func:`bearer_mcp_server` runs a real ``FastMCP`` streamable-HTTP app
+:func:`bearer_mcp_server` runs a real streamable-HTTP app of the SDK
 behind a ``Authorization: Bearer <token>`` check on an ephemeral
 loopback port, in its own thread and event loop, so sync clients
 (``TestClient``) and async tests can both reach it. Requests without
@@ -15,7 +15,9 @@ from contextlib import contextmanager
 from typing import Any, Iterator
 
 import uvicorn
-from mcp.server.fastmcp import FastMCP
+
+from kohakuterrarium.mcp.sdk import SMALL_SERVER
+from kohakuterrarium.utils.deferred import load
 
 _START_TIMEOUT_SECONDS = 15.0
 _GRACEFUL_SHUTDOWN_SECONDS = 5
@@ -23,7 +25,7 @@ _STOP_TIMEOUT_SECONDS = 15.0
 
 
 def _bearer_app(token: str) -> Any:
-    server = FastMCP("kt-bearer-test")
+    server = load(SMALL_SERVER)("kt-bearer-test")
 
     @server.tool()
     def echo(text: str) -> str:

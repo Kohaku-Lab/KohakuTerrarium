@@ -9,6 +9,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.remote_access.agents.tools.folders import Folders
+from kohakuterrarium.api.remote_access.ways.base import WayError
 from kohakuterrarium.hosting.records import CALLER_SCOPE_KEY, SECRET_HEADER
 from kohakuterrarium.mcp_server.config import GlobalToolsConfig
 from kohakuterrarium.utils.deferred import deferred
@@ -18,6 +19,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.api.remote_access.agents.tools.extras import Extras
 
 create_app = deferred("kohakuterrarium.api.mcp.tools:create_app")
+misfit = deferred("kohakuterrarium.utils.install.trouble:misfit")
 
 logger = get_logger(__name__)
 
@@ -69,7 +71,9 @@ class Workshop:
         except Exception as exc:
             logger.exception("The tools for agents ended")
             if not ready.done():
-                ready.set_exception(exc)
+                said = await asyncio.to_thread(misfit, "mcp")
+                unfit = WayError("library_unfit", said, said)
+                ready.set_exception(unfit if said else exc)
         finally:
             self._app = self._pool = None
 

@@ -88,6 +88,7 @@ from kohakuterrarium.testing.mcp_http import bearer_mcp_server, refused_loopback
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.utils.logging import ColoredFormatter
 
+from tests.helpers.network.mcp_agent import SMALL_SERVER_IMPORT
 from tests.helpers.waiting import wait_until
 
 # ---------------------------------------------------------------------------
@@ -99,7 +100,7 @@ from tests.helpers.waiting import wait_until
 _GREETER_SERVER = '''\
 import os
 
-from mcp.server.fastmcp import FastMCP
+FASTMCP
 from mcp.types import ToolAnnotations
 
 mcp = FastMCP(
@@ -153,7 +154,7 @@ def shout(text: str) -> str:
 @mcp.tool()
 def explode(reason: str) -> str:
     """Always raises — exercises the MCP error-result path."""
-    raise RuntimeError(f"boom: {reason}")
+    raise ToolError(f"boom: {reason}")
 
 
 if __name__ == "__main__":
@@ -164,7 +165,7 @@ _MATH_SERVER = '''\
 import subprocess
 import sys
 
-from mcp.server.fastmcp import FastMCP
+FASTMCP
 
 mcp = FastMCP("kt-math")
 
@@ -188,32 +189,32 @@ if __name__ == "__main__":
 '''
 
 
+_GREETER_SERVER = _GREETER_SERVER.replace("FASTMCP", SMALL_SERVER_IMPORT)
+_MATH_SERVER = _MATH_SERVER.replace("FASTMCP", SMALL_SERVER_IMPORT)
+
+# Written without the SDK, which adds resources and prompts.
 _TOOLS_ONLY_SERVER = """\
-import asyncio
+import json
+import sys
 
-from mcp.server.lowlevel import Server
-from mcp.server.stdio import stdio_server
-from mcp.types import TextContent, Tool
+PING = {"name": "ping", "description": "Reply.", "inputSchema": {"type": "object"}}
 
-server = Server("kt-tools-only")
-
-
-@server.list_tools()
-async def list_tools():
-    return [Tool(name="ping", description="Reply.", inputSchema={"type": "object"})]
-
-
-@server.call_tool()
-async def call_tool(name, arguments):
-    return [TextContent(type="text", text="pong")]
-
-
-async def main():
-    async with stdio_server() as (read, write):
-        await server.run(read, write, server.create_initialization_options())
-
-
-asyncio.run(main())
+for line in sys.stdin:
+    asked = json.loads(line)
+    match asked["method"]:
+        case "initialize":
+            result = {
+                "protocolVersion": asked["params"]["protocolVersion"],
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": "kt-tools-only", "version": "1"},
+            }
+        case "tools/list":
+            result = {"tools": [PING]}
+        case "tools/call":
+            result = {"content": [{"type": "text", "text": "pong"}]}
+        case _:
+            continue
+    print(json.dumps({"jsonrpc": "2.0", "id": asked["id"], "result": result}), flush=True)
 """
 
 
@@ -635,6 +636,14 @@ class TestMcpIntegration:
                 await manager.call_tool("greeter", "shout", {"text": "crash"})
             assert await ask() in ("BACK", "last greeted: nobody")
             assert manager.servers["greeter"].status == "connected"
+
+        # An event loop that ends without a goodbye still ends, and the server with it.
+        async def leave():
+            left = MCPClientManager()
+            await left.connect(_stdio_config("left", greeter_script))
+            return await left.call_tool("left", "shout", {"text": "bye"})
+
+        assert await asyncio.to_thread(asyncio.run, leave()) == "BYE"
 
         # Unknown tool on a connected server is rejected before any I/O.
         with pytest.raises(ValueError, match="not found on server 'greeter'"):
@@ -1539,6 +1548,10 @@ class TestMcpIntegration:
             assert (
                 await manager.call_tool("remote", "echo", {"text": "hi"}) == "echo: hi"
             )
+            # As long as a picture; the SDK's own limit for an event is 1 MB.
+            long = "x" * 3_000_000
+            answer = await manager.call_tool("remote", "echo", {"text": long})
+            assert answer == f"echo: {long}"
             await manager.disconnect("remote")
 
             # A server set up as the other of the two HTTP transports connects too.

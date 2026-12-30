@@ -12,6 +12,7 @@ from kohakuterrarium.api.auth.accounts.users import get_user_by_id
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.remote_access.agents.store import Agent
 from kohakuterrarium.errors import KTError
+from kohakuterrarium.mcp.sdk import made
 
 if TYPE_CHECKING:
     from kohakuterrarium.api.managers.keeper import Keeper
@@ -19,7 +20,8 @@ if TYPE_CHECKING:
 _NEWS = "kt_news"
 _LONGEST_WAIT = 25
 _FIRST = 20
-_NEWS_TOOL = Tool(
+_NEWS_TOOL = made(
+    Tool,
     name=_NEWS,
     description=(
         "What is new for you: words of the user from your page in KT, answers to what "
@@ -82,7 +84,8 @@ class Managers:
         specs = (await self._request(agent, "tools", {}))["tools"]
         return [
             *(
-                Tool(
+                made(
+                    Tool,
                     name=spec["name"],
                     description=spec["description"],
                     inputSchema=spec["parameters"],
@@ -118,7 +121,9 @@ class Managers:
 
 
 def _said(text: str, *, failed: bool = False) -> CallToolResult:
-    return CallToolResult(content=[TextContent(type="text", text=text)], isError=failed)
+    return made(
+        CallToolResult, content=[TextContent(type="text", text=text)], isError=failed
+    )
 
 
 __all__ = ["Managers"]

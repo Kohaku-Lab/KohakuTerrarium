@@ -28,13 +28,14 @@ def _found():
         ("kt-whole>=1", set()),
         ("kt-gone>=1", {("kt-gone", MISSING)}),
         ("kt-whole>=2", {("kt-whole", UNFIT)}),
-        # above KT's limit: no fault, unless it cannot be loaded or the line says ~=
+        # above KT's limit: no fault, unless it cannot be loaded or the line says ~= or !=
         ("kt-whole>=0.5,<1", {("kt-whole", NEWER)}),
         ("kt-shared<1", {("kt-shared", NEWER)}),
         ("kt-short<1", {("kt-short", UNFIT)}),
         ("kt-whole>=0.5,~=0.5", {("kt-whole", UNFIT)}),
         ("kt-whole~=1.0,<1.0", {("kt-whole", UNFIT)}),
         ("kt-whole!=1.0", {("kt-whole", UNFIT)}),
+        ("kt-whole>=0.5,!=1.*,<1", {("kt-whole", UNFIT)}),
         ("kt-short", {("kt-short", DAMAGED)}),
         ("kt-holed", {("kt-holed", DAMAGED)}),
         # what a library of KT needs is missing; how well it fits is that library's matter

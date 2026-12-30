@@ -11,6 +11,7 @@ export default {
     "remote.state.openHere":
       "Open, and this device came in here. If you close it, this device is cut off until somebody opens it again.",
     "remote.state.waiting": "Not reachable at the moment. KT tries again by itself.",
+    "remote.reason.library_unfit": "{detail}",
     "remote.reason.open_elsewhere": "Another KT on this computer has this address open.",
     "remote.shared":
       "kt mcp-serve has this address open too, so whoever comes in may reach either of the two. To stop that one, run: {command}",
@@ -171,6 +172,7 @@ export default {
     "remote.state.openHere":
       "已開啟，這個裝置就是從這裡進來的。關閉它之後，這個裝置會斷線，要等有人再次開啟才能連上。",
     "remote.state.waiting": "目前連不到，KT 會自己再試。",
+    "remote.reason.library_unfit": "{detail}",
     "remote.reason.open_elsewhere": "這台電腦上的另一個 KT 已經開啟了這個網址。",
     "remote.shared":
       "kt mcp-serve 也開著這個網址，所以 agent 或裝置可能連到兩者中的任何一個。要停止那一個，請執行：{command}",
@@ -320,6 +322,7 @@ export default {
     "remote.state.openHere":
       "已打开，这个设备就是从这里进来的。关闭它之后，这个设备会断开，要等有人再次打开才能连上。",
     "remote.state.waiting": "现在连不上，KT 会自己重试。",
+    "remote.reason.library_unfit": "{detail}",
     "remote.reason.open_elsewhere": "这台电脑上的另一个 KT 已经打开了这个网址。",
     "remote.shared":
       "kt mcp-serve 也开着这个网址，所以 Agent 或设备可能连到两者中的任何一个。要停止那一个，请执行：{command}",
@@ -470,6 +473,7 @@ export default {
     "remote.state.openHere":
       "開いています。このデバイスはここから入っています。閉じると、誰かがまた開くまでこのデバイスは切断されます。",
     "remote.state.waiting": "今は接続できません。KT が自動でもう一度試します。",
+    "remote.reason.library_unfit": "{detail}",
     "remote.reason.open_elsewhere": "このコンピューターの別の KT がこのアドレスを開いています。",
     "remote.shared":
       "kt mcp-serve もこのアドレスを開いているため、接続してきた相手がどちらにつながるかは決まりません。そちらを止めるには、次を実行します：{command}",
@@ -637,6 +641,7 @@ export default {
     "remote.state.openHere":
       "열려 있으며, 이 기기도 이 주소로 연결되어 있습니다. 닫으면 누군가 다시 열 때까지 이 기기의 연결이 끊깁니다.",
     "remote.state.waiting": "지금은 연결할 수 없습니다. KT가 스스로 다시 시도합니다.",
+    "remote.reason.library_unfit": "{detail}",
     "remote.reason.open_elsewhere": "이 컴퓨터의 다른 KT가 이 주소를 열고 있습니다.",
     "remote.shared":
       "kt mcp-serve도 이 주소를 열고 있어 에이전트나 기기가 둘 중 어느 쪽에든 연결될 수 있습니다. 그쪽을 중지하려면 다음을 실행하세요: {command}",
@@ -796,6 +801,7 @@ export default {
     "remote.state.openHere":
       "Offen, und dieses Gerät ist auf diesem Weg verbunden. Wenn du ihn schließt, ist dieses Gerät getrennt, bis jemand ihn wieder öffnet.",
     "remote.state.waiting": "Gerade nicht erreichbar. KT versucht es von selbst erneut.",
+    "remote.reason.library_unfit": "{detail}",
     "remote.reason.open_elsewhere":
       "Ein anderes KT auf diesem Computer hat diese Adresse geöffnet.",
     "remote.shared":

@@ -17,8 +17,6 @@ from http import HTTPStatus
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
-import httpx
-
 from kohakuterrarium import mcp
 from kohakuterrarium.errors import (
     MCPCommandNotFoundError,
@@ -26,10 +24,16 @@ from kohakuterrarium.errors import (
     MCPError,
     MCPTimeoutError,
 )
+from kohakuterrarium.mcp.sdk import code_of, http
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.outside.clients import with_transport
 
-SDK_DEFAULT_TIMEOUT = httpx.Timeout(30.0, read=300.0)
+misfit = deferred("kohakuterrarium.utils.install.trouble:misfit")
 
+SDK_DEFAULT_TIMEOUT = http.Timeout(30.0, read=300.0)
+
+# What using the SDK raises when it is another version than KT knows.
+_OTHER_VERSION = (ImportError, AttributeError, TypeError)
 _SSE_KINDS = {"sse", "http"}
 _AUTH_HINT = "check the headers/token"
 _PATH_HINT = "check the URL path (for example /mcp)"
@@ -121,7 +125,7 @@ class HandshakeObserver:
                 self.failure = outcome
                 self.failed.set()
 
-    def record_response(self, request: httpx.Request, response: httpx.Response) -> None:
+    def record_response(self, request: http.Request, response: http.Response) -> None:
         """Record a response; an error status may fail the handshake."""
         outcome = HTTPOutcome(
             request.method, str(request.url), status=response.status_code
@@ -130,20 +134,20 @@ class HandshakeObserver:
         if response.status_code >= 400:
             self._flag(outcome)
 
-    def record_error(self, request: httpx.Request, error: BaseException) -> None:
+    def record_error(self, request: http.Request, error: BaseException) -> None:
         """Record a request that raised; transport errors fail the handshake."""
         outcome = HTTPOutcome(request.method, str(request.url), error=error)
         self.last = outcome
-        if isinstance(error, httpx.TransportError):
+        if isinstance(error, http.TransportError):
             self._flag(outcome)
 
     def client_factory(
         self,
         headers: dict[str, str] | None = None,
-        timeout: httpx.Timeout | None = None,
-        auth: httpx.Auth | None = None,
-    ) -> httpx.AsyncClient:
-        """``httpx_client_factory`` for the SDK's ``sse_client`` / ``streamablehttp_client``."""
+        timeout: http.Timeout | None = None,
+        auth: http.Auth | None = None,
+    ) -> http.AsyncClient:
+        """``httpx_client_factory`` for the SDK's transports."""
         kwargs: dict[str, Any] = {"timeout": timeout or SDK_DEFAULT_TIMEOUT}
         if headers is not None:
             kwargs["headers"] = headers
@@ -158,27 +162,27 @@ class HandshakeObserver:
         hooks["request"] = [self._check_address, *hooks.get("request", ())]
         return ObservingClient(self, **kwargs)
 
-    async def _check_address(self, request: httpx.Request) -> None:
+    async def _check_address(self, request: http.Request) -> None:
         self.check(str(request.url))
 
 
-class ObservingClient(httpx.AsyncClient):
-    """``httpx.AsyncClient`` that reports every request's outcome to an observer."""
+class ObservingClient(http.AsyncClient):
+    """An ``AsyncClient`` that reports every request's outcome to an observer."""
 
     def __init__(self, observer: HandshakeObserver, **kwargs: Any) -> None:
-        super().__init__(**with_transport(httpx, kwargs))
+        super().__init__(**with_transport(http, kwargs))
         self._observer = observer
 
-    async def send(self, request: httpx.Request, **kwargs: Any) -> httpx.Response:
+    async def send(self, request: http.Request, **kwargs: Any) -> http.Response:
         try:
             response = await super().send(request, **kwargs)
         except Exception as e:
             challenge = request.extensions.get("kt_mcp_challenge")
-            if not challenge or isinstance(e, httpx.TransportError):
+            if not challenge or isinstance(e, http.TransportError):
                 self._observer.record_error(request, e)
                 raise
             status, header = challenge
-            response = httpx.Response(
+            response = http.Response(
                 status, request=request, headers={"WWW-Authenticate": header}
             )
         self._observer.record_response(request, response)
@@ -228,16 +232,16 @@ def _transport_error(
     message: str | None = None
     cls = MCPConnectionError
     match exc:
-        case httpx.TimeoutException():
+        case http.TimeoutException():
             message = f"timed out talking to {shown}: {reason}"
             cls = MCPTimeoutError
-        case httpx.ConnectError() if _is_tls(exc):
+        case http.ConnectError() if _is_tls(exc):
             message = f"TLS handshake with {shown} failed: {reason}"
-        case httpx.ConnectError() | ConnectionRefusedError():
+        case http.ConnectError() | ConnectionRefusedError():
             message = f"cannot connect to {shown}: {reason}"
-        case httpx.NetworkError() | ConnectionError():
+        case http.NetworkError() | ConnectionError():
             message = f"connection to {shown} failed: {reason}"
-        case httpx.RemoteProtocolError():
+        case http.RemoteProtocolError():
             message = f"{shown} broke the HTTP protocol: {reason}"
         case ssl.SSLError():
             message = f"TLS handshake with {shown} failed: {reason}"
@@ -277,7 +281,7 @@ def _stdio_error(
             f"MCP server {name}: command is not executable: {config.command}",
             server=name,
         )
-    elif type(exc).__name__ == "McpError" and "closed" in str(exc).lower():
+    elif code_of(exc) is not None and "closed" in str(exc).lower():
         ended = f"MCP server {name}: the server process exited before the handshake finished"
         err = MCPConnectionError(
             (
@@ -318,7 +322,7 @@ def explain_failure(
             return translated
     leaves = leaf_exceptions(exc)
     for leaf in leaves:
-        if isinstance(leaf, httpx.HTTPStatusError):
+        if isinstance(leaf, http.HTTPStatusError):
             return _status_error(
                 config, leaf.response.status_code, str(leaf.request.url), leaf
             )
@@ -332,7 +336,7 @@ def explain_failure(
             translated = _stdio_error(config, leaf, wrote)
             if translated is not None:
                 return translated
-        if type(leaf).__name__ == "McpError" and "terminated" in str(leaf).lower():
+        if code_of(leaf) is not None and "terminated" in str(leaf).lower():
             shown = display_url(config.url)
             err = MCPConnectionError(
                 f"MCP server {config.name}: {shown} ended the session ({leaf}); "
@@ -346,6 +350,8 @@ def explain_failure(
     if isinstance(root, asyncio.TimeoutError) and timeout is not None:
         return explain_timeout(config, observer, timeout)
     detail = f"{type(root).__name__}: {root}" if str(root) else type(root).__name__
+    if isinstance(root, _OTHER_VERSION) and (unfit := misfit("mcp")):
+        detail = unfit if isinstance(root, ImportError) else f"{detail}; {unfit}"
     err = MCPConnectionError(
         f"MCP server {config.name}: {detail}",
         server=config.name,
@@ -357,7 +363,7 @@ def explain_failure(
 
 def _has_request(exc: BaseException) -> bool:
     try:
-        return isinstance(exc, httpx.RequestError) and exc.request is not None
+        return isinstance(exc, http.RequestError) and exc.request is not None
     except RuntimeError:
         return False
 

@@ -10,6 +10,7 @@ from PIL import Image
 from kohakuterrarium.api.mcp.tools import _job_reply, _reply, create_app
 from kohakuterrarium.core.jobs.job import JobResult
 from kohakuterrarium.llm.message import ImagePart
+from kohakuterrarium.mcp.sdk import field
 from kohakuterrarium.mcp_server.config import MCPToolsConfig, GlobalToolsConfig
 from kohakuterrarium.mcp_server.workspaces import WorkspaceRegistry
 from kohakuterrarium.mcp_server.runtime import JobOperationResult
@@ -126,10 +127,10 @@ def test_pictures_and_errors_reach_the_program(tmp_path):
     for url in ("data:image/png;base64,aGVsbG8=", path.as_uri()):
         result = JobResult("image", output=[ImagePart(url=url)])
         text, picture = _reply({"job_id": "image"}, result=result).content
-        assert picture.mimeType == "image/png" and picture.data
+        assert field(picture, "mimeType") == "image/png" and picture.data
         assert json.loads(text.text)["job_id"] == "image"
-    assert _reply({"exit_code": 1}).isError
-    assert _reply({"error": "denied"}).isError
+    assert field(_reply({"exit_code": 1}), "isError")
+    assert field(_reply({"error": "denied"}), "isError")
 
 
 async def test_a_workspace_registered_later_is_found_and_not_loaded(tmp_path):
@@ -154,13 +155,13 @@ def test_retained_job_failure_is_successful_query(state, exit_code):
         "exit_code": exit_code,
     }
     reply = _job_reply(JobOperationResult(data))
-    assert not reply.isError
-    assert reply.structuredContent == data
+    assert not field(reply, "isError")
+    assert field(reply, "structuredContent") == data
     assert json.loads(reply.content[0].text) == data
-    assert _job_reply(
-        JobOperationResult({"job_id": "missing", "error": "Unknown job"}, "not_found")
-    ).isError
-    assert _reply(data).isError
+    missing = {"job_id": "missing", "error": "Unknown job"}
+    unknown = _job_reply(JobOperationResult(missing, "not_found"))
+    assert field(unknown, "isError")
+    assert field(_reply(data), "isError")
 
 
 async def test_the_secret_lets_in_under_every_name_and_nothing_else_does(tmp_path):

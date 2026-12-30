@@ -15,6 +15,7 @@ from kohakuterrarium.llm.message import (
     ImagePart,
     TextPart,
 )
+from kohakuterrarium.mcp.sdk import field
 from kohakuterrarium.utils.file.temp import user_temp_folder
 from kohakuterrarium.utils.media_types import ending
 
@@ -44,7 +45,7 @@ def kept_file(data: bytes, kind: str) -> Path:
 def answer_of(result: Any, source: str) -> str | list[ContentPart]:
     """The content of a tool's result; ``source`` names its pictures (blocking)."""
     parts = [_content(one, source) for one in result.content or ()]
-    structured = getattr(result, "structuredContent", None)
+    structured = field(result, "structuredContent")
     if not parts and structured is not None:
         parts = [json.dumps(structured, ensure_ascii=False, indent=2)]
     return _together(parts) or NOTHING
@@ -72,14 +73,14 @@ def _content(one: Any, source: str) -> str | ContentPart:
     if (text := getattr(one, "text", None)) is not None:
         return text
     if (data := getattr(one, "data", None)) is not None:
-        return _binary(data, getattr(one, "mimeType", None) or "", source)
+        return _binary(data, field(one, "mimeType") or "", source)
     return str(one)
 
 
 def _resource(one: Any, source: str) -> str | ContentPart:
     if (text := getattr(one, "text", None)) is not None:
         return text
-    return _binary(one.blob, one.mimeType or "", source)
+    return _binary(one.blob, field(one, "mimeType") or "", source)
 
 
 def _binary(data: str, kind: str, source: str) -> str | ContentPart:

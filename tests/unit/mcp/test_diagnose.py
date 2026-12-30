@@ -1,5 +1,6 @@
 """``mcp/diagnose.py``: what a person reads when a connection fails, from the
-exceptions the SDK and ``httpx`` really raise, and which certificates are trusted."""
+exceptions the SDK and its HTTP library really raise, and which certificates are trusted.
+"""
 
 import asyncio
 import ssl
@@ -7,7 +8,6 @@ import sys
 from datetime import datetime, timedelta, timezone
 from ipaddress import ip_address
 
-import httpx
 import pytest
 
 from kohakuterrarium.errors import (
@@ -25,6 +25,10 @@ from kohakuterrarium.mcp.diagnose import (
     explain_timeout,
     leaf_exceptions,
 )
+from kohakuterrarium.mcp.sdk import http
+from kohakuterrarium.utils.install import trouble
+from kohakuterrarium.utils.install.health import UNFIT, Fault
+from tests.helpers.network.mcp_agent import protocol_error
 
 if sys.version_info < (3, 11):  # pragma: no cover - CI runs 3.12+
     from exceptiongroup import BaseExceptionGroup, ExceptionGroup
@@ -83,7 +87,7 @@ async def test_mcp_tls_verification(tmp_path, monkeypatch, hostname_matches):
     async with await asyncio.start_server(reply, "127.0.0.1", 0, ssl=ctx) as srv:
         url = f"https://127.0.0.1:{srv.sockets[0].getsockname()[1]}/mcp"
         async with HandshakeObserver("streamable_http").client_factory() as client:
-            with pytest.raises(httpx.ConnectError) as caught:
+            with pytest.raises(http.ConnectError) as caught:
                 await client.post(url)
             assert diagnose._is_tls(caught.value)
         monkeypatch.setenv("SSL_CERT_FILE", str(ca))
@@ -91,12 +95,8 @@ async def test_mcp_tls_verification(tmp_path, monkeypatch, hostname_matches):
             if hostname_matches:
                 assert (await client.post(url)).status_code == 204
             else:
-                with pytest.raises(httpx.ConnectError, match="IP address mismatch"):
+                with pytest.raises(http.ConnectError, match="IP address mismatch"):
                     await client.post(url)
-
-
-class McpError(Exception):
-    """Named like the SDK's error, by which it is recognised."""
 
 
 def _remote(transport="streamable_http", url=URL):
@@ -111,9 +111,9 @@ def _remote(transport="streamable_http", url=URL):
 def _observed(outcome, *, transport="streamable_http", method="POST"):
     """An observer that saw one request end with a status or an exception."""
     observer = HandshakeObserver(transport)
-    request = httpx.Request(method, URL)
+    request = http.Request(method, URL)
     if isinstance(outcome, int):
-        observer.record_response(request, httpx.Response(outcome, request=request))
+        observer.record_response(request, http.Response(outcome, request=request))
     else:
         observer.record_error(request, outcome)
     return observer
@@ -171,13 +171,13 @@ def test_a_status_names_server_url_and_hint(status, transport, said):
 
 
 def _status_error():
-    request = httpx.Request("POST", URL)
-    response = httpx.Response(401, request=request)
-    return httpx.HTTPStatusError("401", request=request, response=response)
+    request = http.Request("POST", URL)
+    response = http.Response(401, request=request)
+    return http.HTTPStatusError("401", request=request, response=response)
 
 
 def _tls_error():
-    error = httpx.ConnectError("handshake failed")
+    error = http.ConnectError("handshake failed")
     error.__cause__ = ssl.SSLCertVerificationError("certificate verify failed")
     return error
 
@@ -193,14 +193,14 @@ def _tls_error():
             "check the headers/token",
         ),
         (
-            ExceptionGroup("g", [httpx.ConnectError("All attempts failed")]),
+            ExceptionGroup("g", [http.ConnectError("All attempts failed")]),
             None,
             MCPConnectionError,
             "cannot connect to http://127.0.0.1:9/mcp: All attempts failed",
         ),
         (
             RuntimeError("opaque"),
-            httpx.ConnectError("Connection refused"),
+            http.ConnectError("Connection refused"),
             MCPConnectionError,
             "cannot connect to http://127.0.0.1:9/mcp: Connection refused",
         ),
@@ -211,13 +211,13 @@ def _tls_error():
             "TLS handshake with http://127.0.0.1:9/mcp failed: handshake failed",
         ),
         (
-            httpx.ReadTimeout("read timed out"),
+            http.ReadTimeout("read timed out"),
             None,
             MCPTimeoutError,
             "timed out talking to http://127.0.0.1:9/mcp: read timed out",
         ),
         (
-            McpError("Session terminated"),
+            protocol_error(-32600, "Session terminated"),
             None,
             MCPConnectionError,
             "http://127.0.0.1:9/mcp ended the session (Session terminated); "
@@ -249,7 +249,7 @@ def test_the_root_cause_is_named(cause, observer, kind, said):
             "command not found: no-such-program",
         ),
         (
-            McpError("Connection closed"),
+            protocol_error(-32600, "Connection closed"),
             MCPConnectionError,
             "the server process exited before the handshake finished "
             "(Connection closed); run no-such-program by hand to see its error",
@@ -294,7 +294,7 @@ def test_a_timeout_tells_the_last_answer(observer, said):
 async def test_which_answers_end_a_handshake(transport, requests, failed, last):
     observer = HandshakeObserver(transport)
     answers = iter([status for _, status in requests])
-    answer = httpx.MockTransport(lambda request: httpx.Response(next(answers)))
+    answer = http.MockTransport(lambda request: http.Response(next(answers)))
     async with ObservingClient(observer, transport=answer) as client:
         for method, _ in requests:
             await client.request(method, URL)
@@ -305,25 +305,45 @@ async def test_which_answers_end_a_handshake(transport, requests, failed, last):
 
 async def test_a_refused_request_ends_a_handshake_only_while_it_lasts():
     def refuse(request):
-        raise httpx.ConnectError("Connection refused", request=request)
+        raise http.ConnectError("Connection refused", request=request)
 
     for lasts in (True, False):
         observer = HandshakeObserver("streamable_http")
         if not lasts:
             observer.disarm()
-        transport = httpx.MockTransport(refuse)
+        transport = http.MockTransport(refuse)
         async with ObservingClient(observer, transport=transport) as client:
-            with pytest.raises(httpx.ConnectError):
+            with pytest.raises(http.ConnectError):
                 await client.post(URL)
         assert observer.failed.is_set() is lasts
-        assert isinstance(observer.last.error, httpx.ConnectError)
+        assert isinstance(observer.last.error, http.ConnectError)
 
 
 async def test_the_sdk_may_choose_the_time_limits_of_its_client():
     observer = HandshakeObserver("sse")
     client = observer.client_factory(
-        headers={"Authorization": "Bearer x"}, timeout=httpx.Timeout(5, read=7)
+        headers={"Authorization": "Bearer x"}, timeout=http.Timeout(5, read=7)
     )
     assert client.headers["Authorization"] == "Bearer x"
     assert client.timeout.read == 7
     assert observer.client_factory().timeout.read == 300
+
+
+@pytest.mark.parametrize(
+    ("cause", "before"),
+    [
+        (ImportError("cannot import name 'sse_client'"), ""),
+        (TypeError("unexpected keyword"), "TypeError: unexpected keyword; "),
+    ],
+)
+def test_a_version_of_the_library_that_kt_cannot_use_is_named(
+    monkeypatch, cause, before
+):
+    """Fault: the user reads the name of a function of the library, and no way out."""
+    unfit = Fault("mcp", UNFIT, "3.0.0", ">=1.30.0,<3")
+    monkeypatch.setattr(trouble, "faults", lambda: [unfit])
+    monkeypatch.setattr(trouble, "repair_command", lambda *_: "pip install kt")
+    said = str(explain_failure(_remote(), cause, None, timeout=20))
+    start = f"MCP server sandbox: {before}mcp 3.0.0 does not fit, >=1.30.0,<3 is needed"
+    assert said.startswith(start)
+    assert said.endswith("pip install kt") and "\n" not in said
