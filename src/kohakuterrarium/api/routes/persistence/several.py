@@ -19,6 +19,7 @@ from kohakuterrarium.api.routes.persistence.projects.call import user_id_of
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.api.routes.persistence.saved import delete_named, session_names
 from kohakuterrarium.api.routing import Router
+from kohakuterrarium.session.reasons import said_in_all
 from kohakuterrarium.studio.persistence.deletion import joined_into_each
 from kohakuterrarium.studio.sessions.deleting import (
     describe_several,
@@ -86,8 +87,9 @@ async def delete_sessions(
     """Delete these sessions one after the other, as ``DELETE /{session_name}`` does.
 
     One that cannot be deleted does not stop the others: ``deleted`` has the names of
-    those that are gone and ``failed`` the others, each with its ``error``. ``joined``
-    has the names of those that went along because they had been joined into one.
+    those that are gone and ``failed`` the others, each with its ``error``, and ``said``
+    where the page has a sentence for it. ``joined`` has the names of those that went
+    along because they had been joined into one.
     """
     teams = await _teams(req.names, service, folders)
     joined = await run_in_persistence_executor(joined_into_each, list(teams.values()))
@@ -118,10 +120,10 @@ async def delete_sessions(
                 # Somebody else deleted it meanwhile.
                 done.append({"name": name})
                 continue
-            failed.append({"name": name, "error": str(exc.detail)})
+            failed.append(_refused(name, str(exc.detail)))
         except Exception as exc:  # noqa: BLE001 - told with its name
             logger.warning("a session was not deleted", session=name, error=str(exc))
-            failed.append({"name": name, "error": str(exc)})
+            failed.append(_refused(name, str(exc)))
     told = {one.get("artifacts") for one in done}
     waiting = [one["node"] for one in done if one.get("node_waits")]
     return {
@@ -133,3 +135,8 @@ async def delete_sessions(
         "node": ", ".join(dict.fromkeys(waiting)),
         "node_waits": bool(waiting),
     }
+
+
+def _refused(name: str, reason: str) -> dict[str, Any]:
+    said = said_in_all(reason)
+    return {"name": name, "error": reason} | ({"said": said} if said else {})

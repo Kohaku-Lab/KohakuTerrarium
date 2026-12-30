@@ -2,7 +2,7 @@
 
 import re
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 
 from kohakuterrarium.core.memory.model import NoteChange
 
@@ -25,6 +25,8 @@ _NUMBERED = re.compile(r"\b[A-Za-z\u00c0-\u024f]{3,}\s\d+(?:[.,:]\d+)*", re.ASCI
 _EAST_OR_SIGN = r"[^\W_\u3040-\u9fff\uac00-\ud7af]"
 # How much of a note is looked at.
 _CHARS = 20_000
+# The longest word looked at before a name; writing without spaces has longer ones.
+_WORD = 60
 _MIN_SHARED = 3
 # Of how many replaced names it is told where they still stand.
 MAX_REPLACED = 3
@@ -81,10 +83,22 @@ def replaced_names(before: str, now: str) -> list[str]:
 
 def _displaced(name: str, before: str, now: str, new: list[str]) -> bool:
     """Whether one of the ``new`` names stands behind the word ``name`` stood behind."""
-    for left, gap in re.findall(rf"(\S*\w\S*)(\s?){re.escape(name)}", before):
-        if any(f"{left}{gap}{one}" in now for one in new):
-            return f"{left}{gap}{name}" not in now
+    for left in _words_before(name, before):
+        if left in now and any(f"{left}{one}" in now for one in new):
+            return f"{left}{name}" not in now
     return False
+
+
+def _words_before(name: str, text: str) -> Iterator[str]:
+    """What stands before each ``name`` up to the last space, with a space between them."""
+    at = text.find(name)
+    while at >= 0:
+        near = text[max(0, at - _WORD) : at]
+        word = near[:-1] if near[-1:].isspace() else near
+        found = (word.split() or [""])[-1] if word[-1:].strip() else ""
+        if any(sign.isalnum() or sign == "_" for sign in found):
+            yield found + near[len(word) :]
+        at = text.find(name, at + len(name))
 
 
 def naming(name: str, others: Iterable[NoteChange]) -> list[NoteChange]:
