@@ -277,7 +277,7 @@ export default {
     "audit.packages.full_access.title": "已安装的扩展包能做 KohakuTerrarium 能做的所有事",
     "audit.packages.full_access.meaning":
       "它们的代码没有限制，也能用到你的密钥和文件。只留下你信任的。",
-    "audit.packages.untried.title": "尚未在此版本测试过的扩展包",
+    "audit.packages.untried.title": "未在此版本试过的扩展包",
     "audit.packages.untried.meaning":
       "作者还没有用这个版本的 KohakuTerrarium 试过，可能照样能用；用起来不对劲时，先更新它。",
     "audit.sandbox.commands.title": "当前电脑上的沙箱无法限制命令",

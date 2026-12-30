@@ -82,7 +82,7 @@ npm run build --prefix src/kohakuterrarium-frontend
 
 **一步一步带我做** 一次带你走通一种接法：ChatGPT 订阅、Claude Code 或 Google Antigravity（从安装开始）、OpenRouter 密钥，或其他供应商。开了账号的服务器只有管理员能做设置，其他人会看到提示：主机还没设置好。
 
-如果 KT 就跑在手机上，Claude Code 和 Antigravity 可以[直接装在手机里](connect-agents.md#在-android-应用里不需要电脑)。Grok 只能在电脑上运行：点 **连接电脑端的 KT** 就能连过去。
+如果 KT 就跑在手机上，Claude Code 和 Antigravity 可以[直接装在手机里](connect-agents.md#在-android-应用里不需要电脑)。Grok 只能在电脑上运行：点 **连接电脑上的 KT** 就能连过去。
 
 以后想改这些回答：
 

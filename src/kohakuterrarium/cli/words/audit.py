@@ -255,7 +255,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Packages not tried with this version": (
         "沒試過這個版本的套件",
-        "尚未在此版本测试过的扩展包",
+        "未在此版本试过的扩展包",
         "このバージョンで試されていないパッケージ",
         "이 버전에서 시험하지 않은 패키지",
         "Pakete, die mit dieser Version nicht erprobt sind",
