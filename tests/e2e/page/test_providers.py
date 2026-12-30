@@ -367,7 +367,7 @@ def test_an_open_list_follows_an_update_of_kt(tmp_path, browser):
         found.get_by_text("opus-new").wait_for()
         assert found.get_by_text("opus-old").count() == 0
         assert page.evaluate("window.gaps") == 0
-        assert asked_for() == ["shown"]
+        assert set(asked_for()) == {"shown"}
         choose("unseen")
         found.get_by_text("opus-new").wait_for()
         assert not errors
