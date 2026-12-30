@@ -7,7 +7,7 @@ from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.session.files import normalize_session_stem
+from kohakuterrarium.session.files import kept_path, normalize_session_stem
 from kohakuterrarium.llm.media.stored import (
     FileState,
     artifacts_dir_for,
@@ -69,6 +69,7 @@ class StoreHandleMixin:
         brief: bool,
     ) -> None:
         self._path = str(coerce_fs_path(path))
+        self._kept_path = kept_path(Path(self._path).absolute())
         # Read-only stores open existing files and never write to them.
         self._readonly = read_only
         self._snapshot = snapshot
@@ -141,8 +142,14 @@ class StoreHandleMixin:
 
     @property
     def path(self) -> str:
-        """Path to the .kohakutr file."""
+        """Path to the .kohakutr file, as whoever opened it wrote it."""
         return self._path
+
+    @property
+    def kept_path(self) -> str:
+        """The one name of this session, see ``session.files.kept_path``; the same for
+        every spelling of its folder and every format of its file."""
+        return self._kept_path
 
     @property
     def artifacts_dir(self) -> Path:

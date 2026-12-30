@@ -236,6 +236,17 @@ def paths_here(service: Any) -> dict[str, Path]:
     return {sid: Path(store.path) for sid, store in stores_here(service).items()}
 
 
+def kept_paths_here(service: Any) -> dict[str, str]:
+    """The ``kept_path`` of each of :func:`paths_here`."""
+    if (directory := directory_of(service)) is not None:
+        return {
+            session_id: graph.facts["kept_path"]
+            for session_id, graph in directory.graphs.items()
+            if graph.facts["path"]
+        }
+    return {sid: store.kept_path for sid, store in stores_here(service).items()}
+
+
 def stores_here(service: Any) -> dict[str, SessionStore]:
     """The files that this process has open for sessions, by session."""
     here = local_service(service)

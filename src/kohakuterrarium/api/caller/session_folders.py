@@ -33,6 +33,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
     listing_folder,
     resolve_session_path,
 )
+from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -65,11 +66,9 @@ class SessionFolders:
         return [folder for folder, owner in self.listed() if owner is None]
 
     def holds(self, path: str | Path) -> bool:
-        """Whether one of the folders lists the session file at ``path``."""
-        home = os.path.normcase(os.path.abspath(listing_folder(path)))
-        return any(
-            home == os.path.normcase(os.path.abspath(one)) for one in self._folders
-        )
+        """Whether one of the folders lists the session file at ``path`` (requires
+        blocking)."""
+        return file_key(listing_folder(path)) in map(file_key, self._folders)
 
     @property
     def own(self) -> Path:

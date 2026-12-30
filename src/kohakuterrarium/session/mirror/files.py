@@ -10,6 +10,7 @@ from typing import Any
 from weakref import WeakKeyDictionary
 
 from kohakuterrarium.errors import SessionLockedError
+from kohakuterrarium.session.files import kept_path, lasting_path
 from kohakuterrarium.session.machines.parts import PARTS_FOLDER, is_part
 from kohakuterrarium.session.mirror.channel_sync import keep_channel_message
 from kohakuterrarium.session.mirror.late import LateMessages
@@ -21,6 +22,7 @@ from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.run_state import read_lifecycle
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.alone import alone_in, is_open_to_write
+from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -50,6 +52,7 @@ class MirrorFilesMixin:
 
     def _init_files_state(self, mirror_dir: str | Path, max_open_stores: int) -> None:
         self._mirror_dir = Path(mirror_dir)
+        self._kept_dir = real_path(mirror_dir)
         self._stores: dict[str, SessionStore] = {}
         self._max_open_stores = max(1, max_open_stores)
         self._unused = Unused(self._rest_unused)
@@ -82,6 +85,14 @@ class MirrorFilesMixin:
         if saved is not None and (path := current_file(saved)).exists():
             return path
         return current_file(self._mirror_dir / f"{session_id}.kohakutr")
+
+    def kept_path_of(self, session_id: str) -> str:
+        """The ``kept_path`` of ``session_id``, for which the disk is looked at only when
+        it goes on in a saved file."""
+        path = self.path_of(session_id)
+        if path.parent == self._mirror_dir:
+            return lasting_path(self._kept_dir / path.name)
+        return kept_path(path)
 
     def continue_in(self, session_id: str, path: str | Path) -> None:
         """Mirror ``session_id`` into the saved file at ``path`` from now on.

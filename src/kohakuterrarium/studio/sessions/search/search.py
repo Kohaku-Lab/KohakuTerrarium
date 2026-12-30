@@ -21,7 +21,7 @@ from kohakuterrarium.errors import (
     SessionError,
     SessionNotFoundError,
 )
-from kohakuterrarium.session.files import normalize_session_stem
+from kohakuterrarium.session.files import kept_path, normalize_session_stem
 from kohakuterrarium.session.history.speaker import said_in
 from kohakuterrarium.session.search.results import HistoryFilter, keywords_only
 from kohakuterrarium.session.store import SessionStore
@@ -69,11 +69,12 @@ def _live_store_for_path(
     """
     if engine is None:
         return None, None
+    wanted = kept_path(path)
     for creature in engine.list_creatures():
         ag = creature.agent
         if ag and hasattr(ag, "session_store") and ag.session_store:
             ss = ag.session_store
-            if str(path) in str(getattr(ss, "_path", "")):
+            if ss.kept_path == wanted:
                 return ag, ss
     return None, None
 

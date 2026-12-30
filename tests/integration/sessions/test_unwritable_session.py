@@ -35,6 +35,7 @@ from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.utils.file.computer import HELD
 from tests.helpers.sessions.live_copy import copy_of_live
+from tests.helpers.system.links import link_folder
 from tests.helpers.system.drive_away import drive_away, errors_as_text
 from tests.helpers.system.other_process import run_elsewhere
 from tests.helpers.waiting import finish_within, wait_until
@@ -326,9 +327,12 @@ async def test_what_waits_when_kt_is_closed_is_there_at_the_next_start(
 
 
 async def test_a_session_opened_before_kt_starts_has_what_was_kept_aside(tmp_path):
-    """Also who left the team meanwhile, which is looked at before it is opened."""
+    """Also who left the team meanwhile, which is looked at before it is opened, and where
+    the folder of KT has two names, as that of an Android app has."""
+    (tmp_path / "data").mkdir()
+    link_folder(tmp_path / "user", tmp_path / "data")
     with ExitStack() as trouble:
-        async with Terrarium(session_dir=tmp_path / "sessions") as engine:
+        async with Terrarium(session_dir=tmp_path / "user" / "sessions") as engine:
             alice = await engine.add_creature(
                 _alice(tmp_path), llm=ScriptedLLM(["one", "two"])
             )
