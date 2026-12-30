@@ -9,7 +9,7 @@ import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -70,6 +70,12 @@ class OwnFolder:
         """The folder of the original that ``folder`` is the copy of."""
         inside = os.path.relpath(self.folder, self.root)
         return os.path.normpath(os.path.join(self.source, inside))
+
+    def placed_at(self, root: Path) -> "OwnFolder":
+        """The same copy where its ``root`` is now, or by another name of it."""
+        inside = os.path.relpath(self.folder, self.root)
+        folder = os.path.normpath(os.path.join(root, inside))
+        return replace(self, folder=folder, root=str(root))
 
 
 def _repo_of(working_dir: str) -> Repo | None:
@@ -180,8 +186,8 @@ def birth_of(root: Path) -> tuple[OwnFolder, str] | None:
     known = {one.name: said[one.name] for one in fields(OwnFolder) if one.name in said}
     try:
         # The copy may have moved with KT.
-        own = OwnFolder(**known | {"root": str(root)})
-    except TypeError:
+        own = OwnFolder(**known).placed_at(root)
+    except (TypeError, ValueError):
         return None
     return own, str(said.get("session") or "")
 

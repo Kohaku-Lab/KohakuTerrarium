@@ -27,6 +27,7 @@ from kohakuterrarium.terrarium.budding.folder import (
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
+from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -95,7 +96,7 @@ def worked_in(
 
 def _sessions_in(folders: Iterable[Path]) -> list[Path]:
     found: list[Path] = []
-    for folder in dict.fromkeys(folders):
+    for folder in dict.fromkeys(map(real_path, folders)):
         try:
             found += newest_sessions(folder)
         except OSError as exc:
@@ -126,9 +127,15 @@ def _folders_of(path: str, _stamp: tuple[int, ...]) -> tuple[tuple[str, ...], An
     rows = manifest.get("creatures") if isinstance(manifest, Mapping) else None
     named = [meta.get("pwd"), *(one.get("pwd") for one in rows or ())]
     folders = tuple(
-        one for one in named if isinstance(one, str) and PLACE in Path(one).parts
+        str(real_path(one))
+        for one in named
+        if isinstance(one, str) and PLACE in Path(one).parts
     )
     return folders, meta.get(SUCCESSOR_KEY)
+
+
+def _really_at(own: OwnFolder) -> OwnFolder:
+    return own.placed_at(real_path(own.root))
 
 
 def births_in(session: Path) -> list[OwnFolder]:
@@ -143,7 +150,7 @@ def births_in(session: Path) -> list[OwnFolder]:
         finally:
             dispose(table)
         owns = [row.get("own") for row in rows if isinstance(row, dict)]
-        return [OwnFolder(**own) for own in owns if isinstance(own, dict)]
+        return [_really_at(OwnFolder(**own)) for own in owns if isinstance(own, dict)]
     except Exception as exc:  # noqa: BLE001 - one session does not hide the others
         logger.info("Buds of a session not read", path=str(session), error=str(exc))
         return []
@@ -155,6 +162,7 @@ def _user_of(root: Path, used: Mapping[str, Path]) -> Path | None:
 
 def copies_in(place: Path, sessions: Iterable[Path]) -> list[Copy]:
     """Every copy below ``place``; ``sessions`` are the folders of saved sessions."""
+    place = real_path(place)
     roots = [root for one in _folders_in(place) for root in _folders_in(one)]
     if not roots:
         return []
@@ -247,7 +255,7 @@ def tidy_left(births: Iterable[OwnFolder], sessions: Iterable[Path]) -> None:
     They are the ones of a session that was just deleted. A session file from elsewhere
     may name any folder: only those of this KT count.
     """
-    home = config_dir()
+    home = real_path(config_dir())
     births = [
         one
         for one in births
