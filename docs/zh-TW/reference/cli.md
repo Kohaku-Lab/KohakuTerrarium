@@ -442,7 +442,7 @@ kt config edit [name]
 
 #### `kt config provider models`
 
-`kt config provider models <provider>` 會抓取目前的目錄並印出推論用的 ID。加上 `--save <model-id>` 會用回報的上限建立本地 preset；該供應商下已有同一模型的 preset 時，會印出它的名稱。支援目錄的供應商也會出現在設定頁的模型瀏覽器。
+`kt config provider models <provider>` 會抓取目前的目錄並印出推論用的 ID。清單由這台電腦上的程式產生時（例如 Claude Code），程式的版本會接著寫到 stderr。加上 `--save <model-id>` 會用回報的上限建立本地 preset；該供應商下已有同一模型的 preset 時，會印出它的名稱。支援目錄的供應商也會出現在設定頁的模型瀏覽器。
 
 #### `kt config provider add`
 

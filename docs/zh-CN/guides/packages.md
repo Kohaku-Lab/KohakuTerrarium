@@ -263,6 +263,7 @@ llm_backends:
     credentials: api_key            # api_key (default) | external | none
     subscription: false             # optional: a flat plan pays (default: only with external)
     model_discovery: true           # optional, exposes the catalog hook below
+    plan_windows: true              # optional, tells what is left of the subscription
 
 llm_presets:
   - name: my-model
@@ -324,7 +325,7 @@ class MyProvider(BaseLLMProvider):
 
   `kind` 可以是 `sign_in`（附上要在终端里运行的 `command`）、`program`（程序没装、版本太旧或启动不了）、`credit`、`limit`、`model`，或者 `kohakuterrarium.utils.refusal.OF_A_MODEL` 里的其他种类。`said` 放服务的原话，`note` 放扩展包自己的说明。没带这个属性的错误，按它的 `status_code` 和文字来判断。限额什么时候恢复，从 `error.body = {"error": {"type": "usage_limit_reached", "resets_at": 1790000000}}` 里读。
 - 属性 `error_class`（取值是 `kohakuterrarium.llm.recovery.errors.ErrorClass` 之一）决定 KT 出错后怎么办，不管错误文字写了什么：是 `SERVER` 或 `RATE_LIMIT` 时，生物会[等服务恢复](models-and-keys.md#模型没有回答时)再重新请求。不要在供应商代码里自己长时间等待，那样谁也看不到。
-- 列出已安装的后端类型时只读清单。请求模型目录时才加载供应商类，带着配置好的 `LLMBackend` 调用这个可选的异步 hook，不需要聊天实例。返回稳定的推理 ID，以及已知的 `max_context`、`max_output`、模态和推理档位。返回空列表表示查询成功、但一个模型也没有。目录读不到就抛异常。没实现这个 hook 的扩展包可以用静态预设。
+- 列出已安装的后端类型时只读清单。请求模型目录时才加载供应商类，带着配置好的 `LLMBackend` 调用这个可选的异步 hook，不需要聊天实例。返回稳定的推理 ID，以及已知的 `max_context`、`max_output`、模态和推理档位。列表由电脑上的程序生成时，`listed_by` 里写的程序名称和版本会显示在列表旁边。返回空列表表示查询成功、但一个模型也没有。目录读不到就抛异常。没实现这个 hook 的扩展包可以用静态预设。
 - `DiscoveredModel` 还可以带 `preset=`，一个建议预设字段的 dict：`variation_groups`、`reasoning_effort`、`service_tier`、`max_context`、`max_output`、`context_window`、`temperature`、`extra_body`、`provider_native_tools`。用户从目录保存模型时，这些字段优先于 KT 推断出来的值（推断依据是同一后端里最接近的同系列预设，或上报的推理档位）。它们和用户预设一样要过检查；不合法的建议会被丢掉并记一条警告日志，改用推断出的草稿。其他键会被忽略。
 
   ```python
@@ -343,6 +344,25 @@ class MyProvider(BaseLLMProvider):
       },
   )
   ```
+- 有 `plan_windows: true` 时，设置里供应商那一行、`/usage`、`kt usage`，以及被问到的生物，都会显示用户的订阅还剩多少，以时间窗口表示：
+
+  ```python
+  from kohakuterrarium.llm import plan_windows
+
+  window = {
+      "name": "",               # 适用范围；空字符串：全部
+      "minutes": 300,           # 长度；可选
+      "used_percent": 41,
+      "resets_at": 1790000000,  # 1970 年起的秒数；可选
+  }
+  plan_windows.keep("my-transport", [window])  # 会阻塞；用回答附带的数据
+
+  @classmethod
+  async def plan_windows(cls, backend):        # 可选：有人查看时去问服务
+      return [window]
+  ```
+
+  `keep` 会取代原有的数据；`whole=False` 时只取代它列出的窗口。数据存在 KT 文件夹里，显示时附上那次回答的时间，窗口重新计算后就消失。第三个参数标明数据属于哪个登录：`plan_windows.kept("my-transport", mark)` 只给回那个登录的数据，供类方法查出现在是谁登录时使用。没有类方法时，KT 显示 `keep` 收到的数据。什么都不知道时返回空列表，服务没回答时抛出异常。这个模块从 KT 3.0.3 开始有；更旧的 KT 忽略这个标志。
 - 和内置后端类型重名的条目会被忽略。两个扩展包声明同一个名字则报错。
 
 ## 安装方式

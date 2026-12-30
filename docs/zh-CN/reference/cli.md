@@ -444,7 +444,7 @@ kt config edit [name]
 
 #### `kt config provider models`
 
-`kt config provider models <provider>` 拉取当前的模型目录，打印推理用的 ID。加 `--save <model-id>`，会按返回的上限创建一个本地预设（preset）。该供应商下已经有这个模型的预设时，命令直接打印它的名称。支持目录的供应商，也会出现在设置里的模型浏览器中。
+`kt config provider models <provider>` 拉取当前的模型目录，打印推理用的 ID。列表由这台电脑上的程序生成时（例如 Claude Code），程序的版本会接着写到 stderr。加 `--save <model-id>`，会按返回的上限创建一个本地预设（preset）。该供应商下已经有这个模型的预设时，命令直接打印它的名称。支持目录的供应商，也会出现在设置里的模型浏览器中。
 
 #### `kt config provider add`
 

@@ -324,6 +324,7 @@ llm_backends:
     credentials: api_key            # api_key (default) | external | none
     subscription: false             # optional: a flat plan pays (default: only with external)
     model_discovery: true           # optional, exposes the catalog hook below
+    plan_windows: true              # optional, tells what is left of the subscription
 
 llm_presets:
   - name: my-model
@@ -413,7 +414,8 @@ class MyProvider(BaseLLMProvider):
 - Listing installed backend types reads the manifest. Requesting a model catalog
   loads the provider class and calls the optional async hook with its configured
   `LLMBackend`. It needs no chat instance. Return stable inference IDs and any
-  known `max_context`, `max_output`, modalities, and reasoning levels. An empty
+  known `max_context`, `max_output`, modalities, and reasoning levels. Where a program on the
+  computer makes the list, its name and version in `listed_by` stand beside it. An empty
   list represents a successful query with zero models. Raise an exception if
   the catalog could not be read. Packages that omit the hook can use static presets.
 - A `DiscoveredModel` may also carry `preset=`, a dict of suggested preset
@@ -441,6 +443,32 @@ class MyProvider(BaseLLMProvider):
       },
   )
   ```
+- With `plan_windows: true` the row of the provider in Settings, `/usage`, `kt usage` and a creature that
+  is asked show what is left of the user's subscription, as windows:
+
+  ```python
+  from kohakuterrarium.llm import plan_windows
+
+  window = {
+      "name": "",               # what it holds for; empty: everything
+      "minutes": 300,           # its length; optional
+      "used_percent": 41,
+      "resets_at": 1790000000,  # seconds since 1970; optional
+  }
+  plan_windows.keep("my-transport", [window])  # blocking; from what came along with an answer
+
+  @classmethod
+  async def plan_windows(cls, backend):        # optional: asks the service when somebody looks
+      return [window]
+  ```
+
+  `keep` replaces what was there, and with `whole=False` only the windows it names. The figures
+  lie in the KT folder, are shown with the time of the answer, and go when their window starts
+  over. A third argument marks the sign-in they belong to: `plan_windows.kept("my-transport", mark)`
+  gives them back for that one only, for a class method that finds out who is signed in now. Without the
+  class method KT shows what `keep` was given. Return an empty list when nothing is known, and
+  raise when the service does not answer. The module is there from KT 3.0.3 on; an older KT ignores
+  the flag.
 - A name equal to a built-in backend type is ignored. Two packages declaring
   the same name is an error.
 

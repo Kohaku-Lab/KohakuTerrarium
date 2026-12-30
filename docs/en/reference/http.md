@@ -1366,6 +1366,14 @@ Return `{"authenticated", "expired"?}`.
 Codex usage and what is left of its limits. Without a login `status` is `not_logged_in`, and
 `auth_expired` when only a new sign-in helps. `401`: the login could not be renewed just now.
 
+#### `GET /api/usage/plan?provider=NAME`
+
+What is left of the subscription of a provider: `codex`, `grok-subscription`, or one of a package
+with [`plan_windows`](../guides/packages.md#custom-llm-backends-llm_backends). `{"status", "captured_at",
+"windows": [{"name", "minutes", "used_percent", "resets_at", "measured_at"}]}`. `status` is `ok`,
+`no_data` when nothing is known, or `unavailable` when the provider did not answer. `measured_at` is
+the time of the answer that told the figure, null when it was asked now.
+
 ### Backends
 
 #### `GET /api/settings/backends`

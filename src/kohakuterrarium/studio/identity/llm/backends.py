@@ -138,6 +138,8 @@ def list_backends() -> list[dict[str, Any]]:
                 "parallel": backend.parallel,
                 "outage": outage_policy(name).to_dict(),
                 "model_discovery": supports_discovery(backend),
+                # Whether its package tells what is left of the subscription.
+                "plan_windows": bool(descriptor and descriptor.plan_windows),
                 "model_fields": list(model_fields(backend.backend_type)),
                 "built_in": source == "builtin",
                 "source": source,

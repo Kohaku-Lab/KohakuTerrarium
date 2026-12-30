@@ -143,6 +143,7 @@ def _model_to_row(model: discovery.DiscoveredModel) -> dict:
     row["registry_fields"] = sorted(model.registry_fields)
     row["default_reasoning_level"] = model.default_reasoning_level
     row["speed_tiers"] = [list(pair) for pair in model.speed_tiers]
+    row["listed_by"] = str(model.listed_by)
     return row
 
 
@@ -185,6 +186,7 @@ def _model_from_row(row) -> discovery.DiscoveredModel | None:
             else ""
         ),
         speed_tiers=tiers,
+        listed_by=row["listed_by"] if isinstance(row.get("listed_by"), str) else "",
     )
 
 

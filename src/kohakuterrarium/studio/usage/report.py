@@ -7,7 +7,7 @@ from typing import Any
 from kohakuterrarium.llm.cost import is_covered, made_media, provider_of
 from kohakuterrarium.llm.presets.own_prices import known_price
 from kohakuterrarium.studio.usage import DAYS, MOST_DAYS
-from kohakuterrarium.studio.usage.plans import Plan
+from kohakuterrarium.studio.usage.plans import Plan, Window
 from kohakuterrarium.studio.usage.recorded import Used
 from kohakuterrarium.studio.usage.spent import Session, Spent, Sum, start_of_day
 
@@ -208,11 +208,11 @@ def _first(one: tuple[Any, Any]) -> Any:
 def _plans(plans: list[Plan], found: Spent, say: Say) -> list[str]:
     lines = []
     for plan in plans:
-        left = "; ".join(
-            _left(window.name, window.used_percent, window.resets_at, say)
-            for window in plan.windows
-        )
-        told = left or say("the provider gave no figures now")
+        told = "; ".join(_left(window, say) for window in plan.windows)
+        if plan.measured_at is not None:
+            when = datetime.fromtimestamp(plan.measured_at)
+            told = say("{told} (as of {when:%a %d %b %H:%M})", told=told, when=when)
+        told = told or say("the provider gave no figures now")
         lines.append(f"- {plan.provider}: {told}")
     covered = {
         provider_of(used.model) for _, used in found.rows if is_covered(used.costs)
@@ -223,13 +223,26 @@ def _plans(plans: list[Plan], found: Spent, say: Say) -> list[str]:
     return ["", say("What is left of subscriptions:"), *lines] if lines else []
 
 
-def _left(name: str, used: float, resets_at: float | None, say: Say) -> str:
-    values = {"name": name, "left": f"{max(0, 100 - used):.0f}"}
-    if not resets_at:
+def _left(window: Window, say: Say) -> str:
+    words = (window.name, _span(window.minutes, say))
+    values = {
+        "name": " ".join(word for word in words if word) or "limit",
+        "left": f"{max(0, 100 - window.used_percent):.0f}",
+    }
+    if not window.resets_at:
         return say("{name}: {left}% left", **values)
-    when = datetime.fromtimestamp(resets_at)
+    when = datetime.fromtimestamp(window.resets_at)
     text = "{name}: {left}% left, starts over {when:%a %d %b %H:%M}"
     return say(text, **values, when=when)
+
+
+def _span(minutes: float | None, say: Say) -> str:
+    if not minutes:
+        return ""
+    hours = minutes / 60
+    if hours >= 48:
+        return say("{n} days", n=f"{hours / 24:.0f}")
+    return say("{n} hours", n=f"{hours:.0f}")
 
 
 __all__ = [

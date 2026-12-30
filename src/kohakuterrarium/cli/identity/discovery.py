@@ -1,9 +1,10 @@
 """List a provider's current models or save one as a local preset."""
 
 import asyncio
+import sys
 
 from kohakuterrarium.cli.words import reason, say
-from kohakuterrarium.llm.discovery.discovery import discover_models
+from kohakuterrarium.llm.discovery.discovery import discover_models, listed_by
 from kohakuterrarium.studio.identity.llm.profiles import save_discovered_model
 
 
@@ -13,6 +14,8 @@ def models_cli(provider: str, save: str | None = None) -> int:
         if save is None:
             for model in models:
                 print(f"{model.id}\t{model.name or model.id}")
+            if program := listed_by(models):
+                print(program, file=sys.stderr)
             if not models:
                 print(say("The provider named no models."))
             return 0

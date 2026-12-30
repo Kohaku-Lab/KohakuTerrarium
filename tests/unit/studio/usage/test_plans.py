@@ -30,9 +30,9 @@ def _answers(monkeypatch, codex, grok):
 async def test_only_what_is_signed_in(monkeypatch):
     _answers(monkeypatch, CODEX, {"status": "not_logged_in"})
     (codex,) = await plans.plans_left()
-    assert [(w.name, w.used_percent, w.resets_at) for w in codex.windows] == [
-        ("5 hours", 40, 9),
-        ("7 days", 5, None),
+    assert [(w.minutes, w.used_percent, w.resets_at) for w in codex.windows] == [
+        (300, 40, 9),
+        (10080, 5, None),
     ]
 
 

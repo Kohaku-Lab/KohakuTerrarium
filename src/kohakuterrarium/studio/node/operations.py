@@ -281,6 +281,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("media.remove", "media.set_up", "media.settings"),
         (),
     ),
+    "kohakuterrarium.studio.node.plans": (("plans.usage",), ()),
     "kohakuterrarium.studio.node.programs": (
         ("programs.look", "programs.prepare"),
         (),

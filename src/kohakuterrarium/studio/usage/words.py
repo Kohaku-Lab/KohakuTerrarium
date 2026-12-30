@@ -229,6 +229,15 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{name}: {left}% 남음, {when:%Y-%m-%d %H:%M}에 초기화",
         "{name}: noch {left} %, beginnt neu am {when:%d.%m. %H:%M}",
     ),
+    "{n} hours": ("{n} 小時", "{n} 小时", "{n} 時間", "{n}시간", "{n} Stunden"),
+    "{n} days": ("{n} 天", "{n} 天", "{n} 日間", "{n}일", "{n} Tage"),
+    "{told} (as of {when:%a %d %b %H:%M})": (
+        "{told}（截至 {when:%Y-%m-%d %H:%M}）",
+        "{told}（截至 {when:%Y-%m-%d %H:%M}）",
+        "{told}（{when:%Y-%m-%d %H:%M} 時点）",
+        "{told}({when:%Y-%m-%d %H:%M} 기준)",
+        "{told} (Stand {when:%d.%m. %H:%M})",
+    ),
     "the provider gave no figures now": (
         "供應商現在沒有提供數字",
         "供应商现在没有提供数字",

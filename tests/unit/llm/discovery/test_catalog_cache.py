@@ -242,6 +242,7 @@ async def test_all_of_a_model_is_there_after_a_restart():
         reasoning_levels=("low",),
         default_reasoning_level="low",
         speed_tiers=(("fast", "priority"),),
+        listed_by="My Program 1.2",
         registry_fields=frozenset({"max_context"}),
         preset={"extra_body": {"tags": ["a", "b"], "thinking": {"budget": 1}}},
     )

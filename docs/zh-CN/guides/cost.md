@@ -21,7 +21,7 @@ tags:
 | 看你上次来过之后用了多少，按对话分 | **实验室** 最下面那一行 | | |
 | 看所有对话最近几天用了多少 | | `/usage` | `kt usage`、`kt usage 30` |
 | 看某个 [Gems](gems.md) 用了多少，包括它开的对话 | 它的页面上，名字下面 | `/usage` | |
-| 看 Codex 或 Grok 订阅还剩多少 | 设置 → **供应商** | `/usage` | `kt usage` |
+| 看 Codex、Grok 或 Claude Code 订阅还剩多少 | 设置 → **供应商** | `/usage` | `kt usage` |
 | 换个便宜的模型 | [模型与密钥](models-and-keys.md) | `/model` | `kt model default <name>` |
 | 压缩换个便宜的模型 | 设置 → **模型** → **压缩用的模型** | 全屏下：设置 → **压缩用的模型** | |
 | 赶在缓存过期前把长对话压缩成摘要 | 设置 → **模型** → **闲置时压缩** | 全屏下：设置 → **闲置时压缩** | `kt config compaction set when_idle on` |

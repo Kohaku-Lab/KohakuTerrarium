@@ -11,8 +11,8 @@
           <div v-for="{ kind, backend, program } in providers.have" :key="backend.name" :data-place="places[backend.name]">
             <CodexEntry v-if="kind === 'codex'" :backend="backend" :node="providers.node" :again="providers.logins" :extra="ownItems(backend)" @login="signIn" @changed="providers.load" />
             <GrokEntry v-else-if="kind === 'grok'" :backend="backend" :node="providers.node" :extra="ownItems(backend)" @changed="providers.load" />
-            <ProgramEntry v-else-if="kind === 'program'" :backend="backend" :program="program" :install="providers.installOf(backend.name)" :load="providers.loadPrograms" @search="providers.loadPrograms" @go-on="ways.connect(backend.name)" />
-            <PackageEntry v-else-if="kind === 'package'" :backend="backend" />
+            <ProgramEntry v-else-if="kind === 'program'" :backend="backend" :program="program" :node="providers.node" :install="providers.installOf(backend.name)" :load="providers.loadPrograms" @search="providers.loadPrograms" @go-on="ways.connect(backend.name)" />
+            <PackageEntry v-else-if="kind === 'package'" :backend="backend" :node="providers.node" />
             <KeyEntry v-else :backend="backend" :providers="providers" :asked="isAsked(backend.name)" :is-new="backend.name === made" :extra="ownItems(backend)" />
             <OwnForm v-if="form.shown && form.editing === backend.name" :form="form" class="px-4 pb-4" />
           </div>

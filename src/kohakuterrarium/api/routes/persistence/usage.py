@@ -1,22 +1,29 @@
-"""What the caller's sessions used, for the pages that show it."""
+"""What the caller's sessions used, and what subscriptions have left, for the pages that
+show it."""
 
 import asyncio
 from datetime import datetime
+from typing import Any
 
-from fastapi import Depends, Query
+from fastapi import Depends, HTTPException, Query
 
 from kohakuterrarium.api.caller.session_folders import (
     SessionFolders,
     get_session_folders,
 )
+from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.identity.node_routing import is_host_target
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.studio.usage import DAYS, MOST_DAYS
+from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
+from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.wording.sentences import speaker
 
+plan_view = deferred("kohakuterrarium.studio.usage.plans:plan_view")
 plans_left = deferred("kohakuterrarium.studio.usage.plans:plans_left")
 report = deferred("kohakuterrarium.studio.usage.report:report")
 spent_in = deferred("kohakuterrarium.studio.usage.spent:spent_in")
@@ -57,6 +64,29 @@ async def get_report(
     return {
         "text": report(found, plans, now, days, speaker(usage_words.WORDS, language))
     }
+
+
+@router.get("/plan")
+async def get_plan(
+    provider: str,
+    node: str = "",
+    service: TerrariumService = Depends(get_service),
+) -> dict[str, Any]:
+    """The limits of the subscription of a provider, by the machine's own sign-in.
+
+    ``status`` is ``ok``, ``no_data`` when nothing is known, or ``unavailable``. Each of
+    ``windows`` has ``name``, ``minutes``, ``used_percent``, ``resets_at`` and
+    ``measured_at``, the time of the answer that told it, null when it was asked now.
+    """
+    if is_host_target(node):
+        return await plan_view(provider)
+    try:
+        return await service.node_call("plans.usage", {"provider": provider}, node=node)
+    except KeyError as error:
+        raise HTTPException(404, f"Unknown machine: {node}") from error
+    except NodeOperationError:
+        # The KT there is older and cannot tell.
+        return {"status": "no_data", "windows": []}
 
 
 __all__ = ["router"]

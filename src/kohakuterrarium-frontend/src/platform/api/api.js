@@ -2113,6 +2113,16 @@ export const settingsAPI = {
     const { data } = await api.get(`/settings/mcp/${name}/usage`)
     return data
   },
+  /**
+   * What is left of the subscription of a provider, by the sign-in of a machine.
+   * @returns {Promise<{status: 'ok'|'no_data'|'unavailable', captured_at?: number, windows: {name: string, minutes: number|null, used_percent: number, resets_at: number|null, measured_at: number|null}[]}>}
+   */
+  async getPlanUsage(provider, node = "_host") {
+    const there = _nodeQuery(node)
+    const params = { provider, ...there?.params }
+    const { data } = await api.get("/usage/plan", { ...there, params })
+    return data
+  },
   async getCodexUsage(node = "_host") {
     const { data } = await api.get("/settings/codex-usage", _nodeQuery(node))
     return data

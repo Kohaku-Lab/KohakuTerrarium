@@ -592,6 +592,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     # The programs of this machine that can work in a team; one it does not know.
     assert await ask("programs.look", lang="en")
     await ask("programs.prepare", program="other", lang="en", may_install=False)
+    left = await ask("plans.usage", provider="nobody")
+    assert left == {"status": "no_data", "windows": []}
     # This process is no worker, so there is nothing to start at a login.
     no_worker = {"supported": False, "on": False, "gone": ""}
     assert await ask("login.state") == no_worker

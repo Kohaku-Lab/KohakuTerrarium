@@ -1,5 +1,5 @@
 <template>
-  <ProviderEntry :id="backend.name" :name="nameOf(backend, t)" :state="state" :note="note" :items="[...items, ...extra]">
+  <ProviderEntry :id="backend.name" :name="nameOf(backend, t)" :state="state" :note="note" :items="[plan.item, ...items, ...extra]">
     <template v-if="several && !adding" #action>
       <KButton size="sm" icon="i-carbon-add" :data-control="`key.edit:${backend.name}`" data-test="key-add" @click="add">{{ t("keys.add") }}</KButton>
     </template>
@@ -12,6 +12,7 @@
     <KeyEditor v-if="editing" :model-value="providers.typed" :name="backend.name" :place="providers.keysPlace" :is-new="isNew" :may-lack="own && !ready" @update:model-value="providers.type" @save="providers.saveKey(backend.name)" @no-key="providers.saveKey(backend.name, NO_KEY)" @cancel="providers.editKey('')" />
     <ProviderLook v-if="!several" :look="providers.looks[backend.name]" />
     <QwenEndpoint v-if="backend.built_in && backend.name === 'qwen' && providers.onHost" :backend="backend" @saved="providers.load" />
+    <template v-if="plan.shown" #usage><PlanUsage v-bind="plan.shown" /></template>
   </ProviderEntry>
 </template>
 
@@ -20,7 +21,9 @@ import { computed, ref } from "vue"
 import { ElMessageBox } from "element-plus"
 
 import KButton from "@/design/ActionButton.vue"
+import PlanUsage from "@/features/settings/account/PlanUsage.vue"
 import { nameOf } from "@/features/settings/providers/entries/names"
+import { usePlanUsage } from "@/features/settings/providers/entries/usePlanUsage"
 import KeyEditor from "@/features/settings/providers/keys/KeyEditor.vue"
 import KeyList from "@/features/settings/providers/keys/KeyList.vue"
 import ProviderEntry from "@/features/settings/providers/ProviderEntry.vue"
@@ -45,6 +48,12 @@ const props = defineProps({
 const { t } = useI18n()
 const own = computed(() => isOwn(props.backend))
 const ready = computed(() => Boolean(props.backend.has_key || props.backend.available))
+const plan = usePlanUsage(
+  () => props.backend,
+  () => props.providers.node,
+  () => ready.value,
+  () => props.backend.masked_key,
+)
 // Its key is one press away while somebody looks for it, also where the server needs none.
 const shown = computed(() => props.asked || props.isNew)
 const editing = computed(() => props.providers.isEditing(props.backend.name))
