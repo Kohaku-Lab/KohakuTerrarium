@@ -56,7 +56,7 @@ vi.mock("@/state/setup/setupApi", () => ({
   },
 }))
 vi.mock("@/state/connect/programsApi", () => ({
-  programsAPI: { list: async () => server.programs },
+  programsAPI: { list: async () => server.programs.map((one) => ({ ...one })) },
 }))
 vi.mock("@/platform/i18n/i18n", async (original) => ({
   ...(await original()),
@@ -274,6 +274,15 @@ describe("what is there", () => {
     providers.lookAt("worker")
     await flushPromises()
     expect(asked).toContain("claude-code worker")
+    expect(row("claude-code").find("[data-usage-bar]").exists()).toBe(false)
+
+    providers.lookAt("_host")
+    await flushPromises()
+    expect(row("claude-code").find("[data-usage-bar]").exists()).toBe(true)
+    // Somebody else signs in to the program: the figures are not theirs.
+    server.plan = async () => ({ status: "no_data", windows: [] })
+    await providers.loadPrograms()
+    await flushPromises()
     expect(row("claude-code").find("[data-usage-bar]").exists()).toBe(false)
   })
 
