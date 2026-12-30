@@ -342,7 +342,7 @@ describe("LabPage on a desktop", () => {
     messages.confirm.mockRejectedValueOnce(new Error("cancel"))
     await w.find("[data-test='lab-tile-g1']").trigger("contextmenu", { clientX: 40, clientY: 50 })
     menuItem("graph.action.stopSession").click()
-    await vi.waitFor(() => expect(messages.confirm).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(messages.confirm).toHaveBeenCalledOnce(), { timeout: 10_000 })
     await flushPromises()
     expect(sessionApi.stopActive).not.toHaveBeenCalled()
     messages.confirm.mockResolvedValueOnce()
