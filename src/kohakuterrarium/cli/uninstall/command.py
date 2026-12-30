@@ -15,6 +15,7 @@ import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from kohakuterrarium.cli.install.told import described
 from kohakuterrarium.cli.serve.serve import serve_stop_cli, state_path
@@ -53,10 +54,16 @@ from kohakuterrarium.link.client.files import home as link_home
 from kohakuterrarium.machines.joined.places import places
 from kohakuterrarium.utils.install.kind import python_install
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.moved import here
 
-# With the client of MCP servers, and only for ``--purge``.
+if TYPE_CHECKING:
+    from kohakuterrarium.terrarium.budding.copies import Copy
+
+# With the client of MCP servers or the engine, and only for ``--purge``.
 forget_logins = deferred("kohakuterrarium.cli.uninstall.logins:forget_logins")
+copies_with_work = deferred("kohakuterrarium.cli.uninstall.buds:copies_with_work")
+take_back = deferred("kohakuterrarium.cli.uninstall.buds:take_back")
 
 _MB = 1_000_000
 # The package of the app and the folder it lies in, whatever a packager calls the package.
@@ -75,8 +82,9 @@ class Plan:
     cache: list[Path]
     remembers: bool
     downloads: list[Fetched]
-    # the config folder with everything in it
+    # the config folder with everything in it, but for the copies of projects that hold work
     data: Path | None
+    copies: list["Copy"]
 
     @property
     def files(self) -> list[Path]:
@@ -84,7 +92,18 @@ class Plan:
         if self.data is None:
             return [*self.runtime, *self.window, *self.cache]
         apart = [one for one in self.runtime if not is_inside(one, [self.data])]
-        return [self.data, *apart, *self.window]
+        kept = [one.root for one in self.copies]
+        data = _all_but(kept, real_path(self.data)) if kept else [self.data]
+        return [*data, *apart, *self.window]
+
+
+def _all_but(kept: list[Path], folder: Path) -> list[Path]:
+    """What to delete of ``folder`` so that all of it goes but the folders ``kept``."""
+    if folder in kept:
+        return []
+    if not any(one.is_relative_to(folder) for one in kept):
+        return [folder]
+    return [path for one in folder.iterdir() for path in _all_but(kept, one)]
 
 
 def _runs_from(folders: list[Path]) -> bool:
@@ -124,6 +143,7 @@ async def _find(purge: bool) -> tuple[Plan, list[Fetched]]:
         remembers=window and not purge and window_remembers(),
         downloads=[one for one in downloads if one not in keeps],
         data=data if purge and data.exists() else None,
+        copies=copies_with_work(data) if purge and data.exists() else [],
     )
     return plan, keeps
 
@@ -166,7 +186,8 @@ def _going(plan: Plan) -> list[str]:
 
 def _staying(plan: Plan, keeps: list[Fetched]) -> list[str]:
     """What stays, a line each."""
-    lines = []
+    text = "work of a creature that is nowhere else, on branch {branch}: {folder}"
+    lines = [say(text, branch=one.own.branch, folder=one.root) for one in plan.copies]
     if plan.data is None and config_home().exists():
         text = "sessions, settings, keys and packages: {folder}"
         lines.append(say(text, folder=config_home()))
@@ -198,7 +219,8 @@ def _confirm(question: str) -> bool:
 
 def _delete(path: Path) -> None:
     try:
-        shutil.rmtree(path) if path.is_dir() else path.unlink(missing_ok=True)
+        is_folder = path.is_dir() and not path.is_symlink()
+        shutil.rmtree(path) if is_folder else path.unlink(missing_ok=True)
     except OSError as exc:
         _failed(path, exc)
 
@@ -236,6 +258,7 @@ def _remove(plan: Plan) -> None:
     asyncio.run(_delete_downloads(plan))
     if plan.data:
         forget_logins()
+        plan.copies = take_back(plan.data)
     if is_inside(terminal_dir(), plan.files):
         unlist()
     if os.name != "nt":

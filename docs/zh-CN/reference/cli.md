@@ -1101,7 +1101,7 @@ kt self-update [flags]
 kt self-uninstall [--purge] [-y|--yes]
 ```
 
-- `--purge`：连对话记录、设置、密钥和扩展包（整个 `~/.kohakuterrarium`）、生物的桌面，以及 KT 存在系统钥匙串里的内容一起删掉。
+- `--purge`：连对话记录、设置、密钥和扩展包（整个 `~/.kohakuterrarium`）、生物的桌面，以及 KT 存在系统钥匙串里的内容一起删掉。生物用的项目副本里有别处没有的工作成果时，那份副本会保留。
 - `-y`、`--yes`：不询问。
 
 什么都没删时退出码为 `1`。[哪些删掉、哪些留下](../guides/terminal-commands.md#卸载-kt以后再回来)。
