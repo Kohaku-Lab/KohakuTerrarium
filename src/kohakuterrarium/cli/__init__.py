@@ -42,7 +42,7 @@ LINK_USER_COMMANDS = (
 FORMER_NAMES = {"gem": "gems"}
 # Commands whose questions may meet Ctrl-C or a closed standard input.
 PROMPTING_COMMANDS = frozenset(
-    {"admin", "config", "history", "login", "memory", "service"}
+    {"admin", "config", "history", "login", "memory", "service", "triage"}
 )
 
 # Commands that run creatures or look at the models and modules of packages
@@ -52,7 +52,7 @@ USES_PACKAGES = frozenset({"run", "resume", "model", *TERMINAL_DOORS})
 RUNS_CREATURES = frozenset({"run", *TERMINAL_DOORS})
 
 # Commands that work in the folder of ``--home-dir``. Others look for a server with it.
-WORKS_IN_HOME_DIR = frozenset({"admin", "config", "doctor", "login", "setup"})
+WORKS_IN_HOME_DIR = frozenset({"admin", "config", "doctor", "login", "setup", "triage"})
 
 ready_libraries = deferred("kohakuterrarium.cli.install.libraries:ready_libraries")
 format_version_report = deferred(

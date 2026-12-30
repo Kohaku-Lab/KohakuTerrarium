@@ -172,6 +172,27 @@ WORDS: dict[str, tuple[str, ...]] = {
         "모델에 실제로 한 번 질문(약간의 비용이 들 수 있음)",
         "Dem Modell auch eine echte Frage stellen (kann ein wenig kosten)",
     ),
+    "Write machine context and the triage playbook, then start Claude Code, Codex, or Antigravity to diagnose the problem and help file an issue.": (
+        "寫出本機環境資訊與排查手冊，並啟動 Claude Code、Codex 或 Antigravity 來診斷問題、協助回報 issue。",
+        "写出本机环境信息与排查手册，并启动 Claude Code、Codex 或 Antigravity 来诊断问题、协助提交 issue。",
+        "マシン情報と調査手順を書き出し、Claude Code・Codex・Antigravity を起動して原因調査と issue 作成を手伝います。",
+        "환경 정보와 트리아지 가이드를 기록한 뒤 Claude Code, Codex 또는 Antigravity를 실행해 문제를 진단하고 이슈 제보를 돕습니다.",
+        "Schreibt Systemkontext und Triage-Anleitung und startet Claude Code, Codex oder Antigravity zur Diagnose und Issue-Erstellung.",
+    ),
+    "Agent CLI to use (default: ask when multiple are installed)": (
+        "要使用的代理程式 CLI（預設：裝有多個時詢問）",
+        "要使用的代理 CLI（默认：装有多个时询问）",
+        "使用するエージェント CLI（既定：複数ある場合は選択）",
+        "사용할 에이전트 CLI(기본값: 여러 개가 설치돼 있으면 선택)",
+        "Zu verwendende Agent-CLI (Standard: bei mehreren nachfragen)",
+    ),
+    "Model passed through to the agent CLI (default: the agent's default)": (
+        "傳給代理程式 CLI 的模型（預設：該代理程式的預設值）",
+        "传给代理 CLI 的模型（默认：该代理的默认值）",
+        "エージェント CLI に渡すモデル（既定：エージェントの既定値）",
+        "에이전트 CLI에 전달할 모델(기본값: 에이전트 기본값)",
+        "An die Agent-CLI durchgereichtes Modell (Standard: Vorgabe des Agenten)",
+    ),
     "The provider, for example codex, openai, anthropic or openrouter (kt config key list shows all)": (
         "供應商，例如 codex、openai、anthropic、openrouter（kt config key list 會列出全部）",
         "供应商，例如 codex、openai、anthropic、openrouter（kt config key list 会列出全部）",

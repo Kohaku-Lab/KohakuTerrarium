@@ -256,6 +256,20 @@ kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 - `--ping`：再发一次真实的、会计费的模型调用。
 - `--home-dir`：服务器的文件夹，用于服务器启动时另外指定过的情况（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
+### `kt triage`
+
+用外部编程代理（`claude`、`codex` 或 `agy`）在这台电脑上排查 KohakuTerrarium 的问题，并协助提交结构化的 GitHub issue。
+
+会在 `~/.kohakuterrarium/triage/` 下创建一个带时间戳的文件夹，写入 `context.md`（版本、系统、Python、安装来源、服务器状态、日志与配置路径以及禁止读取的机密路径）和 `triage-playbook.md`，然后在该文件夹中启动已安装的编程代理 CLI。装有多个支持的代理且在终端中运行时会让你选择；一个也没装时会打印文件路径，方便手动贴给任意编程代理。
+
+```
+kt triage [--agent claude|codex|antigravity] [--model NAME] [--home-dir PATH]
+```
+
+- `--agent`：要使用的编程代理 CLI：`claude`（Claude Code）、`codex`（Codex）或 `antigravity`（`agy`）。默认：只装了一个时自动启动，装有多个时询问。
+- `--model`：传给代理 CLI 的模型（默认使用该代理的默认模型）。
+- `--home-dir`：要检查的配置文件夹（`KT_CONFIG_DIR`）。
+
 ### `kt validate`
 
 分享扩展包、生物或配方之前检查一遍，不需要模型。
