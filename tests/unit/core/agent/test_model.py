@@ -526,13 +526,13 @@ class TestBackgroundModel:
     def test_the_small_model_of_the_provider(self, agent):
         self._use(agent, "anthropic", "claude-opus-5.6")
         found = agent.background_model()
-        assert found.name == "anthropic/claude-haiku-5.5"
+        assert found.name == "anthropic/claude-haiku-5.5@reasoning=low"
         assert (found.is_own, found.parallel) == (False, True)
         assert agent.built == [found.name] and found.llm is not agent.llm
 
     def test_an_unusable_small_model_falls_back_to_the_own_one(self, agent):
         self._use(agent, "anthropic", "claude-opus-5.6")
-        agent.failing.add("anthropic/claude-haiku-5.5")
+        agent.failing.add("anthropic/claude-haiku-5.5@reasoning=low")
         found = agent.background_model()
         assert found.is_own is True
         assert found.name.startswith("anthropic/claude-opus-5.6")

@@ -221,8 +221,8 @@ Give `background_model()` the `provider/model` the user chose in your options, a
 it takes that one or raises. Without one it stays at the creature's provider, so nothing goes to
 anyone who has not seen it already. It takes a model you marked with
 `background: true` ([configuration](configuration.md)), else the small model
-KT knows for that provider and vendor, else the creature's own with the least
-reasoning (`is_own`). `parallel` is `False` when the server should not get a
+KT knows for that provider and vendor, else the creature's own (`is_own`). The last two run with the
+least reasoning they offer; a model that you marked, or whose effort you changed, stays as you set it. `parallel` is `False` when the server should not get a
 request beside the creature's own; wait for the end of the turn then.
 
 When a creature [becomes two](../guides/become-two.md), the second one begins with a copy of what
