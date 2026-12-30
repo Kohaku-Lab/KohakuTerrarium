@@ -7,6 +7,7 @@ Small repairs after [3.0.2](https://github.com/Kohaku-Lab/KohakuTerrarium/releas
 ## What is new
 
 - **Add a Linux server with nothing but its SSH login.** Write `user@server` in **Settings** → **Machines** (or `kt machine add user@server`), and creatures can work there a minute or two later. When it asks for a password, KT shows one line to run in a terminal, which sets up a key once. KT installs itself on the server without administrator rights, keeps the connection and comes back to it after a break. The server needs no open port, no tunnel and not even the internet. Removing it can delete KT there too.
+- Opening a long conversation of KT 2.x for the first time now says at once that it is being converted, how far it is, and that KT has to stay open until it is done; closing it means starting over.
 - **Settings** → **Providers** shows how much of your Claude Code plan is used, as it does for Codex. It needs kt-claude-code 0.4.17, and any other package can do the same.
 - Above the list of a provider's models stands which program named them, for example Claude Code 2.1.358.
 - KT works with version 2 of the library `mcp` too (2.3 and newer), which another package may bring along when you update it. Where a version does not fit, KT says so in one sentence, with the command that repairs it.

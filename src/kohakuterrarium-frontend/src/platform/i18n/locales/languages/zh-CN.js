@@ -86,7 +86,7 @@ export default {
   "sessions.convertingTitle": "正在把“{name}”转换成新格式",
   "sessions.convertingUnnamed": "正在把这段对话转换成新格式",
   "sessions.convertingHint":
-    "只需要转换这一次，对话很长时可能要几分钟。完成前请让 KT 开着：中途关掉就要从头再来。旧文件会原样保留。",
+    "长对话要花几分钟。完成前请让 KT 开着，中途关掉就要从头再来。只需要转换这一次，旧文件原封不动。",
   "sessions.resumePhase.starting": "准备中",
   "sessions.resumePhase.opening": "正在打开对话",
   "sessions.resumePhase.converting": "转换中",
