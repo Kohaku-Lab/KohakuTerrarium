@@ -7,7 +7,7 @@
         >{{ o }}
         <span v-if="marked.includes(o)" class="kt-text-micro px-1 rounded bg-aquamarine/20" :class="modelValue.includes(o) ? '' : 'text-aquamarine-shadow dark:text-aquamarine-light'">{{ markLabel }}</span>
       </button>
-      <button v-if="marked.includes(o)" type="button" class="h-full pr-2 -ml-1 flex items-center opacity-70 hover:opacity-100" :title="removeLabel" :aria-label="`${removeLabel} ${o}`" @click="$emit('remove', o)"><span class="i-carbon-close kt-text-caption" /></button>
+      <button v-if="marked.includes(o)" type="button" class="h-full pr-2 -ml-1 flex items-center justify-center opacity-70 hover:opacity-100" :title="removeLabel" :aria-label="`${removeLabel} ${o}`" @click="$emit('remove', o)"><span class="i-carbon-close kt-text-caption" /></button>
     </span>
   </div>
 </template>

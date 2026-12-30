@@ -1,7 +1,7 @@
 <template>
   <el-input v-if="small" ref="field" v-bind="HIDDEN" :model-value="modelValue" size="small" type="text" :input-style="shown ? undefined : DOTS" @update:model-value="$emit('update:modelValue', $event)">
     <template v-if="revealable" #suffix>
-      <button v-if="modelValue" type="button" class="bg-transparent border-none p-0 flex text-warm-500 hover:text-warm-700 dark:hover:text-warm-200" :aria-label="t('common.showTyped')" :title="t('common.showTyped')" :aria-pressed="shown" @mousedown.prevent @click="shown = !shown"><span :class="shown ? 'i-carbon-view' : 'i-carbon-view-off'" /></button>
+      <button v-if="modelValue" type="button" class="bg-transparent border-none p-0 flex items-center justify-center text-warm-500 hover:text-warm-700 dark:hover:text-warm-200" :aria-label="t('common.showTyped')" :title="t('common.showTyped')" :aria-pressed="shown" @mousedown.prevent @click="shown = !shown"><span :class="shown ? 'i-carbon-view' : 'i-carbon-view-off'" /></button>
     </template>
   </el-input>
   <input v-else ref="field" v-bind="HIDDEN" :value="modelValue" type="text" :style="DOTS" @input="$emit('update:modelValue', $event.target.value)" />

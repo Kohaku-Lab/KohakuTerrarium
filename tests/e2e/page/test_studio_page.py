@@ -63,6 +63,16 @@ TOO_SMALL = """async () => {
     }
     return small
 }"""
+# How far the only icon of a button above the trial is from the middle of it, by its name.
+OFF_THE_MIDDLE = """() => Object.fromEntries(
+    [...document.querySelectorAll("[data-test=raise-tools-trial] button")]
+        .filter((button) => button.offsetParent && !button.innerText.trim())
+        .map((button) => {
+            const icon = button.querySelector("[class*=i-carbon]").getBoundingClientRect()
+            const own = button.getBoundingClientRect()
+            const off = icon.x + icon.width / 2 - own.x - own.width / 2
+            return [button.dataset.test, Math.round(off)]
+        }))"""
 LAYERS = """() => [...document.querySelectorAll(".st-text")].map((text) =>
     ["div", "textarea"].map((layer) => {
         const { fontSize, lineHeight, letterSpacing } = getComputedStyle(text.querySelector(layer))
@@ -555,6 +565,17 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
             timeout=SHOWN
         )
         assert phone.locator("[data-test=design-part-read]").is_visible()
+
+        # The trial goes on there, and is started over with a button that shows its icon in
+        # the middle.
+        phone.locator("[data-test=raise-tab-try]").tap()
+        trial = phone.locator("[data-test=raise-talk-trial]")
+        trial.get_by_text("How long?").first.wait_for(timeout=SHOWN)
+        off = phone.evaluate(OFF_THE_MIDDLE)
+        assert off == {"raise-folder": 0, "raise-over": 0}
+        trial.locator("[data-test=raise-over]").tap()
+        trial.locator("[data-test=say-box]").wait_for(timeout=SHOWN)
+        assert not server.get(f"{raised}/tea-timer")["trial"]["exists"]
         assert not errors
 
 
