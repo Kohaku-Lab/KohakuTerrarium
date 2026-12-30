@@ -10,7 +10,6 @@ from typing import Any
 from kohakuterrarium.builtins.command_words import away
 from kohakuterrarium.builtins.command_words import standing as standing_words
 from kohakuterrarium.builtins.command_words import translations
-from kohakuterrarium.terminal.ktui.words import afar
 from kohakuterrarium.terminal.ktui.words import around
 from kohakuterrarium.terminal.ktui.words import asked
 from kohakuterrarium.terminal.ktui.words import blocks
@@ -30,6 +29,8 @@ from kohakuterrarium.terminal.ktui.words import settings
 from kohakuterrarium.terminal.ktui.words import states
 from kohakuterrarium.terminal.ktui.words import teaching
 from kohakuterrarium.terminal.ktui.words import work
+from kohakuterrarium.terminal.ktui.words.joining import afar
+from kohakuterrarium.terminal.ktui.words.joining import by_ssh
 from kohakuterrarium.terminal.ktui.words.older import drives
 from kohakuterrarium.terminal.ktui.words.older import talk
 from kohakuterrarium.terminal.ktui.words.older import settings as older_settings
@@ -38,6 +39,7 @@ from kohakuterrarium.core.config import words as config_words
 from kohakuterrarium.hosting import stopped_words as node_words
 from kohakuterrarium.hypha import words as place_words
 from kohakuterrarium.llm.discovery import words as discovery_words
+from kohakuterrarium.machines.by_ssh import words as ssh_words
 from kohakuterrarium.packages.installed import newer_words
 from kohakuterrarium.session.repair import words as damage_words
 from kohakuterrarium.studio.gems.talk import kinds
@@ -55,6 +57,7 @@ TABLES = (
     afar,
     around,
     budding,
+    by_ssh,
     gems,
     changed,
     usage_words,
@@ -96,6 +99,7 @@ OF_THE_SERVER = (
     *unanswered_words.WORDS,
     *away.WORDS,
     *place_words.WORDS,
+    *ssh_words.WORDS,
 )
 WORDS: dict[str, tuple[str, ...]] = {
     english: translated

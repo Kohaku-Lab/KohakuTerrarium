@@ -62,6 +62,8 @@ def add_lab_client_subparser(subparsers) -> None:
         help="Run as a Lab worker (foreground process)",
     )
     _worker_options(parser)
+    # Asked by a host that looks over SSH for a KT it can use.
+    parser.add_argument("--about", action="store_true", help=argparse.SUPPRESS)
 
 
 def add_host_alias(subparsers) -> None:
@@ -156,6 +158,41 @@ def add_join_subparser(subparsers) -> None:
         "--home-dir",
         default="",
         help="config folder of KT (default ~/.kohakuterrarium)",
+    )
+
+
+def add_machine_subparser(subparsers) -> None:
+    """Register ``kt machine``: servers that KT reaches with SSH alone."""
+    parser = subparsers.add_parser(
+        "machine",
+        help="Servers that are machines of this KT over SSH: add, list, remove",
+    )
+    parser.add_argument(
+        "--home-dir", default="", help="The folder of the settings of the server"
+    )
+    parser.set_defaults(machine_action="")
+    actions = parser.add_subparsers(dest="machine_action")
+    add = actions.add_parser(
+        "add",
+        help="Make a server a machine: KT logs in with your SSH, installs itself there "
+        "and connects",
+    )
+    add.add_argument("server", help="user@server, or a name of your SSH config")
+    add.add_argument(
+        "--folder",
+        default="",
+        help="where KT goes there (default: ~/.local/share), for example on a larger disk",
+    )
+    again = actions.add_parser("again", help="Try to reach a server now")
+    remove = actions.add_parser(
+        "remove", help="Take a server away, with what KT put there"
+    )
+    for one in (again, remove):
+        one.add_argument("name", help="its name, as `kt machine` shows it")
+    remove.add_argument(
+        "--keep",
+        action="store_true",
+        help="leave KT and its conversations at the server",
     )
 
 
