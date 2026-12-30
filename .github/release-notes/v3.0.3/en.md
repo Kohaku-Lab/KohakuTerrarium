@@ -27,6 +27,7 @@ Small repairs after [3.0.2](https://github.com/Kohaku-Lab/KohakuTerrarium/releas
 - On macOS, opening a conversation no longer hangs now and then.
 - On Windows, a team that you stop while it is still starting no longer leaves files of its Drives behind.
 - Starting over, stopping or deleting a conversation while it is still loading no longer leaves it locked until KohakuTerrarium is restarted.
+- A creature no longer gets the same piece of work twice when its team is joined or split at the moment the work is handed to it.
 - Changing a long note without spaces, as in Chinese or Japanese, no longer makes the whole of KT stand still for seconds.
 - Where KT's folder has two names, as on Android or behind a link, Gems and outside agents that manage KT go on hearing from the conversations they follow after a restart, and a last answer is not sent into the chat twice.
 - What was said while the disk was full comes back into its conversation there too.
