@@ -26,6 +26,7 @@ from kohakuterrarium.api.push.push import Push
 from kohakuterrarium.api.ws import changes as changes_mod
 from kohakuterrarium.api.ws.changes import Caller, Kind
 from kohakuterrarium.api.ws.sources import FOLDERS, PREFS, RUNS, SAVED
+from kohakuterrarium.hosting.process_metrics import reset_aggregator_for_tests
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.utils.file.look import once
 
@@ -367,6 +368,8 @@ def accounts(tmp_path, monkeypatch):
     monkeypatch.setattr(changes_mod, "ALIVE_SECONDS", 0.6)
     _reset_migration_state_for_tests()
     ensure_migrated()
+    # What earlier tests did would leave the last five minutes one by one.
+    reset_aggregator_for_tests()
     set_service(None)
     with connection() as conn:
         for name, role in (("alice", "admin"), ("bob", "user")):

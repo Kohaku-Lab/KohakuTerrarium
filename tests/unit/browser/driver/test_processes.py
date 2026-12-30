@@ -122,6 +122,22 @@ class TestBrowserProcesses:
         # Nobody has reaped the browser yet.
         assert not processes.running()
 
+    @POSIX_ONLY
+    def test_one_that_is_reaped_while_it_is_looked_at_has_ended(
+        self, spawn, monkeypatch
+    ):
+        browser = spawn()
+        processes = BrowserProcesses([browser.pid])
+        look = processes_module._awaiting_reaping
+
+        def reaped_meanwhile(pid):
+            browser.wait(30)
+            return look(pid)
+
+        monkeypatch.setattr(processes_module, "_awaiting_reaping", reaped_meanwhile)
+        browser.kill()
+        assert not processes.running()
+
     async def test_it_runs_until_the_last_held_process_ended(self, tree):
         parent, child = tree
         processes = BrowserProcesses([parent.pid, child])
