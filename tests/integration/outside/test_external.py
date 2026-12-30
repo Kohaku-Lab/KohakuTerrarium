@@ -156,11 +156,28 @@ class TestExternalIntegration:
                     for m in alice.agent.conversation_history
                 )
             )
+            # A channel message is not a person at a KT screen, so asked_at stays unset.
+            assert ext.turn_status()["asked_at"] is None
+
+            # Steering a non-person turn from a KT screen records asked_at (for Web Push).
+            if full:
+                agent.queue([("wait",), ("text", "steered done")])
+                await ops.send(ChannelMessage(sender="alice", content="wait here"))
+                await _until(lambda: agent._external_turn_active)
+                assert ext.turn_status()["asked_at"] is None
+                assert await agent.inject_input("also tell me", source="web") is False
+                await _until(lambda: agent.person_asked_at is not None)
+                steered_at = agent.person_asked_at
+                agent.release()
+                await _until(lambda: not agent._external_turn_active)
+                assert ext.turn_status()["asked_at"] == steered_at
+                agent.person_asked_at = None
 
             # --- a failed turn is told as such over the wire -------------
             for fails in (("raise", "boom"), ("end", "error", "no quota")):
                 agent.queue([("text", "half of it"), fails])
-                await agent.run("again", raise_on_error=False)
+                await agent.run("again", raise_on_error=False, source="web")
+                assert ext.turn_status()["asked_at"] is not None
                 await _until(
                     lambda: any(
                         "did not finish" in text and fails[-1] in text
