@@ -14,6 +14,7 @@ Small repairs after [3.0.1](https://github.com/Kohaku-Lab/KohakuTerrarium/releas
 
 ### The page and the desktop app
 
+- Tool calls and thinking are always one folded line in the chat, from the first one on. It says what is running now and what went wrong, and opens to everything.
 - The tray menu says that KT is running as soon as it is, in the language of the app, and long titles of conversations are cut there.
 - On a touch screen, a button no longer stays grey after you pressed it.
 - The Simplified Chinese of KT was read and polished by a native reader (#874).
@@ -23,6 +24,7 @@ Small repairs after [3.0.1](https://github.com/Kohaku-Lab/KohakuTerrarium/releas
 - The channels of a team keep their order after a restart, and a renamed channel keeps its place.
 - When you uninstall a package that was installed with `-e`, the Library and `kt uninstall` say that its folder stays, and where it is.
 - On Windows, uninstalling such a package waits a moment when another program holds its link.
+- kt-agy 0.1.7 uses `gemini-helium` by default, thanks to @hulyhulyhuly ([kt-agy#6](https://github.com/Kohaku-Lab/kt-agy/pull/6)).
 
 ### Gems
 
