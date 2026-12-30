@@ -344,34 +344,29 @@ def test_what_is_put_while_a_commit_is_made_is_not_taken_for_written(tmp_path):
     writes = HeldWrites(timer_factory=_NoTimer)
     with _opened(writes, path):
         table = writes.table("t", buffers=True)
-        stop, newest = threading.Event(), {}
+        last, lost = 3000, []
 
         def put(name):
-            number = 0
-            while not stop.is_set():
-                number += 1
-                for key in ("a", "b"):
-                    table[name + key] = number
+            before = {}
+            for number in range(1, last + 1):
+                for key in (name + "a", name + "b"):
+                    if table.get(key) != before.get(key):
+                        lost.append((key, before[key]))
+                    table[key] = before[key] = number
                 if number % 7 == 0:
                     table.delete(name + "b")
-                newest[name] = number
+                    del before[name + "b"]
 
+        # They end by themselves: macOS may leave a commit without its turn for long.
         threads = [threading.Thread(target=put, args=(name,)) for name in "xy"]
         for thread in threads:
             thread.start()
-        for _ in range(200):
+        while any(thread.is_alive() for thread in threads):
             writes.commit()
-        stop.set()
-        for thread in threads:
-            thread.join(30)
         writes.commit()
-        expected = {}
-        for name, number in newest.items():
-            expected[name + "a"] = number
-            if number % 7:
-                expected[name + "b"] = number
+        expected = {name + key: last for name in "xy" for key in "ab"}
         found = {key.decode(): value for key, value in table.items()}
-        assert found == expected
+        assert (lost, found) == ([], expected)
         assert _in_file(path, "t") == dict(table.items())
 
 
