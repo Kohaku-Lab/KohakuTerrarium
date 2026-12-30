@@ -11,9 +11,10 @@
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <Segments v-model="format" :options="formats" :label="t('pictureModel.format')" test-id="picture-format" />
-        <span class="flex-1" />
-        <KButton size="sm" variant="ghost" @click="open = false">{{ t("common.cancel") }}</KButton>
-        <KButton size="sm" variant="primary" type="submit" :disabled="busy || !provider || !model.trim()" data-test="picture-add-save">{{ t("pictureModel.addIt") }}</KButton>
+        <div class="ml-auto flex gap-2">
+          <KButton size="sm" variant="ghost" @click="open = false">{{ t("common.cancel") }}</KButton>
+          <KButton size="sm" variant="primary" type="submit" :disabled="busy || !provider || !model.trim()" data-test="picture-add-save">{{ t("pictureModel.addIt") }}</KButton>
+        </div>
       </div>
       <p class="m-0 kt-text-caption text-warm-600 dark:text-warm-400">{{ t(`pictureModel.${format}Hint`) }}</p>
     </form>
