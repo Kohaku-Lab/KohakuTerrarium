@@ -23,11 +23,14 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
 from kohakuterrarium.cli.session_file import resolve_session
+from kohakuterrarium.session.store.lifecycle.alone import is_open_to_write
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terminal.ktui.start.sessions import saved_sessions
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import install_llm_seam
+from tests.helpers.system.links import link_folder
 
 BREW = """\
 from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
@@ -130,7 +133,8 @@ class _Studio:
         self.client = client
         self.root = root
         self.name = ""
-        self.kept = root.parent / "sessions"
+        self.service: Any = None
+        self.kept = root.parent.parent / "data" / "sessions"
 
     def ask(self, method: str, url: str, /, status: int = 200, **body: Any) -> Any:
         answer = self.client.request(method, f"/api{url}", json=body or None)
@@ -206,14 +210,20 @@ def studio(tmp_path, monkeypatch):
     monkeypatch.setattr(_Model, "read_by_trial", [])
     monkeypatch.setattr(_Model, "held", tmp_path / "held")
     approvals.choose(False)
-    root = tmp_path / "workspace"
+    # The folder of an Android app has two names: ``/data/user/0`` leads to ``/data/data``.
+    (tmp_path / "data").mkdir()
+    link_folder(tmp_path / "user", tmp_path / "data")
+    sessions = str(tmp_path / "user" / "sessions")
+    root = tmp_path / "user" / "workspace"
     root.mkdir()
-    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
-    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
-    set_service(LocalTerrariumService(engine))
+    monkeypatch.setenv("KT_SESSION_DIR", sessions)
+    engine = Terrarium(session_dir=sessions)
+    service = LocalTerrariumService(engine)
+    set_service(service)
     try:
         with TestClient(create_app()) as client:
             page = _Studio(client, root)
+            page.service = service
             page.ask("POST", "/studio/workspace/open", path=str(root))
             yield page
     finally:
@@ -252,7 +262,7 @@ def test_a_change_acts_in_the_running_trial(studio):
     pond.mkdir()
     assert studio.raising()["trial"]["apart"]
     there = studio.raising("/works-in", folder=str(pond))["trial"]
-    assert (there["works_in"], there["apart"]) == (str(pond), False)
+    assert not there["apart"] and pond.samefile(there["works_in"])
 
     # A config KT cannot read is told, and the last good one goes on.
     config = studio.folder() / "config.yaml"
@@ -272,7 +282,7 @@ def test_a_change_acts_in_the_running_trial(studio):
     assert rows and all(row["kept_by"]["kind"] == "studio" for row in rows)
     listed = studio.ask("GET", "/sessions?refresh=true&studio=true")["sessions"]
     assert {row["kept_by"]["kind"] for row in listed} == {"studio"}
-    folder = str(studio.folder())
+    folder = str(studio.folder().resolve())
     raised = {"creature": studio.name, "folder": folder, "part": "trial"}
     assert [row["studio"] for row in listed] == [{**raised, "team": False, "now": True}]
     counted = studio.ask("GET", "/projects")
@@ -292,9 +302,35 @@ def test_a_change_acts_in_the_running_trial(studio):
     studio.save("You are a bird.")
     assert studio.say("trial", "Hello again") == "You are a bird. (5)"
 
+    # A Gems that looks into it loads it at the same moment: the page gets that one.
+    studio.ask("DELETE", f"/sessions/active/{sid}")
+    saved = next(studio.kept.glob("*.kohakutr*-v4"), None)
+    saved = saved or next(studio.kept.glob("*.kohakutr"))
+    loads = studio.client.portal.start_task_soon(resume_session, studio.service, saved)
+    studio.until(lambda: is_open_to_write(saved) or loads.done())
+    assert studio.say("trial", "Still you?") == "You are a bird. (6)"
+    assert loads.result().session_id == studio.raising()["trial"]["session_id"]
+
+    # What cannot be loaded leaves nothing open, and goes on once it can.
+    sid = studio.raising()["trial"]["session_id"]
+    studio.ask("DELETE", f"/sessions/active/{sid}")
+    good = studio.folder() / "config.yaml"
+    kept = good.read_text(encoding="utf-8")
+    good.write_text("name: [", encoding="utf-8")
+    studio.raising("/open", status=400, kind="trial")
+    good.write_text(kept, encoding="utf-8")
+    assert studio.say("trial", "And now?") == "You are a bird. (7)"
+
+    # It is started over while it is loaded, too.
+    sid = studio.raising()["trial"]["session_id"]
+    studio.ask("DELETE", f"/sessions/active/{sid}")
+    loads = studio.client.portal.start_task_soon(resume_session, studio.service, saved)
+    studio.until(lambda: is_open_to_write(saved) or loads.done())
     studio.raising("/start-over", kind="trial")
+    assert not studio.raising()["trial"]["exists"]
+    assert not is_open_to_write(saved)
     assert studio.say("trial", "Hello") == "You are a bird. (1)"
-    assert studio.raising()["trial"]["works_in"] == str(pond)
+    assert pond.samefile(studio.raising()["trial"]["works_in"])
     listed = studio.ask("GET", "/sessions?refresh=true&studio=true")["sessions"]
     assert sorted(row["studio"]["now"] for row in listed) == [False, True]
     assert {row["studio"]["creature"] for row in listed} == {studio.name}
@@ -354,7 +390,7 @@ def test_the_folder_the_user_picks_is_where_it_is_tried(studio):
         ws.send_json({**reply, "values": {"text": str(notes)}})
         studio.until(lambda: studio.said("keeper")[-1:] == ["It reads your notes."])
     there = studio.raising()["trial"]
-    assert (there["works_in"], there["apart"]) == (str(notes), False)
+    assert not there["apart"] and notes.samefile(there["works_in"])
     assert notes.as_posix() not in _Model.read_by_trial[0]
     assert "right for the folder of that time" in _Model.read_by_trial[1]
 

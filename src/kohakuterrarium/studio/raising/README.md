@@ -40,6 +40,11 @@ raising/
   says so with `grows` when it opens a conversation.
 - `Raised.id` is what the marks of the sessions call a creature (`WHOSE`). A session belongs
   to that one whatever its folder is called later, and not to another one that gets its name.
+- One folder may have two names, as that of an Android app has: a session that was loaded
+  again names its file by where links lead to, the record by how it was made. Sessions are
+  told apart with `same_session` (`Placed.members`), folders with `Records.known_as`.
+- A session is loaded and ended in its turn (`one_resume`, `one_end`): what somebody else is
+  loading is joined, and gives way to an end.
 - The files of the creature are the only truth. `look` compares them with what the trial
   took last, so a change by the page, the keeper or an editor outside KT is treated alike.
 - A changed trial is loaded again by `studio/node/sessions/changing/rereading.py`: the session, the

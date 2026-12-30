@@ -13,7 +13,7 @@ from uuid import uuid4
 
 from kohakuterrarium.studio.editors.utils_paths import free_name
 from kohakuterrarium.utils.file.atomic import read_json, write_json
-from kohakuterrarium.utils.file.look import stat_of
+from kohakuterrarium.utils.file.look import file_key, stat_of
 
 FILE = "raising.json"
 # In the mark of a session: whose it is, whatever its folder is called later.
@@ -165,6 +165,18 @@ class Records:
 
     def of(self, folder: str | Path) -> Raised:
         return self._known.setdefault(folder_key(folder), Raised(str(folder)))
+
+    def known_as(self, folder: str | Path) -> Path:
+        """``folder`` by the name under which there is a record of it: a session names the
+        folder that links lead to (requires blocking)."""
+        folder, known = Path(folder), dict(self._known)
+        if folder_key(folder) in known:
+            return folder
+        name = os.path.normcase(folder.name)
+        called = [Path(one.folder) for one in known.values() if not one.moved_to]
+        near = [one for one in called if os.path.normcase(one.name) == name]
+        real = file_key(folder) if near else ""
+        return next((one for one in near if file_key(one) == real), folder)
 
     def look(self, folder: str | Path, name: str = "") -> str:
         """The picture kept for what is raised in ``folder``, in a team for its member
@@ -322,8 +334,11 @@ class Records:
 
     def is_work_folder(self, folder: str | Path) -> bool:
         """Whether ``folder`` is one that was made for a trial."""
-        homes = [str(self.home / "trials"), *self._trials]
-        return folder_key(Path(folder).parent) in map(folder_key, homes)
+        homes, home = [str(self.home / "trials"), *self._trials], Path(folder).parent
+        if folder_key(home) in map(folder_key, homes):
+            return True
+        # A session knows its folder by the name that links lead to.
+        return home.name == "trials" and file_key(home) in map(file_key, homes)
 
 
 def _kind_of(one: Field) -> Callable[[Any], Any]:

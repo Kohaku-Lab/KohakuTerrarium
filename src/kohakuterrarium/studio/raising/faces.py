@@ -51,20 +51,31 @@ def _home_of(creature: Any) -> Path | None:
     return Path(home) if home is not None else None
 
 
+async def _known_home(records: Records, creature: Any) -> Path | None:
+    """:func:`_home_of` as Studio calls that folder."""
+    home = _home_of(creature)
+    return home and await asyncio.to_thread(records.known_as, home)
+
+
 async def _own_folder(records: Records, creature: Any) -> Path | None:
     """The folder of the creature itself; None for one Studio keeps no picture for."""
-    if (home := _home_of(creature)) is None:
+    if (home := await _known_home(records, creature)) is None:
         return None
-    # In a team ``config_ref`` is seen from the folder of the recipe.
-    own = await asyncio.to_thread(own_folder, creature.config_ref or "", home)
-    return next((one for one in (own, home) if one and records.look(one)), None)
+
+    def own() -> Path | None:
+        # In a team ``config_ref`` is seen from the folder of the recipe.
+        found = own_folder(creature.config_ref or "", home)
+        return found and records.known_as(found)
+
+    own_one = await asyncio.to_thread(own)
+    return next((one for one in (own_one, home) if one and records.look(one)), None)
 
 
 async def face_of(engine: Any, creature: Any) -> str:
     """The picture Studio keeps for what ``creature`` is made of, "" when that was never
     shown there: that of its place in a team, else that of its own folder."""
     records = await records_of(engine)
-    home = _home_of(creature)
+    home = await _known_home(records, creature)
     if home is not None and (look := records.look(home, creature.name)):
         return look
     own = await _own_folder(records, creature)
@@ -80,7 +91,7 @@ async def pick_face(engine: Any, creature: Any, look: str) -> None:
     records = await records_of(engine)
     if not look or (own := await _own_folder(records, creature)) is None:
         return
-    member = _home_of(creature), own, creature.name
+    member = await _known_home(records, creature), own, creature.name
     await _keep(engine, *member, look, limits_of(creature), besides=creature)
 
 

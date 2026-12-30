@@ -707,7 +707,10 @@ async def _delete(
         done, waiting = await _once_free(delete)
     except (HTTPException, NodeLostError, NodeStoppedError, RequestTimeoutError):
         raise
-    except (SessionLockedError, OSError) as e:
+    except SessionLockedError as e:
+        # The page says it in the language of the user.
+        raise HTTPException(status_code=409, detail=str(e)) from e
+    except OSError as e:
         # An open SQLite or WAL handle makes deletion a transient resource
         # conflict rather than an internal server failure.
         raise HTTPException(

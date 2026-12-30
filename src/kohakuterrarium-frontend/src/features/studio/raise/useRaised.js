@@ -54,6 +54,13 @@ export function useRaised(name, { folder = name, moved, became }) {
     (_, before) => before && (woken.value = false),
   )
 
+  // Why a conversation could not be opened is over once it is there, also when it came by itself.
+  for (const kind of ["trial", "keeper"])
+    watch(
+      () => raising.state.value?.[kind]?.session_id,
+      (id) => id && (errors[kind] = ""),
+    )
+
   function show(which) {
     chosen = true
     side.value = which

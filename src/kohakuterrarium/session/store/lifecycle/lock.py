@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import SessionLockedError
-from kohakuterrarium.session.occupancy.open_words import OPEN
+from kohakuterrarium.session.occupancy.open_words import CHANGING, HERE, OPEN
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
@@ -57,13 +57,12 @@ def acquire_writer_lock(
         holder = exc.holder_pid
         if lock.is_held_briefly():
             raise SessionLockedError(
-                f"Session is being changed: {path}. Try again in a moment.",
+                CHANGING.format(path=path),
                 holder_pid=holder,
             ) from exc
         if holder is not None and holder == os.getpid():
             raise SessionLockedError(
-                f"Session is open in this process (pid {holder}): {path}. "
-                f"Stop it first.",
+                HERE.format(pid=holder, path=path),
                 holder_pid=holder,
             ) from exc
         name = lock.read_holder_name() or "another process"

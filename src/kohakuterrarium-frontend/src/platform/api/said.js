@@ -1,5 +1,5 @@
 /** What a server says in every language of the page, as `said: {locale: text}` beside its
- * English text. English itself is not among them. */
+ * English text. English itself is among them only when the page says it plainer than that text. */
 
 import { useLocaleStore } from "@/platform/i18n/locale"
 

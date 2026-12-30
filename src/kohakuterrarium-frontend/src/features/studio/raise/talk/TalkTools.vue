@@ -12,7 +12,9 @@
       <span v-if="here.session_id && !here.current && !here.fault" class="min-w-0 truncate kt-text-caption text-warm-500" data-test="raise-note">{{ t("raise.talk.later") }}</span>
       <button v-if="here.session_id && here.exists" type="button" :class="TOOL" :title="t('design.wrong.hint')" :disabled="resting" data-test="raise-wrong" @click="raised.tellKeeper(t('design.wrong.tell'))"><span class="i-carbon-edit shrink-0" aria-hidden="true" />{{ t("design.wrong.label") }}</button>
     </template>
-    <button v-if="here.exists" type="button" :class="TOOL" :title="`${t('raise.talk.over')}: ${t('raise.talk.overHint')}`" :aria-label="t('raise.talk.over')" :disabled="resting" data-test="raise-over" @click="raised.startOver(kind)"><span class="i-carbon-restart" aria-hidden="true" /></button>
+    <button v-if="here.exists" type="button" :class="TOOL" :title="`${t('raise.talk.over')}: ${t('raise.talk.overHint')}`" :aria-label="t('raise.talk.over')" :disabled="resting" data-test="raise-over" @click="raised.startOver(kind)">
+      <span class="i-carbon-restart shrink-0" aria-hidden="true" /><template v-if="!here.session_id">{{ t("raise.talk.over") }}</template>
+    </button>
   </div>
 </template>
 
@@ -35,7 +37,7 @@ const props = defineProps({
   seen: { type: String, default: "" },
 })
 
-const TOOL = "h-8 px-1.5 shrink-0 rounded-md kt-text-caption text-warm-600 dark:text-warm-300 hover:bg-iolite/10 flex items-center gap-1 disabled:opacity-40"
+const TOOL = "h-8 px-1.5 shrink-0 rounded-md kt-text-caption text-warm-600 dark:text-warm-300 hover:bg-iolite/10 flex items-center justify-center gap-1 disabled:opacity-40"
 
 const { t } = useI18n()
 const here = computed(() => props.raised.state.value?.[props.kind])

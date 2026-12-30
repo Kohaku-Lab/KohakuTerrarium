@@ -320,4 +320,15 @@ describe("two generations side by side", () => {
     expect(raised.state.value.compared).toBeFalsy()
     expect([raised.errors.trial, raised.busy.value]).toEqual(["No such model", false])
   })
+
+  // Fault: the answer is lost while a phone sleeps, and the reason stays over the conversation.
+  it("that comes by itself takes the reason away", async () => {
+    vi.spyOn(raiseAPI, "open").mockRejectedValue(new Error("No answer"))
+    const raised = await open()
+    await raised.open("trial")
+    expect(raised.errors.trial).toBe("No answer")
+    disk.trial = { exists: true, session_id: "s1" }
+    await look(raised)
+    expect(raised.errors.trial).toBe("")
+  })
 })
