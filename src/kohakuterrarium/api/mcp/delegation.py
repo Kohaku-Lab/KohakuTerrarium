@@ -2,6 +2,8 @@
 
 from mcp.types import Tool, ToolAnnotations
 
+from kohakuterrarium.mcp.sdk import made
+
 _TEXT = {"type": "string", "minLength": 1}
 _SCHEMAS = {
     "delegation_targets": (
@@ -55,7 +57,8 @@ _SCHEMAS = {
 def delegation_tools():
     """Return schemas only when delegation has registered targets."""
     return [
-        Tool(
+        made(
+            Tool,
             name=name,
             description=description,
             inputSchema={
@@ -64,7 +67,8 @@ def delegation_tools():
                 "required": required,
                 "additionalProperties": False,
             },
-            annotations=ToolAnnotations(
+            annotations=made(
+                ToolAnnotations,
                 readOnlyHint=name
                 in {"delegation_targets", "delegation_sessions", "delegation_history"},
                 openWorldHint=name

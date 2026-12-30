@@ -16,7 +16,7 @@ from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.mcp import oauth
 from kohakuterrarium.mcp.client import MCPServerConfig
 from kohakuterrarium.mcp.diagnose import HandshakeObserver
-from kohakuterrarium.mcp.sdk import IS_FIRST, http
+from kohakuterrarium.mcp.sdk import http
 
 URL = "https://resource.example/mcp"
 ISSUER = "https://issuer.example/"
@@ -137,18 +137,25 @@ async def test_refresh_and_logout(memory, monkeypatch, resource):
     assert memory.value is None
 
 
-@pytest.mark.skipif(IS_FIRST, reason="1.x always asks for a sign-in after a 401")
+@pytest.mark.skipif(
+    "bound_issuer" not in OAuthToken.model_fields,
+    reason="this version of the library always asks for a sign-in after a 401",
+)
 async def test_a_grant_kept_by_the_first_version_is_refreshed_after_a_401(
     memory, monkeypatch
 ):
-    """Fault: 2.x drops a grant that names no issuer, and the user signs in again."""
+    """Fault: the library drops a grant without an issuer, and the user signs in again."""
     about = dict(
         issuer=ISSUER,
         authorization_endpoint=ISSUER + "auth",
         token_endpoint=ISSUER + "token",
         response_types_supported=["code"],
     )
-    client = dict(client_id="client", issuer=ISSUER, redirect_uris=["http://127.0.0.1:5050/callback"])
+    client = dict(
+        client_id="client",
+        issuer=ISSUER,
+        redirect_uris=["http://127.0.0.1:5050/callback"],
+    )
     kept = dict(access_token="old", token_type="Bearer", refresh_token="kept")
     grant = dict(client=client, metadata=about, token=kept, expires=None)
     memory.value = json.dumps(grant)

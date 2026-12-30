@@ -6,7 +6,7 @@ import inspect
 import re
 import warnings
 from collections.abc import Awaitable, Callable, MutableMapping
-from typing import Any
+from typing import Any, TypeVar
 
 from kohakuterrarium.utils.deferred import deferred_module, load
 
@@ -35,6 +35,7 @@ SMALL_SERVER = (
 )
 
 Scope = MutableMapping[str, Any]
+Item = TypeVar("Item")
 
 types = deferred_module("mcp.types")
 _auth = deferred_module("mcp.shared.auth")
@@ -46,6 +47,11 @@ def field(item: Any, name: str) -> Any:
     """The field of a protocol object that is called ``name`` on the wire, or None."""
     snake = re.sub("([A-Z])", r"_\1", name).lower()
     return getattr(item, name, getattr(item, snake, None))
+
+
+def made(kind: Callable[..., Item], **fields: Any) -> Item:
+    """An object of the protocol, from fields that are called as on the wire."""
+    return kind(**fields)
 
 
 def code_of(error: BaseException | None) -> int | None:
@@ -116,7 +122,7 @@ def tool_server(
         except Exception as error:  # noqa: BLE001 - the caller is told
             said = str(error)
         content = [types.TextContent(type="text", text=said)]
-        return types.CallToolResult(content=content, isError=True)
+        return made(types.CallToolResult, content=content, isError=True)
 
     return _lowlevel.Server(
         name,
@@ -152,6 +158,7 @@ __all__ = [
     "field",
     "http",
     "is_over",
+    "made",
     "newest_handshake",
     "signed_in",
     "tool_server",

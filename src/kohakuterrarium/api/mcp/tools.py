@@ -18,7 +18,7 @@ from kohakuterrarium.api.mcp.delegation import call_delegation, delegation_tools
 from kohakuterrarium.core.jobs.waited import PromotionResult
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
-from kohakuterrarium.mcp.sdk import field, tool_server
+from kohakuterrarium.mcp.sdk import field, made, tool_server
 from kohakuterrarium.mcp_server.config import GlobalToolsConfig, MCPToolsConfig
 from kohakuterrarium.hosting.records import CALLER_SCOPE_KEY
 from kohakuterrarium.mcp_server.runtime import (
@@ -57,11 +57,13 @@ def _tool_list(runtime: ToolRuntime) -> list[Tool]:
             )
         implementation = runtime.registry.get_tool(schema.name)
         tools.append(
-            Tool(
+            made(
+                Tool,
                 name=schema.name,
                 description=implementation.get_full_documentation(),
                 inputSchema=params,
-                annotations=ToolAnnotations(
+                annotations=made(
+                    ToolAnnotations,
                     readOnlyHint=schema.name in {"read", "glob", "grep", "tree"},
                     openWorldHint=True,
                 ),
@@ -83,12 +85,15 @@ def _tool_list(runtime: ToolRuntime) -> list[Tool]:
                 "default": 10,
             }
         tools.append(
-            Tool(
+            made(
+                Tool,
                 name=name,
                 description=description,
                 inputSchema=params,
-                annotations=ToolAnnotations(
-                    readOnlyHint=name in {"job_status", "job_wait"}, openWorldHint=False
+                annotations=made(
+                    ToolAnnotations,
+                    readOnlyHint=name in {"job_status", "job_wait"},
+                    openWorldHint=False,
                 ),
             )
         )
@@ -108,11 +113,18 @@ def _reply(data: dict, *, result=None, is_error: bool | None = None) -> CallTool
                 header, separator, encoded = url.partition(";base64,")
                 if separator:
                     content.append(
-                        ImageContent(type="image", mimeType=header[5:], data=encoded)
+                        made(
+                            ImageContent,
+                            type="image",
+                            mimeType=header[5:],
+                            data=encoded,
+                        )
                     )
     if is_error is None:
         is_error = bool(data.get("error")) or data.get("exit_code") not in (None, 0)
-    return CallToolResult(content=content, structuredContent=data, isError=is_error)
+    return made(
+        CallToolResult, content=content, structuredContent=data, isError=is_error
+    )
 
 
 def _job_reply(result: JobOperationResult) -> CallToolResult:
@@ -217,7 +229,8 @@ def create_app(
                 }
                 params.setdefault("required", []).append("workspace_id")
             tools.append(
-                Tool(
+                made(
+                    Tool,
                     name="workspaces",
                     description="Discover registered default directories without loading their runtimes. No registration or configuration mutations are exposed remotely.",
                     inputSchema={
@@ -225,7 +238,9 @@ def create_app(
                         "properties": {},
                         "additionalProperties": False,
                     },
-                    annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False),
+                    annotations=made(
+                        ToolAnnotations, readOnlyHint=True, openWorldHint=False
+                    ),
                 )
             )
         if more is not None:

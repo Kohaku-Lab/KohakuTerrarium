@@ -11,6 +11,7 @@ from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.places.protocol import Desk, steps_of
 from kohakuterrarium.computer.settings import load_settings
 from kohakuterrarium.llm.message import ImagePart, TextPart
+from kohakuterrarium.mcp.sdk import made
 from kohakuterrarium.modules.tool.base import BaseTool, ToolContext, ToolResult
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
@@ -70,7 +71,8 @@ class AgentScreen:
         if not self.places():
             return []
         return [
-            Tool(
+            made(
+                Tool,
                 name=tool.tool_name,
                 description=tool.get_full_documentation(),
                 inputSchema=tool.get_parameters_schema(),
@@ -123,7 +125,7 @@ class AgentScreen:
 def _answer(result: ToolResult) -> CallToolResult:
     if result.error:
         content = [TextContent(type="text", text=result.error)]
-        return CallToolResult(content=content, isError=True)
+        return made(CallToolResult, content=content, isError=True)
     if not isinstance(result.output, list):
         text = result.get_text_output()
         return CallToolResult(content=[TextContent(type="text", text=text)])
@@ -133,7 +135,9 @@ def _answer(result: ToolResult) -> CallToolResult:
             content.append(TextContent(type="text", text=part.text))
         elif isinstance(part, ImagePart):
             header, _, data = part.url.partition(";base64,")
-            content.append(ImageContent(type="image", mimeType=header[5:], data=data))
+            content.append(
+                made(ImageContent, type="image", mimeType=header[5:], data=data)
+            )
     return CallToolResult(content=content)
 
 

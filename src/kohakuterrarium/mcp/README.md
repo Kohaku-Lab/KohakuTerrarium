@@ -45,10 +45,11 @@ to, and preserves non-rotated refresh tokens ([SDK #2270](https://github.com/mod
 
 ## Versions of the SDK
 
-KT works with `mcp` 1.30 and later 1.x, and with 2.x. A difference is named in `sdk.py`
-and nowhere else; the tests around MCP run with either. As a client KT begins with
-`initialize` in both (protocol 2025-11-25). As a server on 2.x it also answers clients
-that speak 2026-07-28 without a handshake.
+KT works with `mcp` 1.30 and later 1.x, and with 2.x from 2.3 on: the ones before lose
+answers over 1 MB. A difference is named in `sdk.py` and nowhere else; the tests around
+MCP run with either. As a client KT begins with `initialize` in both (protocol
+2025-11-25). As a server on 2.x it also answers clients that speak 2026-07-28 without a
+handshake.
 
 ## Files
 
