@@ -21,6 +21,8 @@ Small repairs after [3.0.2](https://github.com/Kohaku-Lab/KohakuTerrarium/releas
 - After an update or a restart, an open page shows the new lists of models by itself; it no longer needs a reload.
 - Studio: going on with a trial or with the keeper, and starting over, no longer fail with 'Session is open in this process' in the Android app.
 - When a conversation cannot be opened, or one of several you delete is in use, the page says why in your language, without a process number and a file path.
+- The conversation no longer jumps when the buttons at the lower right of a chat get wider (#878).
+- Mac: a window whose size macOS does not tell can no longer end the connection to the screen (#879).
 
 ### Conversations and teams
 
