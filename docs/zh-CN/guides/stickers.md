@@ -55,7 +55,7 @@ KT 有 71 张手绘贴纸，画的是琥珀、KT、蜜蜡和宝石们。它们�
 | `title`、`by`、`license`、`link` | 显示在贴纸下方。 |
 | `licenses` | 某个角色的贴纸许可不同时才需要写：`{"cat": {"license": "CC0", "link": "https://..."}}`，用 `who` 里的 id。 |
 
-把文件夹放进 `~/.kohakuterrarium/stickers/`。[包](packages.md)也可以这样带上贴纸：
+把文件夹放进 `~/.kohakuterrarium/stickers/`。[扩展包](packages.md)也可以这样带上贴纸：
 
 ```yaml
 stickers:
@@ -80,4 +80,4 @@ KT 的贴纸 © Kohaku-Lab，按 [CC BY 4.0](https://creativecommons.org/license
 ## 延伸阅读
 
 - [Gems](gems.md)
-- [包](packages.md)
+- [扩展包](packages.md)

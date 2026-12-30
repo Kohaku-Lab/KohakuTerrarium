@@ -1,5 +1,5 @@
 ---
-title: 第一个包
+title: 第一个扩展包
 summary: 一个文件夹，装着一个工具、一个带设置的插件、一个技能，还有一只用到它们的生物。装上，改一改，再试。
 tags:
   - tutorials
@@ -7,11 +7,11 @@ tags:
   - extending
 ---
 
-# 第一个包
+# 第一个扩展包
 
 **问题：** 你的工具和插件在一只生物上跑通了，现在别的生物、别的项目、别人也要用。把文件往每只生物旁边复制一份，这办法撑不住。
 
-**做完之后：** 有了一个包 `shopkit`，里面是一个工具、一个盯着这个工具的调用并带一项设置的插件、一个技能，还有一只用到它们的生物。包已经装好，你也知道改完之后该做什么。
+**做完之后：** 有了一个扩展包 `shopkit`，里面是一个工具、一个盯着这个工具的调用并带一项设置的插件、一个技能，还有一只用到它们的生物。扩展包已经装好，你也知道改完之后该做什么。
 
 **前提：** 已经连接了模型（`kt setup`），并且看过[第一个自定义工具](first-custom-tool.md)和[第一个插件](first-plugin.md)。
 
@@ -33,7 +33,7 @@ shopkit/
   .gitignore
 ```
 
-`kt extension new shopkit` 会生成所有这些文件，内容和这里一字不差，并告诉你下一步怎么做。换个名字，生成的就是同样的包，只是叫那个名字。往下读能看到每个文件是干什么的，你也可以自己手敲。
+`kt extension new shopkit` 会生成所有这些文件，内容和这里一字不差，并告诉你下一步怎么做。换个名字，生成的就是同样的扩展包，只是叫那个名字。往下读能看到每个文件是干什么的，你也可以自己手敲。
 
 里层的 `shopkit/` 放 Python 代码。KT 直接从这里导入，不用 pip 安装，也不需要 `__init__.py`。给它起个别的 Python 库没用过的名字。
 
@@ -193,9 +193,9 @@ skills:
   - plant-care
 ```
 
-`type: package` 的意思是：到已安装的包的清单里找这个名字。不写的话，工具只在内置工具里找。
+`type: package` 的意思是：到已安装的扩展包的清单里找这个名字。不写的话，工具只在内置工具里找。
 
-包里的技能默认是关着的，生物在 `skills:` 下写了它的名字才打开。
+扩展包里的技能默认是关着的，生物在 `skills:` 下写了它的名字才打开。
 
 `shopkit/creatures/clerk/prompts/system.md`：
 
@@ -255,7 +255,7 @@ def test_two_are_reserved_and_three_are_refused():
     assert "At most 2 in one call." in asyncio.run(reserve(3))
 ```
 
-`ScriptedLLM` 顶替模型：脚本写什么它就说什么，`calls` 也照做。其余都是真的：按配置构建的生物、插件、工具。所以这个测试要求包已经装好；它不花钱，每次结果都一样。用装了 KT 的那个 Python 来跑：
+`ScriptedLLM` 顶替模型：脚本写什么它就说什么，`calls` 也照做。其余都是真的：按配置构建的生物、插件、工具。所以这个测试要求扩展包已经装好；它不花钱，每次结果都一样。用装了 KT 的那个 Python 来跑：
 
 ```bash
 python -m pip install pytest
@@ -309,6 +309,6 @@ python_dependencies:
 
 ## 接下来看什么
 
-- [包](../guides/packages.md)：清单里能列的所有东西，以及怎么发布。
+- [扩展包](../guides/packages.md)：清单里能列的所有东西，以及怎么发布。
 - [插件](../guides/plugins.md#插件的设置)：更多类型的设置项，以及全部 hook。
 - [从 Python 使用](../guides/programmatic-usage.md#放在你自己的网页服务后面)：把同一只生物放到你自己的 Web 服务后面。

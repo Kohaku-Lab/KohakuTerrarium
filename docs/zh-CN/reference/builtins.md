@@ -8,7 +8,7 @@ tags:
 
 # 内置功能
 
-不装任何东西就能给生物的一切：工具、子代理、输入、输出、斜杠命令、模型服务和预设，连同它们的参数。各种包带来的东西用 `kt extension list` 列出。
+不装任何东西就能给生物的一切：工具、子代理、输入、输出、斜杠命令、模型服务和预设，连同它们的参数。各种扩展包带来的东西用 `kt extension list` 列出。
 
 | 做什么的工具 | 名称 |
 |---|---|
@@ -258,7 +258,7 @@ tags:
 - **`kt_start`**：带着任务启动一只生物或一个团队的对话，或接着做一个保存过的。
 - **`kt_send`**：给任意对话里的生物或频道发消息，或发给用户。
 - **`kt_change`**：停止、重做、移动或修改某个对话和它的团队。
-- **`kt_set`**：改设置、装包或卸包、添加 MCP 服务器。
+- **`kt_set`**：改设置、装包或卸扩展包、添加 MCP 服务器。
 - **`kt_point`**：在用户的页面上框出某个控件，或在那里开始一节教程。
 - **`kt_work`**：维护用户看得到的清单，决定自己下次什么时候醒。
 
@@ -319,13 +319,13 @@ tags:
 - `tui`：渲染到 Textual TUI 的 widget 树里。
 - `custom` / `package`：通过 `module` + `class` 加载。
 
-注册表里没有单叫 `tts` 的键。真正出声的 TTS 后端（Fish、Edge、OpenAI 等）以自定义或包里的输出形式提供，继承 `TTSModule`。
+注册表里没有单叫 `tts` 的键。真正出声的 TTS 后端（Fish、Edge、OpenAI 等）以自定义或扩展包里的输出形式提供，继承 `TTSModule`。
 
 ---
 
 ## 用户命令
 
-斜杠命令，实现在 `src/kohakuterrarium/builtins/user_commands/`，作用于你正在对话的那只生物。插件和包还会添加别的命令，比如 [`/goal`](../guides/goal.md)；[ktui](../guides/ktui.md#命令) 也有几个自己的命令。
+斜杠命令，实现在 `src/kohakuterrarium/builtins/user_commands/`，作用于你正在对话的那只生物。插件和扩展包还会添加别的命令，比如 [`/goal`](../guides/goal.md)；[ktui](../guides/ktui.md#命令) 也有几个自己的命令。
 
 命令用网页界面的语言回答；在终端里用电脑的语言：英语、繁体中文、简体中文、日语、德语或韩语。先看 `LC_ALL`、`LC_MESSAGES` 或 `LANG`，再看 Windows 或 macOS 的显示语言；如果它不在这六种里，就看地区设置的语言；都不行就用英语。设 `LC_ALL=en_US.UTF-8` 得到英语回答。
 
@@ -413,7 +413,7 @@ KT 认得名字的模型服务。每个怎么连接，以及各种订阅，见[�
 
 自己电脑上的服务器（Ollama、LM Studio、vLLM、llama.cpp 等）会被自动找到，见[模型与密钥](../guides/models-and-keys.md)。
 
-自己添加的供应商，后端类型是 `openai`、`anthropic` 和 `codex`；包可以[带来别的类型](../guides/packages.md#自定义-llm-后端llm_backends)。旧的 `codex-oauth` 类型值在读取时自动迁移，不用你管（见[配置文件参考](configuration.md#llm-profile-kohakuterrariumllm_profilesyaml)）。
+自己添加的供应商，后端类型是 `openai`、`anthropic` 和 `codex`；扩展包可以[带来别的类型](../guides/packages.md#自定义-llm-后端llm_backends)。旧的 `codex-oauth` 类型值在读取时自动迁移，不用你管（见[配置文件参考](configuration.md#llm-profile-kohakuterrariumllm_profilesyaml)）。
 
 <a id="llm-presets"></a>
 
@@ -564,7 +564,7 @@ KT 认得名字的模型服务。每个怎么连接，以及各种订阅，见[�
 
 每个预设各有自己的 Token 窗口（`max_context` / `max_output`），`kt model show <name>` 可以查看。`controller.max_tokens` 覆盖 `max_output`；要调整压缩窗口，设 `compact.max_tokens`。
 
-内置预设合并时，还会收进已安装的包提供的 `llm_presets`；见[配置文件里的包 manifest](configuration.md#包-manifest-kohakuyaml)。
+内置预设合并时，还会收进已安装的扩展包提供的 `llm_presets`；见[配置文件里的扩展包 manifest](configuration.md#扩展包-manifest-kohakuyaml)。
 
 <a id="variation-groups"></a>
 
@@ -635,7 +635,7 @@ Python 接口：`kohakuterrarium.mcp` 里的 `MCPServerConfig`、`MCPClientManag
 
 ## 扩展
 
-包的 `kohaku.yaml` 可以提供 `creatures`、`terrariums`、`tools`、`plugins`、`subagents`、`io`、`triggers`、`skills`、`commands`、`user_commands`、`prompts`、`framework_hints`、`llm_presets`、`llm_backends`、`chat_apps`、`voice_services`、`stickers`、`drive_registrations`、`ui` 和 `python_dependencies`。`kt extension list` 把它们清点出来。Python 模块用 `module:class` 引用解析，配置用 `@pkg/path` 解析。见[配置文件里的包 manifest](configuration.md#包-manifest-kohakuyaml)。
+扩展包的 `kohaku.yaml` 可以提供 `creatures`、`terrariums`、`tools`、`plugins`、`subagents`、`io`、`triggers`、`skills`、`commands`、`user_commands`、`prompts`、`framework_hints`、`llm_presets`、`llm_backends`、`chat_apps`、`voice_services`、`stickers`、`drive_registrations`、`ui` 和 `python_dependencies`。`kt extension list` 把它们清点出来。Python 模块用 `module:class` 引用解析，配置用 `@pkg/path` 解析。见[配置文件里的扩展包 manifest](configuration.md#扩展包-manifest-kohakuyaml)。
 
 ---
 

@@ -42,7 +42,7 @@ asyncio.run(main())
 ```
 
 - **`DriveRuntimeConfig(enabled=False)` 会把运行时整个去掉**：没有管理器、工具、提示词和分发器，`engine.drives` 是 `None`。
-- 运行时开着时，**传空的 `drive_registrations=[]` 会报错。** 引擎从不扫描包：包里的种类要你自己传实例进来。
+- 运行时开着时，**传空的 `drive_registrations=[]` 会报错。** 引擎从不扫描扩展包：扩展包里的种类要你自己传实例进来。
 - 任何生物启动之前，先做注册冲突检查（`name` 重复或 `kind` 冲突都是硬错误）。
 - 其他几个便捷构造方法也接收这三个参数：
 

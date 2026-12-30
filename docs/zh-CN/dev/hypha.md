@@ -24,7 +24,7 @@ executor ── hands.run_of(tool) ──► 这里 │ 这里，带文件过来
 
 ## 什么在哪里运行
 
-由工具类的 `works` 决定（`hypha/works.py`），各个词的意思见[自定义模块](../guides/custom-modules.md)。KT 自己的类一定会写。外来的工具没写就不能用，除非设了 `package_tools_here`。包的类如果继承 KT 的工具，不会因此得到那个词。
+由工具类的 `works` 决定（`hypha/works.py`），各个词的意思见[自定义模块](../guides/custom-modules.md)。KT 自己的类一定会写。外来的工具没写就不能用，除非设了 `package_tools_here`。扩展包的类如果继承 KT 的工具，不会因此得到那个词。
 
 `JobExecutor` 在所有插件 hook 之后才问 `hands`，子代理也一样。没有地点时 `hands` 是 `None`，其他生物的代价就只有这一次比较。它是字段而不是插件，因为失败的 hook 会被跳过，命令就会在这台电脑上运行。
 

@@ -46,20 +46,20 @@ tags:
 | 看日志、事件、系统提示词、工具调用 | **调试** | 调试页（`alt+4`） | `kt serve logs` |
 | 终端、文件、Git 改动、屏幕、画布 | 聊天旁边 | `!` 执行命令；`/pearls` 读做出来的东西 | |
 
-## 生物、Agent 和包
+## 生物、Agent 和扩展包
 
 | 要做的事 | 页面 | ktui | `kt` |
 |---|---|---|---|
 | 培养或修改自己的生物 | **Studio** | `/studio` | |
 | 设置 Gems 并和它聊天 | 侧边栏的 **Gems** | `/gems` | `kt gems` |
 | 接入 Claude Code、Codex、agy 或别的 Agent | Agent 列表里的 **+** → **Claude Code、Codex、agy…** | `/invite`、关系图页上按 `i` | `kt link add`、`kt link invite`、`kt link list`、`kt link remove` |
-| 找包、安装包 | **资源库** → **浏览**、**从来源安装** | `/setup` 安装推荐的那些 | `kt marketplace search`、`kt install` |
+| 找扩展包、安装包 | **资源库** → **浏览**、**从来源安装** | `/setup` 安装推荐的那些 | `kt marketplace search`、`kt install` |
 | 看装了哪些 | **资源库** → **已安装** | 设置 → **扩展包** | `kt list`、`kt info` |
 | 更新、卸载 | **资源库** → **已安装** | | `kt update`、`kt uninstall` |
-| 改包里的文件 | **资源库** → **已安装** → 铅笔按钮 | | `kt edit` |
-| 看各个包带来的工具、插件和模型 | **资源库** → **模块** | `ctrl+k` | `kt extension list`、`kt extension info` |
+| 改扩展包里的文件 | **资源库** → **已安装** → 铅笔按钮 | | `kt edit` |
+| 看各个扩展包带来的工具、插件和模型 | **资源库** → **模块** | `ctrl+k` | `kt extension list`、`kt extension info` |
 | 选市场 | **资源库** → **市场来源** | | `kt marketplace list`、`add`、`remove`、`reset`、`refresh` |
-| 开始做一个包、检查一个包 | **Studio** 把你做好的东西打成包 | | `kt extension new`、`kt validate` |
+| 开始做一个扩展包、检查一个扩展包 | **Studio** 把你做好的东西打成扩展包 | | `kt extension new`、`kt validate` |
 
 ## 模型、密钥和设置
 
@@ -91,7 +91,7 @@ tags:
 | 所有对话花了多少、订阅还剩多少 | **实验室** → **打开统计**；设置 → **供应商** | `/usage` | `kt usage` |
 | 磁盘上放着什么 | 设置 → **文件** | `/space` | |
 | 更新 KT、退回旧版本 | 设置 → **版本与更新** | | `kt self-update`、`--rollback` |
-| 检查模型、网络和包 | | | `kt doctor` |
+| 检查模型、网络和扩展包 | | | `kt doctor` |
 | 看什么对别人开放 | 设置 → **安全检查** | | `kt doctor` |
 | 卸载 KT | 系统的应用列表 | | `kt self-uninstall` |
 

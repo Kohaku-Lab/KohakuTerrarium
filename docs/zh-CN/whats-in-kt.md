@@ -31,7 +31,7 @@ KohakuTerrarium（KT）是给 Agent 安家的地方。在 KT 里，一个 Agent 
 | [生物在哪里干活](#生物在哪里干活) | 其他电脑、服务器、容器、屏幕、浏览器 |
 | [服务器和多人使用](#服务器和多人使用) | 一个 KT 多人用、访问地址、安全 |
 | [安装、更新和搬家](#安装更新和搬家) | 各种系统和包管理器 |
-| [用 KT 做开发](#用-kt-做开发) | 包、Python、自己的页面、HTTP |
+| [用 KT 做开发](#用-kt-做开发) | 扩展包、Python、自己的页面、HTTP |
 
 ## 界面
 
@@ -184,11 +184,11 @@ KohakuTerrarium（KT）是给 Agent 安家的地方。在 KT 里，一个 Agent 
 - **部件**各有一页 `大改`：工具、插件、子代理、技能、MCP 服务器。工具可以单独试一次，插件可以开关着试。
 - **团队** `新增` 也能照样培养。
 - **从对话里提炼** `新增`：干得好的生物或团队，直接存成文件。
-- **编辑器**能改各种模块；**包**可以编辑、从里面复制，`新增` 还能新建。
+- **编辑器**能改各种模块；**扩展包**可以编辑、从里面复制，`新增` 还能新建。
 
 ### 资源库和设置
 
-- **资源库**：市场和已安装的包；一键全部更新，`新增` 也能从 zip 文件安装。[包](guides/packages.md)
+- **资源库**：市场和已安装的扩展包；一键全部更新，`新增` 也能从 zip 文件安装。[扩展包](guides/packages.md)
 - **设置**：从外观到安全检查，分区列出，带搜索。[指南](guides/settings.md)
   - 外观、通知、`新增` 语音、桌面应用、`新增` 启动、`新增` 手机与远程、供应商、模型、MCP 服务器。
   - 工具与插件、行为、`新增` 电脑和浏览器、账号、机器、版本与更新、文件、`新增` 安全检查。
@@ -278,7 +278,7 @@ KohakuTerrarium（KT）是给 Agent 安家的地方。在 KT 里，一个 Agent 
 
 - **子代理**：`explore`、`critic`、`fork`、`summarize`，也可以自己定义。它干活时，你能跟着看，也能给它发消息。[指南](guides/sub-agents.md)
   - **项目里放一个 Markdown 文件就是一个子代理** `新增`，放在 `.kt/subagents/` 下。
-- **技能**：就是带 `SKILL.md` 的文件夹，生物、项目、你的主目录和包里的都算。Claude Code 和 Codex 的技能放在原处就能用。
+- **技能**：就是带 `SKILL.md` 的文件夹，生物、项目、你的主目录和扩展包里的都算。Claude Code 和 Codex 的技能放在原处就能用。
 - **斜杠命令**：34 个，支持六种语言。[清单](reference/builtins.md#用户命令)
 
 ### 插件
@@ -296,7 +296,7 @@ KohakuTerrarium（KT）是给 Agent 安家的地方。在 KT 里，一个 Agent 
 - **记忆** `大改`：压缩之后一字不差地带回来；`新增` 可以只给本对话、给团队，或者留给以后的对话。[指南](concepts/modules/history-and-compaction.md)
 - **压缩** `大改`：生物照常干活，旧消息换成一份摘要。你说过的话和精确的数值会保留。[指南](guides/sessions.md#压缩)
 - **搜自己的历史** `大改`：按关键词、语义或两者一起搜，中文、日文、韩文也行。[指南](guides/history-search.md)
-- **Agentic Memory** `新增`：另有一个 Agent 负责记东西，要紧的时候开口提醒。在 `kt-biome` 包里。
+- **Agentic Memory** `新增`：另有一个 Agent 负责记东西，要紧的时候开口提醒。在 `kt-biome` 扩展包里。
 
 ### 对话记录
 
@@ -404,14 +404,14 @@ KohakuTerrarium（KT）是给 Agent 安家的地方。在 KT 里，一个 Agent 
 
 ## 用 KT 做开发
 
-- **包**：生物、团队、工具、插件、技能、命令、模型和页面，放在一个文件夹里；可以从市场、Git、本地文件夹安装，`新增` 也能装 zip 文件。[指南](guides/packages.md)
+- **扩展包**：生物、团队、工具、插件、技能、命令、模型和页面，放在一个文件夹里；可以从市场、Git、本地文件夹安装，`新增` 也能装 zip 文件。[指南](guides/packages.md)
   - **`kt validate`** `新增` 把每处错误连同文件和行号指出来。**`kt extension new`** 生成一个马上能用的扩展。
-- **包里的页面能嵌进 KT**：有 18 个位置，大到一个标签页，小到某个工具的展示方式、托盘菜单里的一项。[UI 扩展](guides/ui-extensions.md)
+- **扩展包里的页面能嵌进 KT**：有 18 个位置，大到一个标签页，小到某个工具的展示方式、托盘菜单里的一项。[UI 扩展](guides/ui-extensions.md)
 - **Python**：在你的程序里运行一只生物、一个团队或整个 KT，拿到带类型的回答和事件。[指南](guides/programmatic-usage.md)
 - **用 Python 编排流程** `大改`：`a >> b`、`a & b`、`a | b`、`a * 3`；`新增` 循环到做完为止、时间上限、带类型的回答、每一步花费的记录。[用 Python 编排流程](guides/composition.md)
 - **不接模型也能测试**：脚本化模型、记录器、构造器。[Python API](reference/python.md)
 - **[Karyo](https://github.com/Kohaku-Lab/Karyo)** `新增`：把 Agent 的主循环单独做成一个库，用 Rust 写成，支持 Python、TypeScript、Rust 和 C。
 - **HTTP 和 WebSocket**：页面能做的事，接口都能做。[HTTP API](reference/http.md)
-- **示例**：生物、团队、插件、包、脚本和 Python 程序。[清单](guides/examples.md)
+- **示例**：生物、团队、插件、扩展包、脚本和 Python 程序。[清单](guides/examples.md)
 
 从 2.2 升级过来：[作者需要改什么](guides/from-2-to-3.md)。

@@ -1,6 +1,6 @@
 ---
 title: 示例
-summary: "可以直接运行、也可以抄走的生物、团队、插件、包、脚本和 Python 程序，每个演示什么。"
+summary: "可以直接运行、也可以抄走的生物、团队、插件、扩展包、脚本和 Python 程序，每个演示什么。"
 tags:
   - guides
   - examples
@@ -8,7 +8,7 @@ tags:
 
 # 示例
 
-先跑一个，再抄走：仓库里的 [`examples/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples) 文件夹有生物、团队、插件、包、shell 脚本和 Python 程序，每个都很小，只演示一件事。
+先跑一个，再抄走：仓库里的 [`examples/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples) 文件夹有生物、团队、插件、扩展包、shell 脚本和 Python 程序，每个都很小，只演示一件事。
 
 ```bash
 git clone https://github.com/Kohaku-Lab/KohakuTerrarium.git
@@ -85,16 +85,16 @@ kt ui examples/terrariums/<name>
 
 ## `examples/packages/`：可安装的扩展
 
-这些包把 Python 后端模块和面板界面打在一起，不用改任何生物的配置。装在承载面板的后端上；安装步骤和多用户环境下怎么启用，见各包的 README。
+这些扩展包把 Python 后端模块和面板界面打在一起，不用改任何生物的配置。装在承载面板的后端上；安装步骤和多用户环境下怎么启用，见各扩展包的 README。
 
-| 包 | 模式 | 演示什么 |
+| 扩展包 | 模式 | 演示什么 |
 |---|---|---|
-| [Virtual pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/virtual_pet/README.md) | 包自己的设置页 + 盖在应用上的浮层 | 按用户隔离的精灵图库、导入 Codex V1/V2、知道当前是哪个对话、拖动/悬停/点击的动画 |
+| [Virtual pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/virtual_pet/README.md) | 扩展包自己的设置页 + 盖在应用上的浮层 | 按用户隔离的精灵图库、导入 Codex V1/V2、知道当前是哪个对话、拖动/悬停/点击的动画 |
 | [Live2D pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/live2d_pet/README.md) | 带自己设置的浮层 | 跟着对话里的工作进展做动作的 Live2D 伙伴 |
 
-`examples/ui-extensions/poll-block` 是一个小包，给聊天加了一种自己的内容块：投票。
+`examples/ui-extensions/poll-block` 是一个小扩展包，给聊天加了一种自己的内容块：投票。
 
-相关指南：[包](packages.md)、[UI 扩展](ui-extensions.md)。
+相关指南：[扩展包](packages.md)、[UI 扩展](ui-extensions.md)。
 
 <a id="examplescodepython-嵌入"></a>
 
@@ -145,5 +145,5 @@ kt ui examples/terrariums/<name>
 ## 延伸阅读
 
 - [快速开始](getting-started.md)：配好环境。
-- [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome)：官方示范包，示例里的很多写法和它一致。
+- [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome)：官方示范扩展包，示例里的很多写法和它一致。
 - [教程](../tutorials/README.md)：和这些示例配套的分步讲解。

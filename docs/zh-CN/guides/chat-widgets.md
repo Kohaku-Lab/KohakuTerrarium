@@ -1,6 +1,6 @@
 ---
 title: 聊天小组件
-summary: 回答里的行内 UI、即时应用、画布里显示什么，以及给包用的小组件渲染器。
+summary: 回答里的行内 UI、即时应用、画布里显示什么，以及给扩展包用的小组件渲染器。
 tags:
   - guides
   - frontend
@@ -26,7 +26,7 @@ tags:
 2. [行内 UI](#行内-ui)
 3. [画布（`canvas`）](#画布canvas)
 4. [画布显示什么](#画布显示什么)
-5. [给包作者](#给包作者)
+5. [给扩展包作者](#给扩展包作者)
 
 ## 在哪里设置
 
@@ -55,7 +55,7 @@ plugins:
   - name: ui.declarative
 ```
 
-网页界面和 ktui 会报告 `kt.ui`，画出的块可以直接操作。Rich CLI 和 TUI 也报告它，但只把块打印成文字（见[在终端里](#在终端里)）。无界面运行和聊天机器人之类的包输出不报告 `kt.ui`，这时提示词里没有这一节，模型写的就是普通 Markdown。
+网页界面和 ktui 会报告 `kt.ui`，画出的块可以直接操作。Rich CLI 和 TUI 也报告它，但只把块打印成文字（见[在终端里](#在终端里)）。无界面运行和聊天机器人之类的扩展包输出不报告 `kt.ui`，这时提示词里没有这一节，模型写的就是普通 Markdown。
 
 ### 标记
 
@@ -235,7 +235,7 @@ plugins:
 
 助手文本里的 `##canvas##` / `##artifact##` 标记也会显示，但已经废弃。
 
-## 给包作者
+## 给扩展包作者
 
 - **后端。** 工具或插件用 `context.widgets.open(renderer, spec, title=..., surface=..., fallback=...)` 打开小组件，拿到一个 `WidgetHandle`（`update`、`close`、`wait`、`messages`、`state`）。没有任何连着的客户端能渲染这个 id 时，`open` 抛 `RendererUnavailable`。
 - **旁注。** 带 `"layout": "line"` 的 `kt.ui` 规格不画成带框的块，而是聊天旁的一行淡色小字；根组件用 `accordion` 的话，点一下展开。里面没有需要回答的内容时，打开后马上关掉。ktui 的显示方式相同，继续对话后也一样；行内布局下只显示标题。
@@ -248,5 +248,5 @@ plugins:
   - `onAck`：这类小组件每收到一个实时的 `widget_ack` 就运行，刚关闭后的一小段时间里也会；`ctx.status` 是 `accepted`、`dropped`、`unknown` 或 `rate_limited`，`ctx.kind` 是 `message` 或 `state`。
   - `hidden(widget)` 返回 `true` 时，聊天里这个小组件什么都不画，外框也没有；`bare(widget)` 返回 `true` 时只画组件本身，没有按钮和“已关闭”的提示。
 
-  从历史记录重建的小组件不会运行前三个函数。包里的 `kind: widget` 贡献不支持这些选项。
+  从历史记录重建的小组件不会运行前三个函数。扩展包里的 `kind: widget` 贡献不支持这些选项。
 - **压缩。** 工具可以重写 `BaseTool.compact_arguments(args)`，缩短自己的旧调用；默认保留全部参数。

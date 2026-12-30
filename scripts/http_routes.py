@@ -96,7 +96,7 @@ FAMILIES: list[tuple[tuple[str, ...], dict[str, str]]] = [
         {
             "en": "Studio: packages and starters",
             "zh-TW": "Studio：套件與起始範本",
-            "zh-CN": "Studio：包与起始模板",
+            "zh-CN": "Studio：扩展包与起始模板",
         },
     ),
     (("/api/settings",), {"en": "Settings", "zh-TW": "設定", "zh-CN": "设置"}),
@@ -138,7 +138,7 @@ FAMILIES: list[tuple[tuple[str, ...], dict[str, str]]] = [
         {
             "en": "Interfaces of packages",
             "zh-TW": "套件的介面",
-            "zh-CN": "包提供的界面",
+            "zh-CN": "扩展包提供的界面",
         },
     ),
     (

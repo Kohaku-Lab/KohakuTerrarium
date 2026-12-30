@@ -121,7 +121,7 @@ plugins:
 | 自带桌面的电脑（Docker、WSL、Android） | Docker 和 WSL 上的项目目录：`fs_read`、`fs_write`、`fs_deny` | `network`；`open` 步骤里的地址 | `run` 和 `open`：命令规则 |
 | 借用这台机器的电脑（Windows、Mac、第二个座位、Linux 第二块屏幕） | `open` 步骤里的文件；内核限得住时，Mac 上 `run` 写的内容和 Linux 上的所有写入 | `network=deny` 时这个地方直接关闭；步骤里的地址 | `run` 和 `open`：命令规则 |
 | MCP 服务器 | 程序写出的内容，内核限得住时（`uvx`、`npx` 等包运行器的缓存是放开的）；`file://` 资源 | 地址、重定向和登录 | 命令规则 |
-| 包里的工具 | 它们声明的 `path_arguments`、`touches` | `url_arguments`、`network_hosts`、`network_access`、`touches` | `subprocess_runner`、`touches` |
+| 扩展包里的工具 | 它们声明的 `path_arguments`、`touches` | `url_arguments`、`network_hosts`、`network_access`、`touches` | `subprocess_runner`、`touches` |
 | 子代理 | 上面各项，同时按生物的规则和它自己的沙箱，取更严的 | 同左 | 同左 |
 | 帮手生物 | 上面各项，见“帮手生物” | 同左 | 同左 |
 | 外面的 Agent（Claude Code、Codex 等） | 它们自带工具用到的路径 | 它们自带工具访问的地址；命令规则 | 命令规则，运行前检查 |
@@ -144,7 +144,7 @@ plugins:
 
 - 命令读了哪些文件，以及除了命令里写出的地址之外还连了哪些主机；
 - 在 Windows 上，以及 `os_enforce=off` 时，命令写了什么；
-- 什么都没声明的包工具，以及包里的所有插件：它们的代码就在 KohakuTerrarium 里面运行；
+- 什么都没声明的扩展包工具，以及扩展包里的所有插件：它们的代码就在 KohakuTerrarium 里面运行；
 - MCP 服务器自己读了什么、连了哪里，还有它工具参数里的路径；
 - 在屏幕上的程序里点击和按键干了什么；允许列表和 `host_api` 在桌面里面不起作用，只有 `network=deny` 能把它断网；
 - 模型供应商在它自己的电脑上运行的工具；

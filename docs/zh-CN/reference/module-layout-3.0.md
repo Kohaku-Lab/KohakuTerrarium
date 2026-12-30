@@ -1,6 +1,6 @@
 ---
 title: 3.0 的模块位置
-summary: 3.0 里哪些模块搬了家，插件、工具和包里的 import 怎么改。
+summary: 3.0 里哪些模块搬了家，插件、工具和扩展包里的 import 怎么改。
 tags:
   - reference
   - migration
@@ -8,11 +8,11 @@ tags:
 
 # 3.0 的模块位置
 
-3.0 按分层整理了 `src/kohakuterrarium/`：一个包只导入自己这一层和下面的层（见[依赖图](../dev/dependency-graph.md)）。新增了三个包：`terminal/`（终端里的各种界面）、`machines/`（机器之间那条连接两头运行的部分）和 `hosting/`（KT 在这台电脑上的部分）。2.2 里换了位置的模块，用旧路径仍然能找到：导入拿到的就是同一个东西，日志里记一次新路径。下次改这个包的时候再换成新路径就行。
+3.0 按分层整理了 `src/kohakuterrarium/`：一个包只导入自己这一层和下面的层（见[依赖图](../dev/dependency-graph.md)）。新增了三个包：`terminal/`（终端里的各种界面）、`machines/`（机器之间那条连接两头运行的部分）和 `hosting/`（KT 在这台电脑上的部分）。2.2 里换了位置的模块，用旧路径仍然能找到：导入拿到的就是同一个东西，日志里记一次新路径。下次改这个扩展包的时候再换成新路径就行。
 
 ## 没变的
 
-包一般依赖的那些路径保持不变：`modules.*`、`builtins.tool_catalog`、`builtins.tools.*`（`send_message` 除外）、`builtins.inputs`、`builtins.outputs`、`bootstrap.*`、`core.events`、`core.termination`、`llm.*` 供应商、`utils.logging`、`utils.config_dir`、`utils.refusal`、`testing.*`，以及 `kohakuterrarium` 本身导出的全部内容。
+扩展包一般依赖的那些路径保持不变：`modules.*`、`builtins.tool_catalog`、`builtins.tools.*`（`send_message` 除外）、`builtins.inputs`、`builtins.outputs`、`bootstrap.*`、`core.events`、`core.termination`、`llm.*` 供应商、`utils.logging`、`utils.config_dir`、`utils.refusal`、`testing.*`，以及 `kohakuterrarium` 本身导出的全部内容。
 
 保存下来的对话记录、Drive 和设置里没有写到任何搬走的模块。你自己的配置如果用 `module:` 指向 KT 里的某个类，写旧路径也照样能用。
 
@@ -43,7 +43,7 @@ tags:
 
 所有路径都相对于 `kohakuterrarium`。完整的对照表在 [`utils/former/places.json`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/src/kohakuterrarium/utils/former/places.json)；表里没有的，在 `src/kohakuterrarium/` 下按类名或函数名搜索。
 
-面向 3.0 的包，要在 `kohaku.yaml` 里写 `framework: ">=3.0.0,<4.0.0"`，依赖里写 `kohakuterrarium>=3.0.0`。
+面向 3.0 的扩展包，要在 `kohaku.yaml` 里写 `framework: ">=3.0.0,<4.0.0"`，依赖里写 `kohakuterrarium>=3.0.0`。
 
 ## 行为上的变化
 

@@ -53,7 +53,7 @@ loop:
 
 工作分成两部分。`Loop`（`core/loop/host.py`）持有队列、轮次和调用，并说出下一步做什么。`Controller`（`core/controller/controller.py`）负责一次请求：发出聊天记录、解析 LLM 的输出流、写成回答的消息；它认识生物的 `Registry`（工具）、`SubAgentManager`、`Executor` 和 `OutputRouter`。
 
-控制器还有一个命令注册表。内置命令（`info`、`jobs`、`read_job`、`wait`）始终在；包和插件可以添加更多，带流程型技能的生物会自动接上一个 `skill` 控制器命令。
+控制器还有一个命令注册表。内置命令（`info`、`jobs`、`read_job`、`wait`）始终在；扩展包和插件可以添加更多，带流程型技能的生物会自动接上一个 `skill` 控制器命令。
 
 关键的不变条件：
 

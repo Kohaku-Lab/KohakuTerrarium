@@ -56,7 +56,7 @@ KohakuTerrarium 用来运行 Agent：在你的工作目录里干活的一只、�
 - **对话、费用和维护**：[对话与继续](guides/sessions.md) · [历史搜索](guides/history-search.md) · [费用](guides/cost.md) · [把副本送给别人](guides/give-a-copy.md) · [备份与搬家](guides/back-up-and-move.md) · [应用更新](guides/app-update.md)
 - **终端、应用和编辑器**：[终端界面](guides/ktui.md) · [终端命令](guides/terminal-commands.md) · [在脚本里用 KT](guides/scripts.md) · [页面、ktui 和 kt 里的同一件事](guides/cli-and-ui-equivalents.md) · [rich CLI](guides/cli-multi-creature.md) · [桌面应用](guides/desktop-app.md) · [VS Code](guides/vscode.md)
 - **其他设备和服务器**：[在外面使用](guides/use-from-outside.md) · [使用多台机器](guides/laboratory.md) · [用服务器提供 KT](guides/serving.md) · [登录与 Token](guides/authentication.md) · [Docker](guides/deployment-docker.md) · [systemd](guides/deployment-systemd.md) · [反向代理与 TLS](guides/deployment-reverse-proxy.md) · [包管理器](guides/package-managers.md) · [公司与学校网络](guides/company-networks.md) · [下载不动时](guides/downloads.md)
-- **自己动手做**：[做一只生物](guides/creatures.md) · [配置文件](guides/configuration.md) · [自定义模块](guides/custom-modules.md) · [插件](guides/plugins.md) · [子代理](guides/sub-agents.md) · [MCP](guides/mcp.md) · [MCP 服务器](guides/mcp-server.md) · [包](guides/packages.md) · [聊天小组件](guides/chat-widgets.md) · [UI 扩展](guides/ui-extensions.md)
+- **自己动手做**：[做一只生物](guides/creatures.md) · [配置文件](guides/configuration.md) · [自定义模块](guides/custom-modules.md) · [插件](guides/plugins.md) · [子代理](guides/sub-agents.md) · [MCP](guides/mcp.md) · [MCP 服务器](guides/mcp-server.md) · [扩展包](guides/packages.md) · [聊天小组件](guides/chat-widgets.md) · [UI 扩展](guides/ui-extensions.md)
 - **从 Python 使用**：[从 Python 使用](guides/programmatic-usage.md) · [用 Python 编排流程](guides/composition.md) · [用 Python 操作 Studio](guides/studio.md) · [给程序用的对话记录文件](guides/session-files.md) · [从 Python 使用 Drive](guides/programmatic-drive.md) · [把 Drive 还给它的生物](guides/drive-identity-recovery.md) · [示例](guides/examples.md)
 
 ## 教程
@@ -67,7 +67,7 @@ KohakuTerrarium 用来运行 Agent：在你的工作目录里干活的一只、�
 - **生物**：[从零做一只生物](tutorials/creature-from-scratch.md) · [第一只生物](tutorials/first-creature.md) · [行为该放在哪里](tutorials/thinking-in-modules.md) · [第一个触发器](tutorials/first-trigger.md)
 - **团队**：[第一个生态瓶](tutorials/first-terrarium.md)
 - **扩展**：[第一个自定义工具](tutorials/first-custom-tool.md) · [第一个插件](tutorials/first-plugin.md)
-- **包**：[在 Studio 做第一个包](tutorials/first-package-in-studio.md) · [手动做第一个包](tutorials/first-package.md) · [分享包](tutorials/sharing-a-package.md)
+- **扩展包**：[在 Studio 做第一个扩展包](tutorials/first-package-in-studio.md) · [手动做第一个扩展包](tutorials/first-package.md) · [分享扩展包](tutorials/sharing-a-package.md)
 - **更多**：[第一次从 Python 使用](tutorials/first-python-embedding.md) · [给你的主机加锁](tutorials/locking-down-your-host.md)
 
 ## 概念
@@ -100,7 +100,7 @@ src/kohakuterrarium/
   modules/          扩展要实现的接口：输入、输出、工具、触发器、子代理、命令、插件、聊天软件
   builtins/         内置的工具、子代理、输入、输出、插件和命令
   builtin_skills/   内置工具的说明文字，模型需要时再读
-  skills/           用户、项目和包里的技能
+  skills/           用户、项目和扩展包里的技能
   llm/              模型服务：供应商、预设、价格、密钥、重试
   parsing/          没有原生工具调用的模型，从文字里解析工具调用
   prompt/           按分段拼出系统提示词
@@ -121,8 +121,8 @@ src/kohakuterrarium/
 
   管理 KT
   studio/           目录、身份、对话、编辑器、Gems、共生者、聊天软件
-  packages/         安装、查找和读取包；市场
-  package_check/    检查包、生物或配方能不能用
+  packages/         安装、查找和读取扩展包；市场
+  package_check/    检查扩展包、生物或配方能不能用
   looks/            生物用哪个形象
   stickers/         贴纸包
 
@@ -151,4 +151,4 @@ docs/                           这些文档
 site/                           官网
 ```
 
-现成的生物和团队单独放在一个包里：[`kt-biome`](https://github.com/Kohaku-Lab/kt-biome)。
+现成的生物和团队单独放在一个扩展包里：[`kt-biome`](https://github.com/Kohaku-Lab/kt-biome)。

@@ -472,7 +472,7 @@ tags:
 | `GET /api/registry/extensions` |  |  |
 | `GET /api/registry/extensions/{kind}/{name}` | Return the first extension matching `(kind, name)`. |  |
 
-## Studio：包与起始模板
+## Studio：扩展包与起始模板
 
 | Route | Purpose | Takes |
 |---|---|---|
@@ -771,7 +771,7 @@ tags:
 | `GET /api/app/state` | Return installed versions, active version, settings, and platform state. |  |
 | `POST /api/app/update` | Validate update eligibility and return the progress WebSocket path. |  |
 
-## 包提供的界面
+## 扩展包提供的界面
 
 | Route | Purpose | Takes |
 |---|---|---|

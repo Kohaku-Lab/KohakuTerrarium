@@ -15,7 +15,7 @@ KT 的东西全放在一个文件夹里：`~/.kohakuterrarium`（`kt config path
 
 1. 停掉 KT：从托盘图标退出桌面应用，或运行 `kt serve stop`。KT 运行时复制的副本，可能缺最后几条消息。
 2. 复制 `~/.kohakuterrarium`。设过 `KT_SESSION_DIR` 的话，那个文件夹也要复制。
-3. 复制生物干活的那些文件夹，以及放在别处的、你自己写的生物和包。Git 仓库也可以重新 clone。
+3. 复制生物干活的那些文件夹，以及放在别处的、你自己写的生物和扩展包。Git 仓库也可以重新 clone。
 
 换电脑时不要带 `runtime/`：那是装好的 KT 程序本身。里面只有 `live.kvault` 值得带，带上它，原来在运行的对话才会自己回来。下面这些也可以不带，KT 会重新生成：
 
@@ -34,7 +34,7 @@ KT 的东西全放在一个文件夹里：`~/.kohakuterrarium`（`kt config path
 3. 项目文件夹放到主目录下原来的位置。比如 `C:\Users\ann\code\shop` 就变成 `/home/bob/code/shop`。
 4. 运行 `kt doctor`，再启动 KT。
 
-KT 能发现自己换了地方。用户名、主目录、操作系统都可以不一样：对话、项目、保存的记忆、Gems、链接安装的包、MCP 服务器、给账号指定的文件夹，都会到新的主目录下面去找。原来在运行的对话会回来，Gems 接着原来的对话继续。
+KT 能发现自己换了地方。用户名、主目录、操作系统都可以不一样：对话、项目、保存的记忆、Gems、链接安装的扩展包、MCP 服务器、给账号指定的文件夹，都会到新的主目录下面去找。原来在运行的对话会回来，Gems 接着原来的对话继续。
 
 ### 换了位置的文件夹
 
@@ -46,7 +46,7 @@ kt config moved "D:\work\shop" ~/code/shop
 
 之后 KT 里凡是提到旧文件夹或它里面某个文件夹的地方，都改用新的。在同一台电脑上挪了文件夹也适用。只运行 `kt config moved` 会列出你告诉过它的内容。
 
-链接安装的包（`kt install -e`）如果文件夹找不到了，**资源库** → **已安装** 里会标出来，`kt list` 和 `kt doctor` 也会点名。
+链接安装的扩展包（`kt install -e`）如果文件夹找不到了，**资源库** → **已安装** 里会标出来，`kt list` 和 `kt doctor` 也会点名。
 
 ## 带不走的东西
 
@@ -55,7 +55,7 @@ kt config moved "D:\work\shop" ~/code/shop
 | 存在[系统钥匙串](desktop-app.md#系统钥匙串中的-api-密钥)里的 API 密钥 | 复制前关掉钥匙串，或在新电脑上重新填 |
 | KT 替生物保留的浏览器里的登录 | 重新登录。系统加密时绑定了某台电脑上的某个用户 |
 | 登录时启动、终端里的 `kt` 命令 | 在新电脑上重新打开 |
-| 你自己另外装的 Python 库 | 重新装。包需要的库，KT 会自己装回来 |
+| 你自己另外装的 Python 库 | 重新装。扩展包需要的库，KT 会自己装回来 |
 | Gems 在它自己的 Git worktree 里还没提交的改动 | 先提交，或在项目里运行 `git worktree repair` |
 | 你自己的配置文件和脚本里写的程序和路径 | 手动改，在 Windows 和 Linux 之间搬时尤其要注意 |
 
@@ -74,5 +74,5 @@ kt config moved "D:\work\shop" ~/code/shop
 ## 延伸阅读
 
 - [对话](sessions.md)
-- [包](packages.md)
+- [扩展包](packages.md)
 - [应用的设置](settings.md)

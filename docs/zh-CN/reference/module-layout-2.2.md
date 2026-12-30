@@ -1,6 +1,6 @@
 ---
 title: 2.2 的模块位置
-summary: 2.2 里哪些模块搬了家，插件、工具和包里的 import 怎么改。
+summary: 2.2 里哪些模块搬了家，插件、工具和扩展包里的 import 怎么改。
 tags:
   - reference
   - migration
@@ -8,7 +8,7 @@ tags:
 
 # 2.2 的模块位置
 
-2.2 重新整理了 `src/kohakuterrarium/`，不再让任何目录里堆着一长串同一前缀的文件。没有做兼容层：把包迁到 2.2 时，import 要跟着改。要求 2.2、又能在 3.0 上运行的包，在 `kohaku.yaml` 里写 `framework: ">=2.2.0,<4.0.0"`，依赖里写 `kohakuterrarium>=2.2.0`。
+2.2 重新整理了 `src/kohakuterrarium/`，不再让任何目录里堆着一长串同一前缀的文件。没有做兼容层：把扩展包迁到 2.2 时，import 要跟着改。要求 2.2、又能在 3.0 上运行的扩展包，在 `kohaku.yaml` 里写 `framework: ">=2.2.0,<4.0.0"`，依赖里写 `kohakuterrarium>=2.2.0`。
 
 从 2.2 到 3.0 有哪些变化，见[从 2.2 到 3.0](../guides/from-2-to-3.md)。
 
@@ -51,6 +51,6 @@ tags:
 
 测试里需要确定性的模型时，用 `kohakuterrarium.testing.llm`（`ScriptedLLM`）和 `kohakuterrarium.testing.llm_seam`（`install_llm_seam`、`forbid_real_providers`、`LLM_FACTORY_TARGETS`），不用自己逐个给供应商工厂打补丁。
 
-## 以前给包目录打补丁的测试
+## 以前给扩展包目录打补丁的测试
 
-包目录跟着 `KT_CONFIG_DIR` 走：把这个变量设成一个临时目录，包就在 `<dir>/packages`。以前给 `packages` 模块的 `PACKAGES_DIR` 属性赋值的代码，改为调用 `kohakuterrarium.packages.locations.packages_dir()` 来读取。
+扩展包目录跟着 `KT_CONFIG_DIR` 走：把这个变量设成一个临时目录，扩展包就在 `<dir>/packages`。以前给 `packages` 模块的 `PACKAGES_DIR` 属性赋值的代码，改为调用 `kohakuterrarium.packages.locations.packages_dir()` 来读取。

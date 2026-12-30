@@ -32,7 +32,7 @@ tags:
 | Docker，amd64 和 arm64 | [一个带全套的镜像，或主机和 worker 分开](deployment-docker.md) |
 | Android 8 或更新版本 | [应用](use-from-outside.md#android-应用)：让 KT 直接跑在手机上，或者打开你电脑上的页面 |
 
-这些装法里，对话记录、设置和包都在一个文件夹 `~/.kohakuterrarium` 里，可以[整个拷到另一台电脑](back-up-and-move.md)。不开任何窗口它也能一直工作：用[后台服务器](serving.md#kt-serve)（可以登录时自动启动），或者用桌面应用的[托盘](desktop-app.md#托盘与提醒)。
+这些装法里，对话记录、设置和扩展包都在一个文件夹 `~/.kohakuterrarium` 里，可以[整个拷到另一台电脑](back-up-and-move.md)。不开任何窗口它也能一直工作：用[后台服务器](serving.md#kt-serve)（可以登录时自动启动），或者用桌面应用的[托盘](desktop-app.md#托盘与提醒)。
 
 ## 生物在哪里干活
 

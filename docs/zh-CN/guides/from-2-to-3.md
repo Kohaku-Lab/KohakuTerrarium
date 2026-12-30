@@ -1,6 +1,6 @@
 ---
 title: 从 2.2 到 3.0
-summary: 为 KohakuTerrarium 2.2 写的包、插件、工具、生物或 Python 程序，作者要改哪些地方。
+summary: 为 KohakuTerrarium 2.2 写的扩展包、插件、工具、生物或 Python 程序，作者要改哪些地方。
 tags:
   - guides
   - migration
@@ -9,7 +9,7 @@ tags:
 
 # 从 2.2 到 3.0
 
-这一页写给为 2.2 开发过东西的作者。2.2.7 文档里出现过的导入写法现在都还能用；模块换了位置的，日志会提示一次新位置（见 [3.0 的模块位置](../reference/module-layout-3.0.md)）。`BaseTool` 和 `BasePlugin` 的方法也都还在。大多数包只需要改 `kohaku.yaml` 里的一行。
+这一页写给为 2.2 开发过东西的作者。2.2.7 文档里出现过的导入写法现在都还能用；模块换了位置的，日志会提示一次新位置（见 [3.0 的模块位置](../reference/module-layout-3.0.md)）。`BaseTool` 和 `BasePlugin` 的方法也都还在。大多数扩展包只需要改 `kohaku.yaml` 里的一行。
 
 如果你是从 2.2 之前的版本升级，先读 [2.2 的模块位置](../reference/module-layout-2.2.md)。
 
@@ -19,7 +19,7 @@ tags:
 kt validate ./my-pack
 ```
 
-这条命令不需要密钥，也不会请求模型。一个 2.2 的包会输出类似这样的内容：
+这条命令不需要密钥，也不会请求模型。一个 2.2 的扩展包会输出类似这样的内容：
 
 ```text
 kohaku.yaml:3: note: The author of field-kit has not tried 0.4.0 with KohakuTerrarium 3.0.0 (they name >=2.2.0,<3.0.0).
@@ -28,9 +28,9 @@ creatures/scout/config.yaml:12: note: Sub-agent 'helper' sets interactive, which
 field-kit [creatures: 1]: no faults
 ```
 
-`note:` 开头的行（中文环境下显示为“提醒：”）不会挡住这个包。没有它的行才是必须修的错误。修完再用 3.0 跑一遍你自己的测试。
+`note:` 开头的行（中文环境下显示为“提醒：”）不会挡住这个扩展包。没有它的行才是必须修的错误。修完再用 3.0 跑一遍你自己的测试。
 
-## 包
+## 扩展包
 
 在 3.0 上试过之后，把 3.0 写进版本范围：
 
@@ -147,7 +147,7 @@ hook 拿到的消息和 2.2 一样，是自己的一份字典，不用改。
 
 如果你的测试假定内置的 `explore` 或 `critic` 满足 `max_turns == 14`，测试会失败：它们现在没有固定轮数。
 
-## 包里的页面（`ui.api`）
+## 扩展包里的页面（`ui.api`）
 
 在 3.0 上，除非设置另有指定，生物跑在单独的进程里。router 用到 `current_engine`，或者它的模块导入了 `LocalTerrariumService`，就也在那个进程里运行，所以 2.2 里访问引擎的两种写法都还有效。建议用短的那种：
 
@@ -226,11 +226,11 @@ pymupdf4llm 2.3 requires pymupdf==2.3, but you have pymupdf 1.28.2 which is inco
 
 没有登录时，能连到网页的人都能在这台电脑上执行命令。开放之前，先设置[登录](authentication.md)。
 
-## 一个包同时支持 2.2 和 3.0
+## 一个扩展包同时支持 2.2 和 3.0
 
 1. 配置里保留旧的工具名，每个条目用完整写法。
 2. 代码里两个名字都要判断。
 3. 写上 `framework: ">=2.2.0,<4.0.0"`。
-4. 两个版本各在自己的虚拟环境里跑一遍测试，再在 3.0 上跑 `kt validate`。2.2 没有检查包的命令：`kt doctor <文件夹>` 可以用你设好的模型构建一只生物；没有模型的话，用 `await Agent.build(path, llm=ScriptedLLM(["ok"]), io="headless")` 把生物构建一次。
+4. 两个版本各在自己的虚拟环境里跑一遍测试，再在 3.0 上跑 `kt validate`。2.2 没有检查扩展包的命令：`kt doctor <文件夹>` 可以用你设好的模型构建一只生物；没有模型的话，用 `await Agent.build(path, llm=ScriptedLLM(["ok"]), io="headless")` 把生物构建一次。
 
-当包需要只有 3.0 才有的功能时，发一个写着 `>=3.0.0,<4.0.0` 的新版本，给 2.2 的最后一个版本打好标签留着。`kt install @your-package` 会装版本范围包含当前 KohakuTerrarium 的最新版。
+当扩展包需要只有 3.0 才有的功能时，发一个写着 `>=3.0.0,<4.0.0` 的新版本，给 2.2 的最后一个版本打好标签留着。`kt install @your-package` 会装版本范围包含当前 KohakuTerrarium 的最新版。
