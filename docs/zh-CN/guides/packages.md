@@ -263,6 +263,7 @@ llm_backends:
     credentials: api_key            # api_key (default) | external | none
     subscription: false             # optional: a flat plan pays (default: only with external)
     model_discovery: true           # optional, exposes the catalog hook below
+    plan_windows: true              # optional, tells what is left of the subscription
 
 llm_presets:
   - name: my-model
@@ -343,6 +344,25 @@ class MyProvider(BaseLLMProvider):
       },
   )
   ```
+- 有 `plan_windows: true` 时，设置里供应商那一行、`/usage`、`kt usage`，以及被问到的生物，都会显示用户的订阅还剩多少，以时间窗口表示：
+
+  ```python
+  from kohakuterrarium.llm import plan_windows
+
+  window = {
+      "name": "",               # 适用范围；空字符串：全部
+      "minutes": 300,           # 长度；可选
+      "used_percent": 41,
+      "resets_at": 1790000000,  # 1970 年起的秒数；可选
+  }
+  plan_windows.keep("my-transport", [window])  # 会阻塞；用回答附带的数据
+
+  @classmethod
+  async def plan_windows(cls, backend):        # 可选：有人查看时去问服务
+      return [window]
+  ```
+
+  `keep` 会取代原有的数据；`whole=False` 时只取代它列出的窗口。数据存在 KT 文件夹里，显示时附上那次回答的时间，窗口重新计算后就消失。第三个参数标明数据属于哪个登录：`plan_windows.kept("my-transport", mark)` 只给回那个登录的数据，供类方法查出现在是谁登录时使用。没有类方法时，KT 显示 `keep` 收到的数据。什么都不知道时返回空列表，服务没回答时抛出异常。这个模块从 KT 3.0.3 开始有；更旧的 KT 忽略这个标志。
 - 和内置后端类型重名的条目会被忽略。两个扩展包声明同一个名字则报错。
 
 ## 安装方式

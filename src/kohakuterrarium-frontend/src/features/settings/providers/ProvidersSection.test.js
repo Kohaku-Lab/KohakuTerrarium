@@ -31,6 +31,7 @@ vi.mock("@/platform/api/api", () => ({
     lookAtBackend: (name) => server.look(name),
     getNativeTools: async () => ({ tools: [] }),
     getCodexUsage: (node) => server.codex(node),
+    getPlanUsage: (name, node) => server.plan(name, node),
     getGrokUsage: (node) => server.grok(node),
     getGrokStatus: (node) => server.grokStatus(node),
     codexResetConsume: (...args) => server.redeem(...args),
@@ -51,7 +52,9 @@ vi.mock("@/state/setup/setupApi", () => ({
     yield* server.events
   },
 }))
-vi.mock("@/state/connect/programsApi", () => ({ programsAPI: { list: async () => [] } }))
+vi.mock("@/state/connect/programsApi", () => ({
+  programsAPI: { list: async () => server.programs },
+}))
 vi.mock("@/platform/i18n/i18n", async (original) => ({
   ...(await original()),
   useI18n: () => ({
@@ -174,6 +177,8 @@ beforeEach(() => {
     saveKey: async (name) => void (server.named(name).has_token = true),
     look: async () => null,
     codex: async () => codexUsage(),
+    programs: [],
+    plan: async () => ({ status: "no_data", windows: [] }),
     grok: async () => grokUsage(),
     grokStatus: async () => ({ authenticated: true, source: "grok-cli" }),
     redeem: async () => ({ outcome: "reset" }),
@@ -225,6 +230,47 @@ describe("what is there", () => {
     expect(row("codex").find("[data-credits]").exists()).toBe(false)
     const tones = row("codex").findAll("[data-usage-bar]")
     expect(tones.map((bar) => bar.attributes("data-tone"))).toEqual(["purple", "coral"])
+  })
+
+  it("shows what the answers of a package told, with their age, for each machine", async () => {
+    const fromPackage = { source: "package", package: "pkg", credentials: "external" }
+    const tells = { ...fromPackage, available: true, plan_windows: true }
+    server.backends.push(
+      own("claude-code", tells),
+      own("agy", { ...tells, plan_windows: false }),
+      own("echo", tells),
+    )
+    server.programs = ["claude-code", "agy"].map((id) => ({ id, here: true, usable: true }))
+    const asked = []
+    server.plan = async (name, node) => {
+      asked.push(`${name} ${node}`)
+      if (name !== "claude-code" || node !== "_host") return { status: "no_data", windows: [] }
+      const told = { name: "", minutes: 300, used_percent: 41, resets_at: NOW + 60 }
+      const windows = [told, { ...told, name: "Opus", minutes: 10080, used_percent: 96 }]
+      const measured_at = NOW - 60
+      return {
+        status: "ok",
+        captured_at: measured_at,
+        windows: windows.map((one) => ({ ...one, measured_at })),
+      }
+    }
+    await open()
+    const claude = row("claude-code")
+    expect(claude.text()).toContain("providers.window.hours 5")
+    expect(claude.text()).toContain("Opus · providers.window.days 7")
+    expect(claude.findAll("[data-usage-bar]").map((bar) => bar.attributes("data-tone"))).toEqual([
+      "purple",
+      "coral",
+    ])
+    expect(claude.get("[data-measured]").text()).toContain("providers.usage.asOf")
+    // Of one that told nothing yet the row is as it is without figures.
+    expect(row("echo").find('[data-place="usage"]').exists()).toBe(false)
+    expect(asked.sort()).toEqual(["claude-code _host", "echo _host"])
+
+    providers.lookAt("worker")
+    await flushPromises()
+    expect(asked).toContain("claude-code worker")
+    expect(row("claude-code").find("[data-usage-bar]").exists()).toBe(false)
   })
 
   it("asks to sign in again in the row when a login has ended", async () => {

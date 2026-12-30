@@ -18,6 +18,7 @@ import pytest
 from fastapi import WebSocketDisconnect
 
 from kohakuterrarium.api.routes.identity.grok import grok_usage
+from kohakuterrarium.api.routes.persistence.usage import get_plan
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
 from kohakuterrarium.errors import ConflictError, WorkspaceFileError
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
@@ -398,6 +399,9 @@ class TestLaboratoryMultiNodeService:
                     write_cli_auth(grok_home, FAKE_ACCESS)
                     billing.push(200, billing_body(1.0))
                     assert_usage_ok(await grok_usage(node="w1", service=service), 1.0)
+                    billing.push(200, billing_body(2.0))
+                    left = await get_plan("grok-subscription", "w1", service)
+                    assert [w["used_percent"] for w in left["windows"]] == [2.0]
                     billing.push(503)
                     assert_empty(
                         await grok_usage(node="w1", service=service), "unavailable"
@@ -406,7 +410,7 @@ class TestLaboratoryMultiNodeService:
                     assert_empty(
                         await grok_usage(node="w1", service=service), "not_logged_in"
                     )
-                    assert len(billing.requests) == 2
+                    assert len(billing.requests) == 3
                 finally:
                     identity_adapter.detach()
 

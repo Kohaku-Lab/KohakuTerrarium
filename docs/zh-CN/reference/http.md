@@ -970,6 +970,10 @@ Windows 上 `roots` 是已分配的盘符。不带 `path` 时逐个检查每个�
 
 Codex 的用量和各项上限还剩多少。没登录时 `status` 是 `not_logged_in`；要重新登录才能用时是 `auth_expired`。`401`：这次没能续期登录。
 
+#### `GET /api/usage/plan?provider=NAME`
+
+一个供应商的订阅还剩多少：`codex`、`grok-subscription`，或有 [`plan_windows`](../guides/packages.md#自定义-llm-后端llm_backends) 的扩展包供应商。`{"status", "captured_at", "windows": [{"name", "minutes", "used_percent", "resets_at", "measured_at"}]}`。`status` 是 `ok`；什么都不知道时是 `no_data`；供应商没回答时是 `unavailable`。`measured_at` 是带来这个数据的回答的时间，刚问到的是 null。
+
 ### 后端
 
 #### `GET /api/settings/backends`

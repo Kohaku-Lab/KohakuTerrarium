@@ -32,6 +32,8 @@ export default {
     "providers.window.minutes": ({ count }) => `${count} minute${count === 1 ? "" : "s"}`,
     "providers.window.hours": ({ count }) => `${count} hour${count === 1 ? "" : "s"}`,
     "providers.window.days": ({ count }) => `${count} day${count === 1 ? "" : "s"}`,
+    "providers.usage.asOf": "As of {value}",
+    "providers.usage.failed": "Couldn't read how much is used.",
     "providers.resets": "Resets of the limit you can use: {count}",
   },
   "zh-TW": {
@@ -66,6 +68,8 @@ export default {
     "providers.window.minutes": "{count} 分鐘",
     "providers.window.hours": "{count} 小時",
     "providers.window.days": "{count} 天",
+    "providers.usage.asOf": "截至 {value}",
+    "providers.usage.failed": "無法讀取用量。",
     "providers.resets": "可以用的額度重設券：{count} 張",
   },
   "zh-CN": {
@@ -100,6 +104,8 @@ export default {
     "providers.window.minutes": "{count} 分钟",
     "providers.window.hours": "{count} 小时",
     "providers.window.days": "{count} 天",
+    "providers.usage.asOf": "截至 {value}",
+    "providers.usage.failed": "无法读取用量。",
     "providers.resets": "可用的额度重置券：{count} 张",
   },
   ja: {
@@ -134,6 +140,8 @@ export default {
     "providers.window.minutes": "{count} 分間",
     "providers.window.hours": "{count} 時間",
     "providers.window.days": "{count} 日間",
+    "providers.usage.asOf": "{value} 時点",
+    "providers.usage.failed": "使用量を読み取れませんでした。",
     "providers.resets": "使える上限リセット：{count} 回",
   },
   ko: {
@@ -168,6 +176,8 @@ export default {
     "providers.window.minutes": "{count}분",
     "providers.window.hours": "{count}시간",
     "providers.window.days": "{count}일",
+    "providers.usage.asOf": "{value} 기준",
+    "providers.usage.failed": "사용량을 읽지 못했습니다.",
     "providers.resets": "사용할 수 있는 한도 초기화: {count}회",
   },
   de: {
@@ -202,6 +212,8 @@ export default {
     "providers.window.minutes": ({ count }) => `${count} Minute${count === 1 ? "" : "n"}`,
     "providers.window.hours": ({ count }) => `${count} Stunde${count === 1 ? "" : "n"}`,
     "providers.window.days": ({ count }) => `${count} Tag${count === 1 ? "" : "e"}`,
+    "providers.usage.asOf": "Stand {value}",
+    "providers.usage.failed": "Der Verbrauch ließ sich nicht lesen.",
     "providers.resets": "Verfügbare Zurücksetzungen des Limits: {count}",
   },
 }

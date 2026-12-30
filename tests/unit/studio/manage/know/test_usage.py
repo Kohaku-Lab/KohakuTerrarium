@@ -16,12 +16,14 @@ from kohakuterrarium.studio.usage.plans import Plan, Window
 from kohakuterrarium.studio.usage.report import money
 
 MILLION = 1_000_000
+NOON = datetime(2026, 12, 30, 12, 5).timestamp()
 
 
 @pytest.fixture
 def reach(tmp_path, monkeypatch):
     async def signed_in():
-        return [Plan("codex", (Window("5 hours", 40),))]
+        told = Window("Opus", 30, minutes=10080, measured_at=NOON)
+        return [Plan("codex", (Window("", 40, minutes=300),)), Plan("cc", (told,))]
 
     monkeypatch.setattr(page, "plans_left", signed_in)
     save_prefs({"kt-locale": "en"})
@@ -83,7 +85,9 @@ async def test_everything_a_question_about_cost_needs(reach, tmp_path):
     assert any(line.startswith("- openai/gpt-6-sol: 1.0M in") for line in lines)
     assert any(line.startswith("- trip: 2.0M in") for line in lines)
     assert "- codex: 5 hours: 60% left" in lines
-    assert "| What is left of a Codex or Grok subscription |" in text
+    # A figure that came with an answer says how old it is.
+    assert "- cc: Opus 7 days: 70% left (as of Wed 30 Dec 12:05)" in lines
+    assert "| What is left of a Codex, Grok or Claude Code subscription |" in text
     assert "(/?open=guide/cost)" in text
     month = await know(None, reach, "usage", "30", "")
     assert "Last 30 days: 3.0M in" in month and "By day" not in month

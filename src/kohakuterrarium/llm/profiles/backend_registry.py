@@ -66,6 +66,7 @@ class PackageBackendDescriptor:
     credentials: str = "api_key"
     provider_native_tools: tuple[str, ...] = ()
     model_discovery: bool = False
+    plan_windows: bool = False
     creature_class: str = ""
     exclusive_models: bool = False
     locked_creature: bool = False
@@ -94,8 +95,9 @@ class PackageBackendDescriptor:
             raise ConfigError(f"{where} needs a 'module'")
         if not creature_class and not has_class:
             raise ConfigError(f"{where} needs a 'class'")
-        if entry.get("model_discovery") is True and not has_class:
-            raise ConfigError(f"{where} needs a 'class' for model_discovery")
+        for hook in ("model_discovery", "plan_windows"):
+            if entry.get(hook) is True and not has_class:
+                raise ConfigError(f"{where} needs a 'class' for {hook}")
         credentials = entry.get("credentials") or "api_key"
         if credentials not in CREDENTIAL_MODES:
             raise ConfigError(
@@ -118,6 +120,7 @@ class PackageBackendDescriptor:
             description=str(entry.get("description") or ""),
             credentials=credentials,
             model_discovery=entry.get("model_discovery") is True,
+            plan_windows=entry.get("plan_windows") is True,
             provider_native_tools=tuple(str(t) for t in native if t),
             creature_class=creature_class,
             subscription=subscription,

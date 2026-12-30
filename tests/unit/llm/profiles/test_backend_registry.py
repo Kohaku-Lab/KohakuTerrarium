@@ -103,6 +103,7 @@ def test_an_entry_of_a_manifest(entry, read):
             {"name": "h", "creature_class": "m:H", "model_discovery": True},
             "model_discovery",
         ),
+        ({"name": "h", "creature_class": "m:H", "plan_windows": True}, "plan_windows"),
         ({**PLAIN, "exclusive_models": True}, "exclusive_models.*creature_class"),
         ({**PLAIN, "locked_creature": True}, "locked_creature.*creature_class"),
         (

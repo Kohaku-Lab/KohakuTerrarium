@@ -119,6 +119,7 @@ from kohakuterrarium.studio.identity.llm.backends import (
     list_backends,
     save_backend_record,
 )
+from kohakuterrarium.studio.usage.plans import plan_view, plans_left
 from kohakuterrarium.terrarium.drive.errors import DriveValidationError
 from kohakuterrarium.terrarium.drive.registration.registration import (
     resolve_registration,
@@ -369,6 +370,7 @@ def _make_llm_backend_bundle(root: Path, pkg_name: str) -> Path:
                 "module": "kt_echo_backend",
                 "class": "EchoProvider",
                 "credentials": "external",
+                "plan_windows": True,
                 "display_name": "Echo of the hills",
             }
         ],
@@ -380,6 +382,7 @@ def _make_llm_backend_bundle(root: Path, pkg_name: str) -> Path:
     _write(src / "kohaku.yaml", yaml.safe_dump(manifest, sort_keys=False))
     _write(
         src / "kt_echo_backend.py",
+        "from kohakuterrarium.llm import plan_windows\n"
         "from kohakuterrarium.llm.base import BaseLLMProvider, ChatResponse, LLMConfig\n\n\n"
         "class EchoProvider(BaseLLMProvider):\n"
         "    @classmethod\n"
@@ -389,6 +392,8 @@ def _make_llm_backend_bundle(root: Path, pkg_name: str) -> Path:
         "        text = messages[-1].get('content')\n"
         "        if isinstance(text, list):\n"
         "            text = ' '.join(p.get('text', '') for p in text)\n"
+        "        window = {'minutes': 300, 'used_percent': 41, 'resets_at': 9e9}\n"
+        "        plan_windows.keep('echo', [window])\n"
         "        yield f'{self.config.model} heard {text}'\n\n"
         "    async def _complete_chat(self, messages, **kwargs):\n"
         "        return ChatResponse('ok', 'stop', {}, self.config.model)\n",
@@ -1036,6 +1041,8 @@ class TestPackagesIntegration:
             assert (titles["echo"], titles["openai"]) == ("Echo of the hills", "")
             echoes = [m for m in list_all() if m["provider"] == "echo"]
             assert {m["provider_title"] for m in echoes} == {"Echo of the hills"}
+            told = {row["name"]: row["plan_windows"] for row in list_backends()}
+            assert (told["echo"], told["openai"]) == (True, False)
             # Discovery alone imports nothing from the package.
             assert "kt_echo_backend" not in _sys.modules
             engine = Terrarium()
@@ -1067,6 +1074,12 @@ class TestPackagesIntegration:
                 assert "large-1 heard again" in result.text
             finally:
                 await engine.shutdown()
+            # What came along with its answers is what the user has left.
+            left = await plan_view("echo")
+            [window] = left["windows"]
+            assert (window["minutes"], window["used_percent"]) == (300, 41)
+            assert window["measured_at"] == left["captured_at"]
+            assert "echo" in {plan.provider for plan in await plans_left()}
             # Saving an unrelated backend never freezes the package record.
             save_backend_record("mine", "openai", base_url="https://x")
             assert "echo" not in (load_yaml_store().get("backends") or {})
@@ -1074,6 +1087,7 @@ class TestPackagesIntegration:
             with pytest.raises(ValueError, match="Unsupported"):
                 validate_backend_type("echo")
             assert "echo" not in load_backends()
+            assert (await plan_view("echo"))["status"] == "no_data"
         finally:
             _sys.path[:] = before_path
             _sys.modules.pop("kt_echo_backend", None)

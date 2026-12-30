@@ -197,6 +197,8 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
     assert client.get(f"{SETTINGS}/codex-status").json() == {"authenticated": False}
     usage = client.get(f"{SETTINGS}/codex-usage").json()
     assert usage["status"] == "not_logged_in"
+    left = client.get("/api/usage/plan?provider=codex").json()
+    assert left == {"status": "no_data", "windows": []}
     refused = client.post(f"{SETTINGS}/codex-reset-consume", json={})
     assert refused.status_code == 401
 
@@ -234,6 +236,12 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
         "codex_review",
         5.0,
     )
+    left = client.get("/api/usage/plan?provider=codex").json()
+    assert left["status"] == "ok"
+    assert [(w["name"], w["minutes"], w["used_percent"]) for w in left["windows"]] == [
+        ("", 300, 40.0),
+        ("", None, 5.0),
+    ]
     credits = usage["reset_credits"]
     assert credits["available_count"] == 1
     assert [credit["id"] for credit in credits["credits"]] == ["credit-1"]

@@ -19,6 +19,7 @@ package, with the family prefix dropped from file names.
 | `message.py`             | Typed message classes (`SystemMessage`, `UserMessage`, `AssistantMessage`, `ToolMessage`) with multimodal content support |
 | `cost.py`                | What tokens cost: one shape for a call, a turn, a sub-agent and a session, with the part a subscription pays and the tokens without a known price |
 | `cache_lifetime.py`      | How long each provider keeps the beginning of a request in its cache, by the setting KT sends: one table |
+| `plan_windows.py`        | The limits of a subscription as windows, and what the last answers of a provider told of them, kept in the KT folder; for packages too |
 | `litellm_provider.py`    | LiteLLM provider (optional dep)                                                                                           |
 | `discovery/discovery.py`, `discovery/words.py` | The model list of a provider (`discover_models`), and why it was not read, in the six languages |
 | `deferred_provider.py`   | Placeholder provider for the "no model configured yet" state                                                              |

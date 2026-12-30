@@ -21,7 +21,7 @@ tags:
 | 看上次離開後用了多少（按對話分開） | **實驗室**最下面那一行 | | |
 | 看所有對話最近幾天用了多少 | | `/usage` | `kt usage`、`kt usage 30` |
 | 看某隻 [Gems](gems.md) 用了多少（含它開的對話） | 它的頁面，名字下面 | `/usage` | |
-| 看 Codex 或 Grok 訂閱還剩多少 | 設定 → **供應商** | `/usage` | `kt usage` |
+| 看 Codex、Grok 或 Claude Code 訂閱還剩多少 | 設定 → **供應商** | `/usage` | `kt usage` |
 | 換便宜一點的模型 | [模型與金鑰](models-and-keys.md) | `/model` | `kt model default <name>` |
 | 壓縮改用便宜的模型 | 設定 → **模型** → **壓縮用的模型** | 全螢幕的設定 → **壓縮用的模型** | |
 | 快取到期前先摘要長對話 | 設定 → **模型** → **閒置時壓縮** | 全螢幕的設定 → **閒置時壓縮** | `kt config compaction set when_idle on` |

@@ -327,8 +327,8 @@ ENTRIES = (
     setting(
         "providers",
         "usage",
-        "What is left of a Codex or Grok subscription.",
-        lambda here: "kt_look at='usage' asks the provider",
+        "What is left of a subscription: Codex, Grok, or a package that tells it.",
+        lambda here: "kt_look at='usage' has it",
         "cost",
         host=False,
         words=("quota", "limit", "cost"),

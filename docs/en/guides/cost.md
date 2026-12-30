@@ -22,7 +22,7 @@ what was spent, knowing what spends it, and setting limits.
 | What was used since you were last here, by session | The line at the foot of the **Lab** | | |
 | What all sessions used in the last days | | `/usage` | `kt usage`, `kt usage 30` |
 | What a [Gems](gems.md) used, with the sessions it started | Its page, below its name | `/usage` | |
-| What is left of a Codex or Grok subscription | Settings → **Providers** | `/usage` | `kt usage` |
+| What is left of a Codex, Grok or Claude Code subscription | Settings → **Providers** | `/usage` | `kt usage` |
 | A cheaper model | [Models and keys](models-and-keys.md) | `/model` | `kt model default <name>` |
 | A cheaper model for compaction | Settings → **Models** → **Model for compaction** | In full screen: Settings → **Model for compaction** | |
 | Summarize a long conversation before the cache runs out | Settings → **Models** → **Compact while idle** | In full screen: Settings → **Compact while idle** | `kt config compaction set when_idle on` |

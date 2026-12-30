@@ -967,6 +967,10 @@ Response：`{"status": "removed", "provider"}`。
 
 Codex 的用量和各項上限還剩多少。沒登入時 `status` 是 `not_logged_in`；要重新登入才能用時是 `auth_expired`。`401`：這次沒能更新登入。
 
+#### `GET /api/usage/plan?provider=NAME`
+
+一個供應商的訂閱還剩多少：`codex`、`grok-subscription`，或有 [`plan_windows`](../guides/packages.md#自訂-llm-後端llm_backends) 的套件供應商。`{"status", "captured_at", "windows": [{"name", "minutes", "used_percent", "resets_at", "measured_at"}]}`。`status` 是 `ok`；什麼都不知道時是 `no_data`；供應商沒回答時是 `unavailable`。`measured_at` 是帶來這個數字的回答的時間，剛問到的是 null。
+
 ### Backend
 
 #### `GET /api/settings/backends`

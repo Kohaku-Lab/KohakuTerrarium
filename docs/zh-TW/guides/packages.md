@@ -263,6 +263,7 @@ llm_backends:
     credentials: api_key            # api_key（預設） | external | none
     subscription: false             # 選填：固定方案支付（預設：只有 external）
     model_discovery: true           # 選填，讓下面的模型目錄能列出
+    plan_windows: true              # 選填，顯示訂閱還剩多少
 
 llm_presets:
   - name: my-model
@@ -341,6 +342,25 @@ class MyProvider(BaseLLMProvider):
       },
   )
   ```
+- 有 `plan_windows: true` 時，設定裡供應商那一列、`/usage`、`kt usage`，以及被問到的生物，都會顯示使用者的訂閱還剩多少，以時間窗表示：
+
+  ```python
+  from kohakuterrarium.llm import plan_windows
+
+  window = {
+      "name": "",               # 適用範圍；空字串：全部
+      "minutes": 300,           # 長度；選填
+      "used_percent": 41,
+      "resets_at": 1790000000,  # 1970 年起的秒數；選填
+  }
+  plan_windows.keep("my-transport", [window])  # 會阻塞；用回答附帶的數字
+
+  @classmethod
+  async def plan_windows(cls, backend):        # 選填：有人查看時去問服務
+      return [window]
+  ```
+
+  `keep` 會取代原有的數字；`whole=False` 時只取代它列出的時間窗。數字存在 KT 資料夾裡，顯示時附上那次回答的時間，時間窗重新計算後就消失。第三個參數標明數字屬於哪個登入：`plan_windows.kept("my-transport", mark)` 只給回那個登入的數字，供類別方法查出現在是誰登入時使用。沒有類別方法時，KT 顯示 `keep` 收到的數字。什麼都不知道時回傳空清單，服務沒回答時丟例外。這個模組從 KT 3.0.3 開始有；更舊的 KT 忽略這個旗標。
 - 和內建後端類型同名的項目忽略。兩個套件宣告同一名稱會報錯。
 
 ## 安裝方式

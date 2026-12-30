@@ -10,6 +10,7 @@
     <p v-if="error" class="m-0 kt-text-caption text-coral-shadow dark:text-coral-light break-words" role="alert">{{ error }}</p>
     <ProgramSteps v-if="open && program" :source="program" :searching="searching" @search="search" />
     <ProgramSignIn v-if="signing" :program="backend.name" :name="nameOf(backend, t)" @close="leave" @done="signedIn" />
+    <template v-if="plan.shown" #usage><PlanUsage v-bind="plan.shown" /></template>
   </ProviderEntry>
 </template>
 
@@ -17,7 +18,9 @@
 import { computed, ref, watch } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
+import PlanUsage from "@/features/settings/account/PlanUsage.vue"
 import { nameOf } from "@/features/settings/providers/entries/names"
+import { usePlanUsage } from "@/features/settings/providers/entries/usePlanUsage"
 import ProviderEntry from "@/features/settings/providers/ProviderEntry.vue"
 import ProgramSteps from "@/features/setup/screen/sources/ProgramSteps.vue"
 import { errorOf } from "@/features/setup/sessions"
@@ -30,14 +33,16 @@ import { useI18n } from "@/platform/i18n/i18n"
 const ProgramSignIn = lazyView(() => import("@/features/setup/screen/sources/ProgramSignIn.vue"), { prefetch: false })
 
 /**
- * Claude Code or Antigravity as a provider: a program with a login of its own, `program` as the
- * list of programs has it, null until that is read. `install` is what KT still does or waits for
- * after the user asked for the program (`useInstalls`), null when there is nothing. What it needs
- * is done in its row. Emits `search` after a sign-in, and `go-on` when a model has to answer yet.
+ * Claude Code or Antigravity as a provider of the machine `node`: a program with a login of its
+ * own, `program` as the list of programs has it, null until that is read. `install` is what KT
+ * still does or waits for after the user asked for the program (`useInstalls`), null when there is
+ * nothing. What it needs is done in its row. Emits `search` after a sign-in, and `go-on` when a
+ * model has to answer yet.
  */
 const props = defineProps({
   backend: { type: Object, required: true },
   program: { type: Object, default: null },
+  node: { type: String, required: true },
   install: { type: Object, default: null },
   load: { type: Function, required: true },
 })
@@ -84,6 +89,13 @@ const state = computed(() => {
   return { kind, text: t(words) }
 })
 
+const plan = usePlanUsage(
+  () => props.backend,
+  () => props.node,
+  () => Boolean(props.program?.usable),
+  () => props.program,
+)
+
 const unfold = () => (open.value = !open.value)
 const action = computed(() => {
   const { id } = props.install || {}
@@ -109,7 +121,7 @@ const openLibrary = () => useTabsStore().openTab({ kind: "catalog", id: "catalog
 const items = computed(() => {
   const { program } = props
   const settled = program && ["ready", "last"].includes(now.value)
-  return [settled && { id: "steps", label: t(program.kept ? "providers.do.program" : "settings.oauth.relogin"), run: unfold }, program && !program.installs && { id: "package", label: t("providers.do.library"), run: openLibrary }]
+  return [plan.item, settled && { id: "steps", label: t(program.kept ? "providers.do.program" : "settings.oauth.relogin"), run: unfold }, program && !program.installs && { id: "package", label: t("providers.do.library"), run: openLibrary }]
 })
 
 async function run(work) {
