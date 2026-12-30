@@ -174,8 +174,11 @@ def test_a_person_at_the_terminal_lets_a_computer_in_and_out(tmp_path, monkeypat
 
         await screen.shows("message bay")
         await screen.type("/machines")
-        await screen.shows("f add one from another network")
-        press("f")
+        await screen.shows("a add a machine")
+        press("a")
+        await screen.shows("Add one from another network")
+        press("up")
+        press("enter")
         await screen.shows("Temporary Cloudflare address")
         press("enter")
         await wait_until(lambda: side()["code"], what="the code", timeout=60)

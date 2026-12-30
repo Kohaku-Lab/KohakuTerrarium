@@ -53,7 +53,7 @@
   "chat.said.mcpOff": "MCP サーバー {name} に接続していません。",
   "chat.said.mcpNoServer": "MCP サーバー {name} はありません。",
   "chat.said.mcpNoTool": "MCP サーバー {name} にツール {tool} はありません。",
-  "chat.said.mcpNever": "このコンピューターに MCP がインストールされていません。",
+  "chat.said.mcpNever": "このコンピューターでは MCP を使えません。",
   "chat.said.mcpUnreached": "MCP サーバー {name} につながりませんでした。",
   "chat.said.mcpFailed": "MCP サーバーがエラーを返しました。",
   "chat.said.notInTeam": "{name} はこのクリーチャーのチームにいません。",

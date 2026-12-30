@@ -28,10 +28,10 @@ all of them together are the **laboratory**.
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| [Add a server over SSH](#add-a-server-you-reach-with-ssh) | Settings → **Machines** → **A server you reach with SSH** → **Add** | `/machines` → **add a server over SSH** | `kt machine add user@server` |
+| [Add a server over SSH](#add-a-server-you-reach-with-ssh) | Settings → **Machines** → **A server you reach with SSH** → **Add** | `/machines` → **add a machine** → **Add a server over SSH** | `kt machine add user@server` |
 | Let other machines join | Settings → **Machines** → **Let other machines join** | `/machines` | `kt serve start --mode lab-host` on the first machine |
-| Join a machine | Settings → **Machines** → **Copy command** | `/machines` → **add a machine** gives the line for it | `kt lab-client` on the second machine |
-| [Let one of another network join](#let-a-computer-of-another-network-join) | Settings → **Machines** → **From another network** → **Open** | `/machines` → **add one from another network** | `kt serve tunnel --machines` |
+| Join a machine | Settings → **Machines** → **Copy command** | `/machines` → **add a machine** → **Add one from this network** gives the line for it | `kt lab-client` on the second machine |
+| [Let one of another network join](#let-a-computer-of-another-network-join) | Settings → **Machines** → **From another network** → **Open** | `/machines` → **add a machine** → **Add one from another network** | `kt serve tunnel --machines` |
 | Join from another network | Settings → **Machines** → **Join another KohakuTerrarium**, on that computer | | `kt join <address> <code>` there |
 | Remove such a computer for good | Settings → **Machines** → **Remove** in its row | `/machines` → **change one** | `kt serve tunnel remove <id>` |
 | Start a creature on it | **New session** → **Run on** | | |
