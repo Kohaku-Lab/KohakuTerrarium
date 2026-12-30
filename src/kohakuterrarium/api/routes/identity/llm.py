@@ -142,7 +142,8 @@ async def discover_backend_models(
     """Read the named host provider's catalog without saving presets.
 
     Catalogs are cached in-process; ``fetched_at`` is when the list was read
-    upstream. ``stale`` is true when the data served is older than the cache
+    upstream, and ``listed_by`` the program that made it, if one did, as in
+    ``Claude Code 2.1.358``. ``stale`` is true when the data served is older than the cache
     TTL and a background refresh is in flight — it may be shown as-is
     meanwhile.
 

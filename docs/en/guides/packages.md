@@ -414,7 +414,8 @@ class MyProvider(BaseLLMProvider):
 - Listing installed backend types reads the manifest. Requesting a model catalog
   loads the provider class and calls the optional async hook with its configured
   `LLMBackend`. It needs no chat instance. Return stable inference IDs and any
-  known `max_context`, `max_output`, modalities, and reasoning levels. An empty
+  known `max_context`, `max_output`, modalities, and reasoning levels. Where a program on the
+  computer makes the list, its name and version in `listed_by` stand beside it. An empty
   list represents a successful query with zero models. Raise an exception if
   the catalog could not be read. Packages that omit the hook can use static presets.
 - A `DiscoveredModel` may also carry `preset=`, a dict of suggested preset

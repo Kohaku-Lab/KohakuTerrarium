@@ -10,7 +10,7 @@
         </label>
         <KButton :disabled="!provider || loading" @click="load(true)"><span class="i-carbon-renew" :class="{ 'animate-spin': loading }" />{{ t("discovery.refresh") }}</KButton>
       </div>
-      <p v-if="fetchedAt" class="kt-text-caption text-warm-500" data-fetched-at>{{ t("discovery.updated", { time: formatFetchedAt(fetchedAt) }) }}</p>
+      <p v-if="fetchedAt" class="kt-text-caption text-warm-500" data-fetched-at>{{ [t("discovery.updated", { time: formatFetchedAt(fetchedAt) }), entry.listedBy.value].filter(Boolean).join(" · ") }}</p>
       <p v-if="provider === 'opencode-go' && available.some((b) => b.name === provider && b.built_in && !b.available)" class="kt-text-caption text-warm-500">{{ t("discovery.public") }}</p>
       <el-input v-model="query" clearable :placeholder="t('discovery.search')" :aria-label="t('discovery.search')"
         ><template #prefix><span class="i-carbon-search" /></template

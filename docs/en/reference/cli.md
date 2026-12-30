@@ -568,7 +568,8 @@ Show Name, Backend Type, Provider identity, Native tools, and Base URL for each 
 #### `kt config provider models`
 
 `kt config provider models <provider>` fetches the current catalog and prints
-its inference IDs. Add `--save <model-id>` to create a local preset with the
+its inference IDs. Where a program on this computer makes the list, as with Claude Code, its
+version follows on stderr. Add `--save <model-id>` to create a local preset with the
 reported limits. If a preset for that model already exists under the provider,
 the command prints its name. Providers with catalog support also appear in
 the model browser in Settings.

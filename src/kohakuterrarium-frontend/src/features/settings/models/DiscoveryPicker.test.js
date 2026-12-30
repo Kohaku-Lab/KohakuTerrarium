@@ -205,8 +205,9 @@ describe("provider model discovery", () => {
       deepseek: {
         models: [{ id: "ds", name: "DeepSeek" }],
         fetched_at: "2026-11-26T10:00:00+00:00",
+        listed_by: "Claude Code 2.1.358",
       },
-      qwen: { models: [{ id: "qw", name: "Qwen" }] },
+      qwen: { models: [{ id: "qw", name: "Qwen" }], fetched_at: "2026-11-26T10:00:00+00:00" },
     }
     settingsAPI.discoverModels.mockImplementation(async (name) => catalogs[name])
     const backends = ["deepseek", "qwen"].map((name) => ({
@@ -220,10 +221,12 @@ describe("provider model discovery", () => {
     })
     await flushPromises()
     expect(wrapper.text()).toContain("DeepSeek")
-    expect(wrapper.get("[data-fetched-at]").text()).toBe("discovery.updated")
+    // Whose list it is stands beside its time, and nothing where the provider itself made it.
+    expect(wrapper.get("[data-fetched-at]").text()).toBe("discovery.updated · Claude Code 2.1.358")
     const select = wrapper.findComponent(stubs.ElSelect)
     select.vm.$emit("update:modelValue", "qwen")
     await flushPromises()
+    expect(wrapper.get("[data-fetched-at]").text()).toBe("discovery.updated")
     select.vm.$emit("update:modelValue", "deepseek")
     await wrapper.vm.$nextTick()
     expect(wrapper.text()).toContain("DeepSeek")

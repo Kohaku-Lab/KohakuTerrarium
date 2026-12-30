@@ -27,7 +27,11 @@ from kohakuterrarium.terminal.ktui.models.offers import model_label
 from kohakuterrarium.terminal.ktui.pages.settings.options import parse
 from kohakuterrarium.terminal.ktui.words import many, reason_of, said_by_server, say
 from kohakuterrarium.errors import MCPConfigError
-from kohakuterrarium.llm.discovery.discovery import discover_models, supports_discovery
+from kohakuterrarium.llm.discovery.discovery import (
+    discover_models,
+    listed_by,
+    supports_discovery,
+)
 from kohakuterrarium.llm.presets.prices import price_of
 from kohakuterrarium.llm.profiles.efforts import REASONING_ORDER
 from kohakuterrarium.llm.profiles.backend_registry import MODEL_FIELDS, model_fields
@@ -471,10 +475,11 @@ class ConfigEdit:
             }
             for m in models
         ]
+        whence = " · ".join(filter(None, (provider, listed_by(models))))
         selected = await shell.panel(
             Picker(
                 items=items,
-                title=say("Models · {provider}", provider=provider),
+                title=say("Models · {provider}", provider=whence),
                 placeholder=say("Filter by name or ID"),
             )
         )

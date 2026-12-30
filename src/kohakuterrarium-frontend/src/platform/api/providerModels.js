@@ -27,6 +27,7 @@ function createEntry(epoch) {
     epoch,
     rows: shallowRef([]),
     fetchedAt: ref(""),
+    listedBy: ref(""),
     hasLoaded: ref(false),
     loading: ref(false),
     failed: ref(false),
@@ -107,6 +108,7 @@ function startFlight(api, provider, entry, refresh) {
         const wasStaleResponse = !refresh && data?.stale === true
         entry.rows.value = Array.isArray(data?.models) ? data.models : []
         entry.fetchedAt.value = data?.fetched_at || ""
+        entry.listedBy.value = data?.listed_by || ""
         entry.loadedAt = Date.now()
         entry.hasLoaded.value = true
         entry.failed.value = false
@@ -176,6 +178,7 @@ function revalidateProviderModels(api, provider) {
         if (request !== entry.request) return entry.rows.value
         entry.rows.value = Array.isArray(data?.models) ? data.models : []
         entry.fetchedAt.value = data?.fetched_at || ""
+        entry.listedBy.value = data?.listed_by || ""
         entry.loadedAt = Date.now()
         entry.hasLoaded.value = true
         entry.failed.value = false

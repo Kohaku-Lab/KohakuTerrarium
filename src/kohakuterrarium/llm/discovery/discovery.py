@@ -3,6 +3,7 @@
 import asyncio
 import json
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from typing import Any
 from urllib.parse import urlsplit
@@ -95,6 +96,13 @@ class DiscoveredModel:
     default_reasoning_level: str = ""
     # (mode, service_tier) speed options, e.g. ("fast", "priority").
     speed_tiers: tuple[tuple[str, str], ...] = ()
+    # The program that named the model, with its version, when that decides the list.
+    listed_by: str = ""
+
+
+def listed_by(models: Iterable[DiscoveredModel]) -> str:
+    """The programs that made a list of models, for whoever looks at it."""
+    return ", ".join(sorted({one.listed_by for one in models if one.listed_by}))
 
 
 def _catalog_kind(backend: LLMBackend, base_url: str) -> str:
