@@ -30,6 +30,7 @@ from kohakuterrarium.cli.words.help import commands, daily, gem, running, server
 from kohakuterrarium.cli.words.serving import (
     join,
     link,
+    machine,
     mcp_serve,
     serve,
     service,
@@ -40,6 +41,7 @@ from kohakuterrarium.core.config.words import told
 from kohakuterrarium.hosting import stopped_words
 from kohakuterrarium.hypha import words as place_words
 from kohakuterrarium.llm.discovery import words as discovery_words
+from kohakuterrarium.machines.by_ssh import words as ssh_words
 from kohakuterrarium.packages.installed import newer_words
 from kohakuterrarium.packages.installed.at_fault import with_package
 from kohakuterrarium.session.machines import words as machine_words
@@ -59,6 +61,7 @@ HELP: Table = (
     | commands.WORDS
     | daily.WORDS
     | gem.WORDS
+    | machine.HELP
     | running.WORDS
     | server.WORDS
     | tools.WORDS
@@ -77,6 +80,7 @@ WORDS: Table = (
     | join.WORDS
     | keys.WORDS
     | link.WORDS
+    | machine.WORDS
     | machine_words.WORDS
     | mcp_serve.WORDS
     | models.WORDS
@@ -96,6 +100,7 @@ WORDS: Table = (
     | stopped_words.WORDS
     | tunnel.WORDS
     | uninstall.WORDS
+    | ssh_words.WORDS
     | usage_words.WORDS
     | worker.WORDS
 )
@@ -113,6 +118,7 @@ _REASONS: Table = (
     | run.WORDS
     | session.WORDS
     | settings.WORDS
+    | ssh_words.WORDS
     | worker.WORDS
 )
 

@@ -100,6 +100,7 @@ COMMANDS: dict[str, Command] = {
     ),
     "host": Command("lab:add_host_alias", "serve.aliases:dispatch_host_alias"),
     "join": Command("lab:add_join_subparser", "worker.join:join_cli"),
+    "machine": Command("lab:add_machine_subparser", "machine.command:machine_cli"),
     "client": Command("lab:add_client_alias", "worker.lab_client:lab_client_cli"),
     "service": Command("lab:add_service_subparser", "worker.service:service_cli"),
     "admin": Command("admin:add_admin_subparser", "admin.admin:admin_cli"),

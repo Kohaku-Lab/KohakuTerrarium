@@ -10,6 +10,7 @@ worker services through Lab.
 
 import argparse
 import asyncio
+import json
 import os
 import platform
 import signal
@@ -28,7 +29,10 @@ from kohakuterrarium.cli.worker.address import address_meant
 from kohakuterrarium.cli.worker.standing import NEW_ADDRESS, NO_MORE
 from kohakuterrarium.laboratory import ClientConfig
 from kohakuterrarium.laboratory._internal.client import ClientConnector, LinkChange
+from kohakuterrarium.laboratory._internal.protocol import LAB_PROTOCOL_VERSION
+from kohakuterrarium.laboratory._internal.transport.base import Transport
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
+from kohakuterrarium.laboratory.pairing.address import is_brought
 from kohakuterrarium.laboratory.pairing.joined import JoinedFile
 from kohakuterrarium.machines.answers import (
     StudioCatalogAdapter,
@@ -76,6 +80,7 @@ from kohakuterrarium.studio.node.project_servers import follow_projects
 from kohakuterrarium.studio.sessions.summary.tracking import track as track_summaries
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.utils.config_dir import config_path, speaks_from
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
     enable_stderr_logging,
@@ -85,7 +90,14 @@ from kohakuterrarium.utils.logging import (
 from kohakuterrarium.utils.process.limits import lift_process_limits
 from kohakuterrarium.utils.wording.template import values_of
 
+make_meeting = deferred(
+    "kohakuterrarium.laboratory._internal.transport.meeting:MeetingTransport"
+)
+
 logger = get_logger(__name__)
+
+# How often a worker whose host comes to it looks whether it is still wanted.
+_LOOK_SECONDS = 30.0
 
 
 def _pairing_of(args: argparse.Namespace) -> JoinedFile | None:
@@ -128,6 +140,10 @@ def _settings_to_keep(args: argparse.Namespace) -> dict[str, Any]:
 
 def lab_client_cli(args: argparse.Namespace) -> int:
     """Resolve worker configuration and run the foreground Lab client."""
+    if getattr(args, "about", False):
+        said = {"version": __version__, "laboratory": LAB_PROTOCOL_VERSION}
+        print(json.dumps(said))
+        return 0
     environment = dict(os.environ)
     # The folder is known first: its ``client.yaml`` is one of the layers.
     if args.home_dir:
@@ -147,6 +163,7 @@ def lab_client_cli(args: argparse.Namespace) -> int:
     if args.heartbeat_interval == 5.0 and cfg.get("heartbeat_interval"):
         args.heartbeat_interval = float(cfg["heartbeat_interval"])
     args.log_level = args.log_level or cfg.get("log_level") or ""
+    args.ends_without_host = float(cfg["ends_without_host_hours"]) * 3600
 
     # Set the config home before any configuration consumer first resolves it.
     if args.home_dir:
@@ -201,6 +218,7 @@ async def running_worker(
     wants_back: Callable[[], bool] = lambda: False,
     on_made: Callable[[ClientConnector], None] = lambda _client: None,
     joined: JoinedFile | None = None,
+    transport: Transport | None = None,
 ) -> AsyncIterator[RunningWorker]:
     """A worker of the host that ``config`` names, connected while the block runs.
 
@@ -208,10 +226,11 @@ async def running_worker(
     ``wants_back`` says whether the user here wants to join again after the worker was
     disconnected there; ``on_made`` gets its connector before it connects. With
     ``joined`` it comes by its pairing, and address and token of ``config`` do not count.
+    ``transport`` is another way to the host than a WebSocket.
     """
     client = ClientConnector(
         config,
-        WebSocketTransport(),
+        transport or WebSocketTransport(),
         framework_version=__version__,
         on_change=on_change,
         wants_back=wants_back,
@@ -407,10 +426,43 @@ def _host_name(args: argparse.Namespace) -> str:
     return joined.host if joined is not None else args.host
 
 
-async def _work(
+async def _until_unwanted(meeting: Any, seconds: float) -> None:
+    """Return when the host was away for so long, or somebody asked for the end."""
+    while not meeting.over.is_set() and meeting.away_for() < seconds:
+        try:
+            await asyncio.wait_for(meeting.over.wait(), _LOOK_SECONDS)
+        except asyncio.TimeoutError:
+            continue
+
+
+async def _wait_and_work(
     args: argparse.Namespace, config: ClientConfig, joined: asyncio.Event
 ) -> None:
-    """Connect to the host and serve it until this is cancelled."""
+    """Serve a host that comes to this computer by itself, for as long as it does."""
+    meeting = make_meeting(config_path())
+    work = asyncio.create_task(_work(args, config, joined, meeting))
+    unwanted = asyncio.create_task(_until_unwanted(meeting, args.ends_without_host))
+    try:
+        await asyncio.wait({work, unwanted}, return_when=asyncio.FIRST_COMPLETED)
+        if unwanted.done():
+            logger.info("no host comes any more, the worker ends")
+    finally:
+        for one in (work, unwanted):
+            one.cancel()
+        await asyncio.wait({work, unwanted})
+        await meeting.close()
+    if not work.cancelled():
+        work.result()
+
+
+async def _work(
+    args: argparse.Namespace,
+    config: ClientConfig,
+    joined: asyncio.Event,
+    meeting: Any = None,
+) -> None:
+    """Connect to the host and serve it until this is cancelled; with ``meeting`` the
+    host comes here."""
     again = _JoinsAgain(args.name)
     pairing: JoinedFile | None = getattr(args, "joined", None)
 
@@ -431,6 +483,8 @@ async def _work(
         )
         if change is LinkChange.CONNECTED:
             joined.set()
+        elif change is LinkChange.REMOVED and meeting is not None:
+            meeting.over.set()
 
     session_dir = args.session_dir or None
     async with running_worker(
@@ -440,6 +494,7 @@ async def _work(
         wants_back=again.parted.wants_back,
         on_made=again.belongs_to,
         joined=pairing,
+        transport=meeting,
     ):
         # ``name`` is reserved by LogRecord, so the context uses client_name.
         host = _host_name(args)
@@ -511,7 +566,12 @@ async def _run_worker(args: argparse.Namespace) -> None:
     watchdog = LoopWatchdog()
     watchdog.start()
     joined = asyncio.Event()
-    work = asyncio.create_task(_work(args, config, joined))
+    pairing = getattr(args, "joined", None)
+    known = await asyncio.to_thread(pairing.read) if pairing is not None else None
+    comes_here = known is not None and is_brought(known.address)
+    work = asyncio.create_task(
+        (_wait_and_work if comes_here else _work)(args, config, joined)
+    )
     stop = asyncio.create_task(stop_event.wait())
     try:
         await asyncio.wait({work, stop}, return_when=asyncio.FIRST_COMPLETED)

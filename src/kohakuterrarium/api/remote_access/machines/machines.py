@@ -186,6 +186,10 @@ class Machines(Audience):
         self._changed()
         return said
 
+    def note_change(self) -> None:
+        """A machine was paired in another way than by a code."""
+        self._changed()
+
     async def serve(self, line: Any, address: str) -> None:
         """Hold the line of one machine until it ends."""
         if not self._make_room():

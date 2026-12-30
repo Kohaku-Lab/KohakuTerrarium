@@ -1276,6 +1276,30 @@ when one is not reached.
 
 `kt lab-client` alone, without `--host` and `--token`, starts a paired worker again, also in a container or a service.
 
+### `kt machine`
+
+Make a [server you reach with SSH](../guides/laboratory.md#add-a-server-you-reach-with-ssh) a machine of this KT. It asks
+the KT that runs with this config folder, which keeps the connection after the command has ended.
+
+```
+kt machine
+kt machine add <user@server> [--folder FOLDER]
+kt machine again <name>
+kt machine remove <name> [--keep]
+```
+
+Without an action it lists the servers and how each stands. `add` shows each step until the server is a machine or
+something is in the way; Ctrl+C leaves the work to KT.
+
+| Argument | Description |
+|---|---|
+| `<user@server>` | What you would give to `ssh`, also a name of your SSH config. |
+| `--folder` | Where KT goes there instead of `~/.local/share`, for example on a larger disk. |
+| `again` | Try to reach a server now, after you repaired what was in the way. |
+| `remove` | End the work there and delete what KT put there. |
+| `--keep` | Leave KT and its conversations at the server. |
+| `--home-dir` | Before the action: the config folder of the running KT, when it is not the usual one. |
+
 ### `kt service`
 
 `--client` keeps workers that
@@ -1551,6 +1575,7 @@ The files are, a later one before an earlier one: `/etc/kohakuterrarium/<role>.y
 | `KT_CLIENT_NAME` | `client_name` | `client`: `--name`; `all`: name of the worker in it. |
 | `KT_SESSION_DIR` | `session_dir` | `client`: `--session-dir`. |
 | `KT_HEARTBEAT_INTERVAL` | `heartbeat_interval` | `client`: `--heartbeat-interval`. A value that is no number above 0 counts as not set, and the log says so. |
+| `KT_ENDS_WITHOUT_HOST_HOURS` | `ends_without_host_hours` | `client`: after how many hours without its host a worker [reached with SSH](../guides/laboratory.md#add-a-server-you-reach-with-ssh) ends; 24 when not set. |
 | `KT_LOG_LEVEL` | `log_level` | `client`: `--log-level`. |
 | `KT_CONFIG_DIR` | `home_dir` | `--home-dir`. |
 

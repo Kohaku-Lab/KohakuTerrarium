@@ -150,6 +150,7 @@ ROUTES = {
     "/api/lab/joined": "machines-joined",
     "/api/lab/joining": "machines-join",
     "/api/lab/pairing-tokens": "machines-join",
+    "/api/lab/ssh": "machines-ssh",
     "/api/node/restart": "node",
     "/api/node/start": "node",
     "/api/remote-access/agents": "agents",
@@ -526,6 +527,7 @@ def test_every_entry_says_whether_a_manager_changes_it():
         *("own-providers", "package-providers", "chat-apps", "outside-agents"),
         *("ways", "devices", "agents", "public-requests", "audit"),
         *("machines", "machines-join", "machines-afar", "machines-joined", "people"),
+        "machines-ssh",
     }
 
 

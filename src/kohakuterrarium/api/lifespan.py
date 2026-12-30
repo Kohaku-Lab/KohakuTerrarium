@@ -151,6 +151,8 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     await mode.open()
     parts.stops_with("machines", app.state.joining.stop)
     await app.state.joining.start()
+    parts.stops_with("servers by SSH", app.state.ssh_servers.stop)
+    await app.state.ssh_servers.start()
     mark_startup(
         "api_lifespan_ready",
         surface=os.environ.get("KT_STARTUP_SURFACE", "web"),

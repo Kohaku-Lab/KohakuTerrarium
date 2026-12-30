@@ -57,6 +57,8 @@ _BUILTIN_DEFAULTS: dict[str, dict[str, Any]] = {
         "session_dir": "",
         "heartbeat_interval": 5.0,
         "log_level": "",
+        # Of a worker whose host comes to it over SSH.
+        "ends_without_host_hours": 24.0,
     },
     "all": {
         "http": {"host": "127.0.0.1", "port": 8001},
@@ -86,6 +88,7 @@ _ENV_MAP: dict[str, dict[str, tuple[str, ...]]] = {
         "KT_SESSION_DIR": ("session_dir",),
         "KT_HEARTBEAT_INTERVAL": ("heartbeat_interval",),
         "KT_LOG_LEVEL": ("log_level",),
+        "KT_ENDS_WITHOUT_HOST_HOURS": ("ends_without_host_hours",),
     },
     "all": {
         "KT_HTTP_HOST": ("http", "host"),
@@ -100,7 +103,7 @@ _ENV_MAP: dict[str, dict[str, tuple[str, ...]]] = {
 
 
 _INT_KEYS = {("http", "port")}
-_FLOAT_KEYS = {("heartbeat_interval",)}
+_FLOAT_KEYS = {("heartbeat_interval",), ("ends_without_host_hours",)}
 
 
 def _deep_merge(base: dict[str, Any], overlay: dict[str, Any]) -> dict[str, Any]:

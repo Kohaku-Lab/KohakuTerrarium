@@ -316,6 +316,15 @@ or that went to another address, raises `OtherHostError` and shows nothing. It a
 so, and any other answer, such as that of a KohakuTerrarium 3.0.0, that it still has to be removed. A
 host without this knows no empty token and refuses it; the laboratory version is the same.
 
+### A host that comes to the worker
+
+A paired worker whose address begins with `ssh://` does not go to its host: `MeetingTransport`
+(`_internal/transport/meeting.py`) has it wait at a socket file and take the line that is brought
+there. `_internal/transport/framed.py` puts the frames on such a line of plain bytes, each behind its
+length; a side that has not proved itself may send no long one. `pairing/meeting.py` reads the note
+that says where a worker waits, with the standard library alone. Who brings the line is
+`machines/by_ssh/`.
+
 ## Error types
 
 ```python

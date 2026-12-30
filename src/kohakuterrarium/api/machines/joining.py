@@ -68,8 +68,8 @@ class Joining:
         # Rises with every change of what :meth:`overview` tells.
         self.version = 0
         self._app = app_state
-        # Whether paired machines come in from another network.
-        self._from_afar = False
+        # The ways by which paired machines come in from another network now.
+        self._from_afar: set[str] = set()
         self._file = ChoiceFile(path)
         self._former = FormerAddress(path.with_name(f"{path.stem}_address.json"))
         self._choice = Choice()
@@ -120,16 +120,16 @@ class Joining:
             await self._follow()
             await self._note_address()
 
-    def let_in_from_afar(self, on: bool) -> None:
-        """Note whether paired machines may come through a tunnel, whatever the switch
-        says."""
-        if on != self._from_afar:
-            self._from_afar = on
+    def let_in_from_afar(self, on: bool, by: str = "tunnel") -> None:
+        """Note whether paired machines may come through a tunnel, or over SSH, whatever
+        the switch says."""
+        if on != (by in self._from_afar):
+            (self._from_afar.add if on else self._from_afar.discard)(by)
             self._note_mode()
             self.version += 1
 
     def _note_mode(self) -> None:
-        may_join = self.given or self._choice.on or self._from_afar
+        may_join = self.given or self._choice.on or bool(self._from_afar)
         self._app.lab_mode = "lab-host" if may_join else "standalone"
 
     @property

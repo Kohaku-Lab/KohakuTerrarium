@@ -139,6 +139,24 @@ that a proven host calls removed stops asking and waits for a new pairing.
 Paired workers come in at the entrance of `api/remote_access`, on the path `/pair-machine/line`. That entrance answers
 three paths for them, and everything else there is refused.
 
+### Over the SSH of the user
+
+A [server added over SSH](../guides/laboratory.md#add-a-server-you-reach-with-ssh) is a paired worker too, but the host
+comes to it. One process of the user's own `ssh` runs a Python there and carries everything: looking around, installing,
+and then the bytes of the laboratory.
+
+- **Pairing** needs no number: whoever may log in vouches for the server. The host makes the key pair and
+  sends the private half through the SSH line into `joined.json`, which only that user can read.
+- **The worker listens at no port.** It waits at a socket file in a folder that only its user can enter, and writes the
+  path into `meeting.json` of its own folder. What `ssh` started carries the bytes between that file and the host, never
+  more than 8 MB ahead of the other side. Both then prove their keys as above.
+- **The line may end at any time.** The worker goes on and waits for the next one, which takes the place of the former.
+- **Several computers with one home folder:** `meeting.json` names the computer the worker runs on and is renewed every
+  20 seconds. As long as it is, no second worker is started; the host goes on to that computer through the login.
+
+Only that last step forwards a port (`ssh -W`). A server that is one computer may forbid forwarding, and Windows as the
+host needs nothing beyond the `ssh` it has. The code is `machines/by_ssh/`, on top of `hypha/`.
+
 ## Why WebSocket
 
 The Lab transport is plain WebSocket (`wss://` in production), not

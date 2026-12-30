@@ -61,36 +61,43 @@ TAKE = (
 _fetching: dict[str, asyncio.Lock] = {}
 
 
+def _build_for(system: str, machine: str, libc: str) -> tuple[str, str] | None:
+    machine = {"amd64": "x86_64", "armv8l": "armv7l"}.get(machine, machine)
+    return BUILDS.get((system, machine, libc))
+
+
+async def archive_for(system: str, machine: str, libc: str) -> Path | None:
+    """The build for a computer, fetched once and checked; None when there is none.
+
+    Raises ``FetchError`` or ``OSError`` when it does not come.
+    """
+    if (found := _build_for(system, machine, libc)) is None:
+        return None
+    build, digest = found
+    target = config_subdir("hypha", "python") / f"{VERSION}-{build}.tar.gz"
+    async with _fetching.setdefault(build, asyncio.Lock()):
+        if not await asyncio.to_thread(target.is_file):
+            name = f"cpython-{VERSION}%2B{RELEASE}-{build}-install_only_stripped.tar.gz"
+            await fetch_file(f"{_FROM}/{RELEASE}/{name}", target, digest)
+    return target
+
+
 async def archive(missing: NoPythonError) -> Path:
-    """The build for a computer, fetched once and checked."""
-    machine = {"amd64": "x86_64", "armv8l": "armv7l"}.get(
-        missing.machine, missing.machine
-    )
-    found = BUILDS.get((missing.system, machine, missing.libc))
+    """The build for a computer without a Python; raises :class:`LineError`."""
+    try:
+        found = await archive_for(missing.system, missing.machine, missing.libc)
+    except (FetchError, OSError) as error:
+        raise LineError(
+            f"There is no Python 3.10 or newer there, and KT could not fetch one: {error}",
+            "no_python",
+        ) from error
     if found is None:
         raise LineError(
             f"{missing}, and KT has none to bring for it. Install Python 3.10 or newer "
             "there",
             "no_python",
         )
-    build, digest = found
-    folder = config_subdir("hypha", "python")
-    target = folder / f"{VERSION}-{build}.tar.gz"
-    async with _fetching.setdefault(build, asyncio.Lock()):
-        if not await asyncio.to_thread(target.is_file):
-            await _fetch(build, digest, target)
-    return target
-
-
-async def _fetch(build: str, digest: str, target: Path) -> None:
-    name = f"cpython-{VERSION}%2B{RELEASE}-{build}-install_only_stripped.tar.gz"
-    try:
-        await fetch_file(f"{_FROM}/{RELEASE}/{name}", target, digest)
-    except (FetchError, OSError) as error:
-        raise LineError(
-            f"There is no Python 3.10 or newer there, and KT could not fetch one: {error}",
-            "no_python",
-        ) from error
+    return found
 
 
 async def bring(
@@ -125,4 +132,4 @@ async def _send(line: Any, data: bytes) -> None:
         ) from None
 
 
-__all__ = ["BUILDS", "archive", "bring"]
+__all__ = ["BUILDS", "archive", "archive_for", "bring"]

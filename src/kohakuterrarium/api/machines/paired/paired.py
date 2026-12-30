@@ -70,17 +70,21 @@ class PairedMachines:
         account: int | None,
         address: str,
         earlier: Earlier = Earlier(),
+        is_also: str = "",
     ) -> Machine:
         """Keep a machine that somebody allowed, under a name that no other one ever had
         here: whoever has a name has the conversations of that machine.
 
-        The pairings that ``earlier`` proves end, and their names are free for it. The name
-        of a machine that never was paired it gets by the id of its worker.
+        The pairings that ``earlier`` proves end, and their names are free for it, as is
+        that of the pairing ``is_also``, which the caller knows to be of the same machine.
+        The name of a machine that never was paired it gets by the id of its worker.
         """
         host_key = public_of(await self.host_key())
         mine, former = await run_in_io_executor(self.store.of_account, account)
         proven = {
-            one.id for one in [*mine, *former] if earlier.had(one.id, one.key, host_key)
+            one.id
+            for one in [*mine, *former]
+            if one.id == is_also or earlier.had(one.id, one.key, host_key)
         }
         own = {one.name for one in mine if one.id in proven}
         computers: list[str] = []

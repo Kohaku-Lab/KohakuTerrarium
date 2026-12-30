@@ -2,7 +2,7 @@
 
 import asyncio
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from functools import partial
 from typing import Any
 from weakref import WeakKeyDictionary
@@ -62,15 +62,25 @@ async def open_line(place: Place, whose: str = "", run: str = START) -> Line:
     return await _WAYS[place.kind](place, run)
 
 
-async def open_link(place: Place, whose: str = "") -> Link:
-    """A new hand at ``place``, with a Python brought there when it has none."""
-    line = await open_line(place, whose)
+async def link_over(
+    opens: Callable[[str], Awaitable[Line]],
+    bringing: Callable[[], None] = lambda: None,
+) -> Link:
+    """A new hand behind the line that ``opens`` gives for a script, with a Python brought
+    there when it has none; ``bringing`` hears of that."""
+    line = await opens(START)
     try:
         return await Link.open(line)
     except NoPythonError as missing:
-        logger.info("Bringing a Python", place=place.base, machine=missing.machine)
-        await bring(partial(open_line, place, whose), missing)
-        return await Link.open(await open_line(place, whose))
+        logger.info("Bringing a Python", machine=missing.machine)
+        bringing()
+        await bring(opens, missing)
+        return await Link.open(await opens(START))
+
+
+async def open_link(place: Place, whose: str = "") -> Link:
+    """A new hand at ``place``."""
+    return await link_over(partial(open_line, place, whose))
 
 
 class Lead:
@@ -289,6 +299,7 @@ __all__ = [
     "end_all",
     "end_unused",
     "lead_to",
+    "link_over",
     "open_link",
     "reach",
     "whose",

@@ -12,7 +12,8 @@ tags:
 A creature can work on another computer: its commands, files and web requests are there, while the
 creature, its conversation and your keys stay in this KT. Nothing is installed on the other
 computer. This page is for looking after a server, for work in a container, and for a machine that
-only lends its tools.
+only lends its tools. To have the creature itself run on the server, also while your computer is off,
+[add the server as a machine](laboratory.md#add-a-server-you-reach-with-ssh).
 
 <img class="when-light" src="../pictures/works-chat-light.webp#gh-light-mode-only" alt="A conversation with a creature that works on a server, and a terminal of that server beside it" width="720">
 <img class="when-dark" src="../pictures/works-chat-dark.webp#gh-dark-mode-only" alt="A conversation with a creature that works on a server, and a terminal of that server beside it" width="720">

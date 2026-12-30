@@ -2,6 +2,7 @@
 one, the number to compare, and taking one away for good."""
 
 import asyncio
+from collections.abc import Collection
 from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Confirm, Picker
@@ -83,12 +84,14 @@ def paired_names(side: dict[str, Any]) -> list[str]:
     return [one["name"] for one in side.get("machines", ())]
 
 
-def ways_of(side: dict[str, Any]) -> list[tuple]:
+def ways_of(side: dict[str, Any], besides: Collection[str] = ()) -> list[tuple]:
     """What can be done: the method, the path, the machine or address and the words, and
-    what is sent, if anything."""
+    what is sent, if anything. The machines with the pairings ``besides`` are taken away
+    in another way."""
     found = [
         ("delete", f"{MACHINES}/{one['id']}", one["name"], REMOVE)
         for one in side.get("machines", ())
+        if one["id"] not in besides
     ]
     active = _active(side)
     words = CLOSE_ONE if len(active) > 1 else CLOSE

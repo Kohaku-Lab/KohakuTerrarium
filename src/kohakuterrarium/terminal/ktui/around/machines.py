@@ -14,6 +14,12 @@ from kohakuterrarium.terminal.ktui.around.afar import (
     side_of,
     ways_of,
 )
+from kohakuterrarium.terminal.ktui.around.by_ssh import (
+    add_by_ssh,
+    lines_of_servers,
+    servers_of,
+    ways_of_servers,
+)
 from kohakuterrarium.terminal.ktui.around.gems.telling import when
 from kohakuterrarium.terminal.ktui.around.moving import offer_server
 from kohakuterrarium.terminal.ktui.around.reading import read
@@ -95,6 +101,9 @@ async def show_machines(shell: "KtuiShell") -> None:
         while True:
             status, joining = await kt.get("/api/lab/status"), await _joining(shell)
             afar, keys = await side_of(shell), {}
+            servers = await servers_of(shell)
+            if servers is not None:
+                keys["h"] = "add a server over SSH"
             if joining:
                 keys["a"] = "add a machine"
                 if joining["state"] != CLOSED and not joining["given"]:
@@ -105,17 +114,20 @@ async def show_machines(shell: "KtuiShell") -> None:
                 keys["s"] = "go on in the KT server"
             if ways := [
                 *(_ways(status, paired_names(afar)) if joining else ()),
-                *ways_of(afar),
+                *ways_of(afar, [one["pairing"] for one in servers or ()]),
+                *ways_of_servers(servers or []),
             ]:
                 keys["m"] = "change one"
             keys["b"] = "more on the page"
             text = _standing(status, joining, kt.session is None, paired_names(afar))
-            text = "\n".join((text, *lines_of(afar)))
+            text = "\n".join((text, *lines_of_servers(servers or []), *lines_of(afar)))
             match await read(shell, say("Machines"), text, keys):
                 case "a":
                     await _add(shell, joining)
                 case "c":
                     await kt.put(JOINING, {"on": False})
+                case "h":
+                    await add_by_ssh(shell, servers or [])
                 case "f":
                     await add_from_afar(shell)
                 case "m":

@@ -56,6 +56,8 @@ from kohakuterrarium.api.ext import routes as ext_ui_routes
 from kohakuterrarium.api.ext.dispatcher import ExtensionDispatcher
 from kohakuterrarium.api.gems.keeper import GemKeeper
 from kohakuterrarium.api.lifespan import lifespan
+from kohakuterrarium.api.machines.by_ssh.desk import SshDesk
+from kohakuterrarium.api.machines.by_ssh.routes import router as ssh_router
 from kohakuterrarium.api.machines.joining import Joining
 from kohakuterrarium.api.machines.routes import joined_router
 from kohakuterrarium.api.machines.routes import router as joining_router
@@ -72,6 +74,7 @@ from kohakuterrarium.api.routing import Api
 from kohakuterrarium.api.answers.static_assets import HashedAssets
 from kohakuterrarium.api.symbionts.keeper import SymbiontKeeper
 from kohakuterrarium.laboratory.host_token import load_or_make_host_token
+from kohakuterrarium.machines.by_ssh.servers import SshServers
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.logging import get_logger
@@ -360,6 +363,11 @@ def create_app(
         state=app.state,
         machines_may_come=app.state.joining.let_in_from_afar,
     )
+    # Servers that this KT reaches with the user's SSH.
+    app.state.ssh_servers = SshServers(
+        SshDesk(app.state),
+        any_known=partial(app.state.joining.let_in_from_afar, by="ssh"),
+    )
 
     app.add_middleware(JsonCompressionMiddleware)
 
@@ -431,7 +439,11 @@ def create_app(
         app.state.remote_access.pages.reachable = False
 
     # `kt serve tunnel` proves itself with a key file.
-    app.add_middleware(ControlMiddleware, remote_access=app.state.remote_access)
+    app.add_middleware(
+        ControlMiddleware,
+        remote_access=app.state.remote_access,
+        ssh_servers=app.state.ssh_servers,
+    )
 
     app.state.asked = Asked()
     app.add_middleware(AskedMiddleware, asked=app.state.asked)
@@ -613,6 +625,7 @@ def create_app(
     app.include_router(lab_clients_route.router, prefix="/api/lab", tags=["lab"])
     app.include_router(joining_router, prefix="/api/lab/joining", tags=["lab"])
     app.include_router(joined_router, prefix="/api/lab/joined", tags=["lab"])
+    app.include_router(ssh_router, prefix="/api/lab/ssh", tags=["lab"])
     # /api/app/* — wrapper-aware self-update HTTP surface.
     app.include_router(app_update_route.router, prefix="/api/app", tags=["app-update"])
     # /api/app/shims — opt-in terminal command (``kt``) for desktop installs.
