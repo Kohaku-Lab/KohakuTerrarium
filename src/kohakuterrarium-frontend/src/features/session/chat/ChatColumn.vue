@@ -169,6 +169,9 @@ const props = defineProps({
   textPlace: { type: String, default: "chat" },
 })
 
+// `sent`: a message of the user left, and the conversation goes to its end.
+const emit = defineEmits(["sent"])
+
 const ctx = useSessionV2()
 const cluster = useClusterStore()
 const slots = useSlots()
@@ -213,7 +216,7 @@ const { viewport, empty } = conversation
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
 const speaker = useSpeaker()
 const talk = useTalk()
-const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: composerFiles(chat, () => tabKey.value), filesOf: (tab) => composerFiles(chat, () => tab), movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), writeTo: () => talk?.writeTo() || speaker?.value.writeTo || (onPhone.value && creature.value && ctx.instance.value.creatures.length > 1 ? it("guests.placeholder", { name: creature.value.name }) : ""), toldAs: () => speaker?.value.toldAs ?? "session.say", onSent: () => viewport.followAfterSend() })
+const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: composerFiles(chat, () => tabKey.value), filesOf: (tab) => composerFiles(chat, () => tab), movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), writeTo: () => talk?.writeTo() || speaker?.value.writeTo || (onPhone.value && creature.value && ctx.instance.value.creatures.length > 1 ? it("guests.placeholder", { name: creature.value.name }) : ""), toldAs: () => speaker?.value.toldAs ?? "session.say", onSent: () => (viewport.followAfterSend(), emit("sent")) })
 room.useViewport(viewport)
 if (!props.second && !props.tab) useFirstMessage({ chat, tabKey, composer })
 watch([viewport.processing, tabKey], ([works, tab], [worked, before]) => worked && !works && tab === before && did(speaker?.value.answeredAs || ""))

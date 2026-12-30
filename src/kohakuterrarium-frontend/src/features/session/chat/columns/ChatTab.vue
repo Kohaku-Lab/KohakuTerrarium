@@ -1,6 +1,6 @@
 <template>
   <div ref="rootEl" class="h-full min-h-0 flex overflow-hidden">
-    <div ref="areaEl" class="relative flex-1 min-w-0 min-h-0 flex" :style="{ '--chat-text': textSize('chat') }" :class="{ 'kt-v2-dock-row': dockFloor }" data-test="v2-chat-area">
+    <div ref="areaEl" class="relative flex-1 min-w-0 min-h-0 flex" :style="{ '--chat-text': textSize('chat') }" data-test="v2-chat-area">
       <ConversationRail v-if="showRail" ref="railRef" :beside="second.shown.value" :can-open-beside="second.offered.value" @open-beside="second.open" @close-beside="second.close" />
       <div ref="columnsEl" class="flex-1 min-w-0 min-h-0 flex" data-test="v2-columns">
         <section class="flex-1 min-w-0 min-h-0 flex flex-col" data-region @pointerdown.capture="ctx.secondFocused.value = false" @focusin="ctx.secondFocused.value = false">
@@ -8,8 +8,8 @@
           <div v-if="membersHidden" class="shrink-0 flex justify-end px-4 pt-3 pb-1">
             <button class="kt-v2-float kt-v2-edge h-8 px-2.5 rounded-lg border flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:text-iolite" :title="t('members.show')" data-test="channel-members-show" @click="showMembers"><span class="i-carbon-user-multiple" />{{ t("room.members", { n: memberCount }) }}</button>
           </div>
-          <div ref="columnHostEl" class="flex-1 min-h-0 relative" :style="place.column.value" data-test="v2-chat-column-host">
-            <ChatColumn ref="columnRef" :strip="false" :tab="soleTab" :place="!ctx.sole.value" :room-below="place.under.value">
+          <div ref="columnHostEl" class="flex-1 min-h-0 relative" :class="{ 'kt-v2-dock-row': dockRow }" :style="place.column.value" data-test="v2-chat-column-host">
+            <ChatColumn ref="columnRef" :strip="false" :tab="soleTab" :place="!ctx.sole.value" :room-below="place.under.value" @sent="rest.take">
               <template v-if="$slots.above" #above="scope"><slot name="above" v-bind="scope" /></template>
             </ChatColumn>
             <MembersPanel v-if="activeChannel && !isCompact && !pinnedWindow && !second.roomForMembers.value && membersOver" class="absolute top-0 bottom-[var(--kt-v2-dock-floor,0px)] right-0 z-20 !h-auto border-b shadow-lg" :style="dockFloor" :channel="activeChannel" @hide="membersOver = false" />
@@ -41,7 +41,7 @@ import AddDialog from "@/features/session/add/AddDialog.vue"
 import ChatColumn from "@/features/session/chat/ChatColumn.vue"
 import ColumnHead from "@/features/session/chat/columns/ColumnHead.vue"
 import ConversationRail from "@/features/session/chat/columns/ConversationRail.vue"
-import { useBottomFootprint } from "@/features/session/chat/columns/useBottomFootprint"
+import { useDockRest } from "@/features/session/chat/columns/useDockRest"
 import { useFloatingWindowBack } from "@/features/session/chat/columns/useFloatingWindowBack"
 import { useSecondColumn } from "@/features/session/chat/columns/useSecondColumn"
 import { useWindowPlace } from "@/features/session/chat/columns/useWindowPlace"
@@ -127,26 +127,24 @@ const areaEl = ref(null)
 const columnHostEl = ref(null)
 const dockEl = ref(null)
 // The dock stands in the margin beside the reading column. Where there is no margin it rests on the
-// composer, in a row the column keeps free of messages; an empty chat centres the composer.
+// composer, in a row the column keeps free of messages (`useDockRest`); an empty chat centres the composer.
 const columnRef = ref(null)
 const windowEl = ref(null)
 const columnEmpty = computed(() => !!columnRef.value?.empty)
 const composerEl = computed(() => columnRef.value?.composerColumnEl || null)
 // The dock moves sideways without a new size when a second conversation opens.
 const dockRight = ref("")
-const dockFloor = useBottomFootprint(
-  areaEl,
-  computed(() => (columnEmpty.value ? null : composerEl.value)),
-  "--kt-v2-dock-floor",
-  { beside: dockEl, moved: dockRight },
-)
+const rest = useDockRest({ area: areaEl, column: columnHostEl, composer: computed(() => (columnEmpty.value ? null : composerEl.value)), dock: dockEl }, { moved: dockRight, opens: () => !ctx.chat._historyLoaded })
+const { style: dockFloor, row: dockRow } = rest
+watch(() => ctx.chat.activeTab, rest.settle, { flush: "post" })
 const place = useWindowPlace(
   { area: areaEl, first: columnHostEl, columns: columnsEl, composer: composerEl, window: windowEl },
   {
     open: computed(() => !!ctx.widget.value && !isCompact.value),
     second: computed(() => !!second.shown.value),
     empty: columnEmpty,
-    floor: computed(() => parseInt(dockFloor.value?.["--kt-v2-dock-floor"]) || 0),
+    floor: rest.floor,
+    row: dockRow,
     size: computed(() => textSize("chat")),
   },
 )
@@ -182,7 +180,7 @@ watchEffect(() => (dockRight.value = place.dock.value.right))
   }
 }
 /* The dock's height with a little air above and below it. It is told to the composer alone: what
-   the whole tab inherits is worked out anew for every row of the conversation. */
+   the whole column inherits is worked out anew for every row of the conversation. */
 .kt-v2-dock-row :deep(.kt-v2-composer-pad) {
   --kt-v2-dock-row: calc(2.75rem / var(--chat-text, 1));
 }

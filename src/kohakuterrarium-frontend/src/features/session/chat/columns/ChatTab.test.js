@@ -77,31 +77,40 @@ function mountTab(extraStubs = {}) {
   return mount(Host, { attachTo: document.body, global: { stubs: { ...stubs, ...extraStubs } } })
 }
 
-const host = () => wrapper.find("[data-test='v2-chat-area']")
+const column = () => wrapper.find("[data-test='v2-chat-column-host']")
 
 describe("the dock of the chat tab", () => {
   it("rests on a composer it would cover, in a row free of messages", async () => {
     const columnEmpty = ref(false)
     const composerRight = ref(700)
+    const dockLeft = ref(600)
+    let send
     const ChatColumn = {
-      setup(_, { expose }) {
+      emits: ["sent"],
+      setup(_, { expose, emit }) {
+        send = () => emit("sent")
         const composerColumnEl = ref(null)
         expose({ composerColumnEl, empty: columnEmpty })
         return () => h("div", [h("div", { ref: composerColumnEl, "data-test": "v2-composer" })])
       },
     }
+    // The composer is as wide as the chat lets it.
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function () {
+      return this.dataset?.test === "v2-composer" ? composerRight.value - 100 : 0
+    })
     // Queued messages grew the composer to 192px; the dock spans x 600..700.
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function () {
       const test = this.dataset?.test
       if (test === "v2-composer")
         return { top: 608, bottom: 784, left: 100, right: composerRight.value }
       if (test === "v2-chat-area") return { top: 0, bottom: 800, left: 0, right: 800 }
-      if (test === "v2-dock-slot") return { top: 570, bottom: 604, left: 600, right: 700 }
+      if (test === "v2-dock-slot")
+        return { top: 570, bottom: 604, left: dockLeft.value, right: 700 }
       return { top: 0, bottom: 0, left: 0, right: 0 }
     })
     const stack = () => wrapper.find("[data-test='v2-dock-stack']").element
     const floor = () => stack().style.getPropertyValue("--kt-v2-dock-floor")
-    const row = () => host().classes().includes("kt-v2-dock-row")
+    const row = () => column().classes().includes("kt-v2-dock-row")
     const remeasure = async () => {
       observers.forEach((observer) => observer.callback())
       await flushPromises()
@@ -115,6 +124,17 @@ describe("the dock of the chat tab", () => {
     composerRight.value = 550
     await remeasure()
     expect([floor(), row()]).toEqual(["", false])
+
+    // A dock that gets wider while somebody reads floats; its row comes with their next message.
+    session.chat._historyLoaded = true
+    await flushPromises()
+    dockLeft.value = 500
+    await remeasure()
+    expect([floor(), row()]).toEqual(["192px", false])
+    send()
+    await flushPromises()
+    expect([floor(), row()]).toEqual(["192px", true])
+    dockLeft.value = 600
 
     // An open widget keeps the dock where it is.
     composerRight.value = 700

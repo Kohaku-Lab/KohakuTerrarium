@@ -10,13 +10,13 @@
  * all columns (`columns`), that column's composer (`composer`) and the window
  * (`window`). `open`: a window is open; `second`: two conversations are shown, and
  * the window stays over the first, which it tells of; `empty`: the composer stands in
- * the middle of the column; `floor`: how far the composer lifts the dock, or 0;
- * `size`: the text size of the column.
+ * the middle of the column; `floor`: how far the composer lifts the dock, or 0; `row`: the
+ * column keeps a row for it; `size`: the text size of the column.
  */
 
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 
-import { reachFromBottom } from "@/features/session/chat/columns/useBottomFootprint"
+import { reachFromBottom } from "@/features/session/chat/columns/useDockRest"
 
 const REM = 16
 // At the usual text size: the reading column, its inner padding and the one of the transcript around it (`transcriptColumn.css`).
@@ -36,7 +36,7 @@ const DOCK_BOTTOM = 5.75 * REM
 const DOCK = 38
 const ROW = 2.75 * REM
 
-export function useWindowPlace(els, { open, second, empty, floor, size }) {
+export function useWindowPlace(els, { open, second, empty, floor, row, size }) {
   const sizes = ref({
     area: 0,
     height: 0,
@@ -150,7 +150,7 @@ export function useWindowPlace(els, { open, second, empty, floor, size }) {
     const { reach, window: tall } = sizes.value
     if (!over.value || frees.value || empty.value || !reach || !tall) return 0
     const top = Math.max(foot.value, overComposer.value ? reach : 0) + tall
-    return Math.max(0, Math.round((top - reach) / size.value - (floor.value ? ROW : GAP)))
+    return Math.max(0, Math.round((top - reach) / size.value - (row.value ? ROW : GAP)))
   })
 
   return {
