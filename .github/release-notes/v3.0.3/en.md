@@ -15,3 +15,10 @@ Small repairs after [3.0.2](https://github.com/Kohaku-Lab/KohakuTerrarium/releas
 
 - After you connect a provider, Settings no longer lists it below as something still to install.
 - After an update or a restart, an open page shows the new lists of models by itself; it no longer needs a reload.
+- Studio: going on with a trial or with the keeper, and starting over, no longer fail with 'Session is open in this process' in the Android app.
+- When a conversation cannot be opened because something else uses it, the page says so in your language, without a process number and a file path.
+
+### Conversations and teams
+
+- On macOS, opening a conversation no longer hangs now and then.
+- On Windows, a team that you stop while it is still starting no longer leaves files of its Drives behind.
