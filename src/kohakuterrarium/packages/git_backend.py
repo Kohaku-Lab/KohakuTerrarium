@@ -44,6 +44,7 @@ from kohakuterrarium.launcher.outside.told import (
     way_of,
     why,
 )
+from kohakuterrarium.packages.manifest import _force_rmtree
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.outside.refused import refusal_by
@@ -269,17 +270,14 @@ def _clone_native(
         # those.
         try:
             shallow = ("clone", "--depth", "1", "-b", ref)
-            _git(*shallow, url, str(target), url=url, slow=slow)
+            _git(*shallow, url, str(target), url=url, slow=slow, new=target)
             return
         except subprocess.CalledProcessError as exc:
-            # Clean up the partial dir before falling back.
-            if target.exists():
-                shutil.rmtree(target, ignore_errors=True)
             if _names_no_way(exc):
                 raise _failed("Git clone failed", exc, url) from exc
     # Plain clone (no ref pin, or ref was rejected by ``-b``).
     try:
-        _git("clone", url, str(target), url=url, slow=slow)
+        _git("clone", url, str(target), url=url, slow=slow, new=target)
     except subprocess.CalledProcessError as exc:
         raise _failed("Git clone failed", exc, url) from exc
     if ref:
@@ -292,8 +290,7 @@ def _clone_native(
             # pull-in-place (which would skip the requested ref
             # entirely).  Mirrors the same cleanup in the
             # ``-b <ref>`` retry above.
-            if target.exists():
-                shutil.rmtree(target, ignore_errors=True)
+            _drop(target)
             raise RuntimeError(
                 f"Git checkout {ref!r} failed after clone: {_why(exc)}"
             ) from exc
@@ -363,19 +360,25 @@ def _environment(url: str) -> dict[str, str]:
     return program_environment(url, hurried=True)
 
 
-def _git(*args: str, url: str = "", slow: Callable[[], bool] | None = None) -> None:
+def _git(
+    *args: str,
+    url: str = "",
+    slow: Callable[[], bool] | None = None,
+    new: Path | None = None,
+) -> None:
     """Run git with English messages; it asks for a login only under :func:`asking`.
 
     ``url`` is the address it goes to, if any. One that the user gave in its place is
-    tried first; the repository keeps the first one.
+    tried first; the repository keeps the first one. ``new`` is the folder that git is
+    to make: each try that fails leaves none.
     """
     for way, by in _own_ways(url):
         try:
-            return _git_to(way, slow, *by, *args)
+            return _git_to(way, slow, new, *by, *args)
         except subprocess.CalledProcessError as exc:
             if not _names_no_way(exc):
                 raise
-    _git_to(url, slow, *args)
+    _git_to(url, slow, new, *args)
 
 
 def _own_ways(url: str) -> list[tuple[str, tuple[str, str]]]:
@@ -388,7 +391,9 @@ def _own_ways(url: str) -> list[tuple[str, tuple[str, str]]]:
     ]
 
 
-def _git_to(url: str, slow: Callable[[], bool] | None, *args: str) -> None:
+def _git_to(
+    url: str, slow: Callable[[], bool] | None, new: Path | None, *args: str
+) -> None:
     env = {**_environment(url), "LANGUAGE": "en"}
     quiet: dict[str, Any] = {}
     if not _MAY_ASK.get():
@@ -397,12 +402,12 @@ def _git_to(url: str, slow: Callable[[], bool] | None, *args: str) -> None:
         quiet = {"stdin": subprocess.DEVNULL, "start_new_session": os.name != "nt"}
     given = {"env": env, **quiet}
     try:
-        _run(["git", *_named_certificates(), *args], url, given, slow)
+        _run(["git", *_named_certificates(), *args], url, given, slow, new)
     except subprocess.CalledProcessError as exc:
         said = (exc.stderr or b"").decode(errors="replace")
         if os.name != "nt" or named_file() or why(said, url).kind != UNTRUSTED:
             raise
-        _run(["git", *_BY_WINDOWS, *args], url, given, slow)
+        _run(["git", *_BY_WINDOWS, *args], url, given, slow, new)
 
 
 # The certificates that came with git may lack what those of Windows know. Like the
@@ -424,11 +429,30 @@ def _run(
     url: str,
     given: dict[str, Any],
     slow: Callable[[], bool] | None,
+    new: Path | None,
 ) -> None:
-    if url.startswith(("https://", "http://")):
-        run_outside(command, url, _goes_elsewhere, slow=slow, **given)
-    else:
-        subprocess.run(command, check=True, capture_output=True, **given)
+    # What was there before git is not of this try.
+    of_git = new if new is not None and not new.exists() else None
+    try:
+        if url.startswith(("https://", "http://")):
+            run_outside(command, url, _goes_elsewhere, slow=slow, **given)
+        else:
+            subprocess.run(command, check=True, capture_output=True, **given)
+    except subprocess.CalledProcessError:
+        if of_git is not None:
+            _drop(of_git)
+        raise
+
+
+def _drop(target: Path) -> None:
+    """Remove what a clone left; git on Windows removes nothing when it is ended."""
+    try:
+        if target.exists():
+            _force_rmtree(target)
+    except OSError as error:
+        logger.warning(
+            "A folder is left over from a clone", path=str(target), error=str(error)
+        )
 
 
 def _goes_elsewhere() -> bool:
@@ -553,6 +577,11 @@ def _import_dulwich():
 
 def _clone_dulwich(url: str, target: Path, ref: str | None = None) -> None:
     porcelain = _import_dulwich()
+    if target.exists() and any(target.iterdir()):
+        raise RuntimeError(
+            f"Git clone failed (dulwich): destination path '{target}' already exists "
+            "and is not an empty directory."
+        )
     target.parent.mkdir(parents=True, exist_ok=True)
     if not ref:
         try:
@@ -573,8 +602,7 @@ def _clone_dulwich(url: str, target: Path, ref: str | None = None) -> None:
     # full ``refs/...`` path), so we try the common cases in order.
     last_exc: Exception | None = None
     for ref_path in (ref.encode(), b"refs/tags/" + ref.encode()):
-        if target.exists():
-            shutil.rmtree(target, ignore_errors=True)
+        _drop(target)
         try:
             _close_returned_repo(
                 porcelain.clone(
@@ -590,13 +618,11 @@ def _clone_dulwich(url: str, target: Path, ref: str | None = None) -> None:
 
     # Last-ditch: full (no-depth) clone + post-clone reset.  Covers
     # the SHA case which dulwich's ``branch=`` doesn't accept.
-    if target.exists():
-        shutil.rmtree(target, ignore_errors=True)
+    _drop(target)
     try:
         _close_returned_repo(porcelain.clone(url, str(target), errstream=io.BytesIO()))
     except Exception as exc:
-        if target.exists():
-            shutil.rmtree(target, ignore_errors=True)
+        _drop(target)
         what = f"Git clone failed (dulwich): could not resolve ref {ref!r}"
         raise _failed(what, last_exc or exc, url) from exc
 
@@ -633,12 +659,10 @@ def _clone_dulwich(url: str, target: Path, ref: str | None = None) -> None:
             # path runs (same Windows-handle hazard as above).
             repo.close()
     except RuntimeError:
-        if target.exists():
-            shutil.rmtree(target, ignore_errors=True)
+        _drop(target)
         raise
     except Exception as exc:
-        if target.exists():
-            shutil.rmtree(target, ignore_errors=True)
+        _drop(target)
         raise RuntimeError(
             f"Git checkout {ref!r} failed (dulwich): {_why(exc)}"
         ) from exc

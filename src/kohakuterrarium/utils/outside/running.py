@@ -4,6 +4,7 @@ import os
 import signal
 import subprocess
 import tempfile
+import time
 from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlsplit
@@ -13,9 +14,15 @@ from kohakuterrarium.launcher.outside.told import Way, way_of
 from kohakuterrarium.launcher.outside.waiting import CONNECT_S
 from kohakuterrarium.utils.outside.clients import client
 from kohakuterrarium.utils.process.interpreter import python_command
+from kohakuterrarium.utils.process.job import (
+    CREATE_SUSPENDED,
+    ProcessJob,
+    resume_in_job,
+)
 
 # A program that is through by then is not looked after.
 _PATIENCE_S = 10.0
+_END_S = 5.0
 
 
 def run_outside(
@@ -36,7 +43,7 @@ def run_outside(
     """
     # Into files: what the program started may hold a pipe open after its end.
     with tempfile.TemporaryFile() as said, tempfile.TemporaryFile() as answer:
-        process = subprocess.Popen(command, stdout=answer, stderr=said, **given)
+        process, job = _start(command, stdout=answer, stderr=said, **given)
         closed, way = "", None
         try:
             process.wait(_PATIENCE_S)
@@ -50,7 +57,7 @@ def run_outside(
             if not closed:
                 process.wait()
         finally:
-            _end(process, given.get("start_new_session", False))
+            _end(process, job, given.get("start_new_session", False))
         said.seek(0)
         stderr = said.read() + closed.encode()
     if process.returncode or closed:
@@ -72,18 +79,42 @@ def way_to(url: str) -> Way | None:
         return way_of(error)
 
 
-def _end(process: subprocess.Popen, with_children: bool) -> None:
+def _start(
+    command: list[str], **given: Any
+) -> tuple[subprocess.Popen, ProcessJob | None]:
+    """Start a program; on Windows in a job, which also has what the program starts."""
+    if os.name != "nt":
+        return subprocess.Popen(command, **given), None
+    flags = given.pop("creationflags", 0) | CREATE_SUSPENDED
+    process = subprocess.Popen(command, creationflags=flags, **given)
+    try:
+        return process, resume_in_job(process.pid)
+    except OSError:
+        process.kill()
+        process.wait()
+        raise
+
+
+def _end(
+    process: subprocess.Popen, job: ProcessJob | None, with_children: bool
+) -> None:
+    """End a program that still runs and what it started, and wait until it is gone."""
     if process.poll() is not None:
         return
-    if with_children:
+    if job is not None:
+        job.terminate()
+    elif with_children:
         os.killpg(process.pid, signal.SIGTERM)
     else:
         process.terminate()
     try:
-        process.wait(5)
+        process.wait(_END_S)
     except subprocess.TimeoutExpired:
         process.kill()
         process.wait()
+    deadline = time.monotonic() + _END_S
+    while job is not None and job.running() and time.monotonic() < deadline:
+        time.sleep(0.02)
 
 
 def run_pip(*args: str) -> subprocess.CompletedProcess[str]:

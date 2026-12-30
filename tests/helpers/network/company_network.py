@@ -44,15 +44,17 @@ class CompanyNetwork:
     """The proxy at :attr:`address`; ``sites`` maps a host and path to what is there.
 
     ``login`` is ``name:password`` when it wants one, ``closed`` are the hosts it lets
-    nobody to, ``crawls`` the bytes a second of those that are slow, ``shown`` are the pages that it shows with a 403 in place of a host, and
-    ``asked`` lists the hosts that a connection was asked for, and ``broke`` how those
-    ended that broke off.
+    nobody to, ``crawls`` the bytes a second of those that are slow, ``under_way`` what
+    such a one has begun to send and is not through with, ``shown`` are the pages that it
+    shows with a 403 in place of a host, and ``asked`` lists the hosts that a connection
+    was asked for, and ``broke`` how those ended that broke off.
     """
 
     def __init__(self, folder: Path, sites: dict[str, bytes], login: str = "") -> None:
         self.sites, self.login = sites, login
         self.closed: set[str] = set()
         self.crawls: dict[str, int] = {}
+        self.under_way: set[str] = set()
         self.shown: dict[str, bytes] = {}
         self.asked: list[str] = []
         self.broke: list[str] = []
@@ -148,7 +150,9 @@ class CompanyNetwork:
                 for at in range(0, len(found or b""), step):
                     self.wfile.write(found[at : at + step])
                     if crawl:
+                        network.under_way.add(f"{self.host}{self.path}")
                         time.sleep(0.02)
+                network.under_way.discard(f"{self.host}{self.path}")
 
             def _no(self, status, *headers):
                 self.send_response(status)
