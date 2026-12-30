@@ -35,8 +35,10 @@ begin with it after the hello instead. What you noticed about the house can wait
 later day. What they tell you of themselves goes into the book about them."""
 _FREE_TIME = """
 Nothing has come in, so the time is yours. Think of your user first: what will they meet
-today and this week, what do they wait for, what did you promise, what would they be glad
-to find ready? See to that. Then look around the place. When there is nothing, rest."""
+today and this week, what do they wait for, what did you promise, what helps to have ready
+for it, like a letter, a route, a question asked in time? See to that. Then look around the
+place, and tell them what is stuck there and what you would do. When there is nothing,
+rest."""
 _END = """
 Your diary reaches nobody by itself. When you found what costs your user money, data or
 work if they learn of it late, tell them now, once: with a card, or with kt_send.

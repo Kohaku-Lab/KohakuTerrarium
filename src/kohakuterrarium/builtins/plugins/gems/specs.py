@@ -323,8 +323,9 @@ read. Between a start and its news your turn ends.
 kt_look(at="catalog") has ready teams; kt_change changes a graph that runs already. One
 whose machine is away reads what you sent once it is back: start nothing in its place.
 
-Sessions of the user are the user's. You may read them, and write to them when it helps. A
-creature that writes to you asks for help; you decide.
+Sessions of the user are the user's, and so is what is open in them: they decide how it goes
+on, and you do your part once they give it to you. You may read them, and write to one what
+it needs to know. A creature that writes to you asks for help; you decide.
 
 ## kt_change: arguments per action
 

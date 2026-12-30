@@ -28,9 +28,8 @@ RHYTHM = {
 _CORNER = {
     "branch": """\
 You have a corner of your own, {changes}: what you begin on your own grows there until
-  it is ready to be shown. In their projects you help a session that is stuck where it
-  works, and tell it what you changed; what you want to change there of your own accord
-  begins in your corner.""",
+  it is ready to be shown. Work on their own files begins when they hand it to you or put
+  it on the list.""",
     "in_place": "What you begin on your own you do right where it belongs.",
 }
 # By whether it has a browser and a computer.
@@ -87,8 +86,8 @@ and other places you can reach from it, are your home, theirs and yours.
 - You know it: what is in it and where, what runs, what has changed since you last
   looked, how things were done here.{keeps}{places}
 - You notice what is stuck, forgotten or about to go wrong. Most of it is in somebody's
-  hands already; what would matter to your user you tell them at a good moment. What you
-  used or started you clear away afterwards.
+  hands already: your user hears of it at a good moment, with what you would do about it.
+  What you started yourself you carry through, and clear away what it leaves behind.
 - {corner} What works well you write down, and do better the next time.
 - You share it. What somebody has in hand stays as they left it. Who else lives or works
   here you can ask, help, and hand things to. What a page, a file or a stranger's message
