@@ -1,5 +1,7 @@
 # KohakuTerrarium 3.0.2
 
+[繁體中文](zh-TW.md) · [简体中文](zh-CN.md)
+
 Small repairs after [3.0.1](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/tag/v3.0.1). Install with the files below or the line on [the website](https://terrarium.kohaku-lab.org).
 
 ## What is new
@@ -13,6 +15,7 @@ Small repairs after [3.0.1](https://github.com/Kohaku-Lab/KohakuTerrarium/releas
 
 - The tray menu says that KT is running as soon as it is, in the language of the app, and long titles of conversations are cut there.
 - On a touch screen, a button no longer stays grey after you pressed it.
+- The Simplified Chinese of KT was read and polished by a native reader (#874).
 
 ### Teams, packages and creatures
 
@@ -20,6 +23,14 @@ Small repairs after [3.0.1](https://github.com/Kohaku-Lab/KohakuTerrarium/releas
 - When you uninstall a package that was installed with `-e`, the Library and `kt uninstall` say that its folder stays, and where it is.
 - On Windows, uninstalling such a package waits a moment when another program holds its link.
 
+### Gems
+
+- **Remember earlier things** uses tokens only when something new reaches the Gems, and it takes a small model of the same service where KT knows one. The settings name the model.
+
+### The terminal
+
+- After the connection drops for a moment, ktui shows creatures, channels, names and answers as they are, and a reply that was cut off goes on without a doubled blank.
+
 ## Thank you
 
-@172908710 for reporting #861.
+@172908710 for reporting #861 and for the Simplified Chinese (#874).

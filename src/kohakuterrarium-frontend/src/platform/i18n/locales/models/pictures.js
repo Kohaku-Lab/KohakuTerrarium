@@ -69,7 +69,7 @@ export default {
     "pictureModel.codex": "Codex",
     "pictureModel.openaiHint": "會呼叫供應商網址加上 /images/generations。",
     "pictureModel.geminiHint": "會在供應商的網址呼叫 Gemini 自己的 generateContent。",
-    "pictureModel.codexHint": "用 Codex 的方式，呼叫供應商網址加上 /images/generations。",
+    "pictureModel.codexHint": "用 Codex 的方式，呼叫供應商網址後面的 /images/generations。",
   },
   "zh-CN": {
     "pictureModel.pictures": "图片",
