@@ -49,7 +49,7 @@ def see_new_libraries() -> None:
         activate_package_deps(_RELEASE)
         importlib.invalidate_caches()
         for name, found in _installed().items():
-            if name not in _versions or not _is_loaded(found):
+            if name not in _versions or not is_loaded(found):
                 _versions[name] = found.version
         _seen.update(now)
 
@@ -60,7 +60,7 @@ def old_libraries() -> list[str]:
         return sorted(
             name
             for name, found in _installed().items()
-            if _versions.get(name, found.version) != found.version and _is_loaded(found)
+            if _versions.get(name, found.version) != found.version and is_loaded(found)
         )
 
 
@@ -72,11 +72,12 @@ def _installed() -> dict[str, importlib.metadata.Distribution]:
     return {one.name: one for one in found if one.name}
 
 
-def _is_loaded(found: importlib.metadata.Distribution) -> bool:
+def is_loaded(found: importlib.metadata.Distribution) -> bool:
+    """Whether this process has loaded a module of the library ``found``."""
     folder = Path(found.locate_file(""))
     tops = {file.parts[0].partition(".")[0] for file in found.files or ()}
     files = (getattr(sys.modules.get(top), "__file__", None) for top in tops)
     return any(file and Path(file).is_relative_to(folder) for file in files)
 
 
-__all__ = ["library_folders", "old_libraries", "see_new_libraries"]
+__all__ = ["is_loaded", "library_folders", "old_libraries", "see_new_libraries"]

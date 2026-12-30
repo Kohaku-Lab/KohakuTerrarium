@@ -131,6 +131,8 @@ async def test_a_failure_is_not_kept(provider):
 
 @pytest.mark.parametrize("restarted", [False, True])
 async def test_the_list_of_another_key_or_address_is_never_shown(provider, restarted):
+    """Fault: somebody sees the models of the account or the server before."""
+
     def new_key():
         save_api_key("deepseek", "two")
 
@@ -146,8 +148,44 @@ async def test_the_list_of_another_key_or_address_is_never_shown(provider, resta
         provider.model = f"m{number}"
         assert await provider.model_now() == (f"m{number}", False)
     assert provider.keys == ["one", "two", "two"]
+    save_api_key("deepseek", "three")
+    if restarted:
+        provider.restart()
+    provider.status = 503
+    for _ in range(2):
+        with pytest.raises(ModelDiscoveryError, match="HTTP 503"):
+            await provider.ask()
     kept = disk_path("deepseek").read_text()
     assert not [key for key in ('"one"', '"two"') if key in kept]
+
+
+@pytest.mark.parametrize("restarted", [False, True])
+async def test_a_list_from_before_an_update_is_shown_until_a_new_one_is_there(
+    provider, monkeypatch, restarted
+):
+    """Fault: after an update the old list counts as fresh, or while the provider does
+    not answer there is none at all."""
+    await provider.ask()
+    monkeypatch.setattr(catalog_cache, "__version__", "99.0")
+    if restarted:
+        provider.restart()
+    provider.model, provider.status = "m2", 503
+    for asked in (2, 3):
+        assert await provider.model_now() == ("m1", True)
+        assert len(provider.keys) == asked
+
+    # Who comes while the provider is still thinking does not wait for it.
+    provider.status, provider.gate = 200, asyncio.Event()
+    for _ in range(2):
+        assert (await provider.ask()).models[0].id == "m1"
+    await provider.asked(4)
+    provider.gate.set()
+    await background_work_done()
+    assert await provider.model_now() == ("m2", False)
+    if restarted:
+        provider.restart()
+    assert await provider.model_now() == ("m2", False)
+    assert len(provider.keys) == 4
 
 
 async def test_all_who_ask_at_once_share_one_request(provider):

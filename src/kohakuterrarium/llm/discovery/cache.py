@@ -5,7 +5,8 @@ config root, backend type, base URL, key variable, and a hash of the
 credential or login identity. Secrets are hashed, never stored. Concurrent
 misses share one fetch; failures are not cached. On a cold process the last
 persisted snapshot serves at once — marked ``stale`` when older than the
-TTL — while a single-flight background refresh replaces it; a refresh that
+TTL, or read by other code than runs now: another version of KT, of the
+backend's package or of its libraries — while a single-flight background refresh replaces it; a refresh that
 fails keeps the old data serving. A fingerprint mismatch (changed base URL,
 key, or login) never serves disk data: it waits for a fresh fetch.
 ``refresh=True`` always fetches and waits.
@@ -25,13 +26,17 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+from kohakuterrarium import __version__
+from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.llm import model_registry
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.discovery import discovery
 from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key
+from kohakuterrarium.llm.profiles.backend_registry import package_backend
 from kohakuterrarium.llm.profiles.backends import load_backends
 from kohakuterrarium.llm.profiles.types import LLMBackend
+from kohakuterrarium.packages.in_use import code_in_use
 from kohakuterrarium.utils.config_dir import config_dir, config_subdir
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
@@ -57,9 +62,11 @@ class CatalogSnapshot:
 
     models: tuple[discovery.DiscoveredModel, ...]
     fetched_at: float
-    # True when the snapshot served is older than the TTL and a background
+    # True when the snapshot served is outdated and a background
     # refresh is in flight or just failed; the caller may still show it.
     stale: bool = False
+    # Digest of the code that read it; "" where that is not known.
+    read_by: str = ""
 
     @property
     def fetched_at_iso(self) -> str:
@@ -86,8 +93,19 @@ def _grok_identity() -> str:
     return _digest(*(t.fingerprint for t in GrokTokens.load_bootstrap_candidates()))
 
 
+def backend_code(backend: LLMBackend) -> str:
+    """Digest of the code that reads ``backend``'s catalog now (blocking)."""
+    try:
+        descriptor = package_backend(backend.backend_type)
+    except ConfigError:
+        # Two packages bring it, and no list is read from either.
+        descriptor = None
+    package = code_in_use(descriptor.package) if descriptor is not None else ""
+    return _digest(__version__, package)
+
+
 def backend_fingerprint(backend: LLMBackend) -> str:
-    """Digest of every input that changes ``backend``'s catalog (blocking)."""
+    """Digest of whose catalog ``backend`` reads, and from where (blocking)."""
     key = backend_api_key(backend.name, backend.api_key_env)
     match backend.backend_type:
         case "codex":
@@ -106,9 +124,12 @@ def backend_fingerprint(backend: LLMBackend) -> str:
     )
 
 
-def _fingerprint_of(name: str) -> str | None:
+def _identify(name: str) -> tuple[str, str] | None:
+    """The fingerprint and the code of backend ``name``; None when there is none."""
     backend = load_backends().get(name)
-    return None if backend is None else backend_fingerprint(backend)
+    if backend is None:
+        return None
+    return backend_fingerprint(backend), backend_code(backend)
 
 
 async def _fetch_upstream(name, *, transport=None, registry_refresh=False):
@@ -218,6 +239,7 @@ def _read_disk_snapshot(name: str, fingerprint: str) -> CatalogSnapshot | None:
             return None
         stored = payload.get("fingerprint")
         fetched_at = payload.get("fetched_at")
+        read_by = payload.get("read_by")
         rows = payload.get("models")
         if (
             not isinstance(stored, str)
@@ -233,7 +255,8 @@ def _read_disk_snapshot(name: str, fingerprint: str) -> CatalogSnapshot | None:
             for model in (_model_from_row(row) for row in rows)
             if model is not None
         )
-        return CatalogSnapshot(models, float(fetched_at))
+        known = read_by if isinstance(read_by, str) else ""
+        return CatalogSnapshot(models, float(fetched_at), read_by=known)
     except Exception:
         return None
 
@@ -248,6 +271,7 @@ def _write_disk_snapshot(
                 "name": name,
                 "fingerprint": fingerprint,
                 "fetched_at": snapshot.fetched_at,
+                "read_by": snapshot.read_by,
                 "models": [_model_to_row(model) for model in snapshot.models],
             }
         )
@@ -277,7 +301,7 @@ class DiscoveryCache:
     """TTL + single-flight cache of provider catalogs, one entry per backend.
 
     Cold memory falls back to the disk snapshot for the same fingerprint:
-    it serves at once (``stale`` past the TTL) while a single-flight
+    it serves at once (``stale`` when outdated) while a single-flight
     background refresh replaces it. A refresh that fails keeps the old
     data serving.
     """
@@ -288,24 +312,25 @@ class DiscoveryCache:
         ttl: float = DISCOVERY_TTL_SECONDS,
         clock: Callable[[], float] = time.time,
         fetch: Callable[..., Awaitable[list]] = _fetch_upstream,
-        fingerprint: Callable[[str], str | None] = _fingerprint_of,
+        identify: Callable[[str], tuple[str, str] | None] = _identify,
         reader: Callable[[str, str], tuple[str, CatalogSnapshot] | None] | None = None,
         writer: Callable[[str, str, CatalogSnapshot], None] | None = None,
     ) -> None:
         self._ttl = ttl
         self._clock = clock
         self._fetch = fetch
-        self._fingerprint = fingerprint
+        self._identify = identify
         # Disk hooks, injectable for tests; the defaults read and write the
         # per-backend snapshot under KT's cache dir.
         self._read_disk = reader or _read_disk_snapshot
         self._write_disk = writer or _write_disk_snapshot
         self._entries: dict[str, tuple[str, CatalogSnapshot]] = {}
-        self._flights: dict[tuple[str, str], asyncio.Task] = {}
+        # By name, fingerprint and code.
+        self._flights: dict[tuple[str, str, str], asyncio.Task] = {}
         self._generations: dict[str, int] = {}
         # Keys whose running flight must also do the manual models.dev
         # recheck, set by a user refresh that joined an automatic one.
-        self._manual_recheck: set[tuple[str, str]] = set()
+        self._manual_recheck: set[tuple[str, str, str]] = set()
         self._lock = threading.Lock()
 
     async def get(
@@ -318,75 +343,51 @@ class DiscoveryCache:
     ) -> CatalogSnapshot:
         """Return ``name``'s catalog, fetching on miss, expiry or ``refresh``.
 
-        The disk snapshot for the same fingerprint serves a cold process
-        immediately, marked ``stale`` when older than the TTL, and schedules
-        one background refresh; a failed refresh keeps serving the old data.
+        A known catalog of the same fingerprint is served at once, from disk
+        in a cold process, and marked ``stale`` when it is outdated, while one
+        background refresh runs; a failed refresh keeps serving the old data.
         ``refresh=True`` always waits for a fresh fetch, joining any
         in-flight one. ``registry_refresh`` only decides whether an
         accompanying models.dev recheck may run early: it is for calls the
         user initiated, never for automatic revalidation.
         """
-        fingerprint = await asyncio.to_thread(self._fingerprint, name)
-        if fingerprint is None:
+        identity = await asyncio.to_thread(self._identify, name)
+        if identity is None:
             models = await self._fetch(
                 name,
                 transport=transport,
                 registry_refresh=registry_refresh,
             )
             return CatalogSnapshot(tuple(models), self._clock())
-        key = (name, fingerprint)
-        pending: asyncio.Task | None = None
+        fingerprint, code = identity
+        key = (name, *identity)
         with self._lock:
-            cached = self._entries.get(name)
-            if (
-                not refresh
-                and cached is not None
-                and cached[0] == fingerprint
-                and 0 <= self._clock() - cached[1].fetched_at < self._ttl
+            known = self._known(name, fingerprint)
+            if known is not None and not refresh and self._is_fresh(known, code):
+                return known
+            pending = self._flights.get(key)
+            if pending is not None and (
+                pending.get_loop() is not asyncio.get_running_loop()
             ):
-                return cached[1]
-            flight = self._flights.get(key)
-            in_flight = flight is not None and flight.get_loop() is (
-                asyncio.get_running_loop()
-            )
-            if in_flight:
-                if registry_refresh:
-                    # A user refresh joined a flight that an automatic
-                    # revalidation started without the flag. The flight's
-                    # fetch arguments are frozen, so the manual models.dev
-                    # recheck is kicked directly: load_index's own refresh
-                    # window, backoff and single-flight still bound it.
-                    self._manual_recheck.add(key)
-                    self._kick_registry_recheck(transport)
-                pending = flight
-            elif cached is not None and cached[0] == fingerprint and not refresh:
-                # Memory holds the data but it is expired: serve it as
-                # stale and refresh once in the background instead of
-                # blocking the caller. The flight itself is the dedupe:
-                # a later expiry re-arms only after it lands.
-                pending = self._spawn_refresh(name, fingerprint, transport)
-                return dataclasses.replace(cached[1], stale=True)
-            elif cached is None and not refresh:
-                disk = self._read_disk(name, fingerprint)
-                if disk is not None:
-                    # Cold process: the persisted snapshot for this exact
-                    # fingerprint serves at once; a stale one refreshes in
-                    # the background while the caller keeps using it.
-                    self._entries[name] = (fingerprint, disk)
-                    if self._clock() - disk.fetched_at >= self._ttl:
-                        pending = self._spawn_refresh(name, fingerprint, transport)
-                    else:
-                        pending = None
-                    return dataclasses.replace(
-                        disk, stale=self._clock() - disk.fetched_at >= self._ttl
-                    )
+                pending = None
+            if pending is not None and registry_refresh:
+                # A user refresh joined a flight that an automatic
+                # revalidation started without the flag. The flight's
+                # fetch arguments are frozen, so the manual models.dev
+                # recheck is kicked directly: load_index's own refresh
+                # window, backoff and single-flight still bound it.
+                self._manual_recheck.add(key)
+                self._kick_registry_recheck(transport)
+            if known is not None and not refresh:
+                if pending is None:
+                    self._spawn_refresh(key, transport)
+                return dataclasses.replace(known, stale=True)
             if pending is None:
-                # No memory entry, no disk copy: fetch in the foreground.
+                # Nothing to show, or a new list is asked for.
                 generation = self._generations.get(name, 0)
                 pending = asyncio.ensure_future(
                     self._load(
-                        name,
-                        fingerprint,
+                        key,
                         generation,
                         transport,
                         registry_refresh=registry_refresh,
@@ -396,16 +397,25 @@ class DiscoveryCache:
                 self._flights[key] = pending
         return await asyncio.shield(pending)
 
-    async def _load(
-        self,
-        name,
-        fingerprint,
-        generation,
-        transport,
-        *,
-        registry_refresh=False,
-    ):
-        key = (name, fingerprint)
+    def _known(self, name: str, fingerprint: str) -> CatalogSnapshot | None:
+        """The last catalog of ``fingerprint``, whatever its age, else ``None``.
+
+        Must be called with ``self._lock`` held.
+        """
+        if name not in self._entries:
+            disk = self._read_disk(name, fingerprint)
+            if disk is None:
+                return None
+            self._entries[name] = (fingerprint, disk)
+        of, snapshot = self._entries[name]
+        return snapshot if of == fingerprint else None
+
+    def _is_fresh(self, snapshot: CatalogSnapshot, code: str) -> bool:
+        age = self._clock() - snapshot.fetched_at
+        return snapshot.read_by == code and 0 <= age < self._ttl
+
+    async def _load(self, key, generation, transport, *, registry_refresh=False):
+        name, fingerprint, code = key
         with self._lock:
             if registry_refresh:
                 self._manual_recheck.add(key)
@@ -415,7 +425,7 @@ class DiscoveryCache:
         models = await self._fetch(
             name, transport=transport, registry_refresh=joined_manual
         )
-        snapshot = CatalogSnapshot(tuple(models), self._clock())
+        snapshot = CatalogSnapshot(tuple(models), self._clock(), read_by=code)
         # The generation check, the entry install, and the disk write are
         # one critical section: ``invalidate`` runs in a worker thread, so
         # a write that straddled it could resurrect a deleted file.
@@ -449,30 +459,28 @@ class DiscoveryCache:
         task.add_done_callback(model_registry._BACKGROUND_TASKS.discard)
         task.add_done_callback(model_registry._swallow_task_error)
 
-    def _spawn_refresh(self, name, fingerprint, transport) -> asyncio.Task:
+    def _spawn_refresh(self, key, transport) -> None:
         """Schedule the background refresh as the flight for this key.
 
-        Must be called with ``self._lock`` held. Later ``get`` calls
-        (``refresh`` or not) join it through ``_flights`` instead of
-        starting a second upstream fetch; the flight entry is also the
+        Must be called with ``self._lock`` held. Later ``get`` calls with
+        ``refresh`` join it through ``_flights`` instead of starting a
+        second upstream fetch; the flight entry is also the
         dedupe that keeps a stale serve from arming two refreshes. The
         cleanup and generation guard match a foreground flight. Callers
         that await it see a failure as they would a foreground one; when
         nobody awaits, ``_land`` retrieves the exception so the task never
         leaks it — the old data keeps serving either way.
         """
-        key = (name, fingerprint)
-        generation = self._generations.get(name, 0)
+        generation = self._generations.get(key[0], 0)
 
         async def run():
-            return await self._load(name, fingerprint, generation, transport)
+            return await self._load(key, generation, transport)
 
         task = asyncio.ensure_future(run())
         _BACKGROUND_REFRESHES.add(task)
         task.add_done_callback(_BACKGROUND_REFRESHES.discard)
         task.add_done_callback(lambda done: self._land(key, done))
         self._flights[key] = task
-        return task
 
     def _land(self, key, done: asyncio.Task) -> None:
         with self._lock:

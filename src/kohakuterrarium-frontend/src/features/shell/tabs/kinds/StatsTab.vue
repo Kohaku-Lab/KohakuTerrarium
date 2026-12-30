@@ -423,7 +423,7 @@ async function refreshAll() {
   await Promise.all([loadDisk(), loadSessionStats(), loadProviders(), loadServerInfo(), loadMetrics(), instances.fetchAll()]).finally(() => (refreshing.value = false))
 }
 
-useServerChanged(["settings"], loadProviders)
+useServerChanged(["settings", "packages"], loadProviders)
 onMounted(() => {
   refreshAll()
   instances.startPolling()

@@ -51,7 +51,7 @@ export function usePictures(sid, name) {
     },
     { immediate: true },
   )
-  useServerChanged(["settings"], load)
+  useServerChanged(["settings", "packages"], load)
 
   return { told, busy, error, load, choose }
 }

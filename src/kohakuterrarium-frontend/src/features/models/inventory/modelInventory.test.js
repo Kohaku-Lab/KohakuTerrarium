@@ -6,6 +6,7 @@ import {
   createModelInventory,
   MODEL_INVENTORY_FRESH_MS,
 } from "@/features/models/inventory/modelInventory"
+import { outdateTables } from "@/platform/ws/serverChanges/tables"
 
 function deferred() {
   let resolve
@@ -153,6 +154,21 @@ describe("createModelInventory", () => {
     expect(inventory.refreshing.value).toBe(true)
     await refresh
     expect(inventory.models.value).toEqual([{ name: "new" }])
+  })
+
+  it("reads the models again for who opens it after the server's tables changed", async () => {
+    const fetchModels = vi.fn().mockResolvedValueOnce([{ name: "old" }])
+    const binding = { getHostKey: () => "host-a", fetchModels }
+    await createModelInventory(binding).ensureLoaded()
+    outdateTables()
+    fetchModels.mockResolvedValueOnce([{ name: "new" }])
+    const opened = createModelInventory(binding)
+    const loaded = opened.ensureLoaded()
+    expect([opened.models.value, opened.initialLoading.value]).toEqual([[{ name: "old" }], false])
+    await loaded
+    await opened.ensureLoaded()
+    expect(opened.models.value).toEqual([{ name: "new" }])
+    expect(fetchModels).toHaveBeenCalledTimes(2)
   })
 
   it("presents a failed refresh truthfully without discarding the cached models", async () => {

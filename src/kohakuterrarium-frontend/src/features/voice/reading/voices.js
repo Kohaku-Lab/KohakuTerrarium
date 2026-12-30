@@ -39,11 +39,12 @@ export function findVoices() {
   onHand("voices", look)
 }
 
+/** Ask for the voices of packages; without an answer those before stay. */
 export async function loadPackageVoices() {
   try {
     packageVoices.value = (await voiceAPI.voices()).filter((one) => one.available)
   } catch {
-    packageVoices.value = []
+    // A server that is away or older says nothing of them.
   }
 }
 

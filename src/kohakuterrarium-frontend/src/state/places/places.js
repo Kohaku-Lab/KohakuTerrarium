@@ -4,6 +4,7 @@ import { defineStore } from "pinia"
 
 import { labelPlace } from "@/platform/api/placeNode"
 import { placesAPI } from "@/state/places/placesApi"
+import { tablesAge } from "@/platform/ws/serverChanges/tables"
 
 export const CALLED = "called:"
 
@@ -16,6 +17,8 @@ export const usePlacesStore = defineStore("places", {
     /** Whether the user may open a place to accounts with limits. */
     mayOpen: false,
     known: false,
+    /** The age of the server's tables when it was asked for. */
+    askedAge: -1,
     error: null,
     /** Somebody went to open an address of KT so that a machine can call it. */
     needsAddress: false,
@@ -54,6 +57,7 @@ export const usePlacesStore = defineStore("places", {
   },
   actions: {
     async refresh() {
+      this.askedAge = tablesAge.value
       try {
         const told = await placesAPI.list()
         this.places = told.places || []
@@ -69,9 +73,9 @@ export const usePlacesStore = defineStore("places", {
         this.known = true
       }
     },
-    /** The names of the places, asked once. */
+    /** The names of the places, asked once until the server's tables change. */
     learn() {
-      if (!this.known) this.refresh()
+      if (!this.known || this.askedAge !== tablesAge.value) this.refresh()
     },
     async save(place, was = "") {
       const saved = await placesAPI.save(place, was)

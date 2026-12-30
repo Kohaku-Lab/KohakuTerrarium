@@ -1,6 +1,7 @@
 import { computed, getCurrentScope, onScopeDispose, readonly, ref, watch } from "vue"
 
 import { configAPI } from "@/platform/api/api"
+import { tablesAge } from "@/platform/ws/serverChanges/tables"
 
 // Freshness window for the host-keyed model directory.
 export const MODEL_INVENTORY_FRESH_MS = 60_000
@@ -15,6 +16,9 @@ function createBucket() {
     refreshing: ref(false),
     error: ref(""),
     fetchedAt: 0,
+    // The age of the server's tables at the last answer, and at the request on its way.
+    age: -1,
+    askedAge: -1,
     inFlight: null,
     requestId: 0,
   }
@@ -31,7 +35,9 @@ function bucketFor(key, cache) {
 
 async function load(key, fetchModels, cache) {
   const bucket = bucketFor(key, cache)
-  if (bucket.inFlight) return bucket.inFlight
+  const age = tablesAge.value
+  if (bucket.inFlight && bucket.askedAge === age) return bucket.inFlight
+  bucket.askedAge = age
   bucket.initialLoading.value = !bucket.hasLoaded.value
   bucket.refreshing.value = bucket.hasLoaded.value
   bucket.error.value = ""
@@ -43,6 +49,7 @@ async function load(key, fetchModels, cache) {
       bucket.models.value = data
       bucket.hasLoaded.value = true
       bucket.fetchedAt = Date.now()
+      bucket.age = age
       return bucket.models.value
     })
     .catch((err) => {
@@ -57,6 +64,8 @@ async function load(key, fetchModels, cache) {
     })
   return bucket.inFlight
 }
+
+const isOfNow = (bucket) => bucket.hasLoaded.value && bucket.age === tablesAge.value
 
 export function createModelInventory({
   getHostKey,
@@ -113,15 +122,14 @@ export function createModelInventory({
     ensureLoaded() {
       if (disposed.value) return Promise.reject(new Error("Model inventory is disposed"))
       const bucket = current()
-      return bucket.hasLoaded.value
+      return isOfNow(bucket)
         ? Promise.resolve(bucket.models.value)
         : load(key.value, fetchModels, cache)
     },
     revalidateIfStale() {
       if (disposed.value) return Promise.reject(new Error("Model inventory is disposed"))
       const bucket = current()
-      const isFresh =
-        bucket.hasLoaded.value && Date.now() - bucket.fetchedAt < MODEL_INVENTORY_FRESH_MS
+      const isFresh = isOfNow(bucket) && Date.now() - bucket.fetchedAt < MODEL_INVENTORY_FRESH_MS
       return isFresh ? Promise.resolve(bucket.models.value) : load(key.value, fetchModels, cache)
     },
     refresh() {

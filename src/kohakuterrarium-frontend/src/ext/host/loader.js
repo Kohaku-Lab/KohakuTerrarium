@@ -42,6 +42,7 @@ import { useHostsStore } from "@/platform/hosts/hosts"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import api from "@/platform/api/api"
+import { tablesAge } from "@/platform/ws/serverChanges/tables"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 // ``__kt_auth_retry`` is the api.js retry flag: a 401 rejects instead of opening a login dialog.
@@ -77,6 +78,8 @@ const _pending = new Map()
 // package -> { value, expiresAt } for the current host
 const _tokens = new Map()
 let _reloadGeneration = 0
+// What the server listed last, as text; "" while that is not known.
+let _listed = ""
 
 /** Replace I/O seams (module import, compiler load, JSON fetch, clock); for tests. */
 export function setLoaderDeps(overrides = {}) {
@@ -364,8 +367,24 @@ export function unloadUiExtensions() {
   extState.packages = []
 }
 
-/** Re-list the active host's UI packages; only the newest overlapping call applies. */
-export async function reloadUiExtensions() {
+async function listed() {
+  const { data } = await api.get("/extensions/ui", QUIET)
+  return data?.packages || []
+}
+
+/** Load the UI packages again if the server lists others than before; else nothing moves. */
+export async function followUiPackages() {
+  const generation = _reloadGeneration
+  const found = await listed().catch(() => null)
+  if (!found || generation !== _reloadGeneration || JSON.stringify(found) === _listed) return
+  await reloadUiExtensions(found)
+}
+
+/**
+ * Take over the active host's UI packages, `known` or as it lists them now; only the
+ * newest overlapping call applies.
+ */
+export async function reloadUiExtensions(known = null) {
   const generation = ++_reloadGeneration
   const hostKey = currentHostKey()
   unloadUiExtensions()
@@ -373,21 +392,22 @@ export async function reloadUiExtensions() {
   loadPlacements(hostKey)
   extState.loading = true
   extState.error = ""
-  let listed = []
+  let found = known || []
   let error = ""
-  try {
-    const { data } = await api.get("/extensions/ui", QUIET)
-    listed = data?.packages || []
-  } catch (err) {
-    error = err?.response?.data?.detail?.message || err?.message || String(err)
-  }
+  if (!known)
+    try {
+      found = await listed()
+    } catch (err) {
+      error = err?.response?.data?.detail?.message || err?.message || String(err)
+    }
   if (generation !== _reloadGeneration) return
+  _listed = error ? "" : JSON.stringify(found)
   unregisterAllContributions()
   extState.error = error
   const builtins = deps
     .builtinPackages()
     .map((p) => ({ ...p, builtin: true, enabled: true, error: "" }))
-  extState.packages = [...builtins, ...listed].map((p) => ({
+  extState.packages = [...builtins, ...found].map((p) => ({
     ...p,
     ...initialStatus(p),
     handle: null,
@@ -431,6 +451,7 @@ export function startUiExtensions() {
   runtime.ensureLoaded = ensurePackageLoaded
   runtime.loadFrameDocument = loadFrameDocument
   watch(currentHostKey, () => reloadUiExtensions(), { immediate: true })
+  watch(tablesAge, () => void followUiPackages())
   watch(
     () => useLocaleStore().locale,
     async (locale) => {

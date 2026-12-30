@@ -34,6 +34,7 @@ import { RATES, READS, readingRate, readingVoice, whatIsRead } from "@/features/
 import { readAloud, readingProblem } from "@/features/voice/reading/reader"
 import { OF_PACKAGE, deviceVoices, findVoices, loadPackageVoices, packageVoices } from "@/features/voice/reading/voices"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** Which answers are read aloud, by which voice of this device or of a package, and how fast. */
 const LINE = "flex flex-wrap items-center gap-x-3 gap-y-2"
@@ -59,4 +60,5 @@ onMounted(() => {
   findVoices()
   void loadPackageVoices()
 })
+useServerChanged(["settings", "packages"], loadPackageVoices)
 </script>

@@ -7,6 +7,7 @@ import {
   loadProviderModels,
   providerModelsEntry,
 } from "@/platform/api/providerModels.js"
+import { tablesAge } from "@/platform/ws/serverChanges/tables.js"
 
 // Discovery is an optional host capability. Only the provider being viewed
 // contacts its upstream, and only an explicit save can create a preset.
@@ -55,7 +56,7 @@ export function useSwitcherCatalog(inventory, open, provider) {
   const selected = computed(() => rows.value.find((row) => row.id === selectedId.value))
 
   watch(
-    [open, retryProviders],
+    [open, retryProviders, tablesAge],
     async ([isOpen], _, onCleanup) => {
       let current = true
       onCleanup(() => {
@@ -98,6 +99,9 @@ export function useSwitcherCatalog(inventory, open, provider) {
     },
     { flush: "sync" },
   )
+  watch(tablesAge, () => {
+    if (entry.value) loadProviderModels(api, provider.value)
+  })
   watch(rows, (list) => {
     if (selectedId.value && !list.some((row) => row.id === selectedId.value)) selectedId.value = ""
   })

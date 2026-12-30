@@ -5,11 +5,12 @@ import { effectScope, ref } from "vue"
 const { getModelPrice } = vi.hoisted(() => ({ getModelPrice: vi.fn() }))
 vi.mock("@/platform/api/api", () => ({ settingsAPI: { getModelPrice } }))
 
-import { clearModelPrices, useModelPrices } from "@/platform/cost/modelPrice"
+import { _resetModelPricesForTests, useModelPrices } from "@/platform/cost/modelPrice"
+import { outdateTables } from "@/platform/ws/serverChanges/tables"
 
 let scope
 beforeEach(() => {
-  clearModelPrices()
+  _resetModelPricesForTests()
   getModelPrice.mockReset().mockImplementation(async (model) => ({ model }))
   scope = effectScope()
 })
@@ -33,4 +34,21 @@ it("asks again after a failure when the model is shown the next time", async () 
   const priceOf = scope.run(() => useModelPrices(() => ["a"]))
   await flushPromises()
   expect(priceOf("a")).toEqual({ model: "a" })
+})
+
+it("shows the price so far until a changed server has answered, and asks for shown ones only", async () => {
+  const shown = ref(["a", "b"])
+  const priceOf = scope.run(() => useModelPrices(() => shown.value))
+  await flushPromises()
+  shown.value = ["a"]
+  await flushPromises()
+  getModelPrice.mockClear().mockImplementation(async (model) => ({ model, now: true }))
+  outdateTables()
+  expect(priceOf("a")).toEqual({ model: "a" })
+  await flushPromises()
+  expect(priceOf("a")).toEqual({ model: "a", now: true })
+  expect(getModelPrice.mock.calls).toEqual([["a"]])
+  shown.value = ["a", "b"]
+  await flushPromises()
+  expect(priceOf("b")).toEqual({ model: "b", now: true })
 })

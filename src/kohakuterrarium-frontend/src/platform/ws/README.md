@@ -21,6 +21,10 @@ host and the login; everything else is one of these:
   `api/ws/changes.py`. On opening, a list is read at once and once more when the server begins to watch it, for what
   changed between the two. The conversation of an open sub-agent is asked for every 1.5 s while it runs, and comes only
   when it is another one (`api/unchanged.py`); a lesson and texts that wait for a machine have a beat of their own.
+- **What a module keeps** of the server's tables beyond the component that asked (model lists of the providers, saved
+  models, prices, the marketplace) remembers the `tablesAge` (`serverChanges/tables.js`) it was read at. That is another
+  number once settings or packages changed, or another run of the server answers. The old rows stay until the new ones
+  are there, and only what is shown is asked for at once.
 - **When to try again** is decided in `comeBack.js` for every socket: each wait is twice as long as the one before, and
   it ends at once when the server answers or the user signed in.
 - **A socket that is to stay** is a `lastingSocket` (after 1 s, at most 30 s; at once when the page is looked at), and
@@ -31,7 +35,9 @@ host and the login; everything else is one of these:
   (`doubtServer`); when it answers, `linkChecks` lets every socket try or prove itself.
   One that answers but does not let this page in any more, because KT was started again, counts as silent, and
   `pageShutOut` says so.
-- **The server was restarted, or is another version**: the feed fires `SERVER_BACK`, and `pageVersion` looks whether
+- **The server was restarted, or is another version**: the feed tells it by the `run` in the server's answer, and every
+  list is read again whatever its stamp; after a short break of the line to the same run only those that changed are.
+  The feed fires `SERVER_BACK`, and `pageVersion` looks whether
   the page is still the one that is served.
 - **Hidden pages** ask for nothing, but for what they show outside themselves: what waits for the user, which the feed
   tells them on (`hearHidden`; without it `features/waiting/notices.js` looks every 30 s, and on a phone the feed is

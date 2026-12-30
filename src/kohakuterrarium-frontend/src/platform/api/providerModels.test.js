@@ -9,6 +9,7 @@ import {
   loadProviderModels,
   providerModelsEntry,
 } from "./providerModels"
+import { outdateTables } from "@/platform/ws/serverChanges/tables"
 
 function deferred() {
   let resolve, reject
@@ -75,6 +76,30 @@ describe("provider models cache", () => {
     api.pending[1].resolve({ models: rows("b") })
     expect(await background).toEqual(rows("b"))
     expect(entry.rows.value).toEqual(rows("b"))
+  })
+
+  it("asks again once the server's tables changed, also while an answer is on its way", async () => {
+    const api = catalogApi()
+    const entry = providerModelsEntry(api, "qwen")
+    void loadProviderModels(api, "qwen")
+    outdateTables()
+    const second = loadProviderModels(api, "qwen")
+    api.pending[1].resolve({ models: rows("new") })
+    api.pending[0].resolve({ models: rows("old") })
+    expect(await second).toEqual(rows("new"))
+    await drain()
+    expect(entry.rows.value).toEqual(rows("new"))
+    expect(await loadProviderModels(api, "qwen")).toEqual(rows("new"))
+    expect(api.discoverModels).toHaveBeenCalledTimes(2)
+
+    // The rows stay until the new ones are there, and what a user asks for anew stays that.
+    void loadProviderModels(api, "qwen", { refresh: true })
+    outdateTables()
+    const third = loadProviderModels(api, "qwen")
+    expect(api.discoverModels).toHaveBeenLastCalledWith("qwen", { refresh: true })
+    expect([entry.rows.value, entry.hasLoaded.value]).toEqual([rows("new"), true])
+    api.pending[3].resolve({ models: rows("newest") })
+    expect(await third).toEqual(rows("newest"))
   })
 
   it("forces a refetch with refresh=true even when fresh", async () => {

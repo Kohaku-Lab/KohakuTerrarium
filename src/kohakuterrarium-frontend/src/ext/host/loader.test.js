@@ -17,6 +17,7 @@ import {
   assetUrlFor,
   currentHostKey,
   ensurePackageLoaded,
+  followUiPackages,
   reloadUiExtensions,
   setLoaderDeps,
   unloadUiExtensions,
@@ -411,6 +412,24 @@ describe("ui extension loader", () => {
     await ensurePackageLoaded("alpha")
     expect(imported).toEqual(["/api/ext/alpha/ui/T1/index.js", "/api/ext/alpha/ui/T2/index.js"])
     expect(findPackage("alpha").status).toBe("loaded")
+  })
+
+  it("takes over a package that came meanwhile, and leaves everything alone while none did", async () => {
+    listing([pkg("alpha")])
+    await reloadUiExtensions()
+    await ensurePackageLoaded("alpha")
+    const loaded = findPackage("alpha")
+    await followUiPackages()
+    api.get.mockRejectedValueOnce(new Error("away"))
+    await followUiPackages()
+    expect(findPackage("alpha")).toBe(loaded)
+    expect(loaded.status).toBe("loaded")
+
+    listing([pkg("alpha", { version: "2" }), pkg("beta")])
+    await followUiPackages()
+    expect(settingsSections.has("ext:beta/s")).toBe(true)
+    await ensurePackageLoaded("alpha")
+    expect(imported).toHaveLength(2)
   })
 
   it("applies only the newest of overlapping reloads", async () => {

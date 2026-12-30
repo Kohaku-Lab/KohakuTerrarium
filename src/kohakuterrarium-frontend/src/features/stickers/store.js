@@ -6,6 +6,7 @@ import { stickerToken } from "@/features/markdown/stickers"
 import { stickerPicture, stickersAPI } from "@/features/stickers/api"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
+import { tablesAge } from "@/platform/ws/serverChanges/tables"
 
 const RECENT = "kt.stickers.recent"
 const RECENT_KEPT = 12
@@ -18,24 +19,32 @@ const recent = shallowRef(null)
 // The sticker of each mark by the server, the look of its Gems and its words, null where none fits.
 const matched = shallowReactive(new Map())
 let coming = null
+// The age of the server's tables when the list was asked for.
+let askedAge = -1
 
 const hostNow = () => useHostsStore().activeHostId
 
 function put(host, answer) {
   if (host !== hostNow()) return
   // A server that knows no stickers may answer with its page.
-  shelf.value = { host, ...(Array.isArray(answer?.stickers) ? answer : NOTHING) }
+  const next = { host, ...(Array.isArray(answer?.stickers) ? answer : NOTHING) }
+  if (JSON.stringify(next) === JSON.stringify(shelf.value)) return
+  shelf.value = next
+  // A mark may have another sticker in this list; the others stay as they are drawn.
+  const there = new Set(shelf.value.stickers.map((one) => one.key))
+  for (const [mark, key] of matched) if (!there.has(key)) matched.delete(mark)
 }
 
-/** Asks the server for the list; without an answer there are none. */
+/** Asks the server for the list; without an answer the one before stays, else there are none. */
 export function loadStickers() {
   const host = hostNow()
   if (coming?.host === host) return coming.done
+  askedAge = tablesAge.value
   const done = stickersAPI
     .list()
     .then(
       (answer) => put(host, answer),
-      () => put(host, NOTHING),
+      () => shelf.value.host === host || put(host, NOTHING),
     )
     .finally(() => coming?.done === done && (coming = null))
   coming = { host, done }
@@ -50,7 +59,11 @@ export async function downloadStickers() {
 }
 
 /** The list, null until somebody has asked for it; reactive. */
-export const stickersHere = () => (shelf.value.host === hostNow() ? shelf.value : null)
+export function stickersHere() {
+  if (shelf.value.host !== hostNow()) return null
+  if (askedAge !== tablesAge.value) loadStickers()
+  return shelf.value
+}
 
 /**
  * `stickers` so that those of one figure stand apart: always one of the figure with the

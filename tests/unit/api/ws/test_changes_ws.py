@@ -92,6 +92,8 @@ def _told(ws) -> dict:
     while (frame := ws.receive_json())["type"] == "alive":
         continue
     assert set(frame.pop("stamps")) == set(frame["kinds"])
+    # By it a page knows a server that was started anew.
+    assert bool(frame.pop("run", "")) == (frame["type"] == "watching")
     return frame
 
 
