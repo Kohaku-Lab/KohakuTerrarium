@@ -320,6 +320,7 @@ kt run @kt-biome/creatures/general --json --task "How many tests are there?" | j
   "questions": [],
   "tools": [{"name": "bash", "error": null}],
   "tokens": {"prompt": 5210, "completion": 96, "cached": 4800, "total": 5306, "cost_usd": 0.0041},
+  "all_tokens": {"prompt": 14650, "completion": 410, "cached": 11200, "total": 15060, "cost_usd": 0.0102},
   "seconds": 6.3
 }
 ```
@@ -331,7 +332,8 @@ kt run @kt-biome/creatures/general --json --task "How many tests are there?" | j
 | `session` | 传给 `kt resume` 的值；带 `--no-session` 时是 `null`。 |
 | `questions` | 对话里还在等回答的问题。 |
 | `tools` | 已经结束的调用，按结束的先后排列，每条带自己的错误。 |
-| `tokens` | 给出回答的那只生物在这个任务上的用量；任务开始前就在进行的压缩不算在内。价格未知时 `cost_usd` 是 `null`。 |
+| `tokens` | 给出回答的那只生物在这个任务上的用量，不含它的子代理；任务开始前就在进行的压缩也不算在内。价格未知时 `cost_usd` 是 `null`。 |
+| `all_tokens` | 这个任务一共的用量：`tokens`，加上这只生物的子代理的用量，再加上它的工具和插件另外调用模型的用量（比如网页搜索）。`cost_usd` 还包括它生成图片和视频的费用。任务开始前就在运行的子代理不算，团队里的其他生物也不算。如果这个对话开在版本低于 3.0.4 的 KT 里，这个字段是 `null`。 |
 
 没能启动或中途被打断的运行什么都不打印。想边生成边读文字，或实时看工具运行，请用 [Python](programmatic-usage.md)。
 
@@ -384,7 +386,7 @@ def main() -> None:
             report = ask(row["text"])
             word = report["answer"].strip().lower() if report else ""
             table.writerow([row["text"], word if word in LABELS else "?"])
-            cost += (report["tokens"]["cost_usd"] or 0) if report else 0
+            cost += (report["all_tokens"]["cost_usd"] or 0) if report else 0
     print(f"{cost:.4f} USD", file=sys.stderr)
 
 

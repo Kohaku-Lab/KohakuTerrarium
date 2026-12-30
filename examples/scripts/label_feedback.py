@@ -41,7 +41,7 @@ def main() -> None:
             report = ask(row["text"])
             word = report["answer"].strip().lower() if report else ""
             table.writerow([row["text"], word if word in LABELS else "?"])
-            cost += (report["tokens"]["cost_usd"] or 0) if report else 0
+            cost += (report["all_tokens"]["cost_usd"] or 0) if report else 0
     print(f"{cost:.4f} USD", file=sys.stderr)
 
 

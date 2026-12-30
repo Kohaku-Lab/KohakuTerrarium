@@ -345,6 +345,7 @@ kt run @kt-biome/creatures/general --json --task "How many tests are there?" | j
   "questions": [],
   "tools": [{"name": "bash", "error": null}],
   "tokens": {"prompt": 5210, "completion": 96, "cached": 4800, "total": 5306, "cost_usd": 0.0041},
+  "all_tokens": {"prompt": 14650, "completion": 410, "cached": 11200, "total": 15060, "cost_usd": 0.0102},
   "seconds": 6.3
 }
 ```
@@ -356,7 +357,8 @@ kt run @kt-biome/creatures/general --json --task "How many tests are there?" | j
 | `session` | What `kt resume` takes; `null` with `--no-session`. |
 | `questions` | The questions that wait in the session for an answer. |
 | `tools` | The calls that ended, in that order, each with its error. |
-| `tokens` | Those of the creature that answers, for this task; not those of a compaction that was under way before it. `cost_usd` is `null` where a price is not known. |
+| `tokens` | Those of the creature that answers, for this task, without its sub-agents; not those of a compaction that was under way before it. `cost_usd` is `null` where a price is not known. |
+| `all_tokens` | What the task used altogether: `tokens`, those of the creature's sub-agents, and those of the models that its tools and plugins ask, such as a web search. `cost_usd` has the pictures and videos it made in it too. A sub-agent that was already running when the task began is not counted, nor are the other creatures of a team. `null` when the session is open in a KT older than 3.0.4. |
 
 A run that could not start, or was interrupted, prints nothing. For the text while it is
 written, or the tools as they run, use [Python](programmatic-usage.md).
@@ -410,7 +412,7 @@ def main() -> None:
             report = ask(row["text"])
             word = report["answer"].strip().lower() if report else ""
             table.writerow([row["text"], word if word in LABELS else "?"])
-            cost += (report["tokens"]["cost_usd"] or 0) if report else 0
+            cost += (report["all_tokens"]["cost_usd"] or 0) if report else 0
     print(f"{cost:.4f} USD", file=sys.stderr)
 
 

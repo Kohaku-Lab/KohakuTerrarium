@@ -79,6 +79,7 @@ async def work_on_task(
             work = Work(creature, team, asked, tell)
             result = await _in_time(work, asked.timeout)
     finally:
+        account.close()
         for one in listeners:
             one.leave()
     return account.of(result)

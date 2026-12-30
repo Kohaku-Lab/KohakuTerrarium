@@ -76,6 +76,8 @@ def _report(
         "questions": questions,
         "tools": facts["tools"],
         "tokens": facts["tokens"],
+        # A session may be open in an older KT, which does not tell this.
+        "all_tokens": facts.get("all_tokens"),
         "seconds": round(facts["seconds"], 1),
     }
     return json.dumps(told, ensure_ascii=False, indent=2)

@@ -84,7 +84,7 @@ Flags:
 | `--task-foreground` | flag | (none) | With `--task`: run every tool and sub-agent call in the foreground; the model is not offered background execution. Same as `background_jobs: false` in the creature config. |
 | `--task-timeout` | seconds | (none) | Give up on the task after this long, background jobs and their follow-up turns included. A question nobody can answer counts too. `inf` is no limit. |
 | `--task-background-wait` | seconds | see below | Give up when only background jobs have been running for this long. `0` exits after the first turn, `inf` waits for every job however long. |
-| `--json` | flag | (none) | With a task: print [the answer as JSON](../guides/scripts.md#the-answer-as-json), with exit code, error, session, model, questions, tools, tokens and seconds. |
+| `--json` | flag | (none) | With a task: print [the answer as JSON](../guides/scripts.md#the-answer-as-json), with exit code, error, session, model, questions, tools, tokens (without and with sub-agents) and seconds. |
 
 Behaviour:
 
