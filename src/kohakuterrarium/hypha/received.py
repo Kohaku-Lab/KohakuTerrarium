@@ -316,6 +316,23 @@ _STATE = "kohakuterrarium.hypha.there.state:"
 _GIT = "kohakuterrarium.hypha.there.git:"
 _PAGE = "kohakuterrarium.studio.node.at_place.there.page:"
 _LIVE = "kohakuterrarium.studio.node.at_place.there.live:"
+_SSH = "kohakuterrarium.machines.by_ssh.there."
+# The worker of a server that is a machine by SSH alone.
+_WORKER = fields(
+    "state",
+    state=one_of("off", "here", "elsewhere"),
+    host=word,
+    socket=path,
+    laboratory=word,
+)
+_PAIRING = fields(
+    *("id", "address", "host", "host_key", "key"),
+    id=word,
+    address=word,
+    host=word,
+    host_key=word,
+    key=word,
+)
 
 ANSWERS: dict[str, Shape] = {
     f"{_CALLS}run_tool": _RESULT,
@@ -330,6 +347,47 @@ ANSWERS: dict[str, Shape] = {
     f"{_FILES}mark_read": _READS,
     f"{_FILES}remove_kept": nothing,
     f"{_STATE}remember": nothing,
+    f"{_SSH}look:look": fields(
+        *("host", "port", "system", "machine", "libc", "release", "base", "free"),
+        *("brought", "installs", "pairing", "worker", "from"),
+        host=word,
+        port=word,
+        system=word,
+        machine=word,
+        libc=one_of("gnu", "musl"),
+        release=word,
+        base=plain_path,
+        free=number,
+        brought=word,
+        installs=many(
+            fields(
+                *("name", "laboratory"),
+                name=word,
+                version=word,
+                laboratory=word,
+                megabytes=number,
+            ),
+            100,
+        ),
+        **{"from": path},
+        pairing=word,
+        worker=_WORKER,
+    ),
+    f"{_SSH}look:users_kts": many(
+        fields(
+            *("command", "laboratory"),
+            command=plain_path,
+            version=word,
+            laboratory=word,
+        ),
+        10,
+    ),
+    f"{_SSH}look:pairings": many(_PAIRING, 10),
+    f"{_SSH}worker:keep": nothing,
+    f"{_SSH}worker:start": _WORKER,
+    f"{_SSH}worker:end": flag,
+    f"{_SSH}worker:drop_unused": nothing,
+    f"{_SSH}worker:remove": fields("ended", ended=flag, left=text(_MOST_PATH)),
     f"{_STATE}forget": nothing,
     "kohakuterrarium.hypha.there.project:gather": fields(
         "marks", "changed", marks=by_name(word), changed=by_name(text())
@@ -432,6 +490,19 @@ ABOUT = fields(
 # What a call tells while it runs, and the frames of streams.
 TOLD = fields(writes_to=path, out=number, left=number, command=text(20_000))
 FRAMES: dict[str, Shape] = {
+    f"{_SSH}carry:carry": fields(ready=flag, data=flag, end=flag, took=number),
+    f"{_SSH}install:install": fields(
+        ready=flag,
+        ok=flag,
+        took=number,
+        step=one_of("unpack", "libraries", "put"),
+        library=word,
+        wants=one_of("libraries"),
+        failed=one_of(
+            "disk_full", "no_build", "no_internet", "not_installed", "not_written"
+        ),
+        text=word,
+    ),
     "kohakuterrarium.hypha.there.streams:connect": fields(
         ready=flag, data=flag, eof=flag
     ),

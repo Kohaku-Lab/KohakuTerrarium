@@ -28,8 +28,8 @@ FIRST = (
     "kohakuterrarium.builtins.tools.files.grep",
     "kohakuterrarium.builtins.tools.files.tree",
 )
-# Packages whose ``__init__`` only makes things known to an engine.
-_BARE = frozenset({"kohakuterrarium.studio"})
+# Packages whose ``__init__`` only makes things known to an engine or offers its modules.
+_BARE = frozenset({"kohakuterrarium.studio", "kohakuterrarium.laboratory"})
 _IMPORT = re.compile(
     r"^(?:from[ \t]+(?P<of>[\w.]+)[ \t]+import[ \t]+(?P<names>\([^)]*\)|[^\n]+)"
     r"|import[ \t]+(?P<plain>[^\n]+))",

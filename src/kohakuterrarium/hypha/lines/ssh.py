@@ -214,10 +214,34 @@ def no_window() -> int:
     return getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
-async def open_ssh(place: Place, run: str = START) -> ProgramLine:
-    """Log in and start ``run`` there with ``sh``."""
+def through(place: Place, node: str, port_there: str) -> dict[str, str]:
+    """The options that lead to the computer ``node`` behind the server of ``place``, with
+    its login and known key (blocking). ``port_there`` is where ssh listens on it, empty
+    when that is not known."""
+    hop = [program(), "-a", "-x", *_config()]
+    for name in ("BatchMode", "ConnectTimeout", "UpdateHostKeys"):
+        hop += ["-o", f"{name}={_OPTIONS[name]}"]
+    target, port = place.ssh_target()
+    if port:
+        hop += ["-p", port]
+    words = [one.replace("%", "%%") for one in hop] + ["-W", "[%h]:%p", "--", target]
+    line = " ".join(f'"{one}"' if " " in one else one for one in words)
+    found = {"HostName": node, "ProxyCommand": line}
+    if port_there.isdecimal():
+        found["Port"] = port_there
+    if entry := entry_of(settings(target, port)):
+        found["HostKeyAlias"] = entry
+    return found
+
+
+async def open_ssh(
+    place: Place, run: str = START, *, extra: dict[str, str] | None = None
+) -> ProgramLine:
+    """Log in and start ``run`` there with ``sh``; ``extra`` are more options of ssh."""
     return await ProgramLine.start(
-        [*command(place), f"sh -c '{run}'"], partial(explain, place), environment()
+        [*command(place, extra=extra), f"sh -c '{run}'"],
+        partial(explain, place),
+        environment(),
     )
 
 
@@ -231,4 +255,5 @@ __all__ = [
     "open_ssh",
     "program",
     "settings",
+    "through",
 ]
