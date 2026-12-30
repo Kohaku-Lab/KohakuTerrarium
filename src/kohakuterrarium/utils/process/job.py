@@ -4,6 +4,7 @@ import ctypes
 import functools
 import itertools
 import threading
+import time
 import weakref
 from ctypes import wintypes
 from typing import Any
@@ -22,6 +23,7 @@ _ENDED = (7, 8)
 _FOREVER = 0xFFFFFFFF
 # The rights to take a process into a job, to end it, to resume it and to ask about it.
 _JOB_ACCESS = 0x0100 | 0x0001 | 0x0800 | 0x1000
+_SYNCHRONIZE = 0x100000
 
 
 class _BasicLimits(ctypes.Structure):
@@ -190,6 +192,23 @@ class ProcessJob:
     def terminate(self) -> None:
         """End every process of the job."""
         _kernel32().TerminateJobObject(self._handle, 1)
+
+    def end_whole(self, seconds: float) -> None:
+        """End every process and wait until the files they had open are free; blocks.
+
+        The job counts a process no more a moment before Windows closes its files.
+        """
+        kernel, until = _kernel32(), time.monotonic() + seconds
+        # Other threads of Python go on during this one.
+        wait = ctypes.WinDLL("kernel32").WaitForSingleObject
+        wait.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+        opened = (kernel.OpenProcess(_SYNCHRONIZE, False, p) for p in self.processes())
+        processes = [process for process in opened if process]
+        self.terminate()
+        for process in processes:
+            left = max(0.0, until - time.monotonic())
+            wait(process, int(left * 1000))
+            kernel.CloseHandle(process)
 
     def processes(self) -> set[int]:
         """The ids of the processes of the job that have not ended."""

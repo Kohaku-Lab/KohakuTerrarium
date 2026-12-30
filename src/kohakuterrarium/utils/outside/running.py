@@ -4,7 +4,6 @@ import os
 import signal
 import subprocess
 import tempfile
-import time
 from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlsplit
@@ -102,7 +101,7 @@ def _end(
     if process.poll() is not None:
         return
     if job is not None:
-        job.terminate()
+        job.end_whole(_END_S)
     elif with_children:
         os.killpg(process.pid, signal.SIGTERM)
     else:
@@ -112,9 +111,6 @@ def _end(
     except subprocess.TimeoutExpired:
         process.kill()
         process.wait()
-    deadline = time.monotonic() + _END_S
-    while job is not None and job.running() and time.monotonic() < deadline:
-        time.sleep(0.02)
 
 
 def run_pip(*args: str) -> subprocess.CompletedProcess[str]:
