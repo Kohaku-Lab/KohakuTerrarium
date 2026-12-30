@@ -304,7 +304,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "They count as not set. Behind each is what it takes: correct it where KohakuTerrarium is started, or in config.toml, and start it again.": (
         "這些設定會當作沒有設定。後面是可以用的值：到啟動 KohakuTerrarium 的地方或 config.toml 改好，再重新啟動。",
-        "这些设置会当作没有设置。后面是可以用的值：到启动 KohakuTerrarium 的地方或 config.toml 改好，再重新启动。",
+        "这些设置会当作没有设置。后面是可以用的值：到启动 KohakuTerrarium 的地方或 config.toml 改好，再重启。",
         "設定されていないものとして扱います。後ろにあるのが使える値です。KohakuTerrarium を起動する場所か config.toml で直して、もう一度起動してください。",
         "설정하지 않은 것으로 봅니다. 뒤에 있는 것이 쓸 수 있는 값입니다. KohakuTerrarium을 시작하는 곳이나 config.toml에서 고친 뒤 다시 시작하세요.",
         "Sie gelten als nicht gesetzt. Dahinter steht, was möglich ist: Berichtige sie dort, wo KohakuTerrarium gestartet wird, oder in config.toml, und starte es neu.",

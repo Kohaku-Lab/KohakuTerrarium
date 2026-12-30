@@ -192,7 +192,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "KT is updated to {version}. Start it again to use it.": (
         "KT 已更新到 {version}。重新啟動後就會使用。",
-        "KT 已更新到 {version}。重新启动后就会使用。",
+        "KT 已更新到 {version}。重启后就会使用。",
         "KT を {version} に更新しました。起動し直すと使えます。",
         "KT를 {version}(으)로 업데이트했습니다. 다시 시작하면 사용됩니다.",
         "KT ist auf {version} aktualisiert. Starte es neu, um sie zu benutzen.",

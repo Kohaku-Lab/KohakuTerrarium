@@ -977,7 +977,7 @@ WORDS = {
     ),
     "Has a newer KohakuTerrarium. Update the one here, then start it there again.": (
         "那裡的 KohakuTerrarium 比較新。先更新這裡的，再到那裡重新啟動。",
-        "那里的 KohakuTerrarium 比较新。先更新这里的，再到那里重新启动。",
+        "那里的 KohakuTerrarium 比较新。先更新这里的，再到那里重启。",
         "そちらの KohakuTerrarium のほうが新しいです。ここを更新してから、そちらで起動し直してください。",
         "그쪽 KohakuTerrarium이 더 새 버전입니다. 여기를 먼저 업데이트한 뒤 그쪽에서 다시 시작하세요.",
         "Hat ein neueres KohakuTerrarium. Erst hier aktualisieren, dann dort neu starten.",

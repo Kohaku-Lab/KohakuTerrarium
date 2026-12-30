@@ -62,7 +62,7 @@ export default {
     "settings.words.mcp": "服务器 工具",
     "settings.words.modules": "工具 插件 搜索",
     "settings.words.runtime":
-      "询问 一直问 允许 许可 权限 打开的文件 摘要 Drive 驱力 数量 上限 频道 消息 回合 轮 重启 卡住 生物运行 重新启动 重开",
+      "询问 一直问 允许 许可 权限 打开的文件 摘要 Drive 驱力 数量 上限 频道 消息 回合 轮 重启 卡住 生物运行 重启 重开",
     "settings.words.computer": "桌面 鼠标 键盘 浏览器 屏幕",
     "settings.words.account": "登录 密码 用户 账号 账户 家人 分享 别人",
     "settings.words.sites": "机器 电脑 集群 节点 站点",

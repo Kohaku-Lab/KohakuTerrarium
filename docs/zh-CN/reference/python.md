@@ -496,7 +496,7 @@ for pkg in packages.list_packages():
 
 session 与页面读取：
 
-- `BrowserSession(options, *, downloads_dir=None, driver=None, external_check=None, ...)`：一个用到时才启动的 Chromium，前面挂着做过滤的网络代理。操作一次执行一个；空闲超过 `options.idle_close_s` 后浏览器关闭，下次调用时重新启动；`await session.close()` 则是彻底关掉。`async with BrowserSession(...) as session:` 在退出时关闭它。没有 `downloads_dir` 时，下载会被取消。每个连接都会询问 `external_check(host, port) -> str | None`（返回原因就拒绝）。`reach() -> Reach` 说明网页之外还能打开什么；不给的话什么都能打开。
+- `BrowserSession(options, *, downloads_dir=None, driver=None, external_check=None, ...)`：一个用到时才启动的 Chromium，前面挂着做过滤的网络代理。操作一次执行一个；空闲超过 `options.idle_close_s` 后浏览器关闭，下次调用时重启；`await session.close()` 则是彻底关掉。`async with BrowserSession(...) as session:` 在退出时关闭它。没有 `downloads_dir` 时，下载会被取消。每个连接都会询问 `external_check(host, port) -> str | None`（返回原因就拒绝）。`reach() -> Reach` 说明网页之外还能打开什么；不给的话什么都能打开。
 - `await session.read_page(url, *, max_chars=1_000_000) -> PageRead`：在一个临时标签页里加载 `url`，session 的其他操作看不到这个标签页，内容以数据形式返回。URL 检查、网络代理和网络策略都和 `navigate` 一样。它并不是隔离的：这个标签页和 session 共用 cookie、存储、缓存和 service worker。
 - `await read_page(url, options=None, *, external_check=None, max_chars=1_000_000, driver=None) -> PageRead`：同样的读取，但单开一个浏览器，返回前关掉。和 `BrowserSession` 一样，除了 `external_check` 不套用任何框架策略。
 - `await read_page_for(context, url, options=None, *, max_chars=1_000_000, driver=None) -> PageRead`（在模块 `kohakuterrarium.builtins.plugins.browser.reading` 里，不在门面上）：给框架工具用的读取。它接收工具的 `ToolContext`，不管插件有没有加载，都做浏览器插件对自己的调用做的那些检查：沙箱要求 OS 级隔离，或 `options` 要用这只生物无权使用的主机资源时，在启动任何东西之前就抛 `BrowserUnavailableError`；这样的生物只用自带的 Chromium；每个连接都按沙箱的网络规则判断；不写任何下载文件。用的是调用开始时上下文 runtime services 里的那个沙箱：它的选项在读取过程中改变会生效，之后才加入或移除的服务不生效。

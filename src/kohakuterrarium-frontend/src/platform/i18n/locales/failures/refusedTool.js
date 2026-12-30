@@ -79,7 +79,7 @@ export default {
     "chat.refusedTool.unreached":
       "请检查这台电脑的网络连接。如果当前网络需要走网络代理，请将 HTTPS_PROXY 设为代理地址后重启 KT。",
     "chat.refusedTool.untrusted":
-      "这个网络可能把证书换成了自己的。向管理网络的人要证书文件，加到系统的证书里，或把 SSL_CERT_FILE 设成它的路径，再重新启动 KT。",
+      "这个网络可能把证书换成了自己的。向管理网络的人要证书文件，加到系统的证书里，或把 SSL_CERT_FILE 设成它的路径，再重启 KT。",
     "chat.refusedTool.proxy": "请检查代理地址与端口是否正确，或联系网络管理员放行该连接。",
     "chat.refusedTool.proxy_sign_in":
       "请将账号密码直接写进代理地址：HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，然后重启 KT。",

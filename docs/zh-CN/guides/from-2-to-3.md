@@ -217,9 +217,9 @@ pymupdf4llm 2.3 requires pymupdf==2.3, but you have pymupdf 1.28.2 which is inco
 
 | 怎么启动的 | 更新之后 | 要改的话 |
 |---|---|---|
-| `kohakuterrarium-all.service` | 只有这台电脑能打开网页 | 开放：把 `KT_HTTP_HOST=0.0.0.0` 写进 `/etc/kohakuterrarium/all.env`，再重新启动服务 |
+| `kohakuterrarium-all.service` | 只有这台电脑能打开网页 | 开放：把 `KT_HTTP_HOST=0.0.0.0` 写进 `/etc/kohakuterrarium/all.env`，再重启服务 |
 | 你自己的 unit 或脚本，用 `kt host` 或 `api.main` 而没有 `--host` | 只有这台电脑能打开网页 | 开放：加上 `--host 0.0.0.0` |
-| `kohakuterrarium-host.service` | 和以前一样开放，因为 unit 文件里写了地址 | 关闭：再运行一次 `sudo kt service install --host`，然后重新启动服务 |
+| `kohakuterrarium-host.service` | 和以前一样开放，因为 unit 文件里写了地址 | 关闭：再运行一次 `sudo kt service install --host`，然后重启服务 |
 | 用 `-p 8001:8001` 的容器 | 和以前一样开放 | 关闭：`-p 127.0.0.1:8001:8001` |
 
 `sudo kt service status --all`（或 `--host`）会说谁能打开网页。再运行一次 `kt service install --host` 时，Token 和文件夹都保持原样，worker 照样连得上；加上 `--http-host 0.0.0.0`，网页就继续开放。

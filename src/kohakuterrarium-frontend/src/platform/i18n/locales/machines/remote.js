@@ -34,7 +34,7 @@ export default {
   "zh-CN": {
     "remote.silent": "KT 没有响应，这一页会自动重试。",
     "remote.silentStart": "如果 KT 已经关掉，请在它所在的电脑上打开 KT 应用，或运行 {command}。",
-    "remote.startedAgain": "KT 重新启动过，已经不认识这一页。",
+    "remote.startedAgain": "KT 重启过，已经不认识这一页。",
     "remote.startedAgainRun": "在这台电脑上运行 {command}，这一页就能继续用了。",
     "remote.startedAgainByHand": "没有成功。请关掉这个窗口，再打开 KT。",
     "remote.startedAgainMain": "请到主窗口点“重新加载”。",

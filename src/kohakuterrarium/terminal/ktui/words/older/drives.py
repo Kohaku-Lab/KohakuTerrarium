@@ -215,7 +215,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The new settings are used once KT starts again.": (
         "KT 重新啟動後才會用新設定。",
-        "重新启动 KT 之后，新设置才会生效。",
+        "重启 KT 之后，新设置才会生效。",
         "KT を再起動すると新しい設定が使われます。",
         "KT를 다시 시작하면 새 설정을 씁니다.",
         "Die neuen Einstellungen gelten, sobald KT neu startet.",

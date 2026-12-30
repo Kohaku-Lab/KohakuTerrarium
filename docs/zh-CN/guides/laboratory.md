@@ -74,7 +74,7 @@ tags:
 
 开了用户账号后，只有管理员能看到并改这个开关。设置 → **安全检查** 会列出在你网络里开着的地址，旁边有关闭按钮。
 
-用 `--mode lab-host` 启动的 KT，会按启动参数一直开着，直到去掉这些参数重新启动；这时页面上没有这个开关。
+用 `--mode lab-host` 启动的 KT，会按启动参数一直开着，直到去掉这些参数重启；这时页面上没有这个开关。
 
 ## 让别的网络里的电脑加入
 
@@ -171,7 +171,7 @@ worker 只能向主机要运行生物所需的东西，向其他 worker 只能�
 
 ## 断开一台机器
 
-**断开连接**之后，那台机器会一直离线，直到有人要它回来。任何一边重新启动都不会改变这一点。
+**断开连接**之后，那台机器会一直离线，直到有人要它回来。任何一边重启都不会改变这一点。
 
 - **在那台机器上**，生物会继续做手头的事。worker 的终端会说明连接被断开，以及是哪台主机断开的。
 - **在这里**，机器显示为已断开，它的生物显示为离线。你发给它们的消息会先留着，它们的问题也一样。
@@ -202,7 +202,7 @@ kt service uninstall --client --name gpu1
 - Linux 上可以不依赖登录：`sudo loginctl enable-linger <user>` 让它在注销后继续运行（ssh 退出也一样），开机就启动。`install` 会打印这条命令。
 - 地址、Token 和名字存在 worker 目录的 `client.yaml` 里。系统启动项里和运行中 worker 的命令行里都没有 Token。macOS 和 Linux 上只有你能读这个文件；Windows 上它沿用所在文件夹的访问权限。
 - 目录是 `~/.kohakuterrarium`；同一台电脑上的另一个 worker 用 `~/.kohakuterrarium-workers/<name>`。加了 `--home-dir` 时，用该目录下以 worker 名字命名的子目录。
-- 日志写在目录里的 `at-login/worker.log`。启动失败或被主机拒绝时，5 秒后重新启动，之后每次等待时间翻倍，最长 10 分钟。
+- 日志写在目录里的 `at-login/worker.log`。启动失败或被主机拒绝时，5 秒后重启，之后每次等待时间翻倍，最长 10 分钟。
 - KohakuTerrarium 升级后，启动的是新版本。安装时用的 Python 不在了的话，`status` 和设置页会提示，重新安装一次即可。
 - 更换配对 Token 时，已连接且设置了登录时启动的 worker 会拿到新的。其他 worker 要带上新 Token 重新运行 `install`。你自己指定给主机的 Token 在主机重启后会重新生效，所以更换出来的 Token 不会传给 worker。
 
@@ -541,7 +541,7 @@ curl http://localhost:8001/api/runtime/graph \
 |---------|--------------|
 | 生物跑在了主机上，没去 worker | 请求没带 `on_node`。在**在哪运行**里选那台 worker。配方会整份跑在你选的机器上，不会自动拆到多台。 |
 | worker 连上又马上断开 | Token 不一致。主机日志里有一行 `rejecting client: auth failed`。 |
-| `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | 保存的记录文件没写明是哪只生物。重新启动那只生物。 |
+| `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | 保存的记录文件没写明是哪只生物。重启那只生物。 |
 | `The host has no valid Codex login to lend to this machine` | worker 没有自己的 Codex 登录，主机的登录也没有或已过期。在主机上登录（`kt login codex`）后重新选一次模型；或[在 worker 上登录](#在-worker-上用-codex)。 |
 | `Codex subscription login expired. Run: kt login codex` | worker 自己的登录过期了。在 [worker 上重新登录](#在-worker-上用-codex)。 |
 | `kt join` 说这个地址没有响应 | 临时网址重新打开后换了新的。主机的页面上写着现在的地址。 |

@@ -367,7 +367,7 @@ export default {
       "那边没有 Python 3.10 以上的版本，KT 也放不进去。请先安装 python3 再试。",
     "worksAt.why.not_linux":
       "这个方式只支持 Linux 和 macOS，不支持 Windows。Windows 请在那台电脑装 KT，再到“设置 > 机器”连上。",
-    "worksAt.why.not_calling": "{host} 现在没有连到 KT。请在那边粘贴新的一行，或重新启动它。",
+    "worksAt.why.not_calling": "{host} 现在没有连到 KT。请在那边粘贴新的一行，或重启它。",
   },
   ja: {
     "worksAt.title": "作業する場所",

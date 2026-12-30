@@ -550,7 +550,7 @@ WORDS = {
     "No live drives with a goal in this graph.": "当前团队中没有进行中的目标型 Drive。",
     "No live drive with a goal for this creature.": "这只生物当前没有进行中的目标型 Drive。",
     "list shows live drives with a goal in the graph; show <id> can display finished ones too; actions without an id select an eligible live drive on the focused creature; resume wakes a manual drive for its next turn, and resume <id> starts a cancelled one again": (
-        "list 列出团队内进行中的目标型 Drive；show <id> 也可查看已结束的记录；不填 id 时自动作用于当前生物身上符合条件的 Drive；resume 可唤醒手动模式 Drive 执行下一轮，resume <id> 还可重新启动已取消的 Drive"
+        "list 列出团队内进行中的目标型 Drive；show <id> 也可查看已结束的记录；不填 id 时自动作用于当前生物身上符合条件的 Drive；resume 可唤醒手动模式 Drive 执行下一轮，resume <id> 还可重启已取消的 Drive"
     ),
     "/goal needs a running terrarium; there is none here": (
         "/goal 需要运行中的生态瓶，当前环境没有"

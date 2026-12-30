@@ -57,14 +57,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     _CONNECTION: (
         "檢查這台電腦的網路連線。如果這個網路要經過 proxy，把 HTTPS_PROXY 設成 proxy 的位址，再重新啟動 KT。",
-        "检查这台电脑的网络连接。如果这个网络要经过网络代理，把 HTTPS_PROXY 设成网络代理的地址，再重新启动 KT。",
+        "检查这台电脑的网络连接。如果这个网络要经过网络代理，把 HTTPS_PROXY 设成网络代理的地址，再重启 KT。",
         "このコンピューターの接続を確かめてください。プロキシが必要なネットワークなら、HTTPS_PROXY にそのアドレスを設定し、KT を起動し直してください。",
         "이 컴퓨터의 인터넷 연결을 확인하세요. 프록시가 필요한 네트워크라면 HTTPS_PROXY에 프록시 주소를 설정하고 KT를 다시 시작하세요.",
         "Prüfe die Verbindung dieses Computers. Braucht sein Netz einen Proxy, setze HTTPS_PROXY auf dessen Adresse und starte KT neu.",
     ),
     _CERTIFICATE: (
         "這個網路可能把憑證換成了自己的。向管理網路的人要憑證檔案，加到系統的憑證裡，或把 SSL_CERT_FILE 設成它的路徑，再重新啟動 KT。",
-        "这个网络可能把证书换成了自己的。向管理网络的人要证书文件，加到系统的证书里，或把 SSL_CERT_FILE 设成它的路径，再重新启动 KT。",
+        "这个网络可能把证书换成了自己的。向管理网络的人要证书文件，加到系统的证书里，或把 SSL_CERT_FILE 设成它的路径，再重启 KT。",
         "ネットワークが証明書を独自のものに置き換えているのかもしれません。管理者に証明書ファイルをもらい、システムの証明書に加えるか SSL_CERT_FILE にそのパスを設定して、KT を起動し直してください。",
         "네트워크가 인증서를 자체 인증서로 바꾸었을 수 있습니다. 관리자에게 인증서 파일을 받아 시스템 인증서에 추가하거나 SSL_CERT_FILE에 그 경로를 설정하고 KT를 다시 시작하세요.",
         "Vielleicht ersetzt das Netz das Zertifikat durch ein eigenes. Lass dir von der Verwaltung die Zertifikatsdatei geben, füge sie den Zertifikaten des Systems hinzu oder setze SSL_CERT_FILE auf ihren Pfad, und starte KT neu.",
@@ -78,7 +78,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     _PROXY_SIGN_IN: (
         "把它們寫進 proxy 的位址，HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，再重新啟動 KT。",
-        "把它们写进网络代理的地址，HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，再重新启动 KT。",
+        "把它们写进网络代理的地址，HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，再重启 KT。",
         "プロキシのアドレスに入れて (HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT)、KT を起動し直してください。",
         "프록시 주소에 넣고(HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT) KT를 다시 시작하세요.",
         "Schreibe sie in seine Adresse, HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT, und starte KT neu.",

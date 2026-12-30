@@ -253,7 +253,7 @@ export default {
       "本机发出的请求无需 Token 即可获得响应，本机浏览器中打开的其他网站也不例外。其他电脑仍需 Token。",
     "audit.settings.unread.title": "有些设置的值 KohakuTerrarium 看不懂",
     "audit.settings.unread.meaning":
-      "这些设置会被当作没有设置。后面是可以用的值：到启动 KohakuTerrarium 的地方或 config.toml 改好，再重新启动。",
+      "这些设置会被当作没有设置。后面是可以用的值：到启动 KohakuTerrarium 的地方或 config.toml 改好，再重启。",
     "audit.settings.damaged.title": "KohakuTerrarium 未能完整解析的配置文件",
     "audit.settings.damaged.meaning":
       "更改设置时会写一份新的文件。原来的内容还在，用下面的名称保存着：把需要的部分复制回去，再删掉保存的文件，这里就不会再列出。",

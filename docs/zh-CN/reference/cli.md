@@ -771,7 +771,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 | `show` | `show <drive_id>` | 完整记录（用它读当前 revision）。 |
 | `create` | `create --kind K --title T [--scope graph\|creature] [--creature ID] [--graph ID] [--priority N] [--spec-json JSON]` | 所有者是操作者的 Drive。`--scope creature` 必须带 `--creature`；对话里有多个团队时必须带 `--graph`。 |
 | `assign` | `assign <drive_id> <creature> --revision N` | 指派给团队里的某个成员。 |
-| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | 暂停、继续、取消等；`active` 还能把已取消的重新启动。 |
+| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | 暂停、继续、取消等；`active` 还能把已取消的重启。 |
 | `deliveries` | `deliveries <drive_id>` | 投递历史。 |
 | `replay` | `replay <delivery_id>` | 重放一条进了死信的投递。 |
 
@@ -905,7 +905,7 @@ kt serve status [--home-dir PATH]
 kt serve at-login [on | off | status] [flags of start]
 ```
 
-接受 `start` 的选项，`--dev`、`--foreground` 和 `--lab-token` 除外。`on` 会记住这些选项，以及说明 KT 文件在哪里、谁能访问它的 `KT_*` 变量。什么词都不给时告诉你当前状态。它只为当前用户生效，不需要管理员权限：Windows 上是一个启动应用（列表里叫 **KohakuTerrarium**），macOS 上是 launch agent，Linux 上是用户级 systemd unit。服务器崩溃后会重新启动；用 `kt serve stop` 停掉后，则到下次登录前都保持停止。
+接受 `start` 的选项，`--dev`、`--foreground` 和 `--lab-token` 除外。`on` 会记住这些选项，以及说明 KT 文件在哪里、谁能访问它的 `KT_*` 变量。什么词都不给时告诉你当前状态。它只为当前用户生效，不需要管理员权限：Windows 上是一个启动应用（列表里叫 **KohakuTerrarium**），macOS 上是 launch agent，Linux 上是用户级 systemd unit。服务器崩溃后会重启；用 `kt serve stop` 停掉后，则到下次登录前都保持停止。
 
 #### `kt serve logs`
 

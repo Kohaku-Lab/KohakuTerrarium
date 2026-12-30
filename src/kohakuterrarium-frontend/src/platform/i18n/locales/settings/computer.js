@@ -524,9 +524,9 @@ export default {
     "computer.stage.locked":
       "Windows 不让你的账号回到这个座位。请注销座位再重新打开，或请管理员把你的账号加进 Remote Desktop Users 组。",
     "computer.deaf.sound_server_missing":
-      "这里听不到声音：这台 Linux 没有音频服务器。要有声音，请安装后重新启动桌面：sudo apt-get install -y pulseaudio pulseaudio-utils",
+      "这里听不到声音：这台 Linux 没有音频服务器。要有声音，请安装后重启桌面：sudo apt-get install -y pulseaudio pulseaudio-utils",
     "computer.deaf.sound_recorder_missing":
-      "这里听不到声音：缺少录音用的程序。请安装后重新启动桌面：sudo apt-get install -y pulseaudio-utils",
+      "这里听不到声音：缺少录音用的程序。请安装后重启桌面：sudo apt-get install -y pulseaudio-utils",
     "computer.unwalled": "那里的程序能访问你的文件，就像终端一样。",
     "computer.shared": "同一时间只有一只生物能用，其他生物会知道现在是谁在用。",
     "computer.setUp": "安装",

@@ -17,7 +17,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Restart it with the options it was started with": (
         "用當初啟動的選項重新啟動",
-        "用当初启动的选项重新启动",
+        "用当初启动的选项重启",
         "起動したときのオプションで再起動",
         "시작할 때의 옵션으로 다시 시작",
         "Mit den Optionen des letzten Starts neu starten",

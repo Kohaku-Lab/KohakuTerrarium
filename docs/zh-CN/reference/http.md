@@ -37,7 +37,7 @@ tags:
 - Studio 的路由在最近一次打开的工作区里干活（`POST /api/studio/workspace/open`），每个账号一个。请求头 `X-KT-Folder`（百分号编码的路径）只为这一个请求另指一个目录，这样几个窗口可以各用各的。
 - 除非另有说明，请求和响应都是 JSON。
 - 错误响应体是 `{"detail": "<message>"}`。Studio 层抛带类型的 `kohakuterrarium.errors` 异常，由 `api/app.py` 里唯一的适配器映射成状态码（`NotFoundError` → 404，`ConflictError` → 409，`InvalidRequestError`/`ValueError` → 400，其他 `KTError` → 500）。
-- 该干活的那台机器没有回应时，响应体是 `{"code", "detail", "machine"}`，这时谁也不知道事情做没做：`machine_lost`（`502`，机器离线了），`machine_slow`（`504`，耗时太长，事情仍可能做完）。`machine_starting`（`503`）表示还什么都没做。启动时的 code 是 `start_cut_off` 和 `start_slow`，生物加入对话时是 `add_cut_off` 和 `add_slow`。`machine` 为 `_host` 时，指的是在这台电脑上运行生物的进程，KT 会自己把它重新启动。它一再退出、于是被停下的那段时间里，返回 `503` 和 `{"code": "node_stopped", "detail", "time"}`，`time` 是下次尝试的时间。
+- 该干活的那台机器没有回应时，响应体是 `{"code", "detail", "machine"}`，这时谁也不知道事情做没做：`machine_lost`（`502`，机器离线了），`machine_slow`（`504`，耗时太长，事情仍可能做完）。`machine_starting`（`503`）表示还什么都没做。启动时的 code 是 `start_cut_off` 和 `start_slow`，生物加入对话时是 `add_cut_off` 和 `add_slow`。`machine` 为 `_host` 时，指的是在这台电脑上运行生物的进程，KT 会自己把它重启。它一再退出、于是被停下的那段时间里，返回 `503` 和 `{"code": "node_stopped", "detail", "time"}`，`time` 是下次尝试的时间。
 - 启动、继续、结束、导入对话都可能很慢。这些路由接受 `wait=false`：先返回 `202` 和一个 `operation` id，之后发同样的请求、加上 `operation=<id>` 查进度，完成后拿到结果。不带它时，请求会一直等。
 - 设了管理员 Token 后，改设置、包、机器或这份安装的路由要带 `X-Admin-Token` 请求头，见[登录与 Token](../guides/authentication.md)。
 

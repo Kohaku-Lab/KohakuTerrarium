@@ -262,7 +262,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Only this computer can open the page. To let others in, put {line} into {file} and restart the service.": (
         "只有這台電腦打得開網頁。要讓別的電腦也能連，把 {line} 寫進 {file}，再重新啟動服務。",
-        "只有这台电脑能打开网页。要让别的电脑也能连，把 {line} 写进 {file}，再重新启动服务。",
+        "只有这台电脑能打开网页。要让别的电脑也能连，把 {line} 写进 {file}，再重启服务。",
         "このページを開けるのはこのコンピューターだけです。ほかのコンピューターからも開けるようにするには、{file} に {line} を書いてサービスを再起動します。",
         "이 컴퓨터에서만 페이지를 열 수 있습니다. 다른 컴퓨터에서도 열려면 {file}에 {line}을(를) 적고 서비스를 다시 시작하세요.",
         "Nur dieser Computer kann die Seite öffnen. Für andere schreib {line} in {file} und starte den Dienst neu.",

@@ -59,7 +59,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Devices and workers with the old one are refused from then on. A server that runs uses the new one after a restart.": (
         "用舊 token 的裝置和 worker 之後就連不上。正在跑的伺服器要重新啟動才會用新的。",
-        "用旧 Token 的设备和 worker 之后就连不上了。运行中的服务器要重新启动，才会用新的。",
+        "用旧 Token 的设备和 worker 之后就连不上了。运行中的服务器要重启，才会用新的。",
         "古いトークンのデバイスやワーカーは、以後つながりません。動いているサーバーは、再起動すると新しいものを使います。",
         "이전 토큰을 쓰는 기기와 워커는 그때부터 거부됩니다. 실행 중인 서버는 다시 시작한 뒤부터 새 토큰을 씁니다.",
         "Geräte und Worker mit dem alten kommen dann nicht mehr herein. Ein laufender Server benutzt das neue nach einem Neustart.",
