@@ -1233,6 +1233,8 @@ class _Lines:
 
     def __init__(self, shell: KtuiShell, app: App, folder: Path, monkeypatch) -> None:
         self.shell, self.app, self.folder = shell, app, folder
+        # The program with a window of the last line; those before it have ended, and
+        # Windows gives their ids to others.
         self.open: set[int] = set()
         (folder / "leaves.py").write_text(LEAVES_TWO, encoding="utf-8")
         monkeypatch.setattr(terminal, "with_window", lambda these: self.open & {*these})
@@ -1247,7 +1249,7 @@ class _Lines:
         await _until(lambda: note.exists() and note.read_text(), f"the line to {how}")
         helper, shown, group = note.read_text(encoding="utf-8").split()
         assert not hasattr(os, "getpgrp") or int(group) != os.getpgrp()
-        self.open.add(int(shown))
+        self.open = {int(shown)}
         await _until(
             lambda: "noted by" in self._screen(), f"what the line to {how} says"
         )

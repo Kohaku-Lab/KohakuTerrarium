@@ -41,10 +41,7 @@ class Typing:
     async def sends(self, text: str, key: str = "enter") -> None:
         self.app.inject({"text": text})
         await self.shows(text)
-        if key == "send_queued":
-            self.shell.act(key)
-        else:
-            self.app.inject({"key": key})
+        self.app.inject({"key": key})
 
     def box(self) -> str:
         """The input box: its border, which tells what is answered, and the text."""
@@ -102,22 +99,25 @@ async def test_the_input_names_the_model_however_narrow_it_is(columns, shown, tm
 
 
 @pytest.mark.parametrize(
-    ("key", "then"),
+    ("key", "at_once", "then"),
     [
-        ("ctrl+s", ["This now", "First waits"]),
-        # The key was read while the input box still counted as empty.
-        ("send_queued", ["This now", "First waits"]),
-        ("enter", ["First waits", "This now"]),
+        ("ctrl+s", False, ["This now", "First waits"]),
+        # The key is read while the input box still counts as empty.
+        ("ctrl+s", True, ["This now", "First waits"]),
+        ("enter", False, ["First waits", "This now"]),
     ],
 )
-async def test_only_send_now_goes_before_what_waits(key, then, tmp_path):
+async def test_only_send_now_goes_before_what_waits(key, at_once, then, tmp_path):
     story = ScriptEntry("Once there was a newt. " * 500, delay_per_chunk=0.05)
     async with _typing(tmp_path, [story, *["Yes."] * 3]) as typing:
         await typing.sends("Tell me a story")
         await typing.shows("Once there was")
         await typing.sends("First waits")
         await typing.shows("queued · First waits")
-        await typing.sends("This now", key)
+        if at_once:
+            typing.app.inject({"burst": "This now"}, {"key": key})
+        else:
+            await typing.sends("This now", key)
         if key == "enter":
             await typing.shows("queued · This now")
             story.delay_per_chunk = 0
