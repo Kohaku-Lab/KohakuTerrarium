@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import random
 import subprocess
 import sys
 import time
@@ -66,6 +67,10 @@ def _zipped(members: dict[str, str]) -> bytes:
         for name, text in members.items():
             packed.writestr(name, text)
     return held.getvalue()
+
+
+def _files(folder: Path) -> list[Path]:
+    return [one for one in folder.rglob("*") if one.is_file()]
 
 
 def _market(*commits: str, made: str) -> bytes:
@@ -234,6 +239,67 @@ def test_releases_and_packages_without_github(network):
     network.closed |= {OUR_HOST}
     with pytest.raises(RuntimeError, match="github.com"):
         install_package_spec("@plant-shop@v1.0.0", deps="never")
+
+
+def test_a_git_that_is_ended_is_in_nobodys_way(network, tmp_path, monkeypatch):
+    """GitHub crawls and the copy at hand is not installed, or a mirror that stalls takes
+    GitHub along: what an ended git left, or still writes, is where the next one goes.
+    """
+    shop = Tree(tmp_path / "plant-shop")
+    shop.commit(
+        **{"kohaku.yaml": "name: plant-shop\n", "seeds.bin": random.randbytes(99_999)}
+    )
+    shop.git("tag", "v1.0.0")
+    shop.git("repack", "-adq")
+    shop.git("update-server-info")
+    files = shop.root / ".git"
+    served = {f.relative_to(files).as_posix(): f.read_bytes() for f in _files(files)}
+    for host in ("github.com", "mirror.example"):
+        at = f"{host}/someone/plant-shop"
+        network.sites |= {f"{at}/{name}": data for name, data in served.items()}
+    network.sites[f"{OUR_HOST}/get/market/registry.yaml"] = _market(
+        "v1.0.0", made="2026-12-26"
+    )
+    copies = f"{OUR_HOST}/get/packages/copies.json"
+    listed = json.loads(network.sites[copies])["copies"]
+    listed["https://github.com/someone/plant-shop@v1.0.0"] = [*listed.values()][0]
+    network.sites[copies] = json.dumps({"copies": listed}).encode()
+
+    wait = subprocess.Popen.wait
+
+    def until_it_writes(process, timeout=None):
+        """The seconds that KT looks on are over in the middle of the largest file."""
+        while timeout and process.poll() is None:
+            if any(one.endswith(".pack") for one in network.under_way):
+                for host in stalls:
+                    network.closed.add(host)
+                if process.pid not in looked_after:
+                    looked_after.add(process.pid)
+                    raise subprocess.TimeoutExpired(process.args, timeout)
+                break
+            time.sleep(0.01)
+        return wait(process, timeout)
+
+    looked_after: set[int] = set()
+    monkeypatch.setattr(subprocess.Popen, "wait", until_it_writes)
+
+    # GitHub crawls: the copy comes in place of what git was writing
+    stalls: set[str] = set()
+    network.crawls = {"github.com": 20_000}
+    assert install_package_spec("@plant-shop", deps="never") == "plant-shop"
+    root = get_package_root("plant-shop")
+    assert looked_after and not (root / ".git").exists()
+    assert (root / "creatures/fern/config.yaml").is_file()
+
+    # the user's mirror stalls: GitHub itself is asked, and git goes on there
+    looked_after.clear()
+    stalls, network.crawls = {"mirror.example"}, {"mirror.example": 20_000}
+    own = {"https://github.com/": "https://mirror.example/"}
+    save_downloads({"kind": "official", "own": own})
+    install_package_spec("@plant-shop@v1.0.0", deps="never")
+    root = get_package_root("plant-shop")
+    assert looked_after and (root / ".git").exists() and (root / "seeds.bin").exists()
+    assert [one.name for one in root.parent.iterdir()] == ["plant-shop"]
 
 
 def test_a_release_without_github_is_made_of_its_wheels(network):

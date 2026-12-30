@@ -10,6 +10,7 @@ import pytest
 
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.core.memory.as_user import agent_change_memory
 from kohakuterrarium.machines.answers._worker_session import WorkerSessionAttacher
 from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.machines.answers.terrarium import broadcast
@@ -19,6 +20,7 @@ from kohakuterrarium.machines.answers.terrarium.session import (
 from kohakuterrarium.session.machines.holder import given_to
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.studio.sessions.rejoined import learn_sessions
+from kohakuterrarium.terrarium.multi_node import late
 from kohakuterrarium.terrarium.multi_node.channels.reading import cluster_members_for
 from kohakuterrarium.terrarium.multi_node.claims import claim_ids
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
@@ -72,6 +74,33 @@ async def test_a_team_is_one_again_when_its_absent_worker_is_back():
         await service.come_back()
         await service.list_creatures()
         await wait_until(lambda: cluster_groups(service) == {})
+
+
+async def test_slow_machines_share_after_their_return_what_was_noted_meanwhile(
+    monkeypatch,
+):
+    """Each says late, and so by itself, what it runs, and the team stays in two halves:
+    what one half notes never reaches the other."""
+    async with two_workers() as (service, engines, _w1, _w2):
+        a, b = await team_of_two(service, engines)
+        for node in ("w1", "w2"):
+            await learn_sessions(service, node)
+        await know_all(service)
+        await service.leave()
+        service.drop_remote("w2")
+        for one, name in ((a, "of a"), (b, "of b")):
+            await agent_change_memory(one.agent, name, "FROM AFAR", where="team")
+
+        monkeypatch.setattr(late, "SOON_SECONDS", 0.0)
+        await service.come_back()
+        service.add_remote("w2")
+        for node in ("w1", "w2"):
+            await learn_sessions(service, node)
+        for one in (a, b):
+            await wait_until(
+                lambda: one.agent.team_notes.current().keys() == {"of a", "of b"},
+                timeout=5,
+            )
 
 
 def _context(creature):

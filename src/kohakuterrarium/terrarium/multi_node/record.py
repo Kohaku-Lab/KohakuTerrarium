@@ -340,7 +340,7 @@ class HostRecord:
                 for node, graph in link
             ):
                 del self.links[link]
-            elif all(graph in reports.get(node, ()) for node, graph in link):
+            elif all(self._is_back(node, graph, reports) for node, graph in link):
                 del self.links[link]
                 service._cluster_links.add(link)
                 service._cluster_link_refs[link] = refs
@@ -349,7 +349,7 @@ class HostRecord:
             if self._is_gone(sender, graph, reports):
                 del self.subscriptions[key]
                 self.unended[key] = None
-            elif hearer in reports and graph in reports.get(sender, ()):
+            elif hearer in self.listed and self._is_back(sender, graph, reports):
                 del self.subscriptions[key]
                 service._cross_subs[key] = service._cross_subs.get(key, graphs) | graphs
         return back
@@ -427,6 +427,16 @@ class HostRecord:
             and graph not in reports.get(node, (graph,))
             and (node, graph) not in self.not_whole
         )
+
+    def _is_back(
+        self, node: str, graph: str, reports: Mapping[str, Collection[str]]
+    ) -> bool:
+        """Whether a machine runs a graph by what it says now, or said since it joined."""
+        if node in reports:
+            return graph in reports[node]
+        if node not in self.listed or (node, graph) in self.not_whole:
+            return False
+        return any(one.graph_id == graph for one in self.creatures.get(node, ()))
 
     def creatures_of(self, place: tuple[str, str]) -> tuple["CreatureInfo", ...]:
         """The creatures of a graph that is not there now, as they were known last."""

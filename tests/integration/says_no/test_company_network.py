@@ -88,8 +88,8 @@ async def test_every_way_out_takes_the_proxy_and_says_what_it_lacks(
     async def models():
         return [one.id for one in await discover_models("openrouter")]
 
-    async def git(into="tools"):
-        clone_repo("https://git.example/tools", tmp_path / into)
+    async def git():
+        clone_repo("https://git.example/tools", tmp_path / "tools")
 
     async def chat():
         provider = OpenAIProvider(
@@ -149,7 +149,7 @@ async def test_every_way_out_takes_the_proxy_and_says_what_it_lacks(
 
         with monkeypatch.context() as patched, pytest.raises(RuntimeError) as error:
             patched.setattr(subprocess.Popen, "wait", not_yet)
-            await git(into=f"tools-{len(network.asked)}")
+            await git()
         return told_apart(str(error.value))[0].kind
 
     every = ("market", "file", "feed", "models", "git", "chat")
