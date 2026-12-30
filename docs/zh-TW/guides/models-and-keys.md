@@ -119,7 +119,7 @@ Claude Code、Codex 和 Antigravity 也可以帶著自己的迴圈和工具，[�
 
 **最近的圖片一起送幾張**：每次畫圖時，把對話裡最新的幾張圖一起傳給模型當參考。預設由生物每次自己決定。多送幾張，同一系列的圖風格會比較一致；但多數服務每一張都算用量。
 
-**清單裡沒有的模型**，或你自己的服務：按清單最下面的**加入其他模型**，選供應商，再填模型 ID。`openai` 類型的供應商有兩種呼叫方式可選：*OpenAI 圖片*（`/images/generations` 和 `/images/edits`），或 *Gemini*（對那個供應商的 base URL 呼叫 Google 自己的 `generateContent`）。一張圖最多等十分鐘，中途隨時可以停掉。畫圖的費用算進這段對話的花費；KT 不知道價格的模型，只記張數。
+**清單裡沒有的模型**，或你自己的服務：按清單最下面的**加入其他模型**，選供應商，再填模型 ID。`openai` 類型的供應商有兩種呼叫方式可選：*OpenAI 圖片*（`/images/generations` 和 `/images/edits`），或 *Gemini*（對那個供應商的 base URL 呼叫 Google 自己的 `generateContent`）。自己加的 `codex` 類型供應商除了這兩種，還有 *Codex*，也就是它的 GPT Image 模型用的方式；這樣同一個網址和金鑰，既能用來對話，也能用 `gemini-nano-banana-3` 畫圖。一張圖最多等十分鐘，中途隨時可以停掉。畫圖的費用算進這段對話的花費；KT 不知道價格的模型，只記張數。
 
 用 ChatGPT 或 Grok 訂閱的生物本來就有這個工具。其他生物要在[設定檔](configuration.md)的 `tools:` 裡寫上 `image_gen`。
 

@@ -4,7 +4,7 @@ File safety guards for tool operations.
 Provides three independent guards used by file-manipulating tools:
 
 1. **Read state tracking**: Records which files the model has read,
-   enforces read-before-write/edit, detects a file that changed since.
+   enforces read-before-write, detects a file that changed since.
 2. **Path boundary check**: Notes or blocks access to files outside
    the agent's working directory. A noted path is used normally; the
    tool result says once that it lies outside.
@@ -51,7 +51,7 @@ class FileReadRecord:
 class FileReadState:
     """Tracks which files the agent has read and when.
 
-    Used by write/edit tools to enforce read-before-write and
+    Used by tools that replace a file to enforce read-before-write and
     detect staleness (file modified since last read). ``on_read`` is called
     after each read that was recorded.
     """
@@ -133,11 +133,20 @@ def _digest(path: str, mtime_ns: int | None = None) -> str:
     return found
 
 
+def file_mark(path: str | Path) -> tuple[int, int | str]:
+    """What tells a file from what it is after a change; of a missing one as well."""
+    try:
+        found = os.stat(path)
+    except OSError:
+        return -1, 0
+    return found.st_size, _digest(str(path)) or found.st_mtime_ns
+
+
 def check_read_before_write(
     file_read_state: FileReadState | None,
     path: str,
 ) -> str | None:
-    """Check if a file was read before attempting to write/edit it.
+    """Check if a file was read before attempting to write over it.
 
     Returns an error message string if the guard fails, or None if OK.
     This is a HARD guard: the tool should return this as an error.

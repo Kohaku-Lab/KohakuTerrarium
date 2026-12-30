@@ -257,7 +257,7 @@ def test_a_linked_package_is_seen_everywhere_until_it_goes(
     config = source / "creatures" / "gardener" / "config.yaml"
     assert yaml.safe_load(config.read_text("utf-8"))["max_messages"] == 7
     assert "editable" in kt("update", "@garden")
-    kt("uninstall", "garden")
+    assert f"Its folder stays: {source.resolve()}" in kt("uninstall", "garden")
     assert _named(client, "/api/catalog/packages") == {}
     assert _named(client, "/api/catalog/creatures-scan") == {}
     assert config.is_file()

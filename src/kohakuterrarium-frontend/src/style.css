@@ -608,7 +608,7 @@ body {
   border-color: var(--kt-color-warm-700);
   color: var(--kt-color-warm-200);
 }
-.kt-choice:hover {
+.kt-choice:hover:where(:active, html:not([data-finger]) *) {
   border-color: var(--kg-mark-iolite);
 }
 .kt-choice:is([aria-pressed="true"], [aria-checked="true"], :has(> [aria-pressed="true"])) {

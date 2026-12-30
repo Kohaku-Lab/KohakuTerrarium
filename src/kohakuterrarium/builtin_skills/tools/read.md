@@ -1,6 +1,6 @@
 ---
 name: read
-description: 'Read a file: numbered text, images, PDFs, sound, video. Use it to inspect any file, and before write or multi_edit. Not for notebooks - use notebook_read.'
+description: 'Read a file: numbered text, images, PDFs, sound, video. Use it to inspect any file, and before write. Not for notebooks - use notebook_read.'
 category: builtin
 tags: [file, io]
 ---
@@ -21,8 +21,8 @@ you get its length, loudness and pictures.
 
 ## Behavior
 
-- Reading a file is what unlocks `write` and `multi_edit` on it; both refuse
-  otherwise, and refuse again if the file changed since you read it.
+- Reading a file is what unlocks `write` over it; it refuses otherwise, and when the
+  file changed since. `edit` and `multi_edit` need no reading.
 - One call gives 2000 lines or about 25,000 tokens; the end of the output says
   which `offset` goes on. Images may have 20MB.
 - In the text of a PDF `|` separates the cells of a table; the page's picture

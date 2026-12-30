@@ -405,6 +405,8 @@ class TestRuntimeTopologyResume:
             scratchpad=alice_agent.session.scratchpad.to_dict(),
         )
 
+        in_order = [one.name for one in await service.list_channels(gid)]
+        assert in_order[-2:] == ["team-room", "renamed_chat"]
         store.flush()
         await engine1.shutdown()
         store.close()
@@ -423,6 +425,7 @@ class TestRuntimeTopologyResume:
         service2 = LocalTerrariumService(engine2)
         chans = await service2.list_channels(sid)
         chan_names = {c.name for c in chans}
+        assert [c.name for c in chans] == in_order
         info_alice2 = await service2.get_creature_info("alice")
         info_bob2 = await service2.get_creature_info("bob")
 

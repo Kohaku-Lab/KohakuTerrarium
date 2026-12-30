@@ -1358,6 +1358,10 @@ export default {
   "tray.quit": "結束",
   "tray.backendRunning": "後端：執行中 - {mb} MB",
   "tray.backendPhase": "後端：{phase}",
+  "tray.phase.starting": "啟動中",
+  "tray.phase.running": "執行中",
+  "tray.phase.restarting": "重新啟動中",
+  "tray.phase.failed": "已停止",
 
   "common.back": "返回",
   "common.clear": "清除",

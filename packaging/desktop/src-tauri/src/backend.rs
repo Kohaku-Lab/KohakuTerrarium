@@ -608,6 +608,7 @@ fn launch(app: &AppHandle) -> Result<(), String> {
         .map(|c| c.port)
         .unwrap_or(REQUESTED_PORT);
     let port = start_child(app, &token, requested)?;
+    crate::runtime::refresh_tray_line(app);
     backend.wait_for_shell();
 
     let window = app

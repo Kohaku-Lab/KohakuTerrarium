@@ -5,16 +5,14 @@ from typing import Any
 
 import aiofiles
 
-from kohakuterrarium.builtins.tools.files.edit import (
-    check_edit_guards,
-    update_edit_read_state,
-)
+from kohakuterrarium.builtins.tools.files.edit import update_edit_read_state
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ExecutionMode,
     ToolResult,
     resolve_tool_path,
 )
+from kohakuterrarium.utils.file.guard import check_read_before_write
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -119,12 +117,10 @@ class JsonWriteTool(BaseTool):
             if msg:
                 return ToolResult(error=msg)
 
-        # Every other file-writing tool refuses to overwrite a file the model
-        # has not read. A JSON writer is no different.
-        if file_path.exists():
-            guard = check_edit_guards(file_path, context)
-            if guard:
-                return guard
+        # Like `write`, this replaces the whole file, so the model must have read it.
+        reads = context.file_read_state if context else None
+        if refusal := check_read_before_write(reads, str(file_path)):
+            return ToolResult(error=refusal)
 
         if file_path.exists():
             try:

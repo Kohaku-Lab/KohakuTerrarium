@@ -41,6 +41,12 @@ const SPECS: &[Spec] = &[
         kind: Kind::Bool,
         default: || json!(false),
     },
+    // The words of the tray menu in the language of the page, for the next start.
+    Spec {
+        key: "trayLabels",
+        kind: Kind::Table,
+        default: || json!({}),
+    },
     Spec {
         key: "summonShortcut",
         kind: Kind::OptText,
@@ -219,7 +225,7 @@ impl ShellSettings {
         }
     }
 
-    fn set(&self, key: &str, value: Value) -> bool {
+    pub fn set(&self, key: &str, value: Value) -> bool {
         self.patch(&json!({ key: value })).is_ok()
     }
 

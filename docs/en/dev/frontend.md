@@ -174,6 +174,13 @@ code cannot be read, it loads `public/old-browser.js`, which says so. Both are J
 page. When the first screen or a conversation begins to need something newer, add it to that script, and raise `OLDEST`
 in `BrowserPart.java` of the Android app.
 
+## A finger and `hover:`
+
+A browser keeps `:hover` on what a finger touched last. `platform/device/fingerPoints.js` marks `<html>` with
+`data-finger` while a finger points at the page, and under it a `hover:` class (`uno.config.js`) holds only as long as the
+finger presses. `group-hover:` goes on, since it brings out what a row has. CSS of your own says the same with
+`:hover:where(:active, html:not([data-finger]) *)`.
+
 ## Small endless animations
 
 A ring that turns or a line that breathes costs what the window costs each time it is drawn. What stands as long as

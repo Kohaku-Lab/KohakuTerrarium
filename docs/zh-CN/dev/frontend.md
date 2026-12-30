@@ -134,6 +134,10 @@ src/kohakuterrarium-frontend/src/
 
 `index.html` 里有一小段 script，检查页面少不了、旧浏览器却没有的东西：`Array.findLast`（Chrome 97、Firefox 104）和正则表达式的 lookbehind（Safari 16.4）。缺了其中一样，或者页面自己的代码读不懂时，它会加载 `public/old-browser.js`，告诉用户浏览器太旧。这两段都是 2009 年的 JavaScript，不用页面上的任何东西。第一个画面或对话如果开始用更新的功能，就把它加进这个检查，也要提高 Android 应用里 `BrowserPart.java` 的 `OLDEST`。
 
+## 手指和 `hover:`
+
+手指最后碰过的东西，浏览器会让它一直停在 `:hover`。手指指着页面时，`platform/device/fingerPoints.js` 会在 `<html>` 上标记 `data-finger`；有这个标记时，`hover:` class（`uno.config.js`）只在手指按住期间有效。`group-hover:` 照旧，因为一行里有哪些按钮要靠它显示。自己写的 CSS 用 `:hover:where(:active, html:not([data-finger]) *)` 就有同样的效果。
+
 ## 一直在跑的小动画
 
 转圈的环、呼吸的线条，每画一帧就要付一次整个窗口重绘的代价。所以只要有任务在跑就一直摆着的动画，改成分步走，每秒 30 步，而且全部在同一时刻迈步：`platform/device/inStep.js` 让每个动画都从 1/30 秒的节拍上开始。新动画用 `steps()`，时长里每 1/30 秒一步（1 秒就是 `steps(30)`）。只出现一下的，或者要移动很多 px 的，保持平滑动画。

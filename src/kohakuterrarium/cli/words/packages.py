@@ -78,6 +78,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{name}을(를) 제거했습니다.",
         "{name} ist entfernt.",
     ),
+    "Its folder stays: {path}": (
+        "它的資料夾會留著：{path}",
+        "它的文件夹会保留：{path}",
+        "フォルダーはそのまま残ります：{path}",
+        "폴더는 그대로 남습니다: {path}",
+        "Sein Ordner bleibt: {path}",
+    ),
     "There is no package '{name}' here.": (
         "這裡沒有「{name}」這個套件。",
         "这里没有“{name}”这个扩展包。",

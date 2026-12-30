@@ -454,7 +454,8 @@ library it needs is not.
 ### `kt uninstall`
 
 Remove an installed package. Files you changed in it are kept below
-`~/.kohakuterrarium/package-changes/`. Without a name it lists the installed ones and says how to
+`~/.kohakuterrarium/package-changes/`. Of a package installed with `-e` only the link goes: its folder stays,
+and the command says where it is. Without a name it lists the installed ones and says how to
 remove KohakuTerrarium itself: [`kt self-uninstall`](#kt-self-uninstall).
 
 ```
@@ -770,7 +771,7 @@ the chosen one (`*`), `--all` every one. `add` puts a model that is not in the l
 ```
 kt config pictures list [--all]
 kt config pictures {show | set model <provider/model|default> | set last_pictures <0-16|default>}
-kt config pictures add <provider> <model> [--format openai|gemini]
+kt config pictures add <provider> <model> [--format openai|gemini|codex]
 kt config pictures delete <provider> <model>
 ```
 

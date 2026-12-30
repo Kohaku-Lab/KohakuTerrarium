@@ -31,8 +31,11 @@ export default {
     "pictureModel.format": "How the service is asked",
     "pictureModel.openai": "OpenAI images",
     "pictureModel.gemini": "Gemini",
+    "pictureModel.codex": "Codex",
     "pictureModel.openaiHint": "Asks at /images/generations below the address of the provider.",
     "pictureModel.geminiHint": "Asks Gemini's own generateContent at the address of the provider.",
+    "pictureModel.codexHint":
+      "Asks as Codex does, at /images/generations below the address of the provider.",
   },
   "zh-TW": {
     "pictureModel.pictures": "圖片",
@@ -63,8 +66,10 @@ export default {
     "pictureModel.format": "用哪種方式呼叫",
     "pictureModel.openai": "OpenAI 圖片",
     "pictureModel.gemini": "Gemini",
+    "pictureModel.codex": "Codex",
     "pictureModel.openaiHint": "會呼叫供應商網址加上 /images/generations。",
     "pictureModel.geminiHint": "會在供應商的網址呼叫 Gemini 自己的 generateContent。",
+    "pictureModel.codexHint": "用 Codex 的方式，呼叫供應商網址加上 /images/generations。",
   },
   "zh-CN": {
     "pictureModel.pictures": "图片",
@@ -95,8 +100,10 @@ export default {
     "pictureModel.format": "用哪种方式调用",
     "pictureModel.openai": "OpenAI 图片",
     "pictureModel.gemini": "Gemini",
+    "pictureModel.codex": "Codex",
     "pictureModel.openaiHint": "会调用供应商地址下的 /images/generations。",
     "pictureModel.geminiHint": "会在供应商的地址调用 Gemini 自己的 generateContent。",
+    "pictureModel.codexHint": "用 Codex 的方式，调用供应商地址下的 /images/generations。",
   },
   ja: {
     "pictureModel.pictures": "画像",
@@ -129,9 +136,12 @@ export default {
     "pictureModel.format": "サービスの呼び出し方",
     "pictureModel.openai": "OpenAI 画像",
     "pictureModel.gemini": "Gemini",
+    "pictureModel.codex": "Codex",
     "pictureModel.openaiHint": "プロバイダーのアドレスの下の /images/generations を呼び出します。",
     "pictureModel.geminiHint":
       "プロバイダーのアドレスで Gemini 独自の generateContent を呼び出します。",
+    "pictureModel.codexHint":
+      "Codex と同じ方式で、プロバイダーのアドレスの下の /images/generations を呼び出します。",
   },
   ko: {
     "pictureModel.pictures": "이미지",
@@ -164,8 +174,11 @@ export default {
     "pictureModel.format": "서비스를 부르는 방식",
     "pictureModel.openai": "OpenAI 이미지",
     "pictureModel.gemini": "Gemini",
+    "pictureModel.codex": "Codex",
     "pictureModel.openaiHint": "제공자 주소 아래의 /images/generations를 부릅니다.",
     "pictureModel.geminiHint": "제공자 주소에서 Gemini 자체의 generateContent를 부릅니다.",
+    "pictureModel.codexHint":
+      "Codex와 같은 방식으로 제공자 주소 아래의 /images/generations를 부릅니다.",
   },
   de: {
     "pictureModel.pictures": "Bilder",
@@ -200,8 +213,11 @@ export default {
     "pictureModel.format": "Wie der Dienst gefragt wird",
     "pictureModel.openai": "OpenAI-Bilder",
     "pictureModel.gemini": "Gemini",
+    "pictureModel.codex": "Codex",
     "pictureModel.openaiHint": "Fragt bei /images/generations unter der Adresse des Anbieters.",
     "pictureModel.geminiHint":
       "Fragt Geminis eigenes generateContent unter der Adresse des Anbieters.",
+    "pictureModel.codexHint":
+      "Fragt wie Codex bei /images/generations unter der Adresse des Anbieters.",
   },
 }

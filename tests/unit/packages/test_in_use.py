@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.packages import in_use, locations
+from kohakuterrarium.packages.install import uninstall_package
 from kohakuterrarium.packages.resolve import ensure_package_importable
 
 
@@ -50,7 +51,5 @@ def test_only_what_is_loaded_can_be_old(ferns, files, is_old):
 
 
 def test_a_package_that_is_removed_is_not_old(ferns):
-    for path in sorted(ferns.rglob("*"), reverse=True):
-        path.rmdir() if path.is_dir() else path.unlink()
-    ferns.rmdir()
+    assert uninstall_package("ferns") and not ferns.exists()
     assert in_use.old_code()["packages"] == []

@@ -8,7 +8,7 @@ from kohakuterrarium.llm.profiles.backends import (
     load_backends,
 )
 from kohakuterrarium.llm.profiles.companies import info
-from kohakuterrarium.llm.pictures.models import OWN_FORMATS, format_of
+from kohakuterrarium.llm.pictures.models import format_of, own_formats
 from kohakuterrarium.studio.identity.module_defaults import drop_default
 
 _TOOL = ("tool", "image_gen")
@@ -18,7 +18,8 @@ def settings_payload() -> dict[str, Any]:
     """The default and what there is to choose. Requires blocking.
 
     ``usual`` draws while no model is chosen; ``last_pictures`` is -1 when each creature
-    decides; ``providers`` are those a model can be added to.
+    decides; ``providers`` are those a model can be added to, with the ``formats`` it can
+    be asked in.
     """
     backends = load_backends()
     return {
@@ -31,10 +32,11 @@ def settings_payload() -> dict[str, Any]:
                 "name": name,
                 "title": info(name).name,
                 "format": format_of(backend),
+                "formats": list(own_formats(backend)),
                 "available": choice.provider_available(name),
             }
             for name, backend in sorted(backends.items())
-            if format_of(backend) in OWN_FORMATS
+            if own_formats(backend)
         ],
     }
 

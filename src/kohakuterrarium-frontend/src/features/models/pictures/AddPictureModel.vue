@@ -11,11 +11,12 @@
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <Segments v-model="format" :options="formats" :label="t('pictureModel.format')" test-id="picture-format" />
-        <span class="flex-1" />
-        <KButton size="sm" variant="ghost" @click="open = false">{{ t("common.cancel") }}</KButton>
-        <KButton size="sm" variant="primary" type="submit" :disabled="busy || !provider || !model.trim()" data-test="picture-add-save">{{ t("pictureModel.addIt") }}</KButton>
+        <div class="ml-auto flex gap-2">
+          <KButton size="sm" variant="ghost" @click="open = false">{{ t("common.cancel") }}</KButton>
+          <KButton size="sm" variant="primary" type="submit" :disabled="busy || !provider || !model.trim()" data-test="picture-add-save">{{ t("pictureModel.addIt") }}</KButton>
+        </div>
       </div>
-      <p class="m-0 kt-text-caption text-warm-600 dark:text-warm-400">{{ t(format === "gemini" ? "pictureModel.geminiHint" : "pictureModel.openaiHint") }}</p>
+      <p class="m-0 kt-text-caption text-warm-600 dark:text-warm-400">{{ t(`pictureModel.${format}Hint`) }}</p>
     </form>
   </div>
 </template>
@@ -40,11 +41,10 @@ const open = ref(false)
 const provider = ref(props.providers.find((one) => one.available)?.name || "")
 const model = ref("")
 const format = ref("openai")
-const formats = computed(() => [
-  { id: "openai", label: t("pictureModel.openai") },
-  { id: "gemini", label: t("pictureModel.gemini") },
-])
-watch(provider, (name) => (format.value = props.providers.find((one) => one.name === name)?.format || "openai"), { immediate: true })
+const chosen = computed(() => props.providers.find((one) => one.name === provider.value))
+// A KT before 3.0.2 names no formats.
+const formats = computed(() => (chosen.value?.formats || ["openai", "gemini"]).map((id) => ({ id, label: t(`pictureModel.${id}`) })))
+watch(chosen, (now) => (format.value = now?.format || "openai"), { immediate: true })
 
 async function submit() {
   if (!(await props.add({ provider: provider.value, model: model.value.trim(), format: format.value }))) return

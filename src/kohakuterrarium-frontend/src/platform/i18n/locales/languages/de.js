@@ -1540,6 +1540,10 @@ export default {
   "tray.quit": "Beenden",
   "tray.backendRunning": "Backend: läuft – {mb} MB",
   "tray.backendPhase": "Backend: {phase}",
+  "tray.phase.starting": "startet",
+  "tray.phase.running": "läuft",
+  "tray.phase.restarting": "startet neu",
+  "tray.phase.failed": "beendet",
 
   "lab.rail.app": "App",
   "lab.rail.terrarium": "Terrarium",

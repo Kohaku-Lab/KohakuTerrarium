@@ -1496,4 +1496,8 @@ export default {
   "tray.quit": "Quit",
   "tray.backendRunning": "Backend: running - {mb} MB",
   "tray.backendPhase": "Backend: {phase}",
+  "tray.phase.starting": "starting",
+  "tray.phase.running": "running",
+  "tray.phase.restarting": "restarting",
+  "tray.phase.failed": "stopped",
 }

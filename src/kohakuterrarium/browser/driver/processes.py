@@ -282,6 +282,12 @@ def _may_run(hold: int | None, pid: int) -> bool:
             return _kernel32().WaitForSingleObject(handle, 0) == _WAIT_TIMEOUT
         finally:
             _kernel32().CloseHandle(handle)
+    # It may be reaped while its state is read, which then tells nothing.
+    return _exists(hold, pid) and not _awaiting_reaping(pid) and _exists(hold, pid)
+
+
+def _exists(hold: int | None, pid: int) -> bool:
+    """Whether a POSIX process is there, also one that only waits to be reaped."""
     try:
         if hold is not None:
             signal.pidfd_send_signal(hold, 0)
@@ -290,8 +296,8 @@ def _may_run(hold: int | None, pid: int) -> bool:
     except ProcessLookupError:
         return False
     except OSError:
-        return True
-    return not _awaiting_reaping(pid)
+        pass
+    return True
 
 
 def _awaiting_reaping(pid: int) -> bool:

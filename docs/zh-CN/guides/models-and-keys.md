@@ -119,7 +119,7 @@ Claude Code、Codex 和 Antigravity 还可以带着自己的主循环和工具�
 
 **最近的图片一起发几张** 决定每次请求时，模型能看到对话里最新的几张图。默认由生物逐张决定。带得越多，一组图的风格越一致；多数服务会把每一张都按输入计费。
 
-**列表里没有的模型**，或你自己的服务：点列表下面的**添加其他模型**，填它的供应商和模型 id。`openai` 类型的供应商按两种格式之一来调用：*OpenAI 图片*（`/images/generations` 和 `/images/edits`），或 *Gemini*（Google 自家的 `generateContent`），地址用这个供应商的 base URL。一张图 KT 最多等十分钟，等的时候你可以停掉。画图的花费记在对话的费用里；KT 不知道价格的模型，图照样记，只是没有价格。
+**列表里没有的模型**，或你自己的服务：点列表下面的**添加其他模型**，填它的供应商和模型 id。`openai` 类型的供应商按两种格式之一来调用：*OpenAI 图片*（`/images/generations` 和 `/images/edits`），或 *Gemini*（Google 自家的 `generateContent`），地址用这个供应商的 base URL。你自己添加的 `codex` 类型供应商除了这两种，还有 *Codex*，也就是它的 GPT Image 模型所用的方式；这样同一个地址和密钥，既能用来对话，也能用 `gemini-nano-banana-3` 画图。一张图 KT 最多等十分钟，等的时候你可以停掉。画图的花费记在对话的费用里；KT 不知道价格的模型，图照样记，只是没有价格。
 
 用 ChatGPT 或 Grok 订阅的生物自带这个工具。其他生物要[在它的配置里](configuration.md)把 `image_gen` 写到 `tools:` 下面。
 

@@ -428,7 +428,7 @@ def _validate_edges(
 
 
 def parse_manifest(raw: object, *, configs_are_read: bool = False) -> GraphManifest:
-    """Validate raw metadata; creatures keep their order, the rest is sorted.
+    """Validate raw metadata; creatures and channels keep their order, the edges are sorted.
 
     ``configs_are_read``: whether every config can be unpacked is known, or not asked.
     """
@@ -457,13 +457,8 @@ def parse_manifest(raw: object, *, configs_are_read: bool = False) -> GraphManif
         raise _error("expected a non-negative integer", "max_creatures")
     creature_names = {creature.name for creature in creatures}
     channels = tuple(
-        sorted(
-            (
-                _parse_channel(value, index, creature_names)
-                for index, value in enumerate(_parse_sequence(data, "channels"))
-            ),
-            key=lambda channel: channel.name,
-        )
+        _parse_channel(value, index, creature_names)
+        for index, value in enumerate(_parse_sequence(data, "channels"))
     )
     listen = tuple(
         sorted(

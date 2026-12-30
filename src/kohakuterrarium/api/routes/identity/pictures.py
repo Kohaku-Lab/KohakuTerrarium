@@ -52,7 +52,7 @@ async def put_picture_settings(body: PictureSettings) -> dict[str, Any]:
 
 @router.post("/pictures/models", dependencies=[Depends(verify_admin_token)])
 async def post_picture_model(body: PictureModel) -> dict[str, Any]:
-    """Add a model to a provider; `format` is `openai`, `gemini` or empty for its usual."""
+    """Add a model to a provider; `format` is one of the provider's `formats` or empty for its usual."""
     try:
         return await asyncio.to_thread(
             add_model, body.provider, body.model, body.format

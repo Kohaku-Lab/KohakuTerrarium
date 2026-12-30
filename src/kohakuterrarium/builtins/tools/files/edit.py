@@ -22,7 +22,7 @@ from kohakuterrarium.modules.tool.base import (
 from kohakuterrarium.utils.file.atomic import wait_until_free
 from kohakuterrarium.utils.file.text.closest import cut, lines_with, not_there
 from kohakuterrarium.utils.file.text.change import text_change
-from kohakuterrarium.utils.file.guard import check_read_before_write
+from kohakuterrarium.utils.file.guard import check_read_before_write, file_mark
 from kohakuterrarium.utils.file.text.encoding import shown
 from kohakuterrarium.utils.file.text.form import TextForm, plain_lines, read_form
 from kohakuterrarium.utils.logging import get_logger
@@ -180,11 +180,6 @@ def check_edit_guards(file_path: Path, context: Any) -> ToolResult | None:
         msg = context.path_guard.check(str(file_path), "write")
         if msg:
             return ToolResult(error=msg)
-    msg = check_read_before_write(
-        context.file_read_state if context else None, str(file_path)
-    )
-    if msg:
-        return ToolResult(error=msg)
     return None
 
 
@@ -198,27 +193,52 @@ def update_edit_read_state(file_path: Path, context: Any) -> None:
 
 
 class ChangedMeanwhile(Exception):
-    """The file is no longer the one that was read for this edit."""
+    """The file is no longer the one that was opened for this edit."""
 
 
-async def write_edited(
-    file_path: Path, original: str, text: str, form: TextForm, context: Any
-) -> dict[str, Any]:
-    """Write ``text`` over ``original`` in the ``form`` of the file.
+@dataclass(frozen=True)
+class OpenedFile:
+    """The text of a file as an edit found it."""
 
-    Returns what that changes.
+    path: Path
+    text: str
+    form: TextForm
+    mark: tuple[int, int | str]
+
+
+def open_to_edit(file_path: Path) -> OpenedFile:
+    """Read the file for an edit (blocking)."""
+    mark = file_mark(file_path)
+    text, form = read_form(file_path)
+    return OpenedFile(file_path, text, form, mark)
+
+
+async def write_edited(opened: OpenedFile, text: str, context: Any) -> dict[str, Any]:
+    """Write ``text`` in the place of what was ``opened``, in the form of the file.
+
+    Returns what that changes. The file counts as read when the creature knew it before.
 
     A call stopped in here has not touched the file: nothing is awaited from the
     write on, so a written file always comes with its change.
     """
-    data = form.to_bytes(text)
-    change = await asyncio.to_thread(text_change, file_path, original, text)
+    file_path = opened.path
+    data = opened.form.to_bytes(text)
+    change = await asyncio.to_thread(text_change, file_path, opened.text, text)
     await asyncio.to_thread(wait_until_free, file_path)
-    if stale := check_edit_guards(file_path, context):
-        raise ChangedMeanwhile(stale.error)
+    if refusal := check_edit_guards(file_path, context):
+        raise ChangedMeanwhile(refusal.error)
+    if file_mark(file_path) != opened.mark:
+        raise ChangedMeanwhile(
+            f"Cannot write to '{file_path}': file was modified since last read. "
+            "Something else changed it during this call, and nothing of the edit was "
+            "written. Read it again, or try the same edit once more."
+        )
+    reads = context.file_read_state if context else None
+    known = check_read_before_write(reads, str(file_path)) is None
     with open(file_path, "wb") as f:
         f.write(data)
-    update_edit_read_state(file_path, context)
+    if known:
+        update_edit_read_state(file_path, context)
     return change
 
 
@@ -334,7 +354,8 @@ class EditTool(BaseTool):
             return ToolResult(error=f"Not a file: {path}")
 
         try:
-            original, form = await asyncio.to_thread(read_form, file_path)
+            opened = await asyncio.to_thread(open_to_edit, file_path)
+            original = opened.text
 
             count = original.count(old)
             if count == 0:
@@ -360,7 +381,7 @@ class EditTool(BaseTool):
                     exit_code=0,
                 )
 
-            change = await write_edited(file_path, original, new_content, form, context)
+            change = await write_edited(opened, new_content, context)
 
             replaced = count if replace_all else 1
             logger.debug(
@@ -403,7 +424,8 @@ class EditTool(BaseTool):
             return ToolResult(error=f"Not a file: {path}")
 
         try:
-            original, form = await asyncio.to_thread(read_form, file_path)
+            opened = await asyncio.to_thread(open_to_edit, file_path)
+            original = opened.text
 
             try:
                 hunks = parse_unified_diff(plain_lines(diff))
@@ -438,7 +460,7 @@ class EditTool(BaseTool):
                     exit_code=0,
                 )
 
-            change = await write_edited(file_path, original, new_content, form, context)
+            change = await write_edited(opened, new_content, context)
 
             added = sum(1 for h in hunks for l in h.lines if l.startswith("+"))
             removed = sum(1 for h in hunks for l in h.lines if l.startswith("-"))

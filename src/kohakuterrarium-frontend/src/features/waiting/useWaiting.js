@@ -164,10 +164,10 @@ function create() {
   }
 
   /** Who asks `item` and in which session; one name when both have the same. */
-  function whereAsked(item) {
+  function whereAsked(item, asShown = (name) => name) {
     const session = sessionName(item.sessionId)
     const who = speakerOf(item, (...said) => translate(useLocaleStore().current || "en", ...said))
-    return session && session !== shownWho(item) ? `${session} · ${who}` : who
+    return session && session !== shownWho(item) ? `${asShown(session)} · ${who}` : who
   }
 
   /** Answer `item`; false, and said so, when the session cannot be reached now. */
