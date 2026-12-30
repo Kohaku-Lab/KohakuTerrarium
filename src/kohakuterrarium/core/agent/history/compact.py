@@ -25,7 +25,7 @@ from kohakuterrarium.llm.profiles.context import (
     CONTEXT_SELECTION_KEY,
     context_size_or_none,
 )
-from kohakuterrarium.llm.profiles.length import USUAL_LENGTH, room_for
+from kohakuterrarium.llm.profiles.compaction.length import USUAL_LENGTH, room_for
 from kohakuterrarium.llm.profiles.variations import (
     _SHORTHAND_SELECTION_KEY as SHORTHAND,
 )

@@ -11,7 +11,7 @@ from kohakuterrarium.errors import (
     InvalidRequestError,
     NotFoundError,
 )
-from kohakuterrarium.llm.profiles.length import USUAL_LENGTH, split_length
+from kohakuterrarium.llm.profiles.compaction.length import USUAL_LENGTH, split_length
 from kohakuterrarium.looks import own_looks, pick
 from kohakuterrarium.looks.made import MadeLooks, looks_folder
 from kohakuterrarium.studio._runtime import as_engine

@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 from kohakutui.ui import Picker, Prompt
 
 from kohakuterrarium.builtins.command_words.trigger import time_text
-from kohakuterrarium.llm.profiles.length import split_length
+from kohakuterrarium.llm.profiles.compaction.length import split_length
 from kohakuterrarium.looks.own import look_names
 from kohakuterrarium.modules.trigger.when import typed_form
 from kohakuterrarium.studio.gems.talk.kinds import a_month
