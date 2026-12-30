@@ -4,12 +4,13 @@ import os
 import sqlite3
 import subprocess
 import sys
+import threading
 from contextlib import closing
 
 import pytest
 from kohakuvault import KVault
 
-from kohakuterrarium.session.vault.apart import process
+from kohakuterrarium.session.vault.apart import process, starting
 from kohakuterrarium.session.vault.apart.branched import branch
 
 
@@ -105,3 +106,59 @@ def test_a_reader_that_dies_is_an_error_of_the_database(tmp_path, monkeypatch):
     monkeypatch.setattr(process.program, "serve", lambda *_: os.abort())
     with pytest.raises(sqlite3.OperationalError, match="exit code"):
         process.run_apart("read", tmp_path / "s.db", [("SELECT 1",)], False)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="done in this process on Windows")
+@pytest.mark.parametrize("hangs", [1, 100])
+def test_a_reader_that_the_system_does_not_start(tmp_path, monkeypatch, where, hangs):
+    """Without an end a team that joins or parts would wait for ever, and all after it."""
+    if where == "the app of a phone":
+        pytest.skip("a copy of the process, which is waited for in its own way")
+    begin, let_go = subprocess.Popen, threading.Event()
+    asked, late = [], []
+
+    def slow(*args, **options):
+        asked.append(args)
+        mine = len(asked) <= hangs and let_go.wait(60)
+        child = begin(*args, **options)
+        if mine:
+            late.append(child)
+        return child
+
+    monkeypatch.setattr(subprocess, "Popen", slow)
+    monkeypatch.setattr(starting, "START_SECONDS", 0.05 if hangs > 1 else 1.0)
+    path = tmp_path / "s.db"
+    sqlite3.connect(path).close()
+    before = set(threading.enumerate())
+    try:
+        if hangs == 1:
+            assert process.run_apart("read", path, [("SELECT 1",)], False) == [[(1,)]]
+        else:
+            with pytest.raises(sqlite3.OperationalError, match="does not start"):
+                process.run_apart("read", path, [("SELECT 1",)], False)
+    finally:
+        let_go.set()
+    for one in set(threading.enumerate()) - before:
+        one.join(30)
+    # What starts after all is not left running.
+    assert late and all(child.returncode is not None for child in late)
+
+
+# After a fork the child waits for ever here, as it does for a lock that another
+# thread held in that moment.
+STUCK_AFTER_A_FORK = """
+import ctypes, sys
+from kohakuterrarium.session.vault.apart.process import run_apart
+libc = ctypes.CDLL(None)
+libc.pthread_atfork(None, None, ctypes.cast(libc.pause, ctypes.c_void_p))
+print(run_apart("read", sys.argv[1], [("SELECT 1",)], False))
+"""
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="only macOS forks for a program")
+def test_a_reader_starts_without_a_fork(tmp_path):
+    path = tmp_path / "s.db"
+    sqlite3.connect(path).close()
+    command = [sys.executable, "-c", STUCK_AFTER_A_FORK, str(path)]
+    said = subprocess.run(command, capture_output=True, text=True, timeout=50)
+    assert said.stdout.strip() == "[[(1,)]]", said.stderr

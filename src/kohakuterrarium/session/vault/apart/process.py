@@ -16,6 +16,7 @@ from typing import Any
 
 from kohakuterrarium.session.vault.apart import program
 from kohakuterrarium.session.vault.apart.branched import Branched, branch
+from kohakuterrarium.session.vault.apart.starting import start
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
 from kohakuterrarium.utils.process.interpreter import python_command
@@ -58,9 +59,8 @@ def _start(busy: float) -> subprocess.Popen | Branched | None:
             return None
     command = [*python_command(), "-I", "-S", program.__file__]
     command.append(str(busy))
-    pipe = subprocess.PIPE
     try:
-        return subprocess.Popen(command, stdin=pipe, stdout=pipe)
+        return start(command)
     except (OSError, TypeError, ValueError) as exc:
         logger.warning("Session file read in this process", error=str(exc))
         return None
