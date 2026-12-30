@@ -17,6 +17,7 @@ from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
 from kohakuterrarium.studio.node.losses import losses
 from kohakuterrarium.studio.symbionts.record import present_symbionts
 from kohakuterrarium.studio.symbionts.saved import symbionts_folder
+from kohakuterrarium.terrarium.creature.ops import works_now
 from kohakuterrarium.terrarium.drive.models import DriveStatus
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
 from kohakuterrarium.terrarium.service.node.registry import node_op
@@ -24,6 +25,8 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# These go on by themselves.
+_GOING = frozenset({DriveStatus.ACTIVE, DriveStatus.WAITING})
 # Only a user or a creature that works moves a Drive on from any other state.
 _MOVING = frozenset({DriveStatus.ACTIVE, DriveStatus.WAITING, DriveStatus.BLOCKED})
 _KT = Path(kohakuterrarium.__file__).resolve().parent
@@ -44,7 +47,7 @@ async def stays_for(service: Any) -> list[str]:
     engine = service.engine
     found = await asyncio.to_thread(_managers, engine.session_dir)
     found += map(str, losses(engine))
-    if await _moving_drives(engine):
+    if await _any_drive(engine, _MOVING):
         found.append("a drive")
     for creature in engine.list_creatures():
         try:
@@ -68,11 +71,21 @@ def _managers(session_dir: str | Path | None) -> list[str]:
     return found
 
 
-async def _moving_drives(engine: Any) -> bool:
+async def what_works(engine: Any) -> list[str]:
+    """What goes on in this process without anybody: the names of the creatures that are in
+    a turn, have a job that runs or a trigger that wakes them, and a Drive."""
+    creatures = engine.list_creatures()
+    found = [one.name for one in creatures if works_now(one) or _has_trigger(one)]
+    if await _any_drive(engine, _GOING):
+        found.append("a drive")
+    return found
+
+
+async def _any_drive(engine: Any, statuses: frozenset[DriveStatus]) -> bool:
     runtime = engine._drive_runtime
     if runtime is None:
         return False
-    query = DriveQuery(statuses=_MOVING, limit=1)
+    query = DriveQuery(statuses=statuses, limit=1)
     for manager in runtime._registry.all_managers():
         if await manager.list_drives(query):
             return True
@@ -84,15 +97,19 @@ def _of_creature(creature: Any) -> Iterator[str]:
     if is_guest(agent):
         yield "a guest"
         return
-    # A channel only brings what another creature sends.
-    if any(
-        not isinstance(one, ChannelTrigger) for one in agent.trigger_manager.sources()
-    ):
+    if _has_trigger(creature):
         yield "a trigger"
     if not _is_ours(inspect.getfile(type(agent.input))):
         yield "an input of its own"
     if (mcp := getattr(agent, "_mcp_manager", None)) is not None and mcp.servers:
         yield "an MCP server"
+
+
+def _has_trigger(creature: Any) -> bool:
+    """Whether something wakes it; a channel only brings what another creature sends."""
+    manager = getattr(creature.agent, "trigger_manager", None)
+    sources = manager.sources() if manager is not None else ()
+    return any(not isinstance(one, ChannelTrigger) for one in sources)
 
 
 def _tasks_of_others() -> list[str]:
@@ -116,4 +133,4 @@ def _is_library(file: str) -> bool:
     return file.startswith("<") or any(path.is_relative_to(one) for one in _LIBRARIES)
 
 
-__all__ = ["stays_for"]
+__all__ = ["stays_for", "what_works"]

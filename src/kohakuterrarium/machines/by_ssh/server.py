@@ -20,7 +20,7 @@ from kohakuterrarium.hypha.place import parse_place
 from kohakuterrarium.laboratory._internal.protocol import host_can_serve
 from kohakuterrarium.laboratory.pairing.address import BROUGHT
 from kohakuterrarium.laboratory.pairing.keys import new_key, public_of
-from kohakuterrarium.machines.by_ssh.bringing import bring_kt, this_kt
+from kohakuterrarium.machines.by_ssh.bringing import BESIDE, SIZE, bring_kt, this_kt
 from kohakuterrarium.machines.by_ssh.errors import FOR_THE_USER, ServerError
 from kohakuterrarium.machines.by_ssh.line import ServerLine
 from kohakuterrarium.machines.by_ssh.record import Server
@@ -35,7 +35,7 @@ WORKING, CONNECTED, AGAIN = "working", "connected", "again"
 STOPPED, OFF = "stopped", "off"
 # Another login may land on the computer where the worker is.
 _LOGINS, _NEXT_LOGIN_S = 4, 3.0
-_REMOVE_S = 90.0
+_REMOVE_S = 110.0
 _LOOK_S = 2.0
 # A folder that a shell takes as it is written.
 _PLAIN = re.compile(r"[\w./~+-]+")
@@ -270,7 +270,8 @@ class KeptServer:
         async def opens(run: str) -> Line:
             return await open_ssh(self.place, run, extra=extra)
 
-        return await pool.link_over(opens, partial(self._step, "python"))
+        needs = str(SIZE + BESIDE)
+        return await pool.link_over(opens, partial(self._step, "python", needs=needs))
 
     async def _once(self) -> None:
         """Reach the server, have the worker run and hold the line until it ends."""

@@ -4,15 +4,14 @@ import asyncio
 import ipaddress
 import secrets
 from collections.abc import Callable
-from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.hypha.place import SSH, parse_place
 from kohakuterrarium.machines.by_ssh.errors import ServerError, UnknownServerError
+from kohakuterrarium.machines.by_ssh.holding import Holding
 from kohakuterrarium.machines.by_ssh.record import Server, ServerFile
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -23,8 +22,6 @@ keep = deferred("kohakuterrarium.machines.by_ssh.server:KeptServer")
 
 logger = get_logger(__name__)
 
-# How often a second KT of this folder looks whether the first one has ended.
-_LOOK_S = 15.0
 _REMOVED_KEPT = 100
 _OWN_FOLDER = "kohakuterrarium"
 
@@ -44,43 +41,37 @@ class SshServers:
     ) -> None:
         self._desk, self._any_known = desk, any_known
         self._file = ServerFile(path)
-        self._lock = FileLock(self._file.path.with_suffix(".lock"))
+        claim = self._file.path.with_name("ssh-machines-kept.json")
+        self._holding = Holding(claim, self._take_up, self._let_go)
         self._kept: dict[str, "KeptServer"] = {}
         # Those that were removed here, each login once.
         self._removed: list[Server] = []
-        self._waiting: asyncio.Task[None] | None = None
         self._ending: set[asyncio.Task] = set()
         # Rises with every change of what :meth:`overview` tells.
         self.version = 0
 
     async def start(self) -> None:
         """Reach the servers that are known."""
-        if not await asyncio.to_thread(self._take_lock):
-            self._waiting = asyncio.create_task(self._until_free())
-            return
+        servers, _ = await asyncio.to_thread(self._file.read)
+        if servers:
+            self._holding.begin()
+
+    async def stop(self) -> None:
+        """Let every line go; what runs at the servers goes on."""
+        await self._holding.end()
+        await self._let_go()
+
+    async def _take_up(self) -> None:
         servers, self._removed = await asyncio.to_thread(self._file.read)
         for server in servers:
             self._keep(server)
         self._any_known(bool(self._kept))
 
-    async def stop(self) -> None:
-        """Let every line go; what runs at the servers goes on."""
-        if self._waiting is not None:
-            self._waiting.cancel()
-            await asyncio.gather(self._waiting, return_exceptions=True)
-        await asyncio.gather(*(one.stop() for one in self._kept.values()))
-        self._lock.release()
-
-    def _take_lock(self) -> bool:
-        with suppress(FileLockBusy):
-            self._lock.acquire()
-        return self._lock.held
-
-    async def _until_free(self) -> None:
-        while not await asyncio.to_thread(self._take_lock):
-            await asyncio.sleep(_LOOK_S)
-        self._waiting = None
-        await self.start()
+    async def _let_go(self) -> None:
+        kept, self._kept = self._kept, {}
+        await asyncio.gather(*(one.stop() for one in kept.values()))
+        self._any_known(False)
+        self.told()
 
     def overview(self) -> list[dict[str, Any]]:
         """How each server stands."""
@@ -92,8 +83,6 @@ class SshServers:
         """Make the server behind a login a machine; its id. :meth:`overview` tells how it
         goes. Raises :class:`ServerError`, or ``PlaceTextError`` for a text that is none.
         """
-        if not self._lock.held:
-            raise ServerError("kept_elsewhere")
         place = parse_place(text)
         if place.kind != SSH:
             raise ServerError("not_ssh")
@@ -102,6 +91,8 @@ class SshServers:
             folder = parse_place(f"x:{folder}").folder or "~"
             if folder.rpartition("/")[2] != _OWN_FOLDER:
                 folder = f"{folder.rstrip('/')}/{_OWN_FOLDER}"
+        if not await self._holding.asked():
+            raise ServerError("kept_elsewhere")
         login = place.base
         for one in self._kept.values():
             if _same(one.server, login, account):
@@ -161,6 +152,8 @@ class SshServers:
             await one.stop()
             self._note_removed(one.server)
             await self._save()
+        if not self._kept:
+            await self._holding.end()
         self._any_known(bool(self._kept))
         self.told()
 

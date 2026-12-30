@@ -84,9 +84,10 @@ by itself:
    server can join or listen.
 
 **When the line breaks**, because the laptop sleeps, the network changes or KT here restarts, KT connects again by itself.
-The creatures there [go on meanwhile](#when-a-worker-is-away). After 24 hours without this KT, not counting the time the
-server sleeps, the worker there ends; it starts again when this KT is back. Another number of hours is
-`ends_without_host_hours` in `client.yaml` of its folder.
+The creatures there [go on meanwhile](#when-a-worker-is-away). As long as a creature is in a turn, a command it started
+runs, or a Drive or a timer goes on, KT there stays, however long the line is away. When nothing works there and this KT
+has not come for 24 hours, not counting the time the server sleeps, it ends; it starts again when this KT is back. Another
+number of hours is `ends_without_host_hours` in `client.yaml` of its folder.
 
 **What KT puts there** is all in `~/.local/share/kohakuterrarium`, and the page shows the folder and its size. When the home
 folder is small, name another one under **More**, or `kt machine add dev@vps.example --folder /scratch/dev`. It needs
@@ -99,12 +100,13 @@ the second.
 - **When something is in the way** the row says what it is and what to do: no key fits, no room, no build for that
   processor. **Try again** does so at once; what passes by itself is tried again without you.
 - **Several login nodes behind one name** and a shared home folder: KT remembers on which one the worker runs, goes there,
-  and starts no second one beside it.
+  and starts no second one beside it. When that node is off, it goes on at another one after about two minutes.
 - **The versions** of KT here and there may differ. The one there is renewed at its next start.
 - **With user accounts** only administrators add servers, since KT uses the SSH login of the computer it runs on.
   **More** chooses whose machine it is.
 - The server runs Linux or macOS, on x86-64 or ARM. For Windows and Alpine Linux, use one of the other ways.
-- One KT keeps these lines. A second one with the same config folder says so and takes over when the first one ends.
+- One KT keeps these lines. A second one with the same config folder, also on another computer that shares it, says so and
+  takes over when the first one ends.
 
 To have only commands and files at the server, without a KT there, see
 [Work on a server or in a container](work-elsewhere.md).

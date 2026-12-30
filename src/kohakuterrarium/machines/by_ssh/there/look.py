@@ -10,12 +10,11 @@ import subprocess
 import sys
 from contextlib import suppress
 from dataclasses import asdict
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.laboratory.pairing.joined import JoinedFile
-from kohakuterrarium.laboratory.pairing.meeting import ALIVE_SECONDS, NOTE, read_note
+from kohakuterrarium.laboratory.pairing.meeting import NOTE
 from kohakuterrarium.machines.by_ssh.there.place import (
     FROM,
     WHOLE,
@@ -24,10 +23,8 @@ from kohakuterrarium.machines.by_ssh.there.place import (
     home_of,
     installs,
 )
-from kohakuterrarium.utils.process.identity import Match, match
+from kohakuterrarium.utils.process.claim import Held, held, read_claim
 
-# A worker of another computer that shares this home is taken for alive for so long.
-SILENT_S = 4 * ALIVE_SECONDS
 _SHELL_S = 20.0
 # A KT on a slow share takes long to start.
 _KT_S = 60.0
@@ -99,37 +96,22 @@ def whole_installs(folder: str) -> list[dict[str, Any]]:
 
 
 def worker_at(home: Path) -> dict[str, Any]:
-    """Whether the worker in ``home`` is alive: ``here`` with its ``socket`` and the
-    version of its ``laboratory``, or at the computer ``host`` that has the same home
-    (blocking)."""
-    note = read_note(home)
-    if not note:
+    """Whether the worker in ``home`` runs: ``here`` with its ``socket`` and the version of
+    its ``laboratory``, or at the computer ``host`` that has the same home (blocking).
+    """
+    note = read_claim(home / NOTE)
+    where = held(note)
+    if where is Held.NOBODY:
         return {"state": "off"}
     host = str(note.get("host") or "")
-    if host != platform.node():
-        return {"state": "elsewhere" if _is_fresh(home) else "off", "host": host}
-    pid, written = int(note.get("pid") or 0), float(note.get("since") or 0)
-    recorded = datetime.fromtimestamp(written, timezone.utc)
-    if match(pid, note.get("process"), recorded) is not Match.SAME:
-        return {"state": "off", "host": host}
+    if where is Held.ELSEWHERE:
+        return {"state": "elsewhere", "host": host}
     return {
         "state": "here",
         "host": host,
         "socket": str(note.get("socket") or ""),
         "laboratory": str(note.get("laboratory") or ""),
     }
-
-
-def _is_fresh(home: Path) -> bool:
-    """Whether the note was renewed lately, by the clock of the disk it lies on."""
-    probe = home / f".look-{os.getpid()}"
-    try:
-        probe.write_text("", encoding="utf-8")
-        now = probe.stat().st_mtime
-        probe.unlink()
-        return now - (home / NOTE).stat().st_mtime < SILENT_S
-    except OSError:
-        return False
 
 
 async def environment() -> dict[str, str]:

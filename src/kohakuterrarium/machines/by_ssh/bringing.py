@@ -4,6 +4,7 @@ import asyncio
 import json
 import subprocess
 from collections.abc import Callable, Iterable
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -29,6 +30,9 @@ _THERE = "kohakuterrarium.machines.by_ssh.there"
 # KT, its libraries and its Python there, with what they need while they are unpacked.
 NEEDED = 1_000 * 1024 * 1024
 _MB = 1024 * 1024
+# What people are told, in MB: KT there with its Python, and the Python beside it that KT
+# brings to look around where there is none.
+SIZE, BESIDE = 600, 100
 # pip of this computer, which chooses the libraries for the other one.
 _FOR_THERE = (
     "import json,sys;import pip._vendor.packaging.markers as m;"
@@ -55,9 +59,10 @@ async def bring_kt(link: Link, folder: str, facts: dict[str, Any], tell: Tell) -
         raise _full(facts)
     kt = await this_kt()
     brings = facts["brought"] != PYTHON
+    size = {"needs": str(SIZE + (BESIDE if facts["brought"] else 0))}
     files = []
+    tell("python", **size)
     if brings:
-        tell("python")
         python = await _python_for(facts)
         files.append(("python.tar.gz", await asyncio.to_thread(python.read_bytes)))
     files.append((kt.file, kt.data))
@@ -72,11 +77,12 @@ async def bring_kt(link: Link, folder: str, facts: dict[str, Any], tell: Tell) -
     )
     try:
         await _follow(stream, "ready", tell)
-        await _send(stream, files, tell)
+        await _send(stream, files, partial(tell, **size))
         said = await _follow(stream, "ok", tell)
         if "wants" in said:
             logger.info("no Python index there, KT sends the libraries")
-            await _send_libraries(stream, kt, facts, said.get("text", ""), tell)
+            why = said.get("text", "")
+            await _send_libraries(stream, kt, facts, why, partial(tell, **size))
             await _follow(stream, "ok", tell)
     except _Failed as failed:
         raise _reason(failed, facts) from None
@@ -227,4 +233,4 @@ def _reason(failed: _Failed, facts: dict[str, Any]) -> ServerError:
     return ServerError(failed.code, str(failed))
 
 
-__all__ = ["NEEDED", "Tell", "bring_kt", "platforms", "this_kt"]
+__all__ = ["BESIDE", "NEEDED", "SIZE", "Tell", "bring_kt", "platforms", "this_kt"]

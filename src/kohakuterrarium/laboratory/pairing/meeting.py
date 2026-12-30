@@ -1,25 +1,10 @@
-"""The note of a worker that waits for its host at a socket file of its own folder."""
+"""The files by which a worker that waits for its host and who brings the line meet, in the
+folder of the worker."""
 
-import json
-from contextlib import suppress
-from pathlib import Path
-from typing import Any
-
+# Where the worker waits, on which computer, and that it is alive: a claim of
+# ``utils/process/claim.py`` with ``socket`` and the version of its ``laboratory``.
 NOTE = "meeting.json"
-# In the folder of the worker: somebody wants the one on another computer to end.
+# Somebody wants the worker on another computer to end.
 END = "meeting-end"
-# How often the worker renews its note while it is alive.
-ALIVE_SECONDS = 20.0
 
-
-def read_note(home: Path) -> dict[str, Any]:
-    """``socket``, ``host``, ``pid``, ``process``, ``since`` and the version of its
-    ``laboratory``, of the worker in ``home``; empty without one (blocking)."""
-    with suppress(OSError, ValueError):
-        found = json.loads((Path(home) / NOTE).read_text(encoding="utf-8"))
-        if isinstance(found, dict):
-            return found
-    return {}
-
-
-__all__ = ["ALIVE_SECONDS", "END", "NOTE", "read_note"]
+__all__ = ["END", "NOTE"]

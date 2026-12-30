@@ -1575,7 +1575,7 @@ The files are, a later one before an earlier one: `/etc/kohakuterrarium/<role>.y
 | `KT_CLIENT_NAME` | `client_name` | `client`: `--name`; `all`: name of the worker in it. |
 | `KT_SESSION_DIR` | `session_dir` | `client`: `--session-dir`. |
 | `KT_HEARTBEAT_INTERVAL` | `heartbeat_interval` | `client`: `--heartbeat-interval`. A value that is no number above 0 counts as not set, and the log says so. |
-| `KT_ENDS_WITHOUT_HOST_HOURS` | `ends_without_host_hours` | `client`: after how many hours without its host a worker [reached with SSH](../guides/laboratory.md#add-a-server-you-reach-with-ssh) ends; 24 when not set. |
+| `KT_ENDS_WITHOUT_HOST_HOURS` | `ends_without_host_hours` | `client`: after how many hours without its host and without work a worker [reached with SSH](../guides/laboratory.md#add-a-server-you-reach-with-ssh) ends; 24 when not set. |
 | `KT_LOG_LEVEL` | `log_level` | `client`: `--log-level`. |
 | `KT_CONFIG_DIR` | `home_dir` | `--home-dir`. |
 
