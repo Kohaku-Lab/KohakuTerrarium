@@ -147,12 +147,17 @@ and then the bytes of the laboratory.
 
 - **Pairing** needs no number: whoever may log in vouches for the server. The host makes the key pair and
   sends the private half through the SSH line into `joined.json`, which only that user can read.
-- **The worker listens at no port.** It waits at a socket file in a folder that only its user can enter, and writes the
+- **The worker listens at no port.** It waits at a socket file in a new folder that only its user can enter, never in the
+  home, which may be a share that takes no sockets: in the temporary folder, else in the one of the login
+  (`XDG_RUNTIME_DIR`), which goes away with the last login. When the file is gone it makes another. It writes the
   path into `meeting.json` of its own folder. What `ssh` started carries the bytes between that file and the host, never
   more than 8 MB ahead of the other side. Both then prove their keys as above.
 - **The line may end at any time.** The worker goes on and waits for the next one, which takes the place of the former.
-- **Several computers with one home folder:** `meeting.json` names the computer the worker runs on and is renewed every
-  20 seconds. As long as it is, no second worker is started; the host goes on to that computer through the login.
+- **Several computers with one home folder:** `meeting.json` names the computer the worker runs on, and the worker counts up
+  in it every 20 seconds. As long as it counts, no second worker is started; the host goes on to that computer through
+  the login. Neither locks nor clocks of the share decide: whoever wants to know watches the count for 70 seconds by its
+  own clock. A worker that was cut off and finds another one in the file when it comes back ends. The KT here
+  says in the same way, in `ssh-machines-kept.json`, that it keeps the lines (`utils/process/claim.py`).
 
 Only that last step forwards a port (`ssh -W`). A server that is one computer may forbid forwarding, and Windows as the
 host needs nothing beyond the `ssh` it has. The code is `machines/by_ssh/`, on top of `hypha/`.

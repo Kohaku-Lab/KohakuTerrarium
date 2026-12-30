@@ -1,6 +1,7 @@
 """What keeps a node running, each reason in a real engine."""
 
 import asyncio
+from collections import Counter
 
 import pytest
 
@@ -9,8 +10,9 @@ from kohakuterrarium.core.loop.calls import ModelCall
 from kohakuterrarium.modules.input.base import BaseInputModule
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.trigger.timer import TimerTrigger
+from kohakuterrarium.studio.node.attach.running import terminals
 from kohakuterrarium.studio.node.losses import losses
-from kohakuterrarium.studio.node.staying import stays_for
+from kohakuterrarium.studio.node.staying import stays_for, what_works
 from kohakuterrarium.studio.symbionts.record import (
     Symbiont,
     SymbiontFolder,
@@ -103,6 +105,25 @@ async def test_what_a_creature_does_or_waits_for(world):
     assert await why() == ["busy: nobody can tell"]
 
 
+async def test_what_works_while_nobody_is_there(world):
+    engine, add, why = world
+    ada = engine.list_creatures()[0]
+    phone = Phone(rings=True)
+    ada.agent.plugins.register(phone)
+    ada.agent.input = Radio()
+    assert (await why() != [], await what_works(engine)) == (True, [])
+
+    ada.agent.model_calls["bash_1"] = ModelCall("bash_1", "tool", "bash", None)
+    assert await what_works(engine) == ["ada: work"]
+    ada.agent.model_calls.clear()
+    # Somebody watches a training run in it.
+    terminals[engine] = Counter([ada.creature_id])
+    assert await what_works(engine) == ["ada: an open terminal"]
+    terminals[engine].clear()
+    await ada.agent.trigger_manager.add(TimerTrigger(interval=9999), "tick")
+    assert await what_works(engine) == ["ada: a trigger"]
+
+
 async def test_what_would_be_lost_or_missed_in_the_engine(world, tmp_path):
     engine, add, why = world
     ada = engine.list_creatures()[0]
@@ -167,7 +188,7 @@ async def test_a_drive_that_runs_but_not_one_that_ended(world):
     drive = await drives.create_drive(
         request, actor=user, graph_id=graph, is_privileged=True
     )
-    assert await why() == ["a drive"]
+    assert await why() == await what_works(engine) == ["a drive"]
     await drives.transition(
         drive.drive_id,
         DriveStatus.PAUSED,

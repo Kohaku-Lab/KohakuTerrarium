@@ -17,7 +17,7 @@ import signal
 import sys
 import threading
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
 from typing import Any
 
@@ -88,11 +88,13 @@ from kohakuterrarium.utils.logging import (
     set_level,
 )
 from kohakuterrarium.utils.process.limits import lift_process_limits
+from kohakuterrarium.utils.timing.clock import awake
 from kohakuterrarium.utils.wording.template import values_of
 
 make_meeting = deferred(
     "kohakuterrarium.laboratory._internal.transport.meeting:MeetingTransport"
 )
+what_works = deferred("kohakuterrarium.studio.node.staying:what_works")
 
 logger = get_logger(__name__)
 
@@ -426,43 +428,74 @@ def _host_name(args: argparse.Namespace) -> str:
     return joined.host if joined is not None else args.host
 
 
-async def _until_unwanted(meeting: Any, seconds: float) -> None:
-    """Return when the host was away for so long, or somebody asked for the end."""
-    while not meeting.over.is_set() and meeting.away_for() < seconds:
+class _Stay:
+    """How long a worker stays whose host comes to it by itself: for ``seconds`` after the
+    last line of the host and the last work here, or until somebody asks for the end."""
+
+    def __init__(self, seconds: float) -> None:
+        self.meeting = make_meeting(config_path())
+        self._seconds = seconds
+        self._quiet_since = awake()
+        # The engine of the worker, once it runs.
+        self.engine: Terrarium | None = None
+
+    async def until_over(self) -> None:
+        over, looks = self.meeting.over, min(_LOOK_SECONDS, self._seconds / 4)
+        while not over.is_set() and awake() - self._quiet_since < self._seconds:
+            with suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(over.wait(), looks)
+            if self.meeting.is_met or await self._works():
+                self._quiet_since = awake()
+
+    async def _works(self) -> bool:
+        if self.engine is None:
+            return False
         try:
-            await asyncio.wait_for(meeting.over.wait(), _LOOK_SECONDS)
-        except asyncio.TimeoutError:
-            continue
+            return bool(await what_works(self.engine))
+        except Exception:
+            logger.exception("it is not known what works here, so the worker stays")
+            return True
 
 
 async def _wait_and_work(
     args: argparse.Namespace, config: ClientConfig, joined: asyncio.Event
 ) -> None:
     """Serve a host that comes to this computer by itself, for as long as it does."""
-    meeting = make_meeting(config_path())
-    work = asyncio.create_task(_work(args, config, joined, meeting))
-    unwanted = asyncio.create_task(_until_unwanted(meeting, args.ends_without_host))
+    stay = _Stay(args.ends_without_host)
+    work = asyncio.create_task(_work(args, config, joined, stay))
+    over = asyncio.create_task(stay.until_over())
     try:
-        await asyncio.wait({work, unwanted}, return_when=asyncio.FIRST_COMPLETED)
-        if unwanted.done():
-            logger.info("no host comes any more, the worker ends")
+        await asyncio.wait({work, over}, return_when=asyncio.FIRST_COMPLETED)
+        if over.done():
+            why = "it is asked to" if stay.meeting.over.is_set() else "nobody needs it"
+            logger.info("the worker ends", why=why)
     finally:
-        for one in (work, unwanted):
-            one.cancel()
-        await asyncio.wait({work, unwanted})
-        await meeting.close()
+        ending = asyncio.create_task(_end_whole((work, over), stay.meeting))
+        while not ending.done():
+            # Whoever asks for the end once more does not cut it short.
+            with suppress(asyncio.CancelledError):
+                await asyncio.wait({ending})
+        ending.result()
     if not work.cancelled():
         work.result()
+
+
+async def _end_whole(tasks: tuple[asyncio.Task[None], ...], meeting: Any) -> None:
+    """End what the worker does, with its sessions saved, and then its place to meet."""
+    for one in tasks:
+        one.cancel()
+    await asyncio.wait(tasks)
+    await meeting.close()
 
 
 async def _work(
     args: argparse.Namespace,
     config: ClientConfig,
     joined: asyncio.Event,
-    meeting: Any = None,
+    stay: _Stay | None = None,
 ) -> None:
-    """Connect to the host and serve it until this is cancelled; with ``meeting`` the
-    host comes here."""
+    """Connect to the host and serve it until this is cancelled; with ``stay`` the host
+    comes here."""
     again = _JoinsAgain(args.name)
     pairing: JoinedFile | None = getattr(args, "joined", None)
 
@@ -483,8 +516,8 @@ async def _work(
         )
         if change is LinkChange.CONNECTED:
             joined.set()
-        elif change is LinkChange.REMOVED and meeting is not None:
-            meeting.over.set()
+        elif change is LinkChange.REMOVED and stay is not None:
+            stay.meeting.over.set()
 
     session_dir = args.session_dir or None
     async with running_worker(
@@ -494,8 +527,10 @@ async def _work(
         wants_back=again.parted.wants_back,
         on_made=again.belongs_to,
         joined=pairing,
-        transport=meeting,
-    ):
+        transport=stay.meeting if stay is not None else None,
+    ) as worker:
+        if stay is not None:
+            stay.engine = worker.engine
         # ``name`` is reserved by LogRecord, so the context uses client_name.
         host = _host_name(args)
         logger.info("lab-client connected", client_name=args.name, host=host)

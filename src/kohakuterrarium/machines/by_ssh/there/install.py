@@ -200,9 +200,14 @@ def reason_of(said: str) -> _Failed:
 
 def _finish(target: Path, about: dict[str, Any]) -> None:
     shutil.rmtree(target / "sent", ignore_errors=True)
-    files = (os.path.join(at, one) for at, _, names in os.walk(target) for one in names)
-    size = sum(os.lstat(one).st_size for one in files) // (1024 * 1024)
-    whole = {**about, "megabytes": size}
+    found = (
+        os.path.join(at, one)
+        for at, folders, names in os.walk(target)
+        for one in (*folders, *names)
+    )
+    # What it takes of a disk or a quota, in blocks of 512 bytes.
+    size = sum(os.lstat(one).st_blocks for one in found) * 512
+    whole = {**about, "megabytes": size // (1024 * 1024)}
     (target / WHOLE).write_text(json.dumps(whole), encoding="utf-8")
 
 

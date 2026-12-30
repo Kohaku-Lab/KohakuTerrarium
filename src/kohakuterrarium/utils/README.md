@@ -60,6 +60,7 @@ tasks and blocking calls.
 | `process/job.py` | Windows. `join_own_job`: what this process starts, and what that leaves behind, ends with it. `resume_in_job`: a command in a job of its own, which ends all of it; a program that asks to leave its job (`CREATE_BREAKAWAY_FROM_JOB`) may, and is still ended, but behind Git's shell it is refused when KT computes without a pause in the moment it asks. With `ends_with_us` the job ends with KT, however that ends, for as long as the command runs; what it left behind goes on |
 | `outside/` | The way to the internet of `launcher/outside/` for the libraries of KT: httpx (`clients`, `transports`), websockets (`sockets`), dulwich (`dulwich_way`), git, pip and uv (`running`), the index of pip and uv, the user's or the one that is good here (`index`), and the `Refusal` for an address that was not reached (`refused`). Every connection that leaves this computer is made with one of them |
 | `fetching/` | Programs of others that KT fetches: `files` (downloads that go on after a break, also by another way of `launcher/outside/ways/`, checked by SHA-256), `wheels` (Python packages beside KT), `once.SetUp` (one set-up at a time, with its stage and its fault) |
+| `process/claim.py` | Who has something, told in a file that several computers share: a count that goes on, no lock and no clock |
 | `file/guard.py`, `file/lock.py`, `file/path.py` | Read-before-write guard, file locks, filesystem path coercion |
 
 ## Dependencies

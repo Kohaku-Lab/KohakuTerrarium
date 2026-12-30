@@ -194,9 +194,9 @@ def _remove(kt: RunningKT, name: str, *, there: bool) -> int:
     print(say("{name} is no machine of this KT any more.", name=one["name"]))
     if done["left"] and not done["reached"]:
         print(say("The server did not answer, so what KT put there stayed."))
-    if not done["left"]:
+    if done["reached"] and not done["left"]:
         print(say("What it put there is deleted."))
-    elif done["do"]:
+    elif done["left"] and done["do"]:
         left = "{folder} is still there. If no other KT uses it, delete it: {command}"
         print(say(left, folder=done["left"], command=done["do"]))
     return 0

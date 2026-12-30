@@ -5,7 +5,7 @@ All ends are real ``kt`` processes with homes of their own; the seams are the mo
 the server. ``kt machine add`` meets it for the first time; the page says that it is the
 right one. KT starts the KT that lies there. In the middle of a long answer the line is
 pulled, then the host is killed, and the answer comes to its end. The server is restarted
-and is back. The same server under another login is told as such and taken away without
+and is back. Left alone, KT there ends after the work and not in the middle of it. The same server under another login is told as such and taken away without
 harm. It is removed with what KT put there, and comes back under its name. A person at the
 terminal does the same with ktui.
 """
@@ -62,7 +62,8 @@ def _worker(box: FakeServer) -> dict:
 
 def _makes(tmp_path):
     host = _machine(tmp_path / "host")
-    box = FakeServer(tmp_path / "ssh", _machine(tmp_path / "box"))
+    # Its answer takes three times as long as KT there stays without work.
+    box = FakeServer(tmp_path / "ssh", _machine(tmp_path / "box", delay=0.6))
     box.lead(host)
     return host, box
 
@@ -102,6 +103,11 @@ def test_a_server_becomes_a_machine_by_ssh_alone(tmp_path):
         assert _worker(box)["pid"] == first["pid"]
 
         # The server is off for a moment, and with it all that ran there.
+        # Without its host and without work it stays for five seconds from now on.
+        settings = json.dumps(
+            {"client_name": "box", "ends_without_host_hours": 5 / 3600}
+        )
+        (home / "client.yaml").write_text(settings)
         box.turn(on=False)
         os.kill(first["pid"], signal.SIGKILL)
         box.cut()
@@ -109,6 +115,16 @@ def test_a_server_becomes_a_machine_by_ssh_alone(tmp_path):
         box.turn(on=True)
         _is(server, "connected")
         assert _worker(box)["pid"] != first["pid"]
+        wait_until_sync(lambda: chat.shown() == WHOLE, what="the answer from its disk")
+
+        chat = _begin(server, box.kt, "box")
+        server.kill()
+        ended = lambda: not list(box.workers.glob("*/meeting.json"))
+        wait_until_sync(ended, what="the end of a worker without work", timeout=60)
+    with host.serve(port=page) as server:
+        _is(server, "connected")
+        chat.server = server
+        # It had not ended in the middle of the answer.
         wait_until_sync(lambda: chat.shown() == WHOLE, what="the answer from its disk")
 
         server.post(SSH, {"text": "root@box"})
@@ -131,8 +147,19 @@ def test_a_server_becomes_a_machine_by_ssh_alone(tmp_path):
         (paired,) = server.get("/api/remote-access")["machines"]["machines"]
         server.http.delete(f"/api/remote-access/machines/{paired['id']}")
         wait_until_sync(lambda: not server.get(SSH)["servers"], what="its end here")
-        ended = lambda: not list(box.workers.glob("*/meeting.json"))
         wait_until_sync(ended, what="the end of its worker", timeout=60)
+
+        # Removed while its line is away, it does not come back with the line.
+        assert host.run("machine", "add", "dev@box").returncode == 0
+        box.turn(on=False)
+        box.cut()
+        _is(server, "again")
+        (paired,) = server.get("/api/remote-access")["machines"]["machines"]
+        server.http.delete(f"/api/remote-access/machines/{paired['id']}")
+        box.turn(on=True)
+        wait_until_sync(lambda: not server.get(SSH)["servers"], what="its end here")
+        wait_until_sync(ended, what="the end of its worker", timeout=60)
+        assert _names(server, "clients") == []
 
 
 def test_a_person_at_the_terminal_adds_a_server(tmp_path, monkeypatch):

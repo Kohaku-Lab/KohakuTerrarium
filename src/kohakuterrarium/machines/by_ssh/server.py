@@ -20,7 +20,7 @@ from kohakuterrarium.hypha.place import parse_place
 from kohakuterrarium.laboratory._internal.protocol import host_can_serve
 from kohakuterrarium.laboratory.pairing.address import BROUGHT
 from kohakuterrarium.laboratory.pairing.keys import new_key, public_of
-from kohakuterrarium.machines.by_ssh.bringing import bring_kt, this_kt
+from kohakuterrarium.machines.by_ssh.bringing import BESIDE, SIZE, bring_kt, this_kt
 from kohakuterrarium.machines.by_ssh.errors import FOR_THE_USER, ServerError
 from kohakuterrarium.machines.by_ssh.line import ServerLine
 from kohakuterrarium.machines.by_ssh.record import Server
@@ -35,7 +35,7 @@ WORKING, CONNECTED, AGAIN = "working", "connected", "again"
 STOPPED, OFF = "stopped", "off"
 # Another login may land on the computer where the worker is.
 _LOGINS, _NEXT_LOGIN_S = 4, 3.0
-_REMOVE_S = 90.0
+_REMOVE_S = 110.0
 _LOOK_S = 2.0
 # A folder that a shell takes as it is written.
 _PLAIN = re.compile(r"[\w./~+-]+")
@@ -160,6 +160,16 @@ class KeptServer:
             do = " ".join(words)
         return {"reached": reached, "left": left, "do": do}
 
+    async def _end_there(self) -> None:
+        """End the worker of a machine that was removed here: what the host said on the
+        line last may not have reached it."""
+        try:
+            await asyncio.wait_for(self._take_away(False), _REMOVE_S)
+        except (LineError, ThereError, OSError, ValueError) as error:
+            logger.info("a removed server was not reached", error=str(error))
+        except asyncio.TimeoutError:
+            logger.info("a removed server did not answer in time")
+
     async def _take_away(self, there: bool) -> tuple[bool, bool]:
         """Whether the worker ended, and whether anything of KT is left."""
         names, link = await self._names(), await self._link()
@@ -193,7 +203,8 @@ class KeptServer:
     # The line
 
     async def _keep(self) -> None:
-        while True:
+        # It may be removed while the next try is waited for.
+        while not await self._is_over():
             self._wake.clear()
             self._in_at = 0.0
             reason: LineError | ServerError
@@ -210,8 +221,7 @@ class KeptServer:
             except Exception as error:
                 logger.exception("a server could not be made a machine")
                 reason = ServerError("failed", f"{type(error).__name__}: {error}")
-            if await self._is_removed():
-                self._hears.removed(self.server)
+            if await self._is_over():
                 return
             if await self._desk.stays_off(self.server):
                 await self._until_wanted()
@@ -241,9 +251,14 @@ class KeptServer:
             with suppress(asyncio.TimeoutError):
                 await asyncio.wait_for(self._wake.wait(), _LOOK_S)
 
-    async def _is_removed(self) -> bool:
+    async def _is_over(self) -> bool:
+        """Whether the machine was removed here, and with it what is left of it there."""
         known = self.server.pairing
-        return bool(known) and not await self._desk.knows(known)
+        if not known or await self._desk.knows(known):
+            return False
+        await self._end_there()
+        self._hears.removed(self.server)
+        return True
 
     def _tell(self, state: str, reason: LineError | ServerError | None) -> None:
         self.state, self.reason = state, reason
@@ -270,7 +285,8 @@ class KeptServer:
         async def opens(run: str) -> Line:
             return await open_ssh(self.place, run, extra=extra)
 
-        return await pool.link_over(opens, partial(self._step, "python"))
+        needs = str(SIZE + BESIDE)
+        return await pool.link_over(opens, partial(self._step, "python", needs=needs))
 
     async def _once(self) -> None:
         """Reach the server, have the worker run and hold the line until it ends."""

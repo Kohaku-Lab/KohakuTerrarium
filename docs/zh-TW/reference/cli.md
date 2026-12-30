@@ -1280,7 +1280,7 @@ kt mcp logout <name> [--agent <path>]
 | `KT_CLIENT_NAME` | `client_name` | `client`：`--name`；`all`：裡面那個 worker 的名稱。 |
 | `KT_SESSION_DIR` | `session_dir` | `client`：`--session-dir`。 |
 | `KT_HEARTBEAT_INTERVAL` | `heartbeat_interval` | `client`：`--heartbeat-interval`。不是大於 0 的數字就當作沒設定，並寫進紀錄檔。 |
-| `KT_ENDS_WITHOUT_HOST_HOURS` | `ends_without_host_hours` | `client`：[用 SSH 連的](../guides/laboratory.md#加入一台用-ssh-連得到的伺服器) worker 多少小時等不到主機就結束；沒設定時是 24。 |
+| `KT_ENDS_WITHOUT_HOST_HOURS` | `ends_without_host_hours` | `client`：[用 SSH 連的](../guides/laboratory.md#加入一台用-ssh-連得到的伺服器) worker 沒有工作時，多少小時等不到主機就結束；沒設定時是 24。 |
 | `KT_LOG_LEVEL` | `log_level` | `client`：`--log-level`。 |
 | `KT_CONFIG_DIR` | `home_dir` | `--home-dir`。 |
 

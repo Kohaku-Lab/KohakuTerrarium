@@ -7,12 +7,11 @@ where the file is, on which computer, and that the worker is alive.
 
 import asyncio
 import os
-import platform
 import shutil
+import stat
 import tempfile
-import time
+from functools import partial
 from pathlib import Path
-from typing import Any
 
 from kohakuterrarium.laboratory._internal.protocol import LAB_PROTOCOL_VERSION
 from kohakuterrarium.laboratory._internal.transport.base import (
@@ -21,19 +20,21 @@ from kohakuterrarium.laboratory._internal.transport.base import (
     Server,
 )
 from kohakuterrarium.laboratory._internal.transport.framed import FramedConnection
-from kohakuterrarium.laboratory.pairing.meeting import (
-    ALIVE_SECONDS,
-    END,
-    NOTE,
-    read_note,
+from kohakuterrarium.laboratory.pairing.meeting import END, NOTE
+from kohakuterrarium.utils.process.claim import (
+    COUNT_SECONDS,
+    Claim,
+    Held,
+    held,
+    read_claim,
 )
-from kohakuterrarium.utils.file.atomic import write_json
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.process.identity import identity
-from kohakuterrarium.utils.timing.clock import awake
 
 _PIECE = 256 * 1024
 _PREFIX = "kt-"
+_MOST_MISSED = 3
+# The path of a socket has about 100 signs at most.
+_MOST_OF_A_PATH = 80
 
 logger = get_logger(__name__)
 
@@ -62,13 +63,14 @@ class MeetingTransport:
 
     def __init__(self, home: Path) -> None:
         self._home = Path(home)
-        self._note = self._home / NOTE
+        self._claim = Claim(self._home / NOTE)
+        # How often in a row the note was not there.
+        self._missed = 0
         self._folder: Path | None = None
         self._server: asyncio.Server | None = None
         self._coming: asyncio.Queue[FramedConnection] = asyncio.Queue()
         self._now: FramedConnection | None = None
         self._alive: asyncio.Task[None] | None = None
-        self._parted_at = awake()
         # Set when somebody asks for the end of this worker.
         self.over = asyncio.Event()
 
@@ -82,8 +84,7 @@ class MeetingTransport:
                 await self._open()
             except OSError as exc:
                 raise ConnectionRefused(f"no socket file here: {exc}") from exc
-        if self._now is not None:
-            self._now, self._parted_at = None, awake()
+        self._now = None
         while True:
             conn = await self._coming.get()
             # Of several that came meanwhile the last one is alive.
@@ -92,49 +93,63 @@ class MeetingTransport:
                 return conn
             await conn.close()
 
-    def away_for(self) -> float:
-        """For how many seconds, sleep not counted, there was no line."""
-        if self._now is not None and self._now.is_alive:
-            return 0.0
-        return awake() - self._parted_at
+    @property
+    def is_met(self) -> bool:
+        """Whether a line of the host is here now."""
+        return self._now is not None and self._now.is_alive
 
     async def close(self) -> None:
         """Wait for nobody any more, and leave no file."""
         if self._alive is not None:
             self._alive.cancel()
             await asyncio.gather(self._alive, return_exceptions=True)
-        if self._server is not None:
-            self._server.close()
         if self._folder is not None:
-            await asyncio.to_thread(shutil.rmtree, self._folder, True)
-            self._note.unlink(missing_ok=True)
+            await self._leave_folder()
+            await asyncio.to_thread(self._claim.release)
 
     async def _open(self) -> None:
-        # The home may lie on a share that takes no sockets, and its path be too long.
         await asyncio.to_thread(self._clear_after_former)
-        self._folder = Path(tempfile.mkdtemp(prefix=_PREFIX, dir=_short_folder()))
-        path = self._folder / "s"
-        self._server = await asyncio.start_unix_server(self._came, path)
-        pid = os.getpid()
-        note = {
-            "socket": str(path),
-            "host": platform.node(),
-            "pid": pid,
-            "process": identity(pid) or "",
-            "since": time.time(),
-            "laboratory": LAB_PROTOCOL_VERSION,
-        }
+        await self._listen()
         (self._home / END).unlink(missing_ok=True)
-        await asyncio.to_thread(write_json, self._note, note)
-        logger.info("waiting for the host at a socket file", path=str(path))
-        self._alive = asyncio.create_task(self._show_alive(note))
+        facts = {"socket": self._socket, "laboratory": LAB_PROTOCOL_VERSION}
+        await asyncio.to_thread(partial(self._claim.take, **facts))
+        self._alive = asyncio.create_task(self._show_alive())
+
+    async def _listen(self) -> None:
+        """Wait at a new socket file, in the first place that takes one."""
+        why: OSError | None = None
+        for place in _places():
+            try:
+                folder = await asyncio.to_thread(_own_folder, place)
+            except OSError as exc:
+                why = exc
+                continue
+            path = folder / "s"
+            try:
+                self._server = await asyncio.start_unix_server(self._came, path)
+            except OSError as exc:
+                why = exc
+                await asyncio.to_thread(_remove, folder)
+                continue
+            self._folder = folder
+            logger.info("waiting for the host at a socket file", path=str(path))
+            return
+        raise why or FileNotFoundError("no folder for a socket file")
+
+    async def _leave_folder(self) -> None:
+        self._server.close()
+        await asyncio.to_thread(_remove, self._folder)
+
+    @property
+    def _socket(self) -> str:
+        return str(self._folder / "s")
 
     def _clear_after_former(self) -> None:
         """Take away the folder of a worker here that was killed."""
-        note = read_note(self._home)
+        note = read_claim(self._home / NOTE)
         folder = Path(note.get("socket") or "/").parent
-        if note.get("host") == platform.node() and folder.name.startswith(_PREFIX):
-            shutil.rmtree(folder, ignore_errors=True)
+        if held(note) is Held.NOBODY and folder.name.startswith(_PREFIX):
+            _remove(folder)
 
     async def _came(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
@@ -145,30 +160,57 @@ class MeetingTransport:
             # Its other end is gone, or the host would not have come again.
             await self._now.close()
 
-    async def _show_alive(self, note: dict[str, Any]) -> None:
+    async def _show_alive(self) -> None:
         while True:
-            await asyncio.sleep(ALIVE_SECONDS)
-            if self._now is not None and self._now.is_alive:
-                self._parted_at = awake()
+            await asyncio.sleep(COUNT_SECONDS)
             try:
-                await asyncio.to_thread(self._look, note)
-            except OSError as exc:
+                if not await asyncio.to_thread(os.path.exists, self._socket):
+                    # Something cleaned up there, such as the end of the last login.
+                    await self._leave_folder()
+                    await self._listen()
+                if not await asyncio.to_thread(self._is_wanted):
+                    self.over.set()
+                    return
+            except (OSError, ValueError, KeyError) as exc:
                 logger.warning("the note of the worker is not renewed", error=str(exc))
 
-    def _look(self, note: dict[str, Any]) -> None:
+    def _is_wanted(self) -> bool:
+        """Count on in the note, unless somebody wants the end, started a worker on
+        another computer, or deleted this one; a share may be gone for a moment."""
         if (self._home / END).exists():
-            self.over.set()
-        elif self._home.is_dir():
-            write_json(self._note, note)
-        else:
-            # The user has deleted this worker.
-            self.over.set()
+            return False
+        try:
+            is_mine = self._claim.renew(socket=self._socket)
+        except FileNotFoundError:
+            self._missed += 1
+            return self._missed < _MOST_MISSED
+        self._missed = 0
+        return is_mine
 
 
-def _short_folder() -> str:
-    """A folder of this computer for a socket, whose path may have 100 signs."""
-    named = tempfile.gettempdir()
-    return named if len(named) < 60 else "/tmp"
+def _places() -> list[str]:
+    """The folders of this computer that may take a socket file.
+
+    That of the login comes late: it is gone with the last login, and then the line.
+    """
+    named = [tempfile.gettempdir(), "/tmp", os.environ.get("XDG_RUNTIME_DIR", "")]
+    named.append("/var/tmp")
+    return [one for one in dict.fromkeys(named) if one and len(one) < _MOST_OF_A_PATH]
+
+
+def _remove(folder: Path | None) -> None:
+    if folder is not None:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def _own_folder(place: str) -> Path:
+    """A new folder in ``place`` that nobody else can open; raises ``OSError``."""
+    folder = Path(tempfile.mkdtemp(prefix=_PREFIX, dir=place))
+    found = folder.lstat()
+    if found.st_uid != os.getuid() or stat.S_IMODE(found.st_mode) & 0o077:
+        folder.rmdir()
+        raise PermissionError(f"others can open what is made in {place}")
+    return folder
 
 
 __all__ = ["MeetingTransport"]

@@ -9,8 +9,8 @@ REASONS = {
     "already": "This server is a machine here already: {name}",
     "disk_full": "There is not enough room at the server: {folder} has {free} MB free, KT "
     "needs {needed} MB. Make room there, or add the server again with another folder",
-    "kept_elsewhere": "Another KohakuTerrarium on this computer keeps the servers. Add "
-    "this one there, or end that KohakuTerrarium",
+    "kept_elsewhere": "Another KohakuTerrarium with the same settings folder keeps the "
+    "servers. Add this one there, or end that KohakuTerrarium",
     "no_build": "There is no {what} for this kind of computer ({machine})",
     "no_internet": "The server has no way to the Python libraries, and this computer could "
     "not fetch them for it either",
@@ -30,8 +30,8 @@ STEPS = {
     "node": "Going on to {node}, where this machine works",
     "move": "Moving this machine away from {node}",
     "look": "Looking for a KT there",
-    "python": "Bringing a Python",
-    "send": "Sending KT: {done} of {whole} MB",
+    "python": "Preparing KT, which takes about {needs} MB there",
+    "send": "Sending KT: {done} of {whole} MB. It takes about {needs} MB there",
     "unpack": "Unpacking",
     "libraries": "Getting the libraries {library}",
     "fetch": "The server does not get to the libraries. This computer fetches them",
@@ -55,11 +55,11 @@ WORDS = {
         "Auf dem Server ist zu wenig Platz: {folder} hat {free} MB frei, KT braucht {needed} MB. Schaffe dort Platz oder füge den Server mit einem anderen Ordner noch einmal hinzu",
     ),
     REASONS["kept_elsewhere"]: (
-        "這台電腦上的另一個 KohakuTerrarium 正在管理這些伺服器。請在那邊加入，或先結束它",
-        "这台电脑上的另一个 KohakuTerrarium 正在管理这些服务器。请在那边添加，或先结束它",
-        "このコンピューターの別の KohakuTerrarium がサーバーを受け持っています。そちらで追加するか、それを終了してください",
-        "이 컴퓨터의 다른 KohakuTerrarium이 서버를 맡고 있습니다. 그쪽에서 추가하거나 그것을 종료하세요",
-        "Ein anderes KohakuTerrarium auf diesem Computer kümmert sich um die Server. Füge ihn dort hinzu oder beende jenes",
+        "另一個使用同一個設定資料夾的 KohakuTerrarium 正在管理這些伺服器。請在那邊加入，或先結束它",
+        "另一个使用同一个配置文件夹的 KohakuTerrarium 正在管理这些服务器。请在那边添加，或先结束它",
+        "同じ設定フォルダーを使う別の KohakuTerrarium がサーバーを受け持っています。そちらで追加するか、それを終了してください",
+        "같은 설정 폴더를 쓰는 다른 KohakuTerrarium이 서버를 맡고 있습니다. 그쪽에서 추가하거나 그것을 종료하세요",
+        "Ein anderes KohakuTerrarium mit demselben Einstellungsordner kümmert sich um die Server. Füge ihn dort hinzu oder beende jenes",
     ),
     REASONS["no_build"]: (
         "{what} 沒有給這種電腦（{machine}）的版本",
@@ -160,18 +160,18 @@ WORDS = {
         "Sehe nach, ob dort ein KT ist",
     ),
     STEPS["python"]: (
-        "準備 Python",
-        "准备 Python",
-        "Python を用意しています",
-        "Python을 준비하는 중",
-        "Bringe ein Python hin",
+        "準備 KT，在那裡大約占 {needs} MB",
+        "准备 KT，在那里大约占 {needs} MB",
+        "KT を用意しています。そこで約 {needs} MB 使います",
+        "KT를 준비하는 중. 그곳에서 약 {needs} MB를 씁니다",
+        "Bereite KT vor, das dort etwa {needs} MB braucht",
     ),
     STEPS["send"]: (
-        "傳送 KT：{done} / {whole} MB",
-        "发送 KT：{done} / {whole} MB",
-        "KT を送っています：{done} / {whole} MB",
-        "KT를 보내는 중: {done} / {whole} MB",
-        "Schicke KT: {done} von {whole} MB",
+        "傳送 KT：{done} / {whole} MB，在那裡大約占 {needs} MB",
+        "发送 KT：{done} / {whole} MB，在那里大约占 {needs} MB",
+        "KT を送っています：{done} / {whole} MB。そこで約 {needs} MB 使います",
+        "KT를 보내는 중: {done} / {whole} MB. 그곳에서 약 {needs} MB를 씁니다",
+        "Schicke KT: {done} von {whole} MB. Es braucht dort etwa {needs} MB",
     ),
     STEPS["unpack"]: (
         "解壓縮中",

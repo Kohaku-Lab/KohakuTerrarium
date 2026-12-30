@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.laboratory.pairing.joined import Joined, JoinedFile
-from kohakuterrarium.laboratory.pairing.meeting import END, NOTE, read_note
+from kohakuterrarium.laboratory.pairing.meeting import END, NOTE
 from kohakuterrarium.machines.by_ssh.there.look import environment, worker_at
 from kohakuterrarium.machines.by_ssh.there.place import (
     FROM,
@@ -25,6 +25,7 @@ from kohakuterrarium.machines.by_ssh.there.place import (
     installs,
     python_of,
 )
+from kohakuterrarium.utils.process.claim import SILENT_SECONDS, Watch, read_claim
 from kohakuterrarium.utils.file.private import write_private_text
 
 LOG = "worker.log"
@@ -32,6 +33,8 @@ _LOG_LIMIT = 5_000_000
 # The first start on a slow share reads thousands of files.
 _START_S, _END_S, _LOOK_S = 180.0, 45.0, 0.2
 _TAIL = 2000
+# A worker there hears of it at its next count, and has time to end.
+_END_ELSEWHERE_S = SILENT_SECONDS + 10.0
 # An install takes no longer.
 _COMING_S = 3600.0
 
@@ -102,29 +105,46 @@ def _tail(log: Path, began: int) -> str:
 
 
 async def end(folder: str, worker: str) -> bool:
-    """End the worker, also one at another computer with this home; whether it ended."""
+    """End the worker, also one at another computer with this home; whether it ended.
+
+    One at another computer has ended too when it does not count on: that computer is off
+    or cut from the home, and the worker ends by itself when it finds its note gone.
+    """
     home = home_of(folder, worker)
     now = await asyncio.to_thread(worker_at, home)
-    if now["state"] == "off":
-        return True
+    if now["state"] == "elsewhere":
+        return await _end_elsewhere(home)
     if now["state"] == "here":
-        with suppress(ProcessLookupError):
-            os.kill(int(read_note(home)["pid"]), signal.SIGTERM)
-    else:
-        (home / END).write_text("", encoding="utf-8")
+        await _end_here(home)
+    # One that was killed left it.
+    (home / NOTE).unlink(missing_ok=True)
+    return True
+
+
+async def _end_here(home: Path) -> None:
+    pid = int(read_claim(home / NOTE).get("pid") or 0)
+    with suppress(ProcessLookupError):
+        os.kill(pid, signal.SIGTERM)
     until = asyncio.get_running_loop().time() + _END_S
-    while asyncio.get_running_loop().time() < until:
-        # A worker takes its note away when it ends.
-        if not await asyncio.to_thread((home / NOTE).exists):
-            return True
-        if (await asyncio.to_thread(worker_at, home))["state"] == "off":
-            return True
+    while (await asyncio.to_thread(worker_at, home))["state"] == "here":
+        if asyncio.get_running_loop().time() > until:
+            with suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGKILL)
+            return
         await asyncio.sleep(_LOOK_S)
-    if now["state"] == "here":
-        with suppress(ProcessLookupError):
-            os.kill(int(read_note(home)["pid"]), signal.SIGKILL)
-        return True
-    return False
+
+
+async def _end_elsewhere(home: Path) -> bool:
+    (home / END).write_text("", encoding="utf-8")
+    watch = Watch()
+    until = asyncio.get_running_loop().time() + _END_ELSEWHERE_S
+    while not watch.is_gone(note := await asyncio.to_thread(read_claim, home / NOTE)):
+        if asyncio.get_running_loop().time() > until:
+            return False
+        await asyncio.sleep(_LOOK_S)
+    if note:
+        (home / NOTE).unlink(missing_ok=True)
+    return True
 
 
 async def remove(folder: str, worker: str) -> dict[str, Any]:

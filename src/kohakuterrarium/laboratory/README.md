@@ -321,8 +321,8 @@ host without this knows no empty token and refuses it; the laboratory version is
 A paired worker whose address begins with `ssh://` does not go to its host: `MeetingTransport`
 (`_internal/transport/meeting.py`) has it wait at a socket file and take the line that is brought
 there. `_internal/transport/framed.py` puts the frames on such a line of plain bytes, each behind its
-length; a side that has not proved itself may send no long one. `pairing/meeting.py` reads the note
-that says where a worker waits, with the standard library alone. Who brings the line is
+length; a side that has not proved itself may send no long one. `pairing/meeting.py` has the names of
+the files in the worker's folder; the note is a claim of `utils/process/claim.py`. Who brings the line is
 `machines/by_ssh/`.
 
 ## Error types

@@ -48,6 +48,8 @@ const stands = computed(() => {
     const facts = Object.fromEntries(Object.entries(step).map(([name, value]) => [name, signsShown(String(value))]))
     return { text: t(`bySsh.step.${step.name}`, facts).trim(), tone: "muted" }
   }
+  // Nothing works yet at a server that never was a machine.
+  if (state === "again" && !props.server.pairing) return { text: t("bySsh.state.again.new"), tone: "warn" }
   // What it waits for stands below.
   if (state === "stopped") return { text: "", tone: "muted" }
   return { text: t(`bySsh.state.${state}`), tone: TONES[state] || "muted" }
