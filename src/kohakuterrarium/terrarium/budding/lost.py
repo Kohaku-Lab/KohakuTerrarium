@@ -69,9 +69,7 @@ def is_safe(git: Git, own: "OwnFolder", repo: Repo, there: Files, born: int) -> 
     ``there`` are its files, and ``born`` is when it was whole, in nanoseconds.
     """
     root, kept = repo.root, repo.git_dir
-    if any((kept / name).exists() for name in _UNDER_WAY):
-        return False
-    if any(one.is_file() for one in (kept / "refs").rglob("*")):
+    if _is_under_way(kept):
         return False
     source = Path(own.source)
     if repo_at(source) is None:
@@ -82,6 +80,37 @@ def is_safe(git: Git, own: "OwnFolder", repo: Repo, there: Files, born: int) -> 
         and not _left_commits(git, own, repo, source)
         and not _changed_unseen(git, root, there, born)
         and all(_can_be_made_again(root, _ignored(git, root)))
+    )
+
+
+def is_spent(git: Git, own: "OwnFolder", common: Path, kept: Path) -> bool:
+    """Whether nothing is lost with what Git has of a copy whose files are gone.
+
+    ``kept`` is the folder it has for that worktree in the repository ``common``. Its
+    commits are in another branch, and nothing was staged that is in none.
+    """
+    if _is_under_way(kept):
+        return False
+    head = (kept / "HEAD").read_text("utf-8").strip()
+    log = kept / "logs" / "HEAD"
+    went = "\tcheckout: " in (log.read_text("utf-8", "replace") if log.exists() else "")
+    if went or head != f"ref: refs/heads/{own.branch}":
+        return False
+    commits = [own.commit]
+    if tip := tip_of(git, common, own.branch):
+        others = (f"--exclude={own.branch}", "--branches", "--tags", "--remotes")
+        if git(common, "rev-list", "--max-count=1", tip, "--not", *others).strip():
+            return False
+        commits.append(tip)
+    if not (kept / "index").exists():
+        return True
+    trees = [git(common, "rev-parse", f"{one}^{{tree}}").strip() for one in commits]
+    return git.staged_in(common, kept / "index") in trees
+
+
+def _is_under_way(kept: Path) -> bool:
+    return any((kept / name).exists() for name in _UNDER_WAY) or any(
+        one.is_file() for one in (kept / "refs").rglob("*")
     )
 
 
@@ -185,4 +214,4 @@ def _can_be_made_again(root: Path, names: Iterable[str]) -> Iterable[bool]:
     return (is_cache((root / name).parent) for name in names)
 
 
-__all__ = ["Files", "files_in", "is_safe", "tip_of"]
+__all__ = ["Files", "files_in", "is_safe", "is_spent", "tip_of"]

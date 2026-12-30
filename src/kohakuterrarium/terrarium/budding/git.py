@@ -72,6 +72,12 @@ class Git:
         files = self(tree, *_WHOLE, "write-tree", index=index).strip()
         return State(self(tree, "rev-parse", "HEAD").strip(), staged, files)
 
+    def staged_in(self, common: Path, index: Path) -> str:
+        """The hash of the tree in the ``index`` of a worktree that is gone."""
+        copy = self._scratch / "lost"
+        shutil.copy2(index, copy)
+        return self(common, *_WHOLE, "write-tree", index=copy).strip()
+
     def _unmark(self, tree: Path, index: Path) -> None:
         """Take the marks away by which Git passes over changes of a file.
 

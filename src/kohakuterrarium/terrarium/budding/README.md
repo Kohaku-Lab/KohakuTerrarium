@@ -54,6 +54,9 @@ Callers use `Terrarium.bud` and `Terrarium.give_back`. A bud that a creature ask
   commits left by a checkout, an operation half done. Between the look and the removal no file may have changed.
 - What the bud gave up itself (reset, amend, a changed file mode with `core.fileMode=false`) does not count. A stash is
   in the repository of the project and stays there.
+- `kt self-uninstall --purge` tidies every copy and leaves those that hold work (`cli/uninstall/buds.py`).
+- When the folder of KT is gone, Git still has `kt-bud.json` of its copies: `make_own` has it forget those that lay
+  below the same place, unless `is_spent()` finds commits or staged content that nothing else has.
 - `git worktree prune` is never run: it would drop other worktrees of the user whose disk is not there.
 
 What a user sees of it is in `docs/en/guides/become-two.md`.

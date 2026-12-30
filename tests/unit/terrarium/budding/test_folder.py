@@ -1,6 +1,7 @@
 """The copy of a project that a bud works in goes only when nothing in it would be lost."""
 
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -240,6 +241,46 @@ def test_a_removal_that_was_cut_off_is_finished(tmp_path):
     assert not away.exists()
     assert source.git("branch", "--format=%(refname:short)") == "main"
     assert len(source.git("worktree", "list").splitlines()) == 1
+
+
+@pytest.mark.parametrize(
+    ("happened", "goes"),
+    [
+        (_nothing, True),
+        (_uncommitted, True),
+        (_merged, True),
+        (_committed, False),
+        (_staged_only, False),
+        (_locked, False),
+        (_beside_its_branch, False),
+        (_left_a_commit, False),
+    ],
+)
+def test_what_git_has_of_a_copy_that_is_gone_goes_with_the_next_bud(
+    tmp_path, happened, goes
+):
+    """Somebody deleted the folder of KT. A worktree of theirs may be on a disk that is
+    not there, and another KT may have its folder there."""
+    source = Tree(tmp_path / "project")
+    source.commit(**{"a.txt": "one\n"})
+    source.write("open.txt", "not committed\n")
+    own = make_own(str(source.root), tmp_path / "kt/buds", "bee")
+    make_own(str(source.root), tmp_path / "other/buds", "ant")
+    source.git("worktree", "add", "-q", "-b", "side", str(tmp_path / "disk"))
+    copy = object.__new__(Tree)
+    copy.root = tmp_path / own.root
+    happened(source, copy)
+    for folder in ("kt", "other", "disk"):
+        shutil.rmtree(tmp_path / folder, onerror=_writable)
+
+    make_own(str(source.root), tmp_path / "kt/buds", "cat")
+
+    left = {"main", "side", "kt/ant", "kt/cat", *(() if goes else ("kt/bee",))}
+    assert set(source.git("branch", "--format=%(refname:short)").split()) == left
+    trees = source.git("worktree", "list", "--porcelain")
+    assert set(re.findall("^branch refs/heads/(.*)$", trees, re.M)) == left - (
+        {"kt/bee"} if happened is _beside_its_branch else set()
+    )
 
 
 def test_two_buds_of_one_name_get_a_branch_each(tmp_path):
