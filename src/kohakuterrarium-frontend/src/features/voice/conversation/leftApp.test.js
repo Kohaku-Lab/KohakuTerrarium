@@ -3,11 +3,23 @@ import { createPinia, setActivePinia } from "pinia"
 import { nextTick, ref } from "vue"
 import { afterEach, expect, it, vi } from "vitest"
 
+const look = vi.hoisted(() => ({ loaded: [], settings: 0 }))
 vi.mock("@/platform/api/voice", () => ({
   voiceAPI: {
-    settings: async () => ({ models: [] }),
+    settings: async () => {
+      look.settings++
+      return { models: [] }
+    },
     hear: async () => {
       throw new Error("the server must not hear this")
+    },
+  },
+}))
+vi.mock("@/features/voice/recognizers", () => ({
+  browserRecognizers: {
+    load: async (selector) => {
+      look.loaded.push(selector)
+      return async () => "words"
     },
   },
 }))
@@ -29,6 +41,12 @@ it("is paused when the app of a phone is left before anything was heard, and goe
       const detail = { what: "mic", detail: { state: answer } }
       if (what === "mic-start")
         queueMicrotask(() => window.dispatchEvent(new CustomEvent("kt-hand", { detail })))
+      if (what === "mic-stop")
+        queueMicrotask(() =>
+          window.dispatchEvent(
+            new CustomEvent("kt-hand", { detail: { what: "mic", detail: { state: "off" } } }),
+          ),
+        )
       return JSON.stringify(what === "can" ? { mic: true } : {})
     },
   }
@@ -59,13 +77,34 @@ it("is paused when the app of a phone is left before anything was heard, and goe
   expect(talk.state.value).toBe("off")
 })
 
-it("does not open the microphone or ask the server when a model of this browser is chosen", async () => {
+it("uses a model of this browser with the microphone of the phone, without asking the server for a model", async () => {
   setActivePinia(createPinia())
+  look.loaded = []
+  look.settings = 0
   chooseClient({ selector: "ext:kt-qa/ear", label: "Ear" })
   const asked = []
   window.KohakuBridge = {
     place: () => "{}",
-    hand: (what) => (asked.push(what), JSON.stringify(what === "can" ? { mic: true } : {})),
+    hand: (what) => {
+      asked.push(what)
+      if (what === "mic-start")
+        queueMicrotask(() =>
+          window.dispatchEvent(
+            new CustomEvent("kt-hand", {
+              detail: { what: "mic", detail: { state: "on" } },
+            }),
+          ),
+        )
+      if (what === "mic-stop")
+        queueMicrotask(() =>
+          window.dispatchEvent(
+            new CustomEvent("kt-hand", {
+              detail: { what: "mic", detail: { state: "off" } },
+            }),
+          ),
+        )
+      return JSON.stringify(what === "can" ? { mic: true } : {})
+    },
   }
   let talk
   const box = mount({
@@ -81,8 +120,15 @@ it("does not open the microphone or ask the server when a model of this browser 
     },
   })
   await talk.open()
-  expect(talk.state.value).toBe("failed")
-  expect(talk.problem.value?.code).toBe("client_talk")
-  expect(asked).not.toContain("mic-start")
+  expect(talk.state.value).toBe("open")
+  expect(talk.bound.value).toEqual({
+    kind: "client",
+    selector: "ext:kt-qa/ear",
+    label: "Ear",
+  })
+  expect(asked).toContain("mic-start")
+  expect(look.loaded).toEqual(["ext:kt-qa/ear"])
+  expect(look.settings).toBe(0)
   box.unmount()
+  expect(talk.state.value).toBe("off")
 })

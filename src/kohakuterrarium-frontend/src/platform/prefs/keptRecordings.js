@@ -29,14 +29,15 @@ async function within(mode, work) {
       store.transaction.oncomplete = resolve
       store.transaction.onabort = () => reject(store.transaction.error)
     })
-    return asked.result ?? null
+    return asked?.result ?? null
   } catch {
     return null
   }
 }
 
-/** Keep `{ samples, ... }` for the conversation `place`; what was kept over a week ago goes. */
+/** Keep `{ samples, ... }` for the conversation `place`; tells the time it is known by. A record over a week old goes. */
 export async function keepRecording(place, recording) {
+  const at = (recording.at ??= Date.now())
   await within("readwrite", (store) => {
     const asked = store.openCursor()
     asked.addEventListener("success", () => {
@@ -45,11 +46,25 @@ export async function keepRecording(place, recording) {
       if (Date.now() - cursor.value.at > WEEK_MS) cursor.delete()
       cursor.continue()
     })
-    return store.put({ ...recording, at: recording.at ?? Date.now() }, place)
+    return store.put({ ...recording, at }, place)
   })
+  return at
 }
 
 export const keptRecording = (place) => within("readonly", (store) => store.get(place))
-export const dropRecording = (place) => within("readwrite", (store) => store.delete(place))
+
+/** Delete the recording of `place` when it is the one made at `at`; one kept meanwhile stays. */
+export const dropRecording = (place, at) => {
+  if (at == null) return Promise.resolve(null)
+  return within("readwrite", (store) => {
+    const asked = store.get(place)
+    asked.addEventListener("success", () => {
+      const stored = asked.result
+      if (stored && stored.at === at) store.delete(place)
+    })
+    return asked
+  })
+}
+
 /** Delete all of them, as when somebody logs out. */
 export const dropRecordings = () => within("readwrite", (store) => store.clear())

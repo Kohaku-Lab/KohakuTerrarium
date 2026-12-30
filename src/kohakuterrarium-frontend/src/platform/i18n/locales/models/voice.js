@@ -21,7 +21,7 @@ export default {
     "voiceModel.nothing": "None yet",
     "voiceModel.browser": "In this browser",
     "voiceModel.browserHint":
-      "Runs in this browser only. The recording does not leave this device.",
+      "Only for this browser. The package receives the recording instead of the KT host. Choose a package you trust.",
     "voiceModel.browserServer": "The model of KT",
     "voiceModel.browserMissing": "Not available in this browser now.",
     "voiceModel.here": "On this computer",
@@ -95,7 +95,8 @@ export default {
     "voiceModel.usual": "用現有的第一個",
     "voiceModel.nothing": "還沒有",
     "voiceModel.browser": "在這個瀏覽器裡",
-    "voiceModel.browserHint": "只在這個瀏覽器裡執行，錄音不會離開這台裝置。",
+    "voiceModel.browserHint":
+      "選擇只對目前的瀏覽器生效。錄音交給套件處理，不送到 KT 主機。請只選擇你信任的套件。",
     "voiceModel.browserServer": "用 KT 的模型",
     "voiceModel.browserMissing": "現在不能在這個瀏覽器裡使用。",
     "voiceModel.here": "在這台電腦上",
@@ -167,7 +168,8 @@ export default {
     "voiceModel.usual": "自动选第一个可用的",
     "voiceModel.nothing": "还没有",
     "voiceModel.browser": "在这个浏览器里",
-    "voiceModel.browserHint": "只在这个浏览器里运行，录音不会离开这台设备。",
+    "voiceModel.browserHint":
+      "选择仅对当前浏览器生效。录音交给扩展包处理，不发给 KT 主机。请只选择你信任的包。",
     "voiceModel.browserServer": "用 KT 的模型",
     "voiceModel.browserMissing": "现在不能在这个浏览器里使用。",
     "voiceModel.here": "在这台电脑上",
@@ -240,7 +242,8 @@ export default {
     "voiceModel.usual": "使える最初のもの",
     "voiceModel.nothing": "まだなし",
     "voiceModel.browser": "このブラウザーで",
-    "voiceModel.browserHint": "このブラウザーの中だけで動き、録音はこの端末から出ません。",
+    "voiceModel.browserHint":
+      "このブラウザーだけの設定です。録音は KT ホストではなくパッケージに渡されます。信頼できるものを選んでください。",
     "voiceModel.browserServer": "KT のモデルを使う",
     "voiceModel.browserMissing": "今はこのブラウザーで使えません。",
     "voiceModel.here": "このコンピューターで",
@@ -314,7 +317,8 @@ export default {
     "voiceModel.usual": "쓸 수 있는 첫 번째 모델",
     "voiceModel.nothing": "아직 없음",
     "voiceModel.browser": "이 브라우저에서",
-    "voiceModel.browserHint": "이 브라우저에서만 돌고, 녹음은 이 기기를 떠나지 않습니다.",
+    "voiceModel.browserHint":
+      "이 브라우저에만 적용됩니다. 녹음은 KT 호스트 대신 패키지가 받습니다. 신뢰하는 패키지만 선택하세요.",
     "voiceModel.browserServer": "KT의 모델 사용",
     "voiceModel.browserMissing": "지금은 이 브라우저에서 쓸 수 없습니다.",
     "voiceModel.here": "이 컴퓨터에서",
@@ -390,7 +394,7 @@ export default {
     "voiceModel.nothing": "Noch keines",
     "voiceModel.browser": "In diesem Browser",
     "voiceModel.browserHint":
-      "Läuft nur in diesem Browser; die Aufnahme verlässt dieses Gerät nicht.",
+      "Nur für diesen Browser. Das Paket erhält die Aufnahme statt des KT-Hosts. Wähle nur ein Paket, dem du vertraust.",
     "voiceModel.browserServer": "Das Modell von KT verwenden",
     "voiceModel.browserMissing": "In diesem Browser gerade nicht verfügbar.",
     "voiceModel.here": "Auf diesem Computer",

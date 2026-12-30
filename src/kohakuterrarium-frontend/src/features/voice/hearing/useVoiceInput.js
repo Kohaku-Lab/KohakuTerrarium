@@ -1,14 +1,14 @@
 import { computed, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from "vue"
 
 import { browserRecognizers } from "@/features/voice/recognizers"
-import { voiceAPI } from "@/platform/api/voice"
 import { dropRecording, keepRecording, keptRecording } from "@/platform/prefs/keptRecordings"
 import { aboutFailure, failureOf } from "@/features/voice/hearing/failure"
-import { currentClient } from "@/features/voice/hearing/client"
+import { clientChosen, currentClient } from "@/features/voice/hearing/client"
+import { hearWith, sourceAt } from "@/features/voice/hearing/hearWith"
 import { hearingModel, lookForModel } from "@/features/voice/hearing/model"
 import { leaveMicrophone, takeMicrophone } from "@/features/voice/microphone/holder"
 import { microphoneProblem, openMicrophone, reasonOf } from "@/features/voice/microphone/microphone"
-import { joined, secondsOf, toWav } from "@/features/voice/microphone/sound"
+import { joined, secondsOf } from "@/features/voice/microphone/sound"
 import { languageSaid } from "@/features/voice/prefs"
 import { stopReading } from "@/features/voice/reading/reader"
 import { handAndHear, phoneListens } from "@/platform/device/phoneHands"
@@ -43,6 +43,8 @@ export function useVoiceInput({ place, names, write }) {
   const done = shallowRef(null)
   /** The source the recording under way began with, `{ kind, selector?, label? }`. */
   const bound = shallowRef(null)
+  /** The source of one retry only, chosen by the user; it is cleared as it is used. */
+  let oneShot = null
 
   const hasRecording = computed(() => state.value === "failed" && problem.value?.kept === true)
 
@@ -51,12 +53,27 @@ export function useVoiceInput({ place, names, write }) {
     state.value = "failed"
   }
 
-  /** What a recording is written down by: the recognizer of this browser, or the model of KT. */
-  function sourceAt(client) {
-    return client
-      ? { kind: "client", selector: client.selector, label: client.label }
-      : { kind: "server" }
-  }
+  /** Where the next retry of the waiting recording goes: its own source, or for an old record the choice now. */
+  const retrySource = computed(() => {
+    if (!kept || !["failed", "dropped"].includes(state.value)) return null
+    return kept.model ?? sourceAt(clientChosen.value)
+  })
+
+  /** Whether a plain retry would cross the choice made in this browser. */
+  const retryBlocked = computed(() => retrySource.value?.kind === "server" && !!clientChosen.value)
+
+  /** Other destinations for this one recording, which leave the choice in this browser as it is. */
+  const retryOptions = computed(() => {
+    const waiting = retrySource.value
+    if (!kept?.samples || !waiting) return []
+    const chosen = clientChosen.value
+    const options = []
+    if (waiting.kind === "client" || chosen)
+      options.push({ kind: "server", source: { kind: "server" } })
+    if (chosen && (waiting.kind !== "client" || waiting.selector !== chosen.selector))
+      options.push({ kind: "client", source: sourceAt(chosen), label: chosen.label })
+    return options
+  })
 
   function begin(at, model) {
     pieces = []
@@ -151,7 +168,7 @@ export function useVoiceInput({ place, names, write }) {
     if (state.value !== "recording" || !microphone) return
     await close()
     if (secondsOf(kept.samples) < SHORTEST_S) return rest()
-    void keepRecording(kept.place, { ...kept })
+    void keepRecording(kept.place, kept)
     await writeDown()
   }
 
@@ -173,59 +190,35 @@ export function useVoiceInput({ place, names, write }) {
     const mine = ++attempt
     const recording = kept
     const chosen = currentClient()
-    const source = recording.model ?? sourceAt(chosen)
-    if (source.kind === "server" && chosen) {
+    const bound = recording.model ?? sourceAt(chosen)
+    const explicit = oneShot
+    oneShot = null
+    const source = explicit ?? bound
+    if (source.kind === "server" && chosen && !explicit) {
       if (place() !== recording.place) return rest()
       return fail("model_changed", { detail: chosen.label, kept: true })
     }
     state.value = "writing"
     problem.value = null
     asked = new AbortController()
+    const { signal } = asked
+    let heard = false
     try {
       const { samples, ...said } = recording
-      let text, name
-      if (source.kind === "client") {
-        const engine = await browserRecognizers.load(source.selector)
-        if (mine !== attempt) return
-        if (!engine) {
-          if (place() !== recording.place) return rest()
-          return fail("client_missing", { detail: source.label, kept: true })
-        }
-        text = await engine({
-          samples: samples.slice(),
-          language: said.language,
-          signal: asked.signal,
-        })
-        name = source.label
-      } else {
-        ;({ text, name } = await voiceAPI.hear(toWav(samples), said, asked.signal))
-      }
+      const { text, name } = await hearWith(source, samples, said, signal)
       if (mine !== attempt) return
-      if (typeof text !== "string") throw new TypeError("Voice recognizer must return text")
-      if (!text.trim()) {
-        void dropRecording(recording.place)
-        if (place() !== recording.place) return rest()
-        kept = null
-        return fail("silent")
-      }
+      heard = true
       const written = write(recording.place, text)
-      void dropRecording(recording.place)
+      void dropRecording(recording.place, recording.at)
       kept = null
       if (place() !== recording.place) return rest()
       done.value = { ...written, model: name }
       state.value = "written"
     } catch (error) {
-      if (mine !== attempt) return
-      if (source.kind === "client") {
-        if (place() !== recording.place) return rest()
-        return fail("client_failed", {
-          detail: String(error?.message || error || ""),
-          kept: true,
-        })
-      }
-      const code = failureOf(error)
+      if (mine !== attempt || signal.aborted) return
+      const code = heard ? "failed" : failureOf(error)
       const lost = code === "silent"
-      if (lost) void dropRecording(recording.place)
+      if (lost) void dropRecording(recording.place, recording.at)
       if (place() !== recording.place) return rest()
       if (lost) kept = null
       fail(code, { ...aboutFailure(error), kept: !lost })
@@ -244,12 +237,23 @@ export function useVoiceInput({ place, names, write }) {
     fail("waits", { kept: true })
   }
 
-  const retry = () => kept?.samples && writeDown()
+  const retry = () => {
+    if (!kept?.samples) return
+    oneShot = null
+    return writeDown()
+  }
+
+  /** Retry the waiting recording through `source` once; the choice kept in this browser stays. */
+  function retryWith(source) {
+    if (!kept?.samples || !source) return
+    oneShot = source
+    return writeDown()
+  }
 
   /** Leave the line over the box; a recording that was not written down is deleted. */
   async function dismiss() {
     const isDropped = hasRecording.value || state.value === "dropped"
-    if (isDropped && kept) await dropRecording(kept.place)
+    if (isDropped && kept) await dropRecording(kept.place, kept.at)
     done.value = null
     await rest()
   }
@@ -296,6 +300,10 @@ export function useVoiceInput({ place, names, write }) {
     stop,
     cancel,
     retry,
+    retryWith,
+    retrySource,
+    retryBlocked,
+    retryOptions,
     dismiss,
     undo,
     /** Show a recording that waits here since it could not be written down. */

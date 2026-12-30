@@ -419,11 +419,25 @@ def test_a_package_writes_down_what_is_said_in_the_browser(tmp_path, browser):
             uploads = sum("/api/voice/hear" in url for url in requests)
             return uploads, len(service.asked)
 
+        def said_by_user() -> list[str]:
+            events = server.get(f"/api/sessions/{sid}/creatures/Karyo/history")[
+                "events"
+            ]
+            return [
+                json.dumps(event["content"])
+                for event in events
+                if event.get("type") == "user_message"
+            ]
+
         def open_session() -> None:
             page.goto(f"{server.url}/?open=session/{sid}")
 
+        def drawer(section: str = "voice") -> None:
+            page.goto(f"{server.url}/?open=settings/{section}")
+            page.locator("[data-place=voice-model] button").click(timeout=SHOWN)
+
         def choose(which: str) -> None:
-            page.goto(f"{server.url}/?open=settings/voice")
+            drawer()
             page.locator(f"[data-test='voice-browser-{which}']").click(timeout=SHOWN)
 
         def is_now(state: str) -> None:
@@ -451,7 +465,7 @@ def test_a_package_writes_down_what_is_said_in_the_browser(tmp_path, browser):
             is_now("written")
 
         def missing_is_told() -> None:
-            page.goto(f"{server.url}/?open=settings/voice")
+            drawer()
             page.locator("[data-test=voice-browser-missing]").wait_for(timeout=SHOWN)
             open_session()
             before_problem = page.locator("[data-test=voice-problem]").inner_text()
@@ -463,26 +477,79 @@ def test_a_package_writes_down_what_is_said_in_the_browser(tmp_path, browser):
             )
             assert page.locator("[data-test=voice-retry]").is_visible()
 
-        # A browser-local choice leaves the model of KT as it is.
+        def browser_kept() -> None:
+            check = context.new_page()
+            check.goto(f"{server.url}/?open=settings/models")
+            check.locator("[data-place=voice-model] button").click(timeout=SHOWN)
+            assert (
+                LABEL in check.locator("[data-place=voice-model] button").inner_text()
+            )
+            assert (
+                check.locator(f"[data-test='voice-browser-{SELECTOR}']").get_attribute(
+                    "aria-pressed"
+                )
+                == "true"
+            )
+            assert server.get("/api/settings/voice")["model"] == "house/ear-1"
+            check.close()
+
+        # A browser-local choice leaves the model of KT as it is; its words reach it.
         choose(SELECTOR)
-        assert server.get("/api/settings/voice")["model"] == "house/ear-1"
+        page.goto(f"{server.url}/?open=settings/voice")
+        assert not page.locator("[data-test=voice-talk] input").is_disabled()
+        words = page.locator("[data-test=voice-section] textarea").first
+        words.fill("Quagga", timeout=SHOWN)
+        words.blur()
+        wait_until_sync(
+            lambda: server.get("/api/settings/voice")["words"] == ["Quagga"],
+            what="the words to be kept",
+        )
+        page.locator("[data-test=voice-talk] .el-switch").click(timeout=SHOWN)
+        browser_kept()
+        open_session()
 
         # The extension loads for real; what is said lands at the cursor, not at the server.
-        open_session()
         box.fill("Please say: .")
         box.press("ArrowLeft")
-        page.evaluate("window.__qaAsr = { text: 'where is the till' }")
         assert LABEL in speak()
         is_now("written")
-        assert box.input_value() == "Please say: where is the till."
+        assert box.input_value() == "Please say: the quagga is here."
         assert any(f"/api/ext/{PACKAGE}/ui/" in url for url in requests)
         assert sent() == (0, 0)
 
-        # A recognizer that fails leaves the recording; a retry writes it down.
-        fail_to_hear()
+        # Hands-free with the model in this browser: one pause sends once, nothing uploads.
+        box.fill("")
+        page.evaluate("window.__qaAsr = { text: 'Count it' }")
+        page.locator("[data-test=talk-button]:visible").click(timeout=SHOWN)
+        page.evaluate("window.speaks(false)")
+        page.locator("[data-test=talk-line][data-state=listening]").wait_for(
+            timeout=SHOWN
+        )
+        assert LABEL in page.locator("[data-test=talk-goes-to]").inner_text()
+        page.evaluate("window.speaks(true)")
+        page.locator("[data-test=talk-line][data-state=hearing]").wait_for(
+            timeout=SHOWN
+        )
+        page.wait_for_timeout(800)
+        page.evaluate("window.speaks(false)")
+        page.wait_for_function("() => window.read.includes('Yes.')", timeout=SHOWN)
+        assert len(said_by_user()) == 1
+        assert "Count it" in said_by_user()[0]
+        assert sent() == (0, 0)
+        # End hands the failed recording back to the box, where retry never sends.
+        page.evaluate("window.__qaAsr = { fail: true }; window.speaks(true)")
+        page.locator("[data-test=talk-line][data-state=hearing]").wait_for(
+            timeout=SHOWN
+        )
+        page.evaluate("window.speaks(false)")
+        page.locator("[data-test=talk-line][data-state=failed]").wait_for(timeout=SHOWN)
+        page.locator("[data-test=talk-end]").click()
+        page.locator("[data-test=talk-line]").wait_for(state="detached", timeout=SHOWN)
         write_on_retry("the second try")
         assert box.input_value() == "the second try"
+        assert len(said_by_user()) == 1
         assert sent() == (0, 0)
+        page.evaluate("window.speaks(true)")
 
         # A page that reloads retries with the same recognizer.
         fail_to_hear()
@@ -492,16 +559,28 @@ def test_a_package_writes_down_what_is_said_in_the_browser(tmp_path, browser):
         assert box.input_value() == "after the reload"
         assert sent() == (0, 0)
 
+        # Only this recording goes to KT; the browser's choice stays, and the next one is local.
+        fail_to_hear()
+        assert LABEL in page.locator("[data-test=voice-retry-to]").inner_text()
+        service.texts = ["the host hears it"]
+        before = sent()
+        page.locator("[data-test=voice-retry-kt]").click()
+        is_now("written")
+        assert box.input_value() == "the host hears it"
+        assert sent() == (before[0] + 1, before[1] + 1)
+        assert service.asked[-1].seconds > 0.9
+        browser_kept()
+
         # Choosing the model of KT does not move a kept recording of this browser to it.
         fail_to_hear()
         choose("server")
         open_session()
+        assert LABEL in page.locator("[data-test=voice-retry-to]").inner_text()
         write_on_retry("the original recognizer")
         assert box.input_value() == "the original recognizer"
-        assert sent() == (0, 0)
+        assert sent() == (before[0] + 1, before[1] + 1)
 
-        # A recording made with the model of KT is not handed to a later browser choice;
-        # the way back uploads it again.
+        # A recording made with the model of KT waits for one destination to be chosen.
         box.fill("")
         before = sent()
         service.refusal = (500, {"error": {}})
@@ -510,20 +589,17 @@ def test_a_package_writes_down_what_is_said_in_the_browser(tmp_path, browser):
         assert sent() == (before[0] + 1, before[1] + 1)
         choose(SELECTOR)
         open_session()
-        page.locator("[data-test=voice-retry]").click()
-        page.locator("[data-test=voice-choose]").wait_for(timeout=SHOWN)
-        assert page.locator("[data-test=voice-retry]").is_visible()
-        assert sent() == (before[0] + 1, before[1] + 1)
-        service.texts = ["back to the server"]
-        page.locator("[data-test=voice-choose]").click()
-        page.locator("[data-test=voice-retry]").click()
+        page.locator("[data-test=voice-retry-client]").wait_for(timeout=SHOWN)
+        assert page.locator("[data-test=voice-retry]").count() == 0
+        assert page.locator("[data-test=voice-retry-kt]").is_visible()
+        page.evaluate("window.__qaAsr = { text: 'the browser hears it' }")
+        page.locator("[data-test=voice-retry-client]").click()
         is_now("written")
-        assert box.input_value() == "back to the server"
-        assert sent() == (before[0] + 2, before[1] + 2)
+        assert box.input_value() == "the browser hears it"
+        assert sent() == (before[0] + 1, before[1] + 1)
+        browser_kept()
 
         # A disabled extension is named missing; the kept recording waits and is not sent.
-        choose(SELECTOR)
-        open_session()
         kept_sent = sent()
         fail_to_hear()
         server.http.put(

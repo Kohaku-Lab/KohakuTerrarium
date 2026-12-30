@@ -2,6 +2,8 @@
 
 The dashboard loads the entry when the recognizer is first needed; the test
 steers it through ``window.__qaAsr``: ``{text}`` answers, ``{fail: true}`` fails.
+Without a text it answers ``dictated``, or ``the quagga is here`` when ``Quagga``
+is among the words it was given.
 """
 
 from pathlib import Path
@@ -23,10 +25,10 @@ ui:
 """
 
 ENTRY = """export default (kt) => {
-  kt.registerVoiceRecognizer("ear", async () => {
+  kt.registerVoiceRecognizer("ear", async ({ words = [] }) => {
     const answer = window.__qaAsr ?? {}
     if (answer.fail) throw new Error("the recognizer failed")
-    return answer.text ?? "dictated"
+    return answer.text ?? (words.includes("Quagga") ? "the quagga is here" : "dictated")
   })
 }
 """

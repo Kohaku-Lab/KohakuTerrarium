@@ -4,8 +4,8 @@ import api from "@/platform/api/api"
 
 export const voiceAPI = {
   /** Every model that writes speech down, the chosen one, and the user's own words. */
-  async settings() {
-    return (await api.get("/settings/voice")).data
+  async settings(options) {
+    return (await api.get("/settings/voice", options)).data
   },
   async choose(model) {
     return (await api.put("/settings/voice", { model })).data
