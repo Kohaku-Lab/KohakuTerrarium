@@ -149,6 +149,18 @@ def test_a_server_becomes_a_machine_by_ssh_alone(tmp_path):
         wait_until_sync(lambda: not server.get(SSH)["servers"], what="its end here")
         wait_until_sync(ended, what="the end of its worker", timeout=60)
 
+        # Removed while its line is away, it does not come back with the line.
+        assert host.run("machine", "add", "dev@box").returncode == 0
+        box.turn(on=False)
+        box.cut()
+        _is(server, "again")
+        (paired,) = server.get("/api/remote-access")["machines"]["machines"]
+        server.http.delete(f"/api/remote-access/machines/{paired['id']}")
+        box.turn(on=True)
+        wait_until_sync(lambda: not server.get(SSH)["servers"], what="its end here")
+        wait_until_sync(ended, what="the end of its worker", timeout=60)
+        assert _names(server, "clients") == []
+
 
 def test_a_person_at_the_terminal_adds_a_server(tmp_path, monkeypatch):
     host, box = _makes(tmp_path)

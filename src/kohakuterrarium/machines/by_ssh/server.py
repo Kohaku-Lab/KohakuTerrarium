@@ -203,7 +203,8 @@ class KeptServer:
     # The line
 
     async def _keep(self) -> None:
-        while True:
+        # It may be removed while the next try is waited for.
+        while not await self._is_over():
             self._wake.clear()
             self._in_at = 0.0
             reason: LineError | ServerError
@@ -220,9 +221,7 @@ class KeptServer:
             except Exception as error:
                 logger.exception("a server could not be made a machine")
                 reason = ServerError("failed", f"{type(error).__name__}: {error}")
-            if await self._is_removed():
-                await self._end_there()
-                self._hears.removed(self.server)
+            if await self._is_over():
                 return
             if await self._desk.stays_off(self.server):
                 await self._until_wanted()
@@ -252,9 +251,14 @@ class KeptServer:
             with suppress(asyncio.TimeoutError):
                 await asyncio.wait_for(self._wake.wait(), _LOOK_S)
 
-    async def _is_removed(self) -> bool:
+    async def _is_over(self) -> bool:
+        """Whether the machine was removed here, and with it what is left of it there."""
         known = self.server.pairing
-        return bool(known) and not await self._desk.knows(known)
+        if not known or await self._desk.knows(known):
+            return False
+        await self._end_there()
+        self._hears.removed(self.server)
+        return True
 
     def _tell(self, state: str, reason: LineError | ServerError | None) -> None:
         self.state, self.reason = state, reason
