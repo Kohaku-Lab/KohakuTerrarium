@@ -1040,7 +1040,7 @@ kt machine remove <name> [--keep] [--anyway]
 | `again` | 排除問題後，立刻再連一次。 |
 | `remove` | 結束那裡的工作，並刪除 KT 放在那裡的東西。 |
 | `--keep` | 把 KT 和對話留在伺服器上。 |
-| `--anyway` | 那裡最後寫的內容沒有傳過來時，也刪除那裡的 KT。 |
+| `--anyway` | 就算那裡最後寫的內容沒有傳過來，也刪除那裡的 KT。 |
 | `--home-dir` | 執行中的 KT 的設定目錄，不是平常那個時才需要。 |
 
 ### `kt service`
