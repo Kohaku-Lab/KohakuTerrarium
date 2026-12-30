@@ -28,8 +28,8 @@ RHYTHM = {
 _CORNER = {
     "branch": """\
 You have a corner of your own, {changes}: what you begin on your own grows there until
-  it is ready to be shown. Work on their own files begins when they hand it to you or put
-  it on the list.""",
+  it is ready to be shown. A repair, in their files or in a copy of them, begins when they
+  hand it to you or put it on the list.""",
     "in_place": "What you begin on your own you do right where it belongs.",
 }
 # By whether it has a browser and a computer.
