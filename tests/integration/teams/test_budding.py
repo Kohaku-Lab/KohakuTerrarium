@@ -24,6 +24,7 @@ from kohakuterrarium.terrarium.budding.folder import birth_of, tidy
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
 from tests.helpers.packages.git_tree import Tree
+from tests.helpers.system.links import link_folder
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
@@ -148,9 +149,15 @@ async def test_a_bud_begins_in_a_running_turn_and_is_given_back(tmp_path):
     assert "your half" in said
 
 
-async def test_the_copy_of_a_bud_goes_when_the_bud_leaves_for_good(tmp_path):
+async def test_the_copy_of_a_bud_goes_when_the_bud_leaves_for_good(
+    tmp_path, monkeypatch
+):
     """However a bud leaves, its copy goes unless it holds work; one that may come back
-    finds its copy, and what an earlier run left behind is found later."""
+    finds its copy, and what an earlier run left behind is found later. The folder of KT
+    has two names, as that of an Android app has."""
+    (tmp_path / "data").mkdir()
+    link_folder(home := tmp_path / "user", tmp_path / "data")
+    monkeypatch.setenv("KT_CONFIG_DIR", str(home))
     project = Tree(tmp_path / "project")
     project.commit(**{"a.txt": "one\n"})
     project.write("open.txt", "not committed\n")
@@ -163,7 +170,7 @@ async def test_the_copy_of_a_bud_goes_when_the_bud_leaves_for_good(tmp_path):
             *["fine"] * 9,
         ]
     )
-    sessions = tmp_path / "sessions"
+    sessions, place = home / "sessions", home / "buds"
     where = {"session_dir": str(sessions), "pwd": str(project.root)}
     config = _config("ann")
     config.tools = [ToolConfigItem(name=remove)]
@@ -220,7 +227,6 @@ async def test_the_copy_of_a_bud_goes_when_the_bud_leaves_for_good(tmp_path):
 
     # A bud that comes back with its session finds its copy as it was.
     assert (copies["rest"] / "open.txt").read_text() == "not committed\n"
-    place = copies["rest"].parent.parent
     for copy in (copies["rest"], copies["work"]):
         os.utime(copy / ".git", (0, 0))
     assert sweep(place, [sessions], pause=0) == 0

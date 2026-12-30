@@ -2,7 +2,6 @@
 
 from typing import Any
 
-from kohakuterrarium.session.files import same_session
 from kohakuterrarium.studio.manage.send import answer_there
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.manage.views import Member, SessionView
@@ -81,7 +80,7 @@ class Questions:
         if store is None:
             return False
         home = self._listener.state.session_path
-        own = bool(home) and same_session(store.path, home)
+        own = bool(home) and store.kept_path == home
         return own or started_by(store).get("id") == self._listener.id
 
 

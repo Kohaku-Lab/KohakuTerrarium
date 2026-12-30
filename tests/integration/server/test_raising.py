@@ -5,6 +5,7 @@ and how many messages it has read, the keeper does what a test wrote down for it
 """
 
 import asyncio
+import errno
 import json
 import re
 import time
@@ -25,11 +26,13 @@ from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
 from kohakuterrarium.cli.session_file import resolve_session
 from kohakuterrarium.session.store.lifecycle.alone import is_open_to_write
 from kohakuterrarium.studio.persistence.resume.resume import resume_session
+from kohakuterrarium.studio.raising import record
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terminal.ktui.start.sessions import saved_sessions
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import install_llm_seam
+from kohakuterrarium.utils.file.atomic import write_json
 from tests.helpers.system.links import link_folder
 
 BREW = """\
@@ -395,7 +398,9 @@ def test_the_folder_the_user_picks_is_where_it_is_tried(studio):
     assert "right for the folder of that time" in _Model.read_by_trial[1]
 
 
-def test_a_conversation_is_started_over_whether_or_not_it_is_loaded(studio):
+def test_a_conversation_is_started_over_whether_or_not_it_is_loaded(
+    studio, monkeypatch
+):
     """It is not after a restart of KT, or when nobody looked at the page for a while."""
     studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
     for kind in ("trial", "keeper"):
@@ -421,6 +426,18 @@ def test_a_conversation_is_started_over_whether_or_not_it_is_loaded(studio):
             studio.ask("DELETE", f"/sessions/active/{found}")
         assert studio.raising("/open", kind=kind)[kind]["session_id"]
         assert not studio.raising("/start-over", kind=kind)[kind]["exists"]
+
+    # The disk is full when a new one is noted: it ends, and the next press starts one.
+    def is_full(path: Path, data: Any, **more: Any) -> None:
+        if any(row.get("trial") for row in data["creatures"]):
+            raise OSError(errno.ENOSPC, "No space left on device")
+        write_json(path, data, **more)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(record, "write_json", is_full)
+        studio.raising("/open", 507, kind="trial")
+    assert studio.service.engine.list_creatures() == []
+    assert studio.raising("/open", kind="trial")["trial"]["session_id"]
 
 
 def test_studio_tells_what_a_creature_reads_did_and_cost(studio):

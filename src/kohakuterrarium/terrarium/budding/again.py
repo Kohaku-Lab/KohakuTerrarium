@@ -13,6 +13,7 @@ from kohakuterrarium.terrarium.budding.copies import PLACE, births_in, is_inside
 from kohakuterrarium.terrarium.budding.folder import OwnFolder, make_own, tidy, why_not
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.limits import current_limits
 from kohakuterrarium.utils.logging import get_logger
 
@@ -46,6 +47,7 @@ class GoneCopies:
         return None if why_not(project) else (own, project)
 
     def _copy_at(self, folder: str) -> OwnFolder | None:
+        folder = real_path(folder)
         found = (own for own in self._births or () if is_inside(folder, own.root))
         return next(found, None)
 
@@ -55,7 +57,7 @@ class GoneCopies:
         for _ in self._births or ():
             if os.path.isdir(folder) or (above := self._copy_at(folder)) is None:
                 break
-            inside = os.path.relpath(folder, above.root)
+            inside = os.path.relpath(real_path(folder), above.root)
             folder = os.path.normpath(os.path.join(above.source, inside))
         return folder
 
@@ -79,7 +81,7 @@ class GoneCopies:
             self._made[old.root] = new
         if (new := self._made[old.root]) is None:
             return project, None
-        now = Path(new.root) / os.path.relpath(folder, old.root)
+        now = Path(new.root) / os.path.relpath(real_path(folder), old.root)
         now.mkdir(parents=True, exist_ok=True)
         return str(now), new
 
@@ -95,7 +97,7 @@ def _was_copy(folder: Any) -> bool:
     """Whether ``folder`` is where this KT has the copies of buds."""
     if not isinstance(folder, str) or PLACE not in Path(folder).parts:
         return False
-    return is_inside(folder, config_dir())
+    return is_inside(real_path(folder), real_path(config_dir()))
 
 
 def gone_copies(path: Path, meta: Mapping[str, Any]) -> frozenset[str]:

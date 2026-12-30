@@ -6,7 +6,13 @@ import threading
 import pytest
 
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.alone import (
+    alone_in,
+    is_open_to_write,
+    kept_for_copy,
+)
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
+from tests.helpers.system.links import link_folder
 
 
 async def test_successful_open_transfers_live_store_off_loop(tmp_path):
@@ -98,3 +104,14 @@ async def test_repeated_cancellation_waits_for_off_loop_close(tmp_path, monkeypa
             original(store, update_status=False)
     assert stores[0].events._closed
     assert threading.get_ident() not in close_threads
+
+
+def test_a_session_that_is_handed_over_takes_what_its_machine_sends(tmp_path):
+    """The one who hands it over may know its folder by another name than the copy."""
+    (tmp_path / "data").mkdir()
+    link_folder(tmp_path / "user", tmp_path / "data")
+    with kept_for_copy(tmp_path / "data" / "s.kohakutr"):
+        copy = tmp_path / "user" / "s.kohakutr"
+        assert not is_open_to_write(copy)
+        with alone_in(copy):
+            pass

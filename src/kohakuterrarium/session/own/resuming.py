@@ -23,6 +23,7 @@ from kohakuterrarium.session.own.parts import (
 )
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.utils.config_dir import config_dir, saved_sessions_dirs
+from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.file.scope import share_of
 from kohakuterrarium.utils.limits import current_limits
 
@@ -160,7 +161,7 @@ def stand_in_folder(path: Path) -> Path:
     """The folder for a session whose own one was not allowed yet."""
     name = re.sub(r"[^\w.-]+", "-", normalize_session_stem(path)).strip(".-")
     for sessions in saved_sessions_dirs()[1:]:
-        if path.is_relative_to(sessions):
+        if real_path(path).is_relative_to(real_path(sessions)):
             return sessions.parent / "work" / (name or "session")
     return config_dir() / "work" / (name or "session")
 

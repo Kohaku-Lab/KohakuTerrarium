@@ -17,7 +17,7 @@ async def test_once_is_one_end_and_always_goes_on(life, ruby):
     once = await life.creature("helper", "Once")
     always = await life.creature("helper", "Always")
     for creature, forever in ((once, False), (always, True)):
-        path = str(life.engine._session_stores[creature.graph_id].path)
+        path = life.engine._session_stores[creature.graph_id].kept_path
         ruby.watcher.follow(path, always=forever)
     heard = []
     for _ in range(2):
@@ -36,7 +36,7 @@ def _news(life):
 
 async def test_what_was_followed_in_an_older_format_is_still_heard(life, ruby):
     creature = await life.creature("helper", "Mine")
-    path = str(life.engine._session_stores[creature.graph_id].path)
+    path = life.engine._session_stores[creature.graph_id].kept_path
     ruby.gem.state.follows = {f"{path}.v3": "always"}
     ruby.watcher.stop()
     ruby.watcher.start()
@@ -49,7 +49,7 @@ async def test_what_was_followed_in_an_older_format_is_still_heard(life, ruby):
 
 async def test_without_a_pause_no_end_is_missed(life, ruby):
     creature = await life.creature("helper", "Mine")
-    path = str(life.engine._session_stores[creature.graph_id].path)
+    path = life.engine._session_stores[creature.graph_id].kept_path
     ruby.watcher.follow(path, always=True)
     await life.host.change("ruby", {"settings": {"collect_seconds": 0}})
     await life.settled()
@@ -61,7 +61,7 @@ async def test_without_a_pause_no_end_is_missed(life, ruby):
 
 async def test_a_session_that_makes_much_news_is_told_together(life, ruby):
     creature = await life.creature("helper", "Busy")
-    path = str(life.engine._session_stores[creature.graph_id].path)
+    path = life.engine._session_stores[creature.graph_id].kept_path
     ruby.watcher.follow(path, always=True)
     start = life.clock.now() + 1
     for _ in range(60):
@@ -77,7 +77,7 @@ async def test_what_the_user_interrupts_is_no_reason(life, ruby, monkeypatch, sl
     creature = await life.creature("helper", "Mine")
     await life.service.toggle_plugin(creature.creature_id, "permgate", False)
     store = life.engine._session_stores[creature.graph_id]
-    ruby.watcher.follow(str(store.path), always=True)
+    ruby.watcher.follow(store.kept_path, always=True)
     if slow == "file":
         write = store.append_event
         monkeypatch.setattr(store, "append_event", _slowly(write))
@@ -116,13 +116,13 @@ async def test_a_creature_that_moves_to_another_graph_is_followed(life, ruby):
     one = await life.creature("helper", "One")
     two = await life.creature("helper", "Two")
     for creature in (one, two):
-        path = str(life.engine._session_stores[creature.graph_id].path)
+        path = life.engine._session_stores[creature.graph_id].kept_path
         ruby.watcher.follow(path, always=True)
     start = life.clock.now() + 1
     await life.engine.connect(one.creature_id, two.creature_id, channel="talk")
     assert one.graph_id == two.graph_id
     assert await _wakes_after(life, start) == [], "a merge itself is no news"
-    path = str(life.engine._session_stores[one.graph_id].path)
+    path = life.engine._session_stores[one.graph_id].kept_path
     assert path in ruby.gem.state.follows
     await two.agent.run("hello")
     assert len(await _wakes_after(life, start)) == 1

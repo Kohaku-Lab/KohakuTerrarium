@@ -13,7 +13,6 @@ from kohakuterrarium.errors import (
     SessionDamagedError,
 )
 from kohakuterrarium.external.types import is_guest
-from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.session.machines.holder import TEAM_KEY, is_of_worker
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.opening import once_open
@@ -54,7 +53,7 @@ def running(service: Any) -> dict[str, str]:
 def session_path(service: Any, session_id: str) -> str:
     """The lasting path of a running session's file; empty when it has none."""
     store = as_engine(service)._session_stores.get(session_id)
-    return lasting_path(store.path) if store is not None else ""
+    return store.kept_path if store is not None else ""
 
 
 def session_name(service: Any, session_id: str) -> str:

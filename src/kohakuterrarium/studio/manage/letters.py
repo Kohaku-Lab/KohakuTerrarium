@@ -4,7 +4,12 @@ from collections.abc import Sequence
 from typing import Any, Protocol
 from weakref import WeakKeyDictionary
 
-from kohakuterrarium.studio.manage.targets import members, running, session_name
+from kohakuterrarium.studio.manage.targets import (
+    members,
+    running,
+    session_name,
+    session_path,
+)
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
 from kohakuterrarium.terrarium.tools.hooks import register_outside
 
@@ -104,11 +109,10 @@ def deliver(engine: Any, sender: Any, name: str, message: Any) -> bool:
         for creature in members(house.service, sender.graph_id)
     ):
         return False
-    store = engine._session_stores.get(sender.graph_id)
     entry = {
         "session": session_name(house.service, sender.graph_id),
         "title": running(house.service).get(sender.graph_id, ""),
-        "path": str(store.path) if store is not None else "",
+        "path": session_path(house.service, sender.graph_id),
         "creature": sender.name,
         "text": str(message),
     }

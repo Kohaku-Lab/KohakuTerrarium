@@ -27,7 +27,7 @@ from kohakuterrarium.studio.manage.afar.brought import brought_to
 from kohakuterrarium.studio.node.sessions.here import (
     ask_here,
     is_session_here,
-    paths_here,
+    kept_paths_here,
 )
 from kohakuterrarium.studio.persistence.ended import end_saved
 from kohakuterrarium.studio.persistence.projects.paths import normalize_node
@@ -112,14 +112,14 @@ class ManagedAfar:
         return found
 
     def _path_of(self, graph_id: str) -> str:
-        return lasting_path(self._service.mirror.path_of(graph_id))
+        return self._service.mirror.kept_path_of(graph_id)
 
     def _asked_for(self, only: Collection[str], team: Collection[str]) -> bool:
         if not only:
             return True
-        here = paths_here(self._service)
+        here = kept_paths_here(self._service)
         known = {*team, *(self._path_of(graph) for graph in team)}
-        known |= {lasting_path(here[graph]) for graph in team if graph in here}
+        known |= {here[graph] for graph in team if graph in here}
         for one in only:
             stem = normalize_session_stem(Path(one))
             later = lifecycle.successor_of(self._service, stem)
@@ -527,8 +527,8 @@ class ManagedAfar:
             return
         paths = None
         if graphs is not None:
-            here = paths_here(self._service)
-            known = {str(here[graph]) for graph in graphs if graph in here}
+            here = kept_paths_here(self._service)
+            known = {here[graph] for graph in graphs if graph in here}
             paths = sorted(known | {self._path_of(graph) for graph in graphs})
         telling = asyncio.create_task(
             self._own("manage.heard", paths=paths, began=began)
@@ -560,9 +560,9 @@ class ManagedAfar:
         service = self._service
         team = sorted(record_of(service).team_of(service, graph_id))
         titles = {one.session_id: one.name for one in lifecycle.list_sessions(service)}
-        here = paths_here(service)
-        path = next((str(here[graph]) for graph in team if graph in here), "")
-        path = lasting_path(path) if path else self._path_of(graph_id)
+        here = kept_paths_here(service)
+        path = next((here[graph] for graph in team if graph in here), "")
+        path = path or self._path_of(graph_id)
         entry = {
             "session": normalize_session_stem(Path(path)),
             "title": next((titles[graph] for graph in team if graph in titles), ""),

@@ -60,10 +60,11 @@ def _comes_back(engine: Any, graph_id: str) -> bool:
 
 def _fact(engine: Any, graph_id: str, store: Any, comes_back: bool) -> dict[str, Any]:
     fact: dict[str, Any] = {"path": None, "key": None, "meta": {}, "move": None}
-    fact |= {"comes_back": comes_back, "unread": False}
+    fact |= {"kept_path": None, "comes_back": comes_back, "unread": False}
     if store is not None:
         fact["path"] = str(store.path)
         fact["key"] = _key_of(store)
+        fact["kept_path"] = store.kept_path
         unread: list[Any] = []
         try:
             known = dict(

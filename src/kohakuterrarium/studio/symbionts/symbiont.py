@@ -10,6 +10,7 @@ from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.errors import InvalidRequestError, KTError, NotFoundError
 from kohakuterrarium.external.again import LOOK_BACK, told_again
 from kohakuterrarium.external.hearing import WAIT_AT_MOST, Hearing
+from kohakuterrarium.session.files import kept_path
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.caller import Caller, Outcome, Reach
@@ -456,7 +457,8 @@ class LivingSymbiont:
         view = meant(await sessions(self._service), name)
         path = view.path if view is not None else ""
         if not path:
-            path = str(await saved_file(self._reach, name) or "")
+            saved = await saved_file(self._reach, name)
+            path = await asyncio.to_thread(kept_path, saved or "")
         if not path:
             raise NotFoundError(f"No session is called {name!r}.")
         if on:

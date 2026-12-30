@@ -1,6 +1,5 @@
 """Writes into the host's copy of a session, of which others may open the file."""
 
-import os
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -13,6 +12,7 @@ from kohakuterrarium.session.store.lifecycle.lock import (
     release_writer_lock,
 )
 from kohakuterrarium.utils.file.lock import FileLock
+from kohakuterrarium.utils.file.look import file_key
 
 T = TypeVar("T")
 
@@ -37,8 +37,9 @@ class _LockOfStore:
 _locks: "WeakKeyDictionary[Any, _LockOfStore]" = WeakKeyDictionary()
 
 
-def _key(path: str | Path) -> str:
-    return os.path.normcase(os.path.abspath(path))
+def _writing_in(path: str | Path) -> threading.Lock | None:
+    """What a write into the copy at ``path`` holds, by whichever name of its folder."""
+    return _kept.get(file_key(path)) if _kept else None
 
 
 @contextmanager
@@ -49,12 +50,13 @@ def kept_for_copy(path: str | Path) -> Iterator[None]:
     taken. Raises :class:`SessionLockedError` when somebody has it open to write.
     """
     lock = acquire_writer_lock(str(path))
-    writing = _kept[_key(path)] = threading.Lock()
+    key = file_key(path)
+    writing = _kept[key] = threading.Lock()
     try:
         yield
     finally:
         with writing:
-            del _kept[_key(path)]
+            del _kept[key]
         release_writer_lock(lock)
 
 
@@ -65,9 +67,9 @@ def alone_in(path: str | Path, known: FileLock | None = None) -> Iterator[None]:
     Raises :class:`SessionLockedError` when somebody has it open to write. Whoever opens
     it meanwhile waits. ``known`` is the lock of a store that writes often.
     """
-    if (writing := _kept.get(_key(path))) is not None:
+    if (writing := _writing_in(path)) is not None:
         with writing:
-            if _kept.get(_key(path)) is writing:
+            if _writing_in(path) is writing:
                 yield
                 return
     lock = acquire_writer_lock(str(path), brief=True, known=known)
@@ -92,7 +94,7 @@ def write_alone(store: Any, work: Callable[..., T], *args: Any) -> T:
 
 def is_open_to_write(path: str | Path) -> bool:
     """Whether somebody has the session at ``path`` open for longer than a moment."""
-    return _key(path) not in _kept and FileLock(f"{path}.lock").is_kept()
+    return _writing_in(path) is None and FileLock(f"{path}.lock").is_kept()
 
 
 __all__ = ["alone_in", "is_open_to_write", "kept_for_copy", "write_alone"]

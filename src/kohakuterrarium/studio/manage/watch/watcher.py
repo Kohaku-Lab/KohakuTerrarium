@@ -124,7 +124,7 @@ class Watcher:
     def follow(
         self, path: str, *, always: bool, view: SessionView | None = None
     ) -> None:
-        """Hear from the session with that file, from what it does next.
+        """Hear from the session with that ``kept_path``, from what it does next.
 
         ``view`` shows it as it is now; without one it is looked for on this computer.
         """
@@ -180,9 +180,9 @@ class Watcher:
     # What comes in, from any thread
 
     def _store_joined(self, session_id: str, store: Any) -> None:
-        self._ending.discard(lasting_path(store.path))
+        self._ending.discard(store.kept_path)
         if id(store) not in self._subscribed:
-            callback = partial(self._event, lasting_path(store.path))
+            callback = partial(self._event, store.kept_path)
             self._subscribed[id(store)] = (store, callback)
             store.subscribe(callback)
         self._call(self._changed_graphs)
@@ -405,7 +405,7 @@ class Watcher:
         for creature_id in heard.baseline.ended:
             creature = self._engine._creatures.get(creature_id)
             store = creature and self._engine._session_stores.get(creature.graph_id)
-            place = lasting_path(store.path) if store else ""
+            place = store.kept_path if store else ""
             if place in ("", path, lasting_path(self._listener.state.session_path)):
                 continue
             moved = True
@@ -420,7 +420,7 @@ class Watcher:
 
     def _session_of(self, path: str) -> str | None:
         for session_id, store in self._engine._session_stores.items():
-            if lasting_path(store.path) == path:
+            if store.kept_path == path:
                 return session_id
         return None
 

@@ -36,12 +36,12 @@ async def test_a_saved_session_is_continued(desk):
     creature = await desk.life.creature("helper", "Old work")
     await creature.agent.run("hello")
     session_id = desk.life.file_of(creature)
-    path = desk.life.engine._session_stores[creature.graph_id].path
+    path = desk.life.engine._session_stores[creature.graph_id].kept_path
     await desk("kt_change", action="stop", at=session_id)
     assert desk.life.engine._session_stores == {}
     done = await desk("kt_start", task="go on", **{"with": session_id})
     assert (done.did["do"], done.did["title"]) == ("continued", "Old work"), done.text
-    assert desk.book.follows == {str(path): False}
+    assert desk.book.follows == {path: False}
 
 
 async def test_mistakes_are_said_and_start_nothing(desk, tmp_path):
