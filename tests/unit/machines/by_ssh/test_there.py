@@ -47,6 +47,9 @@ async def test_no_second_worker_is_started_beside_one(tmp_path, monkeypatch):
     assert (mine.renew(), theirs.renew()) == (False, True)
     mine.release()
     assert read_claim(home / NOTE)["socket"] == "/tmp/t"
+    # A count that comes late does not bring back the note of a worker that ended.
+    theirs.release()
+    assert (theirs.renew(), (home / NOTE).exists()) == (False, False)
 
 
 async def test_a_host_takes_away_only_what_is_its_own(tmp_path):

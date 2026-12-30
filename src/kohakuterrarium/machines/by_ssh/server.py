@@ -160,6 +160,16 @@ class KeptServer:
             do = " ".join(words)
         return {"reached": reached, "left": left, "do": do}
 
+    async def _end_there(self) -> None:
+        """End the worker of a machine that was removed here: what the host said on the
+        line last may not have reached it."""
+        try:
+            await asyncio.wait_for(self._take_away(False), _REMOVE_S)
+        except (LineError, ThereError, OSError, ValueError) as error:
+            logger.info("a removed server was not reached", error=str(error))
+        except asyncio.TimeoutError:
+            logger.info("a removed server did not answer in time")
+
     async def _take_away(self, there: bool) -> tuple[bool, bool]:
         """Whether the worker ended, and whether anything of KT is left."""
         names, link = await self._names(), await self._link()
@@ -211,6 +221,7 @@ class KeptServer:
                 logger.exception("a server could not be made a machine")
                 reason = ServerError("failed", f"{type(error).__name__}: {error}")
             if await self._is_removed():
+                await self._end_there()
                 self._hears.removed(self.server)
                 return
             if await self._desk.stays_off(self.server):

@@ -29,8 +29,8 @@ def _turn(server: Server, **values) -> dict:
     return answer.json()
 
 
-def _machine(home) -> Kt:
-    slow = {"response": "".join(STEPS), "delay_per_chunk": 0.2}
+def _machine(home, *, delay: float = 0.2) -> Kt:
+    slow = {"response": "".join(STEPS), "delay_per_chunk": delay}
     kt = Kt(home, ["Hello.", slow])
     folder = home / "bay"
     folder.mkdir()

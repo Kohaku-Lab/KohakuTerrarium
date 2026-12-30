@@ -62,7 +62,8 @@ def _worker(box: FakeServer) -> dict:
 
 def _makes(tmp_path):
     host = _machine(tmp_path / "host")
-    box = FakeServer(tmp_path / "ssh", _machine(tmp_path / "box"))
+    # Its answer takes three times as long as KT there stays without work.
+    box = FakeServer(tmp_path / "ssh", _machine(tmp_path / "box", delay=0.6))
     box.lead(host)
     return host, box
 

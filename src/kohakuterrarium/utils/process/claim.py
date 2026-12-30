@@ -8,6 +8,7 @@ count goes on, by its own clock. Who finds that the file names somebody else has
 import json
 import os
 import platform
+import threading
 import time
 from contextlib import suppress
 from datetime import datetime, timezone
@@ -63,43 +64,51 @@ def _here() -> dict[str, str]:
 
 
 class Claim:
-    """What this process has; methods block."""
+    """What this process has; methods block, and may be called in any thread."""
 
     def __init__(self, path: Path) -> None:
         self.path = Path(path)
         self._mine: dict[str, Any] = {}
+        # A count that is under way when it is released must not write the file again.
+        self._lock = threading.Lock()
 
     def take(self, **facts: Any) -> None:
         """Have it from now on, whoever had it. ``facts`` stand in the file too."""
-        pid, before = os.getpid(), int(read_claim(self.path).get("turn") or 0)
-        self._mine = {
-            **facts,
-            **_here(),
-            "pid": pid,
-            "process": identity(pid) or "",
-            "since": time.time(),
-            # Of two holders the later one keeps it.
-            "turn": max(before + 1, int(time.time())),
-            "count": 0,
-        }
-        write_json(self.path, self._mine)
+        with self._lock:
+            pid, before = os.getpid(), int(read_claim(self.path).get("turn") or 0)
+            self._mine = {
+                **facts,
+                **_here(),
+                "pid": pid,
+                "process": identity(pid) or "",
+                "since": time.time(),
+                # Of two holders the later one keeps it.
+                "turn": max(before + 1, int(time.time())),
+                "count": 0,
+            }
+            write_json(self.path, self._mine)
 
     def renew(self, **facts: Any) -> bool:
-        """Count on; False when somebody else has it by now. Raises ``OSError`` when the
-        file cannot be read, ``FileNotFoundError`` when it is gone."""
-        now = json.loads(self.path.read_text(encoding="utf-8"))
-        if not self._is_mine(now) and now["turn"] >= self._turn:
-            self._mine = {}
-            return False
-        self._mine |= {**facts, "count": self._mine["count"] + 1}
-        write_json(self.path, self._mine)
-        return True
+        """Count on; False when it is released or somebody else has it by now. Raises
+        ``OSError`` when the file cannot be read, ``FileNotFoundError`` when it is gone.
+        """
+        with self._lock:
+            if not self._mine:
+                return False
+            now = json.loads(self.path.read_text(encoding="utf-8"))
+            if not self._is_mine(now) and now["turn"] >= self._turn:
+                self._mine = {}
+                return False
+            self._mine |= {**facts, "count": self._mine["count"] + 1}
+            write_json(self.path, self._mine)
+            return True
 
     def release(self) -> None:
         """Have it no more; the file of another holder stays."""
-        if self._mine and self._is_mine(read_claim(self.path)):
-            self.path.unlink(missing_ok=True)
-        self._mine = {}
+        with self._lock:
+            if self._mine and self._is_mine(read_claim(self.path)):
+                self.path.unlink(missing_ok=True)
+            self._mine = {}
 
     @property
     def _turn(self) -> int:

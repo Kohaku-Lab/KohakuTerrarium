@@ -78,16 +78,16 @@ by itself:
    computer shows its fingerprint once: compare it and press **It is this server**. KT asks for no password and keeps
    none; a login that wants one is told with the command to run once in a terminal.
 2. It looks for a KT there. One of yours that fits is used as it is. Otherwise KT installs itself in a folder of its own,
-   with a Python of its own, and touches no other Python there. No administrator rights are needed. A server
-   without internet gets the libraries from this computer.
+   with a Python of its own, about 700 MB in all, and touches no other Python there. No administrator rights are needed.
+   A server without internet gets the libraries from this computer.
 3. It starts KT there and connects through the SSH line. No port is opened on either side, and no other user of the
    server can join or listen.
 
 **When the line breaks**, because the laptop sleeps, the network changes or KT here restarts, KT connects again by itself.
 The creatures there [go on meanwhile](#when-a-worker-is-away). As long as a creature is in a turn, a command runs, a
-terminal is open, or a Drive or a timer goes on, KT there stays, however long the line is away. When nothing works there and this KT
-has not come for 24 hours, not counting the time the server sleeps, it ends; it starts again when this KT is back. Another
-number of hours is `ends_without_host_hours` in `client.yaml` of its folder.
+terminal is open, or a Drive or a timer goes on, KT there stays, however long the line is away. When nothing works there
+and this KT has not come for 24 hours, not counting the time the server sleeps, it ends; it starts again when this KT is
+back. Another number of hours is `ends_without_host_hours` in `client.yaml` of its folder.
 
 **What KT puts there** is all in `~/.local/share/kohakuterrarium`, and the page shows the folder and its size. When the home
 folder is small, name another one under **More**, or `kt machine add dev@vps.example --folder /scratch/dev`. It needs

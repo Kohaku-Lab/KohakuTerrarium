@@ -467,7 +467,8 @@ async def _wait_and_work(
     try:
         await asyncio.wait({work, over}, return_when=asyncio.FIRST_COMPLETED)
         if over.done():
-            logger.info("no host comes any more and nothing works, the worker ends")
+            why = "it is asked to" if stay.meeting.over.is_set() else "nobody needs it"
+            logger.info("the worker ends", why=why)
     finally:
         for one in (work, over):
             one.cancel()

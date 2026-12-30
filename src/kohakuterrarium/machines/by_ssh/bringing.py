@@ -32,7 +32,7 @@ NEEDED = 1_000 * 1024 * 1024
 _MB = 1024 * 1024
 # What people are told, in MB: KT there with its Python, and the Python beside it that KT
 # brings to look around where there is none.
-SIZE, BESIDE = 600, 100
+SIZE, BESIDE = 700, 100
 # pip of this computer, which chooses the libraries for the other one.
 _FOR_THERE = (
     "import json,sys;import pip._vendor.packaging.markers as m;"
