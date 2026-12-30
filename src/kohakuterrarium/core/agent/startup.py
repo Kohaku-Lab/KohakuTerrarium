@@ -196,6 +196,7 @@ class AgentStartupMixin:
         self.compact_manager._llm = self._build_own_llm()
         self.compact_manager._output_router = self.output_router
         self.compact_manager._agent_name = self.config.name
+        self._follow_length()
         self._wire_overflow_rescue()
         self.controller.fit_context = self.compact_manager.ensure_fits
         self.controller.asks = self.silence.asks

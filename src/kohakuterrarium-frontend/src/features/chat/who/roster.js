@@ -75,6 +75,7 @@ function modelInfo(c) {
     contextWindow: c.context_window || null,
     compactThreshold: c.compact_threshold || 0,
     contextLimit: c.context_limit || 0,
+    contextLength: c.context_length ?? null,
     given: c.given || null,
   }
 }

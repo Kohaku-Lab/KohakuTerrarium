@@ -10,6 +10,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.llm.profiles.resolve import (
+    profile_to_identifier,
+    resolve_controller_llm,
+)
 from kohakuterrarium.studio.gems.host.host import GemHost
 from kohakuterrarium.studio.gems.talk.reasons import TALKED
 from kohakuterrarium.studio.manage.caller import Reach
@@ -20,7 +25,7 @@ from kohakuterrarium.studio.sessions.live.restore import restore_live_sessions
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.clock import FakeClock
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
-from kohakuterrarium.testing.llm_seam import install_llm_seam
+from kohakuterrarium.testing.llm_seam import install_llm_seam, patch_factories
 from tests.helpers.system.links import link_folder
 
 MONDAY = datetime(2027, 1, 4, tzinfo=timezone.utc).timestamp()
@@ -73,6 +78,8 @@ class Minds:
         # All that the Gem's model was given with its newest call.
         self.given = ""
         self.prompts: list[str] = []
+        # What the service counts for each call.
+        self.usage = dict(CALL_USAGE)
         # Every call of the Gem's model is refused.
         self.down = False
         # Nobody answers at its service: a fault that passes.
@@ -137,7 +144,7 @@ class Mind(ScriptedLLM):
         self._minds = minds
 
     def _find_entry(self, messages: list[dict]) -> ScriptEntry:
-        return ScriptEntry(self._minds.answer(messages), usage=dict(CALL_USAGE))
+        return ScriptEntry(self._minds.answer(messages), usage=dict(self._minds.usage))
 
     async def chat(self, messages, **kwargs):
         hold = self._minds.hold
@@ -314,6 +321,23 @@ class Life:
 
     def members(self, session_id: str) -> list[Any]:
         return [c for c in self.engine.list_creatures() if c.graph_id == session_id]
+
+
+def with_sizes(minds: Minds, monkeypatch: Any) -> None:
+    """Have every model work with the context of the preset that is asked for."""
+
+    def build(asked: Any = None, named: str | None = None, **_: Any) -> Mind:
+        name = asked if isinstance(asked, str) else named
+        config = asked if isinstance(asked, AgentConfig) else None
+        name = name or (config.llm_profile if config is not None else "")
+        mind, profile = Mind(minds), resolve_controller_llm({}, llm=name or None)
+        if profile is not None:
+            mind._llm_identifier = profile_to_identifier(profile)
+            mind._profile_max_context = profile.max_context
+            mind._profile_context_window = profile.context_window
+        return mind
+
+    patch_factories(monkeypatch.setattr, build)
 
 
 def new_life(folder: Path, monkeypatch: Any, start: float) -> tuple[Life, Minds]:

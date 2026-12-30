@@ -369,6 +369,7 @@ function _mapSession(data) {
     context_window: c.context_window || null,
     compact_threshold: c.compact_threshold || 0,
     context_limit: c.context_limit || 0,
+    context_length: c.context_length ?? null,
     // Backend running usage; absent from older servers.
     token_usage: c.token_usage || null,
     context_tokens: c.context_tokens || 0,

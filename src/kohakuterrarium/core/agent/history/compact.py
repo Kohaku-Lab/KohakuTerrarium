@@ -19,7 +19,18 @@ from kohakuterrarium.core.conversation.elide import (
     shorten_messages,
 )
 from kohakuterrarium.core.known_files.record import keep_known_files
+from kohakuterrarium.core.token_ledger import context_figures
 from kohakuterrarium.llm.base import fork_llm
+from kohakuterrarium.llm.profiles.context import (
+    CONTEXT_SELECTION_KEY,
+    context_size_or_none,
+)
+from kohakuterrarium.llm.profiles.length import USUAL_LENGTH, room_for
+from kohakuterrarium.llm.profiles.variations import (
+    _SHORTHAND_SELECTION_KEY as SHORTHAND,
+)
+from kohakuterrarium.llm.profiles.variations import parse_variation_selector
+from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -125,7 +136,12 @@ class AgentCompactMixin:
 
     llm: Any
     config: Any
+    compact_manager: Any
     _llm_is_given: bool
+    # What a host keeps the conversation to with every model, 0 for all that one holds,
+    # and who hears of a context that is chosen with a model.
+    conversation_length: int | None = None
+    _hears_length: Callable[[int], None] | None = None
 
     @property
     def compact_rounds(self) -> int:
@@ -142,15 +158,53 @@ class AgentCompactMixin:
         if (store := getattr(self, "session_store", None)) is not None:
             self._context_cutoff_event_id = store.max_event_id(self.config.name)
 
-    def keep_conversation_to(self, tokens: int | None) -> None:
-        """Compact at ``tokens`` already, and tell every display when that is new.
+    def keep_conversation_to(
+        self, tokens: int | None, hears: Callable[[int], None] | None = None
+    ) -> None:
+        """Keep the conversation to ``tokens`` with every model, and tell every display
+        when that is new.
 
-        An agent that does not compact its conversation itself is left alone.
+        0 is all that the model holds; None gives the length back to the config. A
+        context that is chosen with a model is the length from then on, and ``hears``
+        is told of it. An agent that does not compact its conversation itself is left
+        alone.
         """
-        manager = self.compact_manager
-        if manager is not None and manager.config.at_most != tokens:
-            manager.config.at_most = tokens
+        if self.compact_manager is None:
+            return
+        before = context_figures(self)
+        self.conversation_length, self._hears_length = tokens, hears
+        self._follow_length()
+        if context_figures(self) != before:
             self._publish_session_info()
+
+    def _follow_length(self) -> None:
+        """Have the models and the compactions work for the length that holds now."""
+        if self.compact_manager is None:
+            return
+        length, config = self.conversation_length, self.compact_manager.config
+        self._give_room(self.llm)
+        self._give_room(self.compact_manager._llm)
+        if length is None:
+            config.usual, config.chosen = None, self._picked_context()
+        elif length == USUAL_LENGTH:
+            config.usual, config.chosen = length, None
+        else:
+            config.usual, config.chosen = None, length
+        config.follow_window(room_of(self.llm).tokens or config.max_tokens)
+
+    def _give_room(self, llm: Any) -> None:
+        """Have ``llm`` work with as much of its window as the length needs."""
+        own = getattr(llm, "_profile_max_context", 0)
+        if self.conversation_length is None or not own:
+            return
+        window = getattr(llm, "_profile_context_window", None)
+        llm._profile_max_context = room_for(self.conversation_length, own, window)
+
+    def _picked_context(self) -> int | None:
+        """The context that the user chose together with the model."""
+        _, options = parse_variation_selector(self.chosen_model())
+        named = options.get(CONTEXT_SELECTION_KEY) or options.get(SHORTHAND, "")
+        return context_size_or_none(named)
 
     def shorten_old_results(
         self,

@@ -88,6 +88,8 @@ provideModelSwitcherContext({
   targetOptions: computed(() => []),
   selectedTarget,
   currentModel,
+  currentMaxContext: () => props.creature.contextLimit,
+  keptLength: () => props.creature.contextLength,
   modelAccess: computed(() => accessOf({ creature_class: props.creature.creatureClass, locked_backend: props.creature.lockedBackend })),
   selectTarget: () => {},
   switchModel,

@@ -56,6 +56,33 @@ export function contextSuggestions(window) {
   return [...new Set(all)].sort((a, b) => a - b)
 }
 
+/** What a conversation is kept to where nobody chose a length (`USUAL_LENGTH` of the server). */
+export const USUAL_LENGTH = 200_000
+
+/**
+ * How long a conversation gets that is kept to `length` with every model, 0 for all that one
+ * holds. `own` is the context the preset works with, `window` what the model can hold: only a
+ * length that was chosen takes more than `own`.
+ */
+export function lengthHeld(length, own, window) {
+  const most = Math.max(own || 0, window || 0)
+  const room = length === USUAL_LENGTH || (length && length <= own) ? own || length : most
+  return Math.min(length || room, room || length)
+}
+
+/** The tokens of the `context=` part of `selector`; 0 without one. */
+export function contextOf(selector) {
+  const part = /[@,]context=([^,]+)/.exec(selector || "")
+  return (part && parseContext(part[1])) || 0
+}
+
+/** `selector` without its `context=` part. */
+export function withoutContext(selector) {
+  const [base, options = ""] = String(selector || "").split("@")
+  const rest = options.split(",").filter((part) => part && !part.startsWith("context="))
+  return rest.length ? `${base}@${rest.join(",")}` : base
+}
+
 /**
  * Splits a selector's `context=` override from its variation selections:
  * {selections, context}. A preset that has its own `context` variation

@@ -680,12 +680,19 @@ WORDS = {
         "가장 중요한 폴더",
         "Ordner, die dir am wichtigsten sind",
     ),
-    "Up to {n}K tokens": (
-        "最多 {n}K token",
-        "最多 {n}K Token",
-        "最大 {n}K トークン",
-        "최대 {n}K 토큰",
-        "Bis zu {n}K Token",
+    "Up to {size} tokens": (
+        "最多 {size} token",
+        "最多 {size} Token",
+        "最大 {size} トークン",
+        "최대 {size} 토큰",
+        "Bis zu {size} Token",
+    ),
+    "{length} · {size} with its model now": (
+        "{length} · 用現在的模型是 {size}",
+        "{length} · 用现在的模型是 {size}",
+        "{length} · 今のモデルでは {size}",
+        "{length} · 지금 모델로는 {size}",
+        "{length} · mit seinem jetzigen Modell {size}",
     ),
     "What would you like it to help with?": (
         "你想要它幫你什麼？",

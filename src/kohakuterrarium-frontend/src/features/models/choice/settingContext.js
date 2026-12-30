@@ -9,7 +9,8 @@ import { getRuntimeScope } from "@/platform/scope/runtimeScope"
  * `save(selector)` keeps another, and `none` is what the picker reads without one. Answers
  * a function that opens the picker. With `context` the length of the context is chosen too.
  * For a creature that runs, `creature` is {access, live}: which models it may have
- * (`accessOf`) and {maxContext, contextWindow} of the one it has.
+ * (`accessOf`) and {maxContext, contextWindow} of the one it has. `length` is what the
+ * conversation is kept to with every model, for a creature that is kept to one.
  */
 export function useSettingPicker({
   value,
@@ -18,6 +19,7 @@ export function useSettingPicker({
   none = "",
   context = false,
   creature = null,
+  length = null,
 }) {
   let open = () => {}
   provideModelSwitcherContext({
@@ -29,6 +31,7 @@ export function useSettingPicker({
     noModel: computed(() => toValue(none)),
     currentMaxContext: () => toValue(creature)?.live?.maxContext,
     currentContextWindow: () => toValue(creature)?.live?.contextWindow,
+    keptLength: () => toValue(length) ?? null,
     modelAccess: () => toValue(creature)?.access,
     selectTarget: () => {},
     switchModel: ({ selector }) => save(selector),

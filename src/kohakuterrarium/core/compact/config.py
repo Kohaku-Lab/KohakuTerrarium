@@ -33,6 +33,11 @@ class CompactConfig:
     when_idle: int | None = None
     # The ``max_tokens`` that the user wrote, which another model does not change.
     stated_tokens: int | None = field(default=None, init=False)
+    # The length that its host keeps the conversation to where nobody chose one.
+    usual: int | None = field(default=None, init=False)
+    # The length that the user chose for this conversation, before which ``at_most``,
+    # ``usual`` and ``stated_tokens`` give way; 0 is all that the model holds.
+    chosen: int | None = field(default=None, init=False)
 
     @property
     def window_share(self) -> int:
@@ -40,18 +45,27 @@ class CompactConfig:
         return int(self.max_tokens * self.threshold)
 
     @property
+    def kept_to(self) -> int:
+        """The number of tokens beside the share of the window; 0 without one."""
+        if self.chosen is not None:
+            return self.chosen
+        return min(filter(None, (self.at_most, self.usual)), default=0)
+
+    @property
     def starts_at(self) -> int:
         """The prompt size at which compaction starts."""
-        return min(self.window_share, self.at_most or self.window_share)
+        return min(self.window_share, self.kept_to or self.window_share)
 
     @property
     def aims_at(self) -> int:
         """The prompt size a compaction works towards."""
-        return int(min(self.max_tokens, self.at_most or self.max_tokens) * self.target)
+        return int(min(self.max_tokens, self.kept_to or self.max_tokens) * self.target)
 
     def follow_window(self, window: int) -> None:
-        """Take the context size of another model; what the user wrote stays if it fits."""
-        self.max_tokens = min(window, self.stated_tokens or window)
+        """Take the context size of another model; what the user wrote stays if it fits
+        and no length was chosen since."""
+        stated = self.stated_tokens if self.chosen is None else None
+        self.max_tokens = min(window, stated or window)
 
 
 def compact_config(

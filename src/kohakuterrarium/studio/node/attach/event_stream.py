@@ -612,6 +612,7 @@ _STREAM_METADATA_KEYS = (
     "context_window",
     "compact_threshold",
     "context_limit",
+    "context_length",
     # What the model gets of the files of a message.
     "given",
     "error_type",

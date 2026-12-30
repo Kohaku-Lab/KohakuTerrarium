@@ -7,6 +7,7 @@ Small repairs after [3.0.2](https://github.com/Kohaku-Lab/KohakuTerrarium/releas
 ## What is new
 
 - **Add a Linux server with nothing but its SSH login.** Write `user@server` in **Settings** → **Machines** (or `kt machine add user@server`), and creatures can work there a minute or two later. When it asks for a password, KT shows one line to run in a terminal, which sets up a key once. KT installs itself on the server without administrator rights, keeps the connection and comes back to it after a break. The server needs no open port, no tunnel and not even the internet. Removing it can delete KT there too.
+- **A Gems keeps as much of its conversation as you chose with its model.** Until now it was summed up at 200K tokens, whatever context length you had chosen. What you choose last holds, at the setup, in its chat or in its settings, and the picker shows the length that really holds. A length you chose earlier with its model holds after the update.
 - Opening a long conversation of KT 2.x for the first time now says at once that it is being converted, how far it is, and that KT has to stay open until it is done; closing it means starting over.
 - **Settings** → **Providers** shows how much of your Claude Code plan is used, as it does for Codex. It needs kt-claude-code 0.4.17, and any other package can do the same.
 - Above the list of a provider's models stands which program named them, for example Claude Code 2.1.358.

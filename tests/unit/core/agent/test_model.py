@@ -12,7 +12,7 @@ from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import model as am
 from kohakuterrarium import Agent, Terrarium
-from kohakuterrarium.core.compact.config import CompactConfig
+from kohakuterrarium.core.compact.config import CompactConfig, compact_config
 from kohakuterrarium.core.compact.manager import CompactManager
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.agent.history.compact import AgentCompactMixin
@@ -387,6 +387,24 @@ class TestContextSelectionRoundTrip:
         restore_selections(resumed, store)
         assert resumed.llm_identifier() == identifier
         assert resumed.llm._profile_max_context == tokens
+
+    @pytest.mark.parametrize("written", ["at_most", "max_tokens"])
+    def test_a_context_chosen_with_the_model_comes_before_the_limit_of_the_config(
+        self, monkeypatch, written
+    ):
+        self._real_profile_llm(monkeypatch)
+        a = _build_agent()
+        a.compact_manager = CompactManager(compact_config({written: 100_000}))
+
+        def limit():
+            return a.compact_manager.config.aims_at * 2
+
+        a.switch_model("codex/gpt-6.1-sol")
+        assert limit() == 100_000
+        a.switch_model("codex/gpt-6.1-sol@context=600k")
+        assert limit() == 600_000
+        a.switch_model("codex/gpt-6-sol")
+        assert limit() == 100_000
 
     def test_config_variation_selections_resolve_the_identifier(self):
         a = _build_agent(llm_profile="codex/gpt-6.1-sol")

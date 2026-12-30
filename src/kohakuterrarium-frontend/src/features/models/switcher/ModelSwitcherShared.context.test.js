@@ -225,6 +225,27 @@ describe("model switcher context length", () => {
     expect(selector(wrapper)).toBe("codex/gpt-6@reasoning=high")
   })
 
+  it("shows the length a conversation is kept to with every model, and takes another", async () => {
+    const context = {
+      ...makeContext({ current: "codex/gpt-6-sol", maxContext: 200000 }),
+      keptLength: ref(200000),
+    }
+    const wrapper = await openSwitcher(context)
+    expect(field(wrapper).element.value).toBe("200k")
+    expect(wrapper.get('[data-context-pick="200000"]').attributes("aria-pressed")).toBe("true")
+    const note = wrapper.get('[data-test="model-context-note"]').text()
+    expect(note).toContain("Model window: 1M")
+    expect(note).toContain("with any model")
+    const another = wrapper.findAll(".model-row").find((row) => !row.text().includes("sol"))
+    await another.trigger("click")
+    await flushPromises()
+    expect(field(wrapper).element.value).toBe("200k")
+    expect(selector(wrapper)).toBe("codex/gpt-6")
+    await wrapper.get('[data-context-pick="1000000"]').trigger("click")
+    await flushPromises()
+    expect(selector(wrapper)).toBe("codex/gpt-6@context=1000000")
+  })
+
   it("leaves context= to a preset that has its own context group", async () => {
     const wrapper = await openSwitcher(makeContext({ current: "codex/legacy@context=1m" }))
     expect(field(wrapper).exists()).toBe(false)

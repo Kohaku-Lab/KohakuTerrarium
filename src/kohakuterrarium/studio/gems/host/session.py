@@ -157,6 +157,7 @@ class GemSession:
             if creature.agent.paused:
                 creature.agent.resume()
             self.dress()
+            await self.model.join_length()
             await self.model.follow()
             await self._name(creature)
             await self._equip(creature.agent)
@@ -286,6 +287,7 @@ class GemSession:
                 self.creature.agent.reads_later.is_resting = None
                 self.creature.agent.reads_later.look()
                 give(self.creature.agent, None)
+                self.creature.agent.keep_conversation_to(None)
                 await agent_toggle_plugin(
                     self.creature.agent, GemsPlugin.name, False, by_hand=False
                 )
@@ -463,7 +465,7 @@ class GemSession:
             # No folder is outside for somebody who looks after all of them.
             agent._path_guard.mode = "off"
         # Every wake reads the whole conversation again.
-        agent.keep_conversation_to(self._gem.settings.compact_at or None)
+        self.model.keep_length()
         agent.idle_compaction.wakes["gems"] = self._wakes_at
         give(agent, self._gem.settings)
         environment = self._engine._environments[self.id]

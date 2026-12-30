@@ -18,7 +18,7 @@
         <ModelPill v-else :selector="drafts[row.name]" :models="models" :empty="t('set.model.pick')" :whose="row.name" :open="panel.isOpen(row.name)" :disabled="saving || row.away" wraps :data-test="`v2-settings-pick-${row.name}`" @click="panel.show(row.name)" />
       </SettingsRow>
     </SettingsGroup>
-    <ModelPick v-if="chosen" v-model:open="panel.open.value" bare context :value="drafts[chosen.name]" :save="keepDraft" :creature="chosen.runs" />
+    <ModelPick v-if="chosen" v-model:open="panel.open.value" bare context :value="drafts[chosen.name]" :save="keepDraft" :creature="chosen.runs" :length="chosen.length" />
     <template v-if="!isCompact" #actions>
       <span class="flex-1 kt-text-caption text-warm-400">{{ changed.length ? t("set.pending", { n: changed.length }) : "" }}</span>
       <button class="h-8 px-3 rounded-md kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-40" :disabled="!changed.length || saving" @click="resetDrafts">{{ t("set.reset") }}</button>
@@ -77,7 +77,7 @@ const rows = computed(() =>
   creatureNames(session.instance.value).map((name) => {
     const c = creatureByName(name)
     const live = contextOfCreature(session.instance.value, chat, name)
-    return { name, current: modelOfCreature(session.instance.value, chat, name), live, context: live.maxContext || session.instance.value?.max_context || 0, guest: !!c?.guest, away: creatureStatus(c) === "away" }
+    return { name, current: modelOfCreature(session.instance.value, chat, name), live, context: live.limit || session.instance.value?.context_limit || session.instance.value?.max_context || 0, guest: !!c?.guest, away: creatureStatus(c) === "away" }
   }),
 )
 
@@ -85,7 +85,7 @@ const rows = computed(() =>
 const panel = usePanelOfRows()
 const chosen = computed(() => {
   const row = rows.value.find((r) => r.name === panel.of.value)
-  return row && { name: row.name, runs: { access: accessOf(creatureByName(row.name)), live: drafts[row.name] === row.current ? row.live : null } }
+  return row && { name: row.name, runs: { access: accessOf(creatureByName(row.name)), live: drafts[row.name] === row.current ? { ...row.live, maxContext: row.live.limit } : null }, length: row.live.length }
 })
 const keepDraft = (selector) => (drafts[panel.of.value] = selector)
 

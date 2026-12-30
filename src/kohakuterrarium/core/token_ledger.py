@@ -272,17 +272,19 @@ def context_window(agent: Any) -> tuple[int, int]:
 def context_figures(agent: Any) -> dict[str, Any]:
     """The context sizes of ``agent`` that its status and its frames carry.
 
-    ``context_limit`` is what its conversation is measured against: ``at_most`` of
-    its compaction where that comes first, else ``max_context``. ``given`` tells what it
-    gets of files, see :func:`given_rules`.
+    ``context_limit`` is what its conversation is measured against: the length it is
+    kept to, else ``max_context``. ``context_length`` is the length that its host keeps
+    it to with every model, 0 for all that one holds, None without such a host.
+    ``given`` tells what it gets of files, see :func:`given_rules`.
     """
     max_context, compact_at = context_window(agent)
     cfg = getattr(getattr(agent, "compact_manager", None), "config", None)
-    kept = compact_at and compact_at < _as_int(getattr(cfg, "window_share", 0))
+    kept = _as_int(getattr(cfg, "kept_to", 0)) if compact_at else 0
     return {
         "max_context": max_context,
         "context_window": model_context_window(agent),
         "compact_threshold": compact_at,
-        "context_limit": compact_at if kept else max_context,
+        "context_limit": min(kept or max_context, max_context),
+        "context_length": getattr(agent, "conversation_length", None),
         "given": given_rules(agent),
     }

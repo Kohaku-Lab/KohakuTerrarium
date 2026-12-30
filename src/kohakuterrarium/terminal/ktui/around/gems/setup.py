@@ -1,5 +1,6 @@
 """A new Gems, and the settings of one: a list of what can be set, each with its value."""
 
+import asyncio
 import math
 import re
 from collections.abc import Awaitable, Callable
@@ -11,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 from kohakutui.ui import Picker, Prompt
 
 from kohakuterrarium.builtins.command_words.trigger import time_text
+from kohakuterrarium.llm.profiles.length import split_length
 from kohakuterrarium.looks.own import look_names
 from kohakuterrarium.modules.trigger.when import typed_form
 from kohakuterrarium.studio.gems.talk.kinds import a_month
@@ -234,7 +236,12 @@ async def _model(desk: Desk, values: Values) -> Values | None:
         return {"model": ""}
     source = source_for(desk.shell.focused.agent)
     chosen = await ModelPicker(desk.shell, source, say("Model"), now).choose()
-    return {"model": chosen} if chosen else None
+    if not chosen:
+        return None
+    # A context that is chosen with the model is the length of its conversation.
+    model, length = await asyncio.to_thread(split_length, chosen)
+    settings = {"settings": {"compact_at": length}} if length else {}
+    return {"model": model, **settings}
 
 
 async def _creature(desk: Desk, values: Values) -> Values | None:
@@ -445,7 +452,22 @@ def _lengths(now: int) -> list[int]:
 def _tokens(size: int) -> str:
     if not size:
         return say("As long as the model can hold")
-    return say("Up to {n}K tokens", n=size // 1000)
+    return say("Up to {size} tokens", size=_size(size))
+
+
+def _size(tokens: int) -> str:
+    if tokens >= 999_950:
+        return f"{tokens / 1_000_000:.1f}M"
+    return f"{tokens / 1000:g}K"
+
+
+def _length_text(_desk: Desk, values: Values) -> str:
+    """The length that is set, and the one it gets to with its model where that differs."""
+    chosen, held = values["settings"]["compact_at"], values.get("length") or 0
+    if not held or held == chosen:
+        return _tokens(chosen)
+    said = "{length} · {size} with its model now"
+    return say(said, length=_tokens(chosen), size=_size(held))
 
 
 def _place(place: str) -> str:
@@ -546,7 +568,7 @@ ITEMS = (
     Item(
         "compact_at",
         "Length of its conversation",
-        lambda _, v: _tokens(v["settings"]["compact_at"]),
+        _length_text,
         _length,
     ),
     Item("quiet", "Quiet hours", _quiet_text, _quiet),

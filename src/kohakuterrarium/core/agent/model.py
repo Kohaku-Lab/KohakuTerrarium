@@ -41,6 +41,7 @@ from kohakuterrarium.llm.profiles.background import (
     selector_with,
     small_model,
 )
+from kohakuterrarium.llm.profiles.length import split_length
 from kohakuterrarium.llm.profiles.resolve import (
     _get_preset_definition as get_preset_definition,
 )
@@ -155,6 +156,9 @@ class AgentModelMixin:
             ModelSelectionRestrictedError: A backend flag forbids this selection.
             ExternalBackendBindingError: The profile's backend runs its own creature.
         """
+        length = 0
+        if self._hears_length is not None:
+            profile_name, length = split_length(profile_name)
         picked = resolve_controller_llm({}, llm=profile_name)
         if picked is None:
             raise unresolved_model(profile_name)
@@ -176,9 +180,13 @@ class AgentModelMixin:
         # The canonical name of the pick, not the raw user input: a bare alias may
         # become ambiguous until a resume restores it.
         self._llm_selector = profile_to_identifier(picked)
+        if length:
+            self.conversation_length = length
         self._adopt_llm(new_llm, identifier)
         persist_model_selection(self, self._llm_selector)
         self._announce_llm(identifier)
+        if length:
+            self._hears_length(length)
         return identifier
 
     def chosen_model(self) -> str:
@@ -361,6 +369,7 @@ class AgentModelMixin:
         self._llm_is_given = False
         self.llm = new_llm
         self.controller.llm = new_llm
+        self._give_room(new_llm)
         if (outage := getattr(self, "outage", None)) is not None:
             outage.model_changed()
         sync_provider_tools(self)
@@ -376,6 +385,7 @@ class AgentModelMixin:
         if self.compact_manager:
             window = getattr(new_llm, "_profile_max_context", 0)
             self.compact_manager.use_model(self._build_own_llm(), window)
+            self._follow_length()
             self._wire_overflow_rescue()
 
     def _announce_llm(self, identifier: str) -> None:

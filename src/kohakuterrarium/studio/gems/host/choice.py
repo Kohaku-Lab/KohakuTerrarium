@@ -9,8 +9,10 @@ from kohakuterrarium.core.agent.history.selection import (
     persist_model_selection,
 )
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.token_ledger import context_figures
 from kohakuterrarium.llm.create import create_llm_from_profile_name
 from kohakuterrarium.llm.profiles.backend_registry import bound_backend
+from kohakuterrarium.llm.profiles.length import split_length, with_context
 from kohakuterrarium.llm.profiles.resolve import (
     resolve_controller_llm,
     unresolved_model,
@@ -43,10 +45,12 @@ def _is_held(agent: Any) -> bool:
 
 
 class GemModel:
-    """The choice of the model of a Gem.
+    """The choice of the model of a Gem, and how long its conversation gets with it.
 
-    The loaded session has it, wherever it was made. ``Gem.model`` is what a new session
-    starts with, and what the session takes next while ``GemState.model_waits``.
+    The loaded session has the model, wherever it was chosen. ``Gem.model`` is what a new
+    session starts with, and what the session takes next while ``GemState.model_waits``.
+    The length is ``GemSettings.compact_at`` alone: a context that is chosen with a model
+    goes there.
     """
 
     def __init__(
@@ -81,8 +85,14 @@ class GemModel:
 
     async def choose(self, model: str) -> None:
         """Have it use another model from its next turn on; raises when it cannot."""
-        if model == self.chosen:
-            return
+        model, length = await asyncio.to_thread(split_length, model)
+        if model != self.chosen:
+            await self._take(model)
+        if length:
+            self._hear_length(length)
+            self.keep_length()
+
+    async def _take(self, model: str) -> None:
         creature = self._creature()
         if creature is not None and not _is_held(creature.agent):
             await self._use(creature, model)
@@ -93,6 +103,57 @@ class GemModel:
             await check_model(model, starts=is_new)
         self._then = creature.agent.chosen_model() if creature is not None else None
         self._gem.model, self._gem.state.model_waits = model, True
+
+    def _hear_length(self, length: int) -> None:
+        if length != self._gem.settings.compact_at:
+            self._gem.settings.compact_at = length
+            self._save()
+
+    def keep_length(self) -> None:
+        """Have the loaded session keep to the length of the settings from now on."""
+        if (creature := self._creature()) is not None:
+            length = self._gem.settings.compact_at
+            creature.agent.keep_conversation_to(length, self._hear_length)
+
+    async def change_length(self) -> None:
+        """Follow the length that was just set, also where the model names a context."""
+        self.keep_length()
+        model, context = await asyncio.to_thread(split_length, self.chosen)
+        length = self._gem.settings.compact_at
+        if context and context != length:
+            await self.choose(with_context(model, length))
+
+    async def join_length(self) -> None:
+        """Make one length of that of the settings and a context in the saved model.
+
+        For a session that was loaded as it was saved, before it takes a turn.
+        """
+        creature = self._creature()
+        if creature is None or _is_held(creature.agent):
+            return
+        own = creature.agent.chosen_model()
+        try:
+            model, context = await asyncio.to_thread(split_length, own)
+            if not context:
+                return
+            self._gem.settings.join_context(context)
+            self._save()
+            self.keep_length()
+            if model != own:
+                creature.agent.switch_model(model)
+        except Exception as exc:  # noqa: BLE001 - its next turn says what is wrong
+            logger.warning(
+                "The length of a Gems waits", gem=self._gem.name, error=str(exc)
+            )
+
+    @property
+    def length_held(self) -> int:
+        """How long its conversation gets with the model it has, 0 while that is not
+        known."""
+        creature = self._creature()
+        if creature is None or creature.agent.compact_manager is None:
+            return 0
+        return context_figures(creature.agent)["context_limit"]
 
     async def follow(self, *, turn_ends: bool = False) -> None:
         """Have the loaded session take the model that waits for it, else note its own.

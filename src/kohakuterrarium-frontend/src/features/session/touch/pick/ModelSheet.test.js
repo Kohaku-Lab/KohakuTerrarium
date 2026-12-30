@@ -195,6 +195,16 @@ describe("the phone's model sheet", () => {
     expect(switched).toHaveBeenLastCalledWith("g1", "worker", "codex/gpt-5")
   })
 
+  it("shows the length a conversation is kept to, not what its model holds", async () => {
+    const sizes = { max_context: 400000, context_window: 400000 }
+    const kept = { ...sizes, context_limit: 200000, context_length: 200000 }
+    const { wrapper } = await open("worker", { instance: workerOn("codex/gpt-5", kept) })
+    expect($(wrapper, "model-context-row").text()).toContain("200k")
+    await $(wrapper, "model-context-row").trigger("click")
+    expect($(wrapper, "model-context-200000").attributes("aria-pressed")).toBe("true")
+    expect($(wrapper, "model-context").text()).toContain("with any model")
+  })
+
   it("keeps the context length when a variation changes", async () => {
     const instance = workerOn("codex/gpt-6@reasoning=high,context=200000")
     const { wrapper } = await open("worker", { instance })
