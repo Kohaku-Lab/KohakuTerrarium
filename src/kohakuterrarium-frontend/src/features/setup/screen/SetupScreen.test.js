@@ -342,6 +342,33 @@ describe("SetupScreen", () => {
     expect(stepsOpen.value).toBe(false)
   })
 
+  it("offers other ways in the first steps without the one that is connected now", async () => {
+    const program = (provider) => source("program", { id: provider, provider, usable: true })
+    const rows = [install("kt-biome", "ready")]
+    const found = [program("claude-code"), program("agy")]
+    const screen = await open(ownerView({ installs: rows, found }))
+    connected({ installs: rows, found })
+    wire.scripts.push([done])
+    await screen.find('[data-test="setup-source-claude-code"] button').trigger("click")
+    await flushPromises()
+    await click(screen, "setup-more")
+    expect(at(screen, "setup-source-claude-code").exists()).toBe(false)
+    expect(at(screen, "setup-source-agy").exists()).toBe(true)
+  })
+
+  it("knows a server that was found when its address was typed", async () => {
+    const rows = [install("kt-biome", "ready")]
+    const found = [source("server", { provider: "vllm", base_url: "http://a/v1", models: ["m"] })]
+    const screen = await open(ownerView({ installs: rows, found }))
+    connected({ installs: rows, found })
+    wire.scripts.push([done])
+    await screen.find('[data-control="setup.way:address"]').trigger("click")
+    await type(screen, "address", "http://a/v1")
+    await click(screen, "setup-more")
+    expect(at(screen, "setup-source-address").exists()).toBe(true)
+    expect(at(screen, "setup-source-server").exists()).toBe(false)
+  })
+
   it("comes back to a sign-in that runs, also when the line is cut", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout"] })
     const page = { type: "sign_in", url: "https://x/auth", text: said("t"), paste: false }

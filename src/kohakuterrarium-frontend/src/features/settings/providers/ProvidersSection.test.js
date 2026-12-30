@@ -11,7 +11,10 @@ import { addressSource, ownerView, said, source } from "@/features/setup/testing
 const server = vi.hoisted(() => ({}))
 vi.mock("@/platform/api/api", () => ({
   settingsAPI: {
-    getBackends: async () => ({ backends: server.backends.map((one) => ({ ...one })) }),
+    getBackends: async () => {
+      await server.reading
+      return { backends: server.backends.map((one) => ({ ...one })) }
+    },
     getKeys: async () => ({
       providers: server.backends.map(({ name, built_in, has_token, available }) => ({
         provider: name,
@@ -163,6 +166,7 @@ beforeEach(() => {
     asked: [],
     events: [],
     saved: [],
+    reading: null,
     named: (name) => server.backends.find((one) => one.name === name),
     view: () =>
       ownerView({
@@ -479,6 +483,42 @@ describe("what can be added", () => {
     expect(test("provider-added").text()).toBe("Gemini is connected.")
     expect(rows()).toContain("gemini")
     expect(test("company-gemini").exists()).toBe(false)
+  })
+
+  const FOUND = {
+    program: source("program", {
+      id: "program:claude-code",
+      provider: "claude-code",
+      installs: true,
+    }),
+    login: source("grok-cli", { id: "grok-cli:grok-subscription", provider: "grok-subscription" }),
+    server: source("server", { id: "server:9", base_url: "http://127.0.0.1:9/v1", models: ["a"] }),
+  }
+  it.each([
+    ["program", known("claude-code", { built_in: false, source: "package", available: true })],
+    ["login", known("grok-subscription", { backend_type: "grok-subscription", available: true })],
+    ["server", own("home", { base_url: "http://localhost:9/v1/", available: true })],
+  ])("offers a connected %s no more, not even for a moment", async (kind, backend) => {
+    const view = server.view()
+    const found = Object.values(FOUND)
+    server.view = () => ({ ...view, found })
+    await open()
+    server.events = [
+      { type: "attempt", attempt: "1" },
+      { type: "done", name: "It", text: said("It is there.") },
+    ]
+    const { promise, resolve } = Promise.withResolvers()
+    server.reading = promise
+    server.backends.push(backend)
+    await press(test(`setup-source-${FOUND[kind].id}`).get("button"))
+    // Until the providers are read, the attempt stands in place of what is offered.
+    expect(test("setup-sources").exists()).toBe(false)
+    resolve()
+    await flushPromises()
+    await flushPromises()
+    expect(test("provider-added").exists()).toBe(true)
+    const offered = found.filter(({ id }) => test(`setup-source-${id}`).exists())
+    expect(offered).toEqual(found.filter((one) => one !== FOUND[kind]))
   })
 
   it("leaves the key of an own one at hand once it was added, also of one that needs none", async () => {

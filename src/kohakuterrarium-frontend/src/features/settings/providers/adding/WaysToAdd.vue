@@ -3,7 +3,7 @@
     <h2 v-if="!trying" class="m-0 kt-text-title font-semibold text-warm-800 dark:text-warm-100" data-place="add-provider">{{ t("providers.can") }}</h2>
     <template v-if="providers.onHost">
       <p v-if="!setup.view" class="m-0 kt-text-body" :class="setup.failed ? 'text-[var(--kg-ink-coral)]' : 'text-warm-500'">{{ t(setup.failed ? "setup.unreachable" : "common.loading") }}</p>
-      <SetupScreen v-else ref="screen" again class="!mx-0 !max-w-none" :hides="hides" :wanted="wanted" :covered="form.shown && !form.editing" @added="connected">
+      <SetupScreen v-else ref="screen" again class="!mx-0 !max-w-none" :hides="hides" :reads="providers.load" :wanted="wanted" :covered="form.shown && !form.editing" @added="connected">
         <template #key><KeyPlace :place="providers.keysPlace" /></template>
         <template #address><OwnWay :form="form" /></template>
       </SetupScreen>
@@ -51,7 +51,9 @@ defineExpose({
 
 const BORROWED = { "codex-cli": "codex", "grok-cli": "grok-subscription", opencode: "grok-subscription", grok: "grok-subscription" }
 
-/** Whether a way of setup leads to a provider that is there, or to a program this device cannot run. */
+const isRow = (name) => props.providers.have.some(({ backend }) => backend.name === name)
+
+/** Whether a way of setup leads to a provider that is there now, or to a program this device cannot run. */
 function hides(source) {
   const { providers } = props
   switch (source.kind) {
@@ -63,7 +65,7 @@ function hides(source) {
     case "server":
       return providers.hasAddress(source.base_url)
     case "program":
-      return source.elsewhere || !source.installs
+      return source.elsewhere || isRow(source.provider)
     default:
       // Until something was chosen, a login or a key that lies here is one of the ways.
       return Boolean(setup.view.connected) && providers.usable(BORROWED[source.kind] || source.provider)

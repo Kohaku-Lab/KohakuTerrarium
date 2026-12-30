@@ -12,7 +12,7 @@ import { computed, onScopeDispose, ref, watch } from "vue"
 import { useGemsStore } from "@/state/gems/gems"
 import { chooseWay, kept, loadKept } from "@/features/pointing/lessons/kept"
 import { openTutorial, errorOf } from "@/features/setup/sessions"
-import { changed, requestFor } from "@/features/setup/screen/attempt/requests"
+import { changed, leadsTo, requestFor } from "@/features/setup/screen/attempt/requests"
 import { useAttempt } from "@/features/setup/screen/attempt/useAttempt"
 import {
   backToAsker,
@@ -38,8 +38,11 @@ import { setupAPI } from "@/state/setup/setupApi"
 
 const BEFORE_MODEL = ["place", "computer", "way"]
 
-/** `again` begins with the model although one is connected. */
-export function useSetupFlow({ again = false } = {}) {
+/**
+ * `again` begins with the model although one is connected; `reads` is waited for after an attempt
+ * that connected one, before the ways can be seen again.
+ */
+export function useSetupFlow({ again = false, reads = () => {} } = {}) {
   const view = computed(() => setup.view)
   const guest = computed(() => view.value?.audience === "guest")
   const stage = ref("model")
@@ -143,12 +146,16 @@ export function useSetupFlow({ again = false } = {}) {
     // A search from before this knows nothing of it.
     searches++
     searching.value = false
-    const next = await setupAPI.view()
-    // The sources stay as they were found; the attempt keeps the page until here.
-    keepView({ ...next, found: view.value.found, other: view.value.other })
+    const [next] = await Promise.all([setupAPI.view(), reads()])
+    // The other sources stay as they were found; the attempt keeps the page until here.
+    keepView({ ...next, found: unused(view.value.found), other: unused(view.value.other) })
     attempt.request.value = null
     afterModel()
   }
+
+  /** `sources` without the one that is connected now; a page with `again` knows that itself. */
+  const unused = (sources) =>
+    again ? sources : sources.filter((source) => !leadsTo(source, attempt.request.value))
 
   function afterModel() {
     if (toGem.value) return void guarded("gem", onToGem)

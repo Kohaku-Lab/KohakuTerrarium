@@ -6,15 +6,20 @@ then one of its models. The page says that it is connected, and the model of new
 stays the one they chose. After the removal it is gone from the page, and the default is
 still there. Both servers are of the test.
 
+Then a program they are signed in to, whose package KT fetches: what is connected stands
+above, and no longer among what can be added, here and on a page that was open meanwhile.
+
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
 
 import json
+import os
 
 import pytest
 
 from tests.e2e._kt import Kt
 from tests.helpers.models.fake_model_server import Answer, fake_model_server
+from tests.helpers.packages.market import market
 
 pytestmark = pytest.mark.timeout(240)
 
@@ -22,6 +27,40 @@ SHOWN = 30_000
 DEFAULT = "/api/settings/default-model"
 DESKTOP = {"viewport": {"width": 1280, "height": 860}}
 PHONE = {"viewport": {"width": 390, "height": 844}, "has_touch": True}
+# The package of a program, whose model says one thing.
+CLAUDE = {
+    "kohaku.yaml": json.dumps(
+        {
+            "name": "kt-claude-code",
+            "version": "1.0.0",
+            "llm_backends": [
+                {
+                    "name": "claude-code",
+                    "module": "claude_of_the_test.provider",
+                    "class": "Provider",
+                    "credentials": "external",
+                }
+            ],
+            "llm_presets": [
+                {
+                    "name": "claude-code-sonnet",
+                    "provider": "claude-code",
+                    "model": "sonnet",
+                    "max_context": 200_000,
+                }
+            ],
+        }
+    ),
+    "claude_of_the_test/__init__.py": "",
+    "claude_of_the_test/provider.py": """from kohakuterrarium.testing.llm import ScriptedLLM
+
+
+class Provider(ScriptedLLM):
+    @classmethod
+    def from_profile(cls, profile):
+        return cls()
+""",
+}
 
 
 @pytest.mark.parametrize("screen", [DESKTOP, PHONE], ids=["1280", "390"])
@@ -169,3 +208,70 @@ def test_a_provider_with_several_keys(tmp_path, browser, screen):
         assert server.get(f"{at}/keys")["whose"] == "here"
         assert not errors
         context.close()
+
+
+def _signed_in_program(folder, name):
+    """A program that says it is signed in, whatever it is asked."""
+    folder.mkdir()
+    said = '{"loggedIn": true}'
+    if os.name == "nt":
+        (folder / f"{name}.cmd").write_text(f"@echo {said}\n")
+    else:
+        (folder / name).write_text(f"#!/bin/sh\necho '{said}'\n")
+        (folder / name).chmod(0o755)
+
+
+@pytest.mark.parametrize("screen", [DESKTOP, PHONE], ids=["1280", "390"])
+def test_a_connected_program_is_no_longer_offered(tmp_path, browser, screen):
+    kt = Kt(tmp_path / "home", None)
+    _signed_in_program(tmp_path / "bin", "claude")
+    # The login of another program was found too, and is not connected.
+    (kt.home / ".codex").mkdir()
+    (kt.home / ".codex" / "auth.json").write_text('{"tokens": {}}')
+    with market(tmp_path, "kt-claude-code", CLAUDE) as address:
+        kt.env |= {
+            "PATH": os.pathsep.join((str(tmp_path / "bin"), kt.env["PATH"])),
+            "CODEX_HOME": str(kt.home / ".codex"),
+            "KT_MARKETPLACE_SOURCES": address,
+            # Offered until something is connected: then it is a provider that is there.
+            "DEEPSEEK_API_KEY": "not-a-key",
+        }
+        with kt.serve() as server:
+            context = browser.new_context(**screen, locale="zh-TW", color_scheme="dark")
+            page, other = context.new_page(), context.new_page()
+            errors, searches = [], []
+            for one in (page, other):
+                one.set_default_timeout(SHOWN)
+                one.on("pageerror", lambda error: errors.append(str(error)))
+                one.goto(f"{server.url}/?open=settings")
+                one.get_by_text("供應商", exact=True).first.click()
+            program = "[data-test='setup-source-program:claude-code']:visible"
+            login = "[data-test='setup-source-codex-cli:codex']:visible"
+            key = "[data-test='setup-source-env:deepseek']:visible"
+            row = "[data-provider-state=ready][data-place='provider:claude-code']"
+            for one in (page, other):
+                one.locator(program).wait_for()
+                one.locator(login).wait_for()
+                one.locator(key).wait_for()
+                one.on(
+                    "request",
+                    lambda asked: "/setup/detect" in asked.url and searches.append(1),
+                )
+
+            page.locator(f"{program} button").click()
+            page.locator("[data-test=setup-approvals-ask]:visible").click()
+            page.locator("[data-test=provider-added]:visible").wait_for()
+
+            for one in (page, other):
+                one.locator(row).wait_for()
+                one.locator(key).wait_for(state="detached")
+                assert one.locator(program).count() == 0
+                assert one.locator(login).count() == 1
+            assert searches == []
+
+            # Once its package is gone it can be connected again.
+            assert kt.run("uninstall", "kt-claude-code", lines="y\n").returncode == 0
+            for one in (page, other):
+                one.locator(program).wait_for()
+            assert not errors
+            context.close()
