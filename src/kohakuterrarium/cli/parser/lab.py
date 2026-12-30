@@ -194,6 +194,16 @@ def add_machine_subparser(subparsers) -> None:
         action="store_true",
         help="leave KT and its conversations at the server",
     )
+    remove.add_argument(
+        "--anyway",
+        action="store_true",
+        help="delete KT there also when what was written there last did not come over",
+    )
+    for one in (add, again, remove):
+        # Every line that KT shows ends with it.
+        one.add_argument(
+            "--home-dir", default=argparse.SUPPRESS, help=argparse.SUPPRESS
+        )
 
 
 def add_service_subparser(subparsers) -> None:

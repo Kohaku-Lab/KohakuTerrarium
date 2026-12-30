@@ -76,7 +76,7 @@ by itself:
 
 1. It logs in with your own `ssh`, so your keys, agent, SSH config and jump hosts count. A server that is new to this
    computer shows its fingerprint once: compare it and press **It is this server**. KT asks for no password and keeps
-   none; a login that wants one is told with the command to run once in a terminal.
+   none; for a server that wants one there is [one line](#a-server-that-asks-for-a-password).
 2. It looks for a KT there. One of yours that fits is used as it is. Otherwise KT installs itself in a folder of its own,
    with a Python of its own, about 700 MB in all, and touches no other Python there. No administrator rights are needed.
    A server without internet gets the libraries from this computer.
@@ -95,7 +95,8 @@ folder is small, name another one under **More**, or `kt machine add dev@vps.exa
 
 **Remove** asks whether KT there goes too: **Remove it, and KT there** ends the work and deletes that folder;
 **Remove it here only** ends the work and leaves the files. In a terminal: `kt machine remove NAME`, with `--keep` for
-the second.
+the second. Before KT there is deleted it sends what this KT does not have yet, also from a server you had disconnected.
+When that does not work, KT says so and deletes nothing there, unless you say yes to losing it (`--anyway`).
 
 - **When something is in the way** the row says what it is and what to do: no key fits, no room, no build for that
   processor. **Try again** does so at once; what passes by itself is tried again without you.
@@ -107,6 +108,24 @@ the second.
 - The server runs Linux or macOS, on x86-64 or ARM. For Windows and Alpine Linux, use one of the other ways.
 - One KT keeps these lines. A second one with the same config folder, also on another computer that shares it, says so and
   takes over when the first one ends.
+
+### A server that asks for a password
+
+KT logs in by itself, so it needs an SSH key. When the server takes only your password so far, the row shows one line for
+a terminal of the computer KT runs on:
+
+```bash
+kt machine add dev@vps.example
+```
+
+It says what it does first: it takes a key of yours that opens without a passphrase, or makes a new one where you have
+none (`~/.ssh/id_ed25519`), and adds the public half to `~/.ssh/authorized_keys` at the server. `ssh` asks for the password
+once; KT does not see it. No key you have is replaced. Then KT goes on by itself, on the page too. It works the same on
+Windows.
+
+**A server that wants a password or a second factor at every login**, even with a key, cannot be kept this way, unless a
+login of yours stays open (`ControlMaster` and `ControlPersist` in your SSH config, not on Windows). Install KT at the
+server and [join it with `kt join`](#let-a-computer-of-another-network-join).
 
 To have only commands and files at the server, without a KT there, see
 [Work on a server or in a container](work-elsewhere.md).

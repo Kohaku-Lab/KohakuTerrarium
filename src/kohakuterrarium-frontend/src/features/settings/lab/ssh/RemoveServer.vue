@@ -1,7 +1,16 @@
 <template>
   <ModalShell :title="t('bySsh.remove.title', { name: server.name })" @close="$emit('close')">
     <div class="flex flex-col gap-2" data-test="ssh-remove">
-      <template v-if="!done">
+      <template v-if="missing">
+        <p class="m-0 kt-text-body text-warm-700 dark:text-warm-200" role="alert" data-test="ssh-missing">{{ missing }}</p>
+        <p v-if="busy !== null" class="m-0 kt-text-caption text-warm-500" role="status">{{ t("bySsh.remove.busy") }}</p>
+        <p v-if="error" class="m-0 kt-text-caption text-coral-shadow dark:text-coral-light" role="alert">{{ error }}</p>
+        <div class="flex flex-wrap justify-end gap-2">
+          <KButton size="sm" variant="danger" :disabled="busy !== null" data-control="ssh.remove-anyway" @click="remove(true, true)">{{ t("bySsh.remove.anyway") }}</KButton>
+          <KButton size="sm" variant="primary" :disabled="busy !== null" @click="$emit('close')">{{ t("bySsh.remove.keep") }}</KButton>
+        </div>
+      </template>
+      <template v-else-if="!done">
         <button v-for="there in [true, false]" :key="there" type="button" :class="ROW" :disabled="busy !== null" :data-control="there ? 'ssh.remove-all' : 'ssh.remove-only'" @click="remove(there)">
           <span :class="busy === there ? 'i-carbon-circle-dash animate-spin' : there ? 'i-carbon-clean' : 'i-carbon-subtract'" class="mt-0.5 shrink-0" />
           <span class="min-w-0">
@@ -25,6 +34,7 @@ import { computed, onMounted, ref } from "vue"
 import { ElMessage } from "element-plus"
 
 import { signsShown } from "@/design/format/signs"
+import KButton from "@/design/ActionButton.vue"
 import ModalShell from "@/design/ModalShell.vue"
 import CommandLine from "@/features/accounts/hosts/fields/CommandLine.vue"
 import { refusedText } from "@/features/settings/lab/ssh/reasons"
@@ -42,6 +52,8 @@ const store = useSshServersStore()
 /** Which of the two runs, null for none. */
 const busy = ref(null)
 const error = ref("")
+/** The question before what did not come over from there is lost. */
+const missing = ref("")
 /** The answer of a removal that left something the user wanted gone. */
 const done = ref(null)
 const folder = computed(() => signsShown(props.server.there.folder || "~/.local/share/kohakuterrarium"))
@@ -51,11 +63,11 @@ onMounted(() => {
   if (props.server.reason?.code === "already") remove(false)
 })
 
-async function remove(there) {
+async function remove(there, anyway = false) {
   busy.value = there
   error.value = ""
   try {
-    const said = await store.remove(props.server.id, there)
+    const said = await store.remove(props.server.id, there, anyway)
     emit("removed", said)
     if (there && said.left) {
       done.value = said
@@ -64,7 +76,9 @@ async function remove(there) {
     ElMessage.success(t("afar.paired.removed", { name: props.server.name }))
     emit("close")
   } catch (err) {
-    error.value = refusedText(err, t)
+    const told = refusedText(err, t)
+    if (err?.response?.data?.detail?.code === "not_brought") missing.value = told
+    else error.value = told
   } finally {
     busy.value = null
   }

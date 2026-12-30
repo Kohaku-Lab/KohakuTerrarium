@@ -11,7 +11,8 @@ export const sshAPI = {
   add: async (values) => (await api.post(PATH, values)).data,
   again: async (id) => (await api.post(of(id, "again"))).data.servers,
   knowHost: async (id, key) => (await api.post(of(id, "key"), { key })).data.servers,
-  /** Takes as long as the work there needs to end. */
-  remove: async (id, there) =>
-    (await api.post(of(id, "remove"), { there }, { timeout: 120000 })).data,
+  /** With `there` it first sends what is missing here; refused with `not_brought` when that
+   * does not work, unless `anyway`. Takes as long as the work there needs to end. */
+  remove: async (id, there, anyway = false) =>
+    (await api.post(of(id, "remove"), { there, anyway }, { timeout: 300000 })).data,
 }

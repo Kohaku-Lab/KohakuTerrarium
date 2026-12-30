@@ -7,8 +7,10 @@ from kohakuterrarium.machines.by_ssh.words import REASONS
 FOR_THE_USER = frozenset(
     {
         "already",
+        "asks_always",
         "disk_full",
         "kept_elsewhere",
+        "key_wanted",
         "no_build",
         "no_internet",
         "not_installed",

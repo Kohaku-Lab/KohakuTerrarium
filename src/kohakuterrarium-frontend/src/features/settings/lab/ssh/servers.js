@@ -41,7 +41,7 @@ export const useSshServersStore = defineStore("sshServers", () => {
     add: (values) => act(() => sshAPI.add(values)),
     again: (id) => act(() => sshAPI.again(id)),
     knowHost: (id, key) => act(() => sshAPI.knowHost(id, key)),
-    remove: (id, there) => act(() => sshAPI.remove(id, there)),
+    remove: (id, there, anyway) => act(() => sshAPI.remove(id, there, anyway)),
     /** The server whose machine has the pairing `id`. */
     ofPairing: (id) => servers.value?.find((one) => one.pairing && one.pairing === id),
     start: () => poller.start(),

@@ -14,6 +14,7 @@
           <span class="i-carbon-warning mt-0.5 shrink-0" /><span class="min-w-0 break-words">{{ sentenceOf(server.reason, t) }}</span>
         </p>
         <code v-if="server.reason.detail" class="block mt-1.5 font-mono kt-text-code whitespace-pre-wrap break-words text-warm-500">{{ signsShown(server.reason.detail) }}</code>
+        <CommandLine v-if="server.reason.do" class="mt-2" :command="server.reason.do" />
       </template>
       <PlaceCheck v-else :told="told" :busy="store.busy" @know="know" />
       <p v-if="error" class="m-0 mt-1 kt-text-caption text-coral-shadow dark:text-coral-light">{{ error }}</p>
@@ -29,6 +30,7 @@ import { signsShown } from "@/design/format/signs"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { isOwn, refusedText, sentenceOf } from "@/features/settings/lab/ssh/reasons"
 import { useSshServersStore } from "@/features/settings/lab/ssh/servers"
+import CommandLine from "@/features/accounts/hosts/fields/CommandLine.vue"
 import PlaceCheck from "@/features/worksAt/PlaceCheck.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 

@@ -505,27 +505,47 @@ class WorkerSessionAttacher:
             task.cancel()
             self._filling = None
 
-    async def finish(self, within: float = _LAST_EVENTS_SECONDS) -> None:
-        """Give what waits to be sent ``within`` seconds, then close.
+    async def hand_over(self, within: float) -> bool:
+        """:meth:`finish` for a worker that ends for good, which may have just started."""
+        until = asyncio.get_running_loop().time() + within
+        while asyncio.get_running_loop().time() < until:
+            # One that ends may leave a part of it that is sent after it.
+            sending = [one.task for one in self._ending.values()]
+            caught_up = self._catching_up is not None and self._catching_up.done()
+            if caught_up and not sending and not self._again:
+                break
+            await asyncio.sleep(0.05)
+        return await self.finish(max(1.0, until - asyncio.get_running_loop().time()))
+
+    async def finish(self, within: float = _LAST_EVENTS_SECONDS) -> bool:
+        """Give what waits to be sent ``within`` seconds, then close; whether the
+        controller has all of it.
 
         What is left is sent by :meth:`catch_up` at the next start.
         """
 
-        for tee in self._graph_tees.values():
+        tees = dict(self._graph_tees)
+        for tee in tees.values():
             run_state.mark_shutdown(tee._store)
 
-        async def arrive() -> None:
-            sending = [tee.finish() for tee in self._graph_tees.values()]
+        async def arrive() -> bool:
+            sending = [tee.finish() for tee in tees.values()]
             ending = [one.task for one in self._ending.values()]
             # those of an earlier run that wait for their turn too
+            came = []
             if waiting := [*filter(None, [*sending, self._catching_up]), *ending]:
-                await asyncio.gather(*waiting, return_exceptions=True)
-                await mirror_ends(self._node, next(iter(self._graph_tees), "none"))
+                came = await asyncio.gather(*waiting, return_exceptions=True)
+                await mirror_ends(self._node, next(iter(tees), "none"))
+            failed = any(isinstance(one, BaseException) for one in came)
+            # A session that ran before stays listed until the controller has it.
+            left = any(session_id not in tees for session_id, _ in self._listed.items())
+            return not (failed or left) and all(one.rest_sent for one in tees.values())
 
         try:
-            await asyncio.wait_for(arrive(), within)
+            return await asyncio.wait_for(arrive(), within)
         except Exception:
             logger.warning("auto-session-attach: not every event was sent in time")
+            return False
         finally:
             self.close_all()
 

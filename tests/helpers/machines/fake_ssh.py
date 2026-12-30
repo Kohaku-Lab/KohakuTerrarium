@@ -30,7 +30,9 @@ target = sys.argv[sys.argv.index("--") + 1]
 user, _, host = target.rpartition("@")
 if "-G" in sys.argv:
     sys.exit(print(f"user {{user}}\\nhostname {{host}}\\nport 22\\n"
-                   f"userknownhostsfile {{ROOT / 'known_hosts'}}"))
+                   f"userknownhostsfile {{ROOT / 'known_hosts'}}\\n"
+                   f"identityfile {{ROOT / 'id_rsa'}}\\n"
+                   f"identityfile {{ROOT / 'id_ed25519'}}"))
 def ends(text):
     print(text, file=sys.stderr)
     sys.exit(255)
@@ -44,6 +46,18 @@ if not known.is_file() or KEY not in known.read_text():
     if said.get("StrictHostKeyChecking") != "accept-new":
         ends("Host key verification failed.")
     known.write_text(f"{{host}} ssh-ed25519 {{KEY}}\\n")
+wants, let_in = ROOT / "password", Path({home!r}, ".ssh", "authorized_keys")
+shown = [f.read_text().split()[1] for f in ROOT.glob("id_*.pub")]
+listed = let_in.read_text() if let_in.is_file() else ""
+if wants.exists() and not any(one in listed for one in shown):
+    if said.get("BatchMode") != "no":
+        ends(f"{{target}}: Permission denied (publickey,password).")
+    with open("/dev/tty", "r+b", buffering=0) as terminal:
+        terminal.write(f"{{target}}'s password: ".encode())
+        if terminal.readline().decode().strip() != wants.read_text():
+            ends(f"{{target}}: Permission denied (publickey,password).")
+elif wants.exists() and (ROOT / "second").exists():
+    ends(f"{{target}}: Permission denied (keyboard-interactive).")
 os.setsid()
 (ROOT / "lines" / str(os.getpid())).touch()
 os.chdir({home!r})
@@ -93,6 +107,14 @@ class FakeServer:
     def lead(self, host: Kt) -> None:
         """Have ``host`` find this ``ssh``."""
         host.env["PATH"] = os.pathsep.join((str(self.folder), host.env["PATH"]))
+
+    def want(self, password: str) -> None:
+        """Let in who has a key in ``authorized_keys`` there, or types this."""
+        (self.folder / "password").write_text(password)
+
+    def want_a_code(self) -> None:
+        """Ask everybody for a second factor, also behind a key."""
+        (self.folder / "second").touch()
 
     @property
     def workers(self) -> Path:

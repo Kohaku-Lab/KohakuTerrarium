@@ -70,6 +70,7 @@ logger = get_logger(__name__)
 
 _RESUME_TOKEN_TTL_SECONDS = 300.0
 _MAX_RESUME_TOKENS = 256
+_HAND_OVER_SECONDS = 60.0
 
 
 def _transfer_path(engine: Terrarium, raw_path: object) -> Path:
@@ -211,6 +212,8 @@ class TerrariumSessionAdapter:
                 return await self._op_set_aside(msg.body)
             case "rollback_resume":
                 return await self._op_rollback_resume(msg.body)
+            case "hand_over":
+                return await self._op_hand_over(msg.body)
             case "delete_transfer":
                 return await self._dispatch_delete_transfer(msg.body)
             case _:
@@ -220,6 +223,17 @@ class TerrariumSessionAdapter:
                         "message": f"unsupported terrarium.session type: {msg.type!r}",
                     }
                 }
+
+    async def _op_hand_over(self, body: dict[str, Any]) -> dict[str, Any]:
+        """End every session here and send the controller all that it lacks of them, for a
+        worker that ends for good."""
+        if self._session_attacher is None:
+            return {"taken": False}
+        # The text of an answer that is cut off is written down with its end.
+        for graph_id in list(self._engine._topology.graphs):
+            await self._op_unload({"graph_id": graph_id})
+        within = float(body.get("within") or _HAND_OVER_SECONDS)
+        return {"taken": await self._session_attacher.hand_over(within)}
 
     def _op_stores(self, body: dict[str, Any]) -> dict[str, Any]:
         # Only attached stores are authoritative for sessions owned by this worker.

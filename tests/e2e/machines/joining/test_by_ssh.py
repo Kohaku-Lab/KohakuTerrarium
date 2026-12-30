@@ -5,27 +5,34 @@ All ends are real ``kt`` processes with homes of their own; the seams are the mo
 the server. ``kt machine add`` meets it for the first time; the page says that it is the
 right one. KT starts the KT that lies there. In the middle of a long answer the line is
 pulled, then the host is killed, and the answer comes to its end. The server is restarted
-and is back. Left alone, KT there ends after the work and not in the middle of it. The same server under another login is told as such and taken away without
-harm. It is removed with what KT put there, and comes back under its name. A person at the
-terminal does the same with ktui.
+and is back. Left alone, KT there ends after the work and not in the middle of it. The same
+server under another login is told as such and taken away without harm. It is disconnected,
+works on, and gives what it wrote before it is removed with what KT put there; then it comes
+back under its name. A person at the terminal does the same with ktui. A server that wants a
+password gets a key by one line in a terminal.
 """
 
 import json
 import os
+import shutil
 import signal
 import stat
+import subprocess
 import sys
+from contextlib import suppress
 
 import psutil
 import pytest
 
 from kohakuterrarium.terminal.launch.ktui_remote import attach_cli
-from tests.e2e._kt import Server, free_port
+from tests.e2e._kt import Kt, Server, free_port
 from tests.e2e._terminal import Screen, at_the_terminal
+from tests.e2e.machines.test_comes_back import STEPS, Chat, _said_in
 from tests.e2e.machines.joining.test_join import WHOLE, _begin, _machine, _names
 from tests.helpers.machines.fake_ssh import FINGERPRINT, FakeServer
 from tests.helpers.waiting import wait_until, wait_until_sync
 
+pty = pytest.importorskip("pty", reason="there are no such terminals on Windows")
 pytestmark = [
     pytest.mark.timeout(400),
     pytest.mark.skipif(
@@ -58,6 +65,16 @@ def _worker(box: FakeServer) -> dict:
         return note if note and psutil.pid_exists(note["pid"]) else None
 
     return wait_until_sync(look, what="the worker there")
+
+
+def _saved(host: Kt, chat: Chat) -> list[str]:
+    """What the file of this computer has of a conversation that runs nowhere now."""
+    [path] = [
+        one
+        for one in host.sessions(".kohakutr")
+        if one.name.startswith(chat.session_id)
+    ]
+    return _said_in(path)
 
 
 def _makes(tmp_path):
@@ -136,13 +153,40 @@ def test_a_server_becomes_a_machine_by_ssh_alone(tmp_path):
         server.post(f"{SSH}/{rows()[0]['id']}/remove", {"there": True})
         assert _is(server, "connected")["text"] == "dev@box"
 
+        # What it writes while it is disconnected comes over before it is deleted.
+        wrote = lambda: {
+            file.name.partition(".")[0]
+            for file in box.workers.rglob("*.kohakutr*")
+            if STEPS[-1].encode() in file.read_bytes()
+        }
+        told = wrote()
+        chat = _begin(server, box.kt, "box")
+        server.post("/api/lab/clients/box/disconnect", {})
+        _is(server, "off")
+        before = chat.shown()
+        wait_until_sync(
+            lambda: wrote() - told, what="the whole answer there", timeout=60
+        )
+        assert chat.shown() == before != WHOLE
+        box.turn(on=False)
+        kept = host.run("machine", "remove", "box")
+        assert (kept.returncode, "--anyway" in kept.stdout) == (1, True), kept.stderr
+        assert wrote() - told and _is(server, "off")
+        box.turn(on=True)
         gone = host.run("machine", "remove", "box")
         assert gone.returncode == 0, gone.stderr
+        assert _saved(host, chat) == WHOLE
         assert (_names(server, "clients"), server.get(SSH)["servers"]) == ([], [])
         assert not box.workers.parent.exists()
         again = host.run("machine", "add", "dev@box")
         assert again.returncode == 0, again.stderr
         assert _names(server, "clients") == ["box"]
+        # Of an answer that a removal cuts off, what was written stays.
+        chat = _begin(server, box.kt, "box")
+        assert host.run("machine", "remove", "box").returncode == 0
+        begun = "".join(_saved(host, chat)[3:]).strip()
+        assert begun and begun != WHOLE[3].strip() and WHOLE[3].startswith(begun)
+        assert host.run("machine", "add", "dev@box").returncode == 0
         # Removed among the machines, it is removed as a server too.
         (paired,) = server.get("/api/remote-access")["machines"]["machines"]
         server.http.delete(f"/api/remote-access/machines/{paired['id']}")
@@ -160,6 +204,67 @@ def test_a_server_becomes_a_machine_by_ssh_alone(tmp_path):
         wait_until_sync(lambda: not server.get(SSH)["servers"], what="its end here")
         wait_until_sync(ended, what="the end of its worker", timeout=60)
         assert _names(server, "clients") == []
+
+
+def _types(host: Kt, *args: str, password: str) -> tuple[int, str]:
+    """Run a command in a terminal of its own, where ``password`` is typed once; its
+    result and what the terminal showed."""
+    pid, terminal = pty.fork()
+    if pid == 0:
+        os.chdir(host.work)
+        os.execvpe(host.argv(*args)[0], host.argv(*args), host.env)
+    shown, typed = b"", False
+    with suppress(OSError):
+        while data := os.read(terminal, 4096):
+            shown += data
+            if not typed and b"password: " in shown:
+                typed = True
+                os.write(terminal, f"{password}\n".encode())
+    status = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+    os.close(terminal)
+    return status, shown.decode("utf-8", "replace")
+
+
+@pytest.mark.skipif(shutil.which("ssh-keygen") is None, reason="there is no ssh-keygen")
+def test_one_line_puts_a_key_at_a_server_that_wants_a_password(tmp_path):
+    host, box = _makes(tmp_path)
+    box.want("open sesame")
+    # A key that opens with a passphrase only is no help to KT, and stays as it is.
+    locked, own = box.folder / "id_rsa", box.folder / "id_ed25519"
+    subprocess.run(
+        ["ssh-keygen", "-q", "-t", "rsa", "-N", "mine alone", "-f", str(locked)],
+        check=True,
+    )
+    before = locked.read_bytes()
+    there = box.kt.home / ".ssh" / "authorized_keys"
+    there.parent.mkdir(mode=0o700)
+    there.write_text("ssh-ed25519 AAAAsomebody else")
+    with host.serve() as server:
+        new = server.post(SSH, {"text": "dev@box"})["id"]
+        _is(server, "stopped")
+        server.post(f"{SSH}/{new}/key", {"key": FINGERPRINT})
+        row = lambda: (_server(server)["reason"] or {}).get("code") == "key_wanted"
+        wait_until_sync(row, what="the line for a key")
+        line = _server(server)["reason"]["do"]
+        assert line.startswith("kt machine add dev@box")
+
+        status, _shown = _types(host, *line.split()[1:], password="wrong")
+        assert (status, len(there.read_text().splitlines())) == (1, 1)
+        made = own.read_bytes()
+        status, shown = _types(host, *line.split()[1:], password="open sesame")
+        assert status == 0, shown
+        assert _names(server, "clients") == ["box"]
+        assert (locked.read_bytes(), own.read_bytes()) == (before, made)
+        public = own.with_suffix(".pub").read_text().split()[1]
+        others, mine = there.read_text().splitlines()
+        assert (others, public in mine) == ("ssh-ed25519 AAAAsomebody else", True)
+
+        # No key is enough for a server that asks for a second factor each time.
+        box.want_a_code()
+        box.cut()
+        asks = lambda: (_server(server)["reason"] or {}).get("code") == "asks_always"
+        wait_until_sync(asks, what="the word that a key is not enough")
+        assert _server(server)["reason"]["do"] == ""
 
 
 def test_a_person_at_the_terminal_adds_a_server(tmp_path, monkeypatch):

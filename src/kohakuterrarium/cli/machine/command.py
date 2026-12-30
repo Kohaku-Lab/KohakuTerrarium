@@ -10,6 +10,7 @@ import httpx
 
 from kohakuterrarium.cli.config.prompts import confirm
 from kohakuterrarium.cli.machine.asking import NoServerError, RefusedError, RunningKT
+from kohakuterrarium.cli.machine.own_key import puts_key
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.words.layout import cells, wrapped
 from kohakuterrarium.hypha.words import MEETS
@@ -42,7 +43,8 @@ def machine_cli(args: argparse.Namespace) -> int:
                 kt.ask("POST", f"/{one['id']}/again")
                 return _follow(kt, one["id"])
             case "remove":
-                return _remove(kt, args.name, there=not args.keep)
+                there = not args.keep
+                return _remove(kt, args.name, there=there, anyway=args.anyway)
         return _list(kt)
     except NoServerError:
         stopped = "KT is not running. Start it: {command}"
@@ -76,7 +78,7 @@ def _add(kt: RunningKT, text: str, folder: str) -> int:
 
 def _follow(kt: RunningKT, server_id: str) -> int:
     """Show the steps until it is a machine or the user has to do something."""
-    told, tried = _Steps(), False
+    told, tried, gave_key = _Steps(), False, False
     while True:
         one = next((one for one in kt.servers() if one["id"] == server_id), None)
         if one is None:
@@ -95,6 +97,15 @@ def _follow(kt: RunningKT, server_id: str) -> int:
                 _print_why(one["reason"])
                 kt.ask("POST", f"/{server_id}/remove", {"there": False})
                 return 1
+            case "stopped" if one["reason"]["code"] == "key_wanted" and gave_key:
+                refused = "The key lies at {name}, but the server does not take it. The settings of its SSH server (PubkeyAuthentication, AuthorizedKeysFile) or the rights of the home folder there may be the reason."
+                _print_why({"message": say(refused, name=one["name"])})
+                return 1
+            case "stopped" if _can_give_key(one):
+                if not puts_key(one):
+                    return 1
+                gave_key = True
+                kt.ask("POST", f"/{server_id}/again")
             case "stopped":
                 _print_why(one["reason"])
                 again = f"kt machine again {one['name']}"
@@ -113,6 +124,10 @@ def _follow(kt: RunningKT, server_id: str) -> int:
             case "working":
                 told.tell(one["step"])
         time.sleep(_LOOK_S)
+
+
+def _can_give_key(one: dict[str, Any]) -> bool:
+    return one["reason"]["code"] == "key_wanted" and is_terminal(sys.stdin)
 
 
 class _Steps:
@@ -187,10 +202,23 @@ def _print_why(why: dict[str, Any], to: TextIO | None = None) -> None:
     print("\n".join([*wrapped(reason(said), LINE), *lines]), file=to or sys.stderr)
 
 
-def _remove(kt: RunningKT, name: str, *, there: bool) -> int:
+def _remove(kt: RunningKT, name: str, *, there: bool, anyway: bool) -> int:
     one = _named(kt, name)
     print(say("Ending the work there ..."), flush=True)
-    done = kt.ask("POST", f"/{one['id']}/remove", {"there": there})
+    path, body = f"/{one['id']}/remove", {"there": there, "anyway": anyway}
+    try:
+        done = kt.ask("POST", path, body)
+    except RefusedError as exc:
+        if exc.reason.get("code") != "not_brought":
+            raise
+        _print_why(exc.reason)
+        if not is_terminal(sys.stdin):
+            lose = with_home(f"kt machine remove {one['name']} --anyway")
+            print(say("To delete it all the same: {command}", command=lose))
+            return 1
+        if not confirm(say("Delete it and lose that")):
+            return 1
+        done = kt.ask("POST", path, {**body, "anyway": True})
     print(say("{name} is no machine of this KT any more.", name=one["name"]))
     if done["left"] and not done["reached"]:
         print(say("The server did not answer, so what KT put there stayed."))

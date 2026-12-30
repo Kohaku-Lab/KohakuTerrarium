@@ -1032,10 +1032,10 @@ kt join [--leave]
 kt machine
 kt machine add <user@server> [--folder FOLDER]
 kt machine again <name>
-kt machine remove <name> [--keep]
+kt machine remove <name> [--keep] [--anyway]
 ```
 
-不带动作时，列出服务器和各自的状态。`add` 会显示每一步，直到服务器添加完成或遇到问题；按 Ctrl+C 就交给 KT 继续。
+不带动作时，列出服务器和各自的状态。`add` 会显示每一步，直到服务器添加完成或遇到问题；按 Ctrl+C 就交给 KT 继续。服务器要密码时，在终端里它也会把密钥放过去。
 
 | 参数 | 说明 |
 |---|---|
@@ -1044,7 +1044,8 @@ kt machine remove <name> [--keep]
 | `again` | 排除问题后，立刻再连一次。 |
 | `remove` | 结束那里的工作，并删除 KT 放在那里的东西。 |
 | `--keep` | 把 KT 和对话留在服务器上。 |
-| `--home-dir` | 放在动作前面：正在运行的 KT 的配置文件夹，不是平常那个时才需要。 |
+| `--anyway` | 那里最后写的内容没有传过来时，也删除那里的 KT。 |
+| `--home-dir` | 正在运行的 KT 的配置文件夹，不是平常那个时才需要。 |
 
 ### `kt service`
 
