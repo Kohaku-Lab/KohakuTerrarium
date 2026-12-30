@@ -5,30 +5,20 @@ import { growingOf, isBlank, isPlainCall, isThought } from "./chatToolGrouping.j
 const KEY = Symbol("joined-calls")
 
 const saysNothing = (part) => !part?.type || isBlank(part)
-const endsNoRun = (part) => isThought(part) || saysNothing(part)
+const isInRun = (part) => isPlainCall(part) || isThought(part)
 const sameTurn = (a, b) => a.turnIndex == null || b.turnIndex == null || a.turnIndex === b.turnIndex
 
-/** How many of `parts` are one run of calls and thoughts, up to the last call or what is no text after it. */
-function leadingCalls(parts, growing) {
+/** How many of `parts` are one run of calls and thoughts from the start. */
+function leadingRun(parts, growing) {
   let count = 0
   for (const [at, part] of parts.entries()) {
-    if (isPlainCall(part)) count = at + 1
-    else if (part === growing || !endsNoRun(part)) {
-      if (count && part.type !== "text") count = at
-      break
-    }
+    if (isInRun(part)) count = at + 1
+    else if (part === growing || !saysNothing(part)) break
   }
   return count
 }
 
-/** Whether `row` begins with words of an answer, thoughts before them aside. */
-function beginsWithWords(row, growing) {
-  const parts = (row?.role === "assistant" && row.parts) || []
-  return parts.find((part) => part && (part === growing || !endsNoRun(part)))?.type === "text"
-}
-
-const callsOf = ([row, count]) =>
-  row.parts.slice(0, count).filter((part) => isPlainCall(part) || isThought(part))
+const callsOf = ([row, count]) => row.parts.slice(0, count).filter(isInRun)
 
 /**
  * Which rows of `messages` draw the calls of others: calls that follow each other belong together,
@@ -45,43 +35,28 @@ export function joinedCalls(messages, isDecision) {
     if (!found.has(raw)) found.set(raw, { skip: 0, more: [], covers: null })
     return found.get(raw)
   }
-  const endsInCall = (row) => {
+  const endsInRun = (row) => {
     const own = row.parts.slice(found.get(toRaw(row))?.skip || 0)
-    return isPlainCall(own.findLast((part) => !endsNoRun(part)))
+    return isInRun(own.findLast((part) => !saysNothing(part)))
   }
   let first = null
   let asked = false
-  // `[row, by]`: only thoughts are left of `row`, whose calls `by` draws.
-  let thinking = null
-  const takeThoughts = ([row, by]) => {
-    entry(by).more.splice(-1, 1, [row, row.parts.length])
-    entry(row).skip = row.parts.length
-    entry(by).covers = row
-    return by
-  }
   messages.forEach((row, at) => {
     if (isDecision(row)) return void (asked = true)
-    let before = asked ? first : null
-    const left = thinking
+    const before = asked ? first : null
     asked = false
-    thinking = null
     first = row?.role === "assistant" && row.parts?.length ? row : null
-    const writing = at === messages.length - 1 && row?._streaming === true
-    const growing = first && growingOf(row.parts, writing)
-    const joins = first && before && sameTurn(before, row) && (left || endsInCall(before))
-    const count = joins ? leadingCalls(row.parts, growing) : 0
-    if (left && (count || !beginsWithWords(row, growing))) before = takeThoughts(left)
-    if (!count) return
+    if (!first || !before || !sameTurn(before, row)) return
+    const writing = at === messages.length - 1 && row._streaming === true
+    const count = leadingRun(row.parts, growingOf(row.parts, writing))
+    if (!count || !endsInRun(before)) return
     entry(before).more.push([row, count])
     entry(row).skip = count
     const rest = row.parts.slice(count)
-    if (rest.length && writing) return
-    if (rest.every(saysNothing)) {
-      entry(before).covers = row
-      first = before
-    } else if (rest.every(endsNoRun)) thinking = [row, before]
+    if (rest.length && (writing || !rest.every(saysNothing))) return
+    entry(before).covers = row
+    first = before
   })
-  if (thinking) takeThoughts(thinking)
   return found
 }
 

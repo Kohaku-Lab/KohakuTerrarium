@@ -585,8 +585,6 @@ export default {
 
   "chat.toolBatchHeader": ({ count }) => `${count} 次工具调用`,
   "chat.toolBatchThoughts": "想了 {count} 次",
-  "chat.toolBatchExpand": "展开工具调用",
-  "chat.toolBatchCollapse": "收起工具调用",
   "chat.selectTab": "请选择标签页...",
   "chat.sendToChannel": "发送到 {channel} 频道...",
   "chat.messagePlaceholder": "输入消息...",

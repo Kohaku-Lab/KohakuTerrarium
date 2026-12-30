@@ -1,9 +1,10 @@
 """A person presses the rows of a turn while it still runs.
 
 A helper's row opens by itself with its first call. Somebody who presses it at that moment
-wanted it open, and it is; the next press closes it, and it stays closed. A call they
-opened stays open when it becomes one of several under one head, also when KT asked
-before some of them; each says what was answered, and so it is after a reload and in the history.
+wanted it open, and it is; the next press closes it, and it stays closed. The calls of an
+answer are one line from the first one on, also when KT asked before some of them. A call
+they opened stays open when others join it; each says what was answered, and so it is after
+a reload and in the history.
 
 The list of what runs stands still under the pointer: a Stop ends the work it stood beside,
 though another one ended and a new one began meanwhile.
@@ -59,6 +60,10 @@ AT_ONCE = """() => new Promise((done) => {
 })"""
 
 
+# An open call among others under one head.
+OPEN_CALL = "[data-calls] [data-testid=tool-toggle][aria-expanded=true]"
+
+
 @pytest.fixture
 def session(tmp_path, browser):
     """A page on a creature that writes, and the folder it works in."""
@@ -109,10 +114,10 @@ def test_a_press_on_a_row_that_just_came_counts(session):
     first = page.locator("[data-calls] [data-testid=tool-toggle]").nth(1)
     first.wait_for(timeout=SHOWN)
     first.press("Enter")
-    # The third call puts all of them under one head.
+    # The second call puts both of them under one head.
     head = page.locator("[data-calls*='\\a ']")
     head.wait_for(timeout=SHOWN)
-    opened = head.locator("[data-testid=tool-toggle][aria-expanded=true]")
+    opened = head.locator(OPEN_CALL)
     opened.wait_for(timeout=SHOWN)
     assert opened.count() == 1
 
@@ -120,20 +125,21 @@ def test_a_press_on_a_row_that_just_came_counts(session):
     rests(server, sid)
     say(page, "Keep both")
     allow = page.get_by_role("button", name="Allow once", exact=True)
-    looked = page.locator("[data-calls]", has_text="d*").last
+    several = page.locator("[data-calls*='\\a ']").last
     allow.wait_for(timeout=SHOWN)
+    # The line says which call waits; behind it stands also the one that has ended.
+    expect(several).to_contain_text("x.md")
+    several.locator("[data-testid=tool-toggle]").first.press("Enter")
+    looked = several.locator("[data-calls]", has_text="d*")
     looked.locator("[data-testid=tool-toggle]").press("Enter")
     for name in ("x.md", "y.md"):
         page.locator("[data-calls]", has_text=name).last.wait_for(timeout=SHOWN)
         allow.click(timeout=SHOWN)
     rests(server, sid)
-    several = page.locator("[data-calls*='\\a ']").last
     kept = several.locator("[data-testid=tool-decision]", has_text="Allow once")
     expect(several).to_contain_text("write ×2")
     expect(kept).to_have_count(2)
-    expect(
-        several.locator("[data-testid=tool-toggle][aria-expanded=true]")
-    ).to_have_count(1)
+    expect(several.locator(OPEN_CALL)).to_have_count(1)
 
     page.reload()
     several.wait_for(timeout=SHOWN)

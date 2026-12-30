@@ -4,17 +4,23 @@ import { useSharedT } from "@/platform/i18n/sharedT"
 
 const PREVIEW = 240
 
-function previewOf(text) {
+/** The begin of a thought, for one line. */
+export function previewOf(text) {
   if (text.length <= PREVIEW) return text
   const last = text.charCodeAt(PREVIEW - 1)
   const cutsPair = last >= 0xd800 && last <= 0xdbff
   return `${text.slice(0, cutsPair ? PREVIEW - 1 : PREVIEW)}…`
 }
 
-const wholeOf = ({ text, signature }) =>
-  [text, signature && `[signature: ${signature}]`].filter(Boolean).join("\n")
+const allOf = (part) => part.parts || [part]
+const wholeOf = (part) =>
+  allOf(part)
+    .map(({ text, signature }) =>
+      [text, signature && `[signature: ${signature}]`].filter(Boolean).join("\n"),
+    )
+    .join("\n\n")
 
-/** What a model thought, as one quiet line that opens; its text is read here, so a growing one redraws only this. */
+/** What a model thought, one `part` or its `parts`, as one quiet line that opens; its text is read here, so a growing one redraws only this. */
 export default defineComponent({
   name: "ReasoningPart",
   props: {
@@ -47,7 +53,7 @@ export default defineComponent({
                     class:
                       "reasoning-preview truncate flex-1 min-w-0 text-warm-600 dark:text-warm-400 font-mono",
                   },
-                  previewOf(props.part.text || ""),
+                  previewOf(allOf(props.part).at(-1).text || ""),
                 ),
               ],
             ),

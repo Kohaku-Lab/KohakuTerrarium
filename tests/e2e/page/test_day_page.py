@@ -93,11 +93,15 @@ def test_a_conversation_is_the_same_while_written_and_when_read_again(
         box.fill("Sort the jars")
         page.keyboard.press("Enter")
 
-        # Opened while the answer is written, the call is the same element at the end.
+        # The calls of a round are one line, which says what went wrong. Opened while the
+        # answer is written, they are the same element at the end.
         page.get_by_text("Paragraph 1.").first.wait_for(timeout=SHOWN)
         view = page.locator(".kt-transcript-viewport:visible").last
-        call = view.locator("[data-calls]", has_text="jars.txt").first
-        call.get_by_text("read", exact=True).first.click()
+        call = view.locator("[data-calls]", has_text="lost.txt is not there").first
+        call.locator("[data-testid=tool-toggle]").press("Enter")
+        call.locator("[data-calls]", has_text="jars.txt").get_by_text(
+            "read", exact=True
+        ).click()
         call.get_by_text("three jars").first.wait_for(timeout=SHOWN)
         call.evaluate("one => { one.dataset.seen = 'yes' }")
         # The wheel turned to the end of an answer that grows is a reader who follows again.

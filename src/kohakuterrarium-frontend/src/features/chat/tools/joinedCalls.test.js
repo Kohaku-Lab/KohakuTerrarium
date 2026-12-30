@@ -80,15 +80,11 @@ it.each([
     [row("1", [a, b, words("\n")]), asked("b"), row("2", [words(" "), c])],
     [["1", "a+b+c"]],
   ],
-  [
-    "two stay two rows, of one message",
-    [row("1", [a]), asked("a"), row("2", [b])],
-    [["1", "a", "b"]],
-  ],
+  ["two of them too", [row("1", [a]), asked("a"), row("2", [b])], [["1", "a+b"]]],
   [
     "not over an open question",
     [row("1", [a, b]), asked("b", {}), row("2", [c])],
-    [["1", "a", "b"], ["ui-b"], ["2", "c"]],
+    [["1", "a+b"], ["ui-b"], ["2", "c"]],
   ],
   [
     "over the thoughts between them, also those at the end of a row",
@@ -101,7 +97,7 @@ it.each([
     ],
     [
       ["1", "a+b+c"],
-      ["3", "Thinkinghm", "Done."],
+      ["3", "Done."],
     ],
   ],
   [
@@ -122,20 +118,19 @@ it.each([
     ],
   ],
   [
-    "without it while the answer is being written",
-    [row("1", [a, b]), asked("b"), { ...row("2", [c, thought]), _streaming: true }],
+    "with the thought before the answer, while that is being written",
+    [row("1", [a, b]), asked("b"), { ...row("2", [c, thought, words("")]), _streaming: true }],
     [
       ["1", "a+b+c"],
-      ["2", "Thinkinghm"],
+      ["2", ""],
     ],
   ],
   [
-    "a thought before words stays in its row",
-    [row("1", [a, b]), asked("b"), row("2", [c, thought]), asked("c"), row("3", [words("Done.")])],
+    "a thought alone after an answer to a question",
+    [row("1", [a, b]), asked("b"), row("2", [thought, words("Done.")])],
     [
-      ["1", "a+b+c"],
-      ["2", "Thinkinghm"],
-      ["3", "Done."],
+      ["1", "a+b"],
+      ["2", "Done."],
     ],
   ],
   [
@@ -159,7 +154,7 @@ it.each([
     "not into another turn",
     [row("1", [a, b]), asked("b"), row("2", [c], 2)],
     [
-      ["1", "a", "b"],
+      ["1", "a+b"],
       ["2", "c"],
     ],
   ],
@@ -181,6 +176,7 @@ it("what is open stays open when the question between is answered, and the row e
       .filter((one) => one.props("expanded"))
       .map((one) => one.props("tc").id)
   await wrapper.get("[data-row='2'] [aria-expanded]").trigger("click")
+  await wrapper.findAll("[data-row='2'] [aria-expanded]")[1].trigger("click")
   expect(open()).toEqual(["c"])
   expect(contexts[1].endsAnswer).toBe(false)
 

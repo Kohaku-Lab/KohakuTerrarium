@@ -31,10 +31,10 @@ own typed as YAML, or [Claude Code, Codex and others](connect-agents.md). The di
 <img class="when-light" src="../pictures/chat-answer-light.webp#gh-light-mode-only" alt="A question, two folded lines of tool calls, and the answer with a table" width="480">
 <img class="when-dark" src="../pictures/chat-answer-dark.webp#gh-dark-mode-only" alt="A question, two folded lines of tool calls, and the answer with a table" width="480">
 
-- **Tool calls** are lines between the text; several fold into one. A line opens to what went in and what came out. While a
-  command runs, the line can be moved to the background or stopped.
+- **Tool calls and thinking** stand between the text as one folded line, however many they are. It says what runs now and
+  what went wrong, and opens to all of them, each with what went in and what came out. While a command runs, it can be
+  moved to the background or stopped.
 - **A sub-agent** is a line too, with its tokens and time; its own conversation opens beside the chat.
-- **Thinking** of the model is folded above the answer.
 - **A file named in the answer** is a link: it opens beside the chat at its line.
 - **Pictures and diagrams** open large: wheel or two fingers to zoom, drag to move, copy, save.
 - **Tables, charts and forms** that creatures draw can be used right there: [Chat widgets](chat-widgets.md).

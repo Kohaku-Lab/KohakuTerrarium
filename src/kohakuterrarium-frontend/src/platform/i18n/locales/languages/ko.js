@@ -526,8 +526,6 @@ export default {
   "chat.moreActions": "추가 작업",
   "chat.toolBatchHeader": "도구 호출 {count}개",
   "chat.toolBatchThoughts": "생각 {count}개",
-  "chat.toolBatchExpand": "도구 호출 펼치기",
-  "chat.toolBatchCollapse": "도구 호출 접기",
 
   "chat.contextTitle": "컨텍스트: {current} / {limit}",
   "chat.skillInstructions": "스킬 지침",

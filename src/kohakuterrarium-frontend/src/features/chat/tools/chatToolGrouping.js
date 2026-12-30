@@ -1,21 +1,17 @@
 /**
  * Group assistant-message parts into render-friendly chunks.
  *
- * Plain tool calls and thoughts that stand next to one another are a run; it becomes one
- * accordion from two calls and three rows on, and stays flat below. A blank text in it is left
- * out. Sub-agents and every other part break the run. Each batch ID comes from its first tool,
- * so it stays stable as streaming appends later tool calls and the renderer can preserve
- * expansion state.
+ * Plain tool calls and thoughts that stand next to one another are a run, which is one folded
+ * line however many they are. A blank text in it is left out. Sub-agents and every other part
+ * break the run. A run has the id of its first call, so it stays the same while streaming
+ * appends to it and the renderer can preserve expansion state.
  */
 import { plainEnd } from "./callEnd.js"
 
-export const DEFAULT_TOOL_BATCH_THRESHOLD = 3
-const LEAST_CALLS = 2
-
 /**
- * `{type: "part", part}` or `{type: "tool-batch", id, tools, parts}`: its calls, and those with
- * the thoughts among them. The thoughts after the last call stay out of the run while the
- * message ends in them and is still being written (`writing`), and above words that follow.
+ * `{type: "part", part}` or `{type: "tool-batch", id, tools, parts}`: the calls of a run, and
+ * those with the thoughts among them. One call alone is a part, and so are thoughts without a
+ * call, several of them as one with `parts`. `writing`: the message is still being written.
  */
 export function computeRenderGroups(parts, { writing = false } = {}) {
   const groups = []
@@ -23,17 +19,13 @@ export function computeRenderGroups(parts, { writing = false } = {}) {
 
   let run = []
   const growing = growingOf(parts, writing)
-  function flushRun(next) {
-    const calls = run.findLastIndex(isPlainCall) + 1
-    const own = run.slice(0, calls).filter((part) => !isBlank(part))
-    const after = run.slice(calls)
-    const isOut = next ? next.type === "text" : writing
-    if (!isOut) own.push(...after.filter(isThought))
+  function flushRun() {
+    const own = run.filter((part) => !isBlank(part))
     const tools = own.filter(isPlainCall)
-    if (tools.length >= LEAST_CALLS && own.length >= DEFAULT_TOOL_BATCH_THRESHOLD)
-      groups.push({ type: "tool-batch", tools, parts: own, id: `batch_${tools[0].id}` })
-    else for (const part of own) groups.push({ type: "part", part })
-    for (const part of after) if (isOut || !isThought(part)) groups.push({ type: "part", part })
+    if (tools.length && own.length > 1)
+      groups.push({ type: "tool-batch", tools, parts: own, id: batchId(tools[0]) })
+    else if (own.length)
+      groups.push({ type: "part", part: own.length > 1 ? thoughtsAsOne(own) : own[0] })
     run = []
   }
 
@@ -44,13 +36,16 @@ export function computeRenderGroups(parts, { writing = false } = {}) {
     if (isPlainCall(part) || isThought(part) || (part !== growing && isBlank(part))) {
       run.push(part)
     } else {
-      flushRun(part)
+      flushRun()
       groups.push({ type: "part", part })
     }
   }
   flushRun()
   return groups
 }
+
+const batchId = ({ id }) => (id == null ? undefined : `batch_${id}`)
+const thoughtsAsOne = (parts) => ({ type: "reasoning", id: parts[0].id, parts })
 
 /** The last text of a message that is still being written: reading it would redraw the whole message for every word. */
 export const growingOf = (parts, writing) =>
@@ -72,6 +67,31 @@ export const toolName = (name) => String(name || "").replace(/\[[0-9a-f]{6}\]$/i
  */
 export const isBatchOpen = (opened, key, keys) =>
   opened[key] ?? keys.some((one) => opened[one] || opened[`batch_${one}`])
+
+/**
+ * What a batch `{ id, tools, parts, keys, live }` is drawn with, by what the user `opened` in its
+ * message; `keys` are those of its parts. The head of a run with a single call is the line of that
+ * call, so a press on it opens the call too. `opens`: several calls are listed until the user closes them.
+ */
+export function batchProps(opened, { id, tools, parts, keys, live }, opens = false) {
+  const only = tools.length === 1 ? keys[parts.indexOf(tools[0])] : null
+  const isListed = opens && only === null && opened[id] === undefined
+  const isOpen = isListed || isBatchOpen(opened, id, keys)
+  return {
+    ...{ tools, parts, keys, live },
+    expanded: isOpen,
+    toolExpanded: opened,
+    onToggle: () => {
+      const next = only === null ? !isOpen : !(isOpen && opened[only])
+      opened[id] = next
+      if (only !== null) opened[only] = next
+    },
+    onToolToggle: (key, open) => {
+      opened[id] = true
+      opened[key] = open
+    },
+  }
+}
 
 /** Aggregate status and name counts for a tool-batch header. */
 export function summarizeBatch(tools) {

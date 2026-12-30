@@ -104,3 +104,29 @@ describe("ToolCallBatch — generated media", () => {
     expect(wrapper.findAll("img").length).toBe(1)
   })
 })
+
+describe("the closed line of a run", () => {
+  const call = (id, name, more = {}) => ({ id, name, kind: "tool", status: "done", ...more })
+  const thought = { type: "reasoning", id: "t", text: "Is it wet?" }
+  const running = { status: "running" }
+  const held = { result: '{"held_for": "desk"}' }
+  const failed = { status: "error", result: "ERROR: Command exited with code 7\n" }
+  it.each([
+    ["the thought that is written", [call("a", "read"), thought], true, ["Thinking", "Is it wet?"]],
+    [
+      "the call that runs",
+      [thought, call("a", "read"), call("b", "bash", running)],
+      true,
+      ["bash"],
+    ],
+    ["the last call", [call("a", "read"), call("b", "glob")], true, ["glob"]],
+    ["whose message waits", [call("a", "read"), call("b", "send_channel", held)], false, ["desk"]],
+    ["the only call", [thought, call("a", "read")], false, ["read"]],
+    ["why the only call failed", [thought, call("a", "bash", failed)], false, ["bash", "7", "✗"]],
+    ["why one of them failed", [call("a", "bash", failed), call("b", "read")], false, ["7", "1 ✗"]],
+  ])("says %s", (_, parts, live, expected) => {
+    const tools = parts.filter((part) => part !== thought)
+    const line = mount(ToolCallBatch, { props: { parts, tools, live } }).text()
+    for (const words of expected) expect(line).toContain(words)
+  })
+})

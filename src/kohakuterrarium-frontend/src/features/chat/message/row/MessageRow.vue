@@ -164,8 +164,8 @@
   </div>
 
   <!-- Assistant message (parts-based: ordered text + tools + images).
-       A run of non-subagent tool calls and thoughts collapses into a single
-       ToolCallBatch accordion (default collapsed). Sub-agent parts, text, and images break the run — the batch identity is
+       A run of non-subagent tool calls and thoughts is one folded line,
+       however many they are. Sub-agent parts, text, and images break the run — the batch identity is
        keyed on the first tool's id so streaming new tools into an
        in-progress batch doesn't reshuffle ``expandedTools`` state. -->
   <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="kt-conversation-row kt-answer-width max-w-[90%] group relative" :class="{ 'has-actions': hasActions, 'room-row--flash': flashing }" @pointerenter="showActions" @focusin="showActions" v-on="talk ? { click: onBubbleTap } : {}">
@@ -298,7 +298,7 @@ import InboundMessages from "./InboundMessages.vue"
 import { useTalk } from "@/features/chat/message/talk/talk"
 import CallMedia from "@/features/chat/tools/CallMedia.vue"
 import ToolCallBatch from "@/features/chat/tools/ToolCallBatch.vue"
-import { isBatchOpen } from "@/features/chat/tools/chatToolGrouping"
+import { batchProps } from "@/features/chat/tools/chatToolGrouping"
 import { useJoinedCalls } from "@/features/chat/tools/joinedCalls"
 import ScreenCard from "@/features/chat/tools/screen/ScreenCard.vue"
 import { screenCards, useScreenLink } from "@/features/chat/tools/screen/screenLink"
@@ -452,24 +452,10 @@ function renderSharedAssistantPart(part) {
   return h("div", { class: "contents" }, [...cards.map((card) => h(ScreenCard, { key: `screen_${card.id}`, place: card.place, kept: card.kept })), content])
 }
 
-/** `opens`: a run of calls is open until the user closes it. */
+/** `opens`: a run of several calls is open until the user closes it. */
 function renderPart(part, opens = false) {
   if (part.type === "tool") return renderSharedTool(part)
-  if (part.type === "tool-batch") {
-    const isOpen = (opens && expandedTools[part.id] === undefined) || isBatchOpen(expandedTools, part.id, part.keys)
-    return h(ToolCallBatch, {
-      tools: part.tools,
-      parts: part.parts,
-      keys: part.keys,
-      expanded: isOpen,
-      toolExpanded: expandedTools,
-      onToggle: () => (expandedTools[part.id] = !isOpen),
-      onToolToggle: (key, open) => {
-        expandedTools[part.id] = true
-        expandedTools[key] = open
-      },
-    })
-  }
+  if (part.type === "tool-batch") return h(ToolCallBatch, batchProps(expandedTools, part, opens))
   return renderSharedContentPart(part)
 }
 
