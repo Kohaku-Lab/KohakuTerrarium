@@ -2,8 +2,10 @@
 
 import asyncio
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TypeVar
 
 from kohakuterrarium.browser.program.chromium import (
     SIZES,
@@ -15,7 +17,9 @@ from kohakuterrarium.browser.program.playwright import PlaywrightFiles, wheels_h
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.fetching.once import Report, SetUp
 from kohakuterrarium.utils.fetching.wheels import system
-from kohakuterrarium.utils.file.look import once
+from kohakuterrarium.utils.file.look import Kept, once
+
+T = TypeVar("T")
 
 READY, SETTING_UP = "ready", "setting_up"
 CAN_SET_UP, NOT_HERE = "can_set_up", "not_here"
@@ -62,6 +66,7 @@ class BrowserProgram:
         self._set_up = SetUp()
         # What Chromium lacks here, by the program that was tried.
         self._lacks: dict[Path, str] = {}
+        self._kept = Kept()
 
     @property
     def folder(self) -> Path:
@@ -77,14 +82,18 @@ class BrowserProgram:
 
     def uses(self) -> str:
         """The browser that would be started now, empty without one."""
-        return once(("browser", id(self)), self._uses)
+        return self._answer("browser", self._uses)
+
+    def _answer(self, question: str, find: Callable[[], T]) -> T:
+        key = question, id(self), str(self.folder)
+        return once(key, lambda: self._kept.get(key, find))
 
     def _uses(self) -> str:
         return next(iter(self.usable()), "") if self.playwright.usable() else ""
 
     def can_be_here(self) -> bool:
         """Whether this kind of computer can have a browser; a phone has none."""
-        return once(("browser-fits", id(self)), self._can_be_here)
+        return self._answer("browser-fits", self._can_be_here)
 
     def _can_be_here(self) -> bool:
         return wheels_here() is not None or self.playwright.usable()
@@ -151,13 +160,17 @@ class BrowserProgram:
             if chromium or (newer and self.chromium.program() is not None):
                 await self.chromium.get(note)
 
-        await self._set_up.run(work, report)
+        try:
+            await self._set_up.run(work, report)
+        finally:
+            self._kept.forget()
 
     async def remove(self) -> None:
         """Delete the fetched Chromium; an installed browser stays."""
         self._set_up.forget()
         self._lacks.clear()
         await asyncio.to_thread(self.chromium.delete)
+        self._kept.forget()
 
 
 PROGRAM = BrowserProgram()

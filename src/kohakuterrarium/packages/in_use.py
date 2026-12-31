@@ -17,6 +17,7 @@ from kohakuterrarium.packages.libraries.in_use import versions_in_use
 from kohakuterrarium.packages.libraries.place import library_folders, old_libraries
 from kohakuterrarium.packages.locations import get_package_root, packages_dir
 from kohakuterrarium.packages.manifest import _load_manifest
+from kohakuterrarium.utils.file.look import resolved
 from kohakuterrarium.utils.file.path import is_link
 
 # An install writes beside the package first. What is older was left behind.
@@ -141,7 +142,7 @@ def _loaded_files() -> dict[str, set[str]]:
 def _folders() -> set[Path]:
     """The folder of the packages, as it is named and as it is on the disk."""
     folder = packages_dir()
-    return {folder, folder.resolve()}
+    return {folder, resolved(folder)}
 
 
 def _file_of(module: object) -> Path | None:

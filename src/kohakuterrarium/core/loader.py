@@ -249,6 +249,14 @@ class ModuleLoader:
         self._loaded_modules: dict[str, Any] = {}
         self._module_counter = 0
 
+    def import_only(self, module_path: str) -> None:
+        """Import a module of KT or of a package, so that loading from it finds it there.
+
+        Raises what :meth:`load_class` raises for it.
+        """
+        self._require_known(module_path, "package")
+        self._import_or_say_why(module_path)
+
     def load_class(
         self,
         module_path: str,

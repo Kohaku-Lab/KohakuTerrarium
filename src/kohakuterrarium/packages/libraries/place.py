@@ -13,6 +13,7 @@ from pathlib import Path
 from kohakuterrarium.launcher.interpreter_mode import activate_package_deps
 from kohakuterrarium.launcher.paths import package_deps_prefix, scheme_site_dirs
 from kohakuterrarium.packages.libraries.replaced import drop_replaced
+from kohakuterrarium.utils.file.look import once
 
 _RELEASE = str(Path(__file__).resolve().parents[3])
 
@@ -40,6 +41,10 @@ def _changed_at() -> dict[str, int]:
 
 def see_new_libraries() -> None:
     """Make importable here what any KT put into the folder; does nothing without news."""
+    once(("new libraries",), _see_new_libraries)
+
+
+def _see_new_libraries() -> None:
     with _lock:
         now = _changed_at()
         if all(_seen.get(one) == at and one in sys.path for one, at in now.items()):

@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Callable, Mapping
+from contextlib import AbstractAsyncContextManager, nullcontext
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -12,6 +13,7 @@ import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
 import kohakuterrarium.terrarium.graph.identity_engine as _identity
 import kohakuterrarium.terrarium.graph.topology as _topo
 import kohakuterrarium.terrarium.wiring.wiring as _wiring
+from kohakuterrarium.bootstrap.ahead import looked_ahead
 from kohakuterrarium.core.agent.tools.gate import one_prompt_refresh
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.external.types import is_guest
@@ -24,6 +26,7 @@ from kohakuterrarium.terrarium.creature.host import (
     CreatureBuildInput,
     apply_creature_name,
     build_creature,
+    config_ahead,
 )
 from kohakuterrarium.terrarium.creature.kept_inputs import send_kept
 from kohakuterrarium.terrarium.creature.looks import first_look
@@ -88,22 +91,23 @@ async def add_creature(
     """
     if is_wanting():
         await asyncio.to_thread(bring_back)
-    creature = _prepare_creature(
-        engine,
-        config,
-        creature_id=creature_id,
-        llm=llm,
-        fallback_llm=fallback_llm,
-        pwd=pwd,
-        works_at=works_at,
-        package_tools_here=package_tools_here,
-        io=io,
-        strict=strict,
-        name=name,
-        tools=tools,
-        plugins=plugins,
-        builder=builder,
-    )
+    async with _looked_ahead(engine, config, llm, fallback_llm, pwd):
+        creature = _prepare_creature(
+            engine,
+            config,
+            creature_id=creature_id,
+            llm=llm,
+            fallback_llm=fallback_llm,
+            pwd=pwd,
+            works_at=works_at,
+            package_tools_here=package_tools_here,
+            io=io,
+            strict=strict,
+            name=name,
+            tools=tools,
+            plugins=plugins,
+            builder=builder,
+        )
     _identity.bind_runtime_creature_id(creature)
     if settings is not None:
         expect_settings(creature, settings)
@@ -309,6 +313,25 @@ def _take_answers(engine: "Terrarium", creature: Creature) -> None:
 
     router.widgets.questions.deliver = deliver
     router.widgets.questions.on_answer = partial(tell_original, creature)
+
+
+def _looked_ahead(
+    engine: "Terrarium",
+    config: CreatureBuildInput | Creature,
+    llm: Any,
+    fallback_llm: str | None,
+    pwd: str | None,
+) -> AbstractAsyncContextManager[None]:
+    """What the building of ``config`` reads, read before it; nothing for a creature that
+    is built already."""
+    if isinstance(config, Creature):
+        return nullcontext()
+    return looked_ahead(
+        partial(config_ahead, config),
+        model=llm,
+        fallback=fallback_llm,
+        pwd=pwd or engine._pwd,
+    )
 
 
 def _prepare_creature(

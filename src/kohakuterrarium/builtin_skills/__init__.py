@@ -13,6 +13,7 @@ A section ``### On Windows`` is left out on every other system.
 
 import re
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 from kohakuterrarium.skill_docs import load_skill_doc
@@ -31,6 +32,8 @@ _ON_WINDOWS = re.compile(
 )
 
 _TIERS = ("all", "usage", "reference")
+# The bodies of KT's own files, which are part of its code, once they were read.
+_own_docs: dict[Path, str] = {}
 
 
 def split_doc_tiers(body: str) -> tuple[str, str]:
@@ -84,14 +87,29 @@ def read_skill_body(path: Path) -> str | None:
 
 def get_builtin_tool_doc(name: str, *, tier: str = "all") -> str | None:
     """Return a built-in tool's documentation body by name."""
-    doc_path = BUILTIN_SKILLS_DIR / "tools" / f"{current_tool_name(name)}.md"
-    return _select_tier(read_skill_body(doc_path), tier)
+    return _select_tier(_own_doc("tools", current_tool_name(name)), tier)
 
 
 def get_builtin_subagent_doc(name: str, *, tier: str = "all") -> str | None:
     """Return a built-in sub-agent's documentation body by name."""
-    doc_path = BUILTIN_SKILLS_DIR / "subagents" / f"{name}.md"
-    return _select_tier(read_skill_body(doc_path), tier)
+    return _select_tier(_own_doc("subagents", name), tier)
+
+
+def _own_doc(kind: str, name: str) -> str | None:
+    path = BUILTIN_SKILLS_DIR / kind / f"{name}.md"
+    if path not in _own_docs or not is_open(path):
+        body = read_skill_body(path)
+        if body is None:
+            return None
+        _own_docs[path] = body
+    return _own_docs[path]
+
+
+@lru_cache(maxsize=1)
+def read_own_docs() -> None:
+    """Have the documentation of every built-in tool and sub-agent known (blocking)."""
+    get_all_tool_docs()
+    get_all_subagent_docs()
 
 
 def list_builtin_tool_docs() -> list[str]:

@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Literal
 
 from kohakuterrarium.errors import NoHomeError
-from kohakuterrarium.utils.file.look import is_dir
+from kohakuterrarium.utils.file.look import is_dir, resolved
 from kohakuterrarium.utils.file.path import coerce_fs_path
 
 _DEFAULT = "~/.kohakuterrarium"
@@ -189,7 +189,7 @@ def stands_for_place(path: str | Path) -> bool:
     What lies above it is KT's and no part of a project: nobody looks for one there.
     """
     path, base = Path(path), config_path().joinpath(*_STAND_INS)
-    return path.is_relative_to(base) or path.is_relative_to(os.path.realpath(base))
+    return path.is_relative_to(base) or path.is_relative_to(resolved(base))
 
 
 def is_folder(path: str) -> bool:

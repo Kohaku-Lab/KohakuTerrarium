@@ -73,6 +73,7 @@ from kohakuterrarium.utils.env_interp import (
     named_env_vars,
     without_env_vars,
 )
+from kohakuterrarium.utils.file.look import HandedOver
 from kohakuterrarium.utils.file.text.toml import tomllib
 from kohakuterrarium.utils.limits import current_limits, is_open, require_open
 from kohakuterrarium.utils.logging import get_logger
@@ -430,6 +431,7 @@ def parse_subagent_config(data: dict[str, Any] | str) -> SubAgentConfigItem:
     )
 
 
+@HandedOver
 def load_agent_config(agent_path: str | Path) -> AgentConfig:
     """Load agent configuration from a folder, a ``@pkg/...`` reference, or a
     config file directly.
@@ -868,6 +870,7 @@ def _missing_prompt(
     return [f"{place}: {note}" if place else note]
 
 
+@HandedOver
 def build_agent_config(
     config_data: dict[str, Any],
     agent_path: Path | None = None,

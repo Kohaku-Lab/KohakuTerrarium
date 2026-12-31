@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.bootstrap.ahead import looked_ahead
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.output.base import OutputModule
@@ -77,15 +78,16 @@ async def _resume_agent_from_open_store_async(
 
     ``read`` holds the conversations already read from ``store``.
     """
-    agent, agent_name = _rebuild_resumed_agent(
-        store,
-        session_path,
-        pwd_override=pwd_override,
-        io_mode=io_mode,
-        llm=llm,
-        input_module=input_module,
-        output_module=output_module,
-    )
+    async with looked_ahead(None):
+        agent, agent_name = _rebuild_resumed_agent(
+            store,
+            session_path,
+            pwd_override=pwd_override,
+            io_mode=io_mode,
+            llm=llm,
+            input_module=input_module,
+            output_module=output_module,
+        )
 
     await inject_saved_state_async(
         agent,

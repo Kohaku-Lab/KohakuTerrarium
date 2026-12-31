@@ -308,5 +308,7 @@ HTTP 路由这一侧走 `api/deps.py:get_service()`，以及 Studio 的路由和
 - **不丢事件。** Agent 的收件箱没有上限；在排队的事件都列在 `agent.waiting_events` 里。
 - **生态瓶内的 session 隔离。** 生物绝不碰彼此的 session。共享状态走 `environment.shared_channels`，没有例外。
 - **线程读的是副本。** 会话列表在线程里生成，事件循环同时在增减生物、任务、频道和机器。线程要遍历的东西，先一步复制下来（`list(self._jobs.values())`）；可能已经不在的东西用 `.get` 取。
+- **构建 creature 时，要读的都已经读好。** 构建 creature 在事件循环上一步做完。它的模块和文件
+  会先在线程里查好（`bootstrap/ahead.py`），因为在网络磁盘上，每次访问都可能要来回一趟。
 
 改了任何一条流程，都回来把这些核对一遍。

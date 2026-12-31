@@ -17,6 +17,7 @@ import yaml
 from kohakuterrarium.packages.fingerprint import INFO_NAME
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.atomic import patiently, write_atomic
+from kohakuterrarium.utils.file.look import once
 from kohakuterrarium.utils.file.path import is_link
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moved import now_at
@@ -302,6 +303,10 @@ def get_package_root(name: str) -> Path | None:
 
     What is no name of a package, such as a path, has no root.
     """
+    return once(("package root", name), lambda: _package_root(name))
+
+
+def _package_root(name: str) -> Path | None:
     if is_local_project(name):
         root = project_dir()
         return root.resolve() if root.is_dir() else None
@@ -342,6 +347,10 @@ def find_package_root_for_path(path: Path | None) -> Path | None:
     """
     if path is None:
         return None
+    return once(("package around", str(path)), lambda: _package_around(path))
+
+
+def _package_around(path: Path) -> Path | None:
     try:
         current = path.resolve()
     except OSError:

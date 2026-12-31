@@ -35,7 +35,9 @@ def package_snapshot(seed: list[dict] | None = None):
     if getattr(_PACKAGE_SNAPSHOT, "packages", None) is not None:
         yield
         return
-    _PACKAGE_SNAPSHOT.packages = seed if seed is not None else _list_packages_uncached()
+    _PACKAGE_SNAPSHOT.packages = (
+        seed if seed is not None else once(("packages",), _list_packages_uncached)
+    )
     try:
         yield
     finally:

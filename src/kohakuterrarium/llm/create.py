@@ -30,7 +30,7 @@ from kohakuterrarium.llm.profiles.stated import body_with_tier
 from kohakuterrarium.llm.profiles.types import ModelIdentity
 from kohakuterrarium.llm.scripted_model import scripted_factory, scripted_models
 from kohakuterrarium.utils.config_dir import to_run
-from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.deferred import deferred, load
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
 from kohakuterrarium.utils.logging import get_logger
 
@@ -38,6 +38,15 @@ DemoProvider = deferred("kohakuterrarium.llm.demo.provider:DemoProvider")
 _ProviderKeys = deferred("kohakuterrarium.llm.keys.using:ProviderKeys")
 
 logger = get_logger(__name__)
+
+# The provider class of each backend type; a profile without a type has that of openai.
+_CLASSES = {
+    "codex": "kohakuterrarium.llm.codex.provider:CodexOAuthProvider",
+    "grok-subscription": "kohakuterrarium.llm.grok.provider:GrokSubscriptionProvider",
+    "litellm": "kohakuterrarium.llm.litellm_provider:LiteLLMProvider",
+    "anthropic": "kohakuterrarium.llm.anthropic.provider:AnthropicProvider",
+    "openai": "kohakuterrarium.llm.openai.provider:OpenAIProvider",
+}
 
 
 def _resolved_base_url(profile: LLMProfile) -> str | None:
@@ -53,6 +62,18 @@ def _resolved_base_url(profile: LLMProfile) -> str | None:
             raw=raw,
         )
     return resolved or None
+
+
+def import_provider(profile: LLMProfile) -> type | None:
+    """The provider class for ``profile``, imported; None for a backend without one.
+
+    Raises what importing it raises.
+    """
+    kind = profile.backend_type
+    if (package := package_backend(kind)) is not None:
+        return None if package.is_bound else load_backend_class(kind)
+    target = _CLASSES.get(kind or "openai")
+    return load(target) if target else None
 
 
 def _create_from_profile(profile: LLMProfile) -> LLMProvider:
@@ -111,8 +132,6 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
         return provider
 
     if profile.backend_type == "codex":
-        from kohakuterrarium.llm.codex.provider import CodexOAuthProvider
-
         # A custom base URL requires API-key auth; the default endpoint uses OAuth.
         codex_base_url = _resolved_base_url(profile)
         codex_key: str | None = None
@@ -126,7 +145,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
                     f"via {login} or "
                     f"the {profile.api_key_env or 'provider'} key."
                 )
-        provider = CodexOAuthProvider(
+        provider = load(_CLASSES["codex"])(
             model=profile.model,
             reasoning_effort=profile.reasoning_effort or "medium",
             service_tier=profile.service_tier or None,
@@ -143,9 +162,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
         return provider
 
     if profile.backend_type == "grok-subscription":
-        from kohakuterrarium.llm.grok.provider import GrokSubscriptionProvider
-
-        provider = GrokSubscriptionProvider(
+        provider = load(_CLASSES["grok-subscription"])(
             model=profile.model,
             temperature=profile.temperature,
             max_tokens=profile.max_output or None,
@@ -179,10 +196,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
     retry_policy = getattr(profile, "retry_policy", None)
     base_url = _resolved_base_url(profile)
     if profile.backend_type == "litellm":
-        # Keep the optional LiteLLM dependency out of minimal installations.
-        from kohakuterrarium.llm.litellm_provider import LiteLLMProvider
-
-        provider = LiteLLMProvider(
+        provider = load(_CLASSES["litellm"])(
             model=profile.model,
             api_key=api_key or None,
             base_url=base_url,
@@ -198,9 +212,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
         return provider
 
     if profile.backend_type == "anthropic":
-        from kohakuterrarium.llm.anthropic.provider import AnthropicProvider
-
-        provider = AnthropicProvider(
+        provider = load(_CLASSES["anthropic"])(
             api_key=api_key,
             base_url=base_url,
             model=profile.model,
@@ -211,9 +223,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
             retry_policy=retry_policy,
         )
     else:
-        from kohakuterrarium.llm.openai.provider import OpenAIProvider
-
-        provider = OpenAIProvider(
+        provider = load(_CLASSES["openai"])(
             api_dialect=profile.selected_api_dialect,
             api_key=api_key,
             base_url=base_url,

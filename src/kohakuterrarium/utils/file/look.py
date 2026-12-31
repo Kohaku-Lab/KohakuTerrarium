@@ -7,16 +7,19 @@ another process is seen by the next answer. A block only reads: what is written
 inside it is not seen there.
 """
 
+import asyncio
+import functools
 import os
 import threading
 from collections.abc import Callable, Hashable, Iterator
 from contextlib import contextmanager
-from contextvars import ContextVar
+from contextvars import ContextVar, copy_context
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, Generic, ParamSpec, TypeVar
 
 from kohakuterrarium.utils.file.path import real_path
 
+_P = ParamSpec("_P")
 _T = TypeVar("_T")
 _lock = threading.Lock()
 
@@ -66,6 +69,82 @@ def once(key: Hashable, find: Callable[[], _T]) -> _T:
     return found[key]
 
 
+class HandedOver(Generic[_P, _T]):
+    """A function that a thread of a :func:`one_look` block may ask before its caller.
+
+    :meth:`ahead` keeps the answer for the next call with the same arguments, which
+    takes it for its own. Every other call finds its answer itself.
+    """
+
+    def __init__(self, find: Callable[_P, _T]) -> None:
+        functools.update_wrapper(self, find)
+        self._find = find
+
+    def __call__(self, *args: _P.args, **kwargs: _P.kwargs) -> _T:
+        look = _current.get()
+        if look is not None and look.found:
+            key = self._key(args, kwargs)
+            if key in look.found:
+                return look.found.pop(key)
+        return self._find(*args, **kwargs)
+
+    def ahead(self, *args: _P.args, **kwargs: _P.kwargs) -> _T:
+        """Find the answer now; it still belongs to the call that takes it (blocking)."""
+        found = self._find(*args, **kwargs)
+        look = _current.get()
+        if look is not None and look.users:
+            look.found[self._key(args, kwargs)] = found
+        return found
+
+    def _key(self, args: tuple, kwargs: dict[str, Any]) -> Hashable:
+        return "handed over", id(self), repr(args), repr(sorted(kwargs.items()))
+
+
+class Kept:
+    """Answers about the disk for which no event loop waits a second time.
+
+    On a loop the answer is what was found last, and a thread looks again for whoever
+    asks next. Without a loop, and at the first time, it is looked up.
+    """
+
+    def __init__(self) -> None:
+        self._known: dict[Hashable, Any] = {}
+        self._looking: set[Hashable] = set()
+
+    def get(self, key: Hashable, find: Callable[[], _T]) -> _T:
+        """``find()``, or what it gave last (blocking, except as said above)."""
+        known = self._known
+        try:
+            loop = asyncio.get_running_loop()
+            last = known[key]
+        except (RuntimeError, KeyError):
+            return self._look(known, key, find)
+        if key not in self._looking:
+            self._looking.add(key)
+            look = functools.partial(self._look_again, known, key, find)
+            loop.run_in_executor(None, copy_context().run, look)
+        return last
+
+    def forget(self) -> None:
+        """Have the next one who asks look it up; a look that is under way does not count."""
+        self._known = {}
+
+    def _look(self, known: dict[Hashable, Any], key: Hashable, find: Callable) -> Any:
+        known[key] = found = find()
+        return found
+
+    def _look_again(
+        self, known: dict[Hashable, Any], key: Hashable, find: Callable
+    ) -> None:
+        try:
+            self._look(known, key, find)
+        except Exception:
+            # Whoever asks next looks for itself, and hears of the fault.
+            known.pop(key, None)
+        finally:
+            self._looking.discard(key)
+
+
 def stat_of(path: str | Path) -> os.stat_result | None:
     """The ``stat`` of ``path``; None when it does not exist."""
     return once(("stat", str(path)), lambda: _stat(path))
@@ -88,6 +167,11 @@ def is_dir(path: str | Path) -> bool:
     return once(("folder", str(path)), lambda: os.path.isdir(path))
 
 
+def resolved(path: str | Path) -> Path:
+    """``path`` in full and without links."""
+    return once(("resolved", str(path)), lambda: Path(path).resolve())
+
+
 def file_key(path: str | Path) -> str:
     """One text per file: resolved, and case-folded where the filesystem ignores case."""
     return once(
@@ -103,4 +187,15 @@ def _stat(path: str | Path) -> os.stat_result | None:
         return None
 
 
-__all__ = ["Look", "file_key", "is_dir", "once", "one_look", "stat_of", "state_of"]
+__all__ = [
+    "HandedOver",
+    "Kept",
+    "Look",
+    "file_key",
+    "is_dir",
+    "once",
+    "one_look",
+    "resolved",
+    "stat_of",
+    "state_of",
+]

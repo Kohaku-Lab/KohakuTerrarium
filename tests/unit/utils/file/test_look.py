@@ -2,9 +2,13 @@
 
 import asyncio
 import os
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 from kohakuterrarium.utils.file import look as look_mod
 from kohakuterrarium.utils.file.look import (
+    HandedOver,
+    Kept,
     Look,
     file_key,
     is_dir,
@@ -80,3 +84,38 @@ async def test_tasks_with_one_shared_look_see_the_same():
 
     assert set(await asyncio.gather(reading(), reading())) == {1}
     assert await reading() == 2
+
+
+async def test_what_was_found_ahead_belongs_to_one_call():
+    ask = HandedOver(lambda name: [name])
+    with one_look():
+        ahead = await asyncio.to_thread(ask.ahead, "a")
+        assert ask("b") is not ahead
+        assert ask("a") is ahead
+        assert ask("a") is not ahead
+        await asyncio.to_thread(ask.ahead, "a")
+    assert ask("a") is not ahead
+
+
+async def test_a_loop_has_the_last_answer_and_the_next_one_is_new():
+    kept, now, looking, go = Kept(), ["old"], threading.Event(), threading.Event()
+    asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(1))
+
+    def find():
+        found = now[0]
+        if threading.current_thread() is not threading.main_thread():
+            looking.set()
+            go.wait(10)
+        return found
+
+    assert kept.get("a", find) == "old"
+    now[0] = "new"
+    assert kept.get("a", find) == "old"
+    assert looking.wait(10)
+    # Forgotten while a thread looks: what that one saw comes too late.
+    now[0] = "newest"
+    kept.forget()
+    go.set()
+    assert kept.get("a", find) == "newest"
+    await asyncio.to_thread(int)  # the one thread is done with what it began
+    assert kept.get("a", find) == "newest"

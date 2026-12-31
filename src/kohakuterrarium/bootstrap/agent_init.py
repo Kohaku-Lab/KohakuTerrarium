@@ -60,8 +60,7 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandResult,
     parse_slash_command,
 )
-from kohakuterrarium.packages.locations import find_package_root_for_path
-from kohakuterrarium.packages.manifest import get_package_framework_hints
+from kohakuterrarium.packages.manifest import package_hints_for
 from kohakuterrarium.packages.resolve import ensure_package_importable
 from kohakuterrarium.packages.slots.slots import iter_package_user_command_entries
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT, ToolCallFormat
@@ -79,6 +78,7 @@ from kohakuterrarium.skills.at_place import skill_at_place
 from kohakuterrarium.skills.settings import resolve_skill_roots
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
+from kohakuterrarium.utils.file.look import resolved
 from kohakuterrarium.utils.limits import limits_of, runs_code, under
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.tool_names import current_tool_names
@@ -271,7 +271,7 @@ class AgentInitMixin:
             self.executor._working_dir = stands_for
         elif explicit_pwd:
             tell_missing_folder(explicit_pwd)
-            self.executor._working_dir = Path(explicit_pwd).resolve()
+            self.executor._working_dir = resolved(explicit_pwd)
         else:
             self.executor._working_dir = Path.cwd()
         for name in self.registry.list_tools():
@@ -439,8 +439,9 @@ class AgentInitMixin:
             base_prompt = base_prompt + "\n\n" + pending_subagents_prompt
 
         # Creature hint overrides take precedence over package defaults.
-        pkg_root = find_package_root_for_path(self.config.agent_path)
-        package_hints = get_package_framework_hints(pkg_root)
+        package_hints = self._package_hints.get(
+            "hints", partial(package_hints_for, self.config.agent_path)
+        )
         hint_overrides = merge_overrides(
             package_hints, self.config.framework_hint_overrides
         )

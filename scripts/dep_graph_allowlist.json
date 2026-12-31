@@ -20,12 +20,6 @@
   {
     "file": "src/kohakuterrarium/llm/create.py",
     "function": "_create_from_profile",
-    "target": "kohakuterrarium.llm.litellm_provider",
-    "reason": "LiteLLM is an optional extra (`kohakuterrarium[litellm]`); LiteLLMProvider imported lazily on the litellm backend branch so a minimal install without that extra keeps `kt --help` and core imports working"
-  },
-  {
-    "file": "src/kohakuterrarium/llm/create.py",
-    "function": "_create_from_profile",
     "target": "kohakuterrarium.testing.fake_llm_provider",
     "reason": "test-only fake_test backend; FakeLLMProvider imported lazily so production runtime never loads the testing package"
   },
@@ -226,30 +220,6 @@
     "function": "_ensure_skill_tool_registered",
     "target": "kohakuterrarium.builtins.tools.skill",
     "reason": "Skill implementation is loaded only when an Agent registers the skill tool."
-  },
-  {
-    "file": "src/kohakuterrarium/llm/create.py",
-    "function": "_create_from_profile",
-    "target": "kohakuterrarium.llm.codex.provider",
-    "reason": "Provider implementation is loaded only for a selected Codex profile."
-  },
-  {
-    "file": "src/kohakuterrarium/llm/create.py",
-    "function": "_create_from_profile",
-    "target": "kohakuterrarium.llm.grok.provider",
-    "reason": "Provider implementation is loaded only for a selected Grok profile."
-  },
-  {
-    "file": "src/kohakuterrarium/llm/create.py",
-    "function": "_create_from_profile",
-    "target": "kohakuterrarium.llm.anthropic.provider",
-    "reason": "Provider implementation is loaded only for a selected Anthropic profile."
-  },
-  {
-    "file": "src/kohakuterrarium/llm/create.py",
-    "function": "_create_from_profile",
-    "target": "kohakuterrarium.llm.openai.provider",
-    "reason": "Provider implementation is loaded only for an OpenAI-compatible profile."
   },
   {
     "file": "src/kohakuterrarium/bootstrap/llm.py",

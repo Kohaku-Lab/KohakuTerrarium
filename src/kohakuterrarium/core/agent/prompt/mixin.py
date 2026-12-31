@@ -50,6 +50,7 @@ from kohakuterrarium.prompt.sections import (
     compose,
     digest,
 )
+from kohakuterrarium.utils.file.look import Kept
 from kohakuterrarium.utils.limits import limits_of, under
 from kohakuterrarium.utils.logging import get_logger
 
@@ -88,6 +89,8 @@ class AgentPromptMixin:
         # By owner, what is kept in front of it beside its memory: for plugins that read
         # its notes.
         self.notes_elsewhere: dict[str, Callable[[], list[MemoryNote]]] = {}
+        # What the package of the creature says of the framework's texts.
+        self._package_hints = Kept()
         # What holds now, whether or not the model has read it.
         self._prompt_sections: list[Section] = []
         # The tool list of the sent prompt, by the id of that prompt.
