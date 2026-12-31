@@ -171,12 +171,17 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         return None
 
     def register(
-        self, config: SubAgentConfig, origin: ToolOrigin | None = None
+        self,
+        config: SubAgentConfig,
+        origin: ToolOrigin | None = None,
+        *,
+        asked_for: bool = True,
     ) -> None:
         """Make a sub-agent spawnable here and callable by the parent's model.
 
         A config of the same name is replaced. Tools the parent lacks are
-        warned about, since they may be added later.
+        warned about, since they may be added later, unless the sub-agent is one
+        of KT itself that nobody ``asked_for``.
         """
         missing_tools = [
             t for t in config.tools if self.parent_registry.get_tool(t) is None
@@ -184,7 +189,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         missing_tools = [
             t for t in missing_tools if t not in self.parent_registry.left_out
         ]
-        if missing_tools:
+        if missing_tools and asked_for:
             logger.warning(
                 "Sub-agent references tools not in parent registry",
                 subagent_name=config.name,

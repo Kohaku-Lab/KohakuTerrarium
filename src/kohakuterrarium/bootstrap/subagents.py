@@ -349,7 +349,7 @@ def init_subagents(
         item.name == "fork" for item in config.subagents
     ):
         fork = get_builtin_subagent_config("fork")
-        subagent_manager.register(fork)
+        subagent_manager.register(fork, asked_for=False)
     remembering = [
         builtin.memory_path
         for item in config.subagents

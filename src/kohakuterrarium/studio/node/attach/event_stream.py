@@ -690,6 +690,7 @@ _STREAM_METADATA_KEYS = (
 )
 # Fields for the session log and for what listens in this process.
 _KEPT_HERE = (
+    "_kt_tool_call_extra",
     "action",
     "after_web",
     "agent",
@@ -701,6 +702,8 @@ _KEPT_HERE = (
     "cache_read",
     "cache_read_input_tokens",
     "cache_write",
+    "cache_write_tokens",
+    "context_used",
     "cancelled",
     "change_id",
     "count",
