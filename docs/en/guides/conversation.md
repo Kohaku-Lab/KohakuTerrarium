@@ -47,13 +47,14 @@ your own message, **Edit** changes it and sends it again. Every version stays, w
 A call that changed a file shows the lines before and after. At the end of the turn one line under the
 answer says how many files it changed; a press opens the list.
 
-<img class="when-light" src="../pictures/chat-undo-light.webp#gh-light-mode-only" alt="The line at the end of a turn, opened: two files changed, with Undo for each and for the whole turn" width="511">
-<img class="when-dark" src="../pictures/chat-undo-dark.webp#gh-dark-mode-only" alt="The line at the end of a turn, opened: two files changed, with Undo for each and for the whole turn" width="511">
+<img class="when-light" src="../pictures/chat-undo-light.webp#gh-light-mode-only" alt="The line at the end of a turn, opened: two files changed, with Undo for each and for the whole turn" width="519">
+<img class="when-dark" src="../pictures/chat-undo-dark.webp#gh-dark-mode-only" alt="The line at the end of a turn, opened: two files changed, with Undo for each and for the whole turn" width="519">
 
 - **Undo** at a place, at a file, or **Undo this turn**. **Redo** makes the change once more.
 - What you wrote yourself stays: a place whose lines are different by now is left as it is, and KT says so.
 - The creature is told with your next message.
-- Files that a command such as `bash` changed stay as they are. The line says so, and the list names the commands.
+- Files that a command such as `bash` changed stay as they are. The list names the commands, and the line says it too
+  where it has room.
 
 The same places are marked in the [editor of the workspace](workspace.md#lines-a-creature-changed).
 

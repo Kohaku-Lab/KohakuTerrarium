@@ -10,7 +10,7 @@ Many thanks to @SLAPaper, whose three reports (#884, #885, #886) are most of thi
 
 ### The page
 
-- The files a turn changed stand in one line under the answer, with **Undo this turn** beside them. Press the line to see each file. When commands changed files too, the line says that those stay (#886).
+- The files a turn changed stand in one line under the answer, with **Undo this turn** beside them. Press the line to see each file, and which commands ran: what those changed stays (#886).
 
 ### The terminal interface
 
