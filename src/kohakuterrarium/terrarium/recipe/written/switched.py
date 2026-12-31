@@ -127,7 +127,9 @@ def _is_native(agent: Any, name: str) -> bool:
 def _tool_options(found: AsSet, agent: Any, defaults: Mapping[str, Any]) -> None:
     for native, kind in ((False, "tool"), (True, "native_tool")):
         helper = agent.native_tool_options if native else agent.tool_options
-        for name, values in helper.set_in_session().items():
+        chosen = helper.set_in_session()
+        for name in dict.fromkeys([*chosen, *(defaults.get(kind) or {})]):
+            values = chosen.get(name, {})
             schema = _schema_of(agent, name, native=native)
             given = _given(defaults.get(kind), name)
             if values.keys() - schema.keys() or name in agent.disabled_tools:
@@ -137,8 +139,9 @@ def _tool_options(found: AsSet, agent: Any, defaults: Mapping[str, Any]) -> None
             entry = _tool_entry(found.config.tools, name)
             before = entry.options if entry is not None else {}
             # A service's own tool has only the values it was given last.
-            now = values if native else {**before, **values}
-            options = _options(before, now, {*values, *before}, given, schema)
+            now = _native_values(agent, name) if native else {**before, **values}
+            keys = {*values, *before, *(given.keys() & schema.keys())}
+            options = _options(before, now, keys, given, schema)
             if options == before:
                 continue
             if entry is not None:
@@ -147,27 +150,12 @@ def _tool_options(found: AsSet, agent: Any, defaults: Mapping[str, Any]) -> None
                 found.config.tools.append(ToolConfigItem(name=name, options=options))
             else:
                 found.leave(OPTIONS, name)
-        for name in defaults.get(kind) or {}:
-            if _differs_unsaid(found, agent, name, defaults[kind], native=native):
-                found.leave(OPTIONS, name)
 
 
-def _differs_unsaid(
-    found: AsSet, agent: Any, name: str, defaults: Mapping[str, Any], *, native: bool
-) -> bool:
-    """Whether a tool works with KT's own value where every new creature gets another,
-    while neither its config nor the conversation states one."""
-    if name in agent.disabled_tools:
-        return False
-    helper = agent.native_tool_options if native else agent.tool_options
-    entry = _tool_entry(found.config.tools, name)
-    stated = {*(entry.options if entry else ()), *helper.set_in_session().get(name, {})}
-    schema = _schema_of(agent, name, native=native)
-    return any(
-        value is not None and value != schema[key].get("default")
-        for key, value in _given(defaults, name).items()
-        if key in schema and key not in stated
-    )
+def _native_values(agent: Any, name: str) -> dict[str, Any]:
+    """The options a service's own tool works with; none for one that is not here."""
+    config = getattr(agent.registry.get_tool(name), "config", None)
+    return dict(getattr(config, "extra", None) or {})
 
 
 def _schema_of(agent: Any, name: str, *, native: bool) -> dict[str, Any]:

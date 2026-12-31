@@ -49,8 +49,8 @@ A first one step by step, with a tool of your own and a package: [First package 
 
 Both keep the creature as it works in the session: the tools, sub-agents and plugins you turned off
 or on, their options, its MCP servers, times and model. What you chose for every creature stays in
-your settings. A message names what is not kept, such as a tool of the team that you turned off, or
-an option you set back to KT's own value while your settings give every creature another.
+your settings; an option that has another value in the session is kept with that value. A message
+names what is not kept, such as a tool of the team that you turned off.
 
 A tool, sub-agent or plugin that is not there any more, because its package is gone, say, is marked
 under **What it is made of**. Click it to read why and to take it out; the rest is saved as always.

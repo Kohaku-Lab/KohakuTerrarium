@@ -90,6 +90,9 @@ def test_what_was_switched_and_set_while_it_ran_is_kept(kt, tmp_path):
     values = {"fallback": "duckduckgo"}
     kt.ask("PUT", "/settings/module-defaults/tool/web_search", values=values)
     creature, session = kt.start(home / "creatures" / "cook")
+    # This one was not there yet when the creature began.
+    values = {"need_content": True}
+    kt.ask("PUT", "/settings/module-defaults/tool/web_search", values=values)
     fresh = kt.modules(creature)
     assert fresh["plugin", "budget"][0] is True
     before = kt.tools(creature)[0]
@@ -134,14 +137,10 @@ def test_what_was_switched_and_set_while_it_ran_is_kept(kt, tmp_path):
     raised = f"/studio/raise/sessions/{session}"
     made = kt.ask("POST", f"{raised}/creature", creature_id=cid)
     team = kt.ask("POST", f"{raised}/team", name="kitchen")
-    # What the files do not hold is told: a tool of the team that is off, and KT's own
-    # value where every new creature gets another.
-    left = [
-        {"kind": "tool", "name": "group_wire"},
-        {"kind": "options", "name": "web_search"},
-    ]
-    assert made["left"] == left
-    assert team["left"] == [{"creature": "cook", **one} for one in left]
+    # No config says that a creature has no such tool of a team, so that is told.
+    left = {"kind": "tool", "name": "group_wire"}
+    assert made["left"] == [left]
+    assert team["left"] == [{"creature": "cook", **left}]
 
     config = home / "creatures" / made["name"] / "config.yaml"
     written = yaml.safe_load(config.read_text(encoding="utf-8"))
@@ -156,9 +155,11 @@ def test_what_was_switched_and_set_while_it_ran_is_kept(kt, tmp_path):
     assert chosen.keys() == {"budget", "sandbox", "permgate", "compact.auto"}
     assert written["mcp_servers"] == [{**diary, "enabled": False}]
 
-    wanted = dict(now)
-    for left_behind in (("tool", "group_wire"), ("tool", "web_search")):
-        wanted[left_behind] = fresh[left_behind]
+    # KT's own values stay where every new creature gets others.
+    options = {"fallback": "none", "need_content": False}
+    assert {"name": "web_search", "options": options} in written["tools"]
+
+    wanted = {**now, ("tool", "group_wire"): fresh["tool", "group_wire"]}
     for gone in (("tool", "bash"), ("tool", "memory")):
         assert wanted.pop(gone)[0] is False
     for gone in (("subagent", "critic"), ("subagent", "fork")):
