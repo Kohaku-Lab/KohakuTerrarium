@@ -1,4 +1,4 @@
-"""What can be done with one saved session of a list: go on with it, rename, pin, hide or
+"""What can be done with one saved session of a list: go on with it, rename, pin, archive or
 delete it. The launcher of ``kt`` and ``/sessions`` ask for it, each in its own dialogs.
 """
 
@@ -67,7 +67,7 @@ class Asking:
 async def act_on_saved(
     ui: Asking, path: str, called: str, running: list[dict], more: bool
 ) -> tuple[str, str] | None:
-    """Resume, or with ``more`` rename / pin / hide / delete, for one saved session;
+    """Resume, or with ``more`` rename / pin / archive / delete, for one saved session;
     None goes back to the list. A damaged one shows what its file allows. The server
     that runs it, among ``running``, goes on with it, renames and deletes it.
     """
@@ -130,7 +130,10 @@ def _what_else(pinned: bool, hidden: bool) -> list[dict]:
         {"label": say("resume"), "value": "resume"},
         {"label": say("rename"), "value": "rename"},
         {"label": say("unpin" if pinned else "pin"), "value": "pinned"},
-        {"label": say("unhide" if hidden else "hide"), "value": "hidden"},
+        {
+            "label": say("take out of the archive" if hidden else "archive"),
+            "value": "hidden",
+        },
         {"label": say("delete"), "value": "delete", "tone": "error"},
         {"label": say("‹ back"), "value": "back"},
     ]
@@ -173,7 +176,7 @@ async def act_on_listed(
             if error:
                 ui.notify(say("not deleted: {why}", why=one_line(error, 90)), "error")
             else:
-                ui.notify(say("deleted {name}", name=called), "success")
+                ui.notify("; ".join(_deleted(called, about)), "success")
     return None
 
 
@@ -228,12 +231,20 @@ async def delete_asked(
         if error:
             ui.notify(say("not deleted: {why}", why=one_line(error, 90)), "error")
             return
-        told = [say("deleted {name}", name=name)]
+        told = _deleted(name, about)
         if stay:
             told.append(say("its files stay"))
         if choice == "all" and await delete_desks_of(sessions):
             told.append(say("a desktop could not be deleted"))
         ui.notify("; ".join(told), "success")
+
+
+def _deleted(name: str, about: dict | None) -> list[str]:
+    """What is said once it is deleted, and where it can be brought back."""
+    told = [say("deleted {name}", name=name)]
+    if (about or {}).get("days"):
+        told.append(say("it is in “Recently deleted”"))
+    return told
 
 
 async def _sure_to_delete(
@@ -244,7 +255,14 @@ async def _sure_to_delete(
     if about is None:
         ui.notify(say("{name} is not there any more", name=name), "warning")
         return None
-    lines = [say("This cannot be undone.")]
+    days = about.get("days") or 0
+    lines = [
+        (
+            say("It can be brought back for {days} days.", days=days)
+            if days
+            else say("This cannot be undone.")
+        )
+    ]
     if joined := about.get("joined"):
         lines.append(
             say("What was joined into it goes too: {names}.", names=_some(joined))
@@ -257,6 +275,15 @@ async def _sure_to_delete(
         lines.append(
             say("Another session may show its pictures and other files: they stay.")
         )
+    elif about["files"] and days:
+        size = size_text(about["bytes"])
+        lines.append(
+            say(
+                "Its pictures, videos and other files go along: {files} ({size}).",
+                files=about["files"],
+                size=size,
+            )
+        )
     elif about["files"]:
         size = size_text(about["bytes"])
         lines.append(
@@ -266,7 +293,7 @@ async def _sure_to_delete(
                 size=size,
             )
         )
-    elif about["node"] and not about["shown_elsewhere"]:
+    elif about["node"] and not (days or about["shown_elsewhere"]):
         lines.append(
             say(
                 "{node} may have pictures, videos and other files of it.",
@@ -274,14 +301,18 @@ async def _sure_to_delete(
             )
         )
     if desks:
-        lines.append(say("Its creatures' desktops: {desks}.", desks=desks))
+        lines.append(
+            say("Its creatures' desktops go with it then: {desks}.", desks=desks)
+            if days
+            else say("Its creatures' desktops: {desks}.", desks=desks)
+        )
     files = (about["files"] or about["node"]) and not about["shown_elsewhere"]
-    if desks or files:
+    if (desks or files) and not days:
         actions[0]["label"] = say("Delete, keep these")
         actions.insert(1, {"id": "all", "label": say("Delete with these")})
-    if about["pearls"]:
+    if about["pearls"] and not days:
         lines.append(say("Its pearls go with the session; a fork keeps its own."))
-    if about["node"]:
+    if about["node"] and not days:
         lines.append(
             say(
                 "The copy on {node} is deleted when it next connects.",
@@ -308,8 +339,9 @@ async def _delete_now(
         done = await asyncio.to_thread(delete_row, names, artifacts=artifacts)
     except (OSError, KTError) as exc:
         return reason_of(exc), False
-    gone = {normalize_session_stem(path) for one in done for path in one.files}
-    await asyncio.to_thread(forget_marks, {*names, *gone})
+    if not any(one.aside for one in done):
+        gone = {normalize_session_stem(path) for one in done for path in one.files}
+        await asyncio.to_thread(forget_marks, {*names, *gone})
     return "", any(one.artifacts == "kept" for one in done)
 
 

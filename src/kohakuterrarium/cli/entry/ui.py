@@ -20,6 +20,7 @@ import argparse
 import asyncio
 import os
 import sys
+import threading
 from typing import Callable
 
 from kohakuterrarium.cli.first_use import note_first_use
@@ -53,11 +54,16 @@ launch = deferred("kohakuterrarium.terminal.ktui.start.launcher:launch")
 say = deferred("kohakuterrarium.terminal.ktui.words:say")
 cli_say = deferred("kohakuterrarium.cli.words:say")
 
+end_old_here = deferred(
+    "kohakuterrarium.studio.sessions.deletion.recently_deleted:end_old_here"
+)
 daemon_cli = deferred("kohakuterrarium.cli.entry.daemon:daemon_cli")
 install_cli = deferred("kohakuterrarium.cli.packages.packages:install_cli")
 resolve_then_run = deferred("kohakuterrarium.cli.run.run:resolve_then_run")
 resume_cli = deferred("kohakuterrarium.cli.resume.resume:resume_cli")
 run_and_follow = deferred("kohakuterrarium.cli.entry.follow:run_and_follow")
+
+OLD_DELETED_SECONDS = 60.0
 
 
 RENDERERS = {
@@ -189,6 +195,10 @@ def main(
     if reason := ktui_unavailable():
         print(reason, file=sys.stderr)
         return 1
+    # Deleted sessions whose days are over go while the terminal is in use.
+    old = threading.Timer(OLD_DELETED_SECONDS, end_old_here)
+    old.daemon = True
+    old.start()
     load_config().speak()
     if not ns.renderer and preset is not None:
         ns.renderer = preset(remembered_renderer())

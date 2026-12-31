@@ -23,7 +23,7 @@ page has is marked `↗` there and opens it.
 | Start a creature or a team | **New session** | the launcher; `/new` in a session | `kt run <creature>`, `kt ui <creature>` |
 | Go on with a saved one | **History** → **Resume** | the launcher, `/resume` | `kt resume`, `kt resume --last` |
 | Join one that runs in a server | open it | the launcher | `kt attach` |
-| Rename, pin, hide, delete | the `···` of a session | `→` in the launcher, `/sessions`, `/rename` | |
+| Rename, pin, archive, delete, bring back a deleted one | the `···` of a session | `→` in the launcher, `/sessions`, `/rename`, `/deleted` | |
 | Search what was said | the search of **History**, `Ctrl+K`; **View** → **Find** in one | the launcher, `/resume` | `kt history search <session> <words>` |
 | Prepare a session for search by meaning | **History** → **View** → **Find** → **Build embeddings** | | `kt history index <session>` |
 | Rebuild its full-text index | | | `kt history rebuild <session>` |

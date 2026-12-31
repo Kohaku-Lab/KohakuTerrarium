@@ -5,10 +5,15 @@ import { ElMessage, ElMessageBox } from "element-plus"
 
 import DeleteSessionQuestion from "@/features/history/list/deletion/DeleteSessionQuestion.vue"
 import { forgetSaved } from "@/features/history/list/deletion/forgetSaved"
+import { bringBack } from "@/features/history/list/deletion/recentActions"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { inPageLanguage } from "@/platform/api/said"
+import { useNotificationsStore } from "@/state/attention/notifications"
+import { useRecentlyDeletedStore } from "@/state/sessions/saved/recentlyDeleted"
 import "@/platform/i18n/deletionTexts"
+
+const UNDO_MS = 10_000
 
 /** Ask before `sessions` are deleted; `{ artifacts }` as chosen, or null when they are to stay. */
 async function ask(t, sessions) {
@@ -29,6 +34,18 @@ async function ask(t, sessions) {
   }
 }
 
+/** Say `text` of sessions that are deleted; the deletions `aside` can be taken back there. */
+function tellDeleted(t, text, aside) {
+  if (!aside.length) return ElMessage.success(text)
+  void useRecentlyDeletedStore().load()
+  useNotificationsStore().push({
+    level: "ok",
+    title: text,
+    actions: [{ label: t("recentlyDeleted.restore"), run: () => bringBack(t, aside) }],
+    timeoutMs: UNDO_MS,
+  })
+}
+
 const tellFailed = (t, err) =>
   ElMessage.error(t("sessions.deleteFailed", { message: apiErrorDetail(err) }))
 
@@ -41,8 +58,8 @@ export async function deleteSession(t, { name, label = name, live = false }) {
   if (!chosen) return false
   try {
     const done = await sessionAPI.delete(name, chosen)
-    await forgetSaved([name, ...(done.joined || [])])
-    ElMessage.success(outcome(t, done))
+    await forgetSaved([name, ...(done.joined || [])], { comeBack: Boolean(done.aside) })
+    tellDeleted(t, outcome(t, done, label), done.aside ? [done.aside] : [])
     return true
   } catch (err) {
     tellFailed(t, err)
@@ -68,8 +85,9 @@ export async function deleteSessions(t, sessions, onStep = () => {}) {
       chosen,
       ({ done }) => onStep({ done: done || 0, total }),
     )
-    await forgetSaved([...done.deleted, ...(done.joined || [])])
-    if (done.deleted.length) ElMessage.success(outcomeOfSeveral(t, done))
+    const aside = done.aside || []
+    await forgetSaved([...done.deleted, ...(done.joined || [])], { comeBack: aside.length > 0 })
+    if (done.deleted.length) tellDeleted(t, outcomeOfSeveral(t, done), aside)
     if (done.failed.length) ElMessage.error(failures(t, done.failed, sessions))
     return done.failed.map((one) => one.name)
   } catch (err) {
@@ -82,7 +100,7 @@ export async function deleteSessions(t, sessions, onStep = () => {}) {
 
 function outcomeOfSeveral(t, done) {
   const said = [t("sessionDelete.several.deleted", { n: done.deleted.length })]
-  if (done.artifacts === "kept") said.push(t("sessionDelete.several.kept"))
+  if (done.artifacts === "kept" && !done.aside?.length) said.push(t("sessionDelete.several.kept"))
   if (done.desks_left) said.push(t("sessionDelete.several.desksLeft"))
   if (done.node_waits) said.push(t("sessionDelete.several.machineWaits", { machine: done.node }))
   return said.join(" · ")
@@ -95,7 +113,8 @@ function failures(t, failed, sessions) {
   return t("sessionDelete.several.failed", { names, message: inPageLanguage(failed[0], "error") })
 }
 
-function outcome(t, done) {
+function outcome(t, done, label) {
+  if (done?.aside) return t("sessions.deletedNamed", { name: label })
   const said = [t(done?.artifacts === "kept" ? "sessionDelete.deletedKept" : "sessions.deleted")]
   if (done?.desks_left) said[0] = t("sessionDelete.desksLeft")
   if (done?.node_waits) said.push(t("sessionDelete.machineWaits", { machine: done.node }))

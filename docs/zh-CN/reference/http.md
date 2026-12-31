@@ -360,19 +360,35 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 ### `DELETE /api/sessions/{session_name}`
 
-删除一个对话记录。接受不带扩展名的名字或完整文件名。带 `?artifacts=true` 时，它的图片、视频和其他文件也一起删，除非另一个保存的对话可能还要显示它们；默认保留。运行过它的每台机器上的副本也会删掉，副本的文件按同样规则处理：马上删，或者等机器回来再删。正在回到自己机器上的对话一样能删：先让它回来的过程结束。并进它的对话跟着一起删，`joined` 里是它们的名字。
+删除一个对话记录。接受不带扩展名的名字或完整文件名。它会连同图片、视频和其他文件收到一旁，在设定的天数内可以用 `aside` 里的 id [恢复](#get-apisessionsdeleted)。天数是 0 时马上删掉，`aside` 为空；其他文件只有带 `?artifacts=true` 才一起删，另一个保存的对话可能还要显示时会保留。永久删除时，运行过它的每台机器上的副本也会删掉，副本的文件按同样规则处理：马上删，或者等机器回来再删。正在回到自己机器上的对话一样能删：先让它回来的过程结束。并进它的对话跟着一起删，`joined` 里是它们的名字。
 
-响应：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits", "joined"}`。`artifacts` 是 `none`（本来就没有）、`kept` 或 `deleted`；`node` 是有副本的机器名，逗号分隔（没有副本时为空）。`node_waits` 为真时，它列出的是还没删掉自己那份的机器。
+响应：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits", "joined", "aside"}`。`artifacts` 是 `none`（本来就没有）、`kept` 或 `deleted`；`node` 是有副本的机器名，逗号分隔（没有副本时为空）。`node_waits` 为真时，它列出的是还没删掉自己那份的机器。
 
 ### `POST /api/sessions/delete`
 
 一次删除多个对话：`{"names": [...], "artifacts": false}`。每个都按 `DELETE /api/sessions/{session_name}?team=true` 删除；某一个删不掉不影响其他的。几个对话共同显示的图片，不会为了也要被删的对话而保留。
 
-响应：`{"deleted": [names], "joined": [names], "failed": [{"name", "error"}], "artifacts", "desks_left", "node", "node_waits"}`。`POST /api/sessions/deletion` 带 `{"names": [...]}` 回答删除前要确认的内容：把 `GET /api/sessions/{session_name}/deletion` 给出的东西加起来，其中 `files` 和 `bytes` 只算真正会删掉的，`shown_elsewhere` 表示还有别的文件，会留下。
+响应：`{"deleted": [names], "joined": [names], "failed": [{"name", "error"}], "artifacts", "desks_left", "node", "node_waits", "aside"}`，`aside` 是 id 的列表。`POST /api/sessions/deletion` 带 `{"names": [...]}` 回答删除前要确认的内容：把 `GET /api/sessions/{session_name}/deletion` 给出的东西加起来，其中 `files` 和 `bytes` 只算真正会删掉的，`shown_elsewhere` 表示还有别的文件，会留下。
 
 ### `GET /api/sessions/{session_name}/deletion`
 
-删除某个对话会牵涉什么，供删除前确认：`files` 和 `bytes`（它的图片、视频和其他文件）、`shown_elsewhere`（另一个保存的对话可能要显示它们，所以会保留）、`pearls`、`joined`（并进它、会一起删掉的对话标题）、`node`（有副本的机器）和 `node_away`（为真时 `node` 只列离线的机器）。
+删除某个对话会牵涉什么，供删除前确认：`files` 和 `bytes`（它的图片、视频和其他文件）、`shown_elsewhere`（另一个保存的对话可能要显示它们，所以会保留）、`pearls`、`joined`（并进它、会一起删掉的对话标题）、`node`（有副本的机器）、`node_away`（为真时 `node` 只列离线的机器）和 `days`（之后几天内可以恢复）。
+
+### `GET /api/sessions/deleted`
+
+还能恢复的已删除对话，最近删的在前：`{"items", "bytes", "days"}`。每项有 `id`、`name`、`title`、`joined`（一起放在里面的、并进它的对话数）、`bytes`、`deleted_at` 和 `until`（1970 年起的秒数）。`days` 是删掉的对话保留几天。
+
+### `POST /api/sessions/deleted/restore`
+
+恢复 `{"ids": [...]}` 里的各项：`{"restored": [{"id", "name", "title"}], "failed": [{"id", "title", "error"}]}`。`name` 是对话现在的名字；原来的名字已被占用时会不同。一项都不在时返回 `404`。
+
+### `POST /api/sessions/deleted/delete`
+
+永久删除 `{"ids": [...]}` 里的各项，`{"ids": null}` 是全部。返回新的列表；正在使用、因此留着的标题在 `failed` 里。
+
+### `PUT /api/sessions/deleted/days`
+
+`{"days": n}`，0 到 3650：删掉的对话保留几天，已经在里面的也照算。0 表示马上删掉。只有管理员能改；返回新的列表。
 
 ### `GET /api/sessions/left-files`
 

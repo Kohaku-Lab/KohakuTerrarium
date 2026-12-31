@@ -204,7 +204,7 @@ A `SessionInfo` has:
 |---|---|
 | `session_id` | The id you asked for. |
 | `state` | `saved`; `deleted`: the user deleted it, so forget what you know from it; or `unknown`. |
-| `hidden` | Whether the user has put it away in the list. Do not name it by yourself then; the user may show it again, so keep what you know. |
+| `hidden` | Whether the user has archived it, or deleted it and can still bring it back. Do not name it by yourself then; the user may show it again, so keep what you know. |
 | `given_by` | The name of the person who gave the user a copy of it, else empty. What that person wrote has `written_by` in the conversation. |
 
 `unknown` is not a deletion. KT says it of a session that was deleted in the file manager or before

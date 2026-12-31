@@ -35,9 +35,14 @@
       <span class="shrink-0 text-sm text-warm-600 dark:text-warm-400">{{ t(grouped ? "history.on" : "history.off") }}</span>
     </button>
     <button v-if="away || showAway" type="button" role="switch" :aria-checked="showAway" :class="SHEET_ROW" data-control="history.hidden" data-test="history-show-hidden" @click="showAway = !showAway">
-      <span :class="[SHEET_ICON, showAway ? 'i-carbon-view' : 'i-carbon-view-off']" />
+      <span :class="SHEET_ICON" class="i-carbon-archive" />
       <span class="flex-1 min-w-0">{{ t("marks.show") }}</span>
       <span class="shrink-0 text-sm text-warm-600 dark:text-warm-400">{{ showAway ? t("history.on") : away }}</span>
+    </button>
+    <button v-if="deleted.count" type="button" :class="SHEET_ROW" data-control="history.deleted" data-test="history-deleted" @click="$emit('deleted')">
+      <span :class="SHEET_ICON" class="i-carbon-trash-can" />
+      <span class="flex-1 min-w-0">{{ t("recentlyDeleted.title") }}</span>
+      <span class="shrink-0 text-sm text-warm-600 dark:text-warm-400 tabular-nums">{{ deleted.count }}</span>
     </button>
     <button type="button" :class="SHEET_ROW" data-control="history.choose" data-test="history-choose" @click="$emit('choose')">
       <span :class="SHEET_ICON" class="i-carbon-checkbox-checked" />
@@ -55,18 +60,20 @@
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, onMounted } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { CAPTION, SHEET_ICON, SHEET_ROW } from "@/features/phone/sheet/look"
 import ProjectRows from "@/features/phone/sheet/ProjectRows.vue"
 import { machineName } from "@/state/machines/machineName"
+import { useRecentlyDeletedStore } from "@/state/sessions/saved/recentlyDeleted"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/deletionTexts"
 
 /**
  * How the History list on a touch screen is put together: its order, a month, a creature,
  * one project or all (choosing one closes the sheet), the machine to resume on when there are
- * several `sites`, headings by project, and the sessions put `away` when there are any. Every choice counts at once. `choose` starts to
+ * several `sites`, headings by project, the archived sessions (`away`) and those `deleted` lately when there are any. Every choice counts at once. `choose` starts to
  * choose several rows, `import` takes in a session file.
  */
 const props = defineProps({
@@ -86,9 +93,11 @@ const grouped = defineModel("grouped", { type: Boolean, required: true })
 const month = defineModel("month", { type: String, required: true })
 const creature = defineModel("creature", { type: String, required: true })
 const showAway = defineModel("showAway", { type: Boolean, default: false })
-const emit = defineEmits(["close", "refresh", "choose", "import"])
+const emit = defineEmits(["close", "refresh", "choose", "import", "deleted"])
 
 const { t } = useI18n()
+const deleted = useRecentlyDeletedStore()
+onMounted(deleted.load)
 const machines = computed(() => [
   { id: "", name: t("lab.history.lastRan"), icon: "i-carbon-recently-viewed" },
   ...props.sites.map((site) => ({

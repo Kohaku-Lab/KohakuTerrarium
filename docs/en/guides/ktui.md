@@ -26,8 +26,8 @@ kt run my-creature --mode ktui         # the same from kt run
 The launcher lists the sessions that run, the saved ones, and what can be started. Opened in a folder of
 a [project](sessions.md#projects), it begins with **this project**: its sessions, those that run first. `←`
 leads to the other groups. Type to search: a saved session is found by its title and by what was said in it. `enter` goes on with it, `→` offers to
-rename, pin, hide, delete or stop it, `esc` and `ctrl+c` leave. Hidden ones stand at the end, under
-**hidden sessions**. With `--url`, and with `/resume` in a session of a KT server, the list holds what
+rename, pin, archive, delete or stop it, `esc` and `ctrl+c` leave. Archived ones stand at the end, under
+**archived sessions**; a deleted one can be [brought back](sessions.md#when-you-deleted-a-session). With `--url`, and with `/resume` in a session of a KT server, the list holds what
 that server has, its [other machines](laboratory.md) included; each session names its machine.
 
 ## Three layouts
@@ -156,7 +156,8 @@ These work in every session, also in one that runs in ktui itself:
 | `/pearls` | The [pearls](canvas.md) of every session, found by name, text or creature: read one, its versions, copy, delete. |
 | `/studio` | [Creatures of your own](raising-creatures.md): raise one, change one by talking, try it, start it, give it a login or a key it needs, make one of the creature you talk with. |
 | `/invite` | Connect [Claude Code, Codex, agy and others](connect-agents.md): in this team, in this session, or managing the whole KT. Also who came in from outside ([Symbionts](symbionts.md)) and what each did last; write to one, take one out. |
-| `/sessions` | The saved sessions: rename, pin, hide, delete one, or go on with it. |
+| `/sessions` | The saved sessions: rename, pin, archive, delete one, or go on with it. |
+| `/deleted` | The sessions you deleted lately: bring one back, or delete it for good. |
 | `/usage` | What all sessions used and cost, by day, model and session, and what is left of subscriptions. |
 | `/space` | What sessions take on the disk, and the files that may go. |
 | `/machines` | The [machines](laboratory.md) of this KT; add one. |

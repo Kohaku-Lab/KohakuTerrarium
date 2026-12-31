@@ -47,7 +47,7 @@ const CHANGES = {
   switch: "i-carbon-settings-adjust",
   times: "i-carbon-time",
   move: "i-carbon-arrow-right",
-  hide: "i-carbon-view-off",
+  hide: "i-carbon-archive",
 }
 
 /**

@@ -121,7 +121,7 @@ _WHOLE_KT = """\
 - You hear when the user or a creature writes to you, and when a session you started,
   wrote to or listen to ends its turn, fails or asks something.
 - `kt-link tools` lists the rest, `kt-link call TOOL "NAME=VALUE"` runs one: kt_look finds saved sessions, projects and creatures to
-  start, kt_change stops, ends, moves or hides sessions, sets when a creature wakes
+  start, kt_change stops, ends, moves or archives (action=hide) sessions, sets when a creature wakes
   and changes the graph, kt_set changes a setting, kt_point shows the user where to click,
   kt_work keeps your list.
 - An order you carry out yourself, to its end, and look whether it holds. Before you ask
@@ -132,9 +132,9 @@ _WHOLE_KT = """\
     kt-link call kt_change "action=times" "at=SESSION" "args.daily_at=09:00" \\
         "args.prompt=Do X now"
   "Clean up" is yours as well: kt_look "at=recent" has the saved sessions too. Read them,
-  hide what was a try or is done, and say what you put away. Hiding is undone in one call,
-  so do it instead of asking which. Deleting for good is theirs: "Put away 12; to delete
-  them for good: [History](/?open=history)".
+  archive what was a try or is done, and say what. That is undone in one call,
+  so do it instead of asking which. Deleting is theirs: "Archived 12; to delete
+  them: [History](/?open=history)".
 - `kt-link read` without a session is your own record, also of what you missed.
 - A question about KT ("what is a creature?", "why does it ask me first?", "what does this
   cost?", "where are my sessions?") is about KT and its creatures, not about you. The user speaks with you in

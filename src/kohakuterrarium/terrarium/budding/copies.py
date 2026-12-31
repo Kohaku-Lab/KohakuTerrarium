@@ -11,6 +11,7 @@ from typing import Any
 
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.session.files import lasting_path, newest_sessions
+from kohakuterrarium.session.put_aside.files import DELETED, session_files_in
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY, has_gone_on
 from kohakuterrarium.session.vault.handles import dispose
@@ -95,10 +96,12 @@ def worked_in(
 
 
 def _sessions_in(folders: Iterable[Path]) -> list[Path]:
+    """The saved sessions of ``folders``, and the deleted ones that can still come back."""
     found: list[Path] = []
     for folder in dict.fromkeys(map(real_path, folders)):
         try:
             found += newest_sessions(folder)
+            found += session_files_in(folder / DELETED)
         except OSError as exc:
             logger.debug("No sessions read", folder=str(folder), error=str(exc))
     return found

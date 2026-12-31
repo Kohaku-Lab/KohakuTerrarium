@@ -121,6 +121,8 @@ class PartKeeper:
                 # Its branch comes first.
                 return False
             session_id = await asyncio.to_thread(self._goes_on_as, part)
+        if self._mirror.is_put_aside(session_id):
+            return False
         if not self._mirror.is_deleted(session_id):
             if is_being_resumed(self._service, session_id):
                 return False

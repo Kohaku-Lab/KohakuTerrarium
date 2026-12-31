@@ -22,6 +22,7 @@ const NEVER_ONE = new Set([
   "node.ended.toldMany",
   "pearl.delete.sessions",
   "sessionDelete.several.ask",
+  "recentlyDeleted.askMany",
   "status.left.many",
   "touch.ask.readAll",
   "touch.graph.splits",

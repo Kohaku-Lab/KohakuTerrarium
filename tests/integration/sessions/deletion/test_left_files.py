@@ -12,6 +12,7 @@ from kohakuterrarium.session.migrations import ensure_latest_version
 from kohakuterrarium.session.building import building_name
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.llm.media.stored import artifacts_folder
+from kohakuterrarium.studio.persistence.recently_deleted import days
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.budding.folder import make_own
 from kohakuterrarium.terrarium.session.files import partial_path
@@ -28,6 +29,8 @@ COPIES = "/api/sessions/bud-copies"
 @pytest.fixture
 def client(monkeypatch, tmp_path):
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    # Only what goes at once can leave files.
+    monkeypatch.setattr(days, "DEFAULT_DAYS", 0)
     deps.set_service(LocalTerrariumService(Terrarium(session_dir=str(tmp_path))))
     with TestClient(create_app()) as client:
         yield client

@@ -7,8 +7,10 @@ from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.terminal.ktui.around.gems.telling import when
 from kohakuterrarium.terminal.ktui.around.reading import read
+from kohakuterrarium.terminal.ktui.around.saved import manage_deleted
 from kohakuterrarium.terminal.ktui.format import size_text
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
+from kohakuterrarium.terminal.ktui.start.deleted import TITLE, Deleted
 from kohakuterrarium.terminal.ktui.words import many, say
 
 if TYPE_CHECKING:
@@ -44,7 +46,9 @@ async def show_space(shell: "KtuiShell") -> None:
             if old["items"]:
                 keys["o"] = "old files of upgraded sessions"
             keys["b"] = "more on the page"
-            text = _figures(disk, left, old)
+            if gone := await Deleted(await kt.url()).rows():
+                keys["r"] = "sessions deleted lately"
+            text = _figures(disk, left, old, gone)
             match await read(shell, say("Disk space used"), text, keys):
                 case "d":
                     ask = say(LEFT_ASK, what=_amount(left))
@@ -54,6 +58,8 @@ async def show_space(shell: "KtuiShell") -> None:
                 case "o":
                     title = "Old files of upgraded sessions"
                     await _delete(shell, "old-files", title, say(OLD_ASK))
+                case "r":
+                    await manage_deleted(shell)
                 case "b":
                     await kt.open_page("settings/storage")
                     return
@@ -63,7 +69,12 @@ async def show_space(shell: "KtuiShell") -> None:
         kt.refused(exc)
 
 
-def _figures(disk: dict[str, Any], left: dict[str, Any], old: dict[str, Any]) -> str:
+def _figures(
+    disk: dict[str, Any],
+    left: dict[str, Any],
+    old: dict[str, Any],
+    gone: list[dict[str, Any]],
+) -> str:
     count = many(disk["count"], "1 session", "{n} sessions")
     lines = [
         f"**{say('Saved sessions')}**: {count}, {size_text(disk['total_bytes'])}",
@@ -79,6 +90,10 @@ def _figures(disk: dict[str, Any], left: dict[str, Any], old: dict[str, Any]) ->
         some = many(len(old["items"]), "1 session", "{n} sessions")
         row = f"**{say('Old files of upgraded sessions')}**: {some}"
         lines += ["", f"{row}, {size_text(old['bytes'])}"]
+    if gone:
+        some = many(len(gone), "1 session", "{n} sessions")
+        size = size_text(sum(row["bytes"] for row in gone))
+        lines += ["", f"**{say(TITLE)}**: {some}, {size}"]
     lines += ["", f"`{disk['session_dir']}`"]
     return "\n".join(lines)
 

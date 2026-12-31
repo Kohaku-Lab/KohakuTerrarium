@@ -14,6 +14,8 @@ from kohakuterrarium.llm.media.stored import (
     was_deleted,
 )
 from kohakuterrarium.session.files import session_key
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
+from kohakuterrarium.session.put_aside.files import DELETED, entries
 from kohakuterrarium.studio.persistence.kin import Relations
 from kohakuterrarium.studio.persistence.session_index.relations import relations_in
 from kohakuterrarium.utils.logging import get_logger
@@ -24,8 +26,8 @@ logger = get_logger(__name__)
 def shown_elsewhere(targets: list[Path]) -> bool:
     """Whether another saved session may show an artifact of these session files.
 
-    Forks, merged, split and team sessions may name files of each other. The
-    answer is also True when that cannot be told.
+    Forks, merged, split and team sessions may name files of each other, also one that
+    is deleted and can still come back. The answer is True too when that cannot be told.
     """
     if not any(has_files(artifacts_folder(path)) for path in targets):
         return False
@@ -39,6 +41,16 @@ def is_shared(targets: list[Path]) -> bool:
     """
     try:
         return _is_related(targets)
+    except Exception as exc:
+        logger.warning("unknown who shows the artifacts of a session", error=str(exc))
+        return True
+
+
+def is_shown_by_others(own: Sequence[Relations], session_dir: Path) -> bool:
+    """:func:`is_shared` for sessions of ``session_dir`` that are gone, by what they
+    recorded."""
+    try:
+        return _is_known_to_others(own, set(), {session_dir})
     except Exception as exc:
         logger.warning("unknown who shows the artifacts of a session", error=str(exc))
         return True
@@ -147,19 +159,34 @@ def remove_incoming(folder: Path) -> None:
 
 
 def _is_related(targets: list[Path]) -> bool:
-    own = [Relations.read(path) for path in targets]
+    folders = {path.parent for path in targets}
+    return _is_known_to_others(
+        [Relations.read(path) for path in targets],
+        {path.resolve() for path in targets},
+        {one.parent if one.name == MIRROR_FOLDER else one for one in folders},
+    )
+
+
+def _is_known_to_others(
+    own: Sequence[Relations], gone: set[Path], roots: Iterable[Path]
+) -> bool:
+    """Whether a session of the folders ``roots`` but those that are ``gone`` is related
+    to those with the relations ``own``."""
     names = set().union(*(one.names for one in own))
     related = set().union(*(one.related for one in own)) - names
-    gone = {path.resolve() for path in targets}
     if any(
         path.exists() and path.resolve() not in gone
         for one in own
         for path in one.copies
     ):
         return True
-    folders = {path.parent for path in targets}
-    roots = {one.parent if one.name == "mirror" else one for one in folders}
     found = {path: one for root in roots for path, one in relations_in(root).items()}
+    found |= {
+        entry.folder / str(number): Relations.from_dict(one)
+        for root in roots
+        for entry in entries(root / DELETED)
+        for number, one in enumerate(entry.about.get("relations") or ())
+    }
 
     def is_other(fits: Callable[[Relations], Any]) -> bool:
         return any(
@@ -180,6 +207,7 @@ __all__ = [
     "files_gone_on",
     "has_files",
     "is_shared",
+    "is_shown_by_others",
     "remove_gone_on",
     "remove_incoming",
     "session_files_in",

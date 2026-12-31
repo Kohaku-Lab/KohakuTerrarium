@@ -40,6 +40,7 @@ from kohakuterrarium.utils.deferred import deferred
 
 become_two = deferred("kohakuterrarium.terminal.ktui.pages.graph.budding:become_two")
 manage_sessions = deferred("kohakuterrarium.terminal.ktui.around.saved:manage_sessions")
+manage_deleted = deferred("kohakuterrarium.terminal.ktui.around.saved:manage_deleted")
 
 # the ones most used, which a bare ``/`` lists first
 FIRST = (
@@ -74,8 +75,9 @@ LOCAL_COMMANDS = [
     {"name": "resume", "desc": "continue another saved session (this one is saved)"},
     {
         "name": "sessions",
-        "desc": "the saved sessions: rename, pin, hide or delete one",
+        "desc": "the saved sessions: rename, pin, archive or delete one",
     },
+    {"name": "deleted", "desc": "the sessions deleted lately: bring one back"},
     {"name": "older", "args": "[all]", "desc": "load the older turns not shown"},
     {"name": "find", "desc": "a message of this channel, or what was decided in it"},
     {"name": "now", "desc": "have those read this channel now who would later"},
@@ -389,6 +391,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             return
         case "sessions":
             await manage_sessions(shell)
+            return
+        case "deleted":
+            await manage_deleted(shell)
             return
         case "at":
             await choose_place(shell, args.strip())

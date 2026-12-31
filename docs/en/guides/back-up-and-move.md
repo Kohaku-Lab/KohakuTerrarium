@@ -84,7 +84,7 @@ logins, and their sessions grow apart. To try a backup, turn the other KT off fi
 On the same computer, a backup may hold `runtime/` as well. Stop KT, move the present `~/.kohakuterrarium` aside, put the backup in its place and start KT. An older
 KT may not read the sessions of a newer one, so install the version you had, or a newer one.
 
-One session alone can be copied too: [Copying or archiving sessions](sessions.md#copying-or-archiving-sessions).
+One session alone can be copied too: [Copying or backing up sessions](sessions.md#copying-or-backing-up-sessions).
 On another computer it is [a session from elsewhere](sessions.md#a-session-from-elsewhere): one press uses the tools, programs and folders it names. With the whole `~/.kohakuterrarium`
 moved, nothing is asked.
 

@@ -74,7 +74,7 @@ The [Drives](goal.md) of the session: each with its goal, who has it, its steps 
 
 Another session beside this one: the beginning both have, then what was changed and what only one of them has. Made for two forks of one session.
 
-**Export**, at the top, saves the session as Markdown, HTML, JSONL, or as one file [to open in another KT](sessions.md#copying-or-archiving-sessions). **Resume** goes on with it.
+**Export**, at the top, saves the session as Markdown, HTML, JSONL, or as one file [to open in another KT](sessions.md#copying-or-backing-up-sessions). **Resume** goes on with it.
 
 ## History
 
@@ -90,8 +90,8 @@ All sessions, the last used first.
 - Keep to a project, a month or a creature. **Group by project** puts headings between them.
 - The arrow on a row opens its latest exchange.
 - **View** reads it without starting it. **Resume** goes on with it, on this or another machine; **Open** leads to one that runs.
-- The menu (`···`): **Pin**, **Hide**, rename, the summary, export, a [copy for another account](give-a-copy.md), delete.
-- **Select several** to pin, hide or delete them at once.
+- The menu (`···`): **Pin**, **Archive**, rename, the summary, export, a [copy for another account](give-a-copy.md), delete.
+- **Select several** to pin, archive or delete them at once.
 - **Open a session file** takes one that somebody gave you.
 
 What comes back with a resumed session, and where the files are: [Sessions](sessions.md).

@@ -31,7 +31,7 @@ class SavedEntry(Entry):
     @property
     def marks(self) -> str:
         """What the user marked it with, in words; "" for nothing."""
-        words = (("pinned", self.pinned), ("hidden", self.apart))
+        words = (("pinned", self.pinned), ("archived", self.apart))
         return " · ".join(say(word) for word, on in words if on)
 
     def telling(self, about: str) -> "SavedEntry":

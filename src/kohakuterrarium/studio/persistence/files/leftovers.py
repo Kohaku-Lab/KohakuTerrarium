@@ -14,6 +14,7 @@ from typing import Any, Literal
 from urllib.parse import unquote
 
 from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
+from kohakuterrarium.session.put_aside.files import DELETED, entries
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.persistence.artifacts.use import (
@@ -92,9 +93,13 @@ class Leftover:
 
 
 def find_leftovers(session_dirs: Collection[Path]) -> list[Leftover]:
-    """What is left in these session folders and in their copies of other machines."""
+    """What is left in these session folders and in their copies of other machines.
+
+    Not that of a deleted session that can still come back.
+    """
     found = []
     for number, session_dir in enumerate(session_dirs):
+        waiting = {name for one in entries(session_dir / DELETED) for name in one.names}
         here = [*_in_folder(session_dir, f"{number}/")]
         mirror = session_dir / MIRROR_FOLDER
         here += _in_folder(mirror, f"{number}/{MIRROR_FOLDER}/")
@@ -103,7 +108,7 @@ def find_leftovers(session_dirs: Collection[Path]) -> list[Leftover]:
             for one in here:
                 deleted = one.kind == "deleted_session"
                 one.maybe_shown = deleted and (shown is None or one.name in shown)
-        found += here
+        found += (one for one in here if one.name not in waiting)
     return [one for one in found if one.files]
 
 

@@ -1,5 +1,8 @@
 """Delete a saved session, and the copies of it on the machines that ran it.
 
+For as many days as the user set it is only put aside (``recently_deleted/``) and can
+come back; then, or at once with 0 days, it goes for good.
+
 The deletion of a copy on another machine is a note in the session folder until
 that machine has done it, so it also happens after a restart of this computer.
 """
@@ -30,6 +33,8 @@ from kohakuterrarium.studio.persistence.artifacts.use import (
     shown_elsewhere,
 )
 from kohakuterrarium.studio.persistence.deleted import note_deleted
+from kohakuterrarium.studio.persistence.recently_deleted.days import days_kept
+from kohakuterrarium.studio.persistence.recently_deleted.putting import put_row
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
@@ -64,13 +69,15 @@ class Deletion:
     """What was deleted, and the copies on other machines that still have to go.
 
     ``artifacts`` is ``none`` without such files, else ``deleted`` or ``kept``.
-    ``desks_left`` counts the desktops that should have gone and did not.
+    ``desks_left`` counts the desktops that should have gone and did not. ``aside`` is the
+    id of a deletion that can be taken back; everything of it is still there.
     """
 
     files: tuple[Path, ...]
     artifacts: str
     workers: tuple[WorkerCopy, ...]
     desks_left: int = 0
+    aside: str = ""
 
 
 def describe_deletion(
@@ -143,6 +150,7 @@ def describe_row(
         "nodes": nodes,
         "joined": list(joined.values()),
         "names": going,
+        "days": days_kept(),
     }
 
 
@@ -263,7 +271,7 @@ def delete_saved(
     tidy_left(births, [session_dir])
     left = any(has_files(folder) for folder in folders)
     noted = [
-        _noted(WorkerCopy(copy.node, copy.session_ids, also), session_dir)
+        note_copy(WorkerCopy(copy.node, copy.session_ids, also), session_dir)
         for copy in (copies if files else ())
     ]
     return Deletion(
@@ -276,9 +284,14 @@ def delete_saved(
 def delete_row(
     names: Sequence[str], session_dir: Path | None = None, *, artifacts: bool = False
 ) -> list[Deletion]:
-    """:func:`delete_saved` of all that :func:`describe_row` names, the first one last."""
+    """Delete all that :func:`describe_row` names: put aside as one for the days that are
+    set, else :func:`delete_saved` of each, the first one last."""
     session_dir = session_dir or default_session_dir()
-    going = [*names, *joined_into(names, session_dir)]
+    joined = joined_into(names, session_dir)
+    going = [*names, *joined]
+    if days_kept():
+        done = put_aside(going, session_dir, joined=joined)
+        return [done] if done.aside else []
     shared = _shared(going, session_dir)
     return [
         delete_saved(one, session_dir, artifacts=artifacts, shared=shared)
@@ -286,7 +299,35 @@ def delete_row(
     ]
 
 
-def _noted(copy: WorkerCopy, session_dir: Path) -> WorkerCopy:
+def put_aside(
+    names: Sequence[str], session_dir: Path, *, joined: Collection[str] = ()
+) -> Deletion:
+    """Put the sessions ``names`` aside as one deletion, the leading one first.
+
+    The copies on other machines stay as they are until it is over.
+    """
+    targets = {name: session_targets_of(name, session_dir) for name in names}
+    every = [path for files in targets.values() for path in files]
+    copies = [
+        copy
+        for files in targets.values()
+        if files
+        for copy in worker_copies(files, session_dir)
+    ]
+    ids = _every_id(every, copies)
+    rows = [{"node": one.node, "session_ids": list(one.session_ids)} for one in copies]
+    put = put_row(names, session_dir, joined=joined, copies=rows, ids=ids)
+    if put is None:
+        return Deletion((), "none", ())
+    entry, files = put
+    stay = entry.about["pictures_stay"] and any(
+        has_files(artifacts_folder(path)) for path in files
+    )
+    return Deletion(tuple(files), "kept" if stay else "none", (), aside=entry.id)
+
+
+def note_copy(copy: WorkerCopy, session_dir: Path) -> WorkerCopy:
+    """Note that a machine has to delete its copy, until it has done so."""
     note = asdict(copy)
     del note["number"]
     with host_line(session_dir, _LINE) as notes:
@@ -325,6 +366,8 @@ __all__ = [
     "describe_row",
     "joined_into",
     "joined_into_each",
+    "note_copy",
+    "put_aside",
     "session_ids",
     "waiting_copies",
     "worker_copies",

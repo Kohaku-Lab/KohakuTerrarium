@@ -49,7 +49,8 @@
       </div>
     </div>
 
-    <FilterSheet v-if="filtering" v-model:sort="sort" v-model:project="project" v-model:resume-on="resumeOn" v-model:grouped="grouped" v-model:month="month" v-model:creature="creature" v-model:show-away="showAway" :away="away" :sorts="sorts" :months="months" :creatures="creatures" :projects="projectOptions" :unassigned="projects.unassigned.session_count" :all="everything" :sites="cluster.showPickers ? cluster.sites : []" @close="filtering = false" @refresh="refresh" @choose="startChoosing" @import="takeIn" />
+    <FilterSheet v-if="filtering" v-model:sort="sort" v-model:project="project" v-model:resume-on="resumeOn" v-model:grouped="grouped" v-model:month="month" v-model:creature="creature" v-model:show-away="showAway" :away="away" :sorts="sorts" :months="months" :creatures="creatures" :projects="projectOptions" :unassigned="projects.unassigned.session_count" :all="everything" :sites="cluster.showPickers ? cluster.sites : []" @close="filtering = false" @refresh="refresh" @choose="startChoosing" @import="takeIn" @deleted="openDeleted" />
+    <AppSheet v-if="showDeleted" full :title="t('recentlyDeleted.title')" test-id="history-deleted-sheet" @close="showDeleted = false"><RecentlyDeleted touch @restored="fetchSessions(true, true)" /></AppSheet>
     <ActionsSheet v-if="chosen" :row="chosen" :takeover="takeoverOf(chosen)" :busy="!!resuming" @close="chosenKey = ''" @act="run" @read="fetchSessions(false, true)" />
     <BuildEmbeddingsModal v-if="embeddings.row" v-model="embeddings.open" :session-name="embeddings.row.key" :rebuild="embeddings.rebuild" @completed="fetchSessions(true)" />
   </div>
@@ -58,8 +59,10 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
+import AppSheet from "@/design/sheet/AppSheet.vue"
 import { PULL, usePullDown } from "@/design/dom/usePullDown"
 import { useClusterStore } from "@/state/machines/cluster"
+import RecentlyDeleted from "@/features/history/list/deletion/RecentlyDeleted.vue"
 import ActionsSheet from "@/features/history/list/touch/ActionsSheet.vue"
 import FilterSheet from "@/features/history/list/touch/FilterSheet.vue"
 import HistoryRow from "@/features/history/list/touch/HistoryRow.vue"
@@ -80,7 +83,7 @@ import { useBackClose } from "@/platform/navigation/useBackClose"
 
 /**
  * Every saved session on a phone or tablet: one line to search with the sheet
- * of order and filter beside it (several can be chosen there to pin, put away or delete them together), then the sessions under the day they were
+ * of order and filter beside it (several can be chosen there to pin, archive or delete them together, and those deleted lately are there), then the sessions under the day they were
  * last active, or under their project. A tap opens the chat of a running one, what can be
  * done with a damaged one, and the reading view of any other; the rest is behind the three dots. The
  * list grows at its end, is read again when pulled down or by the button a mouse gets, and is found as it
@@ -112,6 +115,7 @@ const { line } = useIndexReading(() => loading.value)
 
 const scroller = ref(null)
 const filtering = ref(false)
+const showDeleted = ref(false)
 const chosenKey = ref("")
 const everything = ref(null)
 
@@ -156,6 +160,11 @@ function everywhere() {
 function startChoosing() {
   filtering.value = false
   choosing.value = true
+}
+
+function openDeleted() {
+  filtering.value = false
+  showDeleted.value = true
 }
 
 function takeIn() {

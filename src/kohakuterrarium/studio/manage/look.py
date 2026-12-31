@@ -490,7 +490,7 @@ def _saved_lines(
         on = _on(normalize_node(row.get("node_id")))
         where = f" [{place['name']}{on}]" if place.get("name") else ""
         when = minute(str(row.get("last_active") or ""))
-        flags = (("pinned", marks.pinned), ("hidden", marks.hidden))
+        flags = (("pinned", marks.pinned), ("archived", marks.hidden))
         marked = "".join(f" ({flag})" for flag, names in flags if row["name"] in names)
         asks = [cut(one["text"], ASKED) for one in row.get("questions") or ()]
         waits = f" [waits for an answer: {'; '.join(asks)}]" if asks else ""
@@ -501,7 +501,7 @@ def _saved_lines(
         named = [f'{row["name"]} "{_title(row)}"' for row in put_away[:LISTED]]
         rest = len(put_away) - len(named)
         named += [f"{rest} more, which a search finds"] if rest else []
-        lines.append(f"Hidden from the lists of the user: {', '.join(named)}")
+        lines.append(f"Archived, so not in the lists of the user: {', '.join(named)}")
     return lines
 
 

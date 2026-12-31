@@ -145,9 +145,9 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
         await saved(screen, "nothing said yet", "Pier plan")
         app.inject(*[{"key": "down"}] * 3, {"key": "enter"})
         # The list stays among the recent ones; those put away are the section below.
-        await screen.shows("hidden sessions    1", "recent             1")
+        await screen.shows("archived sessions  1", "recent             1")
         app.inject({"key": "left"}, {"key": "down"}, {"key": "right"})
-        await screen.shows("hidden ·")
+        await screen.shows("archived ·")
         app.inject({"key": "right"})
         await screen.shows("unhide", "‹ back")
         app.inject(*[{"key": "down"}] * 4, {"key": "enter"})

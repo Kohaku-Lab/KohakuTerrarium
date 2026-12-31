@@ -33,6 +33,8 @@ class MirrorOwnersMixin:
         self._is_here = is_here
         # Sessions deleted here, which nothing brings back but a new resume.
         self._deleted: set[str] = set()
+        # Those of them that can still come back.
+        self._put_aside: set[str] = set()
         # Sessions being resumed, whose metadata does not name their worker yet.
         self._handed_to: dict[str, tuple[str, object]] = {}
         # Per session, the workers whose messages about it were refused.
@@ -73,8 +75,15 @@ class MirrorOwnersMixin:
         """Whether a session was deleted here since this computer started."""
         return session_id in self._deleted
 
+    def is_put_aside(self, session_id: str) -> bool:
+        """Whether a deleted session can still come back, with what waits for it."""
+        return session_id in self._put_aside
+
     def _may_write(self, session_id: str, sender: str) -> bool:
         """Whether ``sender`` has the session, or is the first to send it."""
+        if session_id in self._put_aside and self.path_of(session_id).exists():
+            # Another program brought it back.
+            self.take_again([session_id])
         if session_id in self._deleted:
             return False
         owner = self.owner_of(session_id)
@@ -111,7 +120,7 @@ class MirrorOwnersMixin:
 
     def hand_over(self, session_id: str, node: str, *, by: object) -> None:
         """Take a session from ``node`` only, while ``by`` has it resumed there."""
-        self._deleted.discard(session_id)
+        self.take_again([session_id])
         # Its machine sends that again, as a part of its own.
         self._late.take(session_id)
         self._handed_to[session_id] = (node, by)
@@ -125,16 +134,25 @@ class MirrorOwnersMixin:
             if handed[1] is not by
         }
 
-    def drop(self, session_ids: Iterable[str]) -> None:
-        """Let go of the mirrors of sessions that are deleted, and take no more."""
+    def drop(self, session_ids: Iterable[str], *, put_aside: bool = False) -> None:
+        """Let go of the mirrors of sessions that are deleted, and take no more.
+
+        Those that are only ``put_aside`` can still come back.
+        """
         for session_id in session_ids:
             self._deleted.add(session_id)
+            if put_aside:
+                self._put_aside.add(session_id)
+            else:
+                self._put_aside.discard(session_id)
             self._late.take(session_id)
             self.release(session_id)
 
     def take_again(self, session_ids: Iterable[str]) -> None:
-        """Undo :meth:`drop` for sessions whose files could not be deleted."""
-        self._deleted.difference_update(session_ids)
+        """Undo :meth:`drop` for sessions whose files could not be deleted, or are back."""
+        session_ids = {*session_ids}
+        self._deleted -= session_ids
+        self._put_aside -= session_ids
 
 
 __all__ = ["MirrorOwnersMixin"]

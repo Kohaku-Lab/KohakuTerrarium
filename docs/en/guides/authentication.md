@@ -546,7 +546,7 @@ the disk, with the folders of deleted accounts; delete such a folder yourself wh
 ## Migrating an existing single-user host to multi-user
 
 When accounts are required, the first administrator has what was there before: sessions, Gems,
-symbionts, workers, projects, pinned and hidden sessions, the settings of the page, and the creatures in
+symbionts, workers, projects, pinned and archived sessions, the settings of the page, and the creatures in
 Studio with their conversations. The files of sessions stay where they are. When you switch accounts off
 again, everybody has all of it again, as the administrator left it.
 

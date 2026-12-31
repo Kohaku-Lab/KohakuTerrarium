@@ -391,8 +391,8 @@ describe("order and filter", () => {
     api.list.mockResolvedValue({ sessions: [2, 0, 1].map((i) => session(`s${i}`)), total: 3 })
     await press("history-show-hidden")
     expect(api.list.mock.lastCall[0]).toMatchObject({ hidden: true })
-    expect(under("s1")).toContain("Hidden")
-    expect(under("s0")).not.toContain("Hidden")
+    expect(under("s1")).toContain("Archived")
+    expect(under("s0")).not.toContain("Archived")
   })
 
   it("resumes on the machine picked there, and reads the whole list for headings by project", async () => {

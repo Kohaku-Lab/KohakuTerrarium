@@ -23,10 +23,15 @@ COMMANDS = {
         "履歴 verlauf"
     ),
     "sessions": (
-        "delete remove session clean up pin hide put away list history 刪除 刪掉 移除 清掉 "
-        "清理 刪除對話 刪掉對話 刪除工作階段 釘選 隱藏 收起 清單 所有工作階段 工作階段 對話 歷史 删除 删掉 删除对话 删掉对话 删除会话 置顶 "
-        "置顶 固定 隐藏 列表 所有会话 会话 对话 历史 削除 消す 片付け ピン 非表示 一覧 セッション 履歴 삭제 지우기 정리 고정 숨기기 목록 세션 "
-        "기록 löschen entfernen aufräumen anheften ausblenden liste sitzung verlauf"
+        "delete remove session clean up pin hide archive put away list history 刪除 刪掉 移除 清掉 "
+        "清理 刪除對話 刪掉對話 刪除工作階段 釘選 隱藏 封存 收起 清單 所有工作階段 工作階段 對話 歷史 删除 删掉 删除对话 删掉对话 删除会话 置顶 "
+        "置顶 固定 隐藏 归档 列表 所有会话 会话 对话 历史 削除 消す 片付け ピン 非表示 アーカイブ 一覧 セッション 履歴 삭제 지우기 정리 고정 숨기기 보관 목록 세션 "
+        "기록 löschen entfernen aufräumen anheften ausblenden archivieren liste sitzung verlauf"
+    ),
+    "deleted": (
+        "restore undo undelete recover trash bin bring back delete remove 復原 還原 救回 誤刪 刪除 "
+        "垃圾桶 回收 恢复 还原 误删 删除 回收站 復元 元に戻す 削除 ゴミ箱 복원 되살리기 삭제 휴지통 wiederherstellen "
+        "zurückholen gelöscht löschen papierkorb"
     ),
     "find": (
         "search look for decision decided message 搜尋 尋找 找 查找 決定 訊息 搜索 决定 消息 検索 探す "

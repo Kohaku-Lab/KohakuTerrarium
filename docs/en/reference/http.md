@@ -389,7 +389,7 @@ ask again with `read=true` until it is 0. A row found by what was said has `said
 
 ### `GET`, `PUT /api/sessions/marks`
 
-What the calling user pinned and put away, as session names: `{"pinned": [str, ...],
+What the calling user pinned and archived (`hidden`), as session names: `{"pinned": [str, ...],
 "hidden": [str, ...]}`. Both answer with it.
 
 - Body of `PUT`: `{"names": [str, ...], "pinned": bool, "hidden": bool}`. Only sent flags
@@ -472,16 +472,17 @@ as `GET /api/sessions/open?since=`, `GET /api/projects` and the `?recent=` (12) 
 
 ### `DELETE /api/sessions/{session_name}`
 
-Delete a session. Accepts stem or full filename. With `?artifacts=true` its
-pictures, videos and other files are deleted too, unless another saved session
-may show them; by default they stay. The copies on every machine that ran the
-session are deleted as well, with their files under the same rule: at once, or when
+Delete a session. Accepts stem or full filename. It is put aside with its
+pictures, videos and other files, and can be [brought back](#get-apisessionsdeleted) by the id in `aside`
+for the days that are set. With 0 days it is gone at once and `aside` is empty; its other files then
+go only with `?artifacts=true`, and stay when another saved session may show them. The copies on every
+machine that ran the session are deleted when it is gone for good, with their files under the same rule: at once, or when
 the machine is back. A session that is just coming back to its machine is deleted all
 the same: its return ends first. The sessions that were joined into it go with it;
 `joined` has their names.
 
 Response: `{"status": "deleted", "name", "files", "artifacts", "node",
-"node_waits", "joined"}`. `artifacts` is `none` (there were none), `kept` or `deleted`;
+"node_waits", "joined", "aside"}`. `artifacts` is `none` (there were none), `kept` or `deleted`;
 `node` names the machines with a copy, separated by commas (empty without one).
 With `node_waits` it names those that still have to delete theirs.
 
@@ -493,7 +494,7 @@ deleted does not stop the others. Of pictures that several of them show, none is
 for a session that is deleted with it.
 
 Response: `{"deleted": [names], "joined": [names], "failed": [{"name", "error"}], "artifacts",
-"desks_left", "node", "node_waits"}`. `POST /api/sessions/deletion` with
+"desks_left", "node", "node_waits", "aside"}`, with a list of ids in `aside`. `POST /api/sessions/deletion` with
 `{"names": [...]}` answers the question before it: the sums of what
 `GET /api/sessions/{session_name}/deletion` gives, where `files` and `bytes` count
 only what goes and `shown_elsewhere` says that there are more files, which stay.
@@ -504,7 +505,28 @@ What deleting a session concerns, for the question before it: `files` and `bytes
 (its pictures, videos and other files), `shown_elsewhere` (another saved session
 may show them, so they stay), `pearls`, `joined` (the titles of the sessions that
 were joined into it and go too), `node` (the machines with a copy) and
-`node_away` (then `node` names only those that are away).
+`node_away` (then `node` names only those that are away), and `days`, for how long it can be brought back.
+
+### `GET /api/sessions/deleted`
+
+The deleted sessions that can still come back, the last one first: `{"items", "bytes", "days"}`. An item has
+`id`, `name`, `title`, `joined` (how many sessions that were joined into it are with it), `bytes`, `deleted_at`
+and `until` (seconds since 1970). `days` is how long a deleted session is kept.
+
+### `POST /api/sessions/deleted/restore`
+
+Bring back the items in `{"ids": [...]}`: `{"restored": [{"id", "name", "title"}], "failed": [{"id", "title", "error"}]}`. `name`
+is what the session is called now, which differs when its name was taken. `404` when none of them is there.
+
+### `POST /api/sessions/deleted/delete`
+
+Delete the items in `{"ids": [...]}` for good, or all with `{"ids": null}`. The answer is the new list, with the
+titles of those in use, which stay, in `failed`.
+
+### `PUT /api/sessions/deleted/days`
+
+`{"days": n}` from 0 to 3650: for how long deleted sessions are kept, those that are there included. With 0 a
+session is gone at once. Only for the administrator; the answer is the new list.
 
 ### `GET /api/sessions/left-files`
 

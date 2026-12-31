@@ -34,6 +34,7 @@ export const WORDS = {
   "history.search": "history.search",
   "history.filter": "history.filter",
   "history.hidden": ["marks.show", "marks.stopShowing"],
+  "history.deleted": ["recentlyDeleted.title"],
   "history.choose": "history.choose",
   "history.more:": "common.more",
   "history.give": "give.action",

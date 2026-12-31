@@ -152,7 +152,8 @@ def test_a_session_waits_for_the_same_wherever_it_is_resumed(tmp_path):
         name = made["session_id"]
         assert not without_a_way(workers["desk"].home, name)
         session.stop()
-        server.http.delete(f"/api/sessions/{name}").raise_for_status()
+        gone = server.http.delete(f"/api/sessions/{name}").raise_for_status().json()
+        server.post("/api/sessions/deleted/delete", {"ids": [gone["aside"]]})
 
         def left() -> list:
             return [
