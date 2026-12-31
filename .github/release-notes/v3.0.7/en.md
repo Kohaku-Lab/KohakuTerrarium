@@ -20,6 +20,8 @@ Many thanks to @SLAPaper, who asked for the sessions of a project to come first 
 ## Fixes
 
 - The list of running sessions comes when a creature joins or leaves at that moment. Before, it could answer with an error.
+- A server that works for KT over SSH connects again also when its connection breaks just as KT writes to it. Before, on Linux and macOS, it could stay away until KT was restarted.
+- On Windows, a picture you have just given arrives also while a virus scanner still has it open.
 - At an address for paired devices, what a package adds to the page shows its words.
 - The log no longer has two warnings that meant nothing.
 - Turning accounts on while the Gems are looked after leaves no error in the log.
