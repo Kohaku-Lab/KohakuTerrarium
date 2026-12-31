@@ -282,7 +282,7 @@ kt run @kt-biome/creatures/swe --no-session
 ## 疑难排解
 
 - **聊天里说记录文件损坏了。** 什么都不用做：KT 把坏文件改名为 `<name>.damaged-<n>` 放一边，用还读得出的全部内容建一个新文件接着做。
-- **继续时报告历史图片不可用。** 应用和终端在打开对话前检查本地的 `file://` 引用和对话产物引用。把文件放回去再试，图片就保住了；所有报出的引用都能安全替换时，也可以确认换成文字说明。Lab worker 检查自己的文件系统。终端脚本可以用 `--missing-images=ignore|warn|error`；Python 里把对应的 `missing_images=` 传给 `Terrarium.resume`、`adopt_session` 或 `Studio.resume`。Python 默认是 `warn`：历史不动，下一次模型请求如果需要那张图片，仍可能失败。`ignore` 不检查；`error` 在接纳对话前抛 `MissingResumeImagesError`，异常带 `report`，里面有数量和每一条引用。`inspect_resume_images(path)` 不启动 Agent 也能拿到这份报告。两者都在 `kohakuterrarium.session.resume.images`。
+- **继续时报告历史图片不可用。** 应用和终端在打开对话前检查本地的 `file://` 引用和对话产物引用。把文件放回去再试，图片就保住了；所有报出的引用都能安全替换时，也可以确认换成文字说明。Lab worker 检查自己的文件系统。终端脚本可以用 `--missing-images=ignore|warn|error`；Python 里把对应的 `missing_images=` 传给 `Terrarium.resume`、`adopt_session` 或 `Studio.resume`。Python 默认是 `warn`：历史不动；下一次请求里，模型已经回答过的图片换成一句说明，还没回答的仍会失败。`ignore` 不检查；`error` 在接纳对话前抛 `MissingResumeImagesError`，异常带 `report`，里面有数量和每一条引用。`inspect_resume_images(path)` 不启动 Agent 也能拿到这份报告。两者都在 `kohakuterrarium.session.resume.images`。
 - **继续之后有图片不见了。** 在一只空闲、带持久化对话的生物上运行 `/repair-images`，看过预览后用 `/repair-images --apply <confirmation>`（或在网页上确认）。它只替换认得出、已完成的旧轮次里丢失的原图或对话产物。上下文或文件有变化就要重新预览。修复会保存当前分支的上下文；记录的事件和兄弟分支不变。被打断、没做完或认不出的轮次里的图片，要自己放回或重新附加，不要自动替换。
 - **压缩一直跑不完 / OOM。** 摘要是生物自己那个重模型在写。到设置 → **模型** 选一个便宜的 **压缩用的模型**。
 - **改了生物，继续的对话里看不到。** 对话沿用开始时的配置。要用改过的，开一个新对话。

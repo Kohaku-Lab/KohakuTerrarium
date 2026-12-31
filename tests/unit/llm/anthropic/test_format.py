@@ -419,3 +419,20 @@ def test_the_last_messages_and_blocks_are_marked_for_the_cache(lifetime, mark):
 def test_an_unknown_lifetime_is_refused(lifetime):
     with pytest.raises(ValueError, match=re.escape("5m, 1h")):
         cache_marker(lifetime)
+
+
+def test_only_what_the_model_has_not_answered_needs_its_pictures(tmp_path):
+    gone = {"type": "image_url", "image_url": {"url": (tmp_path / "a.png").as_uri()}}
+    history = [
+        user([text("look"), gone]),
+        assistant("", ("c1", "{}")),
+        tool("c1", [text("read"), gone]),
+        assistant("seen"),
+    ]
+    _, body = prepare_messages([*history, user("go on")])
+    [result] = body[2]["content"]
+    for parts in (body[0]["content"], result["content"]):
+        assert [part["type"] for part in parts] == ["text", "text"]
+        assert "a.png" in parts[1]["text"]
+    with pytest.raises(MediaReferenceError):
+        prepare_messages([*history, user([gone])])

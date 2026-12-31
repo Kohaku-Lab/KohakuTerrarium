@@ -10,6 +10,7 @@ from kohakuterrarium.llm.anthropic.pairing import (
     fix_anthropic_tool_block_pairing,
 )
 from kohakuterrarium.llm.media.artifacts import resolve_message_image_urls
+from kohakuterrarium.llm.media.reference import last_answer
 from kohakuterrarium.llm.discovery.endpoints import (
     looks_like_bearer_endpoint as looks_like_bearer_endpoint,
 )
@@ -58,7 +59,8 @@ def prepare_messages(
 ) -> tuple[str | list[dict[str, Any]], list[dict[str, Any]]]:
     system_parts: list[str] = []
     body: list[dict[str, Any]] = []
-    for msg in messages:
+    answer = last_answer(messages)
+    for at, msg in enumerate(messages):
         role = msg.get("role")
         if role == "system":
             text = content_text(msg.get("content", ""))
@@ -66,7 +68,7 @@ def prepare_messages(
                 system_parts.append(text)
             continue
         if role == "user":
-            content = user_content(msg.get("content", ""))
+            content = user_content(msg.get("content", ""), answered=at < answer)
             if content:
                 body.append({"role": "user", "content": content})
                 if tools := added_schemas(msg):
@@ -78,7 +80,7 @@ def prepare_messages(
                 body.append(assistant)
             continue
         if role == "tool":
-            append_tool_result(body, msg)
+            append_tool_result(body, msg, answered=at < answer)
     # Normalize every request because injected or branched history can break pairing.
     body = _with_added_tools(fix_anthropic_tool_block_pairing(body))
     return "\n\n".join(system_parts), body
@@ -159,12 +161,18 @@ def sanitized_native_content(msg: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
-def append_tool_result(body: list[dict[str, Any]], msg: dict[str, Any]) -> None:
+def append_tool_result(
+    body: list[dict[str, Any]], msg: dict[str, Any], *, answered: bool = False
+) -> None:
     content = msg.get("content", "")
     has_images = isinstance(content, list) and any(
         isinstance(part, dict) and part.get("type") == "image_url" for part in content
     )
-    result_content = user_content(content) if has_images else content_text(content)
+    result_content = (
+        user_content(content, answered=answered)
+        if has_images
+        else content_text(content)
+    )
     if isinstance(result_content, list):
         result_content = [
             part
@@ -191,7 +199,7 @@ def append_tool_result(body: list[dict[str, Any]], msg: dict[str, Any]) -> None:
     body.append({"role": "user", "content": [block]})
 
 
-def user_content(content: Any) -> str | list[dict[str, Any]]:
+def user_content(content: Any, *, answered: bool = False) -> str | list[dict[str, Any]]:
     if isinstance(content, str):
         return content if content.strip() else ""
     if not isinstance(content, list):
@@ -206,7 +214,7 @@ def user_content(content: Any) -> str | list[dict[str, Any]]:
             if text.strip():
                 parts.append({"type": "text", "text": text})
         elif ptype == "image_url":
-            parts.append(image_part(part))
+            parts.append(image_part(part, answered=answered))
         elif ptype == "file":
             text = file_part_text(part)
             if text:
@@ -214,7 +222,7 @@ def user_content(content: Any) -> str | list[dict[str, Any]]:
     return parts or ""
 
 
-def image_part(part: dict[str, Any]) -> dict[str, Any]:
+def image_part(part: dict[str, Any], *, answered: bool = False) -> dict[str, Any]:
     image = part.get("image_url")
     url = str(
         (image.get("url") if isinstance(image, dict) else image)
@@ -222,7 +230,9 @@ def image_part(part: dict[str, Any]) -> dict[str, Any]:
         or ""
     )
     canonical = {"type": "image_url", "image_url": {"url": url}}
-    prepared = resolve_message_image_urls([{"content": [canonical]}])[0]["content"][0]
+    message = {"content": [canonical]}
+    [message] = resolve_message_image_urls([message], answered=answered)
+    prepared = message["content"][0]
     if prepared["type"] == "text":
         return prepared
     url = prepared["image_url"]["url"]
