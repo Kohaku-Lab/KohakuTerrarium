@@ -19,6 +19,7 @@ Small repairs after [3.0.3](https://github.com/Kohaku-Lab/KohakuTerrarium/releas
 - When a model's tool call arrives as broken text, the creature is told once and makes the call again. Before, the task ended as if it were done.
 - When a model spends its whole output limit on thinking, the creature is told and goes on. Before, the task ended with an error.
 - Two creatures that each have a helper file of the same name beside their own tools now each get their own. Before, the second silently ran the first one's helper.
+- When a model refuses a sound recording, the creature still answers. Before, its answer could be empty if another creature had failed to start.
 - When `kt run --task` or `kt resume --task` ends because a model service is busy or does not answer, the error says how to have KT wait for it.
 
 ### Several machines and Gems
@@ -26,6 +27,7 @@ Small repairs after [3.0.3](https://github.com/Kohaku-Lab/KohakuTerrarium/releas
 - A message to a creature on another machine is no longer read twice when KT on that machine is started again at that moment.
 - After a Gems stops a session on another machine, it sees the questions that are still open there at once.
 - A Gems no longer shows 'In another KT' after accounts are turned on or off.
+- A Gems that starts while the disk is full lives, and is saved once there is room. Before, it showed 'In another KT' until KT was started again.
 
 ### The page
 
