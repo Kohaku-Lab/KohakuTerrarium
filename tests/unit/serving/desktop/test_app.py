@@ -37,13 +37,14 @@ class _Webview(ModuleType):
     def __init__(self):
         super().__init__("webview")
         self.settings = {"ALLOW_DOWNLOADS": False, "OTHER": 1}
-        names = "before_show before_load loaded shown closing closed"
-        self.events = SimpleNamespace(**{name: _Event() for name in names.split()})
         self.page, self.urls, self.shown = {}, [], []
         self.before_closing = lambda: None
         self.patience = 10
 
     def create_window(self, _title, *, html, **_options):
+        # The end of a former window is still being told, and is no end of this one.
+        names = "before_show before_load loaded shown closing closed"
+        self.events = SimpleNamespace(**{name: _Event() for name in names.split()})
         self.settled, self.parting = threading.Event(), threading.Event()
         self.at_creation = dict(self.settings)
         self.shown.append(html)
