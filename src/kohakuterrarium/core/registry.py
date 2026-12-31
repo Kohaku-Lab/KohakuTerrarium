@@ -99,11 +99,11 @@ class Registry:
         """Turn the name of a tool or sub-agent on or off; return whether the state changed."""
         was_enabled = self.is_tool_enabled(tool_name)
         name = self.current_name(tool_name)
-        self._disabled_tools = {
+        others = {
             other for other in self._disabled_tools if self.current_name(other) != name
         }
-        if not enabled:
-            self._disabled_tools.add(name)
+        # Never changed but replaced: any thread may ask what is off.
+        self._disabled_tools = others if enabled else others | {name}
         return was_enabled != bool(enabled)
 
     def is_tool_enabled(self, tool_name: str) -> bool:
@@ -184,7 +184,7 @@ class Registry:
         self._tools.clear()
         self._tool_infos.clear()
         self._tool_origins.clear()
-        self._disabled_tools.clear()
+        self._disabled_tools = set()
         self.tools_aside = frozenset()
         self._asked_for.clear()
         self._subagents.clear()

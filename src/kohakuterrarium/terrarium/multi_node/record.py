@@ -456,7 +456,8 @@ class HostRecord:
 
         After a start of this host only the links of a team may name it.
         """
-        linked = (node for link in self.links for node, g in link if g == graph_id)
+        links = list(self.links)
+        linked = (node for link in links for node, g in link if g == graph_id)
         return self.holder(graph_id) or next(
             (node for node in linked if node != HOST_NODE), None
         )

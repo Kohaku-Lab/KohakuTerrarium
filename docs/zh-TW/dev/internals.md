@@ -279,5 +279,6 @@ Transport：`stdio` (子程序走 stdin/stdout) 與 `streamable_http`、`http` /
 - **事件可堆疊性。** 一連串同類的可堆疊事件會合併成一則 user message；不可堆疊事件永遠會切斷批次。
 - **不丟事件。** agent 的收件匣沒有上限；等待中的事件看得到，在 `agent.waiting_events`。
 - **生態瓶的對話隔離。** 生物絕不碰別人的對話。共享狀態一律走 `environment.shared_channels`，沒有例外。
+- **執行緒讀的是副本。** 對話列表在執行緒裡產生，事件迴圈同時在新增、移除生物、工作、頻道和機器。執行緒要走訪的東西，先用一個步驟複製下來 (`list(self._jobs.values())`)；可能已經不在的東西用 `.get` 取。
 
 如果你改了上面任何一條流程，請回頭檢查這些不變條件。

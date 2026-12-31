@@ -4,6 +4,7 @@ import asyncio
 import builtins
 import io
 import os
+import random
 from collections import Counter
 from contextvars import ContextVar
 from types import SimpleNamespace
@@ -16,6 +17,10 @@ from kohakuterrarium.api.caller.session_folders import SessionFolders
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.routes.persistence.lists import open_sessions
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.core.jobs.job import JobState, JobStatus, JobType
+from kohakuterrarium.laboratory._internal.host import HostEngine
+from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
+from kohakuterrarium.laboratory.config import HostConfig
 from kohakuterrarium.llm.profiles.resolve import set_default_model
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.readonly.view import SessionReadView
@@ -29,10 +34,23 @@ from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live.tracking import kept_files, release
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
-from kohakuterrarium.terrarium.multi_node.record import HostRecord
+from kohakuterrarium.terrarium.graph.topology import (
+    add_creature,
+    create_graph,
+    remove_creature,
+)
+from kohakuterrarium.terrarium.guest.seat import take_seat
+from kohakuterrarium.terrarium.multi_node.away.absent import know_away
+from kohakuterrarium.terrarium.multi_node.away.removed_creatures import (
+    RemovedCreature,
+)
+from kohakuterrarium.terrarium.multi_node.record import HostRecord, record_of
+from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.terrarium.service.dto import CreatureInfo
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.terrarium.session.joined_name import write_name
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
+from tests.helpers.system.meanwhile import meanwhile
 
 
 def _saved_store(
@@ -165,6 +183,116 @@ async def test_a_model_chosen_by_another_process_is_in_the_next_reading(tmp_path
         assert await names() == {""}
         set_default_model("openrouter/mimo-v2.6-pro")
         assert await names() == {"openrouter/mimo-v2.6-pro"}
+    finally:
+        close_session_index()
+        await engine.shutdown()
+
+
+# Where KT looks at what runs.
+LIVE = ("api", "core", "external", "modules", "studio", "terrarium")
+
+
+def _here(engine, guest):
+    """What comes and goes in a session of this computer, and whether it is there now."""
+    graph, agent = engine.get_graph(guest.graph_id), engine.list_creatures()[0].agent
+    channels = engine._environments[graph.graph_id].shared_channels
+    jobs, state, who = agent.executor.job_store, engine._topology, guest.creature_id
+    agent.registry.set_tool_enabled("edit", False)
+
+    def member(there):
+        if there:
+            add_creature(state, who, graph_id=graph.graph_id, guest=True)
+            engine._creatures[who] = guest
+        else:
+            del engine._creatures[who]
+            remove_creature(state, who, split=False)
+
+    def session(there):
+        create_graph(state, "new") if there else state.graphs.pop("new")
+
+    def job(there):
+        if there:
+            jobs.register(JobStatus("job", JobType.TOOL, "bash", JobState.DONE))
+        else:
+            jobs.forget("job")
+
+    def channel(there):
+        channels.get_or_create("news") if there else channels.remove("news")
+
+    def tool(there):
+        agent.registry.set_tool_enabled("bash", not there)
+
+    now_there = {member: True}
+    return now_there | dict.fromkeys((session, job, channel, tool), False)
+
+
+def _elsewhere(service, graph_id):
+    """What comes and goes with other machines, and whether it is there now."""
+    record, notes = record_of(service), record_of(service).removed_creatures
+    far = CreatureInfo("digger", "digger", "z-far", True, True, None, (), ())
+    link = frozenset({("_host", graph_id), ("quarry", "z-far")})
+    lifecycle.meta_for(service)["y-ridge"] = {"on_node": "ridge", "name": "climber"}
+
+    def note(name):
+        return RemovedCreature(name, frozenset(), name, "quarry", "p", f"z-{name}")
+
+    def team(there):
+        if there:
+            know_away(service, "quarry", 1.0, "p", {"z-far": [far]}, {link: 1})
+        else:
+            record.forget(["z-far"])
+            del record.left["quarry"], record.creatures["quarry"]
+
+    def machine(there):
+        if there:
+            service._remotes["ridge"] = service.local
+        else:
+            del service._remotes["ridge"]
+
+    def removal(there):
+        notes.add(note("imp")) if there else notes.forget(["z-imp"])
+
+    notes.add(note("elf"))
+    machine(True), team(True)
+    return {machine: True, team: True, removal: False}
+
+
+@pytest.mark.parametrize("machines", [1, 3])
+async def test_the_list_comes_whatever_changes_while_a_thread_reads_it(
+    tmp_path, machines
+):
+    """Else it would be a 500 whenever something comes or goes just then: a creature,
+    a session, a job, a channel, a machine."""
+    engine = await _running(tmp_path, 1)
+    graph_id = engine.list_graphs()[0].graph_id
+    guest = await take_seat(engine, graph_id, guest_id="guest", name="claude")
+    service, changes = LocalTerrariumService(engine), _here(engine, guest)
+    if machines > 1:
+        host = HostEngine(HostConfig(), InProcTransport())
+        service = MultiNodeTerrariumService(host=host, engine=engine)
+        changes |= _elsewhere(service, graph_id)
+    folders, facts = SessionFolders(tmp_path / "sessions"), await live_facts(service)
+    chance = random.Random(1)
+
+    def read_while(one, there):
+        """Read the list while ``one`` changes at every other step, as chance has it."""
+        now = there
+
+        def change():
+            nonlocal now
+            if chance.random() < 0.5:
+                now = not now
+                one(now)
+
+        with meanwhile(change, *LIVE):
+            rows = open_sessions.build_open_rows_with_projects(service, folders, facts)
+        if now != there:
+            one(there)
+        assert graph_id in {row["runtime_id"] for row in rows}
+
+    try:
+        for one, there in list(changes.items()) * 10:
+            read_while(one, there)
     finally:
         close_session_index()
         await engine.shutdown()

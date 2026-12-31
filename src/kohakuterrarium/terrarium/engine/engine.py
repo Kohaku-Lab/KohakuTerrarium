@@ -837,7 +837,7 @@ class Terrarium:
 
     def list_creatures(self) -> list[Creature]:
         """All currently-hosted creatures, those of a graph in the order they joined it."""
-        joined = (cid for g in self._topology.graphs.values() for cid in g.creature_ids)
+        joined = (cid for g in self.list_graphs() for cid in g.creature_ids)
         place = {cid: at for at, cid in enumerate(joined)}
         return sorted(
             self._creatures.values(),

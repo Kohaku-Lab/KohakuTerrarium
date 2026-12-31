@@ -59,7 +59,8 @@ class OwnDirectory:
     """The graphs of the node, as it reported them last.
 
     Until the process that runs now has reported (``is_current``), its creatures are
-    shown at rest.
+    shown at rest. ``graphs`` is never changed but replaced, so that a thread that reads
+    it has those of one report.
     """
 
     graphs: dict[str, KnownGraph] = field(default_factory=dict)
@@ -94,18 +95,19 @@ class OwnDirectory:
         before = {one.creature_id: one.graph_id for one in self.creatures()}
         if report.get("full"):
             changed |= set(self.graphs)
-            self.graphs = {}
-            self.is_current = True
+        graphs = {} if report.get("full") else dict(self.graphs)
         for graph_id, one in packed.items():
             if one is None:
-                self.graphs.pop(graph_id, None)
+                graphs.pop(graph_id, None)
                 continue
             infos = [unpack_creature_info(info) for info in one["creatures"]]
-            self.graphs[graph_id] = KnownGraph(
+            graphs[graph_id] = KnownGraph(
                 unpack_graph_topology(one["topology"]),
                 {info.creature_id: info for info in infos},
                 one["facts"],
             )
+        self.graphs = graphs
+        self.is_current = self.is_current or bool(report.get("full"))
         now = {one.creature_id: one.graph_id for one in self.creatures()}
         note_ended(self.went_on, before, now)
         tells: list[Callable[[], None]] = [partial(t, changed) for t in self.on_change]

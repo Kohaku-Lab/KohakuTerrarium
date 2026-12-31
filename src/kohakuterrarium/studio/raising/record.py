@@ -226,7 +226,7 @@ class Records:
         """The folder of the creature for each session file that is kept."""
         return {
             path: one.folder
-            for one in self._known.values()
+            for one in list(self._known.values())
             for path in (one.trial, one.keeper)
             if path
         }

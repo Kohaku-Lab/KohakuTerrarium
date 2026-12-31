@@ -147,6 +147,6 @@ class GuestCreature(ExternalCreature):
         return {
             "last_seen": self.last_seen,
             **self.hearing.facts(),
-            "unheard": self._unread[0] if self._unread else None,
+            "unheard": next(iter(self._unread), None),
             "last": self.last,
         }

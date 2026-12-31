@@ -85,7 +85,8 @@ def graph_members(engine: "Terrarium", graph_id: str) -> list[Any]:
     """The creatures of a graph in the order they joined."""
     graph = engine._topology.graphs.get(graph_id)
     ids = graph.creature_ids if graph is not None else ()
-    return [engine._creatures[cid] for cid in ids if cid in engine._creatures]
+    members = [engine._creatures.get(cid) for cid in ids]
+    return [one for one in members if one is not None]
 
 
 def as_member(creature: Any) -> tuple[str, str, bool]:
