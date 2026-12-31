@@ -1,0 +1,25 @@
+# KohakuTerrarium 3.0.7
+
+[繁體中文](zh-TW.md) · [简体中文](zh-CN.md)
+
+Small repairs after [3.0.6](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/tag/v3.0.6). Install with the files below or the line on [the website](https://terrarium.kohaku-lab.org).
+
+Many thanks to @SLAPaper, who asked for the sessions of a project to come first (#891).
+
+## What is new
+
+### In the terminal
+
+- Run `kt` in the folder of a project and the list begins with the sessions of this project, the running ones before the saved ones.
+- `kt attach` and `kt resume` put the sessions of this project first too. In `kt resume`, Enter takes the newest of this project.
+
+### Starting a creature
+
+- While a creature starts, the rest of KT goes on: the files it is built from are read on the side. You notice it when KT or its data folder is on a slow disk or a network share.
+
+## Fixes
+
+- The list of running sessions comes when a creature joins or leaves at that moment. Before, it could answer with an error.
+- At an address for paired devices, what a package adds to the page shows its words.
+- The log no longer has two warnings that meant nothing.
+- Turning accounts on while the Gems are looked after leaves no error in the log.
