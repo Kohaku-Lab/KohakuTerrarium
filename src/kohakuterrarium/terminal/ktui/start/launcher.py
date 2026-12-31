@@ -1,5 +1,7 @@
 """The launcher of ``kt``: one docked picker before any session starts, with a group column:
 
+* **this project**: those of the next two that work in the project of the folder in which
+  ``kt`` was started, as the page groups them; left out when there is none;
 * **running**: sessions in the KT servers of this machine, or in the named one; enter
   attaches, → offers to stop it;
 * **recent**: saved sessions, found by their title and by what was said in them; enter
@@ -18,21 +20,31 @@ or None when cancelled. :func:`pick_running` is the running-sessions part alone,
 
 import asyncio
 from collections.abc import Callable, Coroutine
+from dataclasses import replace
 from typing import Any
 
 from kohakutui import App, Event
 from kohakutui.ui import Confirm, Node, Picker
 
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.machines.holder import HOST_NODE
+from kohakuterrarium.studio.persistence.listed.in_project import (
+    ProjectHere,
+    project_of_saved,
+)
+from kohakuterrarium.studio.persistence.session_index.folding import (
+    Place,
+    place_of_row,
+)
 from kohakuterrarium.terminal.ktui.format import (
     one_line,
     said_line,
 )
 from kohakuterrarium.terminal.ktui.frame.look import paint
-from kohakuterrarium.terminal.ktui.palette.entry import Entry
 from kohakuterrarium.terminal.ktui.remote import saved as saved_there
 from kohakuterrarium.terminal.ktui.remote.server_login import WHY_SECONDS, sign_in
 from kohakuterrarium.terminal.ktui.remote.servers import (
+    is_here,
     running_everywhere,
     someone_works,
     stop_session,
@@ -67,9 +79,36 @@ logger = get_logger(__name__)
 STARTER = "@kt-biome"
 
 
-def _running_items(sessions: list[dict]) -> list[dict]:
-    """A line for each session, but for those that Studio or a Gems keeps for itself."""
-    items = []
+def _places(sessions: list[dict]) -> list[Place]:
+    """Where those on this computer work, but for what Studio or a Gems keeps for itself."""
+    ours = (s for s in sessions if is_here(s["url"]) and not s.get("kept"))
+    return [place_of_row(s) for s in ours]
+
+
+def _works_in(project: ProjectHere | None, session: dict) -> bool:
+    return project is not None and is_here(session["url"]) and project.has(session)
+
+
+def _once(
+    saved: list[SavedEntry], running: list[dict], project: ProjectHere | None
+) -> list[SavedEntry]:
+    """``saved``, where one of the project that runs is not ``here``: it is there already."""
+    ours = [s for s in running if _works_in(project, s)]
+    names = {name for s in ours for name in (s["session_id"], s.get("saved_name"))}
+    return [
+        replace(
+            e, here=e.here and names.isdisjoint(map(normalize_session_stem, e.files))
+        )
+        for e in saved
+    ]
+
+
+def _running_items(
+    sessions: list[dict], project: ProjectHere | None = None
+) -> list[dict]:
+    """A line for each session, but for those that Studio or a Gems keeps for itself; first
+    those of ``project``."""
+    items, ours = [], []
     for s in sessions:
         if s.get("kept"):
             continue
@@ -93,17 +132,19 @@ def _running_items(sessions: list[dict]) -> list[dict]:
         called = one_line(s.get("shown") or given, 60)
         kind = given if given not in (called, names) else ""
         below = said_line(s.get("about"), 40)
-        about = (asks, lost, kept, below, kind, names or "—", where)
-        items.append(
+        here = _works_in(project, s)
+        state = say("running") if here else ""
+        about = (state, asks, lost, kept, below, kind, names or "—", where)
+        (ours if here else items).append(
             {
                 "label": called or s["session_id"],
                 "detail": one_line(" · ".join(filter(None, about)), 60),
                 "value": f"attach:{s['url']}{SEP}{s['session_id']}",
                 "words": s["session_id"],
-                "group": say("running"),
+                "group": say("this project" if here else "running"),
             }
         )
-    return items
+    return [*ours, *items]
 
 
 def _runnable_items() -> list[dict]:
@@ -118,7 +159,7 @@ def _runnable_items() -> list[dict]:
     ]
 
 
-def _recent_items(entries: list[Entry], where: str) -> list[dict]:
+def _recent_items(entries: list[SavedEntry], where: str, group: str) -> list[dict]:
     """``where`` they are: "saved" on this computer, or "there" on the named server."""
     return [
         {
@@ -126,7 +167,7 @@ def _recent_items(entries: list[Entry], where: str) -> list[dict]:
             "detail": " · ".join(p for p in (e.about, e.kind) if p),
             "value": f"{where}:{e.action}",
             "words": e.words,
-            "group": say("hidden sessions" if e.apart else "recent"),
+            "group": say(group),
             "more": say("rename, pin, hide, delete"),
         }
         for e in entries
@@ -134,12 +175,20 @@ def _recent_items(entries: list[Entry], where: str) -> list[dict]:
 
 
 def _in_order(
-    running: list[dict], saved: list[Entry], where: str, runnables: list[dict]
+    running: list[dict], saved: list[SavedEntry], where: str, runnables: list[dict]
 ) -> list[dict]:
-    """The items of the list; the sessions put away stand at its end."""
-    seen, away = ([e for e in saved if e.apart is apart] for apart in (False, True))
-    recent, hidden = _recent_items(seen, where), _recent_items(away, where)
-    return [*running, *recent, *runnables, *hidden]
+    """The items of the list: first what works in the project of this folder, last the
+    sessions put away."""
+    groups = {"this project": [], "recent": [], "hidden sessions": []}
+    for e in saved:
+        shown = "this project" if e.here else "recent"
+        groups["hidden sessions" if e.apart else shown].append(e)
+    here, recent, hidden = (
+        _recent_items(entries, where, group) for group, entries in groups.items()
+    )
+    first = [i for i in running if i["group"] == say("this project")]
+    others = running[len(first) :]
+    return [*first, *here, *others, *recent, *runnables, *hidden]
 
 
 async def _picker(
@@ -299,15 +348,31 @@ async def _chosen(
     ui, section = Asking(app.run_dialog_async, app.notify), ""
     lists = bool(url)
     while True:
-        attachable = [{**i, "more": say("stop")} for i in _running_items(running)]
-        served = await saved_there.rows_of(url) if lists else None
+        served = project = None
+        if lists:
+            served, project = await asyncio.gather(
+                saved_there.rows_of(url), saved_there.project_at(url)
+            )
         lists = served is not None
         if served is None:
             where, look = "saved", said_in(session_dir())
-            recent = await asyncio.to_thread(recent_sessions, await to_decide_here())
+            waits = await to_decide_here()
+            recent, project = await asyncio.to_thread(
+                recent_sessions, waits, _places(running)
+            )
         else:
             where, look = "there", saved_there.said_at(url)
-            recent = [saved_there.entry_of(row) for row in served]
+            recent = [
+                replace(
+                    saved_there.entry_of(row),
+                    here=project is not None and project.has(row),
+                )
+                for row in served
+            ]
+        recent = _once(recent, running, project)
+        attachable = [
+            {**i, "more": say("stop")} for i in _running_items(running, project)
+        ]
         items = _in_order(attachable, recent, where, runnables)
         if not items:
             return ("install", STARTER)
@@ -341,10 +406,14 @@ async def pick_running(
     url: str, sessions: list[dict], app: App | None = None
 ) -> tuple[str, str] | None:
     """One of ``sessions`` as its server and id, or None; ``url`` is the server named first."""
+    project = None
+    if places := _places(sessions):
+        project = await asyncio.to_thread(project_of_saved, session_dir(), places)
     app = await _opened(app)
     title = say("Attach · {url}", url=url)
+    items = _running_items(sessions, project)
     try:
-        picked = await _until_ctrl_c(app, _picker(app, _running_items(sessions), title))
+        picked = await _until_ctrl_c(app, _picker(app, items, title))
     finally:
         app.stop()
     if not picked:

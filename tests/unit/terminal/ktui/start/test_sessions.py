@@ -107,7 +107,7 @@ def test_a_session_of_long_ago_is_found_by_its_words(monkeypatch, tmp_path):
         for age, text in enumerate(said)
     ]
     assert [e.action for e in found(saved_sessions(), "weather")] == [str(paths[2])]
-    assert len(recent_sessions()) == 2
+    assert len(recent_sessions()[0]) == 2
 
 
 def test_no_folder_and_an_unreadable_file(monkeypatch, tmp_path):

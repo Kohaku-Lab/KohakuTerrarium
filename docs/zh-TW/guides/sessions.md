@@ -76,7 +76,7 @@ tags:
 
 ```bash
 kt resume --last            # 最近的對話
-kt resume                   # 最近 10 個；按 Enter 選最新
+kt resume                   # 最近的，這個資料夾的專案排在前面；按 Enter 選第 1 個
 kt resume 購物清單         # 用標題或一部分
 kt resume graph_1a2b        # 用檔名或一部分
 kt resume "retry timeout"   # 沒符合名稱時用裡面講過的話

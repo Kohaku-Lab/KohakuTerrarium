@@ -98,7 +98,7 @@ sessions you start afterwards use it, saved ones do not. What you switch inside 
 
 ```bash
 kt resume --last            # most recent session
-kt resume                   # the 10 most recent; Enter takes the newest
+kt resume                   # the most recent, those of this folder's project first; Enter takes number 1
 kt resume "Shopping list"  # by title, or a part of it
 kt resume graph_1a2b        # by file name, or a part of it
 kt resume "retry timeout"   # by words that were said in it, when no name fits

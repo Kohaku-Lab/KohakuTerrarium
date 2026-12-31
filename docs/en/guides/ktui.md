@@ -23,8 +23,9 @@ kt ui @kt-biome/creatures/general      # start a creature or a terrarium
 kt run my-creature --mode ktui         # the same from kt run
 ```
 
-The launcher lists the sessions that run, the saved ones, and what can be started. Type to search: a
-saved session is found by its title and by what was said in it. `enter` goes on with it, `→` offers to
+The launcher lists the sessions that run, the saved ones, and what can be started. Opened in a folder of
+a [project](sessions.md#projects), it begins with **this project**: its sessions, those that run first. `←`
+leads to the other groups. Type to search: a saved session is found by its title and by what was said in it. `enter` goes on with it, `→` offers to
 rename, pin, hide, delete or stop it, `esc` and `ctrl+c` leave. Hidden ones stand at the end, under
 **hidden sessions**. With `--url`, and with `/resume` in a session of a KT server, the list holds what
 that server has, its [other machines](laboratory.md) included; each session names its machine.

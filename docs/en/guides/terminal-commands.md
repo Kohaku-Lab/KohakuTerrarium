@@ -141,6 +141,8 @@ kt attach [session]                           # a session running in the KT serv
 
 The launcher lists, in one picker:
 
+- **this project**: when the folder you are in belongs to a [project](sessions.md#projects), its running
+  sessions and then its saved ones. The groups below have the rest.
 - **running**: sessions in the background KT server; `enter` attaches to one, `→` offers to stop it.
 - **recent**: saved sessions, found by their title or by what was said in them; `enter` goes on with one,
   `→` offers to rename, pin, hide or delete it.

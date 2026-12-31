@@ -41,6 +41,9 @@ read_entry_from_disk = deferred(
     "kohakuterrarium.studio.persistence.session_index:read_entry_from_disk"
 )
 by_marks = deferred("kohakuterrarium.studio.persistence.listed.marked:by_marks")
+project_of_saved = deferred(
+    "kohakuterrarium.studio.persistence.listed.in_project:project_of_saved"
+)
 session_marks = deferred(
     "kohakuterrarium.studio.persistence.projects.marks:session_marks"
 )
@@ -57,6 +60,8 @@ find_said = deferred(
 
 logger = get_logger(__name__)
 
+# So many recent sessions are listed, and so many of other projects at least.
+_RECENT, _OTHERS = 10, 3
 _NOBODY = (
     "Nobody is at the terminal to choose a session. Run the command again with the name "
     "of one of these."
@@ -85,8 +90,9 @@ def resolve_session(
     """The session file that ``query`` means; the user picks when it means several.
 
     It is a path, a file name, a title, a part of either, or words that were said in it;
-    None lists the recent ones. Raises :class:`NobodyToAsk` when there is something to
-    pick and standard input, which stays unread, is no terminal.
+    None lists the recent ones, first those in the project of the working folder. Raises
+    :class:`NobodyToAsk` when there is something to pick and standard input, which stays
+    unread, is no terminal.
     With ``elsewhere`` also the sessions that a worker has, by the copies kept here.
     """
     if query and (Path(query).is_file() or is_session_file_name(query)):
@@ -115,10 +121,14 @@ def resolve_session(
     if not query:
         known = CurrentEntries(session_root)
         found = by_marks(by_last_use(sessions, known.last_active), known)
-        shown = listed(found.seen or found.away, sessions, 10)
-        tell(say("Recent sessions:"))
+        ours, others = [], found.seen or found.away
+        if project := project_of_saved(session_root):
+            ours, others = project.apart(others, sessions, known)
+            ours = ours[:_RECENT]
+        left = max(_OTHERS, _RECENT - len(ours))
+        shown = [*ours, *listed(others, sessions, left)]
         aside = len(listed(found.away, sessions)) if found.seen and found.away else 0
-        query = _asked(shown, "Number or title (Enter: 1): ", aside)
+        query = _asked(shown, "Number or title (Enter: 1): ", aside, len(ours))
         if not query or query.isdigit():
             return _numbered(shown, query or "1") if query is not None else None
 
@@ -217,15 +227,22 @@ def _said(query: str, sessions: list[Path]) -> list[Path]:
     return [file for file in sessions if file.name in parts]
 
 
-def _asked(rows: "list[Row]", question: str, aside: int = 0) -> str | None:
+def _asked(
+    rows: "list[Row]", question: str, aside: int = 0, ours: int | None = None
+) -> str | None:
     """What the user answers below the numbered ``rows``; None for who leaves.
 
-    ``aside`` is how many hidden ones are not among them.
+    ``aside`` is how many hidden ones are not among them. The first ``ours`` are those of
+    this project, and the others the recent ones.
     """
     marks = session_marks(strict=False)
     for number, row in enumerate(rows, 1):
         flags = (("pinned", marks.pinned), ("hidden", marks.hidden))
         on = [say(flag) for flag, names in flags if not names.isdisjoint(row.names)]
+        if number == 1 and ours:
+            tell(say("In this project:"))
+        if ours is not None and number == ours + 1:
+            tell(say("Recent sessions:"))
         tell(f"  {number}. {_described(row, on)}")
     if aside:
         tell(say("  Hidden: {count}. A word of its title finds one.", count=aside))

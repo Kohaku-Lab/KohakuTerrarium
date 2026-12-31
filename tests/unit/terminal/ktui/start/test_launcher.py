@@ -28,7 +28,6 @@ from tests.helpers.waiting import wait_until
 async def test_with_nothing_to_start_it_says_so_after_the_screen_is_given_back(
     monkeypatch, capsys
 ):
-    monkeypatch.setattr(mod, "recent_sessions", list)
     monkeypatch.setattr(mod, "_runnable_items", list)
     app = App(backend="test", size=(80, 20), interrupt="event")
     assert await mod.launch("http://127.0.0.1:1", app) == ("install", mod.STARTER)
@@ -157,7 +156,6 @@ async def test_what_can_be_started_stands_under_a_name_that_says_so(monkeypatch)
         for source, name in (("local", "helper"), ("kt-biome", "swe"))
     ]
 
-    monkeypatch.setattr(mod, "recent_sessions", list)
     monkeypatch.setattr(starting, "enumerate_runnables", lambda: ready)
     app = App(backend="test", size=(100, 24), interrupt="event")
     task = asyncio.create_task(mod.launch("http://127.0.0.1:1", app))
