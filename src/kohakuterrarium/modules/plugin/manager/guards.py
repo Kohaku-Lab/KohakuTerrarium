@@ -134,7 +134,7 @@ class BrokenGuards:
                 "locked": one.plugin.refuses_disable(),
                 "within": one.within,
             }
-            for one in self._broken.values()
+            for one in list(self._broken.values())
         ]
 
     def watch(self) -> None:

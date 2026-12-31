@@ -89,7 +89,7 @@ class LeftOut:
     def parts(self, works_in: str) -> list[Part]:
         """All that is left out while the creature works in ``works_in``."""
         found = [*self._files, *(one.part for one in self._config)]
-        for parts in self._row_parts.values():
+        for parts in list(self._row_parts.values()):
             found += parts
         if self._folder and works_in == self._instead:
             found.append(folder_part(self._folder))

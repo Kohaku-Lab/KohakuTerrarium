@@ -556,5 +556,9 @@ something.
 - **Terrarium session isolation.** Creatures never touch each other's
   sessions. Shared state goes through `environment.shared_channels`,
   period.
+- **A thread reads copies.** Lists of sessions are made in threads, while the
+  event loop adds and removes creatures, jobs, channels and machines. Such a
+  thread loops over a copy that is made in one step
+  (`list(self._jobs.values())`), and asks with `.get` for what may be gone.
 
 If you change any flow, re-check these.

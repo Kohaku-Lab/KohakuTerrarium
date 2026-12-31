@@ -522,7 +522,7 @@ class ChannelRegistry:
                 "type": ch.channel_type,
                 "description": ch.description,
             }
-            for ch in self._channels.values()
+            for ch in list(self._channels.values())
         ]
 
     def get(self, name: str) -> BaseChannel | None:

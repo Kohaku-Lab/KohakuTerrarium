@@ -476,7 +476,7 @@ def load_backends(*, include_remote: bool = True) -> dict[str, LLMBackend]:
                 api_key_env=pdata.get("api_key_env") or official_env,
             )
     if include_remote:
-        for name, backend in _remote_backends.items():
+        for name, backend in list(_remote_backends.items()):
             backends.setdefault(name, replace(backend))
     for name, default in defaults.items():
         backends.setdefault(name, default)

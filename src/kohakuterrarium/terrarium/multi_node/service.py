@@ -353,7 +353,7 @@ class MultiNodeTerrariumService(
 
     def connected_nodes(self) -> tuple[str, ...]:
         """The connected workers; this computer is not among them."""
-        return tuple(node for node in self._remotes if node != HOST_NODE)
+        return tuple(node for node in list(self._remotes) if node != HOST_NODE)
 
     def unanswered_nodes(self) -> dict[str, str]:
         """Connected workers that did not answer the last creature list, and why."""

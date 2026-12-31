@@ -735,7 +735,8 @@ class SessionIndex:
 
     def any_merged(self, names: Collection[str]) -> bool:
         """Whether one of ``names`` was merged into another session."""
-        rows = self._kept().values()
+        with self._write_lock:
+            rows = list(self._kept().values())
         return any(row.get("merged_into") and row.get("name") in names for row in rows)
 
     def merged_under(self, name: str) -> list[dict[str, Any]]:

@@ -10,7 +10,8 @@ class OrderedSet(MutableSet[T]):
     """Set of hashable items iterated in insertion order.
 
     Compares equal to any set with the same items, whatever their order.
-    An item removed and added again goes to the end.
+    An item removed and added again goes to the end. A loop goes over the items there
+    are when it begins, also while another thread adds or removes some.
     """
 
     def __init__(self, items: Iterable[T] = ()) -> None:
@@ -20,7 +21,7 @@ class OrderedSet(MutableSet[T]):
         return item in self._items
 
     def __iter__(self) -> Iterator[T]:
-        return iter(self._items)
+        return iter(list(self._items))
 
     def __len__(self) -> int:
         return len(self._items)

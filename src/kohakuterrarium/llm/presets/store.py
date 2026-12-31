@@ -236,7 +236,7 @@ def load_presets(*, include_remote: bool = True) -> dict[tuple[str, str], LLMPre
     data = _load_yaml()
     presets = _presets_from_section(data.get("profiles", {}), "profiles")
     presets.update(_presets_from_section(data.get("presets", {}), "presets"))
-    remote = _remote_presets if include_remote else {}
+    remote = dict(_remote_presets) if include_remote else {}
     if any(p.api_dialect is not None for p in presets.values()) or any(
         p.api_dialect is not None for p in remote.values()
     ):

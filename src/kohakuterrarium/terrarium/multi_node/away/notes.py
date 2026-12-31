@@ -81,7 +81,9 @@ class Notes(Generic[N]):
 
     def of(self, graph_ids: Collection[str]) -> list[N]:
         """The notes for these graphs."""
-        if not any(note.graph_id in graph_ids for note, _n in self._notes.values()):
+        if not any(
+            note.graph_id in graph_ids for note, _n in list(self._notes.values())
+        ):
             return []
         return [note for note in self.everything() if note.graph_id in graph_ids]
 

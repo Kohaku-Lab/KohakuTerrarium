@@ -327,18 +327,18 @@ class JobStore:
 
     def get_running_jobs(self) -> list[JobStatus]:
         """Get all currently running jobs."""
-        return [s for s in self._statuses.values() if s.is_running]
+        return [s for s in self.get_all_statuses() if s.is_running]
 
     def get_pending_jobs(self) -> list[JobStatus]:
         """Get all pending jobs."""
-        return [s for s in self._statuses.values() if s.state == JobState.PENDING]
+        return [s for s in self.get_all_statuses() if s.state == JobState.PENDING]
 
     def get_completed_jobs(self) -> list[JobStatus]:
         """Get all completed jobs."""
-        return [s for s in self._statuses.values() if s.is_complete]
+        return [s for s in self.get_all_statuses() if s.is_complete]
 
     def get_all_statuses(self) -> list[JobStatus]:
-        """Get all job statuses."""
+        """Get all job statuses; any thread may ask while jobs come and go."""
         return list(self._statuses.values())
 
     def _cleanup_old_jobs(self) -> None:

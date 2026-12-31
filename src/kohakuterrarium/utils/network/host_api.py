@@ -64,7 +64,7 @@ def withdraw(port: int) -> None:
 
 def own_port() -> int | None:
     """The port this process serves the API on, if it does."""
-    return next((port for port, kind in _announced.items() if kind == API), None)
+    return next((port for port, kind in list(_announced.items()) if kind == API), None)
 
 
 def _alive(pid: int) -> bool:

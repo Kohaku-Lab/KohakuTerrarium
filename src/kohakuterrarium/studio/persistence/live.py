@@ -99,7 +99,8 @@ def written_elsewhere(service: Any, path: Path) -> Elsewhere | None:
     if mirror is None:
         return None
     here, own = path.resolve(), files_node(service)
-    away = {graph: node for node, graph in record_of(service).away.values()}
+    places = list(record_of(service).away.values())
+    away = {graph: node for node, graph in places}
     homes = graph_homes(service)
     for graph_id, node in {**away, **homes}.items():
         if node != own and mirror.path_of(graph_id).resolve() == here:

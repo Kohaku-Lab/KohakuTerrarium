@@ -38,11 +38,11 @@ logger = get_logger(__name__)
 
 def sid_to_primary(service: "TerrariumService") -> dict[str, str]:
     """Map every cluster member sid → its primary (lex-smallest) sid."""
-    mapping: dict[str, str] = {}
-    for primary, members in cluster_groups(service).items():
-        for sid in members:
-            mapping[sid] = primary
-    return mapping
+    return _primaries(cluster_groups(service))
+
+
+def _primaries(groups: Mapping[str, Collection[str]]) -> dict[str, str]:
+    return {sid: primary for primary, members in groups.items() for sid in members}
 
 
 def _is_there(service: "TerrariumService", session_id: str) -> bool:
@@ -67,7 +67,7 @@ def home_member(service: "TerrariumService", session_id: str) -> str:
         return here
     known = meta_for(service)
     there = [sid for sid in members if _is_there(service, sid)]
-    began = {sid: str(known[sid].get("created_at") or "~") for sid in there}
+    began = {sid: str((known.get(sid) or {}).get("created_at") or "~") for sid in there}
     return min(there, key=lambda sid: (began[sid], sid), default=session_id)
 
 
@@ -118,7 +118,8 @@ def fold_session_listings(
     Listings whose sid is not part of any cluster pass through
     unchanged.
     """
-    mapping = sid_to_primary(service)
+    groups = cluster_groups(service)
+    mapping = _primaries(groups)
     if not mapping:
         return meta_listings
     members: dict[str, SessionListing] = {}
@@ -132,7 +133,6 @@ def fold_session_listings(
         primary_counts[primary] = primary_counts.get(primary, 0) + listing.creatures
         members[listing.session_id] = listing
     folded: list[SessionListing] = []
-    groups = cluster_groups(service)
     for primary, count in primary_counts.items():
         entering = _not_entered(service, groups[primary] - members.keys())
         count += sum(len(rows) for rows in entering.values())
