@@ -264,14 +264,14 @@ function Get-KtFile([string] $uri, [string] $file, [bool] $hurried = $false) {
 
 # That $uri did not come, why ($said), and what helps.
 function Get-KtTrouble([string] $uri, [string] $said) {
-    $helps = if ($said -match "407") {
+    $helps = if ($said -match "\b407\b(?! ms)") {
         'The proxy of this network wants a name and a password: $env:HTTPS_PROXY = "http://NAME:PASSWORD@HOST:PORT", then run this again.'
-    } elseif ($said -match "403") {
+    } elseif ($said -match "\b403\b(?! ms)") {
         $there = if (([uri] $uri).Host -eq "github.com") { "github.com and githubusercontent.com" } else { ([uri] $uri).Host }
         "The network does not let you there. Ask whoever runs it to allow $there, then run this again."
     } elseif ($said -match "SSL|TLS|certificate|trust") {
         "This network may use a certificate of its own. Ask for its file, add it to the trusted root certificates of Windows, then run this again."
-    } elseif ($said -match "404") {
+    } elseif ($said -match "\b404\b(?! ms)") {
         "Nothing is there. Check KT_INSTALL_BASE and KT_CHANNEL."
     } else {
         'Check the connection. If this network needs a proxy: $env:HTTPS_PROXY = "http://HOST:PORT", then run this again.'
