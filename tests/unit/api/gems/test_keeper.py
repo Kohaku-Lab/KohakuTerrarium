@@ -3,11 +3,13 @@
 import asyncio
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 
 import pytest
 from fastapi.testclient import TestClient
 
+import kohakuterrarium.api.managers.keeper as keeper_module
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
@@ -24,6 +26,7 @@ from kohakuterrarium.api.gems.keeper import GemKeeper
 from kohakuterrarium.looks import own_looks
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.studio.gems.host import session
+from kohakuterrarium.studio.gems.host.gem import LivingGem
 from kohakuterrarium.studio.gems.ops import hosts
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.persistence.resume.resume import resume_session
@@ -310,6 +313,61 @@ def _the_book_of_one_is_not_that_of_another(client, ann, ben):
     # A Gems that is called like an address gets another one.
     made = client.post(GEMS, json={"name": "Book"}, headers=ann).json()
     assert made["id"] == "book-2"
+
+
+def _disk_full(_gem):
+    raise OSError("No space left on device")
+
+
+@pytest.mark.parametrize("change", ["accounts off", "opened again", "not saved"])
+def test_a_gem_is_not_kept_by_what_ended(accounts, monkeypatch, change):
+    """Fault: a page asked while the creatures of its account were ended, and the Gems
+    came back where everything ended; or it could not write its file at its end. It held
+    that file: until KT was started again it "lives in another KT"."""
+    late, goes_on, asked = [], threading.Event(), []
+    facts, evict = keeper_module.server_facts, Scopes.evict_all_async
+
+    def facts_late(*args):
+        if late:
+            asked.append(late.pop())
+            assert goes_on.wait(20)
+        return facts(*args)
+
+    async def evict_late(scopes):
+        # The Gems have ended, and what runs the creatures has not.
+        goes_on.set()
+        end = time.monotonic() + 20
+        while not question.done() and time.monotonic() < end:
+            await asyncio.sleep(0.01)
+        return await evict(scopes)
+
+    monkeypatch.setattr(keeper_module, "server_facts", facts_late)
+    app, ada = create_app(), {"username": "ada", "password": "right"}
+    app.state.auth_config = AuthConfig(bcrypt_rounds=4)
+    local = TestClient(app, base_url="http://127.0.0.1:8001")
+    with local as client, ThreadPoolExecutor(1) as page:
+        assert client.post(GEMS, json={"name": "Ruby"}).is_success
+        _until(lambda: _wakes(client))
+        assert client.post("/api/auth/accounts/on", json=ada).is_success
+        assert _until(lambda: _wakes(client))
+        if change == "not saved":
+            with monkeypatch.context() as full:
+                full.setattr(LivingGem, "save", _disk_full)
+                assert client.post("/api/auth/accounts/off").is_success
+            assert client.get(f"{GEMS}/ruby/diary").status_code == 200
+            return
+        monkeypatch.setattr(Scopes, "evict_all_async", evict_late)
+        late.append("the page asks")
+        question = page.submit(client.get, GEMS)
+        _until(lambda: asked)
+        if change == "accounts off":
+            assert client.post("/api/auth/accounts/off").is_success
+        else:
+            client.portal.call(app.state.account_mode.reopen, lambda: None)
+        monkeypatch.setattr(Scopes, "evict_all_async", evict)
+        assert [row["name"] for row in question.result(20).json()] == ["Ruby"]
+        diary = client.get(f"{GEMS}/ruby/diary")
+        assert diary.status_code == 200, diary.text
 
 
 def test_the_gem_of_a_limited_account_stays_in_its_folders(accounts):

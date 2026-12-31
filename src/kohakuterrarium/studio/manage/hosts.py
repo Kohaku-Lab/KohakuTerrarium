@@ -12,8 +12,9 @@ import asyncio
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol
-from weakref import WeakKeyDictionary
+from weakref import WeakKeyDictionary, WeakSet
 
+from kohakuterrarium.hosting.node_stopped import NodeStoppedError
 from kohakuterrarium.hosting.running_server import RunningServer
 from kohakuterrarium.studio.manage import rooms
 from kohakuterrarium.studio.manage.caller import Reach
@@ -103,6 +104,8 @@ class Hosts:
     """
 
     _kinds: list["Hosts"] = []
+    # The engines that end: no host begins there any more.
+    _ending: WeakSet[Any] = WeakSet()
 
     def __init__(self, kind: str, make: Callable[[Any, Reach], Host]) -> None:
         self._kind = kind
@@ -115,6 +118,8 @@ class Hosts:
             self.op(name)(run)
 
     async def _host_in(self, service: Any, account: Mapping[str, Any]) -> Host:
+        if service.engine in self._ending:
+            raise NodeStoppedError("KohakuTerrarium is closing.")
         place = self._places.setdefault(service.engine, _Place())
         async with place.lock:
             reach = await place.reach(account)
@@ -167,7 +172,8 @@ class Hosts:
 
     @classmethod
     async def stop_all(cls, engine: Any) -> None:
-        """Stop the hosts of every kind in ``engine``."""
+        """Stop the hosts of every kind in ``engine``, which ends."""
+        cls._ending.add(engine)
         for hosts in cls._kinds:
             await hosts.stop(engine)
 

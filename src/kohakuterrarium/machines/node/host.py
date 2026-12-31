@@ -69,9 +69,9 @@ class HostNode:
     It works without a running loop until :meth:`open`; workers can join after that.
     Two of them share nothing: not a route, a channel, a name or a copy of a session.
     ``on_join`` runs for each worker that joins, and after it ``while_there``, both
-    until it leaves. ``engine`` is None
-    in :class:`~kohakuterrarium.machines.node.apart.node.ApartNode`, whose creatures
-    run in another process.
+    until it leaves. ``before_end`` ends what works with ``engine``, before that stops.
+    ``engine`` is None in :class:`~kohakuterrarium.machines.node.apart.node.ApartNode`,
+    whose creatures run in another process.
     """
 
     def __init__(
@@ -82,8 +82,10 @@ class HostNode:
         version: str = "",
         on_join: OnJoin | None = None,
         while_there: OnJoin | None = None,
+        before_end: Callable[[Terrarium], Awaitable[None]] | None = None,
     ) -> None:
         self.engine = engine
+        self._before_end = before_end
         self.session_dir = Path(session_dir)
         self.laboratory = HostEngine(
             HostConfig(heartbeat_timeout_seconds=HEARTBEAT_TIMEOUT_SECONDS),
@@ -233,6 +235,8 @@ class HostNode:
         if self._stopped:
             return
         self._stopped = True
+        if self._before_end is not None:
+            await _try_to_end(partial(self._before_end, self.engine))
         if self._membership is not None:
             self._membership.cancel()
             await asyncio.gather(self._membership, return_exceptions=True)
@@ -246,10 +250,7 @@ class HostNode:
             end_unused,
             self.laboratory.stop,
         ):
-            try:
-                await stop()
-            except Exception:
-                logger.exception("a part of the node did not stop")
+            await _try_to_end(stop)
         self._shelf.close()
 
     async def _stop_creatures(self) -> None:
@@ -323,6 +324,13 @@ async def _send_what_waits(service: MultiNodeTerrariumService) -> None:
         for node in nodes
     )
     await asyncio.gather(*orders, return_exceptions=True)
+
+
+async def _try_to_end(stop: Callable[[], Awaitable[Any]]) -> None:
+    try:
+        await stop()
+    except Exception:
+        logger.exception("a part of the node did not stop")
 
 
 def _try_to(close: Callable[[], None]) -> None:
