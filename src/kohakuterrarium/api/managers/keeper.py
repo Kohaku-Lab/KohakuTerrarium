@@ -228,6 +228,10 @@ class Keeper:
                 # There are some, and their process calls for a look when it is back.
                 self._living.setdefault(_name(user), 1)
             except Exception:  # noqa: BLE001 - the others are looked after all the same
+                if user is None and self._isolated:
+                    # Accounts were turned on since they were read.
+                    self.look()
+                    return
                 logger.exception(
                     "Looking after the managers failed",
                     kind=self.KIND,
