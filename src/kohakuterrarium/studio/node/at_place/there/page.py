@@ -14,7 +14,7 @@ from kohakuterrarium.studio.attach.workspace import files
 from kohakuterrarium.studio.attach.workspace.names import find_files
 from kohakuterrarium.utils.file.atomic import open_to_read
 from kohakuterrarium.utils.file.path import coerce_fs_path
-from kohakuterrarium.utils.file.tag import file_tag
+from kohakuterrarium.utils.file.look import file_tag
 from kohakuterrarium.utils.media_types import media_type
 
 MAX_TEXT_BYTES = 2 * 1024 * 1024

@@ -38,7 +38,7 @@ from kohakuterrarium.utils.file.path import (
     named_entry,
     real_path,
 )
-from kohakuterrarium.utils.file.tag import file_tag
+from kohakuterrarium.utils.file.look import file_tag
 from kohakuterrarium.utils.file.text.form import CRLF, LF, TextForm, newline_of
 
 # The code of an error of this module for that of what the computer refused.

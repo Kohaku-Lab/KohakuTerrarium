@@ -77,6 +77,12 @@ def state_of(found: os.stat_result) -> tuple[int, int, int]:
     return found.st_ino, found.st_mtime_ns, found.st_size
 
 
+def file_tag(modified: int, size: int) -> str:
+    """The mark of a file last changed at ``modified`` (nanoseconds) and ``size`` bytes
+    long: another one once the file has changed."""
+    return f"{modified:x}-{size:x}"
+
+
 def is_dir(path: str | Path) -> bool:
     """Whether ``path`` is a folder."""
     return once(("folder", str(path)), lambda: os.path.isdir(path))

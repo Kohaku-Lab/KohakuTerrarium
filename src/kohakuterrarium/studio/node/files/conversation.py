@@ -20,7 +20,7 @@ from kohakuterrarium.studio.attach.workspace.files import (
     upload_file,
 )
 from kohakuterrarium.utils.file.path import real_path
-from kohakuterrarium.utils.file.tag import file_tag
+from kohakuterrarium.utils.file.look import file_tag
 from kohakuterrarium.utils.media_types import media_type
 
 # Raises when the caller may not use a resolved path of the working directory.

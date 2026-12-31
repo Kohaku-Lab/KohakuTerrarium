@@ -1,5 +1,6 @@
 """Tells of code from outside that uses a part of another KohakuTerrarium."""
 
+import os
 import re
 from pathlib import Path
 
@@ -13,6 +14,10 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.loop_steps import KT_FOLDER
 
 name_now = deferred("kohakuterrarium.utils.former:name_now")
+
+
+# Runs the imports of a file from outside, and is not what asks for them.
+_IMPORTS_FOR_OTHERS = os.path.join(KT_FOLDER, "core", "config", "own_imports.py")
 
 
 def absent_part(error: BaseException) -> str:
@@ -31,7 +36,8 @@ def _importing_file(error: BaseException) -> Path | None:
     file, step = None, error.__traceback__
     while step is not None:
         name = step.tb_frame.f_code.co_filename
-        if not name.startswith("<") and "importlib" not in Path(name).parts:
+        is_machinery = name.startswith("<") or "importlib" in Path(name).parts
+        if not is_machinery and name != _IMPORTS_FOR_OTHERS:
             file = name
         step = step.tb_next
     return Path(file) if file and not file.startswith(KT_FOLDER) else None

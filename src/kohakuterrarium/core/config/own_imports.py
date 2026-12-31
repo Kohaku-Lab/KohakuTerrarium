@@ -232,12 +232,13 @@ def _own_spec(name: str, found: ModuleSpec, folders: Sequence[OwnFolder]) -> Mod
         spec = ModuleSpec(name, None, is_package=True)
         spec.submodule_search_locations = list(found.submodule_search_locations or ())
         return spec
-    kind = type(found.loader)
-    loader = (
-        _OwnFile(name, found.origin, folders)
-        if kind is SourceFileLoader
-        else kind(name, found.origin)
-    )
+    match found.loader:
+        case SourceFileLoader():
+            loader = _OwnFile(name, found.origin, folders)
+        case ExtensionFileLoader():
+            loader = ExtensionFileLoader(name, found.origin)
+        case _:
+            loader = SourcelessFileLoader(name, found.origin)
     return importlib.util.spec_from_file_location(
         name,
         found.origin,

@@ -13,7 +13,7 @@ from starlette.types import Receive, Scope, Send
 
 from kohakuterrarium.api.answers.content_headers import untrusted_content_headers
 from kohakuterrarium.studio.attach.workspace.source import FileSource
-from kohakuterrarium.utils.file.tag import file_tag
+from kohakuterrarium.utils.file.look import file_tag
 
 if TYPE_CHECKING:
     from kohakuterrarium.studio.persistence.files.raw import RawFile

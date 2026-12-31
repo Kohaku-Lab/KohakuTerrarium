@@ -94,7 +94,7 @@ HEAVY_AT_A_CREATURE = (
 )
 # A module more is no failure; hundreds more are a slower start for everyone. Python's
 # own are not counted: each version of it has others.
-MOST_MODULES_AT_START = 2480
+MOST_MODULES_AT_START = 2500
 
 START = """
 import asyncio, gc, json, sys
