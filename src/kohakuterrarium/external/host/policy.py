@@ -202,7 +202,7 @@ class HostPolicyMixin:
             name,
             shown_args(args),
             always=remembered.kind_of(name),
-            ends_asking=choice_file is not None,
+            ends_asking=asking.reach_of(source) if choice_file is not None else "",
             cwd=str(source.working_dir),
             job_id=job_id,
             timeout_s=timeout_s,
@@ -224,7 +224,7 @@ class HostPolicyMixin:
         if action == ALWAYS:
             asking.let_through()
         elif action == asking.NEVER_ASK and choice_file is not None:
-            asking.never_ask_again(source, choice_file)
+            asking.never_ask_again(source, choice_file, event.id)
         match action:
             case "allow_once" | "allow_session" | asking.NEVER_ASK:
                 return allowed

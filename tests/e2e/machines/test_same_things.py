@@ -45,7 +45,7 @@ GATED = (
 )
 TIDY = [
     {"match": f"Tidy {what}", "response": f"[/bash]\n@@command=echo {what}\n[bash/]"}
-    for what in ("deck", "hold", "mast", "sail")
+    for what in ("deck", "bilge", "hold", "mast", "sail")
 ]
 
 
@@ -480,6 +480,18 @@ def test_what_is_set_for_the_whole_kt_holds_on_the_desk(tmp_path):
         wait_until_sync(lambda: open_questions() == [1, 1], what="both to ask")
         far.press("never_ask")
         wait_until_sync(lambda: both_tidied("deck"), what="both to go on")
+
+        # Taken back where it was said, both ask again; then it is said once more.
+        ended = server.get(f"{far.at}/asking")["ended"]
+        assert ended["reach"] == "all"
+        back = f"{far.at}/asking/as-before"
+        told = server.post(back, {"question": ended["question"]})
+        assert (told["asks"], told["ended"]) == (True, None)
+        for one in both:
+            one.asks_to_tidy("bilge")
+        wait_until_sync(lambda: open_questions() == [1, 1], what="both to ask again")
+        near.press("never_ask")
+        wait_until_sync(lambda: both_tidied("bilge"), what="both to go on again")
         for one in both:
             one.asks_to_tidy("hold")
         wait_until_sync(lambda: both_tidied("hold"), what="both to ask no more")

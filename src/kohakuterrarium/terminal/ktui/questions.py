@@ -4,6 +4,7 @@ import re
 from typing import Any
 
 from kohakuterrarium.builtins.plugins.permgate.arguments import describe_args
+from kohakuterrarium.builtins.plugins.permgate.asking import MINE
 from kohakuterrarium.modules.output.questions.deeds import approval_question
 from kohakuterrarium.modules.output.questions.model import as_text
 from kohakuterrarium.terminal.ktui.words import say
@@ -14,8 +15,9 @@ _ANSWERS = {
     "allow_once": "Allow once",
     "allow_session": "Always allow {tool} in this session",
     "deny": "Deny",
-    "never_ask": "Allow everything, never ask again",
+    "never_ask": "Never ask again, in any conversation",
 }
+_NEVER_MINE = "Never ask again, in any of my conversations"
 # a space that a sentence has for a name, where the name is Chinese words
 _BETWEEN_HAN = re.compile(r"(?<=[\u4e00-\u9fff]) (?=[\u4e00-\u9fff])")
 # what an answer for the session holds for when it is more than one tool
@@ -111,6 +113,8 @@ def _said_option(payload: dict[str, Any], option: dict[str, Any]) -> dict[str, A
             sentence = "Always allow {tool} in this run"
         if at := payload.get("at"):
             tool = f"{tool} ({signs_shown(at)})"
+    if option.get("reach") == MINE:
+        sentence = _NEVER_MINE
     if not sentence:
         return option
     return {**option, "label": _BETWEEN_HAN.sub("", say(sentence, tool=tool))}

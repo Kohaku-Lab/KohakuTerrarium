@@ -18,6 +18,7 @@ from collections.abc import (
 )
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
 from kohakuterrarium.terrarium.graph.topology import note_ended
@@ -596,7 +597,10 @@ class TeamKeeper(Protocol):
 
 
 class SettingsKeeper(Protocol):
-    """Has the settings for the whole KT hold on every machine."""
+    """Has the settings for the whole KT hold on every machine. ``choice_file`` gives the
+    file with what its user said about asking."""
+
+    choice_file: Callable[[], Path]
 
     async def tell(self, node: str) -> None:
         """Tell a worker that joined."""

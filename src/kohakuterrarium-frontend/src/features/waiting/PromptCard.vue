@@ -19,7 +19,7 @@
         <button type="button" :class="[BUTTON, 'flex-1 border border-coral/50 text-coral-shadow dark:text-coral-light']" data-test="prompt-deny" @click="guard(() => $emit('answer', approval.deny))">{{ t("touch.ask.deny") }}</button>
         <button type="button" :class="[BUTTON, PRIMARY]" data-test="prompt-allow" @click="guard(() => $emit('answer', approval.allow))">{{ t("touch.ask.allow") }}</button>
       </div>
-      <button v-if="approval.never" type="button" class="shrink-0 w-full min-h-[46px] px-3 text-left kt-text-body text-iolite dark:text-iolite-light" data-test="prompt-never" @click="guard(() => $emit('answer', approval.never))">{{ t("touch.ask.never") }}</button>
+      <button v-if="approval.never" type="button" class="shrink-0 w-full min-h-[46px] px-3 text-left kt-text-body text-iolite dark:text-iolite-light" data-test="prompt-never" @click="guard(() => $emit('answer', approval.never))">{{ t(approval.neverText) }}</button>
       <!-- A second tap on the line this card grew from lands here, and only opens the details. -->
       <button type="button" class="shrink-0 w-full min-h-[46px] flex items-center gap-2 pl-3 pr-1.5 text-left kt-text-body text-warm-600 dark:text-warm-400" data-test="prompt-details" @click="guard(() => $emit('read'))">
         <span class="flex-1 min-w-0 py-1.5 leading-5 [overflow-wrap:anywhere]">{{ approval.cwd ? t("touch.ask.runsIn", { path: pathEnd(approval.cwd, 34) }) : t("touch.ask.details") }}</span>

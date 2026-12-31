@@ -190,6 +190,11 @@ class RemoteModules:
     async def choose_asking(self, cid: str, choice: str) -> dict:
         return await self.session.put(self._asking(cid), {"choice": choice})
 
+    async def ask_as_before(self, cid: str, question: str) -> dict:
+        """Take back the "never ask again" said on ``question``."""
+        path = f"{self._asking(cid)}/as-before"
+        return await self.session.post(path, {"question": question})
+
     def _pictures(self, cid: str) -> str:
         return f"/api/sessions/{self.session.session_id}/creatures/{cid}/pictures"
 

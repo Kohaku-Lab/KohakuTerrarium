@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, Any
 from kohakutui import Event
 from kohakutui.ui import Cell, Component, Node, Picker, Prompt, Text
 
-from kohakuterrarium.builtins.plugins.permgate.asking import LET_THROUGH
+from kohakuterrarium.builtins.plugins.permgate import asking
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.questions.model import NO
 from kohakuterrarium.terminal.ktui.asked import card as asked
@@ -322,7 +322,7 @@ class Interactions:
         was typed here as a message."""
         sent, *given = self._sent.pop(event_id, (None,))
         pending = self.find(event_id)
-        if pending is not None and values.get(LET_THROUGH):
+        if pending is not None and values.get(asking.LET_THROUGH):
             # an answer given here may settle the one after it too
             following = self._open if pending is self._followed else None
             self._drop(pending)
@@ -770,6 +770,10 @@ class Interactions:
             text = " · ".join(said)
             pending.view.render("notice", text, "muted", None)
         self._send(pending, action_id, values)
+        if asking.is_never_again(pending.id, action_id):
+            chosen = next(o for o in pending.options() if o.get("id") == action_id)
+            reach = str(chosen.get("reach") or asking.ALL)
+            self.shell.asks.ended(pending.view, pending.id, reach)
         if not isinstance(pending.router, LocalRouter):
             self._answered_at = time.monotonic()
             self._go_on()

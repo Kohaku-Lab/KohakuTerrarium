@@ -14,7 +14,7 @@ tags:
 
 ## 状态
 
-1. **状态在生物身上。** `WidgetService.open_asks()` 是它正停下来等的那些事的 id，`QuestionDesk.listed` 是所有还没回答的问题，也包括生物不停下、继续干活的那些。问题也在这里结束：在任何地方被回答、被撤回或被替换、超时、被“全部允许，以后不再问”放行，或者生物没了。
+1. **状态在生物身上。** `WidgetService.open_asks()` 是它正停下来等的那些事的 id，`QuestionDesk.listed` 是所有还没回答的问题，也包括生物不停下、继续干活的那些。问题也在这里结束：在任何地方被回答、被撤回或被替换、超时、被“所有对话都不再问”放行，或者生物没了。
 2. **引擎把变化报出来。** `Creature._turn_changed` 比对所有未了结事项的 id，每次变化发一个 `CREATURE_TURN` 事件。`SessionNews`（`studio/node/sessions/news.py`）从服务器自己的进程、节点进程和每台 worker 收这个事件，机器离线或回来时它也知道。
 3. **服务器汇总成一份列表。** `GET /api/sessions/open` 对每个对话给出 `waiting`、`asks`、`questions`、`stopped_drives` 和 `cut_off`，以及它们的总数 `to_decide`。KT 外部的 Agent 不在任何对话里提的问题，在 `GET /api/symbionts` 里。一个问题在任何地方都是同一个 id。
 4. **`/ws/changes` 通知它变了**（`open_sessions`、`symbionts`），每秒最多两次。没有引擎事件会报告的变化（共生者的问题、在休眠的对话里被回绝的问题），用 `tell_asked(service)` 通知。为离线机器暂存的回答，以及撤回这个回答，也会以 `held` 这一类通知出去：打开着的聊天会重新读取暂存的内容。
@@ -62,7 +62,7 @@ Studio 替你保管的对话，按它在做的那只生物称呼，而不是按�
 - **停止的对话**保留它没回答的问题，回答它会把对话带回来。生物被移除时，它的问题一起带走。
 - **节点进程在休眠或正在启动的账号**（`OwnDirectory.is_current` 为 false），列表按它各个对话的记录文件来列（`api/routes/persistence/lists/without_process.py`），所以这期间回绝掉的问题不会再列出来。
 - **KT 重启后**，`ask` 没回答的问题会从记录里恢复。权限确认属于被打断的那次调用，跟着一起没了。
-- “**全部允许，以后不再问**”在一个进程里点了，节点进程一秒内跟上（`studio/node/process.py`），每台 worker 也一样（`studio/sessions/cluster/host_settings.py`）。
+- “**所有对话都不再问**”在一个进程里点了，节点进程一秒内跟上（`studio/node/process.py`），每台 worker 也一样（`studio/sessions/cluster/host_settings.py`）。
 
 - **被重启打断的一轮**（崩溃、更新、节点进程结束），只有 KT 不会自己接着做时才算在等。KT 是被通知结束的，它就会自己接着做，崩溃之后一律不会（`studio/sessions/live/run_classes.py` 里的 `left_in_order`）。Drive 开始的一轮，要等确定 Drive 不会再交一次这件工作，才算在等。`cut_off` 每次重启一条，`{id, creatures, at, crashed, unexpected}`：一个团队占一行，`id` 指的是那次重启，所以在每个对话里都相同。`crashed` 表示只有节点进程结束了、服务器还在；服务器当时就把这一点记进 live 列表（`studio/sessions/live/after_start.py` 里的 `crashed`），之后各处写的就是“运行生物的进程退出时中断”，而不是“KT 重启时中断”。`unexpected` 表示整个 KT 没有被通知就结束了，写的是“KT 意外退出时中断”。通知按 id 发：一次重启一条，带上对话数量。`POST /api/sessions/{session_id}/go-on` 让它们全部接着做，帮手排在等它的生物前面。接着做了、来了下一条消息，或生物被停止，这件事就结束。记录文件里的运行记录保存着它（`session/run_state.py` 里的 `cut_by`），所以休眠的对话也还有；哪些算数由 `studio/persistence/listed/waiting.py` 决定。手动关闭的对话在重新打开之前没有这一项；由用户打开，或由 KT 重新载入（别处来的对话按“全部使用”）之后，照旧在等，`id` 不变。KT 结束时没开着的对话，以及 Studio 和 Gems 保管的对话，都没有这一项。
 
