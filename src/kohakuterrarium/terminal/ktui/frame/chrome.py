@@ -8,8 +8,9 @@
 * **Live row** (``live_row.py``): what happens now, above the input.
 
 The terminal's width alone decides which of them are there (``areas.py``), so the chat keeps its
-width whatever runs. All exist in every mode but only full screen draws them, so inline is
-unchanged. What the user makes of the columns' widths is saved in ``ktui.json``.
+width whatever runs; its height decides what gives way to the conversation (``around.py``). All
+exist in every mode but only full screen draws them, so inline is unchanged. What the user makes
+of the columns' widths is saved in ``ktui.json``.
 """
 
 import asyncio
@@ -28,6 +29,7 @@ from kohakuterrarium.terminal.ktui.frame.areas import (
     is_narrow,
     is_wide,
 )
+from kohakuterrarium.terminal.ktui.frame.around import Around, around
 from kohakuterrarium.terminal.ktui.frame.live_row import LiveRow
 from kohakuterrarium.terminal.ktui.frame.look import FRAME
 from kohakuterrarium.terminal.ktui.frame.rail import Rail
@@ -105,21 +107,31 @@ class Chrome:
     def _folded(self, name: str) -> bool:
         return bool(self.shell.config.panes.get(name, {}).get("collapsed"))
 
+    @property
+    def _has_chat_tabs(self) -> bool:
+        """The other conversations are a row above the input."""
+        return (
+            self.shell.mode == "fullscreen"
+            and is_narrow(self.shell.size[0])
+            and not self._folded(RAIL)
+            and len(self.rail.conversations()) > 1
+        )
+
+    @property
+    def around(self) -> Around:
+        """What the height of the terminal leaves around the conversation."""
+        return around(self.shell.size[1], self._has_chat_tabs)
+
     def lay_out(self) -> None:
         """Shows what the terminal has room for around the chat; a page takes all of it."""
         shell = self.shell
         here = self.page == CHAT
-        tabs = (
-            here
-            and self._typing
-            and shell.mode == "fullscreen"
-            and is_narrow(shell.size[0])
-            and not self._folded(RAIL)
-            and len(self.rail.conversations()) > 1
-        )
+        there = self.around
+        tabs = here and self._typing and self._has_chat_tabs and there.chat_tabs
+        pages = there.page_tabs or not here
         kept = {name: dict(own) for name, own in shell.config.panes.items()}
         inside = self.pages.inside
-        laid = (self.page, inside, kept, tabs, say("Chats"))
+        laid = (self.page, inside, kept, tabs, pages, say("Chats"))
         if laid == self._laid:
             return
         self._laid = laid
@@ -135,6 +147,7 @@ class Chrome:
         with shell.app.batch():
             shell.app.layout = layout
             self.rail.show_tabs(tabs)
+            self.tabs.update(hidden=not pages)
             self.live.show(here)
 
     def capture(self) -> None:
@@ -238,7 +251,10 @@ class Chrome:
             self.shell.config.save()
             self.shell.refresh()
         elif name == READ and ev.data["shown"]:
-            self._columns[self.page, self.shell.size[0]] = ev.data["columns"]
+            place, columns = (self.page, self.shell.size[0]), ev.data["columns"]
+            if self._columns.get(place) != columns:
+                self._columns[place] = columns
+                self.shell.interactions.redraw()
             self.shell.refresh()
 
     def choose(self, value: str) -> None:
@@ -323,6 +339,10 @@ class Chrome:
     def reads(self, item: str) -> bool:
         """The Work page shows ``item`` with all it says."""
         return self.page == WORK and self.pages.work.reads(item)
+
+    def told(self, item: str) -> Node | None:
+        """What says on the Work page what ``item`` is about, while it :meth:`reads` it."""
+        return self.pages.work.told(item) if self.page == WORK else None
 
     def resized(self) -> None:
         self.lay_out()
