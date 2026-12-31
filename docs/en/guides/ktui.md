@@ -74,8 +74,8 @@ The width of the terminal decides what stands beside the chat:
 In a short terminal, such as a split of ten rows, the conversation keeps two thirds of the rows: the page tabs go
 first, then the frame of the input box, the row of the other conversations and the line of keys. The keys work
 all the same, and `ctrl+k` goes everywhere. A question then stands there once, with its answers side by side if they fit.
-In a narrow one an answer goes on in the next row. You can change the size at any time: your draft and the
-answer you are on stay.
+In a narrow one an answer goes on in the next row. A permission shows at any size which file or command it is about.
+You can change the size at any time: your draft and the answer you are on stay.
 
 `alt+r` and `alt+s` hide and show the two panels, `F6` moves the keys from one area to the next.
 Drag a divider to change a width; ktui remembers it.

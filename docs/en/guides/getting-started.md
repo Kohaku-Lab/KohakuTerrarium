@@ -63,7 +63,7 @@ What you see:
 
 - **Each thing it does is a line**, such as a file it reads or a command it runs. A click opens it.
 - **It asks before it changes something**, if you chose that. **Allow once** lets it.
-- **The files it changed** stand under the answer, with **Undo this turn**.
+- **The files it changed** are counted in one line under the answer: press it to see them, or **Undo this turn**.
 - **You can write while it works.** It reads that at its next step.
 
 The session is saved. It is in **History**, and `kt resume` lists it.
