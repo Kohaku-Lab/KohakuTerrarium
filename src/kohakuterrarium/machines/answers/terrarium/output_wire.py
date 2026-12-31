@@ -29,6 +29,7 @@ from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.machines.answers.telling import absent_sender, tell_sender
 from kohakuterrarium.modules.output.router.turn import OUTPUT_WAITS_ACTIVITY
 from kohakuterrarium.session.history.inbound import RESTARTED
+from kohakuterrarium.session.machines.taken_in import note_taken_in, was_taken_in
 from kohakuterrarium.session.unread_mail import left_unread, until_kept
 from kohakuterrarium.terrarium.spawn.cut_off import WAITS, go_up, leave_note
 from kohakuterrarium.terrarium.tools.context import machine_links
@@ -425,7 +426,8 @@ class TerrariumOutputWireAdapter:
             return {"delivered": False, "error": "missing exact target identity"}
         key = (source_graph_id, target_creature_id, body.get("message_id") or "")
         target_agent, local_graph_id = self._resolve_local_target(target_creature_id)
-        if key[2] and key in self._seen:
+        store = getattr(target_agent, "session_store", None)
+        if await was_taken_in(store, key[2]) or (key[2] and key in self._seen):
             await until_kept(target_agent)
             return {"delivered": True}
         if target_agent is None:
@@ -437,6 +439,7 @@ class TerrariumOutputWireAdapter:
             creator = self._engine._creatures[target_creature_id]
             with self._seen.taking(key):
                 leave_note(creator, source_id, text := event.get_text_content())
+            note_taken_in(store, key[2])
             await until_kept(target_agent)
             go_up(self._engine, creator, stands=bool(text))
             return {"delivered": True}
@@ -459,6 +462,7 @@ class TerrariumOutputWireAdapter:
         )
         with self._seen.taking(key):
             target_agent.post_event(event)
+        note_taken_in(store, key[2])
         await until_kept(target_agent)
         return {"delivered": True}
 

@@ -620,6 +620,21 @@ class TerrariumService(
     ) -> AsyncIterator[EngineEvent]: ...
 
 
+# How many of the last messages of a channel can be one that is sent again.
+RECENT = 200
+
+
+async def _has_message(store: Any, channel: Any, message_id: str) -> bool:
+    """Whether a message was sent in ``channel`` already, also by an earlier process that
+    wrote the session of ``store``."""
+    if any(one.message_id == message_id for one in channel.history):
+        return True
+    if store is None or store.closed:
+        return False
+    rows, _, _ = await store.run(store.read_channel_messages, channel.name, RECENT)
+    return any(one.get("message_id") == message_id for one in rows)
+
+
 class LocalTerrariumService(
     LocalNodeCallsMixin,
     LocalHistoryServiceMixin,
@@ -852,7 +867,8 @@ class LocalTerrariumService(
         if ch is None:
             available = env.shared_channels.list_channels()
             raise ValueError(f"Channel {name!r} not found. Available: {available}")
-        if message_id and any(m.message_id == message_id for m in ch.history):
+        store = self._engine._session_stores.get(graph_id)
+        if message_id and await _has_message(store, ch, message_id):
             sent = SentToChannel(message_id)
         else:
             msg = _ChannelMessage(
@@ -865,7 +881,6 @@ class LocalTerrariumService(
             if message_id:
                 msg.message_id = message_id
             sent = await send_and_confirm(ch, msg)
-        store = self._engine._session_stores.get(graph_id)
         if store is not None and not store.closed:
             # Told as sent once it outlasts a power cut.
             await store.run(store.secure)

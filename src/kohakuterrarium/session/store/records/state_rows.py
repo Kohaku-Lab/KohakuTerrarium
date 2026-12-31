@@ -18,6 +18,8 @@ from kohakuterrarium.session.store.records.pearls import PEARLS_BY_OTHERS_KEY
 from kohakuterrarium.session.store.records.plugin_state import is_plugin_row
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
 
+# The messages of other machines that a session has taken in.
+TAKEN_IN_KEY = "taken_in"
 # Rows about the event log of one file and its last close.
 _OF_THE_LOG = frozenset({MAX_EVENT_ID_KEY, EXACT_EVENT_ID_KEY, PEARLS_BY_OTHERS_KEY})
 # The text of an answer that has no event yet.
@@ -73,8 +75,13 @@ def keys_for_copy(
 
 
 def rows_for_copy(store: Any, keys: Iterable[str] | None = None) -> dict[str, Any]:
-    """The rows ``keys``, or all that belong to a copy, as far as they can be read."""
+    """The rows ``keys``, or all that belong to a copy, as far as they can be read.
+
+    Which messages were taken in stands last: a copy that knows a message as taken in
+    has the message.
+    """
     wanted = [key for key, there in keys_for_copy(store, named=keys).items() if there]
+    wanted.sort(key=lambda key: key == TAKEN_IN_KEY)
     return dict(read_values(store.state, wanted, what="kept state"))
 
 
@@ -105,6 +112,7 @@ class StateRowsMixin:
 
 __all__ = [
     "EMBEDDING_KEY",
+    "TAKEN_IN_KEY",
     "StateRowsMixin",
     "belongs_to_copy",
     "is_of_one_file",
