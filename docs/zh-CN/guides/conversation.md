@@ -41,15 +41,15 @@ tags:
 
 ### 撤销改动
 
-改过文件的调用会显示改之前和改之后的行。一轮结束时有一行写着这一轮改了几个文件，点一下就列出来。
+改过文件的调用会显示改之前和改之后的行。一轮结束时，回答下面有一行写着这一轮改了几个文件，点一下就会列出来。
 
-<img class="when-light" src="../pictures/chat-undo-light.webp#gh-light-mode-only" alt="一轮结束时的卡片：改了两个文件，每个文件和整轮都可以撤销" width="480">
-<img class="when-dark" src="../pictures/chat-undo-dark.webp#gh-dark-mode-only" alt="一轮结束时的卡片：改了两个文件，每个文件和整轮都可以撤销" width="480">
+<img class="when-light" src="../pictures/chat-undo-light.webp#gh-light-mode-only" alt="一轮结束时的那一行，已经展开：改了两个文件，每个文件和整轮都可以撤销" width="452">
+<img class="when-dark" src="../pictures/chat-undo-dark.webp#gh-dark-mode-only" alt="一轮结束时的那一行，已经展开：改了两个文件，每个文件和整轮都可以撤销" width="452">
 
 - 可以只**撤销**一处、一个文件，或者**撤销这一轮**。**重做**把改动再做一遍。
 - 你自己写的内容会保留：某处的行后来已经变过，KT 就不动它，并告诉你。
 - 生物在收到你下一条消息时会知道这件事。
-- `bash` 这类命令改过的文件不会撤销。那一行会注明，展开后列出是哪些命令。
+- `bash` 这类命令改过的文件不会撤销。那一行会注明，展开后能看到是哪些命令。
 
 同样的位置在[工作区的编辑器](workspace.md#生物改过的行)里也有标记。
 
