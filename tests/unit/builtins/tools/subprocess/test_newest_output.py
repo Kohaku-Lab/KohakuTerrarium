@@ -94,7 +94,9 @@ def test_what_is_written_while_space_is_given_back_is_kept(monkeypatch):
             output.read(ended)
             start, text = output.since(read_to)
             if start > read_to:
-                # It wrote more than is kept, and the reader begins anew.
+                # It wrote more than is kept, and the reader begins anew; where it stopped
+                # a line was half written.
+                seen[-1] = ["".join(seen[-1]).rpartition("\n")[0]]
                 seen.append([])
             read_to = start + len(text)
             seen[-1].append(text)
