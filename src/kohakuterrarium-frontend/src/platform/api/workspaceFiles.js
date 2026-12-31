@@ -176,12 +176,7 @@ export async function readWorkspaceShown(scope, path, options = {}) {
   return readBytes(query(scope, path), options)
 }
 
-/**
- * Read a text of any size as it arrives: `onText(text, tag)` gets each part, `tag` as of
- * `fileTag`, and `onProgress` hears the same as for `readWorkspaceShown`.
- */
-export async function readWorkspaceParts(scope, path, { signal, onText, onProgress = () => {} }) {
-  const params = { ...query(scope, path), download: true }
+async function readParts(route, params, { signal, onText, onProgress = () => {} }) {
   const decoder = new TextDecoder()
   let tag = ""
   const onPart = ({ part, loaded, size, headers }) => {
@@ -190,12 +185,19 @@ export async function readWorkspaceParts(scope, path, { signal, onText, onProgre
     onText(decoder.decode(part, { stream: true }), tag)
   }
   try {
-    await api.get("/files/raw", { params, signal, onPart, timeout: 0 })
+    await api.get(route, { params, signal, onPart, timeout: 0 })
   } catch (error) {
     throw await toFileError(error)
   }
   onText(decoder.decode(), tag)
 }
+
+/**
+ * Read a text of any size as it arrives: `onText(text, tag)` gets each part, `tag` as of
+ * `fileTag`, and `onProgress` hears the same as for `readWorkspaceShown`.
+ */
+export const readWorkspaceParts = async (scope, path, options) =>
+  readParts("/files/raw", { ...query(scope, path), download: true }, options)
 
 /** The bytes of a file to keep, of any size. */
 export async function downloadWorkspaceFile(scope, path, { signal } = {}) {
@@ -240,6 +242,10 @@ export async function readArtifactText(url, { signal } = {}) {
     throw await toFileError(error)
   }
 }
+
+/** Read the text at an artifact address as it arrives, whatever its size; `options` as for `readWorkspaceParts`. */
+export const readArtifactParts = (url, options) =>
+  readParts(url.replace(/^\/api/, ""), undefined, options)
 
 /** Read a text file the creature saw by its whole path. */
 export async function readSeenText(scope, path, options = {}) {

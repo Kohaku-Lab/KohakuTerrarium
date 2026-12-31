@@ -29,10 +29,11 @@
         </CodeFileView>
       </div>
       <div v-else-if="view === 'markdown' && text" class="md-document h-full overflow-auto px-5 py-4 kt-text-emphasis text-warm-800 dark:text-warm-200" :style="textZoom('fileText')" data-test="file-markdown"><MarkdownRenderer :content="text.content" /></div>
-      <div v-else-if="view === 'html' && text" class="h-full relative">
-        <div v-if="text.arriving && !isSeen" class="absolute inset-0 flex items-center justify-center kt-text-caption text-warm-400 tabular-nums" data-test="file-loading">{{ loadingText }}</div>
-        <AppFrame :key="`${text.modified} ${folder?.base}`" :class="{ 'opacity-0 pointer-events-none': text.arriving && !isSeen }" :html="text.arriving ? null : text.content" :arriving="text.arriving" :title="name" :folder="folder" bridge fill @shown="isSeen = true" @open-file="openBeside" @folder-gone="load()" />
-      </div>
+      <PageOfFile v-else-if="view === 'html' && text" :key="`${text.modified} ${folder?.base}`" :html="text.content" :arriving="text.arriving" :title="name" :folder="folder" @open-file="openBeside" @folder-gone="load()">
+        <template #waiting
+          ><div class="h-full flex items-center justify-center kt-text-caption text-warm-400 tabular-nums" data-test="file-loading">{{ loadingText }}</div></template
+        >
+      </PageOfFile>
       <template v-else-if="url || kind === 'binary'">
         <p v-if="unplayable" class="px-3 py-1 border-b kt-v2-line kt-text-caption text-warm-500" role="alert" data-test="file-unplayable">{{ tGlobal("app.fileUnplayable", { name }) }}</p>
         <PictureView v-if="kind === 'image'" :key="payload.path" :src="url" :name="name" :drawing="/\.svg$/i.test(name)" data-test="file-image" />
@@ -49,17 +50,17 @@
 </template>
 
 <script setup>
-import { formatBytes } from "@/design/format/bytes"
 import { signsShown } from "@/design/format/signs"
 import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from "vue"
 
 import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { findPlace, quoteText } from "@/features/files/reference/fileReference"
-import AppFrame from "@/features/pageFrame/AppFrame.vue"
-import { arrivingPage } from "@/features/pageFrame/page/arrivingPage"
+import PageOfFile from "@/features/pageFrame/PageOfFile.vue"
+import { beginPage } from "@/features/pageFrame/page/arrivingPage"
 import { rootOf } from "@/features/pageFrame/page/namedFiles"
 import { readablePath } from "@/features/files/uiFiles"
+import { useLoadingText } from "@/features/files/useLoadingText"
 import { useSettled } from "@/features/session/model/changes/useSettled"
 import { fileKind, hasSource } from "@/features/files/fileKind"
 import { creaturePlace } from "@/features/files/reference/creaturePlace"
@@ -113,15 +114,7 @@ const text = shallowRef(null)
 const url = ref("")
 const error = ref(null)
 const loading = ref(false)
-// How far the reading at work is, `{loaded, size}` in bytes, once that is known.
-const progress = shallowRef(null)
-const loadingText = computed(() => {
-  const { loaded, size } = progress.value || {}
-  const said = tGlobal("chat.file.loading")
-  return size ? `${said} ${formatBytes(loaded)} / ${formatBytes(size)}` : said
-})
-// Whether anything of a page that still arrives can be seen.
-const isSeen = ref(false)
+const { progress, loadingText } = useLoadingText()
 const source = ref(false)
 const { copied, copy } = useCopy()
 const foundPath = ref("")
@@ -232,20 +225,10 @@ async function readPage(path, { isShown, ...options }) {
     return await readWorkspaceText(whose.value, path, options)
   } catch (cause) {
     if (cause.code !== "too_large") throw cause
-    const arriving = arrivingPage()
-    let tag = ""
-    let begin
-    const begun = new Promise((done) => (begin = done))
-    const onText = (part, its) => {
-      tag = its
-      arriving.add(part)
-      begin()
-    }
-    const whole = readWorkspaceParts(whose.value, path, { ...options, onText }).then(arriving.end)
+    const page = await beginPage((onText) => readWorkspaceParts(whose.value, path, { ...options, onText }))
     // What is shown stays until all of the new page is here.
-    if (!isShown) await Promise.race([begun, whole])
-    const content = isShown ? await whole : ""
-    return { path: wholePath(own.value.pwd, path), content, modified: `${tag} ${++readings}`, tag, forShow: true, arriving, whole }
+    const content = isShown ? await page.whole : ""
+    return { ...page, path: wholePath(own.value.pwd, path), content, modified: `${page.tag} ${++readings}`, forShow: true }
   }
 }
 
@@ -314,10 +297,7 @@ async function load({ again = false, playing = again } = {}) {
     dropUrl()
     hold(media, played)
     const same = again && asText && text.value?.content === content.content
-    if (!same) {
-      isSeen.value = false
-      text.value = asText ? content : null
-    }
+    if (!same) text.value = asText ? content : null
     shownTag = content.tag ? `${found.path} ${content.tag}` : ""
     hold(folder, its && { ...its, hash: props.payload.hash, root: rootOf(content.path, its.own) })
     url.value = shown

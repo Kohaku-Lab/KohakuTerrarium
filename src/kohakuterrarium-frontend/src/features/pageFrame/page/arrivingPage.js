@@ -120,6 +120,27 @@ export function arrivingPage() {
 }
 
 /**
+ * Begin a page whose text `read(onText)` reads, `onText(text, tag)` hearing each part of it:
+ * once its first part is here this gives `{arriving, whole, tag}`. `whole` resolves to the text,
+ * or rejects when the reading ends before.
+ */
+export async function beginPage(read) {
+  const arriving = arrivingPage()
+  let tag = ""
+  let begin
+  const begun = new Promise((done) => (begin = done))
+  const whole = read((text, its) => {
+    tag = its
+    arriving.add(text)
+    begin()
+  }).then(arriving.end)
+  // Who has left the page by then does not hear of it.
+  whole.catch(() => {})
+  await Promise.race([begun, whole])
+  return { arriving, whole, tag }
+}
+
+/**
  * Answers the frame that asks for a page (see `arrivePage`): `next({piece, from})` resolves to
  * the text from there on, `{piece, from, text, names, next}`, `next` being where it goes on, or
  * null at the end; to nothing for a place that the frame cannot have come to. `clean(piece)`

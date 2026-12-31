@@ -8,8 +8,8 @@ top while the rest is on its way; a large sound plays that the chat names itself
 names what is missing, may not be loaded or cannot be played: each stands above it with its
 name. A page that wants to send away what it read reaches nobody, by no way a page has, nor KT
 itself; a large one neither, also when it meddles with how its own text comes in, and none when
-it changes the browser that it runs in. The first one is handed in with a question, and a tab
-of its own shows it with the same files.
+it changes the browser that it runs in. The first one is handed in with a question, beside a
+large one that shows while it comes, and a tab of its own shows it with the same files.
 
 Needs the built page, Playwright and its browsers, as ``test_page.py``.
 """
@@ -192,7 +192,7 @@ def _write(site: Path) -> None:
 
 
 def test_a_page_shows_and_plays_what_lies_beside_it(tmp_path, each_browser):
-    shown = json.dumps(["site/index.html"])
+    shown = json.dumps(["site/index.html", "site/slow.html"])
     question = f"[/ask]\n@@title=Is it good?\n@@show={shown}\n@@yes=Take it\n[ask/]"
     pages = (
         "Here are `site/index.html`, `site/whole.html`, `site/long.wav`, "
@@ -235,7 +235,7 @@ def test_a_page_shows_and_plays_what_lies_beside_it(tmp_path, each_browser):
     # Interception would keep the answer in WebKit until all of it is there.
     by_slow_line = """(line) => {
       const { fetch } = window
-      window.fetch = (at, how) => /files.raw.*slow.html/.test(at) && !how.headers.get("range")
+      window.fetch = (at, how) => /(raw|artifacts).*slow/.test(at) && !how.headers.get("range")
         ? fetch(line, { signal: how.signal }) : fetch(at, how)
     }"""
 
@@ -429,6 +429,13 @@ def test_a_page_shows_and_plays_what_lies_beside_it(tmp_path, each_browser):
 
         say("Hand it in", page.locator("[data-test=question-open]"))
         page.locator("[data-test=question-open]").click()
+        let_on.clear()
+        page.locator("[data-test=question-tab-1]").click()
+        frame.locator("h1", has_text="Slow").wait_for(timeout=SHOWN)
+        assert frame.locator("#end").count() == 0
+        let_on.set()
+        frame.locator("#end").wait_for(state="attached", timeout=SHOWN)
+        assert len(whole_reads) == 2
         page.locator("[data-test=question-tab-0]").click()
         is_whole(frame)
         with context.expect_page() as opened:

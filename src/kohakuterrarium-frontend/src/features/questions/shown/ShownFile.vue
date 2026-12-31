@@ -15,7 +15,12 @@
       <video v-else-if="kind === 'video'" :src="item.url" controls class="max-w-full max-h-full m-auto block" />
       <audio v-else-if="kind === 'audio'" :src="item.url" controls class="m-6" />
       <p v-else-if="kind === 'binary'" class="m-0 p-6 text-center kt-text-body text-warm-500">{{ t("question.noPreview") }}</p>
-      <p v-else-if="text == null" class="m-0 p-6 text-center kt-text-body text-warm-500">{{ t("chat.file.loading") }}</p>
+      <PageOfFile v-else-if="kind === 'html' && page && !files" :key="page.id" :html="page.html" :arriving="page.arriving" :title="fileName" :folder="folder" @open-file="$emit('openFile', { ...$event, folder })" @folder-gone="load">
+        <template #waiting
+          ><p class="m-0 p-6 text-center kt-text-body text-warm-500 tabular-nums" data-test="shown-loading">{{ loadingText }}</p></template
+        >
+      </PageOfFile>
+      <p v-else-if="text == null" class="m-0 p-6 text-center kt-text-body text-warm-500 tabular-nums" data-test="shown-loading">{{ loadingText }}</p>
       <div v-else-if="files" class="h-full overflow-auto" data-test="shown-diff">
         <p v-if="!files.length" class="m-0 p-6 text-center kt-text-body text-warm-500">{{ t("question.nothingNew") }}</p>
         <section v-for="(file, f) in files" :key="file.path">
@@ -28,7 +33,6 @@
           <UnifiedDiff :hunks="file.hunks" :askable="!closed" :picked="picked?.file === f ? picked : null" @pick="pickLines(f, $event)" />
         </section>
       </div>
-      <AppFrame v-else-if="kind === 'html'" :html="text" :title="fileName" :folder="folder" bridge fill @open-file="$emit('openFile', { ...$event, folder })" @folder-gone="load" />
       <ShownText v-else-if="kind === 'markdown'" :text="text" :markable="!closed" :picked="!!picking" @pick="pickWords" />
       <CodeFileView v-else class="h-full" :text="text" :language="languageOf(item.name)" wrap :asks="closed ? '' : 'tap'" :chosen="picked?.lines || null" @tap="pickCode" />
     </div>
@@ -41,9 +45,11 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue"
 
 import UnifiedDiff from "@/design/diff/UnifiedDiff.vue"
 import { partOf } from "@/design/diff/diffLines"
-import AppFrame from "@/features/pageFrame/AppFrame.vue"
+import PageOfFile from "@/features/pageFrame/PageOfFile.vue"
+import { beginPage } from "@/features/pageFrame/page/arrivingPage"
 import { rootOf } from "@/features/pageFrame/page/namedFiles"
 import { fullPath } from "@/features/files/paths"
+import { useLoadingText } from "@/features/files/useLoadingText"
 import { shownKind } from "@/features/questions/model"
 import { newInPatch, patchFiles, textHunks } from "@/features/questions/shown/compare"
 import LeaveOut from "@/features/questions/shown/LeaveOut.vue"
@@ -52,7 +58,7 @@ import ShownText from "@/features/questions/shown/ShownText.vue"
 import { baseName, languageOf } from "@/features/files/languageOf"
 import CodeFileView from "@/features/files/CodeFileView.vue"
 import api from "@/platform/api/api"
-import { openPageFolder } from "@/platform/api/workspaceFiles"
+import { openPageFolder, readArtifactParts } from "@/platform/api/workspaceFiles"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -77,7 +83,7 @@ const props = defineProps({
 const emit = defineEmits(["pick", "openFile"])
 
 const TEXTS = ["diff", "markdown", "html", "text"]
-// A text of more is only offered to download.
+// A text of more is only offered to download, and a page of more shows while it loads.
 const MOST = 2_000_000
 
 const { t } = useI18n()
@@ -88,34 +94,48 @@ const comparable = computed(() => ["image", ...TEXTS].includes(kind.value))
 const since = ref(false)
 const text = ref(null)
 const before = ref(null)
+// What a page is shown from: `{id, html}`, or `{id, arriving}` while its text comes.
+const page = shallowRef(null)
+const { progress, loadingText } = useLoadingText()
 const folder = shallowRef(null)
 const failed = ref(false)
 const error = computed(() => (props.item.url ? failed.value && t("question.fileGone") : t("question.notCopied", { path: props.item.path || props.item.name })))
 const picked = computed(() => props.picking?.view || null)
 
 let isGone = false
+let request = null
+let pages = 0
 const read = async (url) => (await api.get(url.replace(/^\/api/, ""), { responseType: "text" })).data
 
 async function load() {
-  text.value = before.value = null
+  request?.abort()
+  const mine = (request = new AbortController())
+  text.value = before.value = page.value = progress.value = null
   failed.value = since.value = false
   const { url } = props.item
   if (!url || !TEXTS.includes(kind.value)) return
   try {
     const { path } = props.item
     const beside = kind.value === "html" && props.scope && path ? openPageFolder(props.scope, path) : null
-    const [found, its] = await Promise.all([read(url), beside])
-    if (props.item.url !== url || isGone) return its?.close()
+    const isLarge = kind.value === "html" && props.item.size > MOST
+    const onProgress = (now) => mine === request && (progress.value = now)
+    const options = { signal: mine.signal, onProgress }
+    const begun = isLarge ? beginPage((onText) => readArtifactParts(url, { ...options, onText })) : read(url)
+    const [found, its] = await Promise.all([begun, beside])
+    if (mine !== request || isGone) return its?.close()
     folder.value?.close()
     folder.value = its && { ...its, root: rootOf(fullPath(props.scope.pwd || "", path), its.own) }
-    text.value = found
+    page.value = { id: ++pages, ...(isLarge ? { arriving: found.arriving } : { html: found }) }
+    const whole = isLarge ? await found.whole : found
+    if (mine === request) text.value = whole
   } catch {
-    failed.value = props.item.url === url
+    if (mine === request) failed.value = true
   }
 }
 watch(() => props.item.url, load, { immediate: true })
 onBeforeUnmount(() => {
   isGone = true
+  request?.abort()
   folder.value?.close()
 })
 watch(since, async (on) => {
@@ -128,7 +148,7 @@ watch(since, async (on) => {
 })
 
 const files = computed(() => {
-  const compare = since.value && before.value != null
+  const compare = since.value && before.value != null && text.value != null
   if (kind.value === "diff") {
     const all = patchFiles(text.value)
     return compare ? newInPatch(all, before.value) : all
