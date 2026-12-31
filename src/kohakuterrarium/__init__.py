@@ -25,6 +25,10 @@ def _processor_of_windows() -> str:
         return os.environ.get("PROCESSOR_ARCHITEW6432") or os.environ.get(name, "")
 
 
+def _no_wmi(*_: str) -> None:
+    raise OSError("not supported")
+
+
 def _ask_windows_without_wmi() -> None:
     """Have ``platform`` tell the computer by what Windows says at once.
 
@@ -33,7 +37,7 @@ def _ask_windows_without_wmi() -> None:
     """
     if getattr(platform, "_wmi", None) is None:
         return
-    platform._wmi = None
+    platform._wmi_query = _no_wmi
     platform._get_machine_win32 = _processor_of_windows
     version = ".".join(str(part) for part in sys.getwindowsversion()[:3])
     platform._syscmd_ver = lambda *_: ("Microsoft Windows", "", version)
