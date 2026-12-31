@@ -1,5 +1,6 @@
 """What a session that is resumed may use, and where its creatures work instead."""
 
+import os
 import re
 from collections.abc import Collection, Iterable, Iterator, Mapping
 from contextlib import contextmanager
@@ -152,7 +153,7 @@ def legacy_folder(path: Path, folder: str, known: Known) -> str | None:
     """
     if not folder or known.has(folder_part(folder)):
         return None
-    if not share_of(folder) and not Path(folder).is_dir():
+    if not share_of(folder) and not os.path.isdir(folder):
         return None
     return folder_here(path, folder, known)
 

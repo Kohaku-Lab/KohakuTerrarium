@@ -2,7 +2,6 @@
 
 import os
 from dataclasses import replace
-from pathlib import Path
 
 from kohakuterrarium.core.config.foreign.parts import folder_part
 from kohakuterrarium.errors import WorkspaceMoveError
@@ -35,7 +34,7 @@ def require_movable(reason: str | None) -> None:
 
 
 def validate_target(path: str) -> str:
-    if not Path(path).is_dir():
+    if not os.path.isdir(path):
         raise WorkspaceMoveError(
             "target_missing", "The target project root does not exist"
         )
@@ -69,7 +68,7 @@ def _move_manifest(manifest, pwd: str, *, revision: int):
 
 
 def preview_workspace_move(meta: dict, state: dict, pwd: str) -> dict:
-    if not Path(pwd).is_dir() or saved_reason(meta, state):
+    if not os.path.isdir(pwd) or saved_reason(meta, state):
         return meta
     updated = {**meta, "pwd": pwd}
     if raw := meta.get(MANIFEST_KEY):

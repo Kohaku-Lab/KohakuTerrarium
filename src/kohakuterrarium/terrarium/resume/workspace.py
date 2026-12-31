@@ -278,7 +278,7 @@ def plan_workspace_resume(
 def _workspace_status(pwd: str | None) -> WorkspaceStatus:
     if pwd is None:
         return WorkspaceStatus.MISSING
-    return WorkspaceStatus.VALID if Path(pwd).is_dir() else WorkspaceStatus.INVALID
+    return WorkspaceStatus.VALID if os.path.isdir(pwd) else WorkspaceStatus.INVALID
 
 
 def _path_key(path: str) -> str:
@@ -327,7 +327,7 @@ def _validate_replacement(
     if (
         not isinstance(replacement, str)
         or not replacement
-        or not Path(replacement).is_dir()
+        or not os.path.isdir(replacement)
     ):
         raise WorkspaceResumeError(
             WorkspaceResumeFailure.INVALID_REPLACEMENT,
