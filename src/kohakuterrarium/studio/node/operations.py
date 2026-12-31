@@ -228,6 +228,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "symbionts.timeline",
             "symbionts.user_answers",
             "symbionts.user_read",
+            "symbionts.room_for",
             "symbionts.user_says",
             "symbionts.work",
         ),
