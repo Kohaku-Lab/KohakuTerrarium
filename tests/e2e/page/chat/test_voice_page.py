@@ -26,14 +26,18 @@ ANSWER = (
     "It is `src/shop/till.py:12`.\n\n```python\na = 1\nb = 2\n```\n\nShall I fix it?"
 )
 DEVICE = """
+let mouth = null
+window.speaks = (on) => {
+  window.loud = on ? 1 : 0
+  if (mouth) mouth.gain.value = window.loud
+}
 navigator.mediaDevices.getUserMedia = async () => {
   const context = new AudioContext()
   const tone = context.createOscillator()
-  const mouth = context.createGain()
+  mouth = context.createGain()
   const out = context.createMediaStreamDestination()
   tone.connect(mouth).connect(out)
   tone.start()
-  window.speaks = (on) => { mouth.gain.value = window.loud = on ? 1 : 0 }
   mouth.gain.value = window.loud ?? 1
   return out.stream
 }
