@@ -508,12 +508,35 @@ def test_a_package_writes_down_what_is_said_in_the_browser(tmp_path, browser):
         browser_kept()
         open_session()
 
-        # The extension loads for real; what is said lands at the cursor, not at the server.
+        # The extension loads for real; live words preview over the box and only the
+        # end text lands at the cursor, nothing at the server.
+        preview = page.locator("[data-test=voice-preview]")
         box.fill("Please say: .")
         box.press("ArrowLeft")
-        assert LABEL in speak()
+        page.evaluate(
+            "window.__qaAsr = { partial: 'part one', final: 'the quagga streamed' }"
+        )
+        page.locator(".kt-v2-chatcol--empty").first.wait_for(timeout=SHOWN)
+        first_y = button.bounding_box()["y"]
+        button.click()
+        is_now("recording")
+        assert LABEL in page.locator("[data-test=voice-goes-to]").inner_text()
+        page.locator("[data-test=voice-preview]", has_text="part one").wait_for(
+            timeout=SHOWN
+        )
+        assert box.input_value() == "Please say: ."
+        assert button.bounding_box()["y"] == first_y
+        first_height = preview.bounding_box()["height"]
+        page.evaluate("window.__qaAsr.partial = 'part two '.repeat(80)")
+        page.locator("[data-test=voice-preview]", has_text="part two").wait_for(
+            timeout=SHOWN
+        )
+        assert preview.bounding_box()["height"] == first_height
+        assert box.input_value() == "Please say: ."
+        button.click()
         is_now("written")
-        assert box.input_value() == "Please say: the quagga is here."
+        assert box.input_value() == "Please say: the quagga streamed."
+        assert preview.count() == 0
         assert any(f"/api/ext/{PACKAGE}/ui/" in url for url in requests)
         assert sent() == (0, 0)
 
@@ -560,6 +583,49 @@ def test_a_package_writes_down_what_is_said_in_the_browser(tmp_path, browser):
         wait_until_sync(lambda: page.evaluate(KEPT) == 0, what="the recording to go")
         assert len(said_by_user()) == 1
         assert sent() == (0, 0)
+
+        # A live pass failing mid-way leaves recording on; retry still uses `recognize`.
+        box.fill("")
+        page.evaluate(
+            "window.__qaAsr = { partial: 'draft words', text: 'whole retry' }"
+        )
+        button.click()
+        is_now("recording")
+        page.locator("[data-test=voice-preview]", has_text="draft words").wait_for(
+            timeout=SHOWN
+        )
+        heard = page.evaluate(
+            "() => { const was = window.__qaHeard ?? 0; window.__qaAsr.liveFail = true; return was }"
+        )
+        page.wait_for_function(
+            "(was) => window.__qaHeard > was && window.__qaLiveFailed",
+            arg=heard,
+            timeout=SHOWN,
+        )
+        is_now("recording")
+        assert box.input_value() == ""
+        button.click()
+        is_now("failed")
+        assert preview.count() == 0
+        assert sent() == (0, 0)
+        page.locator("[data-test=voice-retry]").click()
+        is_now("written")
+        assert box.input_value() == "whole retry"
+        assert sent() == (0, 0)
+
+        # In the compact composer the controls must leave room for the preview.
+        page.set_viewport_size({"width": 412, "height": 915})
+        box.fill("")
+        page.evaluate("window.__qaAsr = { partial: 'never kept' }")
+        button.click()
+        is_now("recording")
+        preview.wait_for(timeout=SHOWN)
+        assert preview.bounding_box()["width"] > 100
+        page.locator("[data-test=voice-discard]").click()
+        is_now("dropped")
+        assert preview.count() == 0
+        assert box.input_value() == ""
+        page.set_viewport_size({"width": 1440, "height": 900})
 
         # A page that reloads retries with the same recognizer.
         fail_to_hear()

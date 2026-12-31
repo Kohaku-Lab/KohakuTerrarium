@@ -4,11 +4,11 @@ import { browserRecognizers } from "@/features/voice/recognizers"
 import { dropRecording, keepRecording, keptRecording } from "@/platform/prefs/keptRecordings"
 import { aboutFailure, failureOf } from "@/features/voice/hearing/failure"
 import { clientChosen, currentClient } from "@/features/voice/hearing/client"
-import { hearWith, sourceAt } from "@/features/voice/hearing/hearWith"
+import { hearWith, sourceAt, startDictation } from "@/features/voice/hearing/hearWith"
 import { hearingModel, lookForModel } from "@/features/voice/hearing/model"
 import { leaveMicrophone, takeMicrophone } from "@/features/voice/microphone/holder"
 import { microphoneProblem, openMicrophone, reasonOf } from "@/features/voice/microphone/microphone"
-import { joined, secondsOf } from "@/features/voice/microphone/sound"
+import { joined, RATE, secondsOf } from "@/features/voice/microphone/sound"
 import { languageSaid } from "@/features/voice/prefs"
 import { stopReading } from "@/features/voice/reading/reader"
 import { handAndHear, phoneListens } from "@/platform/device/phoneHands"
@@ -32,14 +32,22 @@ export function useVoiceInput({ place, names, write }) {
   const problem = shallowRef(null)
   const seconds = ref(0)
   const levels = ref([])
+  /** Words heard so far of the recording under way, shown over the box and never put in it. */
+  const preview = ref("")
   /** What is or was recorded: `{ place, samples, names, language, at }`. */
   let kept = null
   let microphone = null
   let pieces = []
+  let sampleCount = 0
   let attempt = 0
   /** Whether to begin once the conversation is open. */
   let early = false
   let asked = null
+  /** Closing the microphone is shared so `stop` and `cancel` meet on one close. */
+  let closing = null
+  /** Live stream of the recording under way: its `engine.live` and handle once begun. */
+  let liveFn = null
+  let live = null
   const done = shallowRef(null)
   /** The source the recording under way began with, `{ kind, selector?, label? }`. */
   const bound = shallowRef(null)
@@ -75,12 +83,23 @@ export function useVoiceInput({ place, names, write }) {
     return options
   })
 
-  function begin(at, model) {
+  /** Let go of the live stream's handle and preview without touching `asked`. */
+  function endLive() {
+    live = null
+    liveFn = null
+    preview.value = ""
+  }
+
+  function begin(at, model, stream) {
+    endLive()
     pieces = []
     seconds.value = 0
     levels.value = []
+    sampleCount = 0
     bound.value = model
     kept = { place: at, ...names(), language: languageSaid(), at: Date.now(), model }
+    liveFn = stream
+    asked = new AbortController()
   }
 
   async function start() {
@@ -107,23 +126,32 @@ export function useVoiceInput({ place, names, write }) {
     state.value = "opening"
     problem.value = null
     done.value = null
+    let stream = null
     if (client) {
       const engine = await browserRecognizers.load(client.selector)
       if (mine !== attempt) return
-      if (!engine) return fail("client_missing", { detail: client.label })
+      if (!engine) {
+        leaveMicrophone(stop)
+        return fail("client_missing", { detail: client.label })
+      }
+      if (typeof engine.live === "function") stream = engine.live
     } else {
       void lookForModel()
     }
     try {
+      // Cancelling invalidates recognition, but the microphone still delivers its tail.
+      let recording
       const opened = await openMicrophone({
-        heard: (samples, level) => mine === attempt && take(samples, level),
+        heard: (samples, level) => recording && recording === kept && take(samples, level),
         lost: () => mine === attempt && stop(),
       })
       if (mine !== attempt) return void opened.close()
       microphone = opened
-      begin(at, sourceAt(client))
+      begin(at, sourceAt(client), stream)
+      recording = kept
       state.value = "recording"
     } catch (error) {
+      leaveMicrophone(stop)
       if (mine !== attempt) return
       const why = reasonOf(error)
       // KT was left before anything was heard.
@@ -148,65 +176,104 @@ export function useVoiceInput({ place, names, write }) {
   function take(samples, level) {
     if (state.value !== "recording") return
     pieces.push(samples)
-    seconds.value += secondsOf(samples)
+    sampleCount += samples.length
+    seconds.value = sampleCount / RATE
     levels.value = [...levels.value, level].slice(-LEVELS)
+    if (!liveFn || asked.signal.aborted) return
+    if (!live && seconds.value >= SHORTEST_S) {
+      const controller = asked
+      live = startDictation(
+        liveFn,
+        kept.model,
+        { language: kept.language, names: kept.names },
+        pieces,
+        controller.signal,
+        (text) => {
+          if (asked === controller && kept?.place === place()) preview.value = text
+        },
+      )
+    }
+    live?.notify()
   }
 
-  /** Close the microphone; the recording is in `kept` then. */
-  async function close() {
+  /** Close the microphone; its tail is in `kept.samples` and `pieces` before it resolves. */
+  function close() {
+    if (closing) return closing
     const open = microphone
+    const current = kept
+    const list = pieces
     microphone = null
     leaveMicrophone(stop)
-    await open?.close()
-    kept.samples = joined(pieces)
-    pieces = []
+    const work = Promise.resolve(open?.close())
+      .catch(() => {})
+      .then(() => {
+        if (open && current) current.samples = joined(list)
+        if (pieces === list) pieces = []
+      })
+      .finally(() => {
+        if (closing === work) closing = null
+      })
+    closing = work
+    return work
   }
 
   /** End the recording and have it written down. */
   async function stop() {
     if (state.value === "opening") return cancel()
-    if (state.value !== "recording" || !microphone) return
+    if (state.value !== "recording" || (!microphone && !closing)) return
+    const mine = attempt
     await close()
+    if (mine !== attempt || state.value !== "recording") return
     if (secondsOf(kept.samples) < SHORTEST_S) return rest()
     void keepRecording(kept.place, kept)
-    await writeDown()
+    await writeDown(live)
   }
 
   /** End what goes on: an open recording can still be got back with `retry`. */
   async function cancel() {
     early = false
+    const mine = ++attempt
     asked?.abort()
-    if (state.value === "recording" && microphone) {
+    endLive()
+    if (state.value === "recording" && (microphone || closing)) {
       await close()
+      if (mine !== attempt || state.value !== "recording") return
       if (secondsOf(kept.samples) < SHORTEST_S) return rest()
       state.value = "dropped"
       return
     }
-    attempt++
     state.value = state.value === "writing" && kept ? "dropped" : "idle"
   }
 
-  async function writeDown() {
+  /** Write the waiting recording down whole, or finish its live stream when `stream` is given. */
+  async function writeDown(stream = null) {
     const mine = ++attempt
     const recording = kept
     const chosen = currentClient()
-    const bound = recording.model ?? sourceAt(chosen)
+    const boundSource = recording.model ?? sourceAt(chosen)
     const explicit = oneShot
     oneShot = null
-    const source = explicit ?? bound
+    const source = explicit ?? boundSource
     if (source.kind === "server" && chosen && !explicit) {
       if (place() !== recording.place) return rest()
       return fail("model_changed", { detail: chosen.label, kept: true })
     }
     state.value = "writing"
     problem.value = null
-    asked = new AbortController()
-    const { signal } = asked
+    if (!stream) {
+      asked?.abort()
+      endLive()
+      asked = new AbortController()
+    }
+    const controller = asked
+    const { signal } = controller
     let heard = false
     try {
       const { samples, ...said } = recording
-      const { text, name } = await hearWith(source, samples, said, signal)
-      if (mine !== attempt) return
+      const { text, name } = stream
+        ? await stream.finish()
+        : await hearWith(source, samples, said, signal)
+      if (mine !== attempt || signal.aborted) return
       heard = true
       const written = write(recording.place, text)
       void dropRecording(recording.place, recording.at)
@@ -222,11 +289,14 @@ export function useVoiceInput({ place, names, write }) {
       if (place() !== recording.place) return rest()
       if (lost) kept = null
       fail(code, { ...aboutFailure(error), kept: !lost })
+    } finally {
+      if (asked === controller) endLive()
     }
   }
 
   /** Nothing goes on; a recording that waits in this conversation is shown. */
   async function rest() {
+    endLive()
     state.value = "idle"
     problem.value = null
     kept = null
@@ -267,6 +337,7 @@ export function useVoiceInput({ place, names, write }) {
   watch(
     place,
     (at) => {
+      preview.value = ""
       if (early) {
         early = false
         state.value = "idle"
@@ -292,6 +363,10 @@ export function useVoiceInput({ place, names, write }) {
     problem,
     seconds,
     levels,
+    preview,
+    get canPreview() {
+      return !!liveFn && kept?.place === place()
+    },
     hasRecording,
     done,
     bound,

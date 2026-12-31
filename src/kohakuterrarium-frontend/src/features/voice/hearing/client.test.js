@@ -1,8 +1,9 @@
 /** Recording loss, explicit destinations and late responses that are hard to trigger through the page. */
 
+import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { effectScope, ref } from "vue"
+import { defineComponent, effectScope, h, ref } from "vue"
 
 const device = vi.hoisted(() => ({}))
 const kept = vi.hoisted(() => new Map())
@@ -37,12 +38,18 @@ vi.mock("@/features/voice/microphone/microphone", () => ({
   microphoneProblem: () => "",
   openMicrophone: async ({ heard }) => {
     device.heard = heard
-    return { close: async () => {} }
+    return {
+      close: async () => {
+        if (device.close) await device.close(heard)
+      },
+    }
   },
 }))
 
 import { chooseClient, clearClient, currentClient } from "./client"
 import { useVoiceBox } from "./useVoiceBox"
+import { useVoiceInput } from "./useVoiceInput"
+import VoiceLine from "./VoiceLine.vue"
 
 const ear = { selector: "ext:kt-qa/ear", label: "Ear" }
 let scope, voice, text
@@ -53,6 +60,7 @@ beforeEach(() => {
   server.heard = []
   server.reply = null
   chooseClient(ear)
+  device.close = null
   device.recognize = async () => "words"
   text = ref("")
   scope = effectScope()
@@ -264,4 +272,124 @@ it("uses the chosen browser model even when the phone offers speech input", asyn
   await start()
   await voice.stop()
   expect(text.value).toBe("words")
+})
+
+it("keeps previews in their own draft while finishing after a switch", async () => {
+  const place = ref("A")
+  const final = Promise.withResolvers()
+  const written = []
+  device.recognize.live = async ({ audio, preview }) => {
+    for await (const block of audio) preview(`heard ${block.length}`)
+    preview("late words")
+    return final.promise
+  }
+  const host = mount(
+    defineComponent({
+      setup() {
+        voice = useVoiceInput({
+          place: () => place.value,
+          names: () => ({}),
+          write: (key, words) => written.push([key, words]),
+        })
+        return () => h(VoiceLine, { voice })
+      },
+    }),
+  )
+  await start()
+  await vi.waitFor(() => expect(host.text()).toContain("heard 16000"))
+  place.value = "B"
+  await vi.waitFor(() => expect(voice.state.value).toBe("writing"))
+  await flushPromises()
+  expect(voice.preview.value).toBe("")
+  expect(host.find('[data-test="voice-preview"]').exists()).toBe(false)
+  final.resolve("complete")
+  await vi.waitFor(() => expect(written).toEqual([["A", "complete"]]))
+  host.unmount()
+})
+
+it("previews live from 6400 samples and writes its final once after the closing tail", async () => {
+  device.recognize.live = async ({ audio, preview }) => {
+    let heard = 0
+    for await (const block of audio) {
+      heard += block.length
+      preview(`p${heard}`)
+    }
+    return `final ${heard}`
+  }
+
+  await voice.start()
+  device.heard(new Int16Array(6000), 0.3)
+  await flushPromises()
+  expect(voice.preview.value).toBe("")
+  device.heard(new Int16Array(400), 0.3)
+  await vi.waitFor(() => expect(voice.preview.value).toBe("p6400"))
+  expect(text.value).toBe("")
+  expect(voice.state.value).toBe("recording")
+
+  device.close = async () => device.heard(new Int16Array(800), 0.2)
+  await voice.stop()
+  expect(text.value).toBe("final 7200")
+  expect(voice.preview.value).toBe("")
+})
+
+it("aborts live at cancel while keeping the closing tail for whole retry of dropped audio", async () => {
+  let liveSignal
+  device.recognize = async ({ samples }) => `batch ${samples.length}`
+  device.recognize.live = async ({ audio, preview, signal }) => {
+    liveSignal = signal
+    for await (const block of audio) preview(`p${block.length}`)
+    return "not committed"
+  }
+
+  await start()
+  await vi.waitFor(() => expect(voice.preview.value).toBe("p16000"))
+  device.close = async () => device.heard(new Int16Array(1000), 0.2)
+  const cancelling = voice.cancel()
+  expect(liveSignal.aborted).toBe(true)
+  expect(voice.preview.value).toBe("")
+  await cancelling
+  expect(voice.state.value).toBe("dropped")
+
+  await voice.retry()
+  expect(text.value).toBe("batch 17000")
+})
+
+it("never starts live when the tail arriving during cancel crosses 6400 samples", async () => {
+  const delivered = []
+  device.recognize.live = async ({ audio }) => {
+    for await (const block of audio) delivered.push(block)
+    return ""
+  }
+  await voice.start()
+  device.heard(new Int16Array(6000), 0.3)
+  device.close = async () => device.heard(new Int16Array(1000), 0.2)
+  await voice.cancel()
+  expect(voice.state.value).toBe("dropped")
+  await flushPromises()
+  expect(delivered).toEqual([])
+  expect(voice.preview.value).toBe("")
+})
+
+it("discards a late live result after cancelling writing", async () => {
+  const entered = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  let liveSignal
+  device.recognize.live = async ({ audio, signal }) => {
+    liveSignal = signal
+    for await (const block of audio) void block
+    entered.resolve()
+    return release.promise
+  }
+  await start()
+  const stopping = voice.stop()
+  await entered.promise
+  expect(voice.state.value).toBe("writing")
+
+  await voice.cancel()
+  expect(liveSignal.aborted).toBe(true)
+  expect(voice.state.value).toBe("dropped")
+  release.resolve("late words")
+  await stopping
+  expect(text.value).toBe("")
+  expect(voice.state.value).toBe("dropped")
 })

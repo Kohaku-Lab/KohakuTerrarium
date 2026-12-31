@@ -32,6 +32,9 @@
       <button v-for="option in options" :key="option.kind" type="button" :class="blocked ? LOUD : QUIET" :data-test="option.kind === 'server' ? 'voice-retry-kt' : 'voice-retry-client'" @click="voice.retryWith(option.source)">{{ option.kind === "server" ? t("voice.tryKt") : t("voice.tryClient", { model: option.label }) }}</button>
       <button type="button" :class="[QUIET, 'inline-flex items-center']" :title="t(again ? 'voice.forget' : 'voice.close')" :aria-label="t(again ? 'voice.forget' : 'voice.close')" data-test="voice-dismiss" @click="voice.dismiss()"><span :class="again ? 'i-carbon-trash-can' : 'i-carbon-close'" /></button>
     </template>
+    <div v-if="(state === 'recording' || state === 'writing') && voice.canPreview" class="kt-voice-preview basis-full min-w-0 h-[2lh] overflow-hidden flex flex-col justify-end kt-text-body text-warm-700 dark:text-warm-200" :data-test="voice.preview.value ? 'voice-preview' : null">
+      <span dir="auto" class="shrink-0 whitespace-pre-wrap break-words">{{ voice.preview.value }}</span>
+    </div>
   </div>
 </template>
 
