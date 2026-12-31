@@ -15,6 +15,9 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.config.load import AgentConfig
+from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from tests.helpers.system.converter import nothing_opens
 from tests.helpers.models.fake_model_server import Answer, fake_model_server
@@ -165,6 +168,9 @@ def test_each_model_gets_of_a_recording_what_it_takes(client, tmp_path):
 
         # A model that KT was told hears, and does not: it goes on without, and once.
         turn_to("deaf")
+        # Fault: another creature that could not be built ended the turn of this one.
+        with pytest.raises(ConfigError) as unbuilt:
+            Agent(AgentConfig(name="unbuilt"), tools=["no tool"])
         with client.websocket_connect(f"/ws{ear.removeprefix('/api')}/chat") as page:
             assert page.receive_json()["given"]["sound"]
             without = ask("Really?", Answer(status=400, error=REFUSAL))
@@ -172,6 +178,7 @@ def test_each_model_gets_of_a_recording_what_it_takes(client, tmp_path):
             while (told := page.receive_json()).get("activity_type") != "session_info":
                 pass
             assert (told["given"]["sound"], told["given"]["frames"]) == (False, True)
+        assert unbuilt.tb is not None
         assert drawn in _parts(without, "image_url")
         assert not _parts(without, "input_audio") and "LUFS" in _told(without)
         history = client.get(f"{ear}/history").json()["events"]

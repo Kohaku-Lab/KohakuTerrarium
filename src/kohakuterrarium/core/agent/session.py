@@ -36,7 +36,6 @@ from kohakuterrarium.core.known_files.reads import follow_file_reads
 from kohakuterrarium.core.known_files.record import load_known_files
 from kohakuterrarium.core.memory.slips import start_notes
 from kohakuterrarium.core.token_ledger import context_figures, whole_cost
-from kohakuterrarium.llm.recovery.recordings import when_refused
 from kohakuterrarium.modules.plugin.creature import (
     CreatureInfo,
     DriveInfo,
@@ -71,7 +70,6 @@ class AgentSessionMixin:
         # Session persistence (set externally via attach_session_store)
         self.session_store: Any = None
         self._session_output: Any = None
-        when_refused(self._on_recording_refused)
         self._session_attach_notice: asyncio.Task | None = None
         self._announced_store: Any = None
         self._resume_events: list[dict] | None = None
