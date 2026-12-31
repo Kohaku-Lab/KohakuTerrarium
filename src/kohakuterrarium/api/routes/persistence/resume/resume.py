@@ -95,7 +95,6 @@ from kohakuterrarium.api.routes.persistence.resume.request import (
     partial_dirty as _partial_dirty,
     resume_intent as _resume_intent,
 )
-from kohakuterrarium.api.routes.persistence.resume.rest import wait_for_the_rest
 from kohakuterrarium.api.routes.persistence.resume.running import (
     Running,
     answer_raised,
@@ -133,6 +132,7 @@ from kohakuterrarium.terrarium.multi_node.record import (
     teams_changed,
 )
 from kohakuterrarium.studio.persistence.resume.one_at_a_time import one_resume
+from kohakuterrarium.studio.persistence.resume.rest import wait_for_the_rest
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.studio.persistence.viewer.paths import (
     listing_folder,

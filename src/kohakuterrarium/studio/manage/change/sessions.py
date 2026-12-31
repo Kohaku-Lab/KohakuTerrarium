@@ -1,6 +1,8 @@
 """Changes of a session as a whole, and of the turn a creature is in."""
 
+import asyncio
 import json
+from collections.abc import Awaitable, Callable
 from difflib import get_close_matches
 from typing import Any
 
@@ -9,11 +11,14 @@ from kohakuterrarium.modules.trigger.when import is_happening
 from kohakuterrarium.studio.manage.change.subject import Action, Subject
 from kohakuterrarium.studio.manage.clock import next_at
 from kohakuterrarium.studio.manage.unattended import GATE
+from kohakuterrarium.studio.persistence.resume.rest import wait_for_the_rest
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 
 # Options of the gate that say what it asks about.
 _ASKED_ABOUT = ("gated_tools", "allowlist", "skip_unchanging")
+# So long a machine has to send what a session that stopped there said and asked last.
+SAVED_SECONDS = 10.0
 
 
 async def interrupt(service: Any, subject: Subject, args: dict[str, Any]) -> str:
@@ -22,17 +27,31 @@ async def interrupt(service: Any, subject: Subject, args: dict[str, Any]) -> str
 
 
 async def stop(service: Any, subject: Subject, args: dict[str, Any]) -> str:
-    waiting = await lifecycle.stop_session(service, subject.session_id)
+    waiting = await _saved_here(service, subject.session_id, lifecycle.stop_session)
     if waiting:
         return _later(subject, waiting, "stops")
     return f"{subject.session} is saved and no longer runs. A message brings it back."
 
 
 async def end(service: Any, subject: Subject, args: dict[str, Any]) -> str:
-    waiting = await lifecycle.end_session(service, subject.session_id)
+    waiting = await _saved_here(service, subject.session_id, lifecycle.end_session)
     if waiting:
         return _later(subject, waiting, "ends")
     return f"{subject.session} is finished and stays in the history."
+
+
+async def _saved_here(
+    service: Any,
+    session_id: str,
+    stop: Callable[[Any, str], Awaitable[list[dict[str, str]]]],
+) -> list[dict[str, str]]:
+    """What ``stop`` returns, once the copies on this computer have what was asked last:
+    who asked for the stop looks there next."""
+    copies = lifecycle.files_elsewhere(service, session_id)
+    waiting = await stop(service, session_id)
+    rests = (wait_for_the_rest(service, copy, SAVED_SECONDS) for copy in copies)
+    await asyncio.gather(*rests)
+    return waiting
 
 
 def _later(subject: Subject, waiting: list[dict[str, str]], what: str) -> str:

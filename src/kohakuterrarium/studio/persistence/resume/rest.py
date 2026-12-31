@@ -1,4 +1,4 @@
-"""Get the last records of a saved session from the machine that ran it."""
+"""Get the last of a saved session from the machine that ran it."""
 
 from pathlib import Path
 from typing import Any
@@ -14,11 +14,13 @@ logger = get_logger(__name__)
 REST_SECONDS = 60.0
 
 
-async def wait_for_the_rest(service: Any, path: Path) -> None:
+async def wait_for_the_rest(
+    service: Any, path: Path, within: float = REST_SECONDS
+) -> None:
     """Return once the copy at ``path`` has every record of the machine it came from.
 
-    A machine that is away, or does not finish in time, is not waited for: the
-    session goes on from what is here.
+    A machine that is away, or does not finish ``within`` these seconds, is not waited
+    for: the session is what is here.
     """
     mirror = getattr(service, "mirror", None)
     if mirror is None:
@@ -31,7 +33,7 @@ async def wait_for_the_rest(service: Any, path: Path) -> None:
         "sessions.records_sent",
         {"session_id": session_id},
         node=node,
-        timeout=REST_SECONDS,
+        timeout=within,
     )
     try:
         await while_heard(service.host, node, asking)
