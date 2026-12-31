@@ -172,8 +172,9 @@ The engine launcher is `terminal/launch/ktui.py`; `kt attach` is `terminal/launc
   says what a message answers), the chat tabs, the key line; the row of what happens now and a line to
   write in stay. Once something had to go, an open question stands once: in full screen in its notice, with the
   dialog below without a title; inline, where both share the rows, in the title of the dialog. The answers stand
-  side by side when there are too few rows for one in each, and below 100 columns each goes on in the next
-  row instead of being cut (a KohakuTUI with `Picker(compare=)`; an older one shows as many rows as fit). A
+  side by side when there are too few rows for one in each and all of them are whole that way, else in the rows
+  around the chosen one; below 100 columns each goes on in the next row instead of being cut (a KohakuTUI with
+  `Picker(compare=)`; an older one shows as many rows as fit). A
   resize changes only that: the draft, the chosen answer and what is typed stay.
 - **Work** (alt+3): a list of what waits for an answer, what runs, the drives, what is finished
   (sub-agents, and calls that ran in the background or a second and longer), pictures and sounds of

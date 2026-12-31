@@ -62,7 +62,7 @@ class Fitting:
     def told(self, pending: Pending, opened: bool) -> Told:
         """What the notice says under the question."""
         width, rows = self._room(pending, opened)
-        listed = opened and self.is_short
+        listed = opened and self.is_short and not pending.explains_choices
         said = pending.lines(context=1 if opened else 0, listed=listed)
         text = "\n".join(line for line, _ in said)
         if self.is_short and pending.runs_on and clip_rows(text, width, rows)[1]:

@@ -168,6 +168,12 @@ class Pending:
         return self.spec is not None or self.event.type != "confirm"
 
     @property
+    def explains_choices(self) -> bool:
+        """Whether something is said of its choices, so that a list of few rows has room for
+        some of them only."""
+        return any(option.get("description") for option in self.options())
+
+    @property
     def _names_choices(self) -> bool:
         """Whether its notice says the choices, for want of anything else."""
         about = (self.event.payload or {}).get("about")

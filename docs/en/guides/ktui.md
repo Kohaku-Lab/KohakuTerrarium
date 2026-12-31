@@ -73,7 +73,7 @@ The width of the terminal decides what stands beside the chat:
 
 In a short terminal, such as a split of ten rows, the conversation keeps two thirds of the rows: the page tabs go
 first, then the frame of the input box, the row of the other conversations and the line of keys. The keys work
-all the same, and `ctrl+k` goes everywhere. A question then stands there once, with its answers side by side.
+all the same, and `ctrl+k` goes everywhere. A question then stands there once, with its answers side by side if they fit.
 In a narrow one an answer goes on in the next row. You can change the size at any time: your draft and the
 answer you are on stay.
 
