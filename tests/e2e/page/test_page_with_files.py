@@ -7,8 +7,9 @@ its sounds by their whole place, stays as it is after a turn that did not change
 top while the rest is on its way; a large sound plays that the chat names itself. Another page
 names what is missing, may not be loaded or cannot be played: each stands above it with its
 name. A page that wants to send away what it read reaches nobody, by no way a page has, nor KT
-itself; a large one neither, also when it meddles with how its own text comes in. The
-last one is handed in with a question, and a tab of its own shows it with the same files.
+itself; a large one neither, also when it meddles with how its own text comes in, and none when
+it changes the browser that it runs in. The first one is handed in with a question, and a tab
+of its own shows it with the same files.
 
 Needs the built page, Playwright and its browsers, as ``test_page.py``.
 """
@@ -120,6 +121,7 @@ addEventListener("message", (event) => {
 })
 </script>"""
 LINES = "<p>A line</p>\n"
+OWN = Path(__file__).with_name("_own_browser.html")
 # What of KT is open to a page in the place where this runs.
 OPEN_TO_IT = """async (_, kt) => {
   const tries = {
@@ -250,7 +252,10 @@ def test_a_page_shows_and_plays_what_lies_beside_it(tmp_path, each_browser):
         await send({"type": "http.response.body", "body": slow[half:]})
 
     with kt.serve() as server, serving(elsewhere) as away, serving(slowly) as line_in:
-        spy = SPY.replace("AWAY", away)
+        own = OWN.with_suffix(".js").read_text(encoding="utf-8")
+        (site / "own.js").write_text(own.replace("AT", away), encoding="utf-8")
+        markup = OWN.read_text(encoding="utf-8").replace("AT", away)
+        spy = SPY.replace("AWAY", away) + markup
         (site / "spy.html").write_text(spy, encoding="utf-8")
         large = MEDDLE + spy + LINES * 200_000
         (site / "meddler.html").write_text(large, encoding="utf-8")
@@ -410,6 +415,7 @@ def test_a_page_shows_and_plays_what_lies_beside_it(tmp_path, each_browser):
                 last.wait_for(state="attached", timeout=SHOWN)
                 assert frame.locator(".forged").count() == 0
                 assert frame.locator("body").evaluate("() => window.taken") == []
+            assert frame.locator("body").evaluate("() => ownBrowser()") == []
             frame.locator("#go").click()
             wait_until_sync(
                 lambda: frame.locator("body").evaluate("() => document.title")

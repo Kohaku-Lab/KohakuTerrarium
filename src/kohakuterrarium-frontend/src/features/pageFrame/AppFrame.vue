@@ -293,11 +293,11 @@ async function gemsFor(html) {
 let hasGems = false
 const feed =
   props.arriving &&
-  pageFeed(props.arriving, async ({ text, framed }) => {
+  pageFeed(props.arriving, async (text) => {
     await gemsFor(text)
     // Without the server the page still shows.
     const names = await files.reachMore(text).catch(() => ({}))
-    const shown = pieceText(text, props.folder && files.inFrame(), { framed, hasGems })
+    const shown = pieceText(text, props.folder && files.inFrame(), hasGems)
     hasGems ||= wantsGems(text)
     return { text: shown, names }
   })

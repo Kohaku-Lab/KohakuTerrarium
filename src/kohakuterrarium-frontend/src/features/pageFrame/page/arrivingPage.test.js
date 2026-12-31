@@ -21,14 +21,15 @@ const REST =
   `<!-- ${GEMS} --> <img alt="a > b" src="../film.png"><p>1 < 2</p>${GEMS}` +
   `<script>const page = '${GEMS}<!-- '; if (1<2) go("</p>")</script ><STYLE>p > a ` +
   `{ background: url( ../film.png ) }</STYLE><textarea><p>${GEMS}</textarea>${GEMS}` +
-  `<LINK href="//away.test/" rel='dns-prefetch  preconnect'><a href=../film.png>end`
+  `<LINK href="//away.test/" rel='dns-prefetch  preconnect'><a href=../film.png>end` +
+  `<link title="<p>" data-a='>' rel=preconnect><link title='>"' rel="pre&#99;onnect">`
 
 /** What the frame gets of `html` when it comes in parts of `size`, and in how many pieces. */
 async function arrives(html, size) {
   const page = arrivingPage()
   let hasGems = false
-  const next = pageFeed(page, ({ text, framed }) => {
-    const shown = pieceText(text, FOLDER, { framed, hasGems })
+  const next = pageFeed(page, (text) => {
+    const shown = pieceText(text, FOLDER, hasGems)
     hasGems ||= wantsGems(text)
     return { text: shown, names: {} }
   })
@@ -57,7 +58,7 @@ describe("a page that arrives in parts", () => {
     ["with a script that has no end", `${REST}<script>${GEMS}`],
   ])("%s is shown as when it is here as a whole", async (_name, html) => {
     const whole = pieceText(html, FOLDER)
-    expect(whole).not.toMatch(/prerender|preconnect|="\.\.\/film/)
+    expect(whole).not.toMatch(/prerender|preconnect|&#99|="\.\.\/film/)
     for (let size = 1; size < 80; size++) expect((await arrives(html, size))[0]).toBe(whole)
     expect((await arrives(REST, 9))[1]).toBeGreaterThan(8)
   })
@@ -66,7 +67,7 @@ describe("a page that arrives in parts", () => {
     const page = arrivingPage()
     page.add("<p>a</p>")
     page.end()
-    const next = pageFeed(page, ({ text }) => ({ text, names: {} }))
+    const next = pageFeed(page, (text) => ({ text, names: {} }))
     for (const at of [{ piece: 1e9, from: 0 }, { piece: "0", from: 0 }, { piece: 0, from: -1 }, {}])
       expect(await next(at)).toBe(null)
     expect((await next({ piece: 0, from: 0 })).text).toBe("<p>a</p>")

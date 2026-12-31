@@ -1,5 +1,7 @@
 /** The text of a page while it still arrives, in pieces that can be shown before the rest is here. */
 
+import { closeWays } from "./closeWays.js"
+
 // Text in which a tag is no tag, and its end; as in `withGems`.
 const OPENS = /<!--|<(script|style|textarea|title)(?=\W)/gi
 const CLOSES = {
@@ -20,36 +22,52 @@ const ENOUGH = 512 * 1024
  * `cut(part)` gives the text that is ready, `rest()` what is held at the end.
  */
 export function createCutter() {
+  const { openTag } = closeWays()
   let held = []
+  let size = 0
   // The end of what is held, in which a sign may have begun.
   let seam = ""
   let closes = null
+  // How much of what is held may go as far as these signs say.
+  let ready = 0
+  // While a tag in it is open it is looked at again only once there is so much.
+  let enough = 0
+
+  const readSigns = (part) => {
+    const text = seam + part
+    let at = 0
+    let to = 0
+    for (;;) {
+      if (closes) {
+        closes.lastIndex = at
+        if (!closes.test(text)) break
+        at = to = closes.lastIndex
+        closes = null
+      }
+      OPENS.lastIndex = at
+      const open = OPENS.exec(text)
+      const last = text.lastIndexOf(">", (open ? open.index : text.length) - 1)
+      if (last >= at) to = last + 1
+      if (!open) break
+      at = OPENS.lastIndex
+      closes = CLOSES[(open[1] || "").toLowerCase()]
+    }
+    seam = text.slice(Math.max(at, to, text.length - SEAM))
+    if (to) ready = size - text.length + to
+  }
   return {
     cut(part) {
-      const text = seam + part
-      let at = 0
-      let ready = 0
-      for (;;) {
-        if (closes) {
-          closes.lastIndex = at
-          if (!closes.test(text)) break
-          at = ready = closes.lastIndex
-          closes = null
-        }
-        OPENS.lastIndex = at
-        const open = OPENS.exec(text)
-        const last = text.lastIndexOf(">", (open ? open.index : text.length) - 1)
-        if (last >= at) ready = last + 1
-        if (!open) break
-        at = OPENS.lastIndex
-        closes = CLOSES[(open[1] || "").toLowerCase()]
-      }
-      seam = text.slice(Math.max(at, ready, text.length - SEAM))
       held.push(part)
-      if (!ready) return ""
+      size += part.length
+      readSigns(part)
+      if (!ready || size < enough) return ""
       const whole = held.join("")
-      const end = whole.length - text.length + ready
+      const open = openTag(whole.slice(0, ready))
+      const end = open < 0 ? ready : open
       held = [whole.slice(end)]
+      size -= end
+      ready -= end
+      enough = open < 0 ? 0 : 2 * size
       return whole.slice(0, end)
     },
     rest: () => held.join(""),
@@ -58,48 +76,34 @@ export function createCutter() {
 
 /**
  * A page whose text is given with `add(text)` and ended with `end()`. `whole` resolves to all
- * of it, `text()` is what is here so far, and `piece(n)` resolves to `{text, framed}`, or to
- * null after the last one. `framed`: the page has a frame with a text of its own, up to this
- * piece; a page may close its shadows only for that, so one is held until it is known.
+ * of it, `text()` is what is here so far, and `piece(n)` resolves to a piece of it, or to null
+ * after the last one.
  */
 export function arrivingPage() {
   const cutter = createCutter()
   const pieces = []
   const waiting = []
   let taken = -1
-  let framed = false
-  let held = []
-  let hasShadow = false
   let isWhole = false
   let finish
   const whole = new Promise((done) => (finish = done))
 
   const give = (text) => {
     const last = pieces.length - 1
-    if (last > taken && pieces[last].text.length + text.length <= ENOUGH) {
-      pieces[last] = { text: pieces[last].text + text, framed }
-    } else if (text) pieces.push({ text, framed })
+    if (last > taken && pieces[last].length + text.length <= ENOUGH) pieces[last] += text
+    else if (text) pieces.push(text)
     waiting.splice(0).forEach((look) => look())
   }
-  const ready = (text) => {
-    framed ||= /srcdoc/i.test(text)
-    hasShadow ||= /shadowrootmode/i.test(text)
-    held.push(text)
-    if (!framed && hasShadow) return
-    give(held.join(""))
-    held = []
-  }
-  const text = () => pieces.map((piece) => piece.text).join("")
+  const text = () => pieces.join("")
 
   return {
     add(part) {
       const piece = cutter.cut(part)
-      if (piece) ready(piece)
+      if (piece) give(piece)
     },
     end() {
-      ready(cutter.rest())
       isWhole = true
-      give(held.join(""))
+      give(cutter.rest())
       const all = text()
       finish(all)
       return all

@@ -233,7 +233,7 @@ const inScript = (fn) => String(fn).replace(/<(\/?)s(?=cript)/g, "<$1\\x73")
 
 /** Runs after the bootstrap: makes the page fit in, and hides its way to the host from the app's own code. */
 export function fitScript() {
-  return `(function(){${OWN_NAMES}var inside=window.__ktInside,arriving=window.__ktArriving;delete window.__ktInside;delete window.__ktArriving;if(inside.folder){(${inScript(closeWays)})(window);var disk=(${onDisk})(window,inside.folder);if(arriving)arriving(disk.learn);inside.go=(${besidePage})(window,inside,inside.folder,disk)}(${fitPage})(window,inside);(${fitWords})(window,${scriptJson(WORDS_ON)})})();`
+  return `(function(){${OWN_NAMES}var inside=window.__ktInside,arriving=window.__ktArriving;delete window.__ktInside;delete window.__ktArriving;if(inside.folder){(function(){"use strict";(${inScript(closeWays)})(window)})();var disk=(${onDisk})(window,inside.folder);if(arriving)arriving(disk.learn);inside.go=(${besidePage})(window,inside,inside.folder,disk)}(${fitPage})(window,inside);(${fitWords})(window,${scriptJson(WORDS_ON)})})();`
 }
 
 /** Lets the host ask for a place in the page: `kt/point` turns pointing on, `kt/pointed` answers. */
@@ -299,13 +299,13 @@ export function buildSrcdoc({
 }
 
 /**
- * The text of the page `html` as it stands in its frame, or that of a piece of it: `framed` as
- * for `closeWays`, and with `hasGems` a piece before it has the style sheet of the gems.
+ * The text of the page `html` as it stands in its frame, or that of a piece of it: with `hasGems`
+ * a piece before it has the style sheet of the gems.
  */
-export function pieceText(html, folder, { framed = false, hasGems = false } = {}) {
+export function pieceText(html, folder, hasGems = false) {
   const text = String(html ?? "")
   const named = folder?.root ? withAddresses(text, onDisk(globalThis, folder)) : text
-  return withGems(folder ? closeWays(null, framed)(named) : named, hasGems)
+  return withGems(folder ? closeWays().plain(named) : named, hasGems)
 }
 
 const FRAME_OPENS = 'referrerpolicy="no-referrer" srcdoc="'
