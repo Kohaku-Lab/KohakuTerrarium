@@ -131,7 +131,13 @@ async def test_the_rules_a_client_gets_are_those_of_the_model(tmp_path):
     picture.write_bytes(b"\x89PNG")
     env = _env()
     assert not_given(picture, given_rules(env)) == ""
-    assert not_given(picture, {**given_rules(env), "pictures": False}) == "picture"
+    blind = {**given_rules(env), "pictures": False}
+    assert not_given(picture, blind) == "picture"
+    # An agent with a program of its own opens it.
+    (tmp_path / "a.txt").write_text("short")
+    for opened in (picture, tmp_path / "a.txt", tmp_path):
+        assert not_given(opened, {**blind, "opens": True}) == "opens"
+    assert not_given(picture, {**given_rules(env), "opens": True}) == ""
 
 
 @pytest.mark.parametrize(

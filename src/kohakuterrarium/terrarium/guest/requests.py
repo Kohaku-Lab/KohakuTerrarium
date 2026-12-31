@@ -151,6 +151,17 @@ async def _again(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str
     return told_again(await record_of(guest).history(last=LOOK_BACK), body)
 
 
+async def _file(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:
+    """A part of a picture or file that a message names, for a guest on another computer."""
+    try:
+        at = int(body.get("at") or 0)
+    except (TypeError, ValueError) as exc:
+        raise InvalidRequestError(
+            "`at` is the number of bytes to begin after."
+        ) from exc
+    return await record_of(guest).piece(str(body.get("file") or ""), at)
+
+
 async def _listen(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:
     channel, on = str(body.get("channel") or ""), bool(body.get("on"))
     find_channel(engine, guest, channel)
@@ -212,6 +223,7 @@ GUEST_VERBS: dict[str, _Handler] = {
     "hang_up": _hang_up,
     "read": _read,
     "again": _again,
+    "file": _file,
     "listen": _listen,
     "tools": _tools,
     "call": _call,

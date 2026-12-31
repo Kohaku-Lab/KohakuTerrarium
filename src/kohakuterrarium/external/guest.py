@@ -40,6 +40,8 @@ class GuestCreature(ExternalCreature):
 
     interfaces = frozenset({"converse", "tools", "triggers"})
     is_guest = True
+    # What reads the record for the guest names them (``terrarium/guest/given.py``).
+    tells_files = False
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         self.on_direct: Callable[[ExternalInput], None] | None = None

@@ -79,6 +79,7 @@ describe("how much of the files of a message fits", () => {
 
 describe("what the model will not get of a file", () => {
   const BLIND = { ...RULES, pictures: false, frames: false }
+  const OUTSIDE = { ...BLIND, opens: true }
   const HEARS = { ...RULES, sound: true }
   const WATCHES = { ...HEARS, video: true }
   const PLAIN = { ...HEARS, converts: false, converter_mb: 28, played_bytes: 8 * MB }
@@ -89,6 +90,10 @@ describe("what the model will not get of a file", () => {
   it.each([
     ["a picture", file("a.png", "image/png"), RULES, ""],
     ["a picture for a model that sees none", file("a.png", "image/png"), BLIND, "picture"],
+    ["a picture for an agent from outside", file("a.png", "image/png"), OUTSIDE, "opens"],
+    ["a text for an agent from outside", file("a.txt", "text/plain"), OUTSIDE, "opens"],
+    ["a sound for an agent from outside", file("a.mp3", "audio/mpeg"), OUTSIDE, "sound"],
+    ["a picture its program takes", file("a.png", "image/png"), { ...RULES, opens: true }, ""],
     ["a picture nobody can show", file("a.tiff", "image/tiff", zipped), RULES, "content"],
     ["a video, by pictures from it", file("a.mp4", "video/mp4"), HEARS, "frames"],
     ["a video for a model that sees nothing", file("a.mp4", "video/mp4"), BLIND, "video"],

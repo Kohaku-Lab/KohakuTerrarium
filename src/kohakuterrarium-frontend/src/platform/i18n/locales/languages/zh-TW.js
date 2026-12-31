@@ -606,6 +606,7 @@ export default {
   "chat.given.few": "{name}：這個模型一次最多放得下 PDF 的 {count} 頁，生物需要時再往下讀。",
   "chat.given.pages": "{name}：PDF 很長時，生物只讀需要的頁。",
   "chat.given.rest": "{name}：生物先收到開頭，需要時再往下讀。",
+  "chat.given.opens": "{name}：agent 會收到檔名和位置，自己打開來看。",
   "chat.given.content": "{name}：生物會收到檔名和位置，需要時自己打開。",
   "chat.given.saved":
     "{name}：太大，放不進訊息，會存到生物的「attachments」資料夾，由生物自己打開。",

@@ -1,11 +1,14 @@
 """A guest takes a seat like a creature and leaves like a user."""
 
 import asyncio
+import base64
 import time
 
 import pytest
 
+from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.external.types import is_guest
+from kohakuterrarium.llm.message import FilePart
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.graph.manifest import load_manifest
 from kohakuterrarium.terrarium.guest import seat as seat_mod
@@ -13,6 +16,7 @@ from kohakuterrarium.terrarium.guest.requests import handle
 from kohakuterrarium.terrarium.guest.seat import (
     guest_name,
     leave,
+    record_of,
     seat_of,
     seats,
     take_seat,
@@ -67,6 +71,30 @@ class TestTakeSeat:
         assert (await seat(engine, ada, "guest_2")).agent.limits is limits
         engine.set_limits(whole := Limits(FolderScope))
         assert (await seat(engine, ada, "guest_3")).agent.limits is whole
+
+    async def test_it_fetches_no_file_that_its_account_may_not_open(
+        self, graph, tmp_path
+    ):
+        engine, ada, _bob = graph
+        folder = tmp_path / "open"
+        folder.mkdir()
+        ada.agent.limits = Limits(lambda: FolderScope(readable=[folder]))
+        guest = await seat(engine, ada)
+        for place, is_open in ((folder, True), (tmp_path, False)):
+            (place / "a.txt").write_text("birds")
+            named = FilePart(path=str(place / "a.txt"), name="a.txt")
+            pasted = FilePart(name="b.txt", content="kites")
+            await guest.agent.inject_input([named, pasted])
+            [message] = await record_of(guest).history(last=1)
+            first, second = [{"file": file["id"], "at": 2} for file in message["files"]]
+            # What the session keeps itself is always the guest's.
+            kept = await handle(engine, guest, "file", second)
+            assert base64.b64decode(kept["data"]) == b"tes"
+            if is_open:
+                assert (await handle(engine, guest, "file", first))["size"] == 5
+                continue
+            with pytest.raises(InvalidRequestError, match="closed"):
+                await handle(engine, guest, "file", first)
 
     async def test_second_request_for_the_same_guest_keeps_its_seat(self, graph):
         engine, ada, _bob = graph

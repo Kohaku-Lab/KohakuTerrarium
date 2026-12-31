@@ -504,6 +504,7 @@ export default {
     "{name}: 이 모델에는 PDF가 한 번에 {count}쪽까지 들어가며, 크리처는 필요하면 이어서 읽습니다.",
   "chat.given.pages": "{name}: 긴 PDF는 크리처가 필요한 쪽만 읽습니다.",
   "chat.given.rest": "{name}: 크리처는 앞부분을 받고, 필요하면 이어서 읽습니다.",
+  "chat.given.opens": "{name}: 에이전트는 이름과 위치를 받고, 직접 열어 봅니다.",
   "chat.given.content": "{name}: 크리처는 이름과 위치를 받고, 필요한 것을 직접 엽니다.",
   "chat.given.saved":
     "{name}: 메시지에 담기에는 커서 크리처의 ‘attachments’ 폴더에 저장되고, 크리처가 직접 엽니다.",

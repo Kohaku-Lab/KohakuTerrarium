@@ -7,7 +7,7 @@ implements in ``ExternalCreature.interfaces``; ``converse`` is required.
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from kohakuterrarium.llm.message import ImagePart
+from kohakuterrarium.llm.message import FilePart, ImagePart
 
 INTERFACES: frozenset[str] = frozenset(
     {
@@ -51,6 +51,8 @@ class ExternalInput:
     ``text`` is what the harness should read: KT's formatted event text, or the
     raw message text when the subclass declares ``triggers``. ``kind`` is the
     KT event type (``user_input``, ``channel_message``, ``trigger``, ...).
+    ``images`` carry their bytes, as ``data:`` URLs. ``files`` are the files, and the
+    pictures of a subclass without ``images``, that ``text`` names with their place.
     """
 
     text: str
@@ -60,6 +62,7 @@ class ExternalInput:
     channel: str = ""
     sender: str = ""
     metadata: dict[str, Any] = field(default_factory=dict)
+    files: tuple[FilePart | ImagePart, ...] = ()
 
 
 @dataclass(frozen=True)

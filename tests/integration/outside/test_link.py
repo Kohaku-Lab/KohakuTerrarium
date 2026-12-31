@@ -5,6 +5,7 @@ separate process an agent's shell tool would start. Only the models are scripted
 """
 
 import asyncio
+import base64
 import json
 import os
 import re
@@ -24,12 +25,15 @@ from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.link import link_cli
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from kohakuterrarium.terrarium.guest import given as guest_files
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 from tests.helpers.managers.outside_agent import CLIENT, Machine
 from tests.helpers.waiting import wait_until
 
-STAND_IN = str(Path(__file__).parents[2] / "helpers" / "managers" / "stand_in_guest.py")
+_HELPERS = Path(__file__).parents[2] / "helpers" / "managers"
+STAND_IN = str(_HELPERS / "stand_in_guest.py")
+FAR_COMPUTER = str(_HELPERS / "far_computer.py")
 
 
 def _config(name: str, folder: Path) -> AgentConfig:
@@ -97,6 +101,57 @@ async def _woken_by_its_hook(agent: Machine, presence, say) -> None:
     code, said = await ends(await agent.hook("PostToolUse", "talk-1"))
     assert code == 2 and "fourth" in said
     del agent.env["CLAUDE_CODE_ENTRYPOINT"]
+
+
+PICTURE = b"\x89PNG\r\n\x1a\n" + bytes(range(256))
+ARCHIVE = b"PK\x03\x04" + bytes(300)
+
+
+def _with_files(text: str) -> list[dict]:
+    """A message as the page sends it: a pasted picture twice, and an archive."""
+
+    def data(raw: bytes) -> str:
+        return base64.b64encode(raw).decode()
+
+    url = f"data:image/png;base64,{data(PICTURE)}"
+    source = {"source_type": "attachment", "source_name": "pasted.png"}
+    picture = {"type": "image_url", "image_url": {"url": url}, "meta": source}
+    held = {"name": "a.zip", "mime": "application/zip", "data_base64": data(ARCHIVE)}
+    archive = {"type": "file", "file": {**held, "encoding": "base64"}}
+    return [{"type": "text", "text": text}, picture, picture, archive]
+
+
+async def _opens_what_it_is_given(agent: Machine, far: tuple[str, ...], post) -> str:
+    """What the user gives in its chat and in a channel it opens at its place, or copies
+    where it cannot; the id of a file that only it was given."""
+
+    async def says(*command: str) -> str:
+        process = await agent.start(*command)
+        out = (await asyncio.wait_for(process.communicate(), 60))[0].decode()
+        assert process.returncode == 0, out
+        return out.replace("\r\n", "\n")
+
+    ids = []
+    for where, message in (("chat", {}), ("plans", {"sender": "human"})):
+        await post(where, {"content": _with_files(f"look at {where}"), **message})
+        said = (await agent.run("wait", "--for", "30"))[1]
+        assert f": look at {where}\n    Attached picture: pasted.png\n" in said
+        places = re.findall(r"^    Path: (.*)$", said, re.MULTILINE)
+        given = [Path(place).read_bytes() for place in places]
+        assert given == [PICTURE, PICTURE, ARCHIVE]
+
+        # On a computer that has not these files, the same message brings them.
+        said = await says(*far, "read", "--last", "1")
+        assert "Path: " not in said and "On the computer of KT" in said
+        [found] = re.findall(
+            r"To bring them to your computer: .* get (.*)$", said, re.M
+        )
+        copied = (await says(*far, "get", *found.split())).splitlines()
+        assert [Path(one).name for one in copied] == ["pasted.png", "a.zip"]
+        assert [Path(one).read_bytes() for one in copied] == [PICTURE, ARCHIVE]
+        assert all(Path(one).is_relative_to(agent.folder) for one in copied)
+        ids += found.split()
+    return ids[0]
 
 
 @pytest.mark.timeout(240)
@@ -186,6 +241,8 @@ class TestLink:
             shown = (await http.get(f"/active/{graph_id}/creatures")).json()
             [guest] = [c for c in shown if c.get("guest")]
             assert guest["name"] == "claude" and guest["is_privileged"] is False
+            # So the page says that it opens the pictures it is given.
+            assert guest["given"]["opens"] and not guest["given"]["pictures"]
             guest_id = guest.get("creature_id") or guest["agent_id"]
 
             # Asking one creature: its written answer comes back.
@@ -218,6 +275,17 @@ class TestLink:
             for where, here in (("#plan", "#plans"), ("bop", "ada, bob")):
                 code, said = await agent.run("read", where)
                 assert code == 1 and here in said
+
+            # The user gives it pictures and files; a file comes in more than one piece.
+            async def gives(where: str, message: dict) -> None:
+                chat = f"/{graph_id}/creatures/{guest_id}/chat"
+                channel = f"/topology/{graph_id}/channels/{where}/send"
+                await post(chat if where == "chat" else channel, json=message)
+
+            _script(bob, "ok")
+            monkeypatch.setattr(guest_files, "PIECE_BYTES", 100)
+            far = (FAR_COMPUTER, str(sessions), CLIENT)
+            only_its_own = await _opens_what_it_is_given(agent, far, gives)
 
             # It hands in work, with a copy of its file, and hears what to change.
             diff = agent.folder / "fix.diff"
@@ -357,6 +425,8 @@ class TestLink:
             invited = (await user("invite"))[1]
             [line] = re.findall(r"^  kt-link (join .*)$", invited, re.MULTILINE)
             await guest.run(*line.split(), "--name", "visitor")
+            code, said = await guest.run("get", only_its_own)
+            assert code == 1 and "No message here has the file" in said
             [visitor] = [c for c in engine.list_creatures() if c.name == "visitor"]
             hook = await guest.hook("Stop", "talk-3")
             await wait_until(lambda: visitor.agent.presence()["waiting"], interval=0.05)

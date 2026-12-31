@@ -34,6 +34,7 @@ The other way round, a click on the name of a file in the chat shows it. A web p
 | --- | --- |
 | A picture (PNG, JPEG, GIF, WebP) | The picture, its name and place. One over 5 MB is made smaller first. Other kinds are turned into JPEG when the browser can draw them, and are named with their place otherwise. |
 | A picture, to a model that sees none | Its name and place. When you change to a model that sees pictures, that one gets the picture. |
+| A picture or file, to [an agent from outside](symbionts.md#pictures-and-files) such as Claude Code | Its name and place; the agent opens it with its own program. |
 | A text, a table, code | The whole text up to 96 KB or 2,000 lines; of a longer one the beginning, and the creature reads on. |
 | A PDF of up to 20 pages | The text of its pages, with the rows and columns of tables kept, and a picture of each page for a model that sees pictures |
 | A longer PDF | Its name, place and number of pages; the creature reads the pages it needs. |

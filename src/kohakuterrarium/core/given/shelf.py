@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.incoming.pointing import is_pointing
-from kohakuterrarium.llm.message import FilePart
+from kohakuterrarium.llm.message import FilePart, ImagePart
 from kohakuterrarium.utils.media_types import ending
 
 FILES = "given_files"
@@ -31,6 +31,20 @@ def inline_bytes(part: FilePart) -> bytes | None:
     if part.data_base64 is not None:
         return base64.b64decode(part.data_base64)
     return None if part.content is None else part.content.encode("utf-8")
+
+
+def picture_bytes(part: ImagePart) -> bytes | None:
+    """The bytes a picture carries itself; None when it names a file."""
+    head, comma, data = part.url.partition(",")
+    is_inline = head.startswith("data:") and head.endswith(";base64")
+    return base64.b64decode(data) if is_inline and comma else None
+
+
+def picture_name(part: ImagePart) -> str:
+    """The name of an inline picture as a file, with an ending that tells its type."""
+    name = file_name(part.source_name or "picture")
+    kind = part.url[len("data:") :].partition(";")[0]
+    return name if Path(name).suffix else f"{name}{ending(kind, '.png')}"
 
 
 def numbered(name: str, number: int) -> str:
@@ -61,4 +75,13 @@ def called(part: FilePart) -> str:
     return name if Path(name).suffix else f"{name}{ending(part.mime or '', '')}"
 
 
-__all__ = ["FILES", "called", "file_name", "inline_bytes", "keep_file", "numbered"]
+__all__ = [
+    "FILES",
+    "called",
+    "file_name",
+    "inline_bytes",
+    "keep_file",
+    "numbered",
+    "picture_bytes",
+    "picture_name",
+]

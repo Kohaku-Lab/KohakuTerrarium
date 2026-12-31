@@ -73,7 +73,7 @@ harness 的一轮结束时，`run_turn` 返回。harness 说的话、做的事�
 
 声明了某个接口却没实现对应的 hook，定义类时就抛 `TypeError`；接口名不认识、缺了 `converse` 也一样。
 
-`ExternalInput` 带有 `text`、`kind`（KT 的事件类型：`user_input`、`channel_message`、`trigger` 等）、`images`（图片部分）、`source`、`channel`、`sender` 和原始事件的 `metadata`。
+`ExternalInput` 带有 `text`、`kind`（KT 的事件类型：`user_input`、`channel_message`、`trigger` 等）、`images`（图片部分，内容是 `data:` URL）、`source`、`channel`、`sender`、原始事件的 `metadata`，还有 `files`：`text` 里写出名称和本机位置的那些文件，没有声明 `images` 时也包括图片。
 
 ## 接口和默认行为
 
@@ -96,7 +96,7 @@ harness 的一轮结束时，`run_turn` 返回。harness 说的话、做的事�
 | `usage` | `host.emit_usage()` 更新 Token 和上下文占用；带 `cost_usd` 时还更新 Agent 报上来的美元金额。`prompt_tokens` 是这一轮的全部输入，缓存部分也算；`context_used` 是上下文用了多少 | 不更新用量 |
 | `activity` | `host.emit_activity()` 显示内置工具调用 | 不显示内置工具调用 |
 | `thoughts` | `host.emit_thought()` 显示思考过程 | 思考过程丢掉 |
-| `images` | 输入的图片会传过去；`host.emit_image()` 显示图片 | 图片换成一句简短说明；输出的图片丢掉 |
+| `images` | 输入的图片会传过去；`host.emit_image()` 显示图片 | `text` 写出每张输入图片的文件路径；输出的图片丢掉 |
 | `compaction` | `emit_activity("compact_start" / "compact_done")` 显示 harness 的压缩 | 不显示 |
 | `history_edit` | 子类重写 `regenerate_last_response`、`edit_and_rerun`、`rewind_to` | 重新生成、编辑、回退、接着别的分支做，都回复 “not supported by this creature”；切换 `/branch` 还要重写 `select_branch` |
 

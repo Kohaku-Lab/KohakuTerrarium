@@ -3,6 +3,7 @@
 import base64
 import re
 from collections.abc import Iterable
+from functools import partial
 from itertools import count
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
@@ -18,13 +19,19 @@ from kohakuterrarium.core.tools.output import (
 from kohakuterrarium.llm.media.played import VIDEO, kind_of
 from kohakuterrarium.llm.media.reference import (
     artifact_reference,
+    resolve_media_url,
     session_media_path,
 )
 from kohakuterrarium.llm.media.stored import (
     DELETED_SUFFIX,
     write_artifact_bytes,
 )
-from kohakuterrarium.llm.message import FilePart, ImagePart, content_part_from_dict
+from kohakuterrarium.llm.message import (
+    FilePart,
+    ImagePart,
+    changed,
+    content_part_from_dict,
+)
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
@@ -75,6 +82,16 @@ def own_copy(address: str, session_path: Path, *, unchanged: bool = False) -> Pa
             return write_artifact_bytes(artifacts, called, raw)
         if copy.is_file() and copy.read_bytes() == raw:
             return copy
+
+
+def with_bytes(part: ImagePart, store: Any) -> ImagePart:
+    """A picture of the session of ``store`` with its bytes, for a program that cannot
+    open an address of KT (blocking)."""
+    if (path := getattr(store, "path", None)) is None:
+        return part
+    find = partial(session_media_path, session_path=Path(path))
+    url = resolve_media_url(part.url, find)
+    return part if url == part.url else changed(part, url=url)
 
 
 def _typed(item: Any) -> Any:
