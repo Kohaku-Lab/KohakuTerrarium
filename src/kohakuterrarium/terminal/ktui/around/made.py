@@ -24,7 +24,7 @@ RAISE = f"{STUDIO}/raise"
 OPEN, MINE = f"{STUDIO}/workspace/open", {"path": "@", "unless_open": True}
 NEW, KEEP, PAGE = "new:", "keep:", "page:"
 SECONDS = 120
-STAYED = "A config has no place for these, so they stayed behind: {what}"
+STAYED = "These stayed behind: {what}"
 # What a config has no place for, by the kind that the answer names.
 _OFF = "{name} (turned off)"
 BEHIND = {

@@ -3,7 +3,7 @@
     <section class="st-part" role="alert" data-test="design-part-gone">
       <PartHead icon="i-carbon-warning" :title="t(gone ? 'part.gone' : 'part.unread')" />
       <p class="kt-text-body whitespace-pre-line [overflow-wrap:anywhere]">{{ why }}</p>
-      <p v-if="gone && removable" class="st-mute kt-text-caption mt-2">{{ t("part.gone.hint") }}</p>
+      <p v-if="gone && (removable || base)" class="st-mute kt-text-caption mt-2">{{ base ? t("part.gone.base", { name: base }) : t("part.gone.hint") }}</p>
     </section>
     <slot />
   </div>
@@ -19,6 +19,8 @@ defineProps({
   gone: { type: Boolean, default: false },
   /** Whether it can be taken out here. */
   removable: { type: Boolean, default: false },
+  /** The creature it is inherited from, where it can be taken out instead. */
+  base: { type: String, default: "" },
 })
 
 const { t } = useI18n()

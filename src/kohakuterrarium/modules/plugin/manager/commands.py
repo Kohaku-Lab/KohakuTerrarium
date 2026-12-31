@@ -3,7 +3,6 @@
 Plugin membership changes must update command and prompt inventories together.
 """
 
-from collections.abc import Iterable
 from typing import Any
 
 from kohakuterrarium.modules.plugin.base import BasePlugin
@@ -50,14 +49,6 @@ class PluginCommandRefreshMixin:
     def default_on_names(self) -> set[str]:
         """Enabled plugins that are on only by default."""
         return {name for name in self._default_on if name not in self._disabled}
-
-    def off_by_hand(self) -> set[str]:
-        """Plugins that are off because a user turned them off in this creature."""
-        return self._off_by_hand & self._disabled
-
-    def know_off_by_hand(self, names: Iterable[str]) -> None:
-        """Take over which plugins the user had turned off before a restart."""
-        self._off_by_hand = set(names)
 
     def stand_down(self, name: str) -> None:
         """Disable a default-on plugin whose tools clash, without refreshing hosts."""

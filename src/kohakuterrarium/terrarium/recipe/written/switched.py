@@ -127,7 +127,9 @@ def _is_native(agent: Any, name: str) -> bool:
 def _tool_options(found: AsSet, agent: Any, defaults: Mapping[str, Any]) -> None:
     for native, kind in ((False, "tool"), (True, "native_tool")):
         helper = agent.native_tool_options if native else agent.tool_options
-        for name, values in helper.set_in_session().items():
+        chosen = helper.set_in_session()
+        for name in dict.fromkeys([*chosen, *(defaults.get(kind) or {})]):
+            values = chosen.get(name, {})
             schema = _schema_of(agent, name, native=native)
             given = _given(defaults.get(kind), name)
             if values.keys() - schema.keys() or name in agent.disabled_tools:
@@ -137,8 +139,9 @@ def _tool_options(found: AsSet, agent: Any, defaults: Mapping[str, Any]) -> None
             entry = _tool_entry(found.config.tools, name)
             before = entry.options if entry is not None else {}
             # A service's own tool has only the values it was given last.
-            now = values if native else {**before, **values}
-            options = _options(before, now, {*values, *before}, given, schema)
+            now = _native_values(agent, name) if native else {**before, **values}
+            keys = {*values, *before, *(given.keys() & schema.keys())}
+            options = _options(before, now, keys, given, schema)
             if options == before:
                 continue
             if entry is not None:
@@ -147,6 +150,12 @@ def _tool_options(found: AsSet, agent: Any, defaults: Mapping[str, Any]) -> None
                 found.config.tools.append(ToolConfigItem(name=name, options=options))
             else:
                 found.leave(OPTIONS, name)
+
+
+def _native_values(agent: Any, name: str) -> dict[str, Any]:
+    """The options a service's own tool works with; none for one that is not here."""
+    config = getattr(agent.registry.get_tool(name), "config", None)
+    return dict(getattr(config, "extra", None) or {})
 
 
 def _schema_of(agent: Any, name: str, *, native: bool) -> dict[str, Any]:
@@ -257,22 +266,22 @@ def _wanted(
     usual = is_default_on(name) if stated is None else stated
     if stated is None and "enabled" in given:
         usual = bool(given["enabled"])
-        if not on and name not in agent.plugins.off_by_hand():
-            return None
     return None if on == usual else on
 
 
 def _plugin_options(
     agent: Any, name: str, before: Mapping[str, Any], defaults: Mapping[str, Any]
 ) -> dict[str, Any]:
-    values = agent.plugin_options.get(name)
-    if not values:
+    """The options of a plugin as they are now, over those ``before`` in its entry."""
+    values, given = agent.plugin_options.get(name), _given(defaults, name)
+    usual = {} if name == GATE else given
+    if not values and not usual:
         return dict(before)
     plugin = agent.plugins.get_plugin(name)
-    stated = plugin.current_options(dict(before))
     schema = plugin.option_schema() or {}
-    given = _given(defaults, name)
-    options = _options(stated, plugin.get_options(), values, given, schema)
+    keys = {*values, *(usual.keys() & schema.keys())}
+    stated = plugin.current_options(dict(before))
+    options = _options(stated, plugin.get_options(), keys, given, schema)
     return dict(before) if options == stated else options
 
 

@@ -14,7 +14,7 @@ name: cook
 system_prompt: You cook.
 input: {type: none}
 output: {type: none}
-tools: [read, bash, web_fetch]
+tools: [read, bash, web_fetch, web_search]
 subagents: [explore, critic]
 plugins: [{name: sandbox, options: {profile: READ_ONLY}}]
 triggers: [{type: schedule, name: morning, options: {daily_at: "08:00"}, prompt: Rise.}]
@@ -87,7 +87,15 @@ def test_what_was_switched_and_set_while_it_ran_is_kept(kt, tmp_path):
     everyone = "/settings/module-defaults/plugin"
     limit = {"tool_call_budget": {"soft": 8, "hard": 9}}
     kt.ask("PUT", f"{everyone}/budget", values=limit, enabled=True)
+    values = {"fallback": "duckduckgo"}
+    kt.ask("PUT", "/settings/module-defaults/tool/web_search", values=values)
     creature, session = kt.start(home / "creatures" / "cook")
+    # These were not there yet when the creature began.
+    values = {"need_content": True}
+    kt.ask("PUT", "/settings/module-defaults/tool/web_search", values=values)
+    values = {"repeat_failures": 5}
+    kt.ask("PUT", f"{everyone}/repeat_guard", values=values, enabled=False)
+    kt.ask("PUT", f"{everyone}/gems", values={}, enabled=True)
     fresh = kt.modules(creature)
     assert fresh["plugin", "budget"][0] is True
     before = kt.tools(creature)[0]
@@ -109,10 +117,13 @@ def test_what_was_switched_and_set_while_it_ran_is_kept(kt, tmp_path):
     asks = not fresh["plugin", "permgate"][0]
     switch("plugin", "permgate", asks)
     switch("plugin", "compact.auto", not fresh["plugin", "compact.auto"][0])
-    values = {"turn_budget": {"soft": 2, "hard": 3}}
+    values = {"turn_budget": {"soft": 2, "hard": 3}, "tool_call_budget": None}
     kt.ask("PUT", f"{creature}/modules/plugin/budget/options", values=values)
     values = {"fallback": "auto"}
     kt.ask("PUT", f"{creature}/modules/tool/web_fetch/options", values=values)
+    assert fresh["tool", "web_search"][1]["fallback"] == "duckduckgo"
+    values = {"fallback": "none"}
+    kt.ask("PUT", f"{creature}/modules/tool/web_search/options", values=values)
     diary = {"name": "diary", "transport": "stdio", "command": "no-such-program"}
     kt.ask("POST", f"{creature}/mcp", servers=[diary])
     switch("mcp", "diary", False)
@@ -142,10 +153,18 @@ def test_what_was_switched_and_set_while_it_ran_is_kept(kt, tmp_path):
     assert chosen["budget"] == {
         "name": "budget",
         "enabled": False,
-        "options": {"turn_budget": {"soft": 2, "hard": 3}},
+        "options": {"turn_budget": {"soft": 2, "hard": 3}, "tool_call_budget": None},
     }
-    assert chosen.keys() == {"budget", "sandbox", "permgate", "compact.auto"}
+    # What held there is written down where every new creature gets something else.
+    assert chosen["repeat_guard"]["options"] == {"repeat_failures": 3}
+    assert chosen["gems"] == {"name": "gems", "enabled": False}
+    switched = {"budget", "sandbox", "permgate", "compact.auto"}
+    assert chosen.keys() == {*switched, "repeat_guard", "gems"}
     assert written["mcp_servers"] == [{**diary, "enabled": False}]
+
+    # KT's own values stay where every new creature gets others.
+    options = {"fallback": "none", "need_content": False}
+    assert {"name": "web_search", "options": options} in written["tools"]
 
     wanted = {**now, ("tool", "group_wire"): fresh["tool", "group_wire"]}
     for gone in (("tool", "bash"), ("tool", "memory")):

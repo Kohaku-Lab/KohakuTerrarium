@@ -8,14 +8,9 @@ import { goStudio } from "@/state/tabs/useStudioRoute"
 import { useStudioWorkspace } from "@/features/studio/app/useStudioWorkspace"
 import { leaveForKeeper } from "@/features/studio/raise/begun"
 import { useI18n } from "@/platform/i18n/i18n"
-import { listText } from "@/platform/i18n/listText"
+import { leftBehind } from "@/state/tabs/leftBehind"
 
 const TAKEN = 409
-/** The kinds of what stays behind that are told in the same words. */
-const SWITCHED_OFF = ["tool", "subagent", "plugin", "skill"]
-
-/** The message about what stayed behind last. */
-let told = null
 
 export function useLeaving() {
   const { t } = useI18n()
@@ -23,23 +18,6 @@ export function useLeaving() {
   // The words of the menu, without the dots that promise a question.
   const title = () => t("shell.leave.team").replace(/\s*(…|\.{3})$/, "")
   const say = (err) => void ElMessage.error(err?.message || String(err))
-
-  /** Say what the files have no place for, until the user has read it. */
-  function tellBehind(left) {
-    told?.close()
-    told = null
-    if (!left?.length) return
-    const named = ({ creature, kind, name }) => {
-      const what = t(`shell.leave.behind.${SWITCHED_OFF.includes(kind) ? "off" : kind}`, { name })
-      return creature ? t("shell.leave.behind.of", { creature, what }) : what
-    }
-    told = ElMessage({
-      type: "warning",
-      message: t("shell.leave.behind", { what: listText(left.map(named)) }),
-      duration: 0,
-      showClose: true,
-    })
-  }
 
   /** What the user answers to a question; null when they leave it. */
   const answerOf = (asked) => asked.then((answer) => answer).catch(() => null)
@@ -50,7 +28,7 @@ export function useLeaving() {
       const saved = await raiseAPI.saveTeam(session, name, replace)
       if (ws.root === saved.root) void ws.refresh().catch(() => {})
       ElMessage.success(t("shell.leave.saved", { name: saved.name }))
-      tellBehind(saved.left)
+      leftBehind.value = saved.left || []
       return true
     } catch (err) {
       if (err?.status !== TAKEN) throw err
@@ -93,7 +71,7 @@ export function useLeaving() {
       else await openWorkspace(made.root)
       goStudio({ view: "creature", name: made.name })
       setAppMode("studio")
-      tellBehind(made.left)
+      leftBehind.value = made.left || []
     } catch (err) {
       say(err)
     }

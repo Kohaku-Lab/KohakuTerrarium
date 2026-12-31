@@ -6,6 +6,7 @@
       <NodeStoppedBar />
       <DiskFullBar />
       <ConvertingBar />
+      <LeftBehindBar />
       <ReplacedBar />
       <AtHand v-if="atHand" />
     </AuthGate>
@@ -44,6 +45,7 @@ import ServerBars from "@/features/shell/macro/ServerBars.vue"
 import CommandPalette from "@/features/shell/palette/CommandPalette.vue"
 import ConvertingBar from "@/features/shell/macro/ConvertingBar.vue"
 import DiskFullBar from "@/features/shell/macro/DiskFullBar.vue"
+import LeftBehindBar from "@/features/shell/macro/LeftBehindBar.vue"
 import NodeStoppedBar from "@/features/shell/macro/NodeStoppedBar.vue"
 import ShortcutHelp from "@/features/shell/commands/ShortcutHelp.vue"
 import ReplacedBar from "@/features/update/ReplacedBar.vue"
