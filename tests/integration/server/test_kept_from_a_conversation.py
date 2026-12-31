@@ -90,9 +90,12 @@ def test_what_was_switched_and_set_while_it_ran_is_kept(kt, tmp_path):
     values = {"fallback": "duckduckgo"}
     kt.ask("PUT", "/settings/module-defaults/tool/web_search", values=values)
     creature, session = kt.start(home / "creatures" / "cook")
-    # This one was not there yet when the creature began.
+    # These were not there yet when the creature began.
     values = {"need_content": True}
     kt.ask("PUT", "/settings/module-defaults/tool/web_search", values=values)
+    values = {"repeat_failures": 5}
+    kt.ask("PUT", f"{everyone}/repeat_guard", values=values, enabled=False)
+    kt.ask("PUT", f"{everyone}/gems", values={}, enabled=True)
     fresh = kt.modules(creature)
     assert fresh["plugin", "budget"][0] is True
     before = kt.tools(creature)[0]
@@ -114,7 +117,7 @@ def test_what_was_switched_and_set_while_it_ran_is_kept(kt, tmp_path):
     asks = not fresh["plugin", "permgate"][0]
     switch("plugin", "permgate", asks)
     switch("plugin", "compact.auto", not fresh["plugin", "compact.auto"][0])
-    values = {"turn_budget": {"soft": 2, "hard": 3}}
+    values = {"turn_budget": {"soft": 2, "hard": 3}, "tool_call_budget": None}
     kt.ask("PUT", f"{creature}/modules/plugin/budget/options", values=values)
     values = {"fallback": "auto"}
     kt.ask("PUT", f"{creature}/modules/tool/web_fetch/options", values=values)
@@ -150,9 +153,13 @@ def test_what_was_switched_and_set_while_it_ran_is_kept(kt, tmp_path):
     assert chosen["budget"] == {
         "name": "budget",
         "enabled": False,
-        "options": {"turn_budget": {"soft": 2, "hard": 3}},
+        "options": {"turn_budget": {"soft": 2, "hard": 3}, "tool_call_budget": None},
     }
-    assert chosen.keys() == {"budget", "sandbox", "permgate", "compact.auto"}
+    # What held there is written down where every new creature gets something else.
+    assert chosen["repeat_guard"]["options"] == {"repeat_failures": 3}
+    assert chosen["gems"] == {"name": "gems", "enabled": False}
+    switched = {"budget", "sandbox", "permgate", "compact.auto"}
+    assert chosen.keys() == {*switched, "repeat_guard", "gems"}
     assert written["mcp_servers"] == [{**diary, "enabled": False}]
 
     # KT's own values stay where every new creature gets others.

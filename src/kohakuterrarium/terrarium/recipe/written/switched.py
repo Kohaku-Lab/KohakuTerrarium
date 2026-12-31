@@ -266,22 +266,22 @@ def _wanted(
     usual = is_default_on(name) if stated is None else stated
     if stated is None and "enabled" in given:
         usual = bool(given["enabled"])
-        if not on and name not in agent.plugins.off_by_hand():
-            return None
     return None if on == usual else on
 
 
 def _plugin_options(
     agent: Any, name: str, before: Mapping[str, Any], defaults: Mapping[str, Any]
 ) -> dict[str, Any]:
-    values = agent.plugin_options.get(name)
-    if not values:
+    """The options of a plugin as they are now, over those ``before`` in its entry."""
+    values, given = agent.plugin_options.get(name), _given(defaults, name)
+    usual = {} if name == GATE else given
+    if not values and not usual:
         return dict(before)
     plugin = agent.plugins.get_plugin(name)
-    stated = plugin.current_options(dict(before))
     schema = plugin.option_schema() or {}
-    given = _given(defaults, name)
-    options = _options(stated, plugin.get_options(), values, given, schema)
+    keys = {*values, *(usual.keys() & schema.keys())}
+    stated = plugin.current_options(dict(before))
+    options = _options(stated, plugin.get_options(), keys, given, schema)
     return dict(before) if options == stated else options
 
 

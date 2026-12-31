@@ -174,7 +174,6 @@ def test_a_copy_of_the_session_has_all_of_the_choice(tmp_path):
         store.meta["agents"] = ["alice"]
         plugins = _PluginManager(names, by_default=["browser"])
         plugins.disable("budget")
-        plugins.disable("ui.apps", by_hand=False)
         persist_plugin_selection(_Agent(store=store, plugins=plugins), ["browser"])
         keep_settings(copy, saved_settings(store))
         assert dict(copy.state.items()) == dict(store.state.items())
@@ -182,7 +181,6 @@ def test_a_copy_of_the_session_has_all_of_the_choice(tmp_path):
         restore_selections(_Agent(store=copy, plugins=restored))
         assert restored.is_enabled("browser") and not restored.is_enabled("budget")
         assert "browser" in restored.default_on_names()
-        assert restored.off_by_hand() == {"budget"}
 
 
 class TestRuntimeToggleIsPersisted:
