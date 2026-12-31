@@ -62,7 +62,14 @@ function boundRecognizer(engine, life) {
     })
     try {
       if (stop.signal.aborted) throw abortReason(stop.signal)
-      return await Promise.race([engine({ ...request, signal: stop.signal }), stopped])
+      const input = { ...request, signal: stop.signal }
+      const preview = input.preview
+      if (typeof preview === "function") {
+        input.preview = (text) => {
+          if (!life?.aborted) preview(text)
+        }
+      }
+      return await Promise.race([engine(input), stopped])
     } finally {
       stop.signal.removeEventListener("abort", refuse)
       for (const unlink of links) unlink()

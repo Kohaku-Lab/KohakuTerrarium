@@ -205,13 +205,16 @@ describe("ui extension loader", () => {
     const engine = async ({ samples, language }) => `${samples.length}:${language}`
     let waiting = null
     let liveWaiting = null
+    let finishedPreview
     const live = async ({ audio, language, signal, preview }) => {
       if (language === "wait") {
         liveWaiting = signal
+        signal.addEventListener("abort", () => queueMicrotask(() => preview("late")))
         return new Promise(() => {})
       }
       let count = 0
       for await (const chunk of audio) count += chunk.length
+      finishedPreview = preview
       preview(`${count}`)
       return `live:${count}:${language}`
     }
@@ -262,17 +265,20 @@ describe("ui extension loader", () => {
         yield new Int16Array(3)
         yield new Int16Array(5)
       }
-      expect(
-        await loaded.live({ audio: chunks(), language: "zh-CN", preview: (t) => previews.push(t) }),
-      ).toBe("live:8:zh-CN")
+      const preview = (text) => previews.push(text)
+      expect(await loaded.live({ audio: chunks(), language: "zh-CN", preview })).toBe(
+        "live:8:zh-CN",
+      )
       expect(previews).toEqual(["8"])
-      const pendingLive = loaded.live({ audio: chunks(), language: "wait" })
+      const pendingLive = loaded.live({ audio: chunks(), language: "wait", preview })
       const pending = loaded({ samples: new Int16Array([1]), language: "wait" })
       unloadUiExtensions()
       await expect(pending).rejects.toMatchObject({ name: "AbortError" })
       await expect(pendingLive).rejects.toMatchObject({ name: "AbortError" })
       expect(waiting.aborted).toBe(true)
       expect(liveWaiting.aborted).toBe(true)
+      finishedPreview("after unload")
+      expect(previews).toEqual(["8"])
     } finally {
       runtime.ensureLoaded = ensure
     }
