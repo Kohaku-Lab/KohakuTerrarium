@@ -191,6 +191,7 @@ class ExternalTurnMixin:
         messages = self._mirrored(events)
         await self.refresh_kept_notes()
         self.settle_system_prompt()
+        self._note_turn_events(events)
         self._inputs = inputs
         return messages
 
@@ -344,6 +345,7 @@ class ExternalTurnMixin:
         self._join_claimed(claimed)
         self._event_inbox.take_out(claimed)
         events = [env.event for env in claimed]
+        self._note_turn_events(events)
         for message in self._mirrored(events):
             self.controller.conversation.append_message(message)
         await self._show_claimed(events)
