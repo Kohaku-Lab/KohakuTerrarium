@@ -169,6 +169,13 @@ class HeldMessages:
                 line.take_off(before)
             self._enqueue(new, waiting)
 
+    def rename(self, now: Callable[[Any], Any]) -> None:
+        """Send what waits or is on its way to what ``now`` makes of its target."""
+        for target in self.targets():
+            goal = self._moves.get(target, target)
+            if now(goal) != goal:
+                self.move(target, now(goal))
+
     def put(
         self, target: Hashable, message: Any, number: int | None = None
     ) -> asyncio.Future[Delivery]:

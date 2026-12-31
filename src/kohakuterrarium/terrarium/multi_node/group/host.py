@@ -130,7 +130,11 @@ class GroupHost:
         home = HOST_NODE if here else graph_homes(self.service).get(graph_id, machine)
         if home != machine:
             raise UnknownAskerError(f"{machine!r} does not run {graph_id!r}")
-        record, key = self.service._record, (peer, machine, graph_id, channel)
+        record = self.service._record
+        # A machine that is late with a new name asks by the one before.
+        for note in record.renamed_channels.of([graph_id]):
+            channel = note.new if note.old == channel else channel
+        key = (peer, machine, graph_id, channel)
         if booked and (key in record.subscriptions or key in self.service._cross_subs):
             return True
         return may_return(self.service, graph_id)

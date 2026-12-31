@@ -9,6 +9,7 @@ from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.errors import ChannelRenameError
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.machines.answers.terrarium import broadcast
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.tools.send import SendChannelTool
@@ -91,6 +92,35 @@ async def test_nothing_said_meanwhile_is_lost_or_comes_twice(tmp_path, monkeypat
             assert sorted(heard[hearer]) == sorted(said[speaker])
         assert await _names(one, team) == [[("hall",)], [("hall",)]]
         assert {row.name for row in await one.service.list_channels(graph)} == {"hall"}
+
+
+async def test_a_message_that_comes_in_while_its_channel_is_renamed_arrives(
+    tmp_path, monkeypatch
+):
+    """Fault: it was looked for by the name it came with, and given up in the end."""
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
+    came, renamed = asyncio.Event(), asyncio.Event()
+    taken_in = broadcast.was_taken_in
+
+    async def slow_file(store, message_id):
+        came.set()
+        await renamed.wait()
+        return await taken_in(store, message_id)
+
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        team = await _team(one)
+        monkeypatch.setattr(broadcast, "was_taken_in", slow_file)
+        here, there = one.node.engine, one.engine
+        room = _room(here, team["lead"])
+        await _room(there, team["far"]).send(ChannelMessage("far", "the pier is wet"))
+        await asyncio.wait_for(came.wait(), 20)
+        # The other machine is late with the new name.
+        graphs = [team[name].graph_id for name in ("lead", "far")]
+        await here.rename_channel(graphs[0], "talk", "plans", team=graphs)
+        renamed.set()
+        await wait_until(
+            lambda: "the pier is wet" in [m.content for m in room.history], timeout=10
+        )
 
 
 async def test_a_name_that_is_taken_changes_nothing(tmp_path, monkeypatch):

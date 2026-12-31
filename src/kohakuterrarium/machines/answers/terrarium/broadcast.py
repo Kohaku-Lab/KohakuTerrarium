@@ -8,7 +8,14 @@ but are marked so the persistence hook does not broadcast them again.
 import asyncio
 import time
 from collections import Counter
-from collections.abc import Callable, Collection, Coroutine, Iterable, Mapping
+from collections.abc import (
+    Awaitable,
+    Callable,
+    Collection,
+    Coroutine,
+    Iterable,
+    Mapping,
+)
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from functools import partial
@@ -264,9 +271,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             keys |= renamed
         for graph_id in known:
             self._hearers.rename(graph_id, old, new)
-        for key in self._held.targets():
-            if now(key) != key:
-                self._held.move(key, now(key))
+        self._held.rename(now)
 
     def _earlier_ids(self, graphs: set[str], old: str, new: str) -> set[str]:
         """What ``graphs`` were called before a merge or split, as far as still used."""
@@ -328,31 +333,27 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
 
         Returns how it fared with each. A peer out of reach stays subscribed and
         gets the message when it is back; one that no longer listens does not. The
-        pictures in it go along.
+        pictures in it go along. It is in the queues once this returns, where a new name
+        of the channel reaches it.
         """
-        peers = sorted(self._heard_as(graph_id, channel).items())
-        return self._send_to(peers, graph_id, channel, wire_message)
-
-    async def _send_to(
-        self,
-        peers: list[tuple[str, str]],
-        graph_id: str,
-        channel: str,
-        wire_message: dict[str, Any],
-    ) -> dict[str, Delivery]:
         store = self._engine._session_stores.get(graph_id)
         path = getattr(store, "path", None)
         session = str(path) if path else None
-        await self._send_beside(graph_id, channel, wire_message, session)
-        outcomes = await asyncio.gather(
-            *(
-                self._held.send(
-                    (peer, known_as, channel), _Forward(dict(wire_message), session)
-                )
-                for peer, known_as in peers
+        on_the_way = {
+            peer: self._held.put(
+                (peer, known_as, channel), _Forward(dict(wire_message), session)
             )
-        )
-        return {peer: how for (peer, _known_as), how in zip(peers, outcomes)}
+            for peer, known_as in sorted(self._heard_as(graph_id, channel).items())
+        }
+        beside = self._send_beside(graph_id, channel, wire_message, session)
+        return self._outcomes(beside, on_the_way)
+
+    @staticmethod
+    async def _outcomes(
+        beside: Awaitable[None], on_the_way: dict[str, Awaitable[Delivery]]
+    ) -> dict[str, Delivery]:
+        await beside
+        return {peer: await how for peer, how in on_the_way.items()}
 
     async def _send_beside(
         self,
@@ -846,7 +847,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 self._listening(*self._place_of(msg))
                 return {"hears": True}
             case "inject":
-                return await self._op_inject(self._place_of(msg), msg.body)
+                return await self._op_inject(msg)
             case _:
                 return {
                     "error": {
@@ -901,21 +902,23 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         known = (sender_node, graph_id, channel) in self._heard
         raise KeyError(text) if known else _NotYetError(text)
 
-    async def _op_inject(self, place: Key, body: dict[str, Any]) -> dict[str, Any]:
+    async def _op_inject(self, msg: AppMessage) -> dict[str, Any]:
         """Replay a peer's send through the local channels subscribed to it.
 
         Local listeners run normally; the injected marker prevents the
         persistence callback from forwarding the message again. One that comes again
         goes only to the graphs that did not have it, which the file of a session that
-        is being resumed tells once that is over.
+        is being resumed tells once that is over. The channel may get another name
+        meanwhile.
         """
-        for graph_id in self._local_channels(*place):
+        for graph_id in self._local_channels(*self._place_of(msg)):
             await self._engine._restoring_stores.until_over(graph_id)
-        message = body.get("message") or {}
+        message = msg.body.get("message") or {}
         msg_id = message.get("message_id") or ""
         # Without the channel, which may have another name when the message comes again.
-        seen_as = (*place[:2], msg_id)
-        before = await self._taken_before(place, msg_id)
+        seen_as = (*self._place_of(msg)[:2], msg_id)
+        before = await self._taken_before(self._place_of(msg), msg_id)
+        place = self._place_of(msg)
         had = self._seen.had_by(seen_as) | before if msg_id else frozenset()
         found = self._local_channels(*place) if had else self._listening(*place)
         # A graph that merged or split since is known by its creatures.

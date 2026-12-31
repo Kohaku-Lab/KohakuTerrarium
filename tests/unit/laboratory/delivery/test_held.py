@@ -54,6 +54,25 @@ async def test_messages_wait_and_arrive_in_order():
     assert not held._pumps and not held._queues
 
 
+async def test_a_target_renamed_twice_while_a_message_is_on_its_way_gets_it():
+    """Fault: it went to the name in between, which nobody has any more."""
+    answers, tried = asyncio.Event(), []
+
+    async def deliver(name, _message):
+        tried.append(name)
+        await answers.wait()
+        return Delivery.ARRIVED if name == "hall" else Delivery.HELD
+
+    held = HeldMessages(deliver, Target().give_up, retry_seconds=0.02)
+    sent = held.put("talk", "hello")
+    await wait_until(lambda: tried)
+    for old, new in (("talk", "plans"), ("plans", "hall")):
+        held.rename(lambda name, old=old, new=new: new if name == old else name)
+    answers.set()
+    assert await sent is Delivery.ARRIVED
+    assert tried == ["talk", "hall"]
+
+
 def _line(tmp_path, target):
     """What a process has: its messages, on the shelf that the next one opens."""
     held = HeldMessages(
