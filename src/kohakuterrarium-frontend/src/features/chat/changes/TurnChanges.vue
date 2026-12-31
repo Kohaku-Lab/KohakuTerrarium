@@ -1,17 +1,22 @@
 <template>
-  <section v-if="files.length" class="kt-v2-line kt-turn-changes" :class="{ 'is-folded': folded }" data-test="turn-changes">
+  <section v-if="files.length" class="kt-v2-line kt-turn-changes" data-test="turn-changes">
     <div class="kt-turn-changes__row">
-      <component :is="folded ? 'button' : 'div'" class="kt-turn-changes__head" v-bind="folded ? { type: 'button', 'aria-expanded': open, 'data-test': 'turn-changes-toggle' } : {}" @click="open = !open">
+      <button type="button" class="kt-turn-changes__head" :aria-expanded="open" data-test="turn-changes-toggle" @click="open = !open">
         <span class="i-carbon-document-multiple-01 shrink-0" aria-hidden="true" />
-        <span class="truncate" :class="{ 'font-semibold': !folded }">{{ t("change.files", { n: files.length }) }}</span>
+        <span class="truncate">{{ t("change.files", { n: files.length }) }}</span>
         <span v-if="undone" class="shrink-0 text-warm-500" data-test="turn-changes-undone">{{ t("change.undone") }}</span>
         <ChangeCounts v-else :counts="counts" />
-        <span v-if="folded" class="i-carbon-chevron-down shrink-0 kt-text-micro transition-transform" :class="open ? 'rotate-180' : ''" aria-hidden="true" />
-      </component>
-      <UndoButton v-if="changed" :host="host" :items="items" :label="t('change.undoTurn')" @problem="problem = $event" />
+        <span class="i-carbon-chevron-down shrink-0 kt-text-micro transition-transform" :class="open ? 'rotate-180' : ''" aria-hidden="true" />
+      </button>
+      <span v-if="changed && possible && turn.commands.length" class="kt-turn-changes__stays text-warm-600 dark:text-warm-400" data-test="turn-changes-commands" @click="open = !open">
+        <span class="whitespace-nowrap">{{ t("change.commandsStay") }}</span>
+      </span>
+      <span v-if="changed" class="kt-turn-changes__undo">
+        <UndoButton :host="host" :items="items" :label="t('change.undoTurn')" @problem="problem = $event" />
+      </span>
     </div>
     <p v-if="problem" class="kt-turn-changes__note text-[color:var(--kg-ink-amber)]" role="status" data-test="turn-changes-problem">{{ problem }}</p>
-    <div v-if="open || !folded" data-test="turn-changes-list">
+    <div v-if="open" data-test="turn-changes-list">
       <div v-for="(file, at) in shown" :key="file.path" class="kt-v2-line kt-turn-changes__row border-t">
         <component :is="press ? 'button' : 'div'" :type="press ? 'button' : undefined" class="kt-turn-changes__file" :title="signsShown(file.path)" :data-test="`turn-file-${at}`" @click="press?.(at)">
           <span class="flex-1 min-w-0">
@@ -25,7 +30,7 @@
       </div>
       <button v-if="files.length > shown.length" type="button" class="kt-v2-line kt-turn-changes__all border-t" data-test="turn-changes-all" @click="all = true">{{ t("touch.files.showAll", { n: files.length }) }}</button>
     </div>
-    <CommandsStay v-if="changed && (open || problem || !folded)" :commands="turn.commands" class="kt-v2-line kt-turn-changes__note border-t" />
+    <CommandsStay v-if="changed && (open || problem)" :commands="turn.commands" class="kt-v2-line kt-turn-changes__note border-t" />
   </section>
 </template>
 
@@ -49,15 +54,13 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * What the turn that ends at message `index` changed in files, to look at and to take back
- * where the page can: a card, or one line that opens to it where the place is narrow
- * (`folded`). A press shows the change of a file, with `show(list, at)` where the page has a
- * page for that, else in the file.
+ * where the page can: one line that opens to the list of them. A press shows the change of a
+ * file, with `show(list, at)` where the page has a page for that, else in the file.
  */
 const props = defineProps({
   messages: { type: Array, required: true },
   index: { type: Number, required: true },
   creature: { type: String, required: true },
-  folded: { type: Boolean, default: false },
   show: { type: Function, default: null },
 })
 
@@ -70,7 +73,7 @@ const open = ref(false)
 const all = ref(false)
 const problem = ref("")
 const { turn, items, counts, pwd } = useTurnChanges(props, host)
-const { undone } = useUndoing(
+const { possible, undone } = useUndoing(
   host,
   () => items.value,
   () => {},
@@ -99,19 +102,14 @@ const press = computed(() => {
 <style scoped>
 .kt-turn-changes {
   align-self: flex-start;
-  width: 100%;
+  min-width: min(22rem, 100%);
+  max-width: 100%;
   margin-block: 0.5rem 0.25rem;
   border-width: 1px;
   border-style: solid;
-  border-radius: 0.75rem;
+  border-radius: 0.5rem;
   font-size: var(--kt-fs-caption);
   overflow: hidden;
-}
-.kt-turn-changes.is-folded {
-  width: auto;
-  min-width: min(22rem, 100%);
-  max-width: 100%;
-  border-radius: 0.5rem;
 }
 .kt-turn-changes__row {
   display: flex;
@@ -122,11 +120,38 @@ const press = computed(() => {
 }
 /* Undo goes below what changed where both have no room. */
 .kt-turn-changes__row:has(> .kt-turn-changes__head) {
-  row-gap: 0;
+  gap: 0 1rem;
   flex-wrap: wrap;
 }
-.kt-turn-changes__row > .kt-turn-changes__head ~ * {
-  margin-inline-start: auto;
+/* Words that end a row stand above those of Undo, whose button reaches further. */
+.kt-turn-changes__row:has(> .kt-turn-changes__undo) {
+  padding-inline-end: 0.875rem;
+}
+/* One row high: without room for its words they wrap below it, out of sight. The list says the same. */
+.kt-turn-changes__stays {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  justify-content: flex-end;
+  column-gap: 1rem;
+  min-width: 0;
+  height: 1.5em;
+  margin-inline-start: -1rem;
+  line-height: 1.5;
+  overflow: hidden;
+  cursor: pointer;
+}
+.kt-turn-changes__stays::before {
+  width: 0;
+  height: 100%;
+  content: "";
+}
+.kt-turn-changes__undo {
+  display: flex;
+  align-items: center;
+  min-height: 2.25rem;
+  margin-inline: auto -0.5rem;
 }
 .kt-turn-changes__head,
 .kt-turn-changes__file,
@@ -148,6 +173,9 @@ const press = computed(() => {
 .kt-turn-changes__head {
   flex: 1 1 auto;
   min-height: 2.25rem;
+}
+.kt-turn-changes__head:has(+ .kt-turn-changes__stays) {
+  flex-grow: 0;
 }
 @media (pointer: coarse) {
   .kt-turn-changes__head,

@@ -18,7 +18,6 @@ shown in the conversation when the question goes without it.
 """
 
 import asyncio
-import shutil
 import time
 import uuid
 from collections.abc import Collection
@@ -40,10 +39,10 @@ from kohakuterrarium.terminal.ktui.asked.card import (
     SHOW_ALL,
     Former,
 )
-from kohakuterrarium.terminal.ktui.asked.pending import Pending, clip_rows
+from kohakuterrarium.terminal.ktui.asked.fitting import Fitting
+from kohakuterrarium.terminal.ktui.asked.pending import Pending
 from kohakuterrarium.terminal.ktui.view.calls.change import drawn
 from kohakuterrarium.terminal.ktui.view.signs import ASKS
-from kohakuterrarium.terminal.ktui.keys.stack import CHAT
 from kohakuterrarium.terminal.ktui.words import many, say
 from kohakuterrarium.utils.logging import get_logger
 
@@ -61,9 +60,6 @@ UNSEEN_SECONDS = 0.3
 FOLLOWS_SECONDS = 2.0
 # enter that follows another one this soon is held down or pressed twice
 AGAIN_SECONDS = 0.8
-NOTICE_ROWS = 5
-# of a question its creature goes on without
-GOES_ON_ROWS = 2
 
 
 def away_at(pending: Pending) -> str:
@@ -110,6 +106,7 @@ class Interactions:
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
         self.app = shell.app
+        self.fitting = Fitting(shell)
         self.items: list[Pending] = []
         # the one ktui came to this session for: it opens by itself
         self.wanted = ""
@@ -121,11 +118,15 @@ class Interactions:
         # when enter was last pressed in the input
         self._entered = 0.0
         self._notice: Node | None = None
+        # what shows what the announced one is about: in the notice, or on the Work page
+        self._told: Node | None = None
         self._clipped = False
         self._open: tuple[Pending, asyncio.Task] | None = None
-        # its dialog as it is drawn, the title of that, and whether it takes the keys
+        # its dialog as it is drawn, what of that follows the terminal and the queue (None: it
+        # is another dialog on the way to the answer), and whether it takes the keys
         self._dialog: Node | None = None
-        self._head = ""
+        self._form: dict[str, Any] | None = None
+        self._plain: str | None = None
         self._takes_keys = False
         # the one that opened by itself after an answer
         self._followed: Pending | None = None
@@ -385,51 +386,59 @@ class Interactions:
         self.redraw()
 
     def redraw(self) -> None:
-        """The notice, fitted to the screen: the question, what it is about, how to answer."""
-        if self._notice is not None:
-            self._notice.remove()
-            self._notice = None
-        pending = self.current
-        if pending is None or not self.app.running:
-            return
-        self._title()
-        if self.shell.chrome.reads(f"ask:{pending.id}"):
+        """The notice, fitted to the screen, and the open dialog with it, in one frame."""
+        with self.app.batch():
+            if self._notice is not None:
+                self._notice.remove()
+            self._notice = self._told = None
+            if self.current is not None and self.app.running:
+                self._draw_notice(self.current)
+                self._reshape()
+
+    def _draw_notice(self, pending: Pending) -> None:
+        """The question, what it is about, how to answer."""
+        item = f"ask:{pending.id}"
+        if self.shell.chrome.reads(item):
             # the Work page shows all of it
             self._clipped = False
+            self._told = self.shell.chrome.told(item)
             return
         opened = self._open is not None and self._open[0] is pending
-        width, rows = self._room(opened)
-        if not (pending.waits or opened):
-            rows = min(rows, GOES_ON_ROWS)
-        said = pending.lines(context=1 if opened else 0)
-        text = "\n".join(line for line, _ in said)
-        body, hidden = clip_rows(text, width, rows)
-        if hidden == 1:
-            # the last line takes no more room than the note that it is missing
-            whole, left = clip_rows(text, width, rows + 1)
-            body, hidden = (body, hidden) if left else (whole, left)
-        self._clipped = hidden > 0 or len(said) < len(pending.lines())
-        shown = body.split("\n") if body else []
-        tones = [tone for _, tone in said]
-        lines: list[Component] = [drawn(zip(shown, tones))] if shown else []
-        if hidden:
-            more = many(hidden, "… {n} more line", "… {n} more lines")
-            lines.append(Text(more, tone="muted"))
-        hint = self._hint(pending, opened and self._takes_keys)
-        lines.append(Text(hint, tone="muted"))
+        if opened and self.fitting.alone:
+            self._clipped = not self.fitting.says_all(pending)
+            return
+        told = self.fitting.told(pending, opened)
+        self._clipped = not told.is_whole
+        beside = [self._who(pending), self._place(pending)]
+        more = told.hidden and many(told.hidden, "… {n} more line", "… {n} more lines")
+        answering = opened and self._takes_keys
+        keys = say("answer below") if answering else say(self._keys())
+        hints = self._hints(pending)
+        below: list[str] = []
+        if self.fitting.is_short:
+            notes = [*beside, *hints, more or ""]
+            beside = self.fitting.beside(pending, notes, "" if answering else keys)
+        else:
+            below = [more or "", " · ".join([keys, *hints])]
         self._told_keys = self._keys()
         spec = Cell(
             role="system",
             icon=ASKS,
             title=pending.title,
-            detail=" · ".join(
-                p for p in (self._who(pending), self._place(pending)) if p
-            )
-            or None,
+            detail=" · ".join(filter(None, beside)) or None,
             tone="attention",
-            children=lines,
         )
-        self._notice = self.app.live.add(spec, index=0)
+        self._notice = self._told = self.app.live.add(spec, index=0)
+        # what it is about is a node of its own, which the dialog names
+        rest = 0 if pending.runs_on else pending.rest
+        if told.lines[:rest]:
+            self._notice.add(drawn(told.lines[:rest]))
+        about = told.lines[rest:]
+        shows = self._notice.add(drawn(about)) if about else None
+        if pending.gist[0]:
+            self._told = shows
+        for note in filter(None, below):
+            self._notice.add(Text(note, tone="muted"))
 
     def _who(self, pending: Pending) -> str:
         """Who asks, where that can be more than one, and on which other machine."""
@@ -445,27 +454,47 @@ class Interactions:
         at = self._answered + self.items.index(pending) + 1
         return say("{at} of {n}", at=at, n=whole)
 
-    def _title(self) -> None:
-        """The open dialog says which one of how many it is, also when that changes."""
-        if self._dialog is None or self._open is None:
-            return
-        pending = self._open[0]
-        head = pending.head(self._who(pending), self._place(pending))
-        if head != self._head:
-            self._head = head
-            self._dialog.update(**{pending.HEAD[self._dialog.kind]: head})
+    def _head(self, pending: Pending) -> str:
+        """What is asked, by whom, and which one of how many it is."""
+        return pending.head(self._who(pending), self._place(pending))
 
-    def _hint(self, pending: Pending, opened: bool) -> str:
-        said = [say("answer below") if opened else say(self._keys())]
+    def _shaped(self, pending: Pending, spec: Component) -> Component:
+        """The dialog ``spec`` as there is room for it now."""
+        self._plain = getattr(spec, "placeholder", None)
+        head = self._head(pending)
+        self._form = self.fitting.form(
+            pending, spec.kind, head, self._plain, self._told
+        )
+        for name, value in self._form.items():
+            setattr(spec, name, value)
+        return spec
+
+    def _reshape(self) -> None:
+        """The open dialog follows the size of the terminal and the queue; what is chosen and
+        typed in it stays."""
+        if self._dialog is None or self._open is None or self._form is None:
+            return
+        pending, kind = self._open[0], self._dialog.kind
+        head, told = self._head(pending), self._told
+        form = self.fitting.form(pending, kind, head, self._plain, told)
+        changed = {k: v for k, v in form.items() if v != self._form.get(k)}
+        if changed:
+            self._form = form
+            self._dialog.update(**changed)
+
+    def _hints(self, pending: Pending) -> list[str]:
+        """What there is to know of the answer besides how to give it."""
+        opened = self._open is not None and self._open[0] is pending
+        said = []
         if then := after(pending):
             said.append(then)
         elif not pending.waits:
             said.append(say("it goes on without the answer"))
-        if self.count > 1 and not opened:
+        if self.count > 1 and not (opened and self._takes_keys):
             said.append(say("alt+j the next one"))
         if until := pending.deadline():
             said.append(say("answer by {time}", time=until))
-        return " · ".join(said)
+        return said
 
     def _keys(self) -> str:
         """Which keys open it; enter sends what is written."""
@@ -476,17 +505,6 @@ class Interactions:
         """The input got its first letter or lost its last one."""
         if self._notice is not None and self._told_keys != self._keys():
             self.redraw()
-
-    def _room(self, opened: bool) -> tuple[int, int]:
-        """The cells and rows the notice's body may take: what the live region surely shows
-        beside the side panels, the question and the hints."""
-        columns, lines = shutil.get_terminal_size((100, 30))
-        if self.shell.mode == "fullscreen":
-            width, rows = self.shell.chrome.columns(CHAT) - 4, lines // 3 - 4
-        else:
-            width, rows = columns - 6, lines // 2 - 4
-        rows = max(2, rows)
-        return max(24, width), rows if opened else min(NOTICE_ROWS, rows)
 
     # -- answering ------------------------------------------------------
 
@@ -587,11 +605,15 @@ class Interactions:
 
         def opened(node: Node) -> None:
             self._dialog = node
-            self._title()
+            self._reshape()
             self.app.on("change", node)(typed)
             if not self._takes_keys:
                 self._takes_keys = True
                 self.redraw()
+
+        def dialog_now() -> Component:
+            clipped, short = self._clipped or more, self.fitting.is_short
+            return self._shaped(pending, pending.dialog(clipped, short))
 
         def following(answer: Any) -> Component | None:
             """The line for words, which stays while nothing stands in it, or the one
@@ -602,6 +624,7 @@ class Interactions:
             option = asked.words_with(spec, str(answer))
             if option is not None and not pending.in_words:
                 picked = str(answer)
+                self._form = None
                 title = f"{pending.title} · {option['label']}"
                 wanted = {"placeholder": option["remark"]}
                 return asked.words_dialog(title, wanted, pending.typed)
@@ -609,12 +632,11 @@ class Interactions:
                 pending.in_words = True
             elif str(answer).strip() or pending.spec is None or pending.remarks:
                 return None
-            return pending.dialog(self._clipped or more, self._head)
+            return dialog_now()
 
         try:
             while answer in (SHOW_ALL, REMARK, LEAVE_OUT):
-                self._head = pending.head(self._who(pending), self._place(pending))
-                shown = pending.dialog(self._clipped or more, self._head)
+                shown = dialog_now()
                 answer = await self.shell.dialog(shown, opened, unseen, following)
                 unseen = 0.0
                 if answer == SHOW_ALL:

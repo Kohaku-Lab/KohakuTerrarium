@@ -35,7 +35,7 @@ tags:
 | `Ctrl+Enter`、`Cmd+Enter` | 一定发送 |
 | `Shift+Enter` | 一定换行 |
 | `Esc` | 停止生物 |
-| `Ctrl+Shift+Space` | 对输入框[语音输入](voice.md) |
+| `Ctrl+Shift+Space`；Mac 上是 `⌃⇧V` | 往输入框里[语音输入](voice.md) |
 | `/`、`@` | [命令和技能](conversation.md#命令)、[文件和生物](conversation.md#指定文件或生物) |
 
 单按 `Enter` 做什么，每台设备单独设：设置 → **外观** → **这台设备的 Enter 键**。所有给生物发消息的地方都按这个来。

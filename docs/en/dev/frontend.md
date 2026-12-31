@@ -122,8 +122,8 @@ A change without a place in the log, which the page made itself, is noted with `
 in the log yet (an answer, a message, the state of a widget) lies over every history until the server has it. So a handler of a
 new kind of frame needs no care of its own; a new action of the page that changes rows calls `_changedHere`.
 
-What a turn changed is one card, `features/chat/changes/TurnChanges.vue`, on every surface: whole where there is room, one
-line that opens to it with `folded` (a node, the side of Workspace), and with `show` on the phone, which has a page for one
+What a turn changed is one card, `features/chat/changes/TurnChanges.vue`, on every surface: a line with the
+count of files, the lines and **Undo this turn**, which opens to the list; with `show` on the phone, which has a page for one
 change. The answer to a command that a person typed is a row of the log (`session/command_answers.py`), so a reloaded and a
 saved conversation show it. It also goes to every window that has the conversation open, which knows by `answer_id` one it has
 already; until the log is read the page shows its own copy (`features/chat/store/commandResults.js`).

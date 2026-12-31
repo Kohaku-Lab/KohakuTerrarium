@@ -10,6 +10,7 @@ from types import FrameType
 
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.hosting.ending import end_command_soon
+from kohakuterrarium.utils.process.limits import not_heard
 
 INTERRUPTED = 130
 # What Ctrl+C raises: ``asyncio.run`` lets the second through when it comes just as a
@@ -66,7 +67,7 @@ class StoppedRun:
         if number != getattr(signal, "SIGBREAK", None):
             self._code = 128 + number
         interrupt = signal.getsignal(signal.SIGINT)
-        if not callable(interrupt):
+        if interrupt is not_heard or not callable(interrupt):
             raise KeyboardInterrupt
         interrupt(signal.SIGINT, frame)
 

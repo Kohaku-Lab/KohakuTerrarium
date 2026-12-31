@@ -36,7 +36,7 @@ Keys for tabs side by side: [Tabs](interface.md#tabs). On the line between two p
 | `Ctrl+Enter`, `Cmd+Enter` | Send, always |
 | `Shift+Enter` | Begin a line, always |
 | `Esc` | Stop the creature |
-| `Ctrl+Shift+Space` | [Speak](voice.md) into the message box |
+| `Ctrl+Shift+Space`; on a Mac `⌃⇧V` | [Speak](voice.md) into the message box |
 | `/`, `@` | [Commands and skills](conversation.md#commands), [files and creatures](conversation.md#name-a-file-or-a-creature) |
 
 What Enter alone does is chosen for each device: Settings → **Appearance** → **Enter key on this device**. It holds wherever you

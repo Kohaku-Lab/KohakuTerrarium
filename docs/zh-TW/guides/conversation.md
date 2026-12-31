@@ -39,15 +39,15 @@ tags:
 
 ### 把改動收回來
 
-改了檔案的呼叫會顯示改之前和改之後的那幾行。一輪結束時，有一張卡片列出這一輪改過的所有檔案。
+改了檔案的呼叫會顯示改之前和改之後的那幾行。一輪結束時，回答下面有一行寫著這一輪改了幾個檔案，點一下就會列出來。
 
-<img class="when-light" src="../pictures/chat-undo-light.webp#gh-light-mode-only" alt="一輪結束時的卡片：改了兩個檔案，各有復原鈕，也能整輪復原" width="480">
-<img class="when-dark" src="../pictures/chat-undo-dark.webp#gh-dark-mode-only" alt="一輪結束時的卡片：改了兩個檔案，各有復原鈕，也能整輪復原" width="480">
+<img class="when-light" src="../pictures/chat-undo-light.webp#gh-light-mode-only" alt="一輪結束時的那一行，已經點開：改了兩個檔案，各有復原鈕，也能整輪復原" width="460">
+<img class="when-dark" src="../pictures/chat-undo-dark.webp#gh-dark-mode-only" alt="一輪結束時的那一行，已經點開：改了兩個檔案，各有復原鈕，也能整輪復原" width="460">
 
 - 可以只**復原**一處、一個檔案，或按**復原這一輪**。反悔了按**重做**。
 - 你自己寫的內容會留著：某一處的那幾行如果已經變了，KT 就保持現狀，並且告訴你。
 - 生物會在你的下一則訊息知道這件事。
-- `bash` 之類的指令改的檔案列在卡片上，保持改過的樣子。
+- `bash` 之類的指令改的檔案不會復原。點開後看得到是哪些指令；寬度夠的時候，那一行也會註明。
 
 同樣的位置在[工作區的編輯器](workspace.md#生物改過的行)裡也有標記。
 

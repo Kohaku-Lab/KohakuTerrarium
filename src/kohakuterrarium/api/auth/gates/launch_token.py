@@ -5,7 +5,8 @@ The desktop shell starts the server with ``KT_DESKTOP_LAUNCH_TOKEN`` set and ope
 the same URL without it and receives an ``HttpOnly; SameSite=Strict`` cookie; every
 other HTTP request and WebSocket handshake must carry that cookie, except those of
 ``kt-link``, which bring an invitation or a key of their own, and those of a program
-that joined with a signature (``program_pass.py``). A request that the entrance for paired
+that joined with a signature (``program_pass.py``) and those for the UI files of a package,
+whose address holds a token (``asset_token.py``). A request that the entrance for paired
 devices let in passes: it was checked there. With no token configured the middleware is
 not installed.
 
@@ -31,6 +32,7 @@ from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from kohakuterrarium.api.auth.gates.asset_token import scope_has_valid_asset_token
 from kohakuterrarium.api.auth.gates.caller import came_another_way
 from kohakuterrarium.api.auth.gates.entrance_mark import device_of
 from kohakuterrarium.api.auth.gates.let_in_names import LetInNames
@@ -183,6 +185,8 @@ class LaunchTokenMiddleware:
                 return
         if came_another_way(HTTPConnection(scope)):
             await self._names(self._app, scope, receive, send)
+        elif scope_has_valid_asset_token(scope):
+            await self._app(scope, receive, send)
         else:
             await self._refuse(scope, receive, send, _WINDOW_ONLY)
 

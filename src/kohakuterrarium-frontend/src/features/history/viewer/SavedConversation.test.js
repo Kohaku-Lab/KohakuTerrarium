@@ -247,8 +247,7 @@ it("shows below each answer what its turn changed, also when a turn comes above 
   ]
   await flushPromises()
   expect(cards()).toHaveLength(1)
-  expect(cards()[0]).toContain("part_4.py")
-  expect(cards()[0]).toContain("part_5.py")
+  expect(cards()[0]).toContain("2 files changed")
   // Find leads to the line that holds the second of them.
   const lit = []
   vi.stubGlobal("CSS", { escape: (text) => text })

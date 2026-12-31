@@ -42,6 +42,8 @@ class Detail:
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
         self.doc: Node = shell.app.add_document()
+        # what begins with what it is about
+        self.told: Node = self.doc
 
     def refresh(self) -> None:
         """Once a second and after every change of the session."""
@@ -116,10 +118,11 @@ class Question(Detail):
             shell.spawn(self._fill(pending.spec))
             return
         if change is not None:
-            self.doc.add(drawn(change))
+            self.told = self.doc.add(drawn(change))
         elif about:
             card = pending.event.type == "card"
-            self.doc.add(Markdown(source=about) if card else Code(value=about))
+            said = Markdown(source=about) if card else Code(value=about)
+            self.told = self.doc.add(said)
         options = declining_first(pending.options())
         labels = [str(o.get("label") or o.get("id")) for o in options]
         if labels:

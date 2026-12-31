@@ -200,7 +200,7 @@ class KtuiShell(ShellInput):
         self.composer: Node | None = None
         self.active: Node | None = None
         self._under_input: Node | None = None
-        self._shown: tuple[str, ...] = ()
+        self._shown: tuple = ()
         self._active: list[str] = []
         self._tasks: set[asyncio.Task] = set()
         # turns started from here run to completion or interrupt, never get cancelled by us
@@ -612,6 +612,7 @@ class KtuiShell(ShellInput):
                 self.size = (int(ev.data["cols"]), int(ev.data["rows"]))
                 self.palette.resized()
                 self.chrome.resized()
+                self.interactions.redraw()
                 self.refresh()
             case "terminal":
                 paint(self.app, self.config.theme)
@@ -821,6 +822,12 @@ class KtuiShell(ShellInput):
         room = self.chat_columns() - _BORDER - cell_len(name)
         return name, self.models.called_in(room, view.usage.model, fill)
 
+    def _framed(self) -> bool:
+        """Whether the input has its frame, which also says what is being answered."""
+        channel = self.chrome.channel
+        answers = self.messages.answered if channel is None else channel.answering
+        return self.chrome.around.frame or bool(answers)
+
     def reworded(self) -> None:
         """The language of the user changed: what stands on the screen all the time is said
         anew. The conversation stays as it was said."""
@@ -856,12 +863,15 @@ class KtuiShell(ShellInput):
         self.keys.refresh()
         self.teaching.look()
         self.attention.update()
-        shown = (*self._border(), self.placeholder())
+        shown = (*self._border(), self.placeholder(), self._framed())
         if shown != self._shown:
             self._shown = shown
-            title, right, hint = shown
+            title, right, hint, framed = shown
             self.composer.update(
-                title=title or None, title_right=right or None, placeholder=hint
+                title=title or None,
+                title_right=right or None,
+                placeholder=hint,
+                boxed=framed,
             )
         # full screen has the rail and the Work page for these
         segments = self.board.segments() if self.mode == "inline" else []
