@@ -10,6 +10,7 @@ import time
 import pytest
 
 from kohakuterrarium.cli.uninstall import command, commands
+from kohakuterrarium.cli.uninstall import open as open_now
 from kohakuterrarium.hosting.installs.shims import apply_plan, build_plan, shim_path
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.platform import user_path
@@ -72,6 +73,31 @@ def test_a_program_that_got_the_servers_id_survives(kt):
     finally:
         child.kill()
         child.wait()
+
+
+@pytest.mark.parametrize(
+    ("began", "named"),
+    [
+        # A KT (20) started this command (30), and another one (40) started a third (50).
+        ({10: 1, 20: 2, 30: 3, 40: 4, 50: 5}, [40]),
+        # What started them has ended, and the two have its ids since then.
+        ({10: 1, 20: 9, 30: 3, 40: 9, 50: 5}, [20, 40, 50]),
+        # Not every system tells when a process began.
+        ({}, [40]),
+    ],
+)
+def test_an_open_kt_is_named_whatever_id_it_got(monkeypatch, began, named):
+    """Fault: the id of a process that has ended was given to a KT, which counted as
+    what had started this command, or another KT."""
+    kt = f'"{sys.executable}" "{os.path.join("bin", "kt")}" run'
+    started = {10: (1, "shell"), 20: (10, kt), 30: (20, kt), 40: (10, kt), 50: (40, kt)}
+    lines = [
+        f"{pid} {parent} {began.get(pid, 0)} {line}"
+        for pid, (parent, line) in started.items()
+    ]
+    monkeypatch.setattr(open_now, "every_process", lambda: lines)
+    monkeypatch.setattr(open_now.os, "getpid", lambda: 30)
+    assert open_now.still_open() == named
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="elsewhere the files go at once")

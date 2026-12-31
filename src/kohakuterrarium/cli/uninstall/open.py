@@ -19,7 +19,8 @@ _KT = re.compile(
 _APP_OF_PYTHON = "Python.app/Contents/MacOS/Python"
 _WINDOWS = (
     "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-CimInstance Win32_Process | "
-    'ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.CommandLine)" }'
+    "ForEach-Object { $began = if ($_.CreationDate) { $_.CreationDate.ToFileTimeUtc() } "
+    'else { 0 }; "$($_.ProcessId) $($_.ParentProcessId) $began $($_.CommandLine)" }'
 )
 
 
@@ -33,12 +34,14 @@ def _from_proc() -> list[str]:
             continue
         parent = re.search(r"^PPid:\s*(\d+)", status, re.MULTILINE)
         if parent:
-            lines.append(f"{folder.name} {parent[1]} {words.replace(chr(0), ' ')}")
+            lines.append(f"{folder.name} {parent[1]} 0 {words.replace(chr(0), ' ')}")
     return lines
 
 
-def _lines() -> list[str]:
-    """Each process of this computer: its id, that of its parent, its command line."""
+def every_process() -> list[str]:
+    """Each process of this computer: its id, that of its parent, when it began, its
+    command line. The time is told on Windows, else 0: only there does a process keep the
+    id of a parent that has ended, which another one may have by now."""
     if sys.platform == "linux":
         return _from_proc()
     command = ["/bin/ps", "-axww", "-o", "pid=,ppid=,args="]
@@ -57,7 +60,11 @@ def _lines() -> list[str]:
         )
     except (OSError, subprocess.SubprocessError):
         return []
-    return done.stdout.decode("utf-8", errors="replace").splitlines()
+    lines = done.stdout.decode("utf-8", errors="replace").splitlines()
+    if sys.platform == "win32":
+        return lines
+    ids = (line.split(maxsplit=2) for line in lines)
+    return [" ".join((*one[:2], "0", *one[2:])) for one in ids]
 
 
 def _own_places() -> tuple[str, ...]:
@@ -78,14 +85,19 @@ def _starts_from(command: str, places: tuple[str, ...]) -> bool:
 def still_open() -> list[int]:
     """Those that a person started, without this command and without their children."""
     own = _own_places()
-    parents, found = {}, set()
-    for line in _lines():
-        pid, parent, command = [*line.split(maxsplit=2), "", "", ""][:3]
-        if not (pid.isdigit() and parent.isdigit()):
+    parents, began, found = {}, {}, set()
+    for line in every_process():
+        pid, parent, since, command = [*line.split(maxsplit=3), "", "", "", ""][:4]
+        if not (pid.isdigit() and parent.isdigit() and since.isdigit()):
             continue
-        parents[int(pid)] = int(parent)
+        parents[int(pid)], began[int(pid)] = int(parent), int(since)
         if _starts_from(command, own) and _KT.search(command):
             found.add(int(pid))
+    # A later process with the id of the parent did not start it.
+    parents = {
+        pid: 0 if 0 < began[pid] < began.get(parent, 0) else parent
+        for pid, parent in parents.items()
+    }
     above = os.getpid()
     while above in parents:
         found.discard(above)
@@ -93,4 +105,4 @@ def still_open() -> list[int]:
     return sorted(pid for pid in found if parents.get(pid) not in found)
 
 
-__all__ = ["still_open"]
+__all__ = ["every_process", "still_open"]
