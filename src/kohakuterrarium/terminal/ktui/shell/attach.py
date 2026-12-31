@@ -60,6 +60,7 @@ PIECE_SECONDS = 0.1
 # What the creature does not get of a file, as :func:`last_not_given` names it.
 NOT_GIVEN = {
     "picture": "{name}: this model does not see pictures; it gets the name and place",
+    "opens": "{name}: the agent gets its name and place and opens it itself",
     "sound": "{name}: this model does not hear; it gets the name, place, length and loudness",
     "frames": "{name}: this model does not watch videos; it gets pictures from it",
     "video": "{name}: this model does not watch videos; it gets the name, place and length",

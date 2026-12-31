@@ -19,7 +19,7 @@ The parts of `client/`, each using only those above it:
 | `seats.py` | the seats of this machine's agents, one file each |
 | `printing.py`, `news.py` | what is printed; what was not read yet |
 | `waking.py` | waiting, and waking Claude Code or Codex |
-| `joining.py`, `asking.py`, `talking.py` | the commands |
+| `joining.py`, `asking.py`, `talking.py`, `fetching.py` | the commands; the last copies the files of a message to the agent |
 | `command_line.py` | their words and arguments; `__main__.py` starts it |
 
 A part names what it takes from another with `from ... import ...`, and no two have a name

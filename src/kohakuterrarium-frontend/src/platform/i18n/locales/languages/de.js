@@ -861,6 +861,7 @@ export default {
     `${name}: Dieses Modell hat Platz für ${count === 1 ? "eine PDF-Seite" : `${count} PDF-Seiten`} auf einmal; die Kreatur liest weiter, wo sie es braucht.`,
   "chat.given.pages": "{name}: Aus einem langen PDF liest die Kreatur die Seiten, die sie braucht.",
   "chat.given.rest": "{name}: Die Kreatur bekommt den Anfang und liest weiter, wo sie es braucht.",
+  "chat.given.opens": "{name}: Der Agent bekommt Name und Ort und öffnet es selbst.",
   "chat.given.content": "{name}: Die Kreatur bekommt Name und Ort und öffnet, was sie braucht.",
   "chat.given.saved":
     "{name}: zu groß für die Nachricht, wird im Ordner „attachments“ der Kreatur gespeichert; die Kreatur öffnet, was sie braucht.",

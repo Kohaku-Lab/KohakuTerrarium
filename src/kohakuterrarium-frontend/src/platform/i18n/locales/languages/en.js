@@ -627,6 +627,7 @@ export default {
     `${name}: this model has room for ${count} page${count === 1 ? "" : "s"} of a PDF at once; the creature reads on where it needs to.`,
   "chat.given.pages": "{name}: of a long PDF the creature reads the pages it needs.",
   "chat.given.rest": "{name}: the creature gets the beginning and reads on where it needs to.",
+  "chat.given.opens": "{name}: the agent gets its name and place, and opens it itself.",
   "chat.given.content": "{name}: the creature gets its name and place, and opens what it needs.",
   "chat.given.saved":
     "{name}: too large for the message, so it is saved in the creature's folder “attachments”; the creature opens what it needs.",

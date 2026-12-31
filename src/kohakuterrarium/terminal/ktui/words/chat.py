@@ -1606,6 +1606,13 @@ WORDS = {
         "{name}: 크리처는 앞부분을 받고, 필요하면 이어서 읽습니다",
         "{name}: die Kreatur bekommt den Anfang und liest weiter, wo sie es braucht",
     ),
+    "{name}: the agent gets its name and place and opens it itself": (
+        "{name}：agent 會收到檔名和位置，自己打開來看",
+        "{name}：Agent 会收到文件名和位置，自己打开来看",
+        "{name}：エージェントには名前と場所が届き、自分で開いて見ます",
+        "{name}: 에이전트는 이름과 위치를 받고, 직접 열어 봅니다",
+        "{name}: der Agent bekommt Name und Ort und öffnet es selbst",
+    ),
     "{name}: the creature gets its name and place and opens what it needs": (
         "{name}：生物會收到檔名和位置，需要時自己打開",
         "{name}：生物会收到文件名和位置，需要时自己打开",

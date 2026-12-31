@@ -91,6 +91,10 @@ _IN_SESSION = """\
 - `kt-link spawn CONFIG "task"` adds a creature of your own. `kt-link tools` lists what
   else you may do to the group. To do it, write `kt-link call TOOL "NAME=VALUE"`, each in
   quotes as a whole; a value inside another is NAME.INNER.
+- A picture or file that is given to you stands in the message with its place. Open it
+  there with your own tools and look at it. `kt-link get ID`, with the id in the message,
+  copies it into the folder you are in, when it is on another computer or you may not
+  open that place.
 - `kt-link read '#channel'` prints one channel, `kt-link read NAME` what you and a creature
   or the user wrote to each other. What a creature does beside that, ask it.
 """

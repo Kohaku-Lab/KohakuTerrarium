@@ -516,6 +516,7 @@ export default {
     "{name}：このモデルに一度に入る PDF は {count} ページまでです。必要なら続きを読みます。",
   "chat.given.pages": "{name}：長い PDF では、クリーチャーは必要なページだけを読みます。",
   "chat.given.rest": "{name}：クリーチャーには冒頭が届き、必要なら続きを読みます。",
+  "chat.given.opens": "{name}：エージェントには名前と場所が届き、自分で開いて見ます。",
   "chat.given.content": "{name}：クリーチャーには名前と場所が届き、必要なものを自分で開きます。",
   "chat.given.saved":
     "{name}：メッセージには大きすぎるため、クリーチャーの「attachments」フォルダーに保存され、クリーチャーが自分で開きます。",

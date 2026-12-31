@@ -114,6 +114,18 @@ was given something and listens again afterwards) or "not listening since 14:02"
 to one that does not listen, that stands under your message until it was read. To have it read at
 once, tell it in its own program to read KT. KT does not open a conversation that you closed.
 
+## Pictures and files
+
+In a session, give a symbiont pictures and files as you give them to a creature: paste or attach them in its own
+chat, or in a channel it hears. The message tells it the name and the place of each, and it opens them with its own
+program. Claude Code looks at a picture this way.
+
+When it runs on another computer or in a container, or its program lets it open files only in its own folder, it
+fetches what you gave it with `kt-link get`. The copies lie in `kt-link-files` in the folder it works in, which Git
+leaves out. It gets only files of messages it may read.
+
+The page of an agent that manages the whole KT takes text only. Write the path of the file to it.
+
 ## Normal and privileged
 
 Whatever the invitation says, a symbiont may write to every creature, use the channels and
@@ -172,6 +184,7 @@ command run through a session. On a
 | `kt-link wait` | end when somebody writes to it, and print the message |
 | `kt-link read --last 20`, `--after 14:30` | what was said, also while it was away |
 | `kt-link read '#channel'`, `read NAME` | only what was said in one channel, or what it and that creature (or `user`) wrote to each other |
+| `kt-link get ID` | copy a picture or file of a message into the folder it works in |
 | `kt-link listen '#name'`, `mute '#name'` | hear a channel or not |
 | `kt-link tools`, `call TOOL "NAME=VALUE"` | the group tools it may use |
 | `kt-link spawn CONFIG "task"` | add a creature of its own |

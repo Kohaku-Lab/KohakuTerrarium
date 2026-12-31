@@ -73,7 +73,7 @@ class MyHarnessCreature(ExternalCreature):
 
 宣告了介面卻沒有實作對應 hook、使用未知介面名稱、或缺少 `converse`，都會在定義類別時拋出 `TypeError`。
 
-`ExternalInput` 包含 `text`、`kind`（KT 事件類型：`user_input`、`channel_message`、`trigger` 等）、`images`（圖片部分）、`source`、`channel`、`sender` 以及原始事件 `metadata`。
+`ExternalInput` 包含 `text`、`kind`（KT 事件類型：`user_input`、`channel_message`、`trigger` 等）、`images`（圖片部分，內容是 `data:` URL）、`source`、`channel`、`sender`、原始事件 `metadata`，以及 `files`：`text` 寫出名稱和本機位置的那些檔案，沒有宣告 `images` 時也包含圖片。
 
 ## 介面和預設處理
 
@@ -96,7 +96,7 @@ class MyHarnessCreature(ExternalCreature):
 | `usage` | `host.emit_usage()` 更新 token 與 context 佔用；帶 `cost_usd` 時也更新外部程式回報的金額。`prompt_tokens` 是這一輪的全部輸入，包括快取的部分；`context_used` 是 context 目前的佔用量 | 沒有用量更新 |
 | `activity` | `host.emit_activity()` 顯示內建工具呼叫 | 不顯示內建工具呼叫 |
 | `thoughts` | `host.emit_thought()` 顯示推理內容 | 捨棄推理內容 |
-| `images` | 傳入輸入圖片；`host.emit_image()` 顯示圖片 | 圖片以簡短說明取代；輸出圖片被捨棄 |
+| `images` | 傳入輸入圖片；`host.emit_image()` 顯示圖片 | `text` 寫出每張輸入圖片的檔案路徑；輸出圖片被捨棄 |
 | `compaction` | `emit_activity("compact_start" / "compact_done")` 顯示 harness 的壓縮 | 不顯示 |
 | `history_edit` | 子類別覆寫 `regenerate_last_response`、`edit_and_rerun`、`rewind_to` | 重新產生 / 編輯 / 回退 / 從其他分支繼續都回答「此生物不支援」；`/branch` 切換還需要覆寫 `select_branch` |
 
