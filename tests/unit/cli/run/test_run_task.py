@@ -141,6 +141,47 @@ def test_a_wait_that_is_over_names_its_option(creature, kt, model):
     assert code == 124 and "--task-background-wait" in err.splitlines()[-1]
 
 
+def test_the_sum_of_a_task_holds_what_its_sub_agents_used(
+    creature, kt, model, monkeypatch, capsys, tmp_path
+):
+    """Fault: a script that adds up what its runs cost pays more than it knows of."""
+
+    def spent(prompt, completion, dollars):
+        counts = {"prompt_tokens": prompt, "completion_tokens": completion}
+        return counts | {"cached_tokens": prompt // 2, "cost_usd": dollars}
+
+    def told(prompt, completion, dollars):
+        both = {"prompt": prompt, "completion": completion, "cached": prompt // 2}
+        return both | {"total": prompt + completion, "cost_usd": dollars}
+
+    look = "[/scout]\nlook around\n[scout/]"
+    script = [
+        ScriptEntry(look, match="what is here", usage=spent(100, 10, 0.25)),
+        ScriptEntry("[/tree]\n[tree/]", match="look around", usage=spent(1000, 40, 1)),
+        ScriptEntry("A jar.", match="tree", usage=spent(2000, 60, 2)),
+        ScriptEntry("One jar.", match="A jar.", usage=spent(200, 20, 0.5)),
+        ScriptEntry("Yes.", match="sure", usage=spent(300, 30, 0.75)),
+    ]
+    model(ScriptedLLM(script))
+    scout = {"name": "scout", "description": "Looks.", "tools": ["tree"]}
+    folder = creature(
+        tool_format="bracket", tools=["tree"], subagents=[{**scout, "type": "custom"}]
+    )
+    session = tmp_path / "jars.kohakutr"
+    options = ("--session", session, "--json", "--task-foreground", "--task")
+    code, out, _err = kt(folder, *options, "what is here?")
+    report = json.loads(out)
+    assert (code, report["answer"]) == (0, "One jar.")
+    assert report["tokens"] == told(300, 30, 0.75)
+    assert report["all_tokens"] == told(3300, 130, 3.75)
+    # The next task in the session has a sum of its own.
+    words = ["kt", "resume", str(session), "--json", "--task", "Are you sure?"]
+    monkeypatch.setattr("sys.argv", words)
+    assert main() == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["tokens"] == report["all_tokens"] == told(300, 30, 0.75)
+
+
 @pytest.mark.parametrize("limit", ["inf", "1e9", "1e300"])
 def test_a_task_without_an_end_in_sight_is_done_without_a_fault(
     creature, kt, monkeypatch, limit
@@ -251,6 +292,7 @@ def test_a_failed_task_has_its_exit_code_and_its_session_ends_well(
     told = json.loads(out)
     assert (told["exit_code"], told["status"]) == (code, status)
     assert told["error"] in err and told["session"] == str(session)
+    assert "outage" not in err
     # Nothing is written to the store any more once it is closed.
     closed = [r for r in caplog.records if "closed" in f"{r.getMessage()}{r.__dict__}"]
     assert [r for r in closed if r.levelno >= logging.WARNING] == []

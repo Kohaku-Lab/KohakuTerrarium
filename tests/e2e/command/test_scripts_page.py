@@ -406,7 +406,8 @@ def test_what_a_script_gets_when_nothing_answers(kt):
     code, out, err = run("--task", "Hi", *model, "--json", **away)
     told = json.loads(out)
     assert (code, told["status"], told["exit_code"]) == (1, "error", 1)
-    assert told["error"] and told["error"].splitlines()[0] in err
+    assert told["error"] and told["error"] in err
+    assert "kt config provider outage anthropic on" in told["error"]
 
 
 @pytest.mark.skipif(not shutil.which("pwsh"), reason="needs PowerShell")

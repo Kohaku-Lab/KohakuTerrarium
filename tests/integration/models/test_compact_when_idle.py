@@ -16,6 +16,7 @@ from kohakuterrarium.core.compact.shown import signed_summary
 from kohakuterrarium.core.token_ledger import token_snapshot
 from kohakuterrarium.llm.profiles.compaction.idle import set_compact_when_idle
 from kohakuterrarium.llm.profiles.compaction.model import set_compact_model
+from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.trigger.timer import TimerTrigger
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
@@ -23,7 +24,7 @@ from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.clock import FakeClock
-from kohakuterrarium.testing.llm import ScriptEntry
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.models.caching_model import SUMMARY, CachingLLM
 from tests.helpers.waiting import wait_until
 
@@ -309,8 +310,9 @@ async def test_a_slow_model_has_time_for_two_tries(world):
     assert 2880 < refused[0] - went_out < 3560
 
 
-async def test_a_task_does_not_pay_for_a_summary_that_was_under_way(world):
-    """Fault: the tokens of a compaction that a task found running were its own."""
+async def test_a_task_does_not_pay_for_what_was_under_way(world):
+    """Fault: the tokens of a compaction or a sub-agent that a task found running were
+    its own."""
     agent, llm, question = world.agent, world.llm, "What is the serial?"
     summing, answering = asyncio.Event(), asyncio.Event()
     chat = llm.chat
@@ -326,15 +328,26 @@ async def test_a_task_does_not_pay_for_a_summary_that_was_under_way(world):
         elif question in str(messages[-1]):
             answering.set()
             await wait_until(lambda: used() != before, what="the summary")
+            await agent.subagent_manager.wait_for(looks, timeout=20)
         async for chunk in chat(messages, **kwargs):
             yield chunk
 
+    class Slow(ScriptedLLM):
+        async def chat(self, *args, **kwargs):
+            await answering.wait()
+            async for chunk in super().chat(*args, **kwargs):
+                yield chunk
+
+    agent.subagent_manager.register(SubAgentConfig(name="scout", description="Looks."))
+    usage = {"prompt_tokens": 70, "completion_tokens": 7}
+    agent.subagent_manager.llm = Slow([ScriptEntry("A jar.", usage=usage)])
     llm.chat = in_turns
     set_compact_when_idle(20_000)
     await world.talk(10)
     before = used()
     idle = asyncio.create_task(world.clock.advance(280, lambda: asyncio.sleep(0.05)))
     await asyncio.wait_for(summing.wait(), 30)
+    looks = await agent.subagent_manager.spawn("scout", "look around")
     task = {
         "creature_id": world.creature.creature_id,
         "order": {"text": question},
@@ -349,6 +362,8 @@ async def test_a_task_does_not_pay_for_a_summary_that_was_under_way(world):
     assert "K12179" in done["answer"] and summary["type"] == "compact_complete"
     spent = {key: used()[key] - before[key] for key in ("prompt", "cost_usd")}
     tokens = done["tokens"]
+    assert agent.subagent_manager.get_result(looks).prompt_tokens == 70
+    assert done["all_tokens"] == tokens
     assert 0 < tokens["prompt"] == llm.last_usage["prompt_tokens"] < spent["prompt"]
     own = spent["cost_usd"] - summary["cost_usd"]
     assert tokens["cost_usd"] == pytest.approx(own, abs=1e-5) and own > 0

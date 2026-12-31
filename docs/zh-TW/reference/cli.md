@@ -70,7 +70,7 @@ Positional：
 | `--task-foreground` | flag |（無）| 搭配 `--task`：所有工具與 sub-agent 呼叫都在前景執行，不向模型提供背景執行。等同於在生物設定裡寫 `background_jobs: false`。 |
 | `--task-timeout` | 秒 |（無）| 超過這個時間就放棄任務，背景工作及其後續輪次也計入。沒有人能回答的問題也計入時間。`inf` 表示不限時間。 |
 | `--task-background-wait` | 秒 | 見下文 | 只剩背景工作在執行的時間超過這個值就放棄。`0` 表示第一輪結束後就結束，`inf` 表示不論多久都等每一個工作。 |
-| `--json` | flag |（無）| 搭配任務：把[回答印成 JSON](../guides/scripts.md#json-格式的回答)，附上 exit code、錯誤、對話、模型、問題、工具、token 與秒數。 |
+| `--json` | flag |（無）| 搭配任務：把[回答印成 JSON](../guides/scripts.md#json-格式的回答)，附上 exit code、錯誤、對話、模型、問題、工具、token（不含和含 sub-agent 兩種）與秒數。 |
 
 行為：
 

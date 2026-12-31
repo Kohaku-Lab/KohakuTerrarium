@@ -70,7 +70,7 @@ kt run <agent_path> [flags]
 | `--task-foreground` | flag | （无） | 配合 `--task`：所有工具和子代理调用都在前台执行，也不向模型提供后台执行。等同于在生物配置里写 `background_jobs: false`。 |
 | `--task-timeout` | 秒 | （无） | 超过这个时间就放弃任务，后台任务和它们引出的后续几轮都算在内。等一个没人能回答的问题也算时间。`inf` 表示不限时间。 |
 | `--task-background-wait` | 秒 | 见下文 | 只剩后台任务在跑的时间超过这个值就放弃。`0` 表示第一轮结束就退出，`inf` 表示不管多久都等每个任务跑完。 |
-| `--json` | flag | （无） | 跑任务时用：[以 JSON 打印回答](../guides/scripts.md#json-格式的回答)，附带退出码、错误、Session ID、模型、提问、工具、Token 和耗时秒数。 |
+| `--json` | flag | （无） | 跑任务时用：[以 JSON 打印回答](../guides/scripts.md#json-格式的回答)，附带退出码、错误、Session ID、模型、提问、工具、Token（不含子代理和含子代理两种）和耗时秒数。 |
 
 行为：
 

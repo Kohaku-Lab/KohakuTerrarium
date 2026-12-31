@@ -320,6 +320,7 @@ kt run @kt-biome/creatures/general --json --task "How many tests are there?" | j
   "questions": [],
   "tools": [{"name": "bash", "error": null}],
   "tokens": {"prompt": 5210, "completion": 96, "cached": 4800, "total": 5306, "cost_usd": 0.0041},
+  "all_tokens": {"prompt": 14650, "completion": 410, "cached": 11200, "total": 15060, "cost_usd": 0.0102},
   "seconds": 6.3
 }
 ```
@@ -331,7 +332,8 @@ kt run @kt-biome/creatures/general --json --task "How many tests are there?" | j
 | `session` | 給 `kt resume` 用；`--no-session` 時是 `null`。 |
 | `questions` | 留在對話裡等回答的問題。 |
 | `tools` | 結束的工具呼叫，按結束順序，各附錯誤。 |
-| `tokens` | 回答的那隻生物為這件事用掉的，不含任務開始前就在跑的壓縮。價格不明時 `cost_usd` 是 `null`。 |
+| `tokens` | 回答的那隻生物為這件事用掉的，不含它的 sub-agent，也不含任務開始前就在跑的壓縮。價格不明時 `cost_usd` 是 `null`。 |
+| `all_tokens` | 這件事總共用掉的：`tokens`、這隻生物的 sub-agent 用掉的，加上它的工具和外掛另外呼叫模型用掉的（例如網路搜尋）。`cost_usd` 也算了它生成圖片和影片的費用。任務開始前就在跑的 sub-agent 不算，團隊裡的其他生物也不算。如果這段對話開在比 3.0.4 舊的 KT 裡，這一欄是 `null`。 |
 
 啟動不了或被打斷的執行什麼都不印。要邊寫邊讀，或看工具怎麼跑，用 [Python](programmatic-usage.md)。
 
@@ -384,7 +386,7 @@ def main() -> None:
             report = ask(row["text"])
             word = report["answer"].strip().lower() if report else ""
             table.writerow([row["text"], word if word in LABELS else "?"])
-            cost += (report["tokens"]["cost_usd"] or 0) if report else 0
+            cost += (report["all_tokens"]["cost_usd"] or 0) if report else 0
     print(f"{cost:.4f} USD", file=sys.stderr)
 
 

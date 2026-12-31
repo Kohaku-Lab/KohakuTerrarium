@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.cli.task.given import Task
+from kohakuterrarium.cli.task.news import with_way_to_wait
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.utils.deferred import deferred
 
@@ -55,7 +56,8 @@ def _outcome(task: Task, facts: dict[str, Any]) -> tuple[int, str]:
         refusal=facts["refusal"],
         script=True,
     )
-    return FAILED, reason(f"{kind}\n{text}" if kind else text)
+    error = reason(f"{kind}\n{text}" if kind else text)
+    return FAILED, with_way_to_wait(error, facts.get("waiting_off"))
 
 
 def _report(
@@ -76,6 +78,8 @@ def _report(
         "questions": questions,
         "tools": facts["tools"],
         "tokens": facts["tokens"],
+        # A session may be open in an older KT, which does not tell this.
+        "all_tokens": facts.get("all_tokens"),
         "seconds": round(facts["seconds"], 1),
     }
     return json.dumps(told, ensure_ascii=False, indent=2)

@@ -116,6 +116,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{seconds}초 안에 끝나지 않았습니다(--task-timeout).",
         "Keine Antwort innerhalb von {seconds} s (--task-timeout).",
     ),
+    "To have KT wait for the service instead, run {command} or write `outage: true` under `controller:` in the creature's config.": (
+        "想讓 KT 改成自己等到服務回應，可以執行 {command}，或在生物設定檔的 `controller:` 底下寫上 `outage: true`。",
+        "如果想让 KT 自己一直等到服务响应，可以运行 {command}，或在生物配置的 `controller:` 下写上 `outage: true`。",
+        "サービスが応答するまで KT に待たせるには、{command} を実行するか、クリーチャーの設定の `controller:` の下に `outage: true` と書いてください。",
+        "서비스가 응답할 때까지 KT가 기다리게 하려면 {command} 명령을 실행하거나, 크리처 설정의 `controller:` 아래에 `outage: true`라고 쓰세요.",
+        "Damit KT stattdessen auf den Dienst wartet: {command} ausführen, oder in der Konfiguration der Kreatur unter `controller:` `outage: true` eintragen.",
+    ),
+    "To have KT wait for the service instead, write `outage: true` under `controller:` in the creature's config.": (
+        "想讓 KT 改成自己等到服務回應，請在生物設定檔的 `controller:` 底下寫上 `outage: true`。",
+        "如果想让 KT 自己一直等到服务响应，请在生物配置的 `controller:` 下写上 `outage: true`。",
+        "サービスが応答するまで KT に待たせるには、クリーチャーの設定の `controller:` の下に `outage: true` と書いてください。",
+        "서비스가 응답할 때까지 KT가 기다리게 하려면 크리처 설정의 `controller:` 아래에 `outage: true`라고 쓰세요.",
+        "Damit KT stattdessen auf den Dienst wartet, in der Konfiguration der Kreatur unter `controller:` `outage: true` eintragen.",
+    ),
     "Waiting for background work: {jobs}": (
         "正在等背景工作：{jobs}",
         "正在等后台任务：{jobs}",
