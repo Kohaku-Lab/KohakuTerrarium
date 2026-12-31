@@ -38,12 +38,11 @@ def _told(creature: Any, settings: dict[str, Any]) -> dict[str, Any]:
 
 
 @node_op("approvals.ended")
-async def ended(service: Any, *, creature_id: str) -> dict[str, Any] | None:
+async def ended(service: Any, *, creature_id: str) -> dict[str, Any]:
     """The ``question`` on which the user said "never ask again" for this creature and
-    others, and whose they are (``reach``); None when that is not what holds."""
+    others, empty when that is not what holds, and whose they are (``reach``)."""
     file = _file_of(service, creature_id)
-    question = asking.ended_with(file)
-    return {"question": question, "reach": asking.reach_in(file)} if question else None
+    return {"question": asking.ended_with(file), "reach": asking.reach_in(file)}
 
 
 @node_op("approvals.go_back")
