@@ -37,6 +37,7 @@ def packed(waiting: Iterable[Unasked]) -> list[dict[str, Any]]:
                 "text": item.text,
                 "kind": item.kind,
                 "images": [image.to_dict() for image in item.images],
+                "files": [file.to_dict() for file in item.files],
                 "source": item.source,
                 "channel": item.channel,
                 "sender": item.sender,
@@ -56,7 +57,8 @@ def unpacked(rows: Any) -> list[Unasked]:
         turn_index, branch_id = given.pop("turn_index"), given.pop("branch_id")
         parts = normalize_content_parts(given.pop("images"))
         images = tuple(p for p in parts or () if isinstance(p, ImagePart))
-        item = ExternalInput(**given, images=images)
+        files = tuple(normalize_content_parts(given.pop("files", [])) or ())
+        item = ExternalInput(**given, images=images, files=files)
         waiting.append(Unasked(item, turn_index, branch_id))
     return waiting
 

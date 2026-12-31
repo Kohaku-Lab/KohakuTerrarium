@@ -5,6 +5,7 @@ from dataclasses import asdict, dataclass, field, fields
 from functools import cached_property
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from kohakuterrarium.studio.manage.record.paths import with_kept_paths
 from kohakuterrarium.studio.manage.record.work import WorkList
@@ -63,6 +64,16 @@ class SymbiontFolder:
         self.path = path
         self.lock = FileLock(path / "lock")
         self.timeline = EntryLog(path / "timeline.jsonl")
+
+    @property
+    def files(self) -> Path:
+        """Where the copies of files lie: those it showed and those it was given."""
+        return self.path / "shown"
+
+    def address(self, relative: str) -> str:
+        """Under what the page of the user gets the file ``relative`` of ``files``."""
+        name = quote(self.path.name, safe="")
+        return f"/api/symbionts/{name}/files/{quote(relative)}"
 
     @cached_property
     def work(self) -> WorkList:

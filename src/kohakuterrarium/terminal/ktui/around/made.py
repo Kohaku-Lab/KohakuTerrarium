@@ -24,6 +24,20 @@ RAISE = f"{STUDIO}/raise"
 OPEN, MINE = f"{STUDIO}/workspace/open", {"path": "@", "unless_open": True}
 NEW, KEEP, PAGE = "new:", "keep:", "page:"
 SECONDS = 120
+STAYED = "These stayed behind: {what}"
+# What a config has no place for, by the kind that the answer names.
+_OFF = "{name} (turned off)"
+BEHIND = {
+    "tool": _OFF,
+    "subagent": _OFF,
+    "plugin": _OFF,
+    "skill": _OFF,
+    "options": "the options of {name}",
+    "server": "the switch of the MCP server {name}",
+    "wake": "what wakes it: {name}",
+    "prompt": "the prompt that was replaced as a whole",
+    "key": "the chosen key {name}",
+}
 # the folder of a creature and its reference in what a row does
 BETWEEN = "\t"
 
@@ -189,6 +203,9 @@ class Made:
                 raise RemoteError(str(exc)) from exc
         said = say("{name} is one of your own creatures now.", name=made["name"])
         shell.app.notify(said, "success")
+        if left := made.get("left"):
+            behind = [say(BEHIND[one["kind"]], name=one["name"]) for one in left]
+            shell.app.notify(say(STAYED, what=", ".join(behind)), "warning")
         for row in await self._listed():
             if row.action.startswith(made["name"] + BETWEEN):
                 await self._one(*row.action.split(BETWEEN))

@@ -11,12 +11,28 @@ from kohakuterrarium.utils.wording.signs import signs_shown
 
 ALLOW, ALWAYS, DENY = "allow_once", "allow_session", "deny"
 
-_NEVER_ASK = {
-    "id": asking.NEVER_ASK,
-    "label": "Allow everything, never ask again",
-    "description": "no creature asks any more; Settings turns it back on",
-    "style": "secondary",
+# How far the answer that ends all asking reaches: what the button says, and about whom.
+_NEVER = {
+    asking.ALL: (
+        "Never ask again, in any conversation",
+        "no creature in this KT asks any more; Settings turns it back on",
+    ),
+    asking.MINE: (
+        "Never ask again, in any of my conversations",
+        "none of your creatures asks any more",
+    ),
 }
+
+
+def _never_ask(reach: str) -> dict[str, Any]:
+    label, about = _NEVER[reach]
+    return {
+        "id": asking.NEVER_ASK,
+        "label": label,
+        "description": about,
+        "style": "secondary",
+        "reach": reach,
+    }
 
 
 def approval_card(
@@ -24,7 +40,7 @@ def approval_card(
     shown: list[dict[str, Any]],
     *,
     always: str,
-    ends_asking: bool,
+    ends_asking: str,
     cwd: str = "",
     at: str = "",
     job_id: str = "",
@@ -35,7 +51,7 @@ def approval_card(
     """Ask about a call of ``tool`` with the arguments ``shown``, as ``shown_args`` gives them.
 
     ``always`` is what an "Always allow" holds for; ``ends_asking`` offers the answer
-    that ends all asking. ``at`` names the place the call runs at when that is not the
+    that ends all asking and says for whom (``ALL`` or ``MINE``); empty offers none. ``at`` names the place the call runs at when that is not the
     computer the creature lives on, and ``cwd`` is a folder of there.
     """
     return OutputEvent(
@@ -66,7 +82,7 @@ def approval_card(
                     "style": "secondary",
                 },
                 {"id": DENY, "label": "Deny", "style": "danger"},
-                *([_NEVER_ASK] if ends_asking else []),
+                *([_never_ask(ends_asking)] if ends_asking else []),
             ],
             "default": DENY,
         },

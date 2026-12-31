@@ -23,6 +23,7 @@ It behaves like a user, not like a saved member:
 |---|---|
 | `seat.py` | take a seat, leave, leave after silence, listen to new channels |
 | `record.py` | what a guest can read: every channel and its direct messages, by cursor or time |
+| `given.py` | the pictures and files of its messages: their place, and their bytes for a guest on another computer |
 | `talk.py` | send to a creature, a channel or the user; ask and get the answer back; put a question to the user |
 | `requests.py` | the verbs of one guest request (`GUEST_VERBS`) |
 

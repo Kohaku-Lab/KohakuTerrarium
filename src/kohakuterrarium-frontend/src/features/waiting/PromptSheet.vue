@@ -15,7 +15,7 @@
       </ol>
       <p class="m-0 px-4 pb-3 text-center kt-text-caption text-warm-500" data-test="prompt-end">{{ t(approval.truncated ? "touch.ask.endCut" : "touch.ask.end") }}</p>
       <button v-if="approval.always" type="button" class="kt-v2-line shrink-0 min-h-[46px] mt-auto px-4 border-x-0 border-b-0 border-t kt-text-body text-iolite dark:text-iolite-light" data-test="prompt-always" @click="guard(() => $emit('answer', approval.always))">{{ alwaysText(approval.subagent ? "touch.ask.alwaysRun" : "touch.ask.always", approval.covers, t, approval.at) }}</button>
-      <button v-if="approval.never" type="button" class="kt-v2-line shrink-0 min-h-[46px] px-4 border-x-0 border-b-0 border-t kt-text-body text-iolite dark:text-iolite-light" data-test="prompt-never" @click="guard(() => $emit('answer', approval.never))">{{ t("touch.ask.never") }}</button>
+      <button v-if="approval.never" type="button" class="kt-v2-line shrink-0 min-h-[46px] px-4 border-x-0 border-b-0 border-t kt-text-body text-iolite dark:text-iolite-light" data-test="prompt-never" @click="guard(() => $emit('answer', approval.never))">{{ t(approval.neverText) }}</button>
     </template>
     <template v-if="approval" #footer>
       <p v-if="item.awayAt" class="m-0 mb-2 kt-text-caption text-warm-600 dark:text-warm-400" data-test="prompt-sheet-later">{{ t("interaction.getsLater", { machine: item.awayAt }) }}</p>

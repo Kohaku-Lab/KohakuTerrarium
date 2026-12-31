@@ -39,6 +39,11 @@ class PluginOptions:
         """Return a deep copy of every overridden plugin's options."""
         return {name: dict(opts) for name, opts in self._values.items()}
 
+    def set_in_session(self) -> dict[str, dict[str, Any]]:
+        """Every option that was set for the running creature, also of a plugin that is not
+        here now."""
+        return {**self._absent, **self._values}
+
     def set(self, plugin_name: str, values: dict[str, Any]) -> dict[str, Any]:
         """Apply option overrides to a plugin instance + persist.
 
@@ -152,7 +157,7 @@ class PluginOptions:
 
     def _persist(self) -> None:
         """Write the override map to private session state."""
-        kept = {**self._absent, **self._values}
+        kept = self.set_in_session()
         store = getattr(self._agent, "session_store", None)
         key = self._state_key()
         if store is not None:

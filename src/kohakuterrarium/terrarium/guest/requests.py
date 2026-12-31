@@ -10,6 +10,7 @@ from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.terrarium.channels.lifecycle import unwire_creature
 from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine
+from kohakuterrarium.terrarium.guest.given import read_at
 from kohakuterrarium.terrarium.guest.record import next_messages
 from kohakuterrarium.terrarium.guest.seat import give_up, hear_channels, record_of
 from kohakuterrarium.terrarium.guest.talk import (
@@ -151,6 +152,11 @@ async def _again(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str
     return told_again(await record_of(guest).history(last=LOOK_BACK), body)
 
 
+async def _file(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:
+    """A part of a picture or file that a message names, for a guest on another computer."""
+    return await record_of(guest).piece(str(body.get("file") or ""), read_at(body))
+
+
 async def _listen(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:
     channel, on = str(body.get("channel") or ""), bool(body.get("on"))
     find_channel(engine, guest, channel)
@@ -212,6 +218,7 @@ GUEST_VERBS: dict[str, _Handler] = {
     "hang_up": _hang_up,
     "read": _read,
     "again": _again,
+    "file": _file,
     "listen": _listen,
     "tools": _tools,
     "call": _call,

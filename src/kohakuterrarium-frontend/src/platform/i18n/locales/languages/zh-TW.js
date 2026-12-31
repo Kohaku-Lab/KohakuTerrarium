@@ -190,7 +190,7 @@ export default {
   "settings.desc.providers": "模型從哪裡來：你的訂閱和 API 金鑰，以及用掉了多少。",
   "settings.desc.models": "生物使用的模型，以及其他可以選擇的模型。",
   "settings.desc.mcp":
-    "MCP 伺服器讓生物多一些工具，例如你的行事曆或資料庫。加在這裡的，所有生物從下一則訊息開始都能用。只想給某一隻、某段對話或某個專案用，或不讓某一隻用，就到對話的「設定 > 工具與外掛 > MCP 伺服器」。",
+    "MCP 伺服器讓生物多一些工具，例如你的行事曆或資料庫。加在這裡的，所有生物從下一則訊息開始都能用。",
   "settings.desc.runtime": "生物什麼時候先問你、知不知道你在看什麼，以及能開幾隻生物。",
   "settings.desc.account": "誰能登入這個 KohakuTerrarium。",
   "settings.desc.sites": "其他電腦，上面的生物和這裡的一起工作。",
@@ -388,6 +388,8 @@ export default {
     "由供應商自行處理的工具（例如 image_gen）。勾選後，會自動加入每個使用此供應商的生物。",
 
   "settings.mcp.deleteConfirm": "要移除此 MCP 伺服器嗎？",
+  "settings.mcp.forOne": "只想給某一隻、某段對話或某個專案用，或不讓某一隻用，就到對話的{place}。",
+  "settings.mcp.forOne.place": "「設定 > 工具與外掛 > MCP 伺服器」",
   "settings.mcp.none": "尚未設定任何 MCP 伺服器",
   "settings.mcp.addServer": "新增 MCP 伺服器",
   "settings.mcp.name": "名稱 *",
@@ -606,6 +608,7 @@ export default {
   "chat.given.few": "{name}：這個模型一次最多放得下 PDF 的 {count} 頁，生物需要時再往下讀。",
   "chat.given.pages": "{name}：PDF 很長時，生物只讀需要的頁。",
   "chat.given.rest": "{name}：生物先收到開頭，需要時再往下讀。",
+  "chat.given.opens": "{name}：agent 會收到檔名和位置，自己打開來看。",
   "chat.given.content": "{name}：生物會收到檔名和位置，需要時自己打開。",
   "chat.given.saved":
     "{name}：太大，放不進訊息，會存到生物的「attachments」資料夾，由生物自己打開。",
@@ -1136,7 +1139,7 @@ export default {
   "graph.status.error": "錯誤",
   "graph.status.away": "離線",
   "graph.node.privileged": "特權生物",
-  "graph.node.tools": "已註冊工具",
+  "graph.node.tools": "現在能用的工具",
   "graph.node.toolCount": "{count} 個工具",
   "graph.node.subagentCount": "{count} 個 sub-agent",
   "graph.channel.members": ({ senders, listeners }) => `${senders} 傳送 · ${listeners} 收聽`,

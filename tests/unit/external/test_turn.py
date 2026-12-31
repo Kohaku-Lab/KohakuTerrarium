@@ -13,7 +13,6 @@ from kohakuterrarium.core.memory.render import PLAIN
 from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.errors import TurnError
-from kohakuterrarium.external.turn import IMAGE_OMITTED
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.testing.external import ScriptedExternalCreature
 
@@ -31,25 +30,26 @@ async def _running(creature, text="go"):
 
 
 class TestInputs:
+    @pytest.mark.parametrize("saved", [False, True])
     @pytest.mark.parametrize(
-        "cls, text, images",
-        [
-            (ScriptedExternalCreature, "look", [PNG]),
-            (Plain, f"look\n{IMAGE_OMITTED}", []),
-        ],
-        ids=["declared", "not declared"],
+        "cls, images", [(ScriptedExternalCreature, [PNG]), (Plain, [])]
     )
-    async def test_images_pass_only_when_declared(self, cls, text, images):
+    async def test_a_picture_goes_by_its_bytes_or_by_its_place(
+        self, cls, images, saved, store
+    ):
+        # A session keeps the picture under an address that only KT can open.
         creature, _ = build(cls)
+        if saved:
+            creature.attach_session_store(store)
+        url, meta = {"url": PNG}, {"source_name": "a.png"}
+        picture = {"type": "image_url", "image_url": url, "meta": meta}
         async with creature:
-            await creature.run(
-                [
-                    {"type": "text", "text": "look"},
-                    {"type": "image_url", "image_url": {"url": PNG}},
-                ]
-            )
-        [[item]] = creature.received
-        assert item.text == text and [p.url for p in item.images] == images
+            await creature.run([{"type": "text", "text": "look"}, picture])
+            [[item]] = creature.received
+            assert [p.url for p in item.images] == images
+            said, _, place = item.text.partition("\nAttached picture: a.png\nPath: ")
+            assert said == "look" and bool(place) != bool(images)
+            assert images or Path(place).read_bytes().startswith(b"\x89PNG")
         mirrored = creature.conversation_history[-2]["content"]
         assert ("image_url" in str(mirrored)) == bool(images)
 

@@ -54,7 +54,7 @@ describe.each(["en", "de"])("%s", (language) => {
 // Agents that run outside KT, what a creature or a sub-agent is, and words a search understands.
 // `ssh-agent` is the name of a program.
 const REAL_AGENTS =
-  /^(?:guests\.|programs\.|remote\.(?:part\.)?agents\b|settings\.desc\.remote$|audit\.reach\.agents\.|find\.words\.|people\.first$|setup\.(?:after\.agents|programs)\.|settings\.moduleInfo\.plugin\.sandbox\.gap\.harness\.|studioApp\.(?:overview\.creatureHint|kind\.subagents\.what)$)/
+  /^(?:guests\.|chat\.given\.opens$|programs\.|remote\.(?:part\.)?agents\b|settings\.desc\.remote$|audit\.reach\.agents\.|find\.words\.|people\.first$|setup\.(?:after\.agents|programs)\.|settings\.moduleInfo\.plugin\.sandbox\.gap\.harness\.|studioApp\.(?:overview\.creatureHint|kind\.subagents\.what)$)/
 
 it("calls a creature a creature", () => {
   const agents = Object.entries(tables.en)

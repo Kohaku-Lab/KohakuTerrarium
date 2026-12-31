@@ -129,6 +129,12 @@ def _broken_off(caller: Any) -> Any:
     )
 
 
+def choice_files(caller: Any) -> list[Path]:
+    """Where it stands what the caller's own account said about asking before changes."""
+    keeper = getattr(caller.service(), "host_settings", None)
+    return [] if keeper is None else [keeper.choice_file()]
+
+
 def _packages() -> Any:
     return packages_fingerprint(), newer_stamp(), times_forgotten()
 
@@ -138,7 +144,7 @@ _BLOCKING: dict[str, Callable[[Any], Any]] = {
     SAVED: lambda caller: saved_mark(caller.folders),
     PROJECTS: lambda caller: _stamp_of(projects_path(caller.user_id)),
     PREFS: lambda caller: _stamp_of(ui_prefs_path(caller.user_id)),
-    SETTINGS: lambda _caller: settings_stamp(),
+    SETTINGS: lambda caller: settings_stamp(*choice_files(caller)),
     PACKAGES: lambda _caller: _packages(),
     LINKS: lambda _caller: _stamp_of(links_path()),
     FOLDERS: _missing,
@@ -233,5 +239,6 @@ __all__ = [
     "SETTINGS",
     "Marks",
     "Shown",
+    "choice_files",
     "is_empty",
 ]

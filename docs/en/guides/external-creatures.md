@@ -93,8 +93,10 @@ the class is defined, as does an unknown interface name or a missing
 `converse`.
 
 `ExternalInput` carries `text`, `kind` (the KT event type: `user_input`,
-`channel_message`, `trigger`, ...), `images` (image parts), `source`,
-`channel`, `sender` and the raw event `metadata`.
+`channel_message`, `trigger`, ...), `images` (image parts with their bytes,
+as `data:` URLs), `source`, `channel`, `sender`, the raw event `metadata`, and
+`files`: the files, and without `images` the pictures, that `text` names with
+their place on this machine.
 
 ## Interfaces and their defaults
 
@@ -119,7 +121,7 @@ part of KT keeps working unchanged.
 | `usage` | `host.emit_usage()` updates tokens, context fill and, with `cost_usd`, the dollars the agent reports. `prompt_tokens` is all input of the round, the cached part included; `context_used` is how full the context is | no usage updates |
 | `activity` | `host.emit_activity()` shows built-in tool calls | built-in tool calls are not shown |
 | `thoughts` | `host.emit_thought()` shows reasoning | reasoning is dropped |
-| `images` | input images are passed; `host.emit_image()` shows images | images are replaced by a short note; output images are dropped |
+| `images` | input images are passed; `host.emit_image()` shows images | `text` names each input image with the path of its file; output images are dropped |
 | `compaction` | `emit_activity("compact_start" / "compact_done")` shows harness compaction | not shown |
 | `history_edit` | the subclass overrides `regenerate_last_response`, `edit_and_rerun`, `rewind_to` | regenerate / edit / rewind / continuing another branch answer "not supported by this creature"; `/branch` switching also needs `select_branch` overridden |
 
@@ -170,7 +172,7 @@ interface offers it.
   when nobody answers). For a question about a tool call, give `tool` and `args` as for
   `pre_tool_hook`, and options with the `kind` that ACP has for them: `allow_once` and
   `reject_once`, one of each. The user then sees KT's own question before a tool call, in
-  their language, with "Always allow" and "Allow everything, never ask again". Nothing is
+  their language, with "Always allow" and "Never ask again, in any conversation". Nothing is
   asked where they said one of these before, and the id of `allow_once` comes back. An
   option of the kind `allow_always` is not shown, since "Always allow" of KT stands in
   its place. `call_id` and `call_name` are as for `pre_tool_hook`. Without `tool` the

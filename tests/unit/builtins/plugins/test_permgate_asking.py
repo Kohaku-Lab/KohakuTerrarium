@@ -30,6 +30,7 @@ class _Router:
 
     async def emit_and_wait(self, event, timeout_s=None):
         self.asked += 1
+        self.offers = event.payload["options"]
         self.open[event.id] = asyncio.get_running_loop().create_future()
         return await self.open[event.id]
 
@@ -102,6 +103,47 @@ async def test_an_accounts_answer_is_about_its_own_creatures(tmp_path):
     turn = await _asked(other)
     other.router.answer("allow_once")
     await turn
+
+
+@pytest.mark.parametrize("host", [True, False])
+@pytest.mark.parametrize("before", ["", asking.ASK])
+async def test_taking_back_never_ask_again_restores_what_each_creature_did(
+    tmp_path, host, before
+):
+    """Lost otherwise: a creature that was told to go ahead or to ask on its own."""
+    engine = _engine(tmp_path / "s", host=host)
+    file = asking.host_file() if host else tmp_path / asking.host_file().name
+    if before:
+        asking.save(file, before)
+    was = file.read_text() if before else None
+    told_to, plain, since = [await _creature(engine, state={}) for _ in range(3)]
+    told_to.gates.enable("permgate")
+    turn = await _asked(plain)
+    ((question, _),) = plain.router.open.items()
+    plain.router.answer("never_ask")
+    await asyncio.wait_for(turn, 30)
+    assert plain.router.offers[-1]["reach"] == (asking.ALL if host else asking.MINE)
+    for creature in (told_to, plain):
+        await creature.call()
+    since.gates.enable("permgate")
+    since_asks = await _asked(since)
+
+    assert not asking.go_back(file, "permgate_other")
+    assert asking.ended_with(file) == question and asking.go_back(file, question)
+    assert (file.read_text() if file.exists() else None) == was
+    for creature in (told_to, plain, since):
+        turn = since_asks if creature is since else await _asked(creature)
+        creature.router.answer("allow_once")
+        await asyncio.wait_for(turn, 30)
+
+    # Once something else is chosen there is nothing to take back.
+    turn = await _asked(plain)
+    ((question, _),) = plain.router.open.items()
+    plain.router.answer("never_ask")
+    await asyncio.wait_for(turn, 30)
+    asking.save(file, asking.FREE)
+    assert not asking.go_back(file, question)
+    assert asking.is_off(file)
 
 
 @pytest.mark.parametrize("saved", [True, False])

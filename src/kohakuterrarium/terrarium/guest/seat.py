@@ -20,6 +20,7 @@ from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
+from kohakuterrarium.terrarium.guest.given import with_files
 from kohakuterrarium.terrarium.guest.record import GuestRecord, MemoryRows, now
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.limits import current_limits, under
@@ -133,7 +134,7 @@ def _record_arrival(creature: Creature, item: ExternalInput) -> None:
     record.save_direct(
         sender,
         creature.name,
-        item.text,
+        with_files(item.text, item.files),
         reply_to=str(item.metadata.get("reply_to") or _answered_question(item)),
     )
 

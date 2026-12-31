@@ -23,10 +23,11 @@ from kohakuterrarium.core.controller.context import (
     message_slips,
 )
 from kohakuterrarium.core.conversation.sent_prompt import PROMPT
-from kohakuterrarium.core.conversation.slips import slips_after_drop, slips_metadata
+from kohakuterrarium.core.conversation.slips import slips_metadata
 from kohakuterrarium.core.events import TriggerEvent
-from kohakuterrarium.core.given.unseen import picture_place, picture_text
+from kohakuterrarium.core.given.files import with_bytes
 from kohakuterrarium.core.incoming.inbox import EventEnvelope
+from kohakuterrarium.core.incoming.pointing import is_pointing
 from kohakuterrarium.core.loop.host import Request
 from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.core.slips.model import Slip
@@ -47,11 +48,12 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-IMAGE_OMITTED = "[image omitted: this creature does not accept images]"
-
 
 class ExternalTurnMixin:
     """Run harness turns where the loop of the agent asks its model."""
+
+    # Whether the text of an input names its files; else they are only in ``files``.
+    tells_files = True
 
     host: Any
     output_router: Any
@@ -84,18 +86,24 @@ class ExternalTurnMixin:
         else:
             content = format_events_for_context([event])
         parts = normalize_content_parts(content)
+        images = files = ()
         if isinstance(parts, list):
             images = tuple(p for p in parts if isinstance(p, ImagePart))
-            text = render_content_text([self._opened_there(p) for p in parts])
+            kinds = FilePart if self.supports("images") else (FilePart, ImagePart)
+            is_file = [isinstance(p, kinds) and not is_pointing(p) for p in parts]
+            files = tuple(p for p, named in zip(parts, is_file) if named)
+            told = parts
+            if not self.tells_files:
+                told = [p for p, named in zip(parts, is_file) if not named]
+            text = render_content_text([self._opened_there(p) for p in told])
         else:
-            images = ()
             text = render_content_text(content)
         if answered:
             text = f"{answered}\n{text}"
         if note:
             text = f"{text}\n{note}"
         images = images if self.supports("images") else ()
-        if not text and not images:
+        if not (text or images or files):
             return None
         return ExternalInput(
             text=text,
@@ -105,19 +113,29 @@ class ExternalTurnMixin:
             channel=str(ctx.get("channel") or ""),
             sender=str(ctx.get("sender") or ""),
             metadata=dict(ctx),
+            files=files,
         )
 
     def _opened_there(self, part: Any) -> TextPart:
         """What the harness reads for a part: files, and pictures it does not take, by
         their place on this machine."""
-        if isinstance(part, FilePart):
-            return TextPart(text=self.controller.given.named(part))
-        if not isinstance(part, ImagePart):
-            return part
-        if self.supports("images"):
+        if isinstance(part, ImagePart) and self.supports("images"):
             return TextPart(text="")
-        place = picture_place(part, self.session_store)
-        return TextPart(text=picture_text(part, place) if place else IMAGE_OMITTED)
+        if not isinstance(part, (FilePart, ImagePart)):
+            return part
+        return TextPart(text=self.controller.given.named(part))
+
+    async def _with_pictures(self, inputs: list[ExternalInput]) -> list[ExternalInput]:
+        """``inputs`` with the bytes of their pictures: a harness opens no address of KT."""
+
+        def filled(item: ExternalInput) -> ExternalInput:
+            store = self.session_store
+            images = tuple(with_bytes(image, store) for image in item.images)
+            return replace(item, images=images)
+
+        if not any(item.images for item in inputs):
+            return inputs
+        return await asyncio.to_thread(lambda: [filled(item) for item in inputs])
 
     def _external_inputs(self, events: list[TriggerEvent]) -> list[ExternalInput]:
         inputs = []
@@ -157,10 +175,10 @@ class ExternalTurnMixin:
             return []
         slips = message_slips(events, content)
         if not self.supports("images") and isinstance(content, list):
-            kept = [not isinstance(p, ImagePart) for p in content]
-            slips = slips_after_drop(slips, kept)
-            content = [part for part, keep in zip(content, kept) if keep]
-            content = content or [TextPart(text=IMAGE_OMITTED)]
+            content = [
+                self._opened_there(p) if isinstance(p, ImagePart) else p
+                for p in content
+            ]
         metadata = {**self._message_origin(events), **slips_metadata(slips)}
         parts = normalize_content_parts(content)
         return [create_message("user", parts, metadata=metadata)]
@@ -173,6 +191,7 @@ class ExternalTurnMixin:
         messages = self._mirrored(events)
         await self.refresh_kept_notes()
         self.settle_system_prompt()
+        self._note_turn_events(events)
         self._inputs = inputs
         return messages
 
@@ -263,6 +282,7 @@ class ExternalTurnMixin:
             return
         await self._keep_unasked([])
         inputs = [*(one.item for one in waiting), *inputs]
+        inputs = await self._with_pictures(inputs)
         self._tell_new_conversation()
         self._external_turn_active = True
         if self.supports("steer"):
@@ -303,7 +323,7 @@ class ExternalTurnMixin:
             inputs = self._external_inputs(events)
             if inputs:
                 try:
-                    await self.steer(inputs)
+                    await self.steer(await self._with_pictures(inputs))
                 except asyncio.CancelledError:
                     self._event_inbox.drop(claimed, "interrupted")
                     for envelope in claimed:
@@ -325,6 +345,7 @@ class ExternalTurnMixin:
         self._join_claimed(claimed)
         self._event_inbox.take_out(claimed)
         events = [env.event for env in claimed]
+        self._note_turn_events(events)
         for message in self._mirrored(events):
             self.controller.conversation.append_message(message)
         await self._show_claimed(events)

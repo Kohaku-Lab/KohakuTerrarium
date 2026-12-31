@@ -5,11 +5,14 @@ import { h, ref } from "vue"
 
 import MadeSection from "@/features/studio/design/creature/MadeSection.vue"
 import WhoSection from "@/features/studio/design/creature/WhoSection.vue"
+import PartPage from "@/features/studio/design/part/PartPage.vue"
 import PartSettings from "@/features/studio/design/part/PartSettings.vue"
 import ServerPart from "@/features/studio/design/part/ServerPart.vue"
 import { provideDesign } from "@/features/studio/design/useDesign"
+import { takePart } from "@/features/studio/raise/openPart"
 import { creatureAPI, raiseAPI, validateAPI } from "@/features/studio/store/api"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
+import { openStudioWith } from "@/state/tabs/studioDoor"
 
 const FILE = "prompts/system.md"
 /** The server: the creature as its files have it, and as the keeper found and left it. */
@@ -194,4 +197,49 @@ it("leaves out a server that every creature has, by a line in its config that go
   await switches()[0].trigger("click")
   expect(creature.mcpServers).toEqual([{ name: "maps", enabled: true }])
   expect(shown()).toEqual(["on", "on"])
+})
+
+it("shows a part that nobody has any more as gone, and takes it out", async () => {
+  disk.now.config.subagents = ["worker", "critic"]
+  const message = "no builtin sub-agent named 'worker'"
+  disk.now.effective = {
+    subagents: ["worker", "critic"],
+    gone: { subagents: { worker: { message, said: {} } } },
+  }
+  const creature = await open(({ part }) => [
+    h(MadeSection),
+    part.value && h(PartPage, { key: part.value.name, row: part.value }),
+  ])
+  const gone = () => wrapper.findAll("[data-test^=design-gone-]")
+  expect(gone().map((one) => one.attributes("data-test"))).toEqual(["design-gone-worker"])
+  await wrapper.get("[data-test=design-part-worker]").trigger("click")
+  expect(wrapper.get("[data-test=design-part-gone]").text()).toContain(message)
+  await wrapper.get("[data-test=design-part-remove]").trigger("click")
+  await creature.save()
+  await flushPromises()
+  expect(disk.now.config.subagents.map((one) => one.name)).toEqual(["critic"])
+  expect(gone()).toHaveLength(0)
+})
+
+it("opens a gone part of the creature it is built on over there", async () => {
+  const base = "@garden/creatures/gardener"
+  disk.now.effective = {
+    subagents: ["worker"],
+    gone: { subagents: { worker: { message: "no worker", said: {}, base } } },
+  }
+  const opened = []
+  openStudioWith({ openCreature: async (place) => opened.push(place) })
+  const creature = await open(({ part }) => [
+    h(MadeSection),
+    part.value && h(PartPage, { key: part.value.name, row: part.value }),
+  ])
+  await wrapper.get("[data-test=design-part-worker]").trigger("click")
+  expect(wrapper.find("[data-test=design-part-remove]").exists()).toBe(false)
+  expect(wrapper.get("[data-test=design-part-gone]").text()).toContain("@garden/gardener")
+  creature.patch("description", "Reads letters.")
+  await wrapper.get("[data-test=design-part-base]").trigger("click")
+  await flushPromises()
+  expect(opened).toEqual([{ workspace: "@garden", name: "gardener" }])
+  expect(takePart("gardener")).toBe("subagents:worker")
+  expect(disk.now.config.description).toBe("Reads letters.")
 })

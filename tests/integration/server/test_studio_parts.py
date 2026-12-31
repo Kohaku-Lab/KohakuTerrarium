@@ -44,6 +44,7 @@ creatures:
 name: gardener
 system_prompt: You keep a garden.
 tools: [read, {name: add_schedule, type: trigger}]
+subagents: [worker]
 plugins: [{name: permgate}]
 triggers: [{type: timer, options: {interval: 3600}, prompt: Look at the plants.}]
 memory: {enabled: false}
@@ -101,6 +102,11 @@ def test_a_creature_is_told_with_what_it_has_from_its_base(studio):
         {"name": "fern_expert", "description": "Knows ferns."}
     ]
     assert facts["wakers"] == ["add_schedule"]
+    # A part that nobody has any more is told with the creature it is inherited from.
+    gone = facts["gone"]["subagents"]["worker"]
+    assert Path(gone["base"]) == Path(listed["gardener"]["path"])
+    own = studio.get("/api/studio/creatures/gardener").json()["effective"]
+    assert own["gone"]["subagents"]["worker"]["base"] == ""
     assert [(t["interval"], t["prompt"]) for t in facts["triggers"]] == [
         (3600, "Look at the plants.")
     ]

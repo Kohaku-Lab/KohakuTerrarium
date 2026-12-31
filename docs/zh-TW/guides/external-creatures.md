@@ -73,7 +73,7 @@ class MyHarnessCreature(ExternalCreature):
 
 宣告了介面卻沒有實作對應 hook、使用未知介面名稱、或缺少 `converse`，都會在定義類別時拋出 `TypeError`。
 
-`ExternalInput` 包含 `text`、`kind`（KT 事件類型：`user_input`、`channel_message`、`trigger` 等）、`images`（圖片部分）、`source`、`channel`、`sender` 以及原始事件 `metadata`。
+`ExternalInput` 包含 `text`、`kind`（KT 事件類型：`user_input`、`channel_message`、`trigger` 等）、`images`（圖片部分，內容是 `data:` URL）、`source`、`channel`、`sender`、原始事件 `metadata`，以及 `files`：`text` 寫出名稱和本機位置的那些檔案，沒有宣告 `images` 時也包含圖片。
 
 ## 介面和預設處理
 
@@ -96,7 +96,7 @@ class MyHarnessCreature(ExternalCreature):
 | `usage` | `host.emit_usage()` 更新 token 與 context 佔用；帶 `cost_usd` 時也更新外部程式回報的金額。`prompt_tokens` 是這一輪的全部輸入，包括快取的部分；`context_used` 是 context 目前的佔用量 | 沒有用量更新 |
 | `activity` | `host.emit_activity()` 顯示內建工具呼叫 | 不顯示內建工具呼叫 |
 | `thoughts` | `host.emit_thought()` 顯示推理內容 | 捨棄推理內容 |
-| `images` | 傳入輸入圖片；`host.emit_image()` 顯示圖片 | 圖片以簡短說明取代；輸出圖片被捨棄 |
+| `images` | 傳入輸入圖片；`host.emit_image()` 顯示圖片 | `text` 寫出每張輸入圖片的檔案路徑；輸出圖片被捨棄 |
 | `compaction` | `emit_activity("compact_start" / "compact_done")` 顯示 harness 的壓縮 | 不顯示 |
 | `history_edit` | 子類別覆寫 `regenerate_last_response`、`edit_and_rerun`、`rewind_to` | 重新產生 / 編輯 / 回退 / 從其他分支繼續都回答「此生物不支援」；`/branch` 切換還需要覆寫 `select_branch` |
 
@@ -111,7 +111,7 @@ class MyHarnessCreature(ExternalCreature):
 - **`tools()`** 回傳生物看得到且開著的工具的 `ExternalTool(name, description, parameters)`（工具開關和外掛可見性生效）。**`execute_tool(name, args, call_id)`** 經過 `pre_tool_dispatch`、執行器和它的 `pre/post_tool_execute` 鏈（sandbox、permgate、repeat guard、budget 等）執行真的 KT 工具，像模型的工具呼叫一樣記錄，回傳 `ExternalToolResult(text, images, is_error, job_id, metadata)`。呼叫一定跑完才回傳；中斷會取消它們。
 - **`subagents()`** / **`run_subagent(name, task, call_id)`** 跑一般 KT sub-agent。sub-agent 需要自己的模型：繼承父模型的會用明確的錯誤失敗，context 分叉類的不提供。
 - **`pre_tool_hook(name, args, *, call_id="", call_name="")`** 替 harness 內建工具跑 `pre_tool_execute` 外掛鏈但不執行任何東西，回傳 `HookDecision`（`allow`、帶新 `args` 的 `modify`、或帶 `message` 的 `deny`）。請把內建工具照相近的 KT 工具命名（`bash`、`read`、`write` 等），認得路徑和指令的外掛才套得上規則。`agreed` 為真表示使用者已經被問過這次呼叫並允許：harness 不要再問。`call_id` 和 `call_name` 是這次呼叫在 `emit_activity` 裡的 `id` 和 `name`；使用者的回答顯示在它那一行。
-- **`request_approval(title, details, options, *, default=None, timeout_s=None, tool="", args=None, call_id="", call_name="")`** 問使用者，回傳選到的選項 id（沒人回時回預設值）。問的是工具呼叫時，像 `pre_tool_hook` 那樣給 `tool` 和 `args`，選項要帶 ACP 的 `kind`：`allow_once` 和 `reject_once` 各一個。使用者看到的是 KT 自己工具呼叫前的詢問，用他的語言，有「這段對話裡都允許」和「全部允許，之後不再問」。以前選過其中之一就不再問，直接回 `allow_once` 的 id。`allow_always` 的選項不顯示，由 KT 的「這段對話裡都允許」代替。`call_id` 和 `call_name` 同 `pre_tool_hook`。沒有 `tool` 時照原樣顯示你的 `title`、`details` 和選項文字。
+- **`request_approval(title, details, options, *, default=None, timeout_s=None, tool="", args=None, call_id="", call_name="")`** 問使用者，回傳選到的選項 id（沒人回時回預設值）。問的是工具呼叫時，像 `pre_tool_hook` 那樣給 `tool` 和 `args`，選項要帶 ACP 的 `kind`：`allow_once` 和 `reject_once` 各一個。使用者看到的是 KT 自己工具呼叫前的詢問，用他的語言，有「這段對話裡都允許」和「所有對話都不再問」。以前選過其中之一就不再問，直接回 `allow_once` 的 id。`allow_always` 的選項不顯示，由 KT 的「這段對話裡都允許」代替。`call_id` 和 `call_name` 同 `pre_tool_hook`。沒有 `tool` 時照原樣顯示你的 `title`、`details` 和選項文字。
 - **輸出接收器**：`emit_text`、`emit_thought`、`emit_activity(kind, payload)`（`tool_start` / `tool_update` / `tool_done` / `tool_error`，payload 含 `id`、`name`、`args`、`output`、`error`）、`emit_usage`、`emit_image`、`end_turn(reason, error=None)`。沒宣告介面的接收器丟掉輸入；`end_turn` 之後的輸出也丟掉。
 - **什麼都沒來**到 20 秒時，聊天會像對模型一樣說服務收到請求了、還沒開始回答。從這一輪開始、以及最後一個工具呼叫結束時起算，到有文字或下一個呼叫為止。有推理內容時改說模型在思考。`run_turn` 裡 `tell_sign(Sign.THINKS)` 不帶文字也能告知，`tell_sign(Sign.WORKS)` 表示有動靜（`kohakuterrarium.llm.stream.signs`）。`tell_again(attempt, of)` 表示服務沒回答、harness 正在再問一次，聊天立刻顯示。沒宣告 `activity` 的 harness 沒有這一行，因為 KT 不知道它的工具呼叫。
 - **`session_store`**：生物的對話紀錄，或 `None`。

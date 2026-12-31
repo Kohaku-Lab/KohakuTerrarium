@@ -56,6 +56,10 @@ _BASICS = """\
 - Each creature works in a folder of its own, not in yours: ask it about its files.
 - Write when it moves the work on. A thank-you or "understood" only wakes the other
   side, which may answer again.
+- A picture or file that is given to you stands in the message with its place. Open it
+  there with your own tools and look at it. `kt-link get ID`, with the id in the message,
+  copies it into the folder you are in, when it is on another computer or you may not
+  open that place.
 - Long text: leave the text out and pass it on standard input. On the command line write
   it without backticks: the shell takes them, and what follows them, for itself.
 """

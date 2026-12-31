@@ -47,6 +47,15 @@ A first one step by step, with a tool of your own and a package: [First package 
 | Make one from a session you have | Right-click the session in the left column → **Make a creature of this** |
 | Keep a team from a session you have | The same menu → **Save this team…** |
 
+Both keep the creature as it works in the session: the tools, sub-agents and plugins you turned off
+or on, their options, its MCP servers, times and model. What you chose for every creature stays in
+your settings; where the session has something else, that is kept with the creature. A message names
+what is not kept, such as a tool of the team that you turned off.
+
+A tool, sub-agent or plugin that is not there any more, because its package is gone, say, is marked
+under **What it is made of**. Click it to read why and to take it out; the rest is saved as always.
+One that comes from the creature this one is built on is taken out there: a button opens it.
+
 In [ktui](ktui.md), `/studio` lists your creatures. There you raise one, change one by talking with its
 keeper, try it, rename it, start a session of it, or make one of the creature you are talking with. The
 parts and their files are on the page.

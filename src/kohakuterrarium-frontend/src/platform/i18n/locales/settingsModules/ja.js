@@ -20,6 +20,8 @@ export default {
     "builtin と表示されたツールはこのマシンで実行されます。別の提供元が同じ名前のツールを置き換えた場合、一覧には有効な方が表示されます。オフにしたツールはサブエージェントも使えません。",
   "settings.modules.standing.on":
     "このクリーチャーは {machine} で動いているので、そのマシンのスイッチが有効です。",
+  "settings.modules.standing.everyone":
+    "別のマシンで動くクリーチャーには、そのマシンのスイッチが使われます。",
   "settings.modules.standing.open": "設定を開く",
   "settings.modules.held": "ツール {n} 個、今はありません",
   "settings.modules.off": "オフ",

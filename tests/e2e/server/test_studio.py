@@ -503,16 +503,37 @@ class TestApiStudioJourney:
         assert resp.status_code == 200
         assert resp.json() == {"ok": True, "errors": [], "warnings": []}
 
-        # A config referencing a non-existent builtin tool fails
-        # validation with the exact ``unknown_builtin_tool`` code.
+        # A part that nobody has any more is told of, and keeps nothing from being saved.
         bad_config = dict(creature_config)
         bad_config["tools"] = [{"type": "builtin", "name": "no_such_tool"}]
+        bad_config["subagents"] = [{"name": "worker"}]
+        bad_config["plugins"] = [{"name": "rain_guard"}]
         resp = client.post("/api/studio/validate/creature", json={"config": bad_config})
         assert resp.status_code == 200
         bad_result = resp.json()
-        assert bad_result["ok"] is False
-        assert [e["code"] for e in bad_result["errors"]] == ["unknown_builtin_tool"]
-        assert "no_such_tool" in bad_result["errors"][0]["said"]["ja"]
+        assert (bad_result["ok"], bad_result["errors"]) == (True, [])
+        gone = {one["field"]: one["value"] for one in bad_result["warnings"]}
+        assert gone == {
+            "tools[0].name": "no_such_tool",
+            "subagents[0].name": "worker",
+            "plugins[0].name": "rain_guard",
+        }
+        assert "no_such_tool" in bad_result["warnings"][0]["said"]["ja"]
+        written = {"config": {**bad_config, "description": "Looks around."}}
+        path = "/api/studio/creatures/scout"
+        assert client.put(path, json=written).status_code == 200
+        kept = client.get(path).json()
+        assert kept["config"]["description"] == "Looks around."
+        assert {
+            kind: [*names] for kind, names in kept["effective"]["gone"].items()
+        } == {
+            "tools": ["no_such_tool"],
+            "subagents": ["worker"],
+            "plugins": ["rain_guard"],
+        }
+        whole = {"config": creature_config, "removed": [["subagents"], ["plugins"]]}
+        assert client.put(path, json=whole).status_code == 200
+        assert client.get(path).json()["effective"]["gone"] == {}
 
         # 6. Sessions: start a live session from the workspace creature
         #    directory (frontend: agentAPI.create with the creature path).

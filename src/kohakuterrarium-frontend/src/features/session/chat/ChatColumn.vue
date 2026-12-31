@@ -7,7 +7,7 @@
       <RoomEmpty v-if="room.channel.value" class="shrink-0" :class="$slots.above ? 'my-auto' : 'mt-auto'" />
       <ChatEmptyHero v-else class="shrink-0" :class="$slots.above ? 'my-auto' : 'mt-auto'" :tab-key="tabKey" />
     </div>
-    <ChatTranscript v-else :conversation="conversation" :narrow="narrow" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :processing-actions="lineActions" :processing-still="!!outage.line.value" :processing-quiet="silent" :processing-asks="processingLabel === it('chat.processingAsk')" :reconnecting="chat.wsStatus === 'reconnecting' && !(chat.awaitsFirstConnection && opening) && !chat.machineMissing && !addressClosed && !serverSilent" :draw="draw">
+    <ChatTranscript v-else :conversation="conversation" :narrow="narrow" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :processing-actions="lineActions" :processing-still="!!outage.line.value" :processing-quiet="silent" :processing-asks="processingLabel === it('chat.processingAsk')" :reconnecting="chat.wsStatus === 'reconnecting' && !(chat.awaitsFirstConnection && opening) && !chat.machineMissing && !addressClosed && !serverSilent" :draw="draw" :below="neverAsked">
       <template v-if="room.channel.value || room.pill.value" #over>
         <RoomScreens v-if="room.channel.value" @shown="viewport.isNearBottom.value && viewport.followAfterSend()" />
         <RoomPill v-if="room.pill.value || newBelow" :has-new="newBelow" @latest="conversation.jumpToLatest" />
@@ -127,7 +127,8 @@ import { useV2T } from "@/platform/i18n/sessionTexts"
 import { baseName } from "@/state/sessions/saved/historyRows"
 import { useFirstMessage } from "@/state/newSession/firstMessage"
 import WaitsBelow from "@/features/session/touch/ask/WaitsBelow.vue"
-import { approvalOf } from "@/state/waiting/approval"
+import NeverAsked from "@/features/session/asking/NeverAsked.vue"
+import { approvalOf, endedAllAsking } from "@/state/waiting/approval"
 import { holdsTurn, isOpenPrompt } from "@/features/questions/open"
 import { insertDroppedPaths, useDesktopFileDrop } from "@/platform/desktop/useDesktopFileDrop"
 import { useDensity } from "@/platform/device/useDensity"
@@ -386,6 +387,7 @@ function draw(drawn, message, { lastMessage }) {
   const below = changesBelow(lastMessage)
   return below.length ? [row, ...below] : row
 }
+const neverAsked = (message) => (endedAllAsking(message) && creature.value ? h(NeverAsked, { question: message.eventId, name: creature.value.name }) : null)
 function changesBelow(lastMessage) {
   const turn = turnEndedBy(lastMessage)
   return turn ? [h(TurnChanges, { class: "kt-below-answer", messages: turn, index: turn.length - 1, creature: writer(), show: slots.above ? showChange : null })] : []

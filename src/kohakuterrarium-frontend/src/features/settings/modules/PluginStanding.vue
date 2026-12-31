@@ -21,6 +21,8 @@ const props = defineProps({
   home: { type: String, required: true },
   /** It stands beside tools that the plugin keeps back now. */
   holds: Boolean,
+  /** It stands in the settings for every creature. */
+  everyone: Boolean,
   /** A list with little room. */
   narrow: Boolean,
 })
@@ -35,6 +37,7 @@ const text = computed(() => {
   const said = (props.holds ? heldText : standingText)(props.module, t)
   if (!said) return ""
   if (!toTurnOn.value || !cluster.showPickers) return said
+  if (props.everyone) return `${said} ${t("settings.modules.standing.everyone")}`
   const machine = machineName(props.home, t)
   return `${said} ${t("settings.modules.standing.on", { machine })}`
 })

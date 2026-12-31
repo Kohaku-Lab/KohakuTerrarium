@@ -9,6 +9,7 @@ symbionts/
 ├── messages.py   an entry of the timeline as `kt-link` prints it
 ├── tools.py      the `kt_*` operations as it gets them
 ├── book.py       its list and its words to the user (the `Book` of `studio/manage/`)
+├── given.py      pictures and files the user gives it: kept, named, brought to another computer
 ├── approvals.py  allow or deny what a creature asks the user for
 ├── questions.py  what it asks the user, and the copies of files it shows
 ├── symbiont.py   one of them: every request of `kt-link`, and the news it waits for

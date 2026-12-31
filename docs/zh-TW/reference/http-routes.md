@@ -80,6 +80,7 @@ tags:
 |---|---|---|
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/asking` | `asks` (null for a creature that cannot), and `whose` choice that is: made `here`, in `settings`, or when it was `start`ed; `settings` is what new creatures do. |  |
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/asking` | Have this creature `ask`, go ahead (`free`), or do as `settings` say. | `{choice*}` |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/asking/as-before` | Take back the "never ask again" said on `question`, for every creature it was about. | `{question*}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/branches` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/bud` | What to know before a creature becomes two. |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/bud` | Let a creature become two: the new one, its bud, has the same conversation, settings and notes, and goes its own way in the same team. | `{name, turn, branch, folder, task, word}` |
@@ -1018,4 +1019,5 @@ tags:
 |---|---|---|
 | `GET /api/usage` | Return tokens and cost since a moment, in total and by session, largest first. | `?since*` |
 | `GET /api/usage/plan` | The limits of the subscription of a provider, by the machine's own sign-in. | `?provider*, node` |
+| `POST /api/usage/plan/reset-card` | Use up a reset card of a subscription, which cannot be undone. | `?node` `{provider*, card*}` |
 | `GET /api/usage/report` | The use of the last `days` days as `text`, as `kt usage` prints it. | `?days, language` |

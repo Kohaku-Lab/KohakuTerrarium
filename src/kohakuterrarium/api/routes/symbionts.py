@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.answers.file_answer import file_answer
@@ -22,6 +22,7 @@ from kohakuterrarium.api.managers.keeper import AccountManagers
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.symbionts.keeper import symbionts_of
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.studio.attach.workspace.files import upload_file
 from kohakuterrarium.studio.attach.workspace.source import file_here
 from kohakuterrarium.utils.deferred import deferred
 
@@ -31,7 +32,14 @@ router = Router()
 
 
 class SayBody(BaseModel):
-    text: str
+    """Words of the user; ``files`` are the parts of a message for pictures and files.
+
+    One that is too large for a message is sent before to ``/files``, and has the
+    ``place`` of that answer as its path.
+    """
+
+    text: str = ""
+    files: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class InvitationBody(BaseModel):
@@ -159,7 +167,22 @@ async def write_to_symbiont(
     symbiont_id: str, body: SayBody, symbionts: AccountManagers = Depends(get_symbionts)
 ) -> dict[str, Any]:
     """Words of the user; they wake it if it waits, else it reads them later."""
-    return await symbionts.ask("user_says", symbiont_id=symbiont_id, text=body.text)
+    return await symbionts.ask(
+        "user_says", symbiont_id=symbiont_id, text=body.text, files=body.files
+    )
+
+
+@router.post("/{symbiont_id}/files")
+async def bring_file(
+    symbiont_id: str,
+    name: str,
+    request: Request,
+    symbionts: AccountManagers = Depends(get_symbionts),
+) -> dict[str, Any]:
+    """Save the request body, the bytes of one file, for the next message."""
+    room = await symbionts.ask("room_for", symbiont_id=symbiont_id, name=name)
+    saved = await upload_file(room["path"], request.stream())
+    return {"place": room["place"], "size": saved["size"]}
 
 
 @router.post("/{symbiont_id}/questions/{question}")
@@ -186,7 +209,7 @@ async def symbiont_file(
     request: Request,
     symbionts: AccountManagers = Depends(get_symbionts),
 ):
-    """The copy of a file it showed with a question."""
+    """The copy of a file it showed with a question, or was given."""
     found = await symbionts.ask("shown_file", symbiont_id=symbiont_id, path=path)
     source = await asyncio.to_thread(file_here, Path(found))
     return file_answer(source, request.headers)

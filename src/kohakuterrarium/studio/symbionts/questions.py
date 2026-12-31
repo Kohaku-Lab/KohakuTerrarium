@@ -1,9 +1,7 @@
 """What one Symbiont asks the user; its timeline is the record of it."""
 
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
-from urllib.parse import quote
 
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -25,11 +23,9 @@ class SymbiontDesk:
 
     def __init__(
         self,
-        symbiont_id: str,
         folder: SymbiontFolder,
         add: Callable[[dict[str, Any]], dict[str, Any]],
     ) -> None:
-        self._id = symbiont_id
         self._folder = folder
         self._add = add
         # Whether its last question came back to it, to be asked better.
@@ -106,15 +102,10 @@ class SymbiontDesk:
 
     def keep(self, relative: str, data: bytes) -> str:
         """Keep a copy of what it shows; returns its address (requires blocking)."""
-        path = shown_folder(self._folder) / relative
+        path = self._folder.files / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
-        return f"/api/symbionts/{quote(self._id, safe='')}/files/{quote(relative)}"
+        return self._folder.address(relative)
 
 
-def shown_folder(folder: SymbiontFolder) -> Path:
-    """Where the copies of what a Symbiont showed lie."""
-    return folder.path / "shown"
-
-
-__all__ = ["ANSWERED", "ASKED", "CLOSED", "SymbiontDesk", "shown_folder"]
+__all__ = ["ANSWERED", "ASKED", "CLOSED", "SymbiontDesk"]

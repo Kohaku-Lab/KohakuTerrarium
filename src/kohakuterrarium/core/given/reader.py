@@ -25,7 +25,13 @@ from kohakuterrarium.core.given.share import (
     pictures_of,
     shares_of,
 )
-from kohakuterrarium.core.given.shelf import called, inline_bytes, keep_file
+from kohakuterrarium.core.given.shelf import (
+    called,
+    inline_bytes,
+    keep_file,
+    picture_bytes,
+    picture_name,
+)
 from kohakuterrarium.core.given.unseen import picture_place, picture_text
 from kohakuterrarium.core.hands import hands_of
 from kohakuterrarium.core.incoming.pointing import is_pointing, pointing_text
@@ -386,22 +392,39 @@ class GivenFiles:
             self._pictures[key] = place
         return place
 
-    def named(self, part: FilePart) -> str:
-        """A file by its name and place, for a harness that opens it itself (blocking)."""
+    def named(self, part: FilePart | ImagePart) -> str:
+        """A file or a picture by its name and place, for one that opens it itself
+        (blocking)."""
+        return self.placed(part)[0]
+
+    def placed(self, part: FilePart | ImagePart) -> tuple[str, str]:
+        """:meth:`named`, and the place, which is empty without one (blocking)."""
+        if isinstance(part, ImagePart):
+            return self._placed_picture(part)
         if is_pointing(part):
-            return pointing_text(part.content)
+            return pointing_text(part.content), ""
         label = part.name or Path(part.path or "file").name
         try:
             path = self._place(part)
         except ArtifactDeletedError:
-            return f"[The user deleted this file: {label}]"
+            return f"[The user deleted this file: {label}]", ""
         except Exception as exc:
-            return f"[File could not be read: {label}: {fault_text(exc)}]"
+            return f"[File could not be read: {label}: {fault_text(exc)}]", ""
         if not path:
-            return f"[file: {label}]"
+            return f"[file: {label}]", ""
         where = Path(path)
         about = [one["text"] for one in _recorded(where, part) if "text" in one]
-        return "\n".join([f"Attached file: {label}", f"Path: {path}", *about])
+        return "\n".join([f"Attached file: {label}", f"Path: {path}", *about]), path
+
+    def _placed_picture(self, part: ImagePart) -> tuple[str, str]:
+        store = self._controller.session_store
+        place = picture_place(part, store)
+        if not place and (raw := picture_bytes(part)) is not None:
+            shelf = store or self._own_shelf()
+            place = str(keep_file(raw, picture_name(part), shelf)[1])
+        if place:
+            return picture_text(part, place), place
+        return f"[A picture that is not there any more: {part.source_name or ''}]", ""
 
     def cleanup(self) -> None:
         """Take back the paths that were opened, and the files without a session."""

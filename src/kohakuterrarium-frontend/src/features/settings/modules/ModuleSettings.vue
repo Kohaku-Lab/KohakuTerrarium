@@ -16,7 +16,7 @@
       <h3 v-if="section.label" class="mb-2 flex items-center gap-2 kt-text-micro text-warm-500">
         <span v-if="section.origin" class="font-normal"><ToolOriginBadge :origin="section.origin" /></span>
         <span v-else>{{ section.label }}</span>
-        <span class="font-normal tabular-nums">{{ countOf(section.items) }}</span>
+        <span class="font-normal tabular-nums">{{ countThere(section.items) }}</span>
       </h3>
       <div class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden">
         <div v-for="entry in moduleEntries(section.items)" :key="entry.key">
@@ -38,7 +38,7 @@
                 <span v-if="hasOptions(module)" class="text-warm-500" :class="selected === keyOf(module) ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" />
               </span>
             </div>
-            <PluginStanding v-if="module.standing && module.enabled" :module="module" :home="home" />
+            <PluginStanding v-if="module.standing && module.enabled" :module="module" :home="home" :everyone="!live" />
             <PluginGaps v-if="module.gaps?.length && module.enabled" :name="module.name" :gaps="module.gaps" />
             <div v-if="hasOptions(module) && selected === keyOf(module)" class="px-4 pb-4">
               <ModuleEditForm ref="editors" :name="module.name" :schema="module.schema" :values="editorValues" :disabled="busy" :presentation="presentationOf(module)" :submit-fn="submitter(module)" @applied="editorValues = $event.options" />
@@ -51,9 +51,9 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref } from "vue"
+import { computed, onBeforeUnmount, ref, watch } from "vue"
 
-import { isListed, moduleEntries, partName } from "./moduleEntries"
+import { countThere, isListed, moduleEntries, partName } from "./moduleEntries"
 import { moduleDescription, modulePresentation, moduleSearchText } from "./modulePresentation"
 import { groupTools, isTogglableTool, originLabel } from "./toolOrigin"
 import HeldHead from "./HeldHead.vue"
@@ -82,6 +82,8 @@ const props = defineProps({
   creatureId: { type: String, default: "" },
   /** The machine the creature runs on. */
   home: { type: String, default: "_host" },
+  /** `{ kind }`, the list somebody was led to: "tools", "plugins" or "servers"; null for none. */
+  asked: { type: Object, default: null },
 })
 
 const { t, describe, locale } = useI18n()
@@ -92,7 +94,7 @@ const creatureId = props.creatureId
 const live = Boolean(sessionId)
 const editors = ref([])
 const modules = ref([])
-const tab = ref("tools")
+const tab = ref(props.asked?.kind || "tools")
 const kinds = computed(() => ["tools", "plugins", ...(live ? ["servers"] : [])].map((id) => ({ id, label: t(`settings.modules.${id}`) })))
 const query = ref("")
 const byOrigin = ref(false)
@@ -113,8 +115,6 @@ const keyOf = (module) => `${module.type}:${module.name}`
 const isOff = (module) => module.type !== "plugin" && module.enabled === false
 /** Tools that a plugin keeps back are folded, until somebody looks for one. */
 const isOpen = (entry) => !entry.held || (unfolded.value[entry.held] ?? Boolean(query.value))
-/** How many there are to have, without those a plugin keeps back. */
-const countOf = (items) => moduleEntries(items).filter((entry) => !entry.held).length
 const tabOf = ({ type }) => ({ plugin: "plugins", mcp: "servers" })[type] || "tools"
 const servers = computed(() => modules.value.filter((module) => module.type === "mcp"))
 const visible = computed(() =>
@@ -136,6 +136,17 @@ function select(module) {
   selected.value = selected.value === keyOf(module) ? null : keyOf(module)
   editorValues.value = module.options
 }
+
+watch(
+  () => props.asked,
+  (asked) => {
+    if (!asked?.kind) return
+    const show = () => (tab.value = asked.kind)
+    // A list that is still being read has no form with changes in it.
+    if (busy.value) show()
+    else void changeView(show)
+  },
+)
 
 async function changeView(action) {
   if (busy.value) return

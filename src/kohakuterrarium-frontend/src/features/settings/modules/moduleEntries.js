@@ -41,6 +41,15 @@ export function moduleEntries(modules) {
   return [...entries.values()]
 }
 
+/**
+ * How many of `modules` there are to use now: without those a plugin keeps back, and without
+ * tools and sub-agents that are switched off.
+ */
+export const countThere = (modules) =>
+  moduleEntries(modules.filter((one) => one.type === "plugin" || one.enabled !== false)).filter(
+    (entry) => !entry.held,
+  ).length
+
 /** What a group is called; one that KT has no words for is called as its plugins say. */
 export const groupName = (group, t) => said(t, `settings.moduleGroup.${group}.label`, group)
 

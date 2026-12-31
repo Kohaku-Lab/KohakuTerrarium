@@ -284,6 +284,9 @@ export default {
     "제공자가 직접 처리하는 도구입니다(예: image_gen). 선택하면 이 제공자로 실행되는 모든 크리처에 자동으로 추가됩니다.",
 
   "settings.mcp.deleteConfirm": "이 MCP 서버를 제거할까요?",
+  "settings.mcp.forOne":
+    "한 크리처, 한 대화, 한 프로젝트에만 주거나 한 크리처에서 빼려면 대화의 {place}에서 하세요.",
+  "settings.mcp.forOne.place": "'설정 > 도구 및 플러그인 > MCP 서버'",
   "settings.mcp.none": "설정된 MCP 서버가 없습니다",
   "settings.mcp.addServer": "MCP 서버 추가",
   "settings.mcp.name": "이름 *",
@@ -504,6 +507,7 @@ export default {
     "{name}: 이 모델에는 PDF가 한 번에 {count}쪽까지 들어가며, 크리처는 필요하면 이어서 읽습니다.",
   "chat.given.pages": "{name}: 긴 PDF는 크리처가 필요한 쪽만 읽습니다.",
   "chat.given.rest": "{name}: 크리처는 앞부분을 받고, 필요하면 이어서 읽습니다.",
+  "chat.given.opens": "{name}: 에이전트는 이름과 위치를 받고, 직접 열어 봅니다.",
   "chat.given.content": "{name}: 크리처는 이름과 위치를 받고, 필요한 것을 직접 엽니다.",
   "chat.given.saved":
     "{name}: 메시지에 담기에는 커서 크리처의 ‘attachments’ 폴더에 저장되고, 크리처가 직접 엽니다.",
@@ -556,7 +560,7 @@ export default {
   "graph.status.error": "오류",
   "graph.status.away": "연결 끊김",
   "graph.node.privileged": "특권 노드",
-  "graph.node.tools": "등록된 도구",
+  "graph.node.tools": "지금 쓸 수 있는 도구",
   "graph.node.toolCount": "도구 {count}개",
   "graph.node.subagentCount": "하위 {count}개",
   "graph.channel.members": "보냄 {senders} · 받음 {listeners}",
@@ -1202,7 +1206,7 @@ export default {
   "settings.desc.providers": "모델이 어디서 오는지: 구독과 API 키, 그리고 사용량.",
   "settings.desc.models": "크리처가 사용하는 모델과 선택할 수 있는 다른 모델.",
   "settings.desc.mcp":
-    "MCP 서버는 캘린더나 데이터베이스 같은 도구를 크리처에게 더해 줍니다. 여기에 추가한 서버는 다음 메시지부터 모든 크리처가 쓸 수 있습니다. 한 크리처, 한 대화, 한 프로젝트에만 주거나 한 크리처에서 빼려면 대화의 '설정 > 도구 및 플러그인 > MCP 서버'에서 하세요.",
+    "MCP 서버는 캘린더나 데이터베이스 같은 도구를 크리처에게 더해 줍니다. 여기에 추가한 서버는 다음 메시지부터 모든 크리처가 쓸 수 있습니다.",
   "settings.desc.runtime":
     "크리처가 언제 물어볼지, 화면에 대해 무엇을 알지, 팀이 얼마나 커질 수 있는지.",
   "settings.desc.account": "이 KohakuTerrarium에 누가 로그인할 수 있는지.",

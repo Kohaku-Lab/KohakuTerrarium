@@ -7,7 +7,7 @@
     <div ref="backdropEl" class="fixed inset-0 z-[3000]" @pointerdown.self="anchor = null" @contextmenu.prevent.self="anchor = null">
       <div ref="menuEl" class="kt-tap absolute w-80 max-w-[calc(100vw-16px)] rounded-lg border border-solid border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-xl p-1.5" role="menu" :aria-label="t('asking.title', { name })" data-test="asking-menu">
         <p class="m-0 px-2 pt-1 kt-text-body font-medium text-warm-800 dark:text-warm-100 break-words">{{ t("asking.title", { name }) }}</p>
-        <AskingChoices menu :name="name" :told="told" :busy="busy" :error="error" @choose="pick" />
+        <AskingChoices menu :name="name" :told="told" :busy="busy" :error="error" @choose="pick" @left="anchor = null" />
       </div>
     </div>
   </Teleport>

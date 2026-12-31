@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.config.check.notes import CONTROLLER_KEYS
+from kohakuterrarium.core.config.creature_servers import completed
 from kohakuterrarium.core.config.files import with_found_files
 from kohakuterrarium.core.config.merge import merge_configs
 from kohakuterrarium.core.config.serde import pack_agent_config
@@ -26,6 +27,7 @@ _KEYS = {"llm_profile": "llm", "class_name": "class", "config_name": "config"}
 _NAMED_LISTS = ("tools", "subagents", "plugins", "triggers", "mcp_servers")
 # The keys of these blocks belong together.
 _BLOCKS = ("input", "output")
+_SERVERS = "mcp_servers"
 # Mappings a config may also write as something else, which is not merged.
 _WHOLE_MAPPINGS = ("memory", "framework_hint_overrides")
 # Every creature of a terrarium has it, see ``build_creature``.
@@ -47,6 +49,7 @@ def config_differences(
         {**entry, "to": known_as.get(entry["to"], entry["to"])}
         for entry in now["output_wiring"]
     ]
+    now[_SERVERS] = completed(before[_SERVERS], now[_SERVERS])
     if _GIVEN_PLUGIN not in before["default_plugins"]:
         now["default_plugins"] = [
             name for name in now["default_plugins"] if name != _GIVEN_PLUGIN
@@ -97,7 +100,7 @@ def _change(key: str, now: Any, before: Any) -> tuple[Any, bool]:
     if key in _NAMED_LISTS:
         fresh = [entry for entry in now if entry not in before]
         if merge_configs({key: before}, {key: fresh})[key] == now:
-            return fresh, False
+            return _switches(fresh, before) if key == _SERVERS else fresh, False
         return now or None, True
     if isinstance(now, dict) and isinstance(before, dict):
         if before.keys() - now.keys():
@@ -107,6 +110,18 @@ def _change(key: str, now: Any, before: Any) -> tuple[Any, bool]:
             changed |= {k: v for k, v in now.items() if k in before and v != before[k]}
             return changed, False
     return now, False
+
+
+def _switches(fresh: list[Any], before: list[Any]) -> list[Any]:
+    """``fresh``, with only the switch of a server that ``before`` describes the same."""
+    known = {one.get("name"): one for one in before}
+    found = []
+    for one in fresh:
+        there = known.get(one.get("name"))
+        if there is not None and {**there, "enabled": one.get("enabled")} == one:
+            one = {"name": one["name"], "enabled": one["enabled"]}
+        found.append(one)
+    return found
 
 
 def _options_of_the_pick(live: AgentConfig) -> dict[str, Any]:

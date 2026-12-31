@@ -681,6 +681,12 @@ export const terrariumAPI = {
     return (await api.put(at, { choice })).data
   },
 
+  /** Take back the "never ask again" said on `question`, for all it was about; answers like `getAsking`. */
+  async askAsBefore(id, name, question) {
+    const at = `/sessions/${id}/creatures/${encodeTarget(name)}/asking/as-before`
+    return (await api.post(at, { question })).data
+  },
+
   /**
    * Read a creature sub-agent's inner conversation. Identify by live
    * ``job_id``, live-interactive ``name``, or persisted ``name`` + ``run``.

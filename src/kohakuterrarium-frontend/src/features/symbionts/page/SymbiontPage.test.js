@@ -15,6 +15,7 @@ vi.mock("@/features/symbionts/api", () => ({
     timeline: vi.fn(),
     work: vi.fn(),
     say: vi.fn(),
+    bring: vi.fn(),
     read: vi.fn(),
     end: vi.fn(),
     forget: vi.fn(),
@@ -107,17 +108,31 @@ describe("SymbiontPage", () => {
 
   it("sends what the user writes and keeps the words when that fails", async () => {
     await open()
-    await by(wrapper, "symbiont-text").setValue(" go on ")
-    await by(wrapper, "symbiont-send").trigger("submit")
-    await flushPromises()
-    expect(symbiontsAPI.say).toHaveBeenCalledWith("s1", "go on")
-    expect(by(wrapper, "symbiont-text").element.value).toBe("")
+    const box = () => by(wrapper, "symbiont-composer").find("textarea")
+    const send = async (text, ...files) => {
+      if (files.length) wrapper.findComponent({ name: "ChatComposer" }).vm.addFiles(files, "file")
+      await box().setValue(text)
+      await vi.advanceTimersByTimeAsync(50)
+      await by(wrapper, "symbiont-composer").find(".kt-chat-composer__primary").trigger("click")
+      await vi.waitFor(() => expect(wrapper.find(".animate-spin").exists()).toBe(false))
+    }
+    const large = new File(["x"], "film.bin")
+    Object.defineProperty(large, "size", { value: 20 * 1024 * 1024 })
+    symbiontsAPI.bring.mockResolvedValue("given_files/1/film.bin")
+    await send(" go on ", new File(["birds"], "a.txt"), large)
+    const [id, text, files] = symbiontsAPI.say.mock.calls[0]
+    expect([id, text]).toEqual(["s1", "go on"])
+    expect(files.map(({ file }) => [file.name, file.data_base64 || file.path])).toEqual([
+      ["a.txt", btoa("birds")],
+      ["film.bin", "given_files/1/film.bin"],
+    ])
+    expect(box().element.value).toBe("")
+    expect(by(wrapper, "symbiont-composer").text()).not.toContain("a.txt")
     expect(wrapper.findAll('[data-test="symbiont-user"]')).toHaveLength(2)
     symbiontsAPI.say.mockRejectedValue({ response: { data: { detail: "it is gone" } } })
-    await by(wrapper, "symbiont-text").setValue("again")
-    await by(wrapper, "symbiont-send").trigger("submit")
-    await flushPromises()
-    expect(by(wrapper, "symbiont-text").element.value).toBe("again")
+    await send("again", new File(["kites"], "b.txt"))
+    expect(box().element.value).toBe("again")
+    expect(by(wrapper, "symbiont-composer").text()).toContain("b.txt")
     expect(wrapper.find('[role="alert"]').text()).toBe("it is gone")
   })
 
@@ -199,7 +214,7 @@ describe("SymbiontPage", () => {
     expect(by(wrapper, "symbiont-end").attributes("disabled")).toBeDefined()
     await flushPromises()
     expect(symbiontsAPI.end).toHaveBeenCalledWith("s1")
-    expect(by(wrapper, "symbiont-text").exists()).toBe(false)
+    expect(by(wrapper, "symbiont-composer").exists()).toBe(false)
     expect(symbiontsAPI.forget).not.toHaveBeenCalled()
   })
 

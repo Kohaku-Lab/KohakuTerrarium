@@ -122,6 +122,11 @@ class AgentPromptMixin:
         """Whether ``update_system_prompt(replace=True)`` gave it a prompt of its own."""
         return self._system_prompt_override is not None
 
+    @property
+    def prompt_additions(self) -> list[str]:
+        """What ``update_system_prompt`` added to the prompt of its config."""
+        return [*self._system_prompt_appends]
+
     def has_system_prompt_section(self, owner: str, content: str) -> bool:
         """Whether the section of ``owner`` is ``content`` already."""
         return self._managed_prompt_sections.get(owner, "") == content

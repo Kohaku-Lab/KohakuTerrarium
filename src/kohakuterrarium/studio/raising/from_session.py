@@ -1,6 +1,7 @@
 """What a running session leaves as files: one of its creatures, or its whole team."""
 
 import asyncio
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -8,19 +9,25 @@ from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundE
 from kohakuterrarium.studio.editors.utils_paths import free_name, sanitize_name
 from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 from kohakuterrarium.studio.editors.yaml.creature import save_creature_file
+from kohakuterrarium.studio.identity.module_defaults import load_defaults
 from kohakuterrarium.studio.manage.afar.rows import live_exchanges
 from kohakuterrarium.studio.persistence.files.known_as import title_in
 from kohakuterrarium.studio.persistence.viewer.export import build_export
 from kohakuterrarium.studio.raising.faces import records_of
 from kohakuterrarium.studio.raising.record import studio_folder
 from kohakuterrarium.studio.sessions.registry import meta_for
-from kohakuterrarium.terrarium.graph.manifest import GraphManifest, capture_manifest
+from kohakuterrarium.terrarium.graph.manifest import (
+    GraphManifest,
+    ManifestCreature,
+    capture_manifest,
+)
 from kohakuterrarium.terrarium.recipe.written.differences import (
     config_differences,
     spawn_differences,
 )
 from kohakuterrarium.terrarium.recipe.written.graph import written_recipe
 from kohakuterrarium.terrarium.recipe.written.own import own_configs
+from kohakuterrarium.terrarium.recipe.written.switched import AsSet, as_it_is_set
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.session.autosession import default_session_dir
 from kohakuterrarium.utils.deferred import deferred
@@ -75,6 +82,18 @@ async def team_of(service: Any, *, session_id: str, workspace: str) -> dict[str,
     }
 
 
+def _as_set(
+    service: Any, items: Iterable[ManifestCreature], defaults: dict[str, Any]
+) -> dict[str, AsSet]:
+    """Each of the running creatures with what was switched and set for it, by id."""
+    return {
+        one.creature_id: as_it_is_set(
+            one.unpack_config(), service.engine.get_creature(one.creature_id), defaults
+        )
+        for one in items
+    }
+
+
 def _as_folder(title: str) -> str:
     """A folder name of the words of ``title``."""
     kept = "".join(one if one.isalnum() else " " for one in title.lower())
@@ -84,13 +103,15 @@ def _as_folder(title: str) -> str:
 @node_op("raising.save_team")
 async def save_team(
     service: Any, *, session_id: str, workspace: str, name: str, replace: bool = False
-) -> dict[str, str]:
+) -> dict[str, Any]:
     """Write the team as ``terrariums/<name>/terrarium.yaml`` of the workspace.
 
-    Raises :class:`ConflictError` for a name that has a recipe, without ``replace``.
+    ``left`` names what a recipe has no place for, as ``{creature, kind, name}``. Raises :class:`ConflictError` for a name that has a recipe, without ``replace``.
     """
     store, manifest = _session(service, session_id)
     folder = Path(workspace) / "terrariums" / _named(name)
+    defaults = await asyncio.to_thread(load_defaults, watched=True)
+    kept = _as_set(service, manifest.creatures, defaults)
 
     def write() -> None:
         file = folder / RECIPE
@@ -98,7 +119,8 @@ async def save_team(
             raise ConflictError(f"There is a team {name} already")
         folder.mkdir(parents=True, exist_ok=True)
         own = own_configs(manifest, folder, Path(workspace))
-        recipe = written_recipe(manifest, own, name=name)
+        configs = {cid: one.config for cid, one in kept.items()}
+        recipe = written_recipe(manifest, own, name=name, configs=configs)
         for member in recipe["terrarium"]["creatures"]:
             if "\n" in (prompt := member.get("system_prompt") or ""):
                 member["system_prompt"] = _as_block(prompt)
@@ -108,7 +130,12 @@ async def save_team(
     await store.run(store.meta.__setitem__, SAVED_AS, str(folder))
     looks = {one.display_name or one.name: one.look for one in manifest.creatures}
     await _keep_looks(service, folder, {k: look for k, look in looks.items() if look})
-    return {"name": name, "path": str(folder)}
+    left = [
+        {"creature": item.display_name or item.name, **one}
+        for item in manifest.creatures
+        for one in kept[item.creature_id].left
+    ]
+    return {"name": name, "path": str(folder), "left": left}
 
 
 def _named(name: str) -> str:
@@ -121,11 +148,12 @@ def _named(name: str) -> str:
 @node_op("raising.creature_from")
 async def creature_from(
     service: Any, *, session_id: str, creature_id: str, workspace: str
-) -> dict[str, str]:
+) -> dict[str, Any]:
     """Make a creature of the workspace from one that runs.
 
     It descends from the config that one was started with, and has what was changed
-    in the session on top. ``conversation`` is a file with what was said, "" when that
+    in the session on top; ``left`` names what a config has no place for, as
+    ``{kind, name}``. ``conversation`` is a file with what was said, "" when that
     is nothing. In a session of several machines only one that runs here can be made from.
     """
     here = {one.creature_id: one.graph_id for one in service.engine.list_creatures()}
@@ -136,13 +164,15 @@ async def creature_from(
     store, manifest = _session(service, session_id)
     item = next(c for c in manifest.creatures if c.creature_id == creature_id)
     ws = LocalWorkspace.open(workspace)
+    defaults = await asyncio.to_thread(load_defaults, watched=True)
+    kept = _as_set(service, [item], defaults)[creature_id]
 
     def write() -> str:
         wanted = _as_folder(item.display_name or item.name)
         name = free_name(wanted, lambda one: (ws.creatures_dir / one).exists())
         folder = ws.creatures_dir / name
         own = own_configs(manifest, folder, ws.root_path)[creature_id]
-        live = item.unpack_config()
+        live = kept.config
         config: dict[str, Any] = {"name": name}
         if own.ref:
             config["base_config"] = own.ref
@@ -166,12 +196,12 @@ async def creature_from(
     if item.look:
         await _keep_looks(service, ws.creatures_dir / name, {"": item.look})
     if not live_exchanges(service.engine.get_creature(creature_id), 1, 1):
-        return {"name": name, "conversation": ""}
+        return {"name": name, "conversation": "", "left": kept.left}
     said = studio_folder(default_session_dir(service.engine)) / "conversations"
     file = said / f"{name}.md"
     _type, text = await store.run(build_export, store, session_id, "md", item.name)
     await asyncio.to_thread(_write_text, file, text)
-    return {"name": name, "conversation": str(file)}
+    return {"name": name, "conversation": str(file), "left": kept.left}
 
 
 async def _keep_looks(service: Any, folder: Path, looks: dict[str, str]) -> None:

@@ -3,7 +3,8 @@
  *
  * `rules` come from the server with the model of a creature (`given_rules`):
  * `pictures`, `sound`, `video`, `frames`, `converts`, `converter_mb`, `formats`, `played_bytes`,
- * `whole_text`, `lines`, `line_chars`, `read_bytes` and `fits`. What they do not say is not told.
+ * `whole_text`, `lines`, `line_chars`, `read_bytes`, `opens` and `fits`. What they do not say is
+ * not told.
  */
 
 import { asPicture, MAX_IMAGE_BYTES, messageRoom, PICTURE_TYPES } from "./chatAttachments.js"
@@ -33,7 +34,7 @@ function withoutConverter(type, size, rules, wanted) {
 }
 
 function notPlayed(file, rules) {
-  if (rules.converts === undefined) return "content"
+  if (rules.converts === undefined) return rules.opens ? "opens" : "content"
   const type = file.type.replace("/x-", "/")
   const isSound = type.startsWith("audio/")
   if (!rules.converts) {
@@ -76,12 +77,17 @@ async function isWhole(file, rules) {
 /**
  * `picture`, `sound`, `frames` (pictures from a video), `video`, `converter` (all once there is
  * one), `heard` and `watched` (the first part of a recording), `pages`, `few` (pages at once),
- * `rest`, `content`, or "" when it gets all of `file`. `fit` is what the message brings.
+ * `rest`, `content`, `opens` (an agent with a program of its own is told its place), or "" when it
+ * gets all of `file`. `fit` is what the message brings.
  */
 export async function whatIsMissing(file, rules = {}, fit = fits(rules, 1, 0)) {
   const type = file.type || ""
-  if (await isPicture(file)) return rules.pictures === false ? "picture" : ""
+  if (await isPicture(file)) {
+    if (rules.pictures !== false) return ""
+    return rules.opens ? "opens" : "picture"
+  }
   if (RECORDING.test(type)) return notPlayed(file, rules) || whatIsCut(file, rules, fit)
+  if (rules.opens) return "opens"
   if (rules.read_bytes && file.size > rules.read_bytes) return "content"
   if (type === "application/pdf") return fit.pages < PAGES ? "few" : "pages"
   if (!(await isText(file))) return "content"
@@ -112,21 +118,22 @@ async function crowd(attachments, rules, left) {
 /**
  * What to say of `attachments`: `[{ missing, names, time, count }]`, each kind once, `time` being
  * how much of a recording is played and `count` how many pages fit. Of the files a message has no
- * room for, those of a creature (`saves`) are `saved`, others `noRoom`. A picture this model has
+ * room for, those of a creature (`saves`) are `saved`, others `noRoom`; with `takesAny` nothing is
+ * said of their size. A picture this model has
  * no room for is `crowded`.
  */
-export async function givenNotes(attachments, rules, { saves = true } = {}) {
+export async function givenNotes(attachments, rules, { saves = true, takesAny = false } = {}) {
   const files = attachments.map((one) => one.file).filter(Boolean)
   const found = new Map()
   const add = (missing, name) => found.set(missing, [...(found.get(missing) || []), name])
-  const left = leftOver(files)
+  const left = takesAny ? [] : leftOver(files)
   const { fit, crowded } = await crowd(attachments, rules, left)
   for (const file of files) {
     const missing =
       (await whatIsMissing(file, rules, fit)) || (crowded.includes(file) ? "crowded" : "")
     const noRoom = left.includes(file)
     // That it is saved says already that the creature opens it itself.
-    if (missing && !(noRoom && missing === "content")) add(missing, file.name)
+    if (missing && !(noRoom && ["content", "opens"].includes(missing))) add(missing, file.name)
     if (noRoom) add(saves ? "saved" : "noRoom", file.name)
   }
   return [...found].map(([missing, names]) => ({

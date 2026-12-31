@@ -12,10 +12,10 @@ from operator import itemgetter
 from typing import Any
 
 from kohakuterrarium.core.channel import generate_message_id, short_id
-from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.external.hearing import WAIT_AT_MOST
 from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.terrarium.guest.given import piece, told
 
 #: Records of direct messages start with this, followed by the guest's record key.
 DIRECT_PREFIX = "@direct/"
@@ -82,7 +82,7 @@ class GuestRecord:
         self,
         sender: str,
         to: str,
-        text: str,
+        content: str | list[dict[str, Any]],
         *,
         sender_id: str = "",
         reply_to: str = "",
@@ -92,7 +92,7 @@ class GuestRecord:
         row = {
             "sender": sender,
             "sender_id": sender_id or None,
-            "content": text,
+            "content": content,
             "message_id": message_id,
             "metadata": {"to": to},
             "reply_to": reply_to or None,
@@ -127,7 +127,7 @@ class GuestRecord:
         else:
             after = float(cursor.get("at") or end["at"])
             rows = await self._run(_rows_back, readable, after, None)
-        return self._messages(rows), end
+        return await self._messages(rows), end
 
     async def history(
         self,
@@ -147,7 +147,7 @@ class GuestRecord:
         if only:
             ends = {name: end for name, end in ends.items() if name == only}
         rows = await self._run(_rows_back, ends, after, last, other)
-        messages = self._messages(rows)
+        messages = await self._messages(rows)
         return messages[-last:] if last else messages
 
     def _readable(self, ends: Ends) -> Ends:
@@ -158,8 +158,27 @@ class GuestRecord:
         mine = {self.direct, *guest.listen_channels, *guest.send_channels}
         return {name: end for name, end in ends.items() if name in mine}
 
-    def _messages(self, rows: list[tuple[str, dict]]) -> list[dict[str, Any]]:
+    async def piece(self, file: str, at: int) -> dict[str, Any]:
+        """The bytes from ``at`` on of a file in a message the guest may read; ``file`` is
+        its ``id`` there."""
+        ref, _, number = file.partition(".")
+        ends = self._readable(self.end()["ends"])
+        row = await self._run(_row_of, ends, ref)
+        if row is None or not number.isdecimal():
+            raise NotFoundError(
+                f"No message here has the file {file!r}. Take the id from the message: "
+                "`kt-link read` prints it again."
+            )
+        content, agent = row.get("content"), self.creature.agent
+        return await asyncio.to_thread(piece, content, int(number), at, agent)
+
+    async def _messages(self, rows: list[tuple[str, dict]]) -> list[dict[str, Any]]:
         """In order of time; those of one channel stay in the order they came in."""
+        if not rows:
+            return []
+        return await asyncio.to_thread(self._in_order, rows)
+
+    def _in_order(self, rows: list[tuple[str, dict]]) -> list[dict[str, Any]]:
         latest: dict[str, float] = {}
         timed = []
         for channel, row in rows:
@@ -172,14 +191,17 @@ class GuestRecord:
         direct = channel == self.direct
         sender_id = row.get("sender_id") or ""
         message_id = row.get("message_id") or ""
+        ref = short_id(message_id)
+        text, files = told(row.get("content"), ref, self.creature.agent)
         return {
             "id": message_id,
-            "ref": None if direct else short_id(message_id),
+            "ref": None if direct else ref,
             "ts": float(row.get("ts") or 0.0),
             "channel": None if direct else channel,
             "from": row.get("sender") or "",
             "to": (row.get("metadata") or {}).get("to") if direct else None,
-            "text": render_content_text(row.get("content")),
+            "text": text,
+            "files": files,
             "reply_to": row.get("reply_to"),
             "quote": row.get("quote"),
             "own": sender_id == self.creature.creature_id,
@@ -193,6 +215,18 @@ def _rows_between(store: Any, start: Ends, ends: Ends) -> list[tuple[str, dict]]
         if start.get(name, 0) < end
         for _, row in store.channel_rows(name, start.get(name, 0), end)
     ]
+
+
+def _row_of(store: Any, ends: Ends, ref: str) -> dict | None:
+    """The newest message of these channels with the short id ``ref``."""
+    for name, end in ends.items():
+        while end > 0:
+            start = max(0, end - _CHUNK)
+            for _, row in reversed(store.channel_rows(name, start, end)):
+                if short_id(row.get("message_id") or "") == ref:
+                    return row
+            end = start
+    return None
 
 
 def _with(row: dict, other: str) -> bool:

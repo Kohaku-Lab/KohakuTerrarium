@@ -327,7 +327,7 @@ plugins:
 
 ### 行為
 
-`pre_tool_execute` 在設定的 `surface` 上發出可互動的 `confirm` 輸出事件，然後等待回覆。內容寫明工具（`tool`）、提問的 sub-agent（`subagent`，生物本身時為空）、執行的資料夾（`cwd`）與每一個參數：`detail` 是文字，`args` 是 `{name, value}` 的清單；值是物件清單時（例如 `multi_edit` 的 `edits`）另有 `items`，每個物件各一份同樣的清單。看不見的字元與控制字元會寫成跳脫序列。超過 64 KB 的值會截斷：該項帶有 `truncated: true` 與 `size`（整個值的位元組數），`detail` 在那個值的最後一行寫明，整份內容的 `truncated` 也為 true。選項為 `allow_once`、`allow_session`（「這段對話都允許」）、`deny` 與 `never_ask`（「全部允許，之後不再問」）。`allow_session` 讓整個對話不再詢問該工具：其中每隻生物與 sub-agent 都算，恢復後也一樣，它們已經在問的也會放行。內容裡的 `always` 說明它涵蓋什麼：該工具本身、工具的 `allowed_as` 樣式（例如每個瀏覽器工具都是 `browser_*`），或代表 `write`、`edit`、`multi_edit`、`notebook_edit` 的 `change_files`。`never_ask` 讓[整個 KT](../guides/asking-before-changes.md) 不再詢問。其他任何結果（拒絕、取消、`timeout_s` 內沒有回應、bus 錯誤）都會拋 `PluginBlockError`，讓 agent 把它當成普通工具失敗處理。
+`pre_tool_execute` 在設定的 `surface` 上發出可互動的 `confirm` 輸出事件，然後等待回覆。內容寫明工具（`tool`）、提問的 sub-agent（`subagent`，生物本身時為空）、執行的資料夾（`cwd`）與每一個參數：`detail` 是文字，`args` 是 `{name, value}` 的清單；值是物件清單時（例如 `multi_edit` 的 `edits`）另有 `items`，每個物件各一份同樣的清單。看不見的字元與控制字元會寫成跳脫序列。超過 64 KB 的值會截斷：該項帶有 `truncated: true` 與 `size`（整個值的位元組數），`detail` 在那個值的最後一行寫明，整份內容的 `truncated` 也為 true。選項為 `allow_once`、`allow_session`（「這段對話都允許」）、`deny` 與 `never_ask`（「所有對話都不再問」；它的 `reach` 是 `all`，只對一個帳號的生物有效時是 `mine`）。`allow_session` 讓整個對話不再詢問該工具：其中每隻生物與 sub-agent 都算，恢復後也一樣，它們已經在問的也會放行。內容裡的 `always` 說明它涵蓋什麼：該工具本身、工具的 `allowed_as` 樣式（例如每個瀏覽器工具都是 `browser_*`），或代表 `write`、`edit`、`multi_edit`、`notebook_edit` 的 `change_files`。`never_ask` 讓[整個 KT](../guides/asking-before-changes.md) 不再詢問。其他任何結果（拒絕、取消、`timeout_s` 內沒有回應、bus 錯誤）都會拋 `PluginBlockError`，讓 agent 把它當成普通工具失敗處理。
 
 例外只有一種：外掛沒有可以顯示提示的宿主 agent 時，受管的呼叫會不經詢問直接放行。這發生在它的 `on_load` 執行之前，以及不帶 agent 載入外掛的宿主（例如 MCP 工具伺服器）裡。
 

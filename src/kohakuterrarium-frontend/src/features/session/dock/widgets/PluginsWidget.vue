@@ -13,7 +13,7 @@
       <div class="flex-1 min-h-0 overflow-y-auto pb-2">
         <div v-if="!groups.length && !loading && !away" class="px-3 py-4 text-center kt-text-caption text-warm-400">{{ t("widget.plugins.empty") }}</div>
         <section v-for="g in groups" :key="g.type" class="mt-1">
-          <div class="px-3 py-1 kt-text-micro text-warm-400">{{ typeLabel(g.type) }} · {{ moduleEntries(g.items).filter((entry) => !entry.held).length }}</div>
+          <div class="px-3 py-1 kt-text-micro text-warm-400">{{ typeLabel(g.type) }} · {{ countThere(g.items) }}</div>
           <div v-for="entry in moduleEntries(g.items)" :key="entry.key">
             <ModuleGroupHead v-if="entry.group" :entry="entry" narrow class="px-3 pt-1.5" />
             <HeldHead v-if="entry.held" v-model:open="unfolded[entry.held]" :entry="entry" :modules="modules" :home="home" narrow />
@@ -47,7 +47,7 @@ import { useV2T } from "@/platform/i18n/sessionTexts"
 import { focusedCreature, moduleGroups } from "@/features/session/model/widgets/widgetData"
 import ModuleGroupHead from "@/features/settings/modules/ModuleGroupHead.vue"
 import HeldHead from "@/features/settings/modules/HeldHead.vue"
-import { isListed, moduleEntries, partName, standingText } from "@/features/settings/modules/moduleEntries"
+import { countThere, isListed, moduleEntries, partName, standingText } from "@/features/settings/modules/moduleEntries"
 import { moduleDescription } from "@/features/settings/modules/modulePresentation"
 import CreatureServers from "@/features/settings/mcp/CreatureServers.vue"
 import { moduleAPI } from "@/platform/api/api"

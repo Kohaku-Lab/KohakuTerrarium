@@ -598,7 +598,7 @@ as `args`, a list of `{name, value}`; a list of objects, such as the `edits` of
 written as escapes. A value over 64 KB is cut: its entry then has
 `truncated: true` and `size`, the bytes of the whole value, `detail` says so
 at the end of that value, and the payload's own `truncated` is true. The choices are `allow_once`, `allow_session`
-("Always allow"), `deny` and `never_ask` ("Allow everything, never ask again"). `allow_session`
+("Always allow"), `deny` and `never_ask` ("Never ask again, in any conversation"; its `reach` is `all`, or `mine` where it holds for the creatures of one account). `allow_session`
 stops asking about that tool in this session: for every creature and
 sub-agent of it, after a resume too, and lets through what they ask about it already.
 The payload's `always` says what it covers: the tool, the pattern in the tool's

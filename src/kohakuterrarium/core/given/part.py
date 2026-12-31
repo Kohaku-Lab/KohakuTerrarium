@@ -88,15 +88,18 @@ def given_rules(agent: Any) -> dict[str, Any]:
     ``played_bytes``, and ``converter_mb`` what to download for the others, 0 where that is
     not possible. ``whole_text``: up to how many bytes it gets all of a text, of at most
     ``lines`` lines of ``line_chars`` characters. ``read_bytes``: from what size on it
-    gets only the place of a file. ``fits``: see :func:`fitting_rules`.
+    gets only the place of a file. ``fits``: see :func:`fitting_rules`. ``opens``: it is
+    an agent with a program of its own that opens every file, and each picture it does not
+    get, at its place.
     """
     senses, llm = agent_senses(agent), getattr(agent, "llm", None)
-    room = room_of(llm)
+    room, is_other = room_of(llm), callable(getattr(agent, "supports", None))
     return {
         "pictures": senses.pictures,
         "sound": senses.sound,
         "video": senses.video,
-        "frames": senses.pictures and not callable(getattr(agent, "supports", None)),
+        "opens": is_other,
+        "frames": senses.pictures and not is_other,
         "converts": converter.converts(),
         "converter_mb": converter.CONVERTER.fetchable_mb,
         "formats": sorted(senses.formats),
@@ -159,15 +162,18 @@ def not_given(path: Path, rules: dict[str, Any], fit: Fits | None = None) -> str
     ``picture``, ``sound`` (told how long and loud it is), ``frames`` (pictures from a
     video), ``video``, ``converter`` (all of it once there is one), ``heard`` and ``watched`` (only the first part is played), ``pages``,
     ``few`` (only so many pages at once), ``rest`` (only the beginning is shown) or
-    ``content`` (only its place is told). ``fit`` is what the message brings; without it
-    ``path`` comes alone. The web page has the same in ``whatIsGiven``.
+    ``content`` (only its place is told). ``opens`` stands for each of them but sounds and
+    videos where the agent opens files by its own program. ``fit`` is what the message
+    brings; without it ``path`` comes alone. The web page has the same in ``whatIsGiven``.
     """
     kind = media_type(path)
     alone = is_picture(path)
     fit = fit or fits(rules, not alone, alone)
+    if rules.get("opens") and not kind.startswith(("video/", "audio/")):
+        return "" if alone and rules.get("pictures", True) else "opens"
     if path.is_dir():
         return "content"
-    if is_picture(path):
+    if alone:
         return "" if rules.get("pictures", True) else "picture"
     if kind.startswith(("video/", "audio/")):
         missing = _not_played(kind, path.stat().st_size, rules)

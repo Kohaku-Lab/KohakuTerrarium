@@ -32,7 +32,7 @@ SWEEP = "[/bash]\n@@command=echo swept\n[bash/]"
 # A creature uses each entry once.
 SCRIPT = [
     *({"match": "Paint", "response": COLOUR} for _ in range(2)),
-    *({"match": "Sweep", "response": SWEEP} for _ in range(2)),
+    *({"match": "Sweep", "response": SWEEP} for _ in range(3)),
     {"match": "Plant", "response": "[/ask]\n@@question=Which seed?\n[ask/]"},
     *({"response": "Done."} for _ in range(9)),
 ]
@@ -152,8 +152,29 @@ def test_what_ends_in_one_place_ends_in_all(tmp_path, browser):
         for name in ("fern", "moss"):
             say(server, name, "Sweep")
         all_show(2, asking=2, within=SHOWN)
-        press(option("Allow everything, never ask again"))
+        press(option("Never ask again, in any conversation"))
         all_show(0, asking=0)
+
+        # The chat says how far that reaches, and there it is taken back for all of them.
+        told = part(chat, "never-asked")
+        told.get_by_text("All of KT no longer asks").wait_for(timeout=KNOWN)
+        part(chat, "never-asked-back").click()
+        told.get_by_text("Asks again, as before").wait_for(timeout=KNOWN)
+        for name in ("fern", "moss"):
+            say(server, name, "Sweep")
+        all_show(2, asking=2, within=SHOWN)
+        press(option("Never ask again, in any conversation"))
+        all_show(0, asking=0)
+        part(chat, "never-asked-settings").click()
+        chat.locator("[data-place=approvals]").wait_for(timeout=SHOWN)
+        # So does the line of the menu that says what Settings say.
+        chat.goto(f"{server.url}/?open=session/{made['moss'][0]}")
+        part(chat, "composer-asking").click()
+        lead = part(chat, "asking-open-settings")
+        assert lead.text_content().strip() == "Settings: never ask"
+        lead.click()
+        chat.locator("[data-place=approvals]").wait_for(timeout=SHOWN)
+        chat.goto(f"{server.url}/?open=session/{made['moss'][0]}")
 
         # A creature joins a session, and is removed while it asks.
         creatures = f"/api/sessions/active/{made['fern'][0]}/creatures"

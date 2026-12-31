@@ -26,6 +26,7 @@ from kohakuterrarium.studio.editors.codegen.module_class import (
 )
 from kohakuterrarium.studio.editors.starters.untouched import is_untouched
 from kohakuterrarium.studio.editors.utils_paths import sanitize_name
+from kohakuterrarium.studio.editors.workspace.gone import gone_parts
 from kohakuterrarium.studio.editors.yaml.manifest import (
     append_entry,
     ensure_list,
@@ -109,6 +110,7 @@ def compute_effective(cfg_path: Path, data: dict) -> dict:
         "tools": tools,
         "subagents": subagents,
         "inheritance_chain": chain,
+        "gone": gone_parts(cfg, cfg_path.parent),
         **_told_facts(cfg_path, cfg, data),
     }
 

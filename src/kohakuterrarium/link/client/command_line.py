@@ -8,6 +8,7 @@ import time
 from collections.abc import Callable
 
 from kohakuterrarium.link.client.asking import ask_cmd
+from kohakuterrarium.link.client.fetching import get_cmd
 from kohakuterrarium.link.client.joining import join_cmd, leave_cmd, status_cmd
 from kohakuterrarium.link.client.printing import remark
 from kohakuterrarium.link.client.seats import no_seat
@@ -150,6 +151,10 @@ def _parser() -> argparse.ArgumentParser:
     )
     sub.add_argument("--after", type=_time, metavar="TIME", help="14:30 or a date too")
     sub.add_argument("--last", type=int, metavar="N", help="default 20")
+    sub = add("get", get_cmd, "Copy a picture or file of a message into your folder.")
+    sub.add_argument(
+        "files", nargs="+", metavar="ID", help="as the message has it: 1a2b3c.1"
+    )
     for name, about in (
         ("listen", "Hear a channel, or in the whole KT a session."),
         ("mute", "Stop hearing it."),

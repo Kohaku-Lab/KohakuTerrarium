@@ -335,7 +335,7 @@ class PermGatePlugin(BasePlugin):
             shown,
             at="" if place is None else place.place.label,
             always=always,
-            ends_asking=choice_file is not None,
+            ends_asking=asking.reach_of(ctx) if choice_file is not None else "",
             cwd=folder if getattr(tool, "runs_in_folder", True) else "",
             job_id=str(kwargs.get("job_id") or ""),
             subagent=kwargs.get("subagent") or "",
@@ -364,7 +364,7 @@ class PermGatePlugin(BasePlugin):
             asking.let_through()
             return agreed()
         if action == asking.NEVER_ASK and choice_file is not None:
-            asking.never_ask_again(ctx, choice_file)
+            asking.never_ask_again(ctx, choice_file, event.id)
             return agreed()
         if action == ALLOW:
             return agreed()

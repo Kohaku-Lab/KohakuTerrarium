@@ -60,9 +60,10 @@ _FILES = (
 _GROUPS = (login_files, secret_store.record_paths)
 
 
-def settings_stamp() -> tuple:
-    """Something that differs once a setting, a key or a login changed; blocks."""
-    paths = [path() for path in _FILES]
+def settings_stamp(*also: Path) -> tuple:
+    """Something that differs once a setting, a key or a login changed, or one of the
+    files ``also``; blocks."""
+    paths = [*also, *(path() for path in _FILES)]
     for several in _GROUPS:
         paths.extend(several())
     return tuple(map(_stamp, paths))

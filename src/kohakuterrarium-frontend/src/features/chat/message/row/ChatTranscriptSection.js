@@ -81,6 +81,8 @@ export default defineComponent({
     earlierStatus: { type: String, default: "" },
     retryLabel: { type: String, default: "" },
     renderMessage: { type: Function, required: true },
+    // `(message)` gives what stands below the row that a message is drawn in, or null.
+    below: { type: Function, default: () => null },
   },
   emits: [
     "load-earlier",
@@ -291,7 +293,15 @@ export default defineComponent({
             }),
           )
         }
-        if (inToolRow) continue
+        const below = () =>
+          messages.slice(start, end).forEach((message, at) => {
+            const line = props.below(message)
+            if (line) content.push(cloneVNode(line, { key: `${rowKeys[start + at].key}:below` }))
+          })
+        if (inToolRow) {
+          below()
+          continue
+        }
         const isGroup = !covered && end - start > 1
         const message = isGroup ? groupOf(messages.slice(start, end)) : messages[start]
         const absoluteIndex = props.messageOffset + end - 1
@@ -308,6 +318,7 @@ export default defineComponent({
               !isGroup && facts[start].role === "assistant" && absoluteIndex === totalCount - 1,
           }),
         )
+        below()
       }
       rows.drawn()
       previousKeys = nextKeys

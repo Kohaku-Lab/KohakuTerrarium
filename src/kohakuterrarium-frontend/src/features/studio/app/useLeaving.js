@@ -8,6 +8,7 @@ import { goStudio } from "@/state/tabs/useStudioRoute"
 import { useStudioWorkspace } from "@/features/studio/app/useStudioWorkspace"
 import { leaveForKeeper } from "@/features/studio/raise/begun"
 import { useI18n } from "@/platform/i18n/i18n"
+import { leftBehind } from "@/state/tabs/leftBehind"
 
 const TAKEN = 409
 
@@ -27,6 +28,7 @@ export function useLeaving() {
       const saved = await raiseAPI.saveTeam(session, name, replace)
       if (ws.root === saved.root) void ws.refresh().catch(() => {})
       ElMessage.success(t("shell.leave.saved", { name: saved.name }))
+      leftBehind.value = saved.left || []
       return true
     } catch (err) {
       if (err?.status !== TAKEN) throw err
@@ -69,6 +71,7 @@ export function useLeaving() {
       else await openWorkspace(made.root)
       goStudio({ view: "creature", name: made.name })
       setAppMode("studio")
+      leftBehind.value = made.left || []
     } catch (err) {
       say(err)
     }
