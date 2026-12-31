@@ -76,7 +76,14 @@ async function open(payload, instance = {}) {
   wrapper = mount(Host, {
     attachTo: document.body,
     global: {
-      stubs: { AppFrame: { props: ["html"], template: "<div data-test='frame'>{{ html }}</div>" } },
+      stubs: {
+        AppFrame: {
+          props: ["html", "arriving"],
+          emits: ["shown"],
+          template:
+            "<div data-test='frame' @click=\"$emit('shown')\">{{ html ?? arriving.text() }}</div>",
+        },
+      },
     },
   })
   await flushPromises()
@@ -181,6 +188,62 @@ describe("FileSide", () => {
     expect(wrapper.find("[data-test=frame]").exists()).toBe(false)
     expect(wrapper.get("[data-test=file-code]").text()).toContain("<script>1</script>")
     expect(api.get).toHaveBeenCalledTimes(1)
+  })
+
+  it("reads a large page once, to its end whatever ends meanwhile, and again when it changed", async () => {
+    const MB = 1024 ** 2
+    const asked = []
+    let etag = '"1"'
+    let part
+    let end
+    api.get.mockImplementation((route, { headers = {}, signal, onPart }) => {
+      if (route.endsWith("read")) return Promise.reject(fail("too_large"))
+      asked.push(headers.Range ? "one byte" : "all")
+      if (headers.Range) return Promise.resolve({ headers: { etag } })
+      return new Promise((done, stop) => {
+        signal.addEventListener("abort", () => stop(new Error("aborted")))
+        const its = { etag }
+        part = (text, loaded) =>
+          onPart({ part: new TextEncoder().encode(text), loaded, size: 3 * MB, headers: its })
+        end = () => done({ headers: its })
+      })
+    })
+    const settles = async () => {
+      session.undo.times.value += 1
+      await flushPromises()
+    }
+    const waits = () => wrapper.find("[data-test=file-loading]")
+    const frame = () => wrapper.get("[data-test=frame]")
+
+    await open({ path: "big.html" })
+    expect(waits().text()).toBe("Loading the file…")
+    part("<h1>Top</h1>", MB)
+    await flushPromises()
+    expect(waits().text()).toBe("Loading the file… 1.0 MB / 3.0 MB")
+    await frame().trigger("click")
+    expect(waits().exists()).toBe(false)
+    const first = frame().element
+    await settles()
+    session.openSide("file", { path: "big.html", scope: SCOPE, line: null, endLine: null })
+    await settles()
+    expect(asked).toEqual(["all"])
+
+    part("<p>End</p>", 3 * MB)
+    end()
+    await flushPromises()
+    await settles()
+    expect(asked).toEqual(["all", "one byte", "one byte"])
+    expect(frame().element).toBe(first)
+
+    etag = '"2"'
+    await settles()
+    part("<h1>New</h1>", MB)
+    await flushPromises()
+    expect(frame().element).toBe(first)
+    end()
+    await flushPromises()
+    expect(frame().text()).toBe("<h1>New</h1>")
+    expect(asked.slice(3)).toEqual(["one byte", "all"])
   })
 
   it("shows images and PDFs from typed blobs and releases them", async () => {

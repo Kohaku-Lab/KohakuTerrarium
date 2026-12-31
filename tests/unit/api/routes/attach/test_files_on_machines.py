@@ -240,6 +240,7 @@ async def test_a_file_of_the_conversation_is_read_where_the_creature_runs(
     assert read.json()["content"] == "<b>hi</b>"
     raw = await client.get("/files/raw", params={"path": "page.html", **at})
     assert raw.text == "<b>hi</b>"
+    assert raw.headers["etag"] == f'"{read.json()["tag"]}"', "one state of one file"
     assert raw.headers["content-type"].startswith("text/plain")
     outside = {"path": str(folders.other / "x.txt"), **at}
     for what in ("read", "raw"):
@@ -453,6 +454,7 @@ async def test_a_download_goes_on_only_with_the_same_file(files, folders):
     whole = await ask()
     assert whole.headers["accept-ranges"] == "bytes"
     tag, changed = whole.headers["etag"], whole.headers["last-modified"]
+    assert tag == f'"{(await files.get("read", path=str(target))).json()["tag"]}"'
     for known in (tag, changed):
         rest = await ask(Range="bytes=3000-", If_Range=known)
         assert (rest.status_code, rest.content) == (206, b"a" * 1000)

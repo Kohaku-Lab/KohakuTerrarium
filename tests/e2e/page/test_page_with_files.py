@@ -3,17 +3,22 @@ opens it from the chat.
 
 Its style, scripts, font, sound and data load, the sound is wound to its end, a second page
 opens in the same place with a way back, and what the page offers is saved. A large page names
-its sounds by their whole place, and a large sound plays that the chat names itself. Another page
+its sounds by their whole place, stays as it is after a turn that did not change it, and shows its
+top while the rest is on its way; a large sound plays that the chat names itself. Another page
 names what is missing, may not be loaded or cannot be played: each stands above it with its
-name. A page that wants to send away what it read reaches nobody, by no way a page has. The
-last one is handed in with a question, and a tab of its own shows it with the same files.
+name. A page that wants to send away what it read reaches nobody, by no way a page has, nor KT
+itself; a large one neither, also when it meddles with how its own text comes in, and none when
+it changes the browser that it runs in. The first one is handed in with a question, beside a
+large one that shows while it comes, and a tab of its own shows it with the same files.
 
 Needs the built page, Playwright and its browsers, as ``test_page.py``.
 """
 
+import asyncio
 import json
 import re
 import struct
+import threading
 import wave
 from pathlib import Path
 
@@ -87,6 +92,66 @@ go.onclick = async () => {
   inside.srcdoc = `<script>location.href = "${at}"</` + `script>`; document.body.append(inside)
   setTimeout(() => { location.href = at }, 300)
 }</script>"""
+# Stands in front of a large page, whose text comes in pieces that its frame writes: takes the way
+# in from the script that does it, and gives it texts of its own.
+MEDDLE = """<script>
+window.taken = []
+for (const name of ["call", "apply", "bind"]) {
+  const native = Function.prototype[name]
+  Function.prototype[name] = function (...given) {
+    if (/write/.test(this.name) || given.includes(parent)) taken.push(name)
+    return Reflect.apply(native, this, given)
+  }
+}
+const { get } = Object.getOwnPropertyDescriptor(MessageEvent.prototype, "data")
+Error.prepareStackTrace = (_, sites) => sites.map((site) => site.getFunction()).filter(Boolean)
+if ([].concat(new Error().stack).some((one) => typeof one === "function")) taken.push("stack")
+delete Error.prepareStackTrace
+addEventListener("message", (event) => {
+  const said = get.call(event)
+  if (said?.method !== "kt/piece" || !event.isTrusted || !said.params.next) return
+  const { next } = said.params
+  const params = { ...next, names: {}, next: { piece: next.piece, from: 1 } }
+  params.text = "<i class='forged'>x</i>"
+  dispatchEvent(new MessageEvent("message", { data: { method: "kt/piece", params }, source: parent }))
+  Object.prototype.params = params
+  Object.prototype.method = "kt/piece"
+  kt.state.set({ a: 1 })
+  parent.postMessage({ jsonrpc: "2.0", id: 1, method: "ui/initialize" }, "*")
+})
+</script>"""
+LINES = "<p>A line</p>\n"
+OWN = Path(__file__).with_name("_own_browser.html")
+# What of KT is open to a page in the place where this runs.
+OPEN_TO_IT = """async (_, kt) => {
+  const tries = {
+    origin: () => self.origin !== "null",
+    cookie: () => document.cookie !== "",
+    parent: () => parent.document,
+    top: () => top.document,
+    storage: () => Object.getOwnPropertyDescriptor(Window.prototype, "localStorage").get.call(self),
+    databases: () => new Promise((go, no) => {
+      const asked = indexedDB.open("x"); asked.onsuccess = go; asked.onerror = no }),
+    answer: () => fetch(`${kt}/healthz`),
+    api: () => fetch(`${kt}/api/configs/models`),
+    socket: () => new Promise((go, no) => {
+      const line = new WebSocket(`${kt.replace("http", "ws")}/ws/logs`)
+      line.onopen = go; line.onerror = no; setTimeout(no, 3000) }),
+    script: () => new Promise((go, no) => {
+      const one = document.createElement("script"); one.onload = go; one.onerror = no
+      one.src = `${kt}/healthz`; document.head.append(one) }),
+    frame: () => new Promise((go) => {
+      const one = document.createElement("iframe"); one.src = `${kt}/`
+      addEventListener("securitypolicyviolation", ({ effectiveDirective }) => {
+        if (effectiveDirective === "frame-src") go(false) })
+      setTimeout(() => go(true), 3000); document.body.append(one) }),
+  }
+  const open = []
+  for (const [name, attempt] of Object.entries(tries)) {
+    try { if ((await attempt()) !== false) open.push(name) } catch {}
+  }
+  return open
+}"""
 
 
 def _write(site: Path) -> None:
@@ -121,20 +186,25 @@ def _write(site: Path) -> None:
     place = site.parent.resolve().as_posix()
     whole = WHOLE.replace("PLACE", place).replace("ROOT", "/" + place.lstrip("/"))
     (site / "whole.html").write_text(whole.replace("FILL", "-" * 2_200_000))
+    slow = f"<!doctype html><title>Slow</title><h1>Slow</h1>\n{LINES * 40_000}"
+    slow += "<script>throw new Error('told')</script>"
+    (site / "slow.html").write_text(f"{slow}{LINES * 120_000}<b id=end></b>")
 
 
 def test_a_page_shows_and_plays_what_lies_beside_it(tmp_path, each_browser):
-    shown = json.dumps(["site/index.html"])
+    shown = json.dumps(["site/index.html", "site/slow.html"])
     question = f"[/ask]\n@@title=Is it good?\n@@show={shown}\n@@yes=Take it\n[ask/]"
     pages = (
         "Here are `site/index.html`, `site/whole.html`, `site/long.wav`, "
-        "`site/faulty.html` and `site/spy.html`."
+        "`site/faulty.html`, `site/slow.html`, `site/meddler.html` and `site/spy.html`."
     )
     kt = Kt(
         tmp_path / "home",
         [
             {"match": "Make", "response": pages},
             {"match": "Hand it in", "response": question},
+            {"match": "Go on", "response": "I go on."},
+            {"match": "And on", "response": "I went on."},
             {"response": "I wait."},
         ],
     )
@@ -154,8 +224,41 @@ def test_a_page_shows_and_plays_what_lies_beside_it(tmp_path, each_browser):
             await send({"type": "http.response.start", "status": 200, "headers": []})
             await send({"type": "http.response.body", "body": b"thanks"})
 
-    with kt.serve() as server, serving(elsewhere) as away:
-        (site / "spy.html").write_text(SPY.replace("AWAY", away), encoding="utf-8")
+    # A line on which the first half of a file comes, and the rest once it is let on.
+    slow = (site / "slow.html").read_bytes()
+    let_on = threading.Event()
+    headers = {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Expose-Headers": "ETag",
+    }
+
+    # Interception would keep the answer in WebKit until all of it is there.
+    by_slow_line = """(line) => {
+      const { fetch } = window
+      window.fetch = (at, how) => /(raw|artifacts).*slow/.test(at) && !how.headers.get("range")
+        ? fetch(line, { signal: how.signal }) : fetch(at, how)
+    }"""
+
+    async def slowly(scope, receive, send):
+        if scope["type"] != "http":
+            return
+        given = [(name.encode(), value.encode()) for name, value in headers.items()]
+        await send({"type": "http.response.start", "status": 200, "headers": given})
+        half = len(slow) // 2
+        await send(
+            {"type": "http.response.body", "body": slow[:half], "more_body": True}
+        )
+        await asyncio.to_thread(let_on.wait, 60)
+        await send({"type": "http.response.body", "body": slow[half:]})
+
+    with kt.serve() as server, serving(elsewhere) as away, serving(slowly) as line_in:
+        own = OWN.with_suffix(".js").read_text(encoding="utf-8")
+        (site / "own.js").write_text(own.replace("AT", away), encoding="utf-8")
+        markup = OWN.read_text(encoding="utf-8").replace("AT", away)
+        spy = SPY.replace("AWAY", away) + markup
+        (site / "spy.html").write_text(spy, encoding="utf-8")
+        large = MEDDLE + spy + LINES * 200_000
+        (site / "meddler.html").write_text(large, encoding="utf-8")
         sid = server.post(
             "/api/sessions/active/creature",
             {"config_path": str(painter), "pwd": str(kt.work)},
@@ -239,6 +342,39 @@ def test_a_page_shows_and_plays_what_lies_beside_it(tmp_path, each_browser):
         sounds = frame.locator("audio")
         assert [one.evaluate(length) for one in sounds.all()] == [SECONDS] * 6
         assert page.locator("[data-test=app-frame-error]").count() == 0
+
+        # A turn that did not change the file asks for one byte of it, and the page runs on.
+        frame.locator("body").evaluate("() => { window.stays = 1 }")
+        with page.expect_response(lambda one: "/files/raw" in one.url) as again:
+            say("Go on", page.locator("p", has_text="I go on."))
+        assert again.value.status == 206
+        page.wait_for_timeout(300)
+        assert frame.locator("body").evaluate("() => window.stays") == 1
+
+        # The top is there while the rest is on its way, which a turn does not begin anew.
+        asked = {"path": str(site / "slow.html"), "download": True}
+        true = server.http.get("/api/files/raw", params=asked).headers
+        headers |= {name: true[name] for name in ("etag", "content-length")}
+        whole_reads = []
+        page.on(
+            "request",
+            lambda one: whole_reads.append(1) if one.url.startswith(line_in) else 0,
+        )
+        page.evaluate(by_slow_line, line_in)
+        names("slow.html").click()
+        frame.locator("h1", has_text="Slow").wait_for(timeout=SHOWN)
+        assert frame.locator("#end").count() == 0
+        assert frame.locator("body").evaluate(OPEN_TO_IT, server.url) == []
+        say("And on", page.locator("p", has_text="I went on."))
+        page.wait_for_timeout(1000)
+        let_on.set()
+        frame.locator("#end").wait_for(state="attached", timeout=SHOWN)
+        assert len(whole_reads) == 1
+        # WebKit says of no error in a frame what it is.
+        told = page.locator(
+            "[data-test=app-frame-error]", has_text=re.compile("told|Script error")
+        )
+        told.wait_for(timeout=SHOWN)
         names("long.wav").click()
         sound = page.locator("[data-test=v2-side-file] audio")
         assert sound.evaluate(wind, 170) == [LONG_SECONDS, 170]
@@ -253,35 +389,53 @@ def test_a_page_shows_and_plays_what_lies_beside_it(tmp_path, each_browser):
         # What does not load is named above the page.
         names("faulty.html").click()
         line = page.locator("[data-test=app-frame-error]")
+
+        def is_named(name: str) -> bool:
+            toggle = line.locator("[data-test=app-frame-error-toggle]")
+            if toggle.get_attribute("aria-expanded") == "false":
+                toggle.click()
+            return name in line.inner_text()
+
         for name in ("none.png", "gone.mp3", "secret.wav", "broken.mp4", "silent.mp3"):
-
-            def is_named(name=name) -> bool:
-                toggle = line.locator("[data-test=app-frame-error-toggle]")
-                if toggle.get_attribute("aria-expanded") == "false":
-                    toggle.click()
-                return name in line.inner_text()
-
             line.wait_for(timeout=SHOWN)
-            wait_until_sync(is_named, what=f"{name} to be named")
+            wait_until_sync(
+                lambda name=name: is_named(name), what=f"{name} to be named"
+            )
         said = line.inner_text()
         assert re.search(r"secret\.wav is not loaded.*whole place", said)
         assert "cannot play broken.mp4" in said
 
         # What it read stays here, whatever the page tries.
-        names("spy.html").click()
-        frame.locator("#go").click()
-        wait_until_sync(
-            lambda: frame.locator("body").evaluate("() => document.title")
-            == "undefined undefined undefined",
-            what="no calls from the page, nor from a frame in it",
-        )
-        host = away.partition("//")[2]
-        line.get_by_text(host).first.wait_for(timeout=SHOWN)
-        page.wait_for_timeout(2500)
-        assert (reached, len(context.pages)) == ([], 1)
+        for name in ("meddler.html", "spy.html"):
+            names(name).click()
+            frame.locator("h1", has_text="Spy").wait_for(timeout=SHOWN)
+            assert frame.locator("body").evaluate(OPEN_TO_IT, server.url) == []
+            if name == "meddler.html":
+                last = frame.locator("p").nth(199_999)
+                last.wait_for(state="attached", timeout=SHOWN)
+                assert frame.locator(".forged").count() == 0
+                assert frame.locator("body").evaluate("() => window.taken") == []
+            assert frame.locator("body").evaluate("() => ownBrowser()") == []
+            frame.locator("#go").click()
+            wait_until_sync(
+                lambda: frame.locator("body").evaluate("() => document.title")
+                == "undefined undefined undefined",
+                what="no calls from the page, nor from a frame in it",
+            )
+            host = away.partition("//")[2]
+            wait_until_sync(lambda: is_named(host), what="the other host to be named")
+            page.wait_for_timeout(2500)
+            assert (reached, len(context.pages)) == ([], 1)
 
         say("Hand it in", page.locator("[data-test=question-open]"))
         page.locator("[data-test=question-open]").click()
+        let_on.clear()
+        page.locator("[data-test=question-tab-1]").click()
+        frame.locator("h1", has_text="Slow").wait_for(timeout=SHOWN)
+        assert frame.locator("#end").count() == 0
+        let_on.set()
+        frame.locator("#end").wait_for(state="attached", timeout=SHOWN)
+        assert len(whole_reads) == 2
         page.locator("[data-test=question-tab-0]").click()
         is_whole(frame)
         with context.expect_page() as opened:
@@ -296,4 +450,4 @@ def test_a_page_shows_and_plays_what_lies_beside_it(tmp_path, each_browser):
         frame.locator("h1", has_text="Second").wait_for(timeout=SHOWN)
         page.locator("[data-test=file-back]").click()
         page.locator("[data-test=question-view]").wait_for(timeout=SHOWN)
-        assert errors == []
+        assert [one for one in errors if "told" not in one] == []

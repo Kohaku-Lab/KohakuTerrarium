@@ -14,6 +14,7 @@ from kohakuterrarium.studio.attach.workspace import files
 from kohakuterrarium.studio.attach.workspace.names import find_files
 from kohakuterrarium.utils.file.atomic import open_to_read
 from kohakuterrarium.utils.file.path import coerce_fs_path
+from kohakuterrarium.utils.file.tag import file_tag
 from kohakuterrarium.utils.media_types import media_type
 
 MAX_TEXT_BYTES = 2 * 1024 * 1024
@@ -77,7 +78,8 @@ def is_folder(folder: str, path: str) -> dict[str, Any]:
 def text(folder: str, path: str) -> dict[str, Any]:
     """A text that the conversation names, as a view shows it."""
     found = _named(folder, path)
-    if found.stat().st_size > MAX_TEXT_BYTES:
+    stat = found.stat()
+    if stat.st_size > MAX_TEXT_BYTES:
         raise WorkspaceFileError("too_large", f"{path} is too large to show.")
     data = found.read_bytes()
     try:
@@ -86,12 +88,13 @@ def text(folder: str, path: str) -> dict[str, Any]:
         content = None
     if content is None or "\0" in content:
         raise WorkspaceFileError("binary", f"{path} is not a text file.")
-    changed = datetime.fromtimestamp(found.stat().st_mtime, tz=timezone.utc)
+    changed = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc)
     return {
         "path": str(found),
         "content": content,
         "size": len(data),
         "modified": changed.isoformat(),
+        "tag": file_tag(stat.st_mtime_ns, stat.st_size),
         "language": files.detect_language(found),
     }
 

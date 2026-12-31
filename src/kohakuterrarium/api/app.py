@@ -413,7 +413,11 @@ def create_app(
         allow_origins=["*"],
         allow_methods=["*"],
         allow_headers=["*"],
-        expose_headers=[sessions_active.UNANSWERED_NODES_HEADER, "X-Auth-Required"],
+        expose_headers=[
+            sessions_active.UNANSWERED_NODES_HEADER,
+            "X-Auth-Required",
+            "ETag",
+        ],
     )
 
     # Logs in a socket that brings a ticket, so it runs before every login check.

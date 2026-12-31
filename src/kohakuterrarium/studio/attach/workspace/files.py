@@ -38,6 +38,7 @@ from kohakuterrarium.utils.file.path import (
     named_entry,
     real_path,
 )
+from kohakuterrarium.utils.file.tag import file_tag
 from kohakuterrarium.utils.file.text.form import CRLF, LF, TextForm, newline_of
 
 # The code of an error of this module for that of what the computer refused.
@@ -317,6 +318,7 @@ def _read_file_sync(path: str):
         "content": content,
         "size": stat.st_size,
         "modified": modified,
+        "tag": file_tag(stat.st_mtime_ns, stat.st_size),
         "language": detect_language(file_path),
     }
 

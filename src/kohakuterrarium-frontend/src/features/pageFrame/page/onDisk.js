@@ -5,14 +5,19 @@
  * `base` of files outside that folder.
  *
  * `wholeOf(address)` is the whole path that an address stands for, `addressOf` that from which
- * it loads; null when there is none.
+ * it loads; null when there is none. `learn(more)` adds to `elsewhere`.
  *
  * The app frame gets this function as text, so it uses nothing outside itself.
  */
 export function onDisk(win, { base, own, root = "", elsewhere = {} }) {
   const drive = /^[a-z]:(?=\/)/i.exec(root)?.[0] || ""
   const same = (path) => (drive || root.startsWith("//") ? path.toLowerCase() : path)
-  const known = new win.Map(win.Object.entries(elsewhere).map(([path, name]) => [same(path), name]))
+  const known = new win.Map()
+
+  const learn = (more) => {
+    for (const [path, name] of win.Object.entries(more)) known.set(same(path), name)
+  }
+  learn(elsewhere)
 
   const plain = (text) => {
     try {
@@ -53,5 +58,5 @@ export function onDisk(win, { base, own, root = "", elsewhere = {} }) {
     return base + name.split("/").map(encodeURIComponent).join("/") + rest
   }
 
-  return { wholeOf, addressOf }
+  return { wholeOf, addressOf, learn }
 }

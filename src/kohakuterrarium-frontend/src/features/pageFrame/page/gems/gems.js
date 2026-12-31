@@ -26,10 +26,9 @@ export async function gemsReady(html) {
   sheet = css.replace(/\s*\n\s*/g, " ")
 }
 
-/** The page with the style sheet in the place of its first link to it; another link goes. */
-export function withGems(html) {
+/** The page with the style sheet in the place of its first link to it; another link goes, and with `isIn` each. */
+export function withGems(html, isIn = false) {
   if (!sheet) return html
-  let isIn = false
   return html.replace(PARTS, (part) => {
     if (!isLink(part)) return part
     const style = isIn ? "" : `<style>${sheet}</style>`

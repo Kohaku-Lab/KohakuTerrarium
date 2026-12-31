@@ -5,7 +5,8 @@
  * may send a message to the agent only shortly after the user interacted with
  * the frame, as the host sees it (focus moving into the frame, or the pointer
  * over it while it has focus). What the page of a file asks about the files
- * beside it goes to ``onFile(what, params)``.
+ * beside it goes to ``onFile(what, params)``. A page that still arrives asks ``onNext(params)``
+ * for its text and tells ``onShown`` that something of it can be seen.
  */
 
 export const INTERACTION_WINDOW_MS = 5000
@@ -27,6 +28,8 @@ export function createAppBridge({
   getPicture,
   openLink,
   onFile,
+  onNext,
+  onShown,
   now = () => Date.now(),
 }) {
   let interactionAt = -Infinity
@@ -123,6 +126,12 @@ export function createAppBridge({
       case "kt/fileRefused":
         onFile?.(msg.method.slice(3), params)
         break
+      case "kt/next":
+        onNext?.(params)
+        break
+      case "kt/shown":
+        onShown?.()
+        break
       case "kt/resize":
         if (Number.isFinite(params.height)) onResize?.(params.height)
         break
@@ -156,5 +165,10 @@ export function createAppBridge({
     post({ jsonrpc: "2.0", method, params })
   }
 
-  return { handleMessage, notify, noteInteraction, onWindowBlur, setHovering, recentlyUsed }
+  /** As `notify`, for plain values that may be large. */
+  function hand(method, params) {
+    frameWindow()?.postMessage({ jsonrpc: "2.0", method, params }, "*")
+  }
+
+  return { handleMessage, notify, hand, noteInteraction, onWindowBlur, setHovering, recentlyUsed }
 }
