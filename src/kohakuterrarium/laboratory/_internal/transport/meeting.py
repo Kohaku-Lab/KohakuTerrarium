@@ -49,6 +49,8 @@ class _SocketPipe:
         return await self._reader.read(_PIECE)
 
     async def write(self, data: bytes) -> None:
+        if self._writer.is_closing():
+            raise ConnectionResetError("the other end is gone")
         self._writer.write(data)
         await self._writer.drain()
 

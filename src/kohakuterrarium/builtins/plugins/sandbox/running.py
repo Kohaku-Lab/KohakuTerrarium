@@ -106,7 +106,7 @@ async def _talk(
     async def give() -> None:
         if process.stdin is None:
             return
-        with contextlib.suppress(BrokenPipeError, ConnectionResetError):
+        with contextlib.suppress(ConnectionError, RuntimeError):
             process.stdin.write(input_data or b"")
             await process.stdin.drain()
         process.stdin.close()

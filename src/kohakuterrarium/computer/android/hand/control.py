@@ -50,7 +50,7 @@ class Control:
         try:
             self._writer.write(message)
             await self._writer.drain()
-        except ConnectionError as exc:
+        except (ConnectionError, RuntimeError) as exc:
             raise ScreenLostError("the connection to the phone ended") from exc
 
     async def paste(self, text: str) -> None:

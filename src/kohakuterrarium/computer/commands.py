@@ -54,7 +54,7 @@ async def run_command(
         try:
             process.stdin.write(input)
             await process.stdin.drain()
-        except ConnectionError:
+        except (ConnectionError, RuntimeError):
             pass
         finally:
             process.stdin.close()

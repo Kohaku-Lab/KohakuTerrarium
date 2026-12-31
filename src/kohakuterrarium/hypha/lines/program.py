@@ -52,7 +52,9 @@ class ProgramLine:
             raise EOFError from None
 
     def write(self, data: bytes) -> None:
-        self._process.stdin.write(data)
+        # uvloop raises RuntimeError for a program that ended; reading tells the end.
+        with contextlib.suppress(OSError, RuntimeError):
+            self._process.stdin.write(data)
 
     async def drain(self) -> None:
         try:
