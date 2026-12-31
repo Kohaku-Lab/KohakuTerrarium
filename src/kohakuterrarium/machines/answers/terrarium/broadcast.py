@@ -906,8 +906,11 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
 
         Local listeners run normally; the injected marker prevents the
         persistence callback from forwarding the message again. One that comes again
-        goes only to the graphs that did not have it.
+        goes only to the graphs that did not have it, which the file of a session that
+        is being resumed tells once that is over.
         """
+        for graph_id in self._local_channels(*place):
+            await self._engine._restoring_stores.until_over(graph_id)
         message = body.get("message") or {}
         msg_id = message.get("message_id") or ""
         # Without the channel, which may have another name when the message comes again.

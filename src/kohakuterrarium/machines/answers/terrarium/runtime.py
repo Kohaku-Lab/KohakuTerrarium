@@ -192,8 +192,12 @@ class TerrariumRuntimeAdapter:
     async def _send_channel_message(
         self, service: LocalTerrariumService, body: dict[str, Any]
     ) -> dict[str, Any]:
-        """Send a user's message to a channel; one that comes again counts once."""
+        """Send a user's message to a channel; one that comes again counts once.
+
+        One for a session that is being resumed waits until its file can tell.
+        """
         message_id = body.get("message_id") or ""
+        await self._engine._restoring_stores.until_over(body["graph_id"])
         key = (body["graph_id"], body["name"], message_id)
         if message_id and key in self._seen:
             return SentToChannel(message_id).to_dict()

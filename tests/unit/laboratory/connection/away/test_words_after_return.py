@@ -10,6 +10,7 @@ import pytest
 from fastapi import FastAPI
 
 import kohakuterrarium.session.run_state as run_state
+import kohakuterrarium.studio.manage.afar.there as managed_there
 import kohakuterrarium.terrarium.multi_node.group.node as group_node
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.auth.config import AuthConfig
@@ -25,6 +26,7 @@ from kohakuterrarium.api.routes.persistence.resume import resume
 from kohakuterrarium.api.routes.persistence.resume.absent import bring_back
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
@@ -321,20 +323,65 @@ async def test_words_have_arrived_when_the_file_of_the_receiver_has_them(
         await wait_until(lambda: "hello" in read_by(far))
 
 
-@pytest.mark.parametrize("way", [*WAYS, "of the user in a channel"])
+def _bring_words_during_a_resume(monkeypatch):
+    """The first words a worker gets come to the next one too, while the creature they
+    are for is back and the file of its session is not."""
+    handlers, words = {}, []
+    register, attach = ClientConnector.register_app_extension, Terrarium.attach_session
+
+    def register_and_hear(client, namespace, handler):
+        async def hear(message):
+            called = message.body["name"] if message.type == "call" else message.type
+            if called in _WORDS:
+                words.append((namespace, message))
+            return await handler(message)
+
+        handlers[namespace] = handler
+        register(client, namespace, hear)
+
+    async def attach_late(engine, graph, store):
+        if words:
+            namespace, message = words[0]
+            again = asyncio.ensure_future(handlers[namespace](message))
+            await asyncio.wait([again], timeout=0.5)
+        await attach(engine, graph, store)
+
+    monkeypatch.setattr(ClientConnector, "register_app_extension", register_and_hear)
+    monkeypatch.setattr(Terrarium, "attach_session", attach_late)
+
+
+# What brings words to a worker.
+_WORDS = ("inject", "send_channel_message", group_node.DELIVER, "manage.write")
+_FROM_OUTSIDE = ["of the user in a channel", "of a manager"]
+
+
+@pytest.mark.parametrize("during_resume", [False, True])
+@pytest.mark.parametrize("way", [*WAYS, *_FROM_OUTSIDE])
 async def test_words_count_once_when_the_receiver_ends_before_its_answer_arrives(
-    tmp_path, monkeypatch, way
+    tmp_path, monkeypatch, way, during_resume
 ):
     """Fault: the next process of the receiver took the words that were sent again for
-    new ones, and the creature read them twice."""
+    new ones, or could not know them while it was still resuming the session, and the
+    creature read them twice."""
     monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
+    if during_resume:
+        _bring_words_during_a_resume(monkeypatch)
     async with host_and_worker(tmp_path, monkeypatch) as one:
         lead, far = await _team(one)
 
         def send(text):
-            if way != "of the user in a channel":
-                return _send(one.node.engine, way, lead, far, text)
-            return one.service.send_channel_message(far.graph_id, "talk", text)
+            if way == "of the user in a channel":
+                return one.service.send_channel_message(far.graph_id, "talk", text)
+            if way == "of a manager":
+                return one.service.group.managers.write(
+                    machine="w1",
+                    session_id=far.graph_id,
+                    creature_id=far.creature_id,
+                    text=text,
+                    sender="Ruby",
+                    kind="gems",
+                )
+            return _send(one.node.engine, way, lead, far, text)
 
         if "in a channel" in way:
             channel = _channel(one.engine, "far")[1]
@@ -346,7 +393,8 @@ async def test_words_count_once_when_the_receiver_ends_before_its_answer_arrives
         await wait_until(lambda: "hello" in read_by(far))
         await one.leave()
         await sent
-        monkeypatch.setattr(group_node, "_seen", SeenMessages())
+        for module in (group_node, managed_there):
+            monkeypatch.setattr(module, "_seen", SeenMessages())
         await one.restart_worker()
         where = {"on_node": "w1"}
         done = await one.http.post(f"/sessions/{far.graph_id}/resume", json=where)

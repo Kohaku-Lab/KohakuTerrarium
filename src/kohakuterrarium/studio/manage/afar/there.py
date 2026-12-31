@@ -5,6 +5,7 @@ from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
+from kohakuterrarium.session.machines.taken_in import note_taken_in, was_taken_in
 from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.afar.rows import (
@@ -73,18 +74,22 @@ async def write(
 ) -> dict[str, Any]:
     """Words of a manager to a creature here, which is started if it is stopped.
 
-    A message that is sent again counts once. The answer says what the creature did.
+    A message that is sent again counts once, also when an earlier process got it. The
+    answer says what the creature did.
     """
+    await service.engine.until_restored(creature_id)
     creature = service.engine.get_creature(creature_id)
     question = question_of(creature)
     busy = (creature.turn_status() or {}).get("state") == "running"
     key = (creature_id, message_id)
-    if key not in _seen:
+    store = getattr(creature.agent, "session_store", None)
+    if not await was_taken_in(store, message_id) and key not in _seen:
         with _seen.taking(key):
             if not creature.is_running:
                 await service.engine.start(creature_id)
             source = RemoteSender(sender)
             deliver_direct(source, creature, text, kind, other_machine=True)
+        note_taken_in(store, message_id)
     await until_kept(creature.agent)
     asks = question is not None and not question.is_approval
     return {
