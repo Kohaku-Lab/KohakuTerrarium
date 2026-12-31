@@ -11,7 +11,7 @@
       <span class="shrink-0 mt-[3px]" :class="mark" />
       <h4 :id="titleId" class="m-0 min-w-0 flex-1 kt-text-emphasis font-semibold text-warm-800 dark:text-warm-100">{{ spec.title }}</h4>
       <span v-if="spec.number > 1" class="shrink-0 kt-text-caption text-warm-500" data-test="question-number">{{ t("pearl.version", { n: spec.number }) }}</span>
-      <button v-if="page?.open && canOpen" type="button" class="kt-question-tool" :title="t('question.openWhole')" :aria-label="t('question.openWhole')" data-test="question-open" @click="page.open(widget.id, '')"><span class="i-carbon-side-panel-open" /></button>
+      <button v-if="page?.open && canOpen" type="button" class="kt-question-tool" :title="t('question.openWhole')" :aria-label="t('question.openWhole')" data-test="question-open" @click="page.open(widget.id, '')"><span class="i-carbon-side-panel-open rotate-180" /></button>
       <button v-if="ending" type="button" class="kt-question-tool" :title="t('chat.widget.minimize')" :aria-label="t('chat.widget.minimize')" @click="unfolded = false"><span class="i-carbon-chevron-up" /></button>
     </header>
     <p class="m-0 mt-0.5 mb-2 ml-6 kt-text-caption" :class="!ending && spec.wait !== false ? 'text-amber-shadow dark:text-amber-light' : 'text-warm-500'" :id="stateId" data-test="question-state">{{ state }}</p>

@@ -15,7 +15,7 @@
           <span v-for="name in r.listeners" :key="`l:${name}`" class="kt-v2-b px-1.5 rounded border border-aquamarine/40 kt-text-micro text-warm-500">↓ {{ name }}</span>
         </div>
       </button>
-      <button class="h-6 w-6 flex items-center justify-center rounded text-warm-400 hover:text-iolite hover:bg-iolite/10 shrink-0" :title="t('widget.channels.peek')" :data-test="`v2-channel-peek-${r.name}`" @click="peek(r)"><span class="i-carbon-side-panel-open" /></button>
+      <button class="h-6 w-6 flex items-center justify-center rounded text-warm-400 hover:text-iolite hover:bg-iolite/10 shrink-0" :title="t('widget.channels.peek')" :data-test="`v2-channel-peek-${r.name}`" @click="peek(r)"><span class="i-carbon-side-panel-open rotate-180" /></button>
     </div>
     <span class="sr-only" role="status">{{ order.said.value }}</span>
   </div>

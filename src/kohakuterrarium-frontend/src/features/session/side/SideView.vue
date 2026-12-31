@@ -80,7 +80,7 @@ const SIDE_ICONS = {
   widgets: "i-carbon-apps",
   question: "i-carbon-help",
 }
-const icon = computed(() => SIDE_ICONS[props.side.kind] || "i-carbon-side-panel-open")
+const icon = computed(() => SIDE_ICONS[props.side.kind] || "i-carbon-side-panel-open rotate-180")
 
 const clamp = (v) => Math.max(MIN_PCT, Math.min(MAX_PCT, v))
 const widthPct = ref(clamp(Number(getHybridPrefSync(WIDTH_KEY)) || USUAL_PCT))
