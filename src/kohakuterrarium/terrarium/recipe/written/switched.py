@@ -147,6 +147,27 @@ def _tool_options(found: AsSet, agent: Any, defaults: Mapping[str, Any]) -> None
                 found.config.tools.append(ToolConfigItem(name=name, options=options))
             else:
                 found.leave(OPTIONS, name)
+        for name in defaults.get(kind) or {}:
+            if _differs_unsaid(found, agent, name, defaults[kind], native=native):
+                found.leave(OPTIONS, name)
+
+
+def _differs_unsaid(
+    found: AsSet, agent: Any, name: str, defaults: Mapping[str, Any], *, native: bool
+) -> bool:
+    """Whether a tool works with KT's own value where every new creature gets another,
+    while neither its config nor the conversation states one."""
+    if name in agent.disabled_tools:
+        return False
+    helper = agent.native_tool_options if native else agent.tool_options
+    entry = _tool_entry(found.config.tools, name)
+    stated = {*(entry.options if entry else ()), *helper.set_in_session().get(name, {})}
+    schema = _schema_of(agent, name, native=native)
+    return any(
+        value is not None and value != schema[key].get("default")
+        for key, value in _given(defaults, name).items()
+        if key in schema and key not in stated
+    )
 
 
 def _schema_of(agent: Any, name: str, *, native: bool) -> dict[str, Any]:

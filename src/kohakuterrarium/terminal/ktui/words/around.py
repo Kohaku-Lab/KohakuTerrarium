@@ -226,12 +226,12 @@ WORDS = {
         "{name}은(는) 이제 내 크리처입니다.",
         "{name} ist jetzt eine deiner eigenen Kreaturen.",
     ),
-    "A config has no place for these, so they stayed behind: {what}": (
-        "這些寫不進設定檔，沒有一起帶過去：{what}",
-        "这些写不进配置文件，没有一起带过去：{what}",
-        "設定ファイルに書けないため、引き継がれなかったもの：{what}",
-        "설정 파일에 적을 수 없어 함께 옮기지 못한 것: {what}",
-        "Dafür hat eine Konfigurationsdatei keinen Platz, es blieb zurück: {what}",
+    "These stayed behind: {what}": (
+        "這些沒有一起帶過去：{what}",
+        "这些没有一起带过去：{what}",
+        "引き継がれなかったもの：{what}",
+        "함께 옮기지 못한 것: {what}",
+        "Das blieb zurück: {what}",
     ),
     "{name} (turned off)": (
         "關掉的 {name}",

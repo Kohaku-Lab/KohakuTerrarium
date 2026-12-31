@@ -1,7 +1,8 @@
 <template>
-  <GonePart v-if="row.gone || unread" :why="row.gone ? inPageLanguage(row.gone, 'message') : unread" :gone="!!row.gone" :removable="mayGo">
+  <GonePart v-if="row.gone || unread" :why="row.gone ? inPageLanguage(row.gone, 'message') : unread" :gone="!!row.gone" :removable="mayGo" :base="baseLabel">
     <PartUsers :used="!row.off">
-      <PartRemove :may="mayGo" @remove="remove" />
+      <BaseLink v-if="base" :place="base" :label="baseLabel" :part="id" />
+      <PartRemove v-else :may="mayGo" @remove="remove" />
     </PartUsers>
   </GonePart>
   <component :is="PAGES[row.kind]" v-else :key="id" :row="row" :at="at">
@@ -18,9 +19,11 @@
 <script setup>
 import { computed } from "vue"
 
+import { creaturePlace } from "@/features/studio/app/creaturePlace"
 import PartTag from "@/features/studio/design/changes/PartTag.vue"
 import { partId } from "@/features/studio/design/changes/units"
 import { kindOfPart } from "@/features/studio/design/kinds"
+import BaseLink from "@/features/studio/design/part/BaseLink.vue"
 import GonePart from "@/features/studio/design/part/GonePart.vue"
 import PartRemove from "@/features/studio/design/part/PartRemove.vue"
 import PartUsers from "@/features/studio/design/part/PartUsers.vue"
@@ -56,6 +59,13 @@ const id = computed(() => partId(props.row.kind, props.row.name))
 const changed = computed(() => units.changed.value.has(id.value))
 /** What comes from the creature it is built on, or from the settings, stays. */
 const mayGo = computed(() => props.row.kind === "skills" || !!props.row.entry)
+/** Where the creature is that a gone part is inherited from; null for one of its own. */
+const base = computed(() => (mayGo.value ? null : creaturePlace({ config_ref: props.row.gone?.base })))
+/** Its name, with the package it is in: a creature may have the name of its base. */
+const baseLabel = computed(() => {
+  const { workspace, name } = base.value || {}
+  return /^@[^/]/.test(workspace || "") ? `${workspace}/${name}` : name || ""
+})
 
 function remove() {
   const { kind, name, own } = props.row

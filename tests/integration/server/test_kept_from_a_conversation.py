@@ -14,7 +14,7 @@ name: cook
 system_prompt: You cook.
 input: {type: none}
 output: {type: none}
-tools: [read, bash, web_fetch]
+tools: [read, bash, web_fetch, web_search]
 subagents: [explore, critic]
 plugins: [{name: sandbox, options: {profile: READ_ONLY}}]
 triggers: [{type: schedule, name: morning, options: {daily_at: "08:00"}, prompt: Rise.}]
@@ -87,6 +87,8 @@ def test_what_was_switched_and_set_while_it_ran_is_kept(kt, tmp_path):
     everyone = "/settings/module-defaults/plugin"
     limit = {"tool_call_budget": {"soft": 8, "hard": 9}}
     kt.ask("PUT", f"{everyone}/budget", values=limit, enabled=True)
+    values = {"fallback": "duckduckgo"}
+    kt.ask("PUT", "/settings/module-defaults/tool/web_search", values=values)
     creature, session = kt.start(home / "creatures" / "cook")
     fresh = kt.modules(creature)
     assert fresh["plugin", "budget"][0] is True
@@ -113,6 +115,9 @@ def test_what_was_switched_and_set_while_it_ran_is_kept(kt, tmp_path):
     kt.ask("PUT", f"{creature}/modules/plugin/budget/options", values=values)
     values = {"fallback": "auto"}
     kt.ask("PUT", f"{creature}/modules/tool/web_fetch/options", values=values)
+    assert fresh["tool", "web_search"][1]["fallback"] == "duckduckgo"
+    values = {"fallback": "none"}
+    kt.ask("PUT", f"{creature}/modules/tool/web_search/options", values=values)
     diary = {"name": "diary", "transport": "stdio", "command": "no-such-program"}
     kt.ask("POST", f"{creature}/mcp", servers=[diary])
     switch("mcp", "diary", False)
@@ -129,10 +134,14 @@ def test_what_was_switched_and_set_while_it_ran_is_kept(kt, tmp_path):
     raised = f"/studio/raise/sessions/{session}"
     made = kt.ask("POST", f"{raised}/creature", creature_id=cid)
     team = kt.ask("POST", f"{raised}/team", name="kitchen")
-    # No config says that a creature has no such tool of a team, so that is told.
-    left = {"kind": "tool", "name": "group_wire"}
-    assert made["left"] == [left]
-    assert team["left"] == [{"creature": "cook", **left}]
+    # What the files do not hold is told: a tool of the team that is off, and KT's own
+    # value where every new creature gets another.
+    left = [
+        {"kind": "tool", "name": "group_wire"},
+        {"kind": "options", "name": "web_search"},
+    ]
+    assert made["left"] == left
+    assert team["left"] == [{"creature": "cook", **one} for one in left]
 
     config = home / "creatures" / made["name"] / "config.yaml"
     written = yaml.safe_load(config.read_text(encoding="utf-8"))
@@ -147,7 +156,9 @@ def test_what_was_switched_and_set_while_it_ran_is_kept(kt, tmp_path):
     assert chosen.keys() == {"budget", "sandbox", "permgate", "compact.auto"}
     assert written["mcp_servers"] == [{**diary, "enabled": False}]
 
-    wanted = {**now, ("tool", "group_wire"): fresh["tool", "group_wire"]}
+    wanted = dict(now)
+    for left_behind in (("tool", "group_wire"), ("tool", "web_search")):
+        wanted[left_behind] = fresh[left_behind]
     for gone in (("tool", "bash"), ("tool", "memory")):
         assert wanted.pop(gone)[0] is False
     for gone in (("subagent", "critic"), ("subagent", "fork")):

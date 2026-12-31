@@ -12,9 +12,11 @@ from kohakuterrarium.bootstrap.unknown import (
 )
 from kohakuterrarium.builtins.plugin_catalog import lookup_plugin
 from kohakuterrarium.builtins.tool_catalog import is_builtin_tool
+from kohakuterrarium.core.config.origin import base_with_entry
 from kohakuterrarium.packages.gone import gone_plugin
 from kohakuterrarium.packages.resolve import (
     declared_by,
+    package_ref,
     resolve_package_subagent,
     resolve_package_tool,
 )
@@ -41,10 +43,19 @@ def gone_rows(cfg: Any, folder: Path | None = None) -> Iterator[dict[str, Any]]:
 
 
 def gone_parts(cfg: Any, folder: Path) -> dict[str, dict[str, dict[str, Any]]]:
-    """By kind and name, what is said of each part of a creature that is gone."""
+    """By kind and name, what is said of each part of a creature that is gone.
+
+    ``base`` is where the creature is kept that it is inherited from, ``""`` for a part
+    of its own.
+    """
     found: dict[str, dict[str, dict[str, Any]]] = {}
     for row in gone_rows(cfg, folder):
-        said = {"message": row["message"], "said": in_all_languages(row["message"])}
+        base = base_with_entry(folder, row["kind"], row["name"])
+        said = {
+            "message": row["message"],
+            "said": in_all_languages(row["message"]),
+            "base": (package_ref(base) or str(base)) if base else "",
+        }
         found.setdefault(row["kind"], {})[row["name"]] = said
     return found
 
