@@ -15,6 +15,7 @@ from kohakuterrarium.terminal.ktui.frame.areas import (
     picture,
     records,
 )
+from kohakuterrarium.terminal.ktui.frame.around import around
 
 BESIDE = (RAIL, SIDE, "work", "views", "about")
 
@@ -47,6 +48,23 @@ def widths():
 def test_the_conversation_has_the_room_of_a_wide_terminal(widths):
     got = widths(chat({}), 240)
     assert got.keys() == {RAIL, READ, SIDE} and got[SIDE] <= 64
+
+
+@pytest.mark.parametrize(
+    "rows, chat_tabs, gone",
+    [
+        (24, True, set()),
+        (18, False, set()),
+        (17, False, {"page_tabs"}),
+        (10, False, {"page_tabs", "frame"}),
+        (10, True, {"page_tabs", "frame", "chat_tabs"}),
+        (8, False, {"page_tabs", "frame", "key_line"}),
+        (1, True, {"page_tabs", "frame", "chat_tabs", "key_line"}),
+    ],
+)
+def test_a_short_terminal_leaves_the_rows_to_the_conversation(rows, chat_tabs, gone):
+    left = vars(around(rows, chat_tabs))
+    assert {name for name, there in left.items() if not there} == gone
 
 
 def test_what_the_user_made_of_a_column_is_kept(widths):

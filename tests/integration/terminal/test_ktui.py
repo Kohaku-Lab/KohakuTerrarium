@@ -43,6 +43,7 @@ from kohakuterrarium.terminal.ktui.around import kt as ktui_kt
 from kohakuterrarium.terminal.ktui.settings import everywhere
 from kohakuterrarium.terminal.ktui import guests
 from kohakuterrarium.terminal.ktui.asked import interactions
+from kohakuterrarium.terminal.ktui.asked.fitting import COMPARES
 from kohakuterrarium.terminal.ktui.shell import shell as ktui_shell
 from kohakuterrarium.terminal.ktui.settings import sign_in as ktui_sign_in
 from kohakuterrarium.terminal.ktui.view import view as ktui_view
@@ -1084,7 +1085,24 @@ async def test_the_tutorial_without_a_model(monkeypatch, tmp_path) -> None:
         await _settled()
         app.inject({"key": "f2"})
         await _until(lambda: "Allow once" in screen(), "the answers")
-        app.inject({"key": "down"}, {"key": "enter"})
+        app.inject({"key": "down"})
+        await _until(lambda: "› •  Allow once" in screen(), "one that is chosen")
+        # a bottom split, a side pane and back: it stays chosen, under what it is about
+        asked = "Allow it to write list.md?"
+        for size, times in (((120, 10), 1), ((43, 38), 2), ((120, 44), 2)):
+            app.inject({"resize": size})
+            await _until(
+                lambda: shell.size == size and screen().count(asked) == times,
+                f"the question at {size}",
+            )
+            await _until(lambda: "› •  Allow once" in screen(), f"it chosen at {size}")
+            assert "path: list.md" in screen(), size
+            assert ("Settings" in screen()) is (size == (120, 44)), "the tabs of pages"
+            if COMPARES:
+                said = " ".join(screen().replace("│", " ").split())
+                always = "Always allow changing files in this session"
+                assert always in said and "Allow everything" in said, size
+        app.inject({"key": "enter"})
         await _until(lambda: "Five tasks are in" in screen(), "the file")
         assert (practice_folder() / "list.md").is_file()
 
@@ -1697,6 +1715,15 @@ class TestKtuiWorkflow:
             await _until(lambda: "› ✗  Deny" in screen(), "the dialog, on Deny")
             # docked: it sits where the input box was, under what it is about
             assert "fix 2 files" not in screen() and "rm -rf build" in screen()
+            # in a split of ten rows the question stands once, with what it is about
+            for size, times in (((120, 10), 1), ((43, 38), 2), ((100, 30), 2)):
+                app.inject({"resize": size})
+                await _until(
+                    lambda: shell.size == size
+                    and screen().count("Allow tool: bash?") == times,
+                    f"the question at {size}",
+                )
+                assert "rm -rf build" in screen() and "› ✗  Deny" in screen(), size
             app.inject({"text": "2 always allow"}, {"key": "enter"})
             await _until(lambda: "no matches" in screen(), "typing finds no answer")
             assert not answer.done()

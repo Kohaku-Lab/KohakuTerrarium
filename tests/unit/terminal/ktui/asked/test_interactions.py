@@ -1,7 +1,6 @@
 """Unit tests for :mod:`kohakuterrarium.terminal.ktui.asked.interactions`, on a real test app."""
 
 import asyncio
-import os
 from types import SimpleNamespace
 
 import pytest
@@ -14,6 +13,7 @@ from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.terminal.ktui.asked.elsewhere import Elsewhere
 from kohakuterrarium.terminal.ktui.asked.interactions import Interactions
 from kohakuterrarium.terminal.ktui.asked.pending import REPORTS_DRAFT
+from kohakuterrarium.terminal.ktui.frame.around import Around
 from kohakuterrarium.terminal.ktui.shell.dialogs import answer_of
 from tests.helpers.waiting import wait_until
 
@@ -52,6 +52,8 @@ class _Shell:
 
     mode = "inline"
     multi = False
+    size = (90, 30)
+    around = Around()
 
     def __init__(self, app: App):
         self.app = app
@@ -468,16 +470,13 @@ async def test_close_leaves_nothing_behind(shell):
 
 
 async def test_a_sub_agents_question_is_whole_in_an_80_column_full_screen(monkeypatch):
-    monkeypatch.setattr(
-        mod.shutil, "get_terminal_size", lambda *_, **__: os.terminal_size((80, 24))
-    )
     monkeypatch.setattr(mod, "SETTLE_SECONDS", 0.0)
     # as wide as the chat is there, beside the rail
     app = App(backend="test", size=(56, 24), interrupt="event")
     app.start()
     try:
         shell = _Shell(app)
-        shell.mode, shell.read = "fullscreen", 56
+        shell.mode, shell.read, shell.size = "fullscreen", 56, (80, 24)
         prompt = "Allow tool: write? (sub-agent worker)"
         path = "path: C:/work/service/src/limiter/window.py"
         options = [

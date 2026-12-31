@@ -38,6 +38,7 @@ class Keys:
         # what a second press would do, in place of the line
         self.warning: Node | None = None
         self._warned = ""
+        self._hidden = False
 
     def build(self) -> None:
         app = self.shell.app
@@ -99,8 +100,13 @@ class Keys:
             warning = self.arm.text(time.monotonic())
             if warning != self._warned:
                 self._warned = warning
-                self.line.update(hidden=bool(warning))
                 self.warning.update(value=warning, hidden=not warning)
+            chrome = self.shell.chrome
+            covered = chrome.page == CHAT and not chrome.around.key_line
+            hidden = bool(warning) or covered
+            if hidden != self._hidden:
+                self._hidden = hidden
+                self.line.update(hidden=hidden)
 
     def _tell(self, state: KeyState) -> None:
         """What is so now, and the table in the language of now."""

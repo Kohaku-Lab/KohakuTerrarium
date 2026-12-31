@@ -151,13 +151,27 @@ class Pending:
             return None
         return change_lines(self.event.payload["tool"], args, context)
 
-    def lines(self, context: int | None = None) -> list[Line]:
-        """:attr:`body` line by line; of a change with ``context`` lines around it."""
+    def lines(self, context: int | None = None, listed: bool = False) -> list[Line]:
+        """:attr:`body` line by line; of a change with ``context`` lines around it. ``listed``:
+        the choices of a selection stand in its dialog and are left out."""
         change = self.change(context)
         if change is not None:
             rest = self._untitled
             return [(text, None) for text in rest.split("\n") if rest] + change
-        return [(text, None) for text in self.body.split("\n") if self.body]
+        body = self._untitled.strip() if listed and self._names_choices else self.body
+        return [(text, None) for text in body.split("\n") if body]
+
+    @property
+    def runs_on(self) -> bool:
+        """Whether its lines are sentences, which may follow one another in a row; those of a
+        command or a file may not."""
+        return self.spec is not None or self.event.type != "confirm"
+
+    @property
+    def _names_choices(self) -> bool:
+        """Whether its notice says the choices, for want of anything else."""
+        about = (self.event.payload or {}).get("about")
+        return self.event.type == "selection" and self.spec is None and not about
 
     @property
     def body(self) -> str:
@@ -166,7 +180,7 @@ class Pending:
         parts = [self._untitled]
         if about := (self.event.payload or {}).get("about"):
             parts.append(str(about))
-        elif self.event.type == "selection" and self.spec is None:
+        elif self._names_choices:
             labels = [str(o.get("label", o.get("id", ""))) for o in self.options()]
             parts.append(" · ".join(labels))
         else:
@@ -222,11 +236,11 @@ class Pending:
         titled = self.title + (f"  ({who})" if who else "")
         return f"{titled} · {place}" if place else titled
 
-    def dialog(self, clipped: bool, head: str = "") -> Card | Picker | Prompt:
-        """The dialog that answers it; ``clipped``: its notice does not show all of it,
-        ``head`` is what :meth:`head` returned."""
+    def dialog(self, clipped: bool, short: bool = False) -> Card | Picker | Prompt:
+        """The dialog that answers it; ``clipped``: its notice does not show all of it.
+        ``short``: in a terminal with few rows."""
         payload = self.event.payload or {}
-        titled = head or self.head()
+        titled = self.head()
         if self.spec is not None and not self.in_words:
             return asked.dialog(self.spec, titled, clipped, len(self.remarks))
         if self.spec is not None:
@@ -254,7 +268,7 @@ class Pending:
                 )
         return Picker(
             dock="input",
-            items=_answers(self.options(), clipped),
+            items=_answers(self.options(), clipped, short),
             title=titled,
             placeholder=" ",
             esc=say("later"),
@@ -286,7 +300,7 @@ def declining_first(options: list[dict]) -> list[dict]:
     return sorted(options, key=lambda option: option.get("id") != declining)
 
 
-def _answers(options: list[dict], clipped: bool) -> list[dict]:
+def _answers(options: list[dict], clipped: bool, short: bool) -> list[dict]:
     """The rows of an approval: the declining option first, or "Later" when it has none."""
     options = declining_first(options)
     ids = [str(o.get("id", "")) for o in options]
@@ -302,7 +316,8 @@ def _answers(options: list[dict], clipped: bool) -> list[dict]:
     later = {"label": "…", "value": LATER, "detail": say("Later")}
     rows.insert(len(rows) if declining else 0, later)
     if clipped:
-        detail = say("Show all of it in the conversation")
+        shown = "Show all of it"
+        detail = say(shown if short else f"{shown} in the conversation")
         rows.append({"label": "↑", "value": SHOW_ALL, "detail": detail})
     return rows
 

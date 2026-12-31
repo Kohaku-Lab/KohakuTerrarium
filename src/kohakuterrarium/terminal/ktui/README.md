@@ -40,6 +40,7 @@ creature in it, `kt resume` goes on with a session.
 | `pages/pages.py` | `Pages`: Graph, Work, Debug and Settings, each a document shown where the chat is |
 | `pages/frame.py` | `ListDetail`: a page's list beside what it is on; below 100 columns one of them at a time |
 | `frame/areas.py` | Where everything stands in full screen: a layout for each page by the columns of the terminal; the only place that knows the limits |
+| `frame/around.py` | What stands around the conversation (page tabs, frame of the input, chat tabs, key line) and the order in which it gives way in a short terminal |
 | `frame/look.py` | Where the theme's layers are used, and the colour a figure is laid on there; violet behind something means it has the keys |
 | `pages/graph/` | The Graph page (`graph`): who is on which channel (`team`) as a matrix (`picture`) and in words (`facts`), its changes and their undo (`edits`), what is asked before a creature is added, its machine included (`adding`), how far a creature's team may grow (`growth`), letting a creature become two and taking the second one back (`budding`) |
 | `pages/work/` | The Work page (`work`): its list (`items`), what is shown of an entry (`detail`, `output`, `goals`, `memory`) |
@@ -120,6 +121,7 @@ creature in it, `kt resume` goes on with a session.
 | `asked/interactions.py` | `Interactions`: approvals and questions from all creatures: the notice above the input, F2 / alt+j, replies; `ask` for ktui's own questions |
 | `view/calls/change.py` | A change of a file as lines (goes, comes, stays), for its approval and on the Work page |
 | `questions.py` | The words of a question to the user and of its answers, for every terminal |
+| `asked/fitting.py` | `Fitting`: how what is asked fits the terminal: the lines of its notice, the title of its dialog, and that as many answers as can be are in sight |
 | `asked/pending.py` | `Pending`: one waiting approval or question, its notice text and the dialog that answers it (declining first) |
 | `view/state.py` | The plain state beside a creature's document: jobs, messages |
 | `history/beside.py` | What was asked with `/btw`: its lines, and which one a money limit holds |
@@ -165,6 +167,14 @@ The engine launcher is `terminal/launch/ktui.py`; `kt attach` is `terminal/launc
   Work page. A click on a column's title folds it, on its strip opens it; drag a divider to resize.
   Widths and folds are remembered. alt+↑↓ step through the conversations, F6 moves the keys between
   the chat, the tabs, the columns and the input (a click on the input or esc gives it the keys back).
+- **Short and narrow terminals** (every mode): what stands around the conversation takes at most a third
+  of the rows. Over that it goes in this order: the page tabs, the frame of the input box (it stays while it
+  says what a message answers), the chat tabs, the key line; the row of what happens now and a line to
+  write in stay. Once something had to go, an open question stands once: in full screen in its notice, with the
+  dialog below without a title; inline, where both share the rows, in the title of the dialog. The answers stand
+  side by side when there are too few rows for one in each, and below 100 columns each goes on in the next
+  row instead of being cut (a KohakuTUI with `Picker(compare=)`; an older one shows as many rows as fit). A
+  resize changes only that: the draft, the chosen answer and what is typed stay.
 - **Work** (alt+3): a list of what waits for an answer, what runs, the drives, what is finished
   (sub-agents, and calls that ran in the background or a second and longer), pictures and sounds of
   the conversations. The creatures' notes stand between the drives and what is finished: enter or e
