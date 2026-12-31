@@ -34,7 +34,7 @@ function withoutConverter(type, size, rules, wanted) {
 }
 
 function notPlayed(file, rules) {
-  if (rules.converts === undefined) return "content"
+  if (rules.converts === undefined) return rules.opens ? "opens" : "content"
   const type = file.type.replace("/x-", "/")
   const isSound = type.startsWith("audio/")
   if (!rules.converts) {
@@ -118,14 +118,15 @@ async function crowd(attachments, rules, left) {
 /**
  * What to say of `attachments`: `[{ missing, names, time, count }]`, each kind once, `time` being
  * how much of a recording is played and `count` how many pages fit. Of the files a message has no
- * room for, those of a creature (`saves`) are `saved`, others `noRoom`. A picture this model has
+ * room for, those of a creature (`saves`) are `saved`, others `noRoom`; with `takesAny` nothing is
+ * said of their size. A picture this model has
  * no room for is `crowded`.
  */
-export async function givenNotes(attachments, rules, { saves = true } = {}) {
+export async function givenNotes(attachments, rules, { saves = true, takesAny = false } = {}) {
   const files = attachments.map((one) => one.file).filter(Boolean)
   const found = new Map()
   const add = (missing, name) => found.set(missing, [...(found.get(missing) || []), name])
-  const left = leftOver(files)
+  const left = takesAny ? [] : leftOver(files)
   const { fit, crowded } = await crowd(attachments, rules, left)
   for (const file of files) {
     const missing =

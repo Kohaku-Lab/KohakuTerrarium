@@ -44,6 +44,7 @@ pytestmark = pytest.mark.timeout(240)
 
 BASE = "/api/remote-access"
 CLAUDE = "https://claude.ai/api/mcp/auth_callback"
+PNG = "iVBORw0KGgo="
 
 
 class _Out(Exception):
@@ -281,6 +282,14 @@ async def test_agents_come_in_work_are_removed_and_find_kt_again(tmp_path, monke
             )
             news = await one.call_tool("kt_news", {})
             assert "please tidy up" in news.content[0].text
+            # It is in no folder of this computer, so what it is given comes along.
+            picture = {"url": f"data:image/png;base64,{PNG}"}
+            held = {"name": "a.txt", "content": "birds"}
+            files = [{"type": "image_url", "image_url": picture}]
+            files.append({"type": "file", "file": held})
+            await asyncio.to_thread(computer.page.post, say, json={"files": files})
+            _, shown, text = (await one.call_tool("kt_news", {})).content
+            assert (shown.data, text.resource.text) == (PNG, "birds")
             assert (await one.call_tool("kt_news", {})).content[
                 0
             ].text == "Nothing new."

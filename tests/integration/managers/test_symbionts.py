@@ -5,8 +5,10 @@ as the separate process an agent's shell tool would start. The models are script
 """
 
 import asyncio
+import base64
 import json
 import re
+from pathlib import Path
 
 import httpx
 import pytest
@@ -73,6 +75,42 @@ class _Server:
         await self._serving
         await self.life.host.stop()
         set_service(None)
+
+
+async def _is_given_files(agent: Machine, url: str, symbiont: str, page) -> None:
+    """The user gives it a picture, and a file too large for a message; it opens both, and
+    changes its copy of the picture while the page still shows what was given."""
+    picture, film = b"\x89PNG\r\n\x1a\nred", bytes(range(256)) * 9
+    source = f"data:image/png;base64,{base64.b64encode(picture).decode()}"
+    pasted = {"type": "image_url", "image_url": {"url": source}}
+    pasted["meta"] = {"source_name": "pasted.png"}
+    async with httpx.AsyncClient(base_url=f"{url}/api/symbionts/{symbiont}") as http:
+        brought = await http.post(
+            "/files", params={"name": "../film.bin"}, content=film
+        )
+        place = brought.json()["place"]
+        large = {"type": "file", "file": {"name": "film.bin", "path": place}}
+        await page("POST", f"/{symbiont}/messages", files=[pasted, large])
+        said = (await agent.run("wait", "--for", "30"))[1]
+        places = re.findall(r"^    Path: (.*)$", said, re.MULTILINE)
+        assert "Attached picture: pasted.png" in said
+        assert [Path(one).read_bytes() for one in places] == [picture, film]
+        [ids] = re.findall(r" get ([\d. ]+)$", said, re.MULTILINE)
+        code, copied = await agent.run("get", *ids.split())
+        assert code == 0, copied
+        copies = [Path(one).read_bytes() for one in copied.splitlines()]
+        assert copies == [picture, film]
+
+        Path(places[0]).write_bytes(b"changed")
+        entry, *_ = (await page("GET", f"/{symbiont}/timeline"))["entries"]
+        shown = [(await http.get(f"{url}{one['url']}")) for one in entry["files"]]
+        assert [answer.content for answer in shown] == [picture, film]
+
+        # A message cannot name any other file of this computer.
+        for other in (str(agent.folder / "secret"), f"{place}/../../../../lock"):
+            refused = {"type": "file", "file": {"name": "x", "path": other}}
+            answer = await http.post("/messages", json={"files": [refused]})
+            assert answer.status_code == 400, answer.text
 
 
 class TestSymbionts:
@@ -376,6 +414,7 @@ class TestSymbionts:
             said = await waiting
             assert "user -> you: how is it going?" in said
             assert 'kt_look "at=guide"' in said
+            await _is_given_files(agent, server.url, row["id"], page)
             waiting = asyncio.create_task(kt_link("wait", "--only", work))
             worker.agent.post_event(create_user_input_event("call the gem"))
             assert f"{work}/Work -> you: please help me" in await waiting

@@ -6,20 +6,26 @@
  * import them by the older path.
  */
 
-/** Return a canonical same-origin session-artifact URL, or an empty string. */
-export function safeArtifactUrl(value) {
+const ARTIFACT = /^\/api\/sessions\/[^/]+\/artifacts\/.+/
+// What was given to an agent outside KT that manages it.
+const GIVEN = /^\/api\/symbionts\/[^/]+\/files\/.+/
+
+/** The canonical path of a same-origin URL that fits `pattern`, or an empty string. */
+function pathLike(value, pattern) {
   if (typeof value !== "string") return ""
   const raw = value.trim()
   if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\")) return ""
   try {
     const parsed = new URL(raw, "http://kt.local")
     if (parsed.origin !== "http://kt.local") return ""
-    if (!/^\/api\/sessions\/[^/]+\/artifacts\/.+/.test(parsed.pathname)) return ""
-    return parsed.pathname
+    return pattern.test(parsed.pathname) ? parsed.pathname : ""
   } catch {
     return ""
   }
 }
+
+/** Return a canonical same-origin session-artifact URL, or an empty string. */
+export const safeArtifactUrl = (value) => pathLike(value, ARTIFACT)
 
 /** Whether a path names a network share, which loading would make the server connect to. */
 const isNetworkShare = (path) => /^[\\/]{2}/.test(path)
@@ -57,13 +63,13 @@ function isRawFileUrl(value) {
 /**
  * Return the same-origin URL a browser can load a media reference from.
  *
- * Session artifacts are served from the artifacts route; ``file://``
+ * Session artifacts and files given to an agent outside KT have routes of their own; ``file://``
  * references (media a tool looked at rather than produced) load through
  * the raw file route. Anything else is not displayable and yields "".
  */
 export function mediaSourceUrl(value) {
-  const artifact = safeArtifactUrl(value)
-  if (artifact) return artifact
+  const kept = safeArtifactUrl(value) || pathLike(value, GIVEN)
+  if (kept) return kept
   if (isRawFileUrl(value)) return value
   const path = fileReferencePath(value)
   if (path) return `/api/files/raw?path=${encodeURIComponent(path)}`

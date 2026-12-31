@@ -29,8 +29,18 @@ export const symbiontsAPI = {
   async work(id) {
     return (await api.get(one(id, "/work"))).data
   },
-  async say(id, text) {
-    return (await api.post(one(id, "/messages"), { text })).data
+  /** `files` are the parts of a message for pictures and files. */
+  async say(id, text, files = []) {
+    return (await api.post(one(id, "/messages"), { text, files })).data
+  },
+  /** Bring a file too large for a message; the path by which the message names it. */
+  async bring(id, file) {
+    const { data } = await api.post(one(id, "/files"), file, {
+      params: { name: file.name },
+      headers: { "Content-Type": "application/octet-stream" },
+      timeout: 0,
+    })
+    return data.place
   },
   /** Answer the version `question` of something it asked. */
   async answer(id, question, action, values) {

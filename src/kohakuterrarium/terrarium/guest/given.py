@@ -79,6 +79,21 @@ def piece(content: Any, number: int, at: int, agent: Any) -> dict[str, Any]:
     if limits is not None and not _is_kept(path, agent.session_store):
         if limits.refusal(path):
             raise InvalidRequestError(f"{name} is in a folder that is closed to you.")
+    return piece_of(path, name, at)
+
+
+def read_at(body: dict[str, Any]) -> int:
+    """After how many bytes the piece begins that a request asks for."""
+    try:
+        return int(body.get("at") or 0)
+    except (TypeError, ValueError) as exc:
+        raise InvalidRequestError(
+            "`at` is the number of bytes to begin after."
+        ) from exc
+
+
+def piece_of(path: str | Path, name: str, at: int) -> dict[str, Any]:
+    """What one answer has of the file ``path`` (blocking)."""
     with open(path, "rb") as file:
         size = file.seek(0, 2)
         file.seek(max(0, at))
@@ -86,4 +101,4 @@ def piece(content: Any, number: int, at: int, agent: Any) -> dict[str, Any]:
     return {"name": name, "size": size, "data": base64.b64encode(data).decode("ascii")}
 
 
-__all__ = ["piece", "told", "with_files"]
+__all__ = ["piece", "piece_of", "read_at", "told", "with_files"]

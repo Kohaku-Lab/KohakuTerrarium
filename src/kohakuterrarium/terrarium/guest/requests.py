@@ -10,6 +10,7 @@ from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.terrarium.channels.lifecycle import unwire_creature
 from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine
+from kohakuterrarium.terrarium.guest.given import read_at
 from kohakuterrarium.terrarium.guest.record import next_messages
 from kohakuterrarium.terrarium.guest.seat import give_up, hear_channels, record_of
 from kohakuterrarium.terrarium.guest.talk import (
@@ -153,13 +154,7 @@ async def _again(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str
 
 async def _file(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:
     """A part of a picture or file that a message names, for a guest on another computer."""
-    try:
-        at = int(body.get("at") or 0)
-    except (TypeError, ValueError) as exc:
-        raise InvalidRequestError(
-            "`at` is the number of bytes to begin after."
-        ) from exc
-    return await record_of(guest).piece(str(body.get("file") or ""), at)
+    return await record_of(guest).piece(str(body.get("file") or ""), read_at(body))
 
 
 async def _listen(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:

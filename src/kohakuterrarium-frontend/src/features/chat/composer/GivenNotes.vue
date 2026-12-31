@@ -19,14 +19,17 @@ const props = defineProps({
   attachments: { type: Array, required: true },
   chat: { type: Object, default: null },
   tab: { type: String, default: "" },
+  // Told to an agent outside KT that is in no conversation: it opens every file at its place.
+  byPlace: { type: Boolean, default: false },
 })
 
 const { t } = useI18n()
 const NAMED = 2
+const BY_PLACE = { pictures: false, opens: true }
 const notes = ref([])
 const isChannel = computed(() => props.tab.startsWith("ch:"))
 // In a channel each listener has a model of its own.
-const rules = computed(() => (isChannel.value ? null : props.chat?.modelByTab?.[props.tab]?.given) || {})
+const rules = computed(() => (props.byPlace ? BY_PLACE : isChannel.value ? null : props.chat?.modelByTab?.[props.tab]?.given) || {})
 
 const namesOf = (names) => names.slice(0, NAMED).join(", ") + (names.length > NAMED ? ` +${names.length - NAMED}` : "")
 
@@ -35,7 +38,7 @@ watch(
   () => [props.attachments, rules.value],
   async () => {
     const mine = ++asked
-    const found = await givenNotes(props.attachments, rules.value, { saves: !isChannel.value }).catch(() => [])
+    const found = await givenNotes(props.attachments, rules.value, { saves: !isChannel.value, takesAny: props.byPlace }).catch(() => [])
     if (mine === asked) notes.value = found
   },
   { immediate: true },
