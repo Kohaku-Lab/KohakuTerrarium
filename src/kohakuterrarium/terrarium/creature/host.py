@@ -1175,6 +1175,18 @@ def check_io(io: str) -> None:
         )
 
 
+def config_ahead(config: CreatureBuildInput) -> AgentConfig:
+    """The config that :func:`build_creature` is going to use for ``config``; it takes it
+    from here in the same look (blocking)."""
+    if isinstance(config, CreatureConfig):
+        return build_agent_config.ahead(
+            config.config_data, config.base_dir, place=config.place
+        )
+    return (
+        config if isinstance(config, AgentConfig) else load_agent_config.ahead(config)
+    )
+
+
 def build_creature(
     config: CreatureBuildInput,
     *,

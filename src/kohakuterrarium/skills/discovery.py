@@ -21,6 +21,7 @@ from kohakuterrarium.skills.settings import (
     user_skill_folders,
 )
 from kohakuterrarium.utils.config_dir import stands_for_place
+from kohakuterrarium.utils.file.look import HandedOver, stat_of
 from kohakuterrarium.utils.limits import is_open
 from kohakuterrarium.utils.logging import get_logger
 
@@ -216,7 +217,7 @@ def project_folders(cwd: Path, home: Path) -> list[Path]:
         if folder != cwd:
             above.append(folder)
         try:
-            if (folder / ".git").exists():
+            if stat_of(folder / ".git") is not None:
                 break
         except OSError:
             return [cwd]
@@ -226,6 +227,7 @@ def project_folders(cwd: Path, home: Path) -> list[Path]:
     return [*reversed(kept), cwd]
 
 
+@HandedOver
 def discover_skills(
     *,
     cwd: Path | None = None,

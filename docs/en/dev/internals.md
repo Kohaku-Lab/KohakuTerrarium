@@ -560,5 +560,8 @@ something.
   event loop adds and removes creatures, jobs, channels and machines. Such a
   thread loops over a copy that is made in one step
   (`list(self._jobs.values())`), and asks with `.get` for what may be gone.
+- **A creature is built from what is known.** Building runs on the event loop in
+  one step. Its modules and files are looked up in a thread before it
+  (`bootstrap/ahead.py`), because each access may be a round trip to a network share.
 
 If you change any flow, re-check these.

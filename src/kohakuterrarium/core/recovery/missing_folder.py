@@ -7,6 +7,7 @@ from typing import Any
 
 from kohakuterrarium.core.conversation.file_note import FOLDER_GONE
 from kohakuterrarium.core.recovery.budget import tell_note
+from kohakuterrarium.utils.file.look import is_dir, resolved
 
 _LOOK_SECONDS = 2.0
 
@@ -17,8 +18,8 @@ class MissingFolderWarning(UserWarning):
 
 def missing_folder(given: str | Path) -> str:
     """What is wrong with the working folder ``given``; empty when nothing is."""
-    folder = Path(given).resolve()
-    if folder.is_dir():
+    folder = resolved(given)
+    if is_dir(folder):
         return ""
     fault = "is a file, not a folder" if folder.exists() else "does not exist"
     return (

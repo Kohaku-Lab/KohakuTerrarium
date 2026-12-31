@@ -31,7 +31,9 @@ from kohakuterrarium.packages.libraries.missing import (
 from kohakuterrarium.packages.libraries.newest import may_be_newer, own_limits
 from kohakuterrarium.packages.libraries.place import see_new_libraries
 from kohakuterrarium.packages.libraries.state import follow, left_out
+from kohakuterrarium.packages.locations import find_package_root_for_path
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.look import stat_of
 from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.outside.refused import refusal_by, unreached
@@ -80,9 +82,9 @@ def _load_manifest(pkg_dir: Path) -> dict:
     Raises PackageError for one that cannot be read.
     """
     manifest_file = pkg_dir / "kohaku.yaml"
-    if not manifest_file.exists():
+    if stat_of(manifest_file) is None:
         manifest_file = pkg_dir / "kohaku.yml"
-    if not manifest_file.exists():
+    if stat_of(manifest_file) is None:
         return {"name": pkg_dir.name}
 
     try:
@@ -549,6 +551,11 @@ def renew_libraries(pkg_dir: Path) -> list[str]:
         for need, was in zip(wanted(before), before.values())
         if (now := distribution_of(need.name)) and now.version != was
     ]
+
+
+def package_hints_for(agent_path: Path | None) -> dict[str, str]:
+    """The ``framework_hints`` of the package that the creature at ``agent_path`` lies in."""
+    return get_package_framework_hints(find_package_root_for_path(agent_path))
 
 
 def get_package_framework_hints(pkg_root: Path | None) -> dict[str, str]:

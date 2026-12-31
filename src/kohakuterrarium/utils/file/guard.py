@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+from kohakuterrarium.utils.file.look import resolved
 from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.file.scope import Access, Refusal
 from kohakuterrarium.utils.file.text.encoding import utf16_of
@@ -239,7 +240,7 @@ class PathBoundaryGuard:
     def __init__(
         self, cwd: str | Path, mode: str = "warn", *, limits: OpenPaths | None = None
     ) -> None:
-        self.cwd = str(Path(cwd).resolve())
+        self.cwd = str(resolved(cwd))
         self.mode = mode
         self._limits = limits
         self._noted_paths: set[str] = set()

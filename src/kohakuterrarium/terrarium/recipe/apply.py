@@ -1,16 +1,18 @@
 """Transactional mechanics for applying a resolved terrarium recipe."""
 
 from collections.abc import Awaitable, Callable
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.terrarium.channels.channels as _channels
 import kohakuterrarium.terrarium.graph.topology as _topo
 import kohakuterrarium.terrarium.wiring.wiring as _wiring
+from kohakuterrarium.bootstrap.ahead import looked_ahead
 from kohakuterrarium.core.config.attention import members_called
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.errors import EndedMeanwhileError
 from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
-from kohakuterrarium.terrarium.creature.host import Creature
+from kohakuterrarium.terrarium.creature.host import Creature, config_ahead
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.graph.ownership import ancestors
 from kohakuterrarium.terrarium.recipe.lineage import generations_of
@@ -215,7 +217,7 @@ async def _add_members(
 ) -> Creature | None:
     generations = generations_of(config.creatures)
     for creature_config in config.creatures:
-        creature = _build_recipe_creature(
+        creature = await _build_recipe_creature(
             builder,
             creature_config,
             creature_id=runtime_ids[creature_config.name],
@@ -258,7 +260,7 @@ async def _add_members(
         output_log_size=config.root.output_log_size,
         place=config.root.place,
     )
-    root = _build_recipe_creature(
+    root = await _build_recipe_creature(
         builder,
         root_config,
         creature_id=runtime_ids["root"],
@@ -347,7 +349,7 @@ async def _wire_members(
         note_gaps(config, graph, engine._creatures, added, resolver)
 
 
-def _build_recipe_creature(
+async def _build_recipe_creature(
     builder: CreatureBuilder,
     config: CreatureConfig,
     *,
@@ -367,10 +369,11 @@ def _build_recipe_creature(
             strict=strict,
             environment=environment,
         )
+        async with looked_ahead(partial(config_ahead, config), model=llm, pwd=pwd):
+            return builder(config, **kwargs)
     creature = builder(config, **kwargs)
-    if not use_default_builder:
-        creature.agent.environment = environment
-        executor = getattr(creature.agent, "executor", None)
-        if executor is not None:
-            executor._environment = environment
+    creature.agent.environment = environment
+    executor = getattr(creature.agent, "executor", None)
+    if executor is not None:
+        executor._environment = environment
     return creature

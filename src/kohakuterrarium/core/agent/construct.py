@@ -7,6 +7,7 @@ The constructors return ``cls(...)`` so subclasses retain their concrete type.
 
 import asyncio
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -25,7 +26,14 @@ if TYPE_CHECKING:
     from kohakuterrarium.core.environment import Environment
 
 
+looked_ahead = deferred("kohakuterrarium.bootstrap.ahead:looked_ahead")
 bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")
+
+
+def _config_ahead(config: AgentConfig | str | Path) -> AgentConfig:
+    if isinstance(config, AgentConfig):
+        return config
+    return load_agent_config.ahead(config)
 
 
 class AgentConstructMixin:
@@ -111,28 +119,30 @@ class AgentConstructMixin:
             output_module = NoneOutput()
         if is_wanting():
             await asyncio.to_thread(bring_back)
-        with package_snapshot():
-            if not isinstance(config, AgentConfig):
-                config = load_agent_config(config)
-            if works_at is not None:
-                config = replace(config, works_at=works_at)
-            if package_tools_here is not None:
-                config = replace(config, package_tools_here=package_tools_here)
-            return cls(
-                config,
-                llm=llm,
-                pwd=pwd,
-                strict=strict,
-                tools=tools,
-                plugins=plugins,
-                subagents=subagents,
-                outputs=outputs,
-                user_commands=user_commands,
-                input_module=input_module,
-                output_module=output_module,
-                session=session,
-                environment=environment,
-            )
+        config_of = partial(_config_ahead, config)
+        async with looked_ahead(config_of, model=llm, pwd=pwd):
+            with package_snapshot():
+                if not isinstance(config, AgentConfig):
+                    config = load_agent_config(config)
+                if works_at is not None:
+                    config = replace(config, works_at=works_at)
+                if package_tools_here is not None:
+                    config = replace(config, package_tools_here=package_tools_here)
+                return cls(
+                    config,
+                    llm=llm,
+                    pwd=pwd,
+                    strict=strict,
+                    tools=tools,
+                    plugins=plugins,
+                    subagents=subagents,
+                    outputs=outputs,
+                    user_commands=user_commands,
+                    input_module=input_module,
+                    output_module=output_module,
+                    session=session,
+                    environment=environment,
+                )
 
     @classmethod
     def from_path(
