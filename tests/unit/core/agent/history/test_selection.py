@@ -12,6 +12,8 @@ from kohakuterrarium.core.agent.history.selection import (
     restore_selections,
 )
 from kohakuterrarium.core.config.settings import keep_settings, saved_settings
+from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
 
@@ -26,38 +28,17 @@ class _Config:
         self.name = name
 
 
-class _Plugin:
-    def __init__(self, name):
-        self.name = name
+class _PluginManager(PluginManager):
+    """The real one with plugins that do nothing."""
 
-
-class _PluginManager:
     def __init__(self, plugins, by_default=()):
-        self._by_default = set(by_default)
-        self._plugins = [p if isinstance(p, _Plugin) else _Plugin(p) for p in plugins]
-        self._disabled = set()
-
-    def get_plugin(self, name):
-        return next((p for p in self._plugins if p.name == name), None)
-
-    def is_enabled(self, name):
-        return name not in self._disabled
-
-    def enable(self, name, *, by_hand=True):
-        self._disabled.discard(name)
-        self._by_default.discard(name)
-
-    def default_on_names(self):
-        return self._by_default - self._disabled
-
-    def disable(self, name, *, by_hand=True):
-        self._disabled.add(name)
-
-    def list_plugins(self):
-        return [
-            {"name": p.name, "enabled": p.name not in self._disabled}
-            for p in self._plugins
-        ]
+        super().__init__()
+        for name in plugins:
+            plugin = BasePlugin()
+            plugin.name = name
+            self.register(plugin)
+        for name in by_default:
+            self.mark_default_on(name)
 
 
 class _Agent:
@@ -192,6 +173,8 @@ def test_a_copy_of_the_session_has_all_of_the_choice(tmp_path):
     ):
         store.meta["agents"] = ["alice"]
         plugins = _PluginManager(names, by_default=["browser"])
+        plugins.disable("budget")
+        plugins.disable("ui.apps", by_hand=False)
         persist_plugin_selection(_Agent(store=store, plugins=plugins), ["browser"])
         keep_settings(copy, saved_settings(store))
         assert dict(copy.state.items()) == dict(store.state.items())
@@ -199,6 +182,7 @@ def test_a_copy_of_the_session_has_all_of_the_choice(tmp_path):
         restore_selections(_Agent(store=copy, plugins=restored))
         assert restored.is_enabled("browser") and not restored.is_enabled("budget")
         assert "browser" in restored.default_on_names()
+        assert restored.off_by_hand() == {"budget"}
 
 
 class TestRuntimeToggleIsPersisted:

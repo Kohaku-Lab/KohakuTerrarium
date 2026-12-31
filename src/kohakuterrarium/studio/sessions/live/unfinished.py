@@ -25,6 +25,7 @@ _OWN_SETTINGS = (
     ":plugins_by_default",
     ":plugins_default_on",
     ":plugins_known",
+    ":plugins_off_by_hand",
     ":tool_options",
 )
 _COUNTERS = "counters:"

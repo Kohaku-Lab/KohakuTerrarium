@@ -165,6 +165,10 @@ class SkillRegistry:
             self._apply_saved_state(skill, states)
         return bool(states)
 
+    def switched(self) -> dict[str, bool]:
+        """The skills that somebody turned on or off in the session."""
+        return self._saved_states()
+
     def _saved_states(self) -> dict[str, bool]:
         """Return the saved ``{skill name: enabled}`` map; empty when unusable."""
         if self._scratchpad is None:

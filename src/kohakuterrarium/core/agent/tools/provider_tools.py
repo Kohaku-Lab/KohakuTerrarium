@@ -29,6 +29,12 @@ def _apply_saved_options(agent: Any, *, native: bool, local: bool) -> None:
             )
 
 
+def offered_tools(agent: Any) -> set[str]:
+    """The tools that the service of the agent's model brings by itself."""
+    llm = getattr(agent, "llm", None)
+    return set(current_tool_names(getattr(llm, "provider_native_tools", None) or ()))
+
+
 def sync_provider_tools(agent: Any) -> None:
     """Match automatic tools to the active provider and refresh the prompt."""
     registry = getattr(agent, "registry", None)
@@ -38,8 +44,7 @@ def sync_provider_tools(agent: Any) -> None:
 
     llm = getattr(agent, "llm", None)
     provider = getattr(llm, "provider_name", "") if llm else ""
-    offered = getattr(llm, "provider_native_tools", None) if llm else None
-    offered = set(current_tool_names(offered or ()))
+    offered = offered_tools(agent)
     offered -= set(current_tool_names(agent.config.disable_provider_tools or ()))
     automatic = set(getattr(agent, "_auto_provider_tools", set()))
 

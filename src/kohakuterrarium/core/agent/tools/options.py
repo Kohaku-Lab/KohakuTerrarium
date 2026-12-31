@@ -188,6 +188,11 @@ class ToolOptions:
         """The options set in this session, not those of the config or the defaults."""
         return dict(self._values.get(self._current(tool_name), {}))
 
+    def set_in_session(self) -> dict[str, dict[str, Any]]:
+        """Every option that was set for the running creature, also of a tool that is not
+        here now."""
+        return {**self._absent, **self._pending_values, **self._values}
+
     def configured(self, tool_name: str) -> dict[str, Any]:
         """The options the creature's config gives the tool."""
         tool_name = self._current(tool_name)
@@ -261,7 +266,7 @@ class ToolOptions:
         return raw if isinstance(raw, dict) else {}
 
     def _persist(self) -> None:
-        persisted = {**self._absent, **self._pending_values, **self._values}
+        persisted = self.set_in_session()
         store = getattr(self._agent, "session_store", None)
         if store is not None:
             keep_options(self._agent, store, self._state_key(), dict(persisted))

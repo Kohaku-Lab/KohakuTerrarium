@@ -41,6 +41,11 @@ class NativeToolOptions:
         """Return a deep copy of every overridden tool's options."""
         return {tool: dict(opts) for tool, opts in self._values.items()}
 
+    def set_in_session(self) -> dict[str, dict[str, Any]]:
+        """Every option that was set for the running creature, also of a tool that is not
+        here now."""
+        return {**self._absent, **self._values}
+
     def set(self, tool_name: str, values: dict[str, Any]) -> dict[str, Any]:
         """Patch-merge the override dict for one provider-native tool.
 
@@ -213,7 +218,7 @@ class NativeToolOptions:
         mirror when no canonical session storage is attached so lightweight
         programmatic/test agents still observe the legacy persistence surface.
         """
-        kept = {**self._absent, **self._values}
+        kept = self.set_in_session()
         store = getattr(self._agent, "session_store", None)
         key = self._state_key()
         wrote_canonical = False
