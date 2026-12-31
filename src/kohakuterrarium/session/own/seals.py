@@ -24,8 +24,9 @@ import secrets
 import tempfile
 import threading
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from contextlib import suppress
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -100,24 +101,40 @@ def seal(fingerprint: str, *, owner: str | None = "", limited: bool = False) -> 
 
     With None it names nobody, as an earlier KT wrote it.
     """
-    under = f"{_LIMITED if limited else ''}{'' if owner is None else f'@{owner}'}"
-    said = f"{under}:{fingerprint}".encode()
+    return sealer()(fingerprint, owner=owner, limited=limited)
+
+
+def sealer() -> Callable[..., str]:
+    """:func:`seal` with the key as it is now, for many parts at once (blocking)."""
     with _lock:
         key = bytes.fromhex(_known()["key"])
+    return partial(_seal, key)
+
+
+def _seal(
+    key: bytes, fingerprint: str, *, owner: str | None = "", limited: bool = False
+) -> str:
+    under = f"{_LIMITED if limited else ''}{'' if owner is None else f'@{owner}'}"
+    said = f"{under}:{fingerprint}".encode()
     return hmac.new(key, said, hashlib.sha256).hexdigest()[:32]
 
 
 def is_sealed(
-    fingerprint: str, seals: Any, *, owner: str = "", limited: bool = False
+    fingerprint: str,
+    seals: Any,
+    *,
+    owner: str = "",
+    limited: bool = False,
+    by: Callable[..., str] = seal,
 ) -> bool:
     """Whether this KT made one of ``seals`` for ``owner``.
 
-    ``limited`` is for a user with limits.
+    ``limited`` is for a user with limits, ``by`` a :func:`sealer`.
     """
     given = {one for one in seals if isinstance(one, str)} if _is_list(seals) else set()
     kinds = (False, True) if limited else (False,)
     return bool(given) and any(
-        seal(fingerprint, owner=who, limited=one) in given
+        by(fingerprint, owner=who, limited=one) in given
         for who in (owner, None)
         for one in kinds
     )

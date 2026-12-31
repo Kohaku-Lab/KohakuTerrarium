@@ -57,9 +57,14 @@ for name in ("stat", "lstat"):
 async def build():
     if how == "agent":
         return await Agent.build(creature, llm=ScriptedLLM(), io="headless")
-    engine = Terrarium()
+    saved = how == "session"
+    engine = Terrarium(session_dir="sessions" if saved else None)
     made = await engine.add_creature(
-        creature, llm=ScriptedLLM(), io="headless", start=False, session=False
+        creature,
+        llm=ScriptedLLM(),
+        io="headless",
+        start=saved,
+        session=None if saved else False,
     )
     return made.agent
 
@@ -85,8 +90,9 @@ async def main():
 
 asyncio.run(main())
 """
-# Without what is found ahead there are several hundred.
-_FEW = 60
+# Without what is found ahead there are several hundred. A session that is opened and
+# begun looks at its own file at each commit, and at the keys at each of its steps.
+_FEW = {"agent": 60, "engine": 60, "session": 130}
 
 
 @pytest.fixture
@@ -143,7 +149,7 @@ def home(tmp_path: Path) -> Path:
     return tmp_path
 
 
-@pytest.mark.parametrize("how", ["agent", "engine"])
+@pytest.mark.parametrize("how", list(_FEW))
 def test_the_loop_reads_next_to_nothing_for_a_new_creature(home: Path, how: str):
     creature = home / ".kohakuterrarium/packages/tea-pack/creatures/host"
     work = home / "work"
@@ -172,6 +178,6 @@ def test_the_loop_reads_next_to_nothing_for_a_new_creature(home: Path, how: str)
     assert {"tea", "browser", "ui.view"} <= set(told["plugins"])
     assert "pour" in told["skills"]
 
+    assert told["building"] < _FEW[how]
     assert told["imports"] == []
-    assert told["building"] < _FEW
     assert told["again"] == []

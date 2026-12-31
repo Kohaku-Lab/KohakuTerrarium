@@ -28,6 +28,7 @@ from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.llm.client_slot import prepare_in_background
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.plugin.base import PluginContext
+from kohakuterrarium.packages.walk import packages_known
 from kohakuterrarium.plugins_context import build_agent, spawn_child_agent
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.platform.mobile_sandbox import default_workdir
@@ -250,5 +251,6 @@ class AgentStartupMixin:
         await self.plugins.load_all(ctx)
         # Pluggable ##xxx## commands (cluster C.1) — after on_load so
         # plugins can lazy-build their command handlers.
-        register_plugin_and_package_commands(self)
+        async with packages_known():
+            register_plugin_and_package_commands(self)
         await self.plugins.notify("on_agent_start")

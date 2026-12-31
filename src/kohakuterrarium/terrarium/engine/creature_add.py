@@ -89,7 +89,7 @@ async def add_creature(
     inserts it. ``creator`` stands for a parent that lives on another machine.
     ``settings`` are only recorded here. ``look`` is worn unless the config names one.
     """
-    if is_wanting():
+    if await asyncio.to_thread(is_wanting):
         await asyncio.to_thread(bring_back)
     async with _looked_ahead(engine, config, llm, fallback_llm, pwd):
         creature = _prepare_creature(

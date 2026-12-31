@@ -92,6 +92,8 @@ class FileReadState:
 
     def rows(self, folder: str | Path) -> list[list[Any]]:
         """The files read last as plain data; those in ``folder`` by their place in it."""
+        if not self._records:
+            return []
         base = Path(folder).resolve()
         return [
             [_place(one.path, base), one.mtime_ns, one.partial, one.timestamp]
