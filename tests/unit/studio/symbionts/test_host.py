@@ -10,6 +10,7 @@ from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.symbionts.host import SymbiontHost
+from kohakuterrarium.studio.symbionts.record import SymbiontFolder
 from kohakuterrarium.studio.symbionts.symbiont import AWAY_AFTER, SymbiontGoneError
 
 from tests.helpers.managers.gem_life import MONDAY, new_life
@@ -93,7 +94,11 @@ async def test_names_are_told_apart(life, host, tmp_path):
     assert (heard["from"], heard["text"]) == ("claude", "hello")
 
 
-async def test_list_and_record_survive_a_restart(life, host):
+def _disk_full(*_args):
+    raise OSError("No space left on device")
+
+
+async def test_list_and_record_survive_a_restart(life, host, monkeypatch):
     one = await host.seat("guest_1", "claude")
     await one.handle("call", {"tool": "kt_work", "args": {"what": "tidy up"}})
     failed = await one.handle(
@@ -109,7 +114,10 @@ async def test_list_and_record_survive_a_restart(life, host):
     with pytest.raises(ConflictError, match="Another KT"):
         await other.seat("guest_1", "claude")
     await other.stop()
-    await host.stop()
+    # Fault: one that was not saved at its end stayed out of the next server.
+    with monkeypatch.context() as full:
+        full.setattr(SymbiontFolder, "save", _disk_full)
+        await host.stop()
 
     again = _host(life)
     await again.start()

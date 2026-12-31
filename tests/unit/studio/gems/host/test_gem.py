@@ -38,6 +38,7 @@ from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.terminal.ktui.format import trigger_line
 from kohakuterrarium.terrarium.guest.seat import take_seat
 from kohakuterrarium.terrarium.service.direct import question_of, send_direct
+from kohakuterrarium.utils.file.entry_log import EntryLog
 from kohakuterrarium.utils.file.scope import FolderScope
 from kohakuterrarium.utils.limits import Limits
 from kohakuterrarium.utils.saved_sessions import any_saved_session
@@ -346,7 +347,13 @@ async def test_a_rest_stops_a_wake_that_has_only_begun(life, ruby, opening, rest
     assert life.minds.given.count('> "help"') == 1, "neither lost nor told twice"
 
 
-async def test_what_it_sent_in_a_wake_that_a_crash_ended_is_in_the_diary(life, ruby):
+def _disk_full(*_args):
+    raise OSError("No space left on device")
+
+
+async def test_what_it_sent_in_a_wake_that_a_crash_ended_is_in_the_diary(
+    life, ruby, monkeypatch
+):
     ruby.desk.tell("From an earlier wake.", [])
     life.clock._now += 60
     await _hang(life, ruby)
@@ -357,7 +364,12 @@ async def test_what_it_sent_in_a_wake_that_a_crash_ended_is_in_the_diary(life, r
     await life.end()
     gem.write_bytes(left)
     life.minds.release()
-    await life.begin()
+    # Fault: one that could not write that down at its start never lived again.
+    with monkeypatch.context() as full:
+        full.setattr(EntryLog, "append", _disk_full)
+        await life.begin()
+        assert life.host.living() == []
+    await life.host.tend()
     cut = [one for one in life.wakes() if one["outcome"] == "failed"][-1]
     assert [one["text"] for one in cut["did"]] == ["The dentist moved to 17:00."]
 
