@@ -1,7 +1,7 @@
 // Texts of speaking into a message box, of reading answers aloud and of doing both in turn.
 export default {
   en: {
-    "voice.speak": "Speak (Ctrl+Shift+Space; hold it to speak as long as you hold)",
+    "voice.speak": "Speak ({keys}; hold it to speak as long as you hold)",
     "voice.shortcut": "Speak into the message box; hold it as long as you speak",
     "voice.speakTouch": "Speak; hold it to speak as long as you hold",
     "voice.stop": "Done speaking",
@@ -89,7 +89,7 @@ export default {
     "talk.endShort": "End",
   },
   "zh-TW": {
-    "voice.speak": "用講的（Ctrl+Shift+Space；也可以按住說話）",
+    "voice.speak": "用講的（{keys}；也可以按住說話）",
     "voice.shortcut": "在輸入框用講的；也可以按住再講",
     "voice.speakTouch": "用講的；也可以按住說話",
     "voice.stop": "講完了",
@@ -170,7 +170,7 @@ export default {
     "talk.endShort": "結束",
   },
   "zh-CN": {
-    "voice.speak": "语音输入（Ctrl+Shift+Space；也可以按住说话，松开结束）",
+    "voice.speak": "语音输入（{keys}；也可以按住说话，松开结束）",
     "voice.shortcut": "往输入框语音输入；也可以按住说话",
     "voice.speakTouch": "语音输入；也可以按住说话，松开结束",
     "voice.stop": "说完了",
@@ -251,7 +251,7 @@ export default {
     "talk.endShort": "结束",
   },
   ja: {
-    "voice.speak": "話して入力（Ctrl+Shift+Space、押している間だけ録音もできます）",
+    "voice.speak": "話して入力（{keys}、押している間だけ録音もできます）",
     "voice.shortcut": "入力欄に話して入力。押している間だけの録音も可",
     "voice.speakTouch": "話して入力。押している間だけ録音もできます",
     "voice.stop": "話し終わった",
@@ -335,7 +335,7 @@ export default {
     "talk.endShort": "終了",
   },
   ko: {
-    "voice.speak": "말하기(Ctrl+Shift+Space, 누르고 있는 동안만 녹음할 수도 있습니다)",
+    "voice.speak": "말하기({keys}, 누르고 있는 동안만 녹음할 수도 있습니다)",
     "voice.shortcut": "입력창에 말하기. 누르고 있는 동안만 녹음할 수도 있음",
     "voice.speakTouch": "말하기. 누르고 있는 동안만 녹음할 수도 있습니다",
     "voice.stop": "말하기 끝내기",
@@ -419,7 +419,7 @@ export default {
     "talk.endShort": "끝내기",
   },
   de: {
-    "voice.speak": "Sprechen (Strg+Umschalt+Leertaste; gedrückt halten nimmt so lange auf)",
+    "voice.speak": "Sprechen ({keys}; gedrückt halten nimmt so lange auf)",
     "voice.shortcut": "In das Eingabefeld sprechen; auch gedrückt halten",
     "voice.speakTouch": "Sprechen; gedrückt halten nimmt so lange auf",
     "voice.stop": "Fertig gesprochen",

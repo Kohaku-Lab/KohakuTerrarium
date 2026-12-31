@@ -35,7 +35,7 @@ tags:
 | `Ctrl+Enter`、`Cmd+Enter` | 一律傳送 |
 | `Shift+Enter` | 一律換行 |
 | `Esc` | 停下生物 |
-| `Ctrl+Shift+Space` | 對著輸入框[用講的](voice.md) |
+| `Ctrl+Shift+Space`；Mac 是 `⌃⇧V` | 對著輸入框[用講的](voice.md) |
 | `/`、`@` | [指令和 skill](conversation.md#指令)、[檔案和生物](conversation.md#指名檔案或生物) |
 
 單按 `Enter` 要做什麼，每台裝置分開選：設定 → **外觀** → **這台裝置的 Enter 鍵**。在任何對生物打字的地方都照這個設定。

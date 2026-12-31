@@ -35,8 +35,8 @@ export function acceleratorFromEvent(event, mac = isMacPlatform()) {
   return modifiers.length ? [...modifiers, key].join("+") : ""
 }
 
-/** A shortcut as a person reads it: ``Ctrl+Shift+Space`` (``⌘`` on a Mac). */
-export function displayAccelerator(accelerator, mac = isMacPlatform()) {
+/** The keys of a shortcut by the names on them: ``Ctrl``, ``Shift``, ``Space`` (``⌃``, ``⇧``, ``Space`` on a Mac). */
+export function acceleratorKeys(accelerator, mac = isMacPlatform()) {
   return String(accelerator || "")
     .split("+")
     .map((part) => {
@@ -49,9 +49,15 @@ export function displayAccelerator(accelerator, mac = isMacPlatform()) {
           return mac ? "⌘" : "Win"
         case "Alt":
           return mac ? "⌥" : "Alt"
+        case "Shift":
+          return mac ? "⇧" : "Shift"
         default:
           return part
       }
     })
-    .join("+")
+}
+
+/** A shortcut as a person reads it: ``Ctrl+Shift+Space`` (``⌃⇧Space`` on a Mac). */
+export function displayAccelerator(accelerator, mac = isMacPlatform()) {
+  return acceleratorKeys(accelerator, mac).join(mac ? "" : "+")
 }
