@@ -3,7 +3,7 @@
 ``kt serve`` runs with the settings of a first day. In a real Chromium the
 person opens the pages of the menu, the window of a new session and every
 settings page, in a narrow window with the larger text in German and on a
-phone. ``_plain_faults.js`` says what is wrong with each: words or signs on
+phone, once in a Chrome that darkens pages by itself. ``_plain_faults.js`` says what is wrong with each: words or signs on
 each other, tiny words, things out of the window. The graph is left out. No settings
 page moves when its scroll bar comes.
 
@@ -100,6 +100,16 @@ def _reader(browser, server, width: int, phone: bool):
     return page
 
 
+def _white_in(page, sign: str) -> bool:
+    """Whether ``sign`` is drawn in white, though Chrome darkens the pages it is shown."""
+    chrome = page.context.new_cdp_session(page)
+    chrome.send("Emulation.setAutoDarkModeOverride", {"enabled": True})
+    page.wait_for_timeout(300)
+    shot = Image.open(io.BytesIO(page.locator(sign).screenshot())).convert("RGB")
+    chrome.send("Emulation.setAutoDarkModeOverride", {"enabled": False})
+    return max(map(min, zip(*[iter(shot.tobytes())] * 3))) > 200
+
+
 def test_no_page_shows_a_plain_fault(tmp_path, browser):
     found: dict[str, list[str]] = {}
     with Kt(tmp_path, [{"response": "Yes."}]).serve() as server:
@@ -112,6 +122,9 @@ def test_no_page_shows_a_plain_fault(tmp_path, browser):
                 item.click()
                 _look(page, f"{item.get_attribute('data-test')}, {at}", found)
             if not phone:
+                sign = "[data-test=rail-new-session] [class*=i-carbon]"
+                if not _white_in(page, sign):
+                    found["a white sign where Chrome darkens pages"] = [sign]
                 page.locator("[data-test=rail-new-session]").click()
                 page.locator("[role=dialog]").first.wait_for()
                 _look(page, f"new session, {at}", found)

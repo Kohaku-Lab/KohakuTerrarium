@@ -13,6 +13,8 @@
  * The colors are known to the whole page: dialogs and menus hang outside of `.kt-v2`.
  */
 :root {
+  /* Said, so that a browser that darkens pages by itself leaves this one alone. */
+  color-scheme: only light;
   --v2-chrome: var(--kt-shell-tab-active, #eeeae4);
   --v2-canvas: #fbfaf8;
   --v2-panel: #f2eee8;
@@ -26,6 +28,7 @@
   --kt-v2-read-width: 58rem;
 }
 html.dark {
+  color-scheme: dark;
   --v2-chrome: #1a1816;
   --v2-canvas: #221f1d;
   --v2-panel: #2a2724;
@@ -35,6 +38,11 @@ html.dark {
   --v2-line: #3a3632;
   --v2-line-strong: #4a4540;
   --v2-tab-hover: rgb(255 255 255 / 0.05);
+}
+
+/* A frame says its own; one that says none is light and lets the ground through. */
+iframe {
+  color-scheme: light;
 }
 
 /* Transcript text reads at the contrast of the active tab's label: near black (light), near white (dark). */
