@@ -8,14 +8,14 @@
     </div>
   </div>
   <LoadingLine v-else-if="!creature.saved" class="p-6" />
-  <div v-else class="empty:hidden" data-test="design-notes">
+  <div v-else class="empty:hidden" :class="{ 'st-stays': refused }" data-test="design-notes">
     <NeedsBand :needs="raised.state.value?.needs" :give="raised.give" />
     <div v-if="raised.differs.value" class="kt-v2-line border-b px-7 tight:px-4 py-2 flex flex-wrap items-center gap-x-4 gap-y-1 kt-text-caption" role="status" data-test="files-differ">
       <span class="flex-1 min-w-48">{{ t("raise.differs") }}</span>
       <button type="button" class="st-link kt-tap-around" data-test="files-take" @click="raised.takeFiles">{{ t("raise.takeFiles") }}</button>
       <button type="button" class="st-link kt-tap-around" data-test="files-mine" @click="raised.keepMine">{{ t("design.keepMine") }}</button>
     </div>
-    <div v-if="creature.refusal || creature.validationErrors.length" class="kt-v2-line border-b px-7 tight:px-4 py-2 flex flex-col gap-2" data-test="design-refused">
+    <div v-if="refused" class="kt-v2-line border-b px-7 tight:px-4 py-2 flex flex-col gap-2" data-test="design-refused">
       <RefusalLine v-if="creature.refusal" class="!border-0 rounded-lg" :refusal="creature.refusal" unsaved />
       <ValidationBanner v-if="creature.validationErrors.length" :errors="creature.validationErrors" />
       <button type="button" class="self-start st-link kt-text-caption" data-test="design-undo" @click="creature.discard()">{{ t("design.undo") }}</button>
@@ -57,5 +57,7 @@ const tried = computed(() => {
   const { trial, compared } = raised.state.value || {}
   return [trial, ...(compared?.sides || [])].map((one) => one?.session_id).filter(Boolean)
 })
+/** What the files did not take is in sight wherever the page is scrolled to. */
+const refused = computed(() => !!creature.refusal || creature.validationErrors.length > 0)
 const building = computed(() => !!raised.state.value?.keeper?.busy)
 </script>

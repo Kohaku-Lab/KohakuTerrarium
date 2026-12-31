@@ -71,10 +71,8 @@ async def test_the_options_of_an_entry(shelf, asked, options, warning):
         ({}, None),
         ({"tools": "should-be-list"}, ""),
         ({"tools": [{"type": "custom", "name": "x"}]}, "missing_module"),
-        (
-            {"subagents": [{"type": "builtin", "name": "none"}]},
-            "unknown_builtin_subagent",
-        ),
+        # What nobody has any more is no reason to refuse the rest.
+        ({"subagents": [{"type": "builtin", "name": "none"}]}, None),
         ({"system_prompt_file": "/abs/path.md"}, "absolute_prompt_path"),
     ],
 )

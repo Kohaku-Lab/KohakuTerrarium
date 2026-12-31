@@ -5,6 +5,7 @@ import { h, ref } from "vue"
 
 import MadeSection from "@/features/studio/design/creature/MadeSection.vue"
 import WhoSection from "@/features/studio/design/creature/WhoSection.vue"
+import PartPage from "@/features/studio/design/part/PartPage.vue"
 import PartSettings from "@/features/studio/design/part/PartSettings.vue"
 import ServerPart from "@/features/studio/design/part/ServerPart.vue"
 import { provideDesign } from "@/features/studio/design/useDesign"
@@ -194,4 +195,26 @@ it("leaves out a server that every creature has, by a line in its config that go
   await switches()[0].trigger("click")
   expect(creature.mcpServers).toEqual([{ name: "maps", enabled: true }])
   expect(shown()).toEqual(["on", "on"])
+})
+
+it("shows a part that nobody has any more as gone, and takes it out", async () => {
+  disk.now.config.subagents = ["worker", "critic"]
+  const message = "no builtin sub-agent named 'worker'"
+  disk.now.effective = {
+    subagents: ["worker", "critic"],
+    gone: { subagents: { worker: { message, said: {} } } },
+  }
+  const creature = await open(({ part }) => [
+    h(MadeSection),
+    part.value && h(PartPage, { key: part.value.name, row: part.value }),
+  ])
+  const gone = () => wrapper.findAll("[data-test^=design-gone-]")
+  expect(gone().map((one) => one.attributes("data-test"))).toEqual(["design-gone-worker"])
+  await wrapper.get("[data-test=design-part-worker]").trigger("click")
+  expect(wrapper.get("[data-test=design-part-gone]").text()).toContain(message)
+  await wrapper.get("[data-test=design-part-remove]").trigger("click")
+  await creature.save()
+  await flushPromises()
+  expect(disk.now.config.subagents.map((one) => one.name)).toEqual(["critic"])
+  expect(gone()).toHaveLength(0)
 })

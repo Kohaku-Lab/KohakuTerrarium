@@ -1,4 +1,7 @@
-/** What a creature is made of, as rows of `{ kind, name, about, own, entry }`; pure functions over its facts. */
+/**
+ * What a creature is made of, as rows of `{ kind, name, about, own, entry, gone }`, where `gone` is
+ * what the server says of a part that nobody has any more; pure functions over its facts.
+ */
 
 import { firstSaid } from "@/features/studio/common/firstSaid"
 import { habitText } from "@/features/studio/common/habits"
@@ -23,7 +26,8 @@ export function madeOf({ effective, config, skills, find, t }) {
   const wakers = new Set(known.wakers || [])
   const row = (kind, name, list, about) => {
     const entry = entryIn(list, name)
-    return { kind, name, about, entry, own: isOwnCode(entry) }
+    const gone = known.gone?.[kind]?.[name] || null
+    return { kind, name, about, entry, own: isOwnCode(entry), gone }
   }
   const servers = (known.mcp_servers || []).map((name) => {
     const entry = entryIn(config.mcp_servers, name)

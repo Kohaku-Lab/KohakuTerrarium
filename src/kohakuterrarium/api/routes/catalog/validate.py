@@ -1,17 +1,17 @@
 """Validation routes — dry-run schema + reference validation."""
 
+from types import SimpleNamespace
+
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field, ValidationError
 
 from kohakuterrarium.api.routes.catalog._deps import get_workspace_to_read
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.bootstrap.subagents import unused_settings
-from kohakuterrarium.builtins.subagent_catalog import list_builtin_subagents
-from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
 from kohakuterrarium.core.config.load import parse_subagent_config
+from kohakuterrarium.studio.editors.workspace.gone import gone_rows
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.tool_names import REMOVED_TOOLS, current_tool_name
 
 AgentConfigIn = deferred("kohakuterrarium.studio.editors.validators:AgentConfigIn")
 in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
@@ -39,7 +39,8 @@ async def validate_creature(
 ) -> dict:
     """Run pydantic + reference validation over a creature config.
 
-    ``warnings`` name settings that change nothing; they do not make it invalid.
+    ``warnings`` do not make it invalid: they name settings that change nothing, and
+    parts that nobody has any more.
     """
     errors: list[dict] = []
 
@@ -57,38 +58,13 @@ async def validate_creature(
             )
         return {"ok": False, "errors": _said(errors), "warnings": []}
 
-    builtin_tools = set(list_builtin_tools())
-    builtin_subagents = set(list_builtin_subagents())
-
-    for i, t in enumerate(cfg.tools):
-        if t.type == "builtin" and t.name in REMOVED_TOOLS:
-            continue
-        if t.type == "builtin" and current_tool_name(t.name) not in builtin_tools:
-            errors.append(
-                {
-                    "code": "unknown_builtin_tool",
-                    "field": f"tools[{i}].name",
-                    "value": t.name,
-                    "message": f"no builtin tool named {t.name!r}",
-                }
-            )
-        elif t.type == "custom" and not t.module:
+    for i, tool in enumerate(cfg.tools):
+        if tool.type == "custom" and not tool.module:
             errors.append(
                 {
                     "code": "missing_module",
                     "field": f"tools[{i}].module",
                     "message": "custom tool missing `module` path",
-                }
-            )
-
-    for i, s in enumerate(cfg.subagents):
-        if s.type == "builtin" and s.name not in builtin_subagents:
-            errors.append(
-                {
-                    "code": "unknown_builtin_subagent",
-                    "field": f"subagents[{i}].name",
-                    "value": s.name,
-                    "message": f"no builtin sub-agent named {s.name!r}",
                 }
             )
 
@@ -107,6 +83,7 @@ async def validate_creature(
                 }
             )
 
+    helpers = [parse_subagent_config(one) for one in body.config.get("subagents") or []]
     warnings = [
         {
             "code": "unused_setting",
@@ -114,9 +91,19 @@ async def validate_creature(
             "value": item.name,
             "message": note,
         }
-        for i, entry in enumerate(body.config.get("subagents") or [])
-        for item in [parse_subagent_config(entry)]
+        for i, item in enumerate(helpers)
         for note in unused_settings(item)
+    ]
+    warnings += [
+        {
+            "code": f"unknown_{row['kind'].removesuffix('s')}",
+            "field": f"{row['kind']}[{row['index']}].name",
+            "value": row["name"],
+            "message": row["message"],
+        }
+        for row in gone_rows(
+            SimpleNamespace(tools=cfg.tools, subagents=helpers, plugins=cfg.plugins)
+        )
     ]
     return {"ok": not errors, "errors": _said(errors), "warnings": _said(warnings)}
 
