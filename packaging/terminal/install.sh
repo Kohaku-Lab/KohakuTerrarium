@@ -99,8 +99,8 @@ check_libc() {
 # Download $1 to $2, or say what stands in the way.
 fetch() {
     try_fetch "$1" "$2" && return 0
-    case "$base $platform $said $status" in
-        "https://github.com/$repo/"*" macos-"*404*)
+    case "$base $platform $(codes_in "$said $status")" in
+        "https://github.com/$repo/"*" macos-"*[!0-9]404[!0-9]*)
             fail "The files for macOS follow a release by some hours, and these are not there yet ($channel).
   Nothing was installed on this Mac. Run the same line again later." ;;
     esac
@@ -136,14 +136,17 @@ with_wget() {
         ${SSL_CERT_FILE:+--ca-certificate="$SSL_CERT_FILE"} "$1" -O "$2"
 }
 
+# The error $1 without its times in ms, and a space at both ends, to find a status in.
+codes_in() { say " $1 " | sed 's/[0-9]* ms//g'; }
+
 # What to do about the error $1 of the download from $2.
 what_helps() {
     host="${2#*://}"
     host="${host%%/*}"
-    case "$1" in
-        *407*|*[Pp]"roxy tunneling failed: Proxy Auth"*)
+    case "$(codes_in "$1")" in
+        *[!0-9]407[!0-9]*|*[Pp]"roxy tunneling failed: Proxy Auth"*)
             say "The proxy of this network wants a name and a password: export HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT, then run this again." ;;
-        *403*|*[Pp]"roxy tunneling failed: Forbidden"*)
+        *[!0-9]403[!0-9]*|*[Pp]"roxy tunneling failed: Forbidden"*)
             [ "$host" != github.com ] || host="github.com and githubusercontent.com"
             say "The network does not let you there. Ask whoever runs it to allow $host, then run this again." ;;
         *certificate*)
@@ -152,7 +155,7 @@ what_helps() {
                 return
             fi
             say "This network may use a certificate of its own. Ask for its file and add it to the certificates of the system, or export SSL_CERT_FILE=/path/to/it, then run this again." ;;
-        *404*)
+        *[!0-9]404[!0-9]*)
             say "Nothing is there. Check --base, or use another --channel." ;;
         *)
             say "Check the connection. If this network needs a proxy: export HTTPS_PROXY=http://HOST:PORT, then run this again." ;;

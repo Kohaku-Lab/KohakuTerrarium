@@ -302,6 +302,11 @@ class TestInstallSh:
             ("echo SSL certificate; echo; echo 200 000", {}, "SSL_CERT_FILE=/path"),
             ("echo certificate; echo 200 000", {"SSL_CERT_FILE": "/no"}, "there: /no"),
             ("echo could not resolve; echo 000 000", {}, "HTTPS_PROXY=http://HOST"),
+            (
+                "echo connect to 10.0.0.1:54033 failed after 403 ms; echo 000 000",
+                {},
+                "HTTPS_PROXY=http://HOST",
+            ),
         ],
     )
     def test_a_download_that_fails_says_what_helps(self, machine, curl, env, helps):
@@ -468,6 +473,14 @@ $said"""
         ran = self._run(tmp_path, body, HTTPS_PROXY="")
         assert ran.stderr == "" and ran.stdout.startswith("[screen ends]")
         assert place in ran.stdout and "HTTPS_PROXY" in ran.stdout
+
+    def test_only_a_status_is_taken_for_one(self, tmp_path):
+        """A port, or a time in ms, may hold the same digits."""
+        body = """Get-KtTrouble "http://a.example/x" "to 10.0.0.1:54033 failed after 403 ms"
+Get-KtTrouble "http://a.example/x" "The remote server returned an error: (403) Forbidden."
+"""
+        first, second = self._run(tmp_path, body).stdout.split("could not")[1:]
+        assert "HTTPS_PROXY" in first and "to allow a.example" in second
 
     @pytest.mark.parametrize("with_tar", [True, False], ids=["tar", "zipfile"])
     def test_the_archive_is_unpacked_with_and_without_tar(self, tmp_path, with_tar):
