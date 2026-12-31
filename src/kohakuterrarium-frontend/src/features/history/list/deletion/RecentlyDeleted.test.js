@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest"
 
 const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), delete: vi.fn() }))
 const messages = vi.hoisted(() => ({
+  message: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
   warning: vi.fn(),
@@ -14,13 +15,14 @@ vi.mock("@/platform/api/api", () => ({
   sessionAPI: { delete: http.delete, describeDeletion: vi.fn(async () => ({ days: 30 })) },
 }))
 vi.mock("element-plus", () => ({
-  ElMessage: messages,
+  ElMessage: Object.assign(messages.message, messages),
   ElMessageBox: { confirm: messages.confirm },
 }))
 
 import { useI18n } from "@/platform/i18n/i18n"
 import { useNotificationsStore } from "@/state/attention/notifications"
 import { deleteSession } from "./deleteSession"
+import { bringBack } from "./recentActions"
 import RecentlyDeleted from "./RecentlyDeleted.vue"
 
 const now = Date.now() / 1000
@@ -90,4 +92,32 @@ it("offers the way back in the notice of a deletion, unless it is gone at once",
   http.delete.mockResolvedValueOnce({ aside: "", artifacts: "none" })
   await deleteSession(t, { name: "bread" })
   expect(useNotificationsStore().toasts).toHaveLength(1)
+})
+
+it("names the room on a disk that is nearly full, and frees it after one question", async () => {
+  const { t } = useI18n()
+  http.delete.mockResolvedValueOnce({ aside: "a", artifacts: "none", frees: 2048 })
+  await deleteSession(t, { name: "trip", label: "Trip" })
+  const [notice] = useNotificationsStore().toasts
+  expect(notice.body).toContain("2.0 KB")
+  messages.confirm.mockClear()
+  await notice.actions[1].run()
+  expect(messages.confirm).toHaveBeenCalledTimes(1)
+  expect(kept.map((one) => one.id)).toEqual(["b", "held"])
+
+  // Chosen in the question before, it is gone at once.
+  messages.confirm.mockImplementationOnce(async (question) => question.props.onForGood(true))
+  http.delete.mockResolvedValueOnce({ aside: "", artifacts: "deleted" })
+  await deleteSession(t, { name: "bread" })
+  expect(http.delete).toHaveBeenLastCalledWith("bread", { artifacts: true, forGood: true })
+})
+
+it("says the new name of one whose old name somebody has", async () => {
+  http.post.mockResolvedValueOnce({
+    data: { restored: [{ id: "a", was: "trip", name: "trip-2", title: "Trip" }], failed: [] },
+  })
+  await bringBack(useI18n().t, ["a"])
+  expect(messages.message).toHaveBeenCalledWith(
+    expect.objectContaining({ message: expect.stringContaining("Trip → trip-2") }),
+  )
 })

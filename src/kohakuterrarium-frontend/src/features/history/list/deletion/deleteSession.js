@@ -3,9 +3,10 @@
 import { h } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
+import { formatBytes } from "@/features/chat/composer/chatAttachments"
 import DeleteSessionQuestion from "@/features/history/list/deletion/DeleteSessionQuestion.vue"
 import { forgetSaved } from "@/features/history/list/deletion/forgetSaved"
-import { bringBack } from "@/features/history/list/deletion/recentActions"
+import { bringBack, endForGood } from "@/features/history/list/deletion/recentActions"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { inPageLanguage } from "@/platform/api/said"
@@ -15,12 +16,14 @@ import "@/platform/i18n/deletionTexts"
 
 const UNDO_MS = 10_000
 
-/** Ask before `sessions` are deleted; `{ artifacts }` as chosen, or null when they are to stay. */
+/** Ask before `sessions` are deleted; `{ artifacts, forGood }` as chosen, or null when they are to stay. */
 async function ask(t, sessions) {
   let artifacts = false
+  let forGood = false
   const question = h(DeleteSessionQuestion, {
     sessions,
     onArtifacts: (all) => (artifacts = all),
+    onForGood: (now) => (forGood = now),
   })
   try {
     await ElMessageBox.confirm(question, t("common.delete"), {
@@ -28,20 +31,29 @@ async function ask(t, sessions) {
       confirmButtonText: t("common.delete"),
       cancelButtonText: t("common.cancel"),
     })
-    return { artifacts }
+    return forGood ? { artifacts: true, forGood } : { artifacts }
   } catch {
     return null
   }
 }
 
-/** Say `text` of sessions that are deleted; the deletions `aside` can be taken back there. */
-function tellDeleted(t, text, aside) {
+/**
+ * Say `text` of sessions that are deleted; the deletions `aside` can be taken back there, and on a disk
+ * that is nearly full deleted for good, which `frees` so many bytes.
+ */
+function tellDeleted(t, text, aside, frees) {
   if (!aside.length) return ElMessage.success(text)
   void useRecentlyDeletedStore().load()
+  const actions = [{ label: t("recentlyDeleted.restore"), run: () => bringBack(t, aside) }]
+  if (frees) {
+    const items = aside.map((id) => ({ id, title: text }))
+    actions.push({ label: t("recentlyDeleted.end"), run: () => endForGood(t, items, frees) })
+  }
   useNotificationsStore().push({
-    level: "ok",
+    level: frees ? "warn" : "ok",
     title: text,
-    actions: [{ label: t("recentlyDeleted.restore"), run: () => bringBack(t, aside) }],
+    body: frees ? t("recentlyDeleted.stillTakes", { size: formatBytes(frees) }) : "",
+    actions,
     timeoutMs: UNDO_MS,
   })
 }
@@ -59,7 +71,7 @@ export async function deleteSession(t, { name, label = name, live = false }) {
   try {
     const done = await sessionAPI.delete(name, chosen)
     await forgetSaved([name, ...(done.joined || [])], { comeBack: Boolean(done.aside) })
-    tellDeleted(t, outcome(t, done, label), done.aside ? [done.aside] : [])
+    tellDeleted(t, outcome(t, done, label), done.aside ? [done.aside] : [], done.frees)
     return true
   } catch (err) {
     tellFailed(t, err)
@@ -87,7 +99,7 @@ export async function deleteSessions(t, sessions, onStep = () => {}) {
     )
     const aside = done.aside || []
     await forgetSaved([...done.deleted, ...(done.joined || [])], { comeBack: aside.length > 0 })
-    if (done.deleted.length) tellDeleted(t, outcomeOfSeveral(t, done), aside)
+    if (done.deleted.length) tellDeleted(t, outcomeOfSeveral(t, done), aside, done.frees)
     if (done.failed.length) ElMessage.error(failures(t, done.failed, sessions))
     return done.failed.map((one) => one.name)
   } catch (err) {

@@ -1,5 +1,6 @@
 """Files that are put aside, or come back, are in one place afterwards, whatever happens."""
 
+import errno
 import os
 from pathlib import Path
 
@@ -103,6 +104,34 @@ def test_a_file_that_is_held_leaves_all_where_they_were(root, monkeypatch, numbe
     [entry] = entries(root / "Shelf")
     bring_back(entry)
     assert there(root) == before
+
+
+def test_a_full_disk_loses_nothing_and_gives_everything_back(root, monkeypatch):
+    """It takes no note any more, whichever is the first that it refuses."""
+    before, shelf, write = there(root), root / "Shelf", put_aside.write_json
+
+    def full_after(patch, notes: int) -> None:
+        left = iter(range(notes))
+
+        def written(path, about) -> None:
+            if next(left, None) is None:
+                raise OSError(errno.ENOSPC, "no room")
+            write(path, about)
+
+        patch.setattr(put_aside, "write_json", written)
+
+    with monkeypatch.context() as patch:
+        full_after(patch, 0)
+        with pytest.raises(OSError, match="no room"):
+            put(shelf, "one", [FAMILY], {})
+        assert there(root) == before and entries(shelf) == []
+    with monkeypatch.context() as patch:
+        full_after(patch, 1)
+        put(shelf, "one", [FAMILY], {})
+        [entry] = entries(shelf)
+        assert there(root) == {} and there(entry.folder) == before
+        assert bring_back(entry) == {"a": root / NAMES[1]}
+        assert there(root) == before and entries(shelf) == []
 
 
 def test_a_name_that_is_taken_is_left_to_who_has_it(root):

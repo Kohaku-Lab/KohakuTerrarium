@@ -23,6 +23,10 @@
         </ul>
       </div>
       <p v-for="line in along" :key="line" class="m-0 kt-text-caption text-secondary" data-test="delete-along">{{ line }}</p>
+      <label v-if="days && about.frees" class="inline-flex items-start gap-2 cursor-pointer select-none" data-test="delete-for-good">
+        <input type="checkbox" class="mt-1 shrink-0 w-3.5 h-3.5 rounded border-warm-300 dark:border-warm-600 accent-iolite cursor-pointer" @change="$emit('forGood', $event.target.checked)" />
+        <span>{{ t("recentlyDeleted.short", { size: formatBytes(about.frees) }) }}</span>
+      </label>
       <p v-if="!days && about.shown_elsewhere && (many || about.files)" class="m-0 kt-text-caption text-secondary" data-test="delete-files-shared">{{ say("shared") }}</p>
       <div v-if="offers.length" class="flex flex-col gap-0.5">
         <label class="inline-flex items-start gap-2 cursor-pointer select-none" data-test="delete-files">
@@ -51,10 +55,10 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * The question before one or several `sessions` (`name`, `label`, `live`) are deleted: for how long they
  * can come back and what goes along; where they are gone at once, what goes, what stays, and `artifacts`
- * tells whether their files go too.
+ * tells whether their files go too. On a disk that is nearly full `forGood` tells whether to free the room at once.
  */
 const props = defineProps({ sessions: { type: Array, required: true } })
-defineEmits(["artifacts"])
+defineEmits(["artifacts", "forGood"])
 const { t } = useI18n()
 const NAMED = 5
 const about = ref(null)

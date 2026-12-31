@@ -34,7 +34,10 @@ from kohakuterrarium.studio.persistence.artifacts.use import (
 )
 from kohakuterrarium.studio.persistence.deleted import note_deleted
 from kohakuterrarium.studio.persistence.recently_deleted.days import days_kept
-from kohakuterrarium.studio.persistence.recently_deleted.putting import put_row
+from kohakuterrarium.studio.persistence.recently_deleted.putting import (
+    frees_now,
+    put_row,
+)
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
@@ -47,6 +50,7 @@ from kohakuterrarium.studio.persistence.store import (
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.budding.copies import births_in, tidy_left
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.platform.disk_room import runs_short
 
 logger = get_logger(__name__)
 
@@ -70,7 +74,8 @@ class Deletion:
 
     ``artifacts`` is ``none`` without such files, else ``deleted`` or ``kept``.
     ``desks_left`` counts the desktops that should have gone and did not. ``aside`` is the
-    id of a deletion that can be taken back; everything of it is still there.
+    id of a deletion that can be taken back; everything of it is still there, and
+    ``frees`` what its end would give when the disk runs short.
     """
 
     files: tuple[Path, ...]
@@ -78,6 +83,7 @@ class Deletion:
     workers: tuple[WorkerCopy, ...]
     desks_left: int = 0
     aside: str = ""
+    frees: int = 0
 
 
 def describe_deletion(
@@ -151,6 +157,7 @@ def describe_row(
         "joined": list(joined.values()),
         "names": going,
         "days": days_kept(),
+        "frees": frees_now(going, session_dir),
     }
 
 
@@ -282,14 +289,19 @@ def delete_saved(
 
 
 def delete_row(
-    names: Sequence[str], session_dir: Path | None = None, *, artifacts: bool = False
+    names: Sequence[str],
+    session_dir: Path | None = None,
+    *,
+    artifacts: bool = False,
+    for_good: bool = False,
 ) -> list[Deletion]:
     """Delete all that :func:`describe_row` names: put aside as one for the days that are
-    set, else :func:`delete_saved` of each, the first one last."""
+    set, with 0 days or ``for_good`` :func:`delete_saved` of each, the first one last.
+    """
     session_dir = session_dir or default_session_dir()
     joined = joined_into(names, session_dir)
     going = [*names, *joined]
-    if days_kept():
+    if not for_good and days_kept():
         done = put_aside(going, session_dir, joined=joined)
         return [done] if done.aside else []
     shared = _shared(going, session_dir)
@@ -323,7 +335,10 @@ def put_aside(
     stay = entry.about["pictures_stay"] and any(
         has_files(artifacts_folder(path)) for path in files
     )
-    return Deletion(tuple(files), "kept" if stay else "none", (), aside=entry.id)
+    frees = entry.about["bytes"] if runs_short(session_dir) else 0
+    return Deletion(
+        tuple(files), "kept" if stay else "none", (), aside=entry.id, frees=frees
+    )
 
 
 def note_copy(copy: WorkerCopy, session_dir: Path) -> WorkerCopy:

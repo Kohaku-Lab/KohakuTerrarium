@@ -16,6 +16,8 @@ from typing import Any
 _ENOUGH = 1 << 17
 # With less than this nothing worth the name can be saved.
 _LITTLE = 1 << 20
+# With less than this a long session or a few pictures fill it.
+_SHORT = 1 << 30
 _NO_ROOM = {errno.ENOSPC, errno.EDQUOT}
 _NO_ROOM_WINDOWS = {39, 112}
 # Bytes of the shared memory that every open database has at least.
@@ -39,6 +41,14 @@ def has_no_room(folder: str | Path) -> bool:
         return shutil.disk_usage(folder).free < _LITTLE
     except OSError:
         return False
+
+
+def runs_short(folder: str | Path) -> bool:
+    """Whether the disk of ``folder`` is so full that who deletes there wants the room."""
+    try:
+        return shutil.disk_usage(folder).free < _SHORT or has_no_room(folder)
+    except OSError:
+        return has_no_room(folder)
 
 
 def is_full(folder: str | Path) -> bool:
@@ -127,6 +137,7 @@ __all__ = [
     "has_no_room",
     "is_full",
     "is_open_now",
+    "runs_short",
     "still_uri",
     "tells_full",
 ]

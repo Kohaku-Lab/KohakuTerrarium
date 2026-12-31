@@ -45,7 +45,7 @@ class Deleted:
         """The last one first; none from a server that keeps none."""
         if self._url:
             try:
-                return (await self._ask("GET", _AT))["items"]
+                return (await self._ask("GET", f"{_AT}?limit=10000"))["items"]
             except (KTError, KeyError, TypeError):
                 return []
         return await asyncio.to_thread(self._here)
@@ -54,15 +54,17 @@ class Deleted:
         days = days_kept()
         return [row_of(one, days) for one in reversed(deleted_in(session_dir()))]
 
-    async def restore(self, one: str) -> None:
-        """Bring it back; raises ``KTError`` or ``OSError`` when that does not work."""
+    async def restore(self, row: Row) -> str:
+        """Bring it back, and return its name now; raises ``KTError`` or ``OSError`` when
+        that does not work."""
+        one = row["id"]
         if self._url:
             done = await self._ask("POST", f"{_AT}/restore", {"ids": [one]})
             if done["failed"]:
                 raise KTError(done["failed"][0]["error"])
-            return
-        for entry in await asyncio.to_thread(find, [session_dir()], [one]):
-            await bring_back(None, entry)
+            return next((back["name"] for back in done["restored"]), row["name"])
+        (entry,) = await asyncio.to_thread(find, [session_dir()], [one])
+        return (await bring_back(None, entry)).get(row["name"], row["name"])
 
     async def end(self, ids: list[str]) -> list[str]:
         """Delete them for good; the titles of those that are in use and stay."""
@@ -137,8 +139,13 @@ async def _act(ui: Asking, deleted: Deleted, row: Row) -> None:
     )
     match await ui.ask(card):
         case "back":
-            await deleted.restore(row["id"])
-            ui.notify(say("{name} is back", name=called(row)), "success")
+            now = await deleted.restore(row)
+            told = say("{name} is back", name=called(row))
+            if now != row["name"]:
+                told += "; " + say(
+                    "another session has its old name, so it is {name} now", name=now
+                )
+            ui.notify(told, "success")
         case "end":
             await _end(ui, deleted, [row])
 

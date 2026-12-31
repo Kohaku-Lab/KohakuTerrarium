@@ -51,6 +51,7 @@ def test_delete_success(monkeypatch, tmp_path, asked):
         "node": "",
         "node_away": False,
         "days": 0,
+        "frees": 0,
     }
     resp = client.delete("/saved/foo" + ("?artifacts=true" if asked else ""))
     assert resp.status_code == 200

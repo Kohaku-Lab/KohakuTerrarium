@@ -142,7 +142,7 @@ its filter shows one project only.
   to that project; with nested projects the deepest one wins. The folder of an installed
   package is no project.
 - **New session** offers the folder you worked in last on that machine.
-- The `+` beside **Projects** (**Add folder**), rename, pin, or hide keeps it
+- The `+` beside **Projects** (**Add folder**), rename, pin, or archive keeps it
   in `projects.json` in the config folder (per user,
   `users/<id>/projects.json`, when multi-user auth is on).
 - **MCP servers** in the menu of a project are for

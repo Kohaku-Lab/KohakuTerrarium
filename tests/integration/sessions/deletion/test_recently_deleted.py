@@ -1,18 +1,22 @@
 """A conversation deleted by a quick hand comes back whole, or goes for good."""
 
+import shutil
 import time
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from kohakuterrarium.api import deps
+from kohakuterrarium.api import deps, old_deleted
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.cli.entry import ui
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.deletion import delete_row
 from kohakuterrarium.studio.persistence.known import known_sessions
 from kohakuterrarium.studio.sessions.deletion.recently_deleted import end_old
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.budding.copies import worked_in
+from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -121,17 +125,24 @@ def test_deleted_brought_back_and_gone_after_its_days(client, tmp_path):
 
 
 async def test_after_its_days_it_goes_by_itself(monkeypatch, tmp_path, client):
-    """Also the days that the user shortened count, and 0 keeps nothing."""
+    """Fewer days end what is older than that, at a quiet moment, and 0 keeps nothing."""
     folder = tmp_path / "sessions"
-    save(folder, "old", "last month")
-    client.delete(f"{AT}/old").raise_for_status()
-    assert (await end_old(None, folder)).names == ()
     now = time.time()
-    monkeypatch.setattr(time, "time", lambda: now + 30 * 86400 + 1)
+    for name, ago in (("old", 10), ("new", 3)):
+        save(folder, name, "last month")
+        with monkeypatch.context() as patch:
+            patch.setattr(time, "time", lambda ago=ago: now - ago * 86400)
+            client.delete(f"{AT}/{name}").raise_for_status()
+    assert (await end_old(None, folder)).names == ()
+    # Two of a page of one; the press alone ends nothing.
+    page = client.get(DELETED, params={"limit": 1, "offset": 1}).json()
+    assert ([row["name"] for row in page["items"]], page["total"]) == (["old"], 2)
+    listed = client.put(f"{DELETED}/days", json={"days": 7}).json()
+    assert [row["name"] for row in listed["items"]] == ["new", "old"]
     assert (await end_old(None, folder)).names == ("old",)
-    monkeypatch.undo()
-    monkeypatch.setenv("KT_SESSION_DIR", str(folder))
-    assert contents(folder) == {}
+    [row] = client.get(DELETED).json()["items"]
+    client.post(f"{DELETED}/delete", json={"ids": None}).raise_for_status()
+    assert row["name"] == "new" and contents(folder) == {}
 
     save(folder, "quick", "no need to keep this")
     client.put(f"{DELETED}/days", json={"days": 0}).raise_for_status()
@@ -167,3 +178,68 @@ def test_a_place_that_a_deleted_one_works_in_is_kept(client, tmp_path):
     named = {Path(one).name for one in worked_in([folder])}
     client.delete(f"{AT}/bud").raise_for_status()
     assert {Path(one).name for one in worked_in([folder])} == named == {"1"}
+
+
+def test_on_a_disk_that_is_nearly_full_the_room_is_there_at_once(
+    client, tmp_path, monkeypatch
+):
+    folder = tmp_path / "sessions"
+    for name in ("one", "two"):
+        save(folder, name, "a long talk")
+    assert client.get(f"{AT}/one/deletion").json()["frees"] == 0
+    left = shutil.disk_usage(tmp_path)._replace(free=300 << 20)
+    monkeypatch.setattr(shutil, "disk_usage", lambda _folder: left)
+    frees = client.get(f"{AT}/one/deletion").json()["frees"]
+    done = client.delete(f"{AT}/one").json()
+    [row] = client.get(DELETED).json()["items"]
+    assert frees == done["frees"] == row["bytes"] > 3
+    done = client.delete(f"{AT}/two", params={"for_good": 1, "artifacts": 1}).json()
+    assert done["aside"] == "" and not [one for one in contents(folder) if "two" in one]
+
+
+def test_one_whose_name_is_taken_says_its_new_one(client, tmp_path):
+    folder = tmp_path / "sessions"
+    save(folder, "tea", "green")
+    aside = client.delete(f"{AT}/tea").json()["aside"]
+    save(folder, "tea", "black")
+    done = client.post(f"{DELETED}/restore", json={"ids": [aside]}).json()
+    [back] = done["restored"]
+    assert (back["was"], back["name"]) == ("tea", "tea-2")
+    for name, said in (("tea", "black"), ("tea-2", "green")):
+        listed = client.get(AT, params={"refresh": True, "search": said}).json()
+        assert [row["name"] for row in listed["sessions"]] == [name]
+
+
+def test_the_server_and_the_terminal_end_the_old_ones_by_themselves(
+    tmp_path, monkeypatch
+):
+    """Each after a while, and not while something works."""
+    folder = tmp_path / "sessions"
+    monkeypatch.setenv("KT_SESSION_DIR", str(folder))
+    monkeypatch.setattr(old_deleted, "FIRST_SECONDS", 0.05)
+    monkeypatch.setattr(old_deleted, "AGAIN_SECONDS", 0.05)
+
+    def deleted_long_ago(name: str) -> None:
+        save(folder, name, "long ago")
+        now = time.time()
+        with monkeypatch.context() as patch:
+            patch.setattr(time, "time", lambda: now - 31 * 86400)
+            delete_row([name], folder)
+
+    deleted_long_ago("by-server")
+    with TestClient(create_app()):
+        wait_until_sync(lambda: contents(folder) == {}, what="the end of the first")
+        # It looks again.
+        deleted_long_ago("later")
+        wait_until_sync(lambda: contents(folder) == {}, what="the end of the later")
+
+    deleted_long_ago("by-terminal")
+    monkeypatch.setattr(ui, "OLD_DELETED_SECONDS", 0.05)
+    monkeypatch.setattr(ui, "ktui_unavailable", lambda: "")
+
+    def launched(*_args) -> int:
+        wait_until_sync(lambda: contents(folder) == {}, what="the end of the last")
+        return 0
+
+    monkeypatch.setattr(ui, "_run", launched)
+    assert ui.main(["@a/creatures/b"]) == 0

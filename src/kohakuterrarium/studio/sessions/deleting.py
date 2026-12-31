@@ -26,7 +26,10 @@ from kohakuterrarium.studio.persistence.deletion import (
     worker_copies,
 )
 from kohakuterrarium.studio.persistence.recently_deleted.days import days_kept
-from kohakuterrarium.studio.persistence.recently_deleted.putting import deleted_in
+from kohakuterrarium.studio.persistence.recently_deleted.putting import (
+    deleted_in,
+    frees_now,
+)
 from kohakuterrarium.studio.persistence.store import session_targets_of
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.deletion import older_worker
@@ -76,6 +79,7 @@ async def describe(
 ) -> dict[str, Any] | None:
     """What deleting a session concerns, on this computer and on its machines.
 
+    ``frees`` is the room that it would give for good, when the disk runs short.
     ``node`` names the machines with a copy. With ``node_away`` it names only those
     that are away, whose copies are deleted when they are back.
     """
@@ -88,6 +92,7 @@ async def describe(
         "node": ", ".join(away or now),
         "node_away": bool(away),
         "days": await run(days_kept),
+        "frees": await run(frees_now, [name], session_dir),
     }
 
 
@@ -212,6 +217,7 @@ async def describe_team(
         "node_away": bool(away),
         "nodes_now": now if away else [],
         "days": await run(days_kept),
+        "frees": await run(frees_now, names, session_dir),
     }
 
 
@@ -260,7 +266,12 @@ async def describe_several(
         "node": ", ".join(away or _once(node for one in each for node in one["nodes"])),
         "node_away": bool(away),
         "days": await run(days_kept),
+        "frees": await run(_frees, with_joined(teams, joined)),
     }
+
+
+def _frees(teams: Iterable[tuple[Sequence[str], Path]]) -> int:
+    return sum(frees_now(names, folder) for names, folder in teams)
 
 
 def with_joined(
@@ -308,16 +319,17 @@ async def delete_team(
     artifacts: bool,
     shared: bool | None = None,
     joined: Collection[str] = (),
+    for_good: bool = False,
     run: Run,
 ) -> tuple[Deletion, list[str]]:
     """Delete the sessions of a team, the leading one first in ``names``, and those of
     them that were ``joined`` into the others.
 
-    For the days that are set they are put aside as one. Else it is
+    For the days that are set they are put aside as one, unless it is ``for_good``. Else it is
     :func:`delete_session` of each, the leading one last: so a deletion that fails
     halfway leaves the team in the list by the same name.
     """
-    if await run(days_kept):
+    if not for_good and await run(days_kept):
         return await _put_aside(service, names, session_dir, joined, run), []
     if artifacts and shared is None:
         shared = await run(_shared, names, session_dir)

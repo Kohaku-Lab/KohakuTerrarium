@@ -144,7 +144,7 @@ def put(
             with suppress(OSError):
                 _send_back(entry)
             raise
-        return _noted(entry, whole=True)
+        return _noted_if_room(entry)
 
 
 def bring_back(entry: Entry) -> dict[str, Path]:
@@ -157,7 +157,14 @@ def bring_back(entry: Entry) -> dict[str, Path]:
         found = _read(entry.folder)
         if found is None or (entry := _settled(found)) is None:
             raise NotFoundError("This conversation is not among the deleted ones")
-        entry = _noted(entry, whole=False, names=_free_names(entry))
+        names = _free_names(entry)
+        try:
+            entry = _noted(entry, whole=False, names=names)
+        except OSError:
+            # A full disk takes no note, and gets its files back all the same: only a new
+            # name would be lost with a move that is cut off.
+            if names:
+                raise
         try:
             for one in entry.families:
                 for place in (*one.beside, one.current, *one.older):
@@ -231,7 +238,12 @@ def _new_entry(
         for one in sessions
     ]
     made = {"id": uuid4().hex[:16], "at": time.time(), **about, "sessions": rows}
-    return _noted(Entry(folder, made), whole=False)
+    try:
+        return _noted(Entry(folder, made), whole=False)
+    except OSError:
+        # Nothing was moved yet.
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
 
 
 def _noted(entry: Entry, *, whole: bool, names: dict[str, str] | None = None) -> Entry:
@@ -241,6 +253,15 @@ def _noted(entry: Entry, *, whole: bool, names: dict[str, str] | None = None) ->
         about["back_as"] = names
     write_json(entry.folder / ABOUT, about)
     return Entry(entry.folder, about)
+
+
+def _noted_if_room(entry: Entry) -> Entry:
+    """``entry``, all of which is here; a full disk leaves that to who reads it next."""
+    try:
+        return _noted(entry, whole=True, names={})
+    except OSError as error:
+        logger.warning("Not noted as whole", path=str(entry.folder), error=str(error))
+        return Entry(entry.folder, {**entry.about, "whole": True, "back_as": {}})
 
 
 def _folders(shelf: Path) -> list[Path]:
@@ -313,7 +334,7 @@ def _settled(entry: Entry) -> Entry | None:
     left = [one for one in rows if os.path.lexists(entry.folder / one["current"])]
     if left:
         kept = Entry(entry.folder, {**entry.about, "sessions": left})
-        return _noted(kept, whole=True, names={})
+        return _noted_if_room(kept)
     if not _holds_files(entry.folder):
         _remove(entry.folder)
     return None

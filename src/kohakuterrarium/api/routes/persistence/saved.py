@@ -130,6 +130,7 @@ from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.platform.disk_room import tells_full
 from kohakuterrarium.utils.moment import moment
 
 _BUD_COPIES = "kohakuterrarium.studio.persistence.files.bud_copies"
@@ -592,6 +593,7 @@ async def delete_session(
     session_name: str,
     artifacts: bool = False,
     team: bool = False,
+    for_good: bool = False,
     service: Any = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
     user: User | None = Depends(get_optional_user),
@@ -599,8 +601,8 @@ async def delete_session(
     """Delete every file belonging to one logical saved session.
 
     For the days that are set it can come back whole: ``aside`` is the ``id`` that
-    ``POST /deleted/restore`` takes, and the copies on other machines stay. With 0 days
-    it goes for good at once: with ``artifacts`` its pictures, videos and other files
+    ``POST /deleted/restore`` takes, and the copies on other machines stay; ``frees`` is
+    the room that its end would give, when the disk is short. With 0 days or ``for_good`` it goes for good at once: with ``artifacts`` its pictures, videos and other files
     too, unless another session may show them, and its desktops; the copies on the
     machines that ran it go now, or when the machine is back.
 
@@ -621,6 +623,7 @@ async def delete_session(
         artifacts,
         joined=joined,
         user_id=user_id_of(user),
+        for_good=for_good,
     )
 
 
@@ -638,6 +641,7 @@ async def delete_named(
     *,
     joined: Iterable[str] = (),
     user_id: int | None = None,
+    for_good: bool = False,
 ) -> dict[str, Any]:
     """Delete the sessions ``names``, listed as ``session_name``, after their resumes.
 
@@ -656,6 +660,7 @@ async def delete_named(
             artifacts,
             shared,
             joined=list(joined),
+            for_good=for_good,
         )
     if not done["aside"]:
         await run_in_persistence_executor(forget_marks, names, user_id=user_id)
@@ -700,6 +705,7 @@ async def _delete(
     shared: bool | None,
     *,
     joined: Collection[str],
+    for_good: bool,
 ) -> dict[str, Any]:
     """Delete the sessions ``names`` with their ``files``, which nobody resumes meanwhile."""
     guests: set[str] = set()
@@ -716,6 +722,7 @@ async def _delete(
             artifacts=artifacts,
             shared=shared,
             joined=joined,
+            for_good=for_good,
             run=run_in_persistence_executor,
         )
 
@@ -727,6 +734,8 @@ async def _delete(
         # The page says it in the language of the user.
         raise HTTPException(status_code=409, detail=str(e)) from e
     except OSError as e:
+        if tells_full(e):
+            raise
         # An open SQLite or WAL handle makes deletion a transient resource
         # conflict rather than an internal server failure.
         raise HTTPException(
@@ -764,6 +773,7 @@ async def _delete(
         "artifacts": done.artifacts,
         "desks_left": done.desks_left,
         "aside": done.aside,
+        "frees": done.frees,
         "node": ", ".join(waiting or dict.fromkeys(copy.node for copy in done.workers)),
         "node_waits": bool(waiting),
     }

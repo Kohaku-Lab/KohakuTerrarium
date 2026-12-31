@@ -927,6 +927,20 @@ WORDS = {
         "{name}을(를) 되살렸습니다",
         "{name} ist wieder da",
     ),
+    "another session has its old name, so it is {name} now": (
+        "原來的名稱已經有別的對話在用，現在叫 {name}",
+        "原来的名字已有别的对话在用，现在叫 {name}",
+        "元の名前は別のセッションが使っているため、今の名前は {name} です",
+        "원래 이름은 다른 세션이 쓰고 있어 지금 이름은 {name}입니다",
+        "den alten Namen hat eine andere Sitzung, sie heißt jetzt {name}",
+    ),
+    "The disk is nearly full. Deleting it for good frees {size} at once.": (
+        "磁碟快滿了。永久刪除會馬上空出 {size}。",
+        "磁盘快满了。永久删除会马上腾出 {size}。",
+        "ディスクの空きがほとんどありません。完全に削除するとすぐに {size} 空きます。",
+        "디스크가 거의 찼습니다. 완전히 삭제하면 바로 {size}가 확보됩니다.",
+        "Der Datenträger ist fast voll. Endgültig löschen gibt sofort {size} frei.",
+    ),
     "in use, stays: {names}": (
         "正在使用中，先留著：{names}",
         "正在使用，暂时保留：{names}",

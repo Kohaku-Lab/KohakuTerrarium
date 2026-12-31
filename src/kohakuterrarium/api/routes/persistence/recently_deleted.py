@@ -42,6 +42,10 @@ logger = get_logger(__name__)
 
 router = Router()
 
+# The rows of one answer: unless it is asked otherwise, and at most.
+PAGE = 100
+MOST = 10_000
+
 
 class DeletedRequest(BaseModel):
     """The deletions that are meant, by the ``id`` of their rows; without, all of them."""
@@ -69,20 +73,33 @@ def _found(
     return sorted(found, key=lambda one: one[1].about["at"], reverse=True)
 
 
-def _listed(folders: SessionFolders) -> dict[str, Any]:
+def _listed(
+    folders: SessionFolders, limit: int = PAGE, offset: int = 0
+) -> dict[str, Any]:
     days = days_kept()
     rows = [row_of(entry, days) for _folder, entry in _found(folders)]
-    return {"items": rows, "bytes": sum(row["bytes"] for row in rows), "days": days}
+    limit, offset = min(max(limit, 1), MOST), max(offset, 0)
+    return {
+        "items": rows[offset : offset + limit],
+        "total": len(rows),
+        "bytes": sum(row["bytes"] for row in rows),
+        "days": days,
+    }
 
 
 @router.get("/deleted")
-async def list_deleted(folders: SessionFolders = Depends(get_session_folders)):
+async def list_deleted(
+    limit: int = PAGE,
+    offset: int = 0,
+    folders: SessionFolders = Depends(get_session_folders),
+):
     """The deleted conversations that can still come back, the last one first.
 
     Each row has its ``id``, when it was ``deleted_at``, ``until`` when it stays, and what
-    it was called; ``bytes`` is what all take on the disk and ``days`` the setting.
+    it was called; ``total`` counts all, ``bytes`` is what they take on the disk and
+    ``days`` the setting.
     """
-    return await run_in_persistence_executor(_listed, folders)
+    return await run_in_persistence_executor(_listed, folders, limit, offset)
 
 
 @router.post("/deleted/restore")
@@ -93,8 +110,8 @@ async def restore_deleted(
 ):
     """Bring deleted conversations back to where they were.
 
-    ``restored`` has the ``id`` and the ``name`` of each, which is another one when
-    somebody has the old name by now; ``failed`` those whose files are in use, with why.
+    ``restored`` has the ``id`` and the ``name`` of each, which is another one than it
+    ``was`` when somebody has the old name by now; ``failed`` those whose files are in use, with why.
     """
     restored, failed = [], []
     for _folder, entry in await _asked(folders, req.ids):
@@ -110,7 +127,8 @@ async def restore_deleted(
             continue
         row = row_of(entry, 0)
         name = names.get(row["name"], row["name"])
-        restored.append({"id": entry.id, "name": name, "title": row["title"]})
+        told = {"id": entry.id, "name": name, "was": row["name"], "title": row["title"]}
+        restored.append(told)
     return {"restored": restored, "failed": failed}
 
 

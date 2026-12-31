@@ -24,6 +24,7 @@
         <button type="button" :class="BUTTON" :disabled="busy" :title="t('recentlyDeleted.end')" :aria-label="`${t('recentlyDeleted.end')}: ${deletedName(one)}`" data-test="deleted-end" @click="end([one])"><span class="i-carbon-trash-can text-coral" /></button>
       </li>
     </ul>
+    <button v-if="deleted.hasMore" type="button" :class="BUTTON" class="self-center" data-test="deleted-more" @click="deleted.more()">{{ t("common.more") }}</button>
   </section>
 </template>
 
@@ -62,7 +63,11 @@ function toggle({ id }) {
   if (!next.delete(id)) next.add(id)
   picked.value = next
 }
-const toggleAll = () => (picked.value = new Set(all.value ? [] : deleted.items.map((one) => one.id)))
+async function toggleAll() {
+  if (all.value) return void (picked.value = new Set())
+  await deleted.loadAll()
+  picked.value = new Set(deleted.items.map((one) => one.id))
+}
 
 function factsOf(one) {
   const left = Math.max(0, Math.ceil((one.until - Date.now() / 1000) / DAY_S))

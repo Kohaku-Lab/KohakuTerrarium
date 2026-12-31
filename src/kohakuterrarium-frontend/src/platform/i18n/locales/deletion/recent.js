@@ -19,6 +19,11 @@ export default {
     "recentlyDeleted.held": "In use, so they stay: {names}",
     "recentlyDeleted.undone": "It can be brought back for {days} days.",
     "recentlyDeleted.undoneMany": "They can be brought back for {days} days.",
+    "recentlyDeleted.short": "The disk is nearly full: delete for good now, which frees {size}",
+    "recentlyDeleted.stillTakes": "The disk is nearly full, and it still takes {size}.",
+    "recentlyDeleted.backAs":
+      "{n} back. Another session has the old name by now, so links to it lead there: {names}",
+    "recentlyDeleted.free": "Delete the recently deleted sessions for good ({size})",
     "recentlyDeleted.room": "Room they take",
     "recentlyDeleted.kept": "Kept after deleting",
     "recentlyDeleted.keptHint":
@@ -55,6 +60,11 @@ export default {
     "recentlyDeleted.held": "正在使用中，先留著：{names}",
     "recentlyDeleted.undone": "{days} 天內都能從「最近刪除」復原。",
     "recentlyDeleted.undoneMany": "{days} 天內都能從「最近刪除」復原。",
+    "recentlyDeleted.short": "磁碟快滿了：現在就永久刪除，空出 {size}",
+    "recentlyDeleted.stillTakes": "磁碟快滿了，它還佔著 {size}。",
+    "recentlyDeleted.backAs":
+      "已復原 {n} 段。原來的名稱已經有別的對話在用，舊連結會打開那一段；新的名稱：{names}",
+    "recentlyDeleted.free": "永久刪除「最近刪除」裡的對話，空出 {size}",
     "recentlyDeleted.room": "佔用的空間",
     "recentlyDeleted.kept": "刪除後保留的天數",
     "recentlyDeleted.keptHint": "這段期間都能從「歷史」裡把刪掉的對話救回來。設成 0 就會立刻刪掉。",
@@ -85,6 +95,11 @@ export default {
     "recentlyDeleted.held": "正在使用，暂时保留：{names}",
     "recentlyDeleted.undone": "{days} 天内可以从“最近删除”恢复。",
     "recentlyDeleted.undoneMany": "{days} 天内可以从“最近删除”恢复。",
+    "recentlyDeleted.short": "磁盘快满了：现在就永久删除，腾出 {size}",
+    "recentlyDeleted.stillTakes": "磁盘快满了，它还占着 {size}。",
+    "recentlyDeleted.backAs":
+      "已恢复 {n} 个。原来的名字已有别的对话在用，旧链接会打开那一个；新的名字：{names}",
+    "recentlyDeleted.free": "永久删除“最近删除”里的对话，腾出 {size}",
     "recentlyDeleted.room": "占用的空间",
     "recentlyDeleted.kept": "删除后保留的天数",
     "recentlyDeleted.keptHint": "这段时间内可以从“历史”里恢复删除的对话。设为 0 则立即删除。",
@@ -116,6 +131,12 @@ export default {
     "recentlyDeleted.held": "使用中のため残しました：{names}",
     "recentlyDeleted.undone": "{days} 日以内なら「最近削除したもの」から元に戻せます。",
     "recentlyDeleted.undoneMany": "{days} 日以内なら「最近削除したもの」から元に戻せます。",
+    "recentlyDeleted.short":
+      "ディスクの空きがほとんどありません。今すぐ完全に削除して {size} 空ける",
+    "recentlyDeleted.stillTakes": "ディスクの空きがほとんどなく、まだ {size} を使っています。",
+    "recentlyDeleted.backAs":
+      "{n} 件を戻しました。元の名前は別のセッションが使っているため、古いリンクはそちらを開きます。新しい名前: {names}",
+    "recentlyDeleted.free": "最近削除したものを完全に削除して {size} 空ける",
     "recentlyDeleted.room": "使用容量",
     "recentlyDeleted.kept": "削除後に残しておく日数",
     "recentlyDeleted.keptHint":
@@ -149,6 +170,11 @@ export default {
     "recentlyDeleted.held": "사용 중이라 남겨 둠: {names}",
     "recentlyDeleted.undone": "{days}일 안에는 ‘최근 삭제한 항목’에서 복원할 수 있습니다.",
     "recentlyDeleted.undoneMany": "{days}일 안에는 ‘최근 삭제한 항목’에서 복원할 수 있습니다.",
+    "recentlyDeleted.short": "디스크가 거의 찼습니다. 지금 완전히 삭제해 {size} 확보",
+    "recentlyDeleted.stillTakes": "디스크가 거의 찼고, 아직 {size}를 차지합니다.",
+    "recentlyDeleted.backAs":
+      "{n}개를 되돌렸습니다. 원래 이름은 다른 세션이 쓰고 있어 예전 링크는 그 세션을 엽니다. 새 이름: {names}",
+    "recentlyDeleted.free": "최근 삭제한 항목을 완전히 삭제해 {size} 확보",
     "recentlyDeleted.room": "사용 공간",
     "recentlyDeleted.kept": "삭제 후 보관 일수",
     "recentlyDeleted.keptHint":
@@ -182,6 +208,12 @@ export default {
     "recentlyDeleted.held": "In Benutzung, deshalb bleiben sie: {names}",
     "recentlyDeleted.undone": "Sie lässt sich {days} Tage lang zurückholen.",
     "recentlyDeleted.undoneMany": "Sie lassen sich {days} Tage lang zurückholen.",
+    "recentlyDeleted.short":
+      "Der Datenträger ist fast voll: jetzt endgültig löschen, das gibt {size} frei",
+    "recentlyDeleted.stillTakes": "Der Datenträger ist fast voll, und es belegt noch {size}.",
+    "recentlyDeleted.backAs":
+      "{n} zurückgeholt. Den alten Namen hat inzwischen eine andere Sitzung, alte Links führen dorthin; neuer Name: {names}",
+    "recentlyDeleted.free": "Zuletzt gelöschte Sitzungen endgültig löschen ({size})",
     "recentlyDeleted.room": "Belegter Speicher",
     "recentlyDeleted.kept": "Nach dem Löschen behalten",
     "recentlyDeleted.keptHint":

@@ -26,9 +26,10 @@ from kohakuterrarium.session.search.index_files import index_files
 from kohakuterrarium.session.store.owners import OWNERS_KEY, owners_of
 from kohakuterrarium.studio.persistence.artifacts.use import (
     count_files,
-    is_shared,
+    shown_elsewhere,
 )
 from kohakuterrarium.studio.persistence.kin import Relations
+from kohakuterrarium.studio.persistence.recently_deleted.days import days_kept
 from kohakuterrarium.studio.persistence.session_index.current import (
     EntriesSoFar,
     current_index,
@@ -42,6 +43,7 @@ from kohakuterrarium.studio.persistence.store import (
 )
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.platform.disk_room import runs_short
 
 logger = get_logger(__name__)
 
@@ -72,7 +74,7 @@ def put_row(
     said = _said_of(lead, session_dir)
     count, size = count_files(every)
     with held_for_deletion(every):
-        shared = is_shared(every)
+        shared = shown_elsewhere(every)
         families = [
             _family(name, files, session_dir, pictures=not shared)
             for name, files in targets.items()
@@ -103,6 +105,18 @@ def put_row(
     for path in every:
         _live.forget(path)
     return entry, every
+
+
+def frees_now(names: Sequence[str], session_dir: Path) -> int:
+    """The bytes that these sessions take, when the disk runs short and they would stay
+    on it for the days that are set; else 0."""
+    if not days_kept() or not runs_short(session_dir):
+        return 0
+    targets = [session_targets_of(name, session_dir) for name in names]
+    every = [path for files in targets for path in files]
+    beside = {file for path in every for file in files_beside(path)}
+    pictures = 0 if shown_elsewhere(every) else count_files(every)[1]
+    return pictures + sum(_size(file) for file in beside if file.is_file())
 
 
 def _places(one: Family) -> list[str]:
@@ -253,6 +267,7 @@ __all__ = [
     "continued_by",
     "deleted_in",
     "find",
+    "frees_now",
     "ids_of",
     "is_over",
     "put_row",

@@ -54,6 +54,8 @@ from kohakuterrarium.terminal.ktui.words import reason_of, say
 SEP = "|"
 # How many of the conversations that go along are named.
 NAMED = 4
+# The answers to the question that delete, see :func:`_sure_to_delete`.
+DELETES = ("keep", "all", "end")
 
 
 @dataclass(frozen=True)
@@ -170,13 +172,13 @@ async def act_on_listed(
             about = await saved_there.deletion_of(url, name)
             desks = int((about or {}).get("desks") or 0)
             chosen = await _sure_to_delete(ui, called, about, desks)
-            if chosen not in ("keep", "all"):
+            if chosen not in DELETES:
                 return None
-            error, _ = await _delete_now(name, (name,), url, chosen == "all")
+            error, _ = await _delete_now(name, (name,), url, chosen)
             if error:
                 ui.notify(say("not deleted: {why}", why=one_line(error, 90)), "error")
             else:
-                ui.notify("; ".join(_deleted(called, about)), "success")
+                ui.notify("; ".join(_deleted(called, about, chosen)), "success")
     return None
 
 
@@ -226,23 +228,23 @@ async def delete_asked(
     about, sessions = await asyncio.to_thread(_describe, names)
     desks = await count_desks(sessions) if about else 0
     choice = await _sure_to_delete(ui, name, about, desks)
-    if choice in ("keep", "all"):
-        error, stay = await _delete_now(name, names, url, choice == "all")
+    if choice in DELETES:
+        error, stay = await _delete_now(name, names, url, choice)
         if error:
             ui.notify(say("not deleted: {why}", why=one_line(error, 90)), "error")
             return
-        told = _deleted(name, about)
+        told = _deleted(name, about, choice)
         if stay:
             told.append(say("its files stay"))
-        if choice == "all" and await delete_desks_of(sessions):
+        if choice in ("all", "end") and await delete_desks_of(sessions):
             told.append(say("a desktop could not be deleted"))
         ui.notify("; ".join(told), "success")
 
 
-def _deleted(name: str, about: dict | None) -> list[str]:
+def _deleted(name: str, about: dict | None, how: str) -> list[str]:
     """What is said once it is deleted, and where it can be brought back."""
     told = [say("deleted {name}", name=name)]
-    if (about or {}).get("days"):
+    if (about or {}).get("days") and how != "end":
         told.append(say("it is in “Recently deleted”"))
     return told
 
@@ -251,7 +253,7 @@ async def _sure_to_delete(
     ui: Asking, name: str, about: dict | None, desks: int
 ) -> str | None:
     """``keep`` or ``all`` when the session is to be deleted, without or with its other
-    files and its ``desks``."""
+    files and its ``desks``, and ``end`` for good though it could stay a while."""
     if about is None:
         ui.notify(say("{name} is not there any more", name=name), "warning")
         return None
@@ -319,6 +321,14 @@ async def _sure_to_delete(
                 node=literal(about["node"]),
             )
         )
+    if frees := about.get("frees"):
+        lines.append(
+            say(
+                "The disk is nearly full. Deleting it for good frees {size} at once.",
+                size=size_text(frees),
+            )
+        )
+        actions.insert(1, {"id": "end", "label": say("Delete for good")})
     title, body = say("Delete {name}?", name=name), "\n\n".join(lines)
     return await ui.ask(Card(title=title, body=body, actions=actions, default="back"))
 
@@ -330,13 +340,15 @@ def _some(titles: list[str]) -> str:
 
 
 async def _delete_now(
-    name: str, names: tuple[str, ...], url: str, artifacts: bool
+    name: str, names: tuple[str, ...], url: str, how: str
 ) -> tuple[str, bool]:
-    """Why the session was not deleted, "" when it was, and whether files of it stay."""
+    """Why the session was not deleted, "" when it was, and whether files of it stay;
+    ``how`` is one of ``DELETES``."""
+    chosen = {"artifacts": how in ("all", "end"), "for_good": how == "end"}
     if url:
-        return await delete_session(url, name, artifacts=artifacts) or "", False
+        return await delete_session(url, name, **chosen) or "", False
     try:
-        done = await asyncio.to_thread(delete_row, names, artifacts=artifacts)
+        done = await asyncio.to_thread(delete_row, names, **chosen)
     except (OSError, KTError) as exc:
         return reason_of(exc), False
     if not any(one.aside for one in done):

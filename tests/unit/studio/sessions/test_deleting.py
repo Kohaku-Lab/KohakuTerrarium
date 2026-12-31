@@ -106,6 +106,7 @@ async def test_the_file_of_the_worker_goes_and_its_pictures_only_with_the_tick(
             "node": "w1",
             "node_away": False,
             "days": 0,
+            "frees": 0,
         }
         heirs = one.service._record.heirs
         heirs.add(("creator",), None, {sid})

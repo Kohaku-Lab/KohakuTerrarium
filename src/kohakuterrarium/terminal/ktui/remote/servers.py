@@ -284,10 +284,13 @@ async def mark_session(
     return await _change(url, "PUT", "/api/sessions/marks", body)
 
 
-async def delete_session(url: str, session_id: str, *, artifacts: bool) -> str | None:
+async def delete_session(
+    url: str, session_id: str, *, artifacts: bool, for_good: bool = False
+) -> str | None:
     """Ends and deletes a session that runs in the server, on every machine that has a part
-    of it; the error, or None."""
+    of it, ``for_good`` whatever days are set; the error, or None."""
     query = f"?team=true&artifacts={str(artifacts).lower()}"
+    query += "&for_good=true" if for_good else ""
     return await _change(url, "DELETE", _path(session_id) + query)
 
 
