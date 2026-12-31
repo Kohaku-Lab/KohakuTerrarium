@@ -594,6 +594,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("programs.prepare", program="other", lang="en", may_install=False)
     left = await ask("plans.usage", provider="nobody")
     assert left == {"status": "no_data", "windows": []}
+    spent = await ask("plans.use_reset_card", provider="nobody", card="week:DIRECT:1")
+    assert spent == {"outcome": "gone"}
     # This process is no worker, so there is nothing to start at a login.
     no_worker = {"supported": False, "on": False, "gone": ""}
     assert await ask("login.state") == no_worker

@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, reactive, watch } from "vue"
 
 import { useProviderUsage } from "@/features/settings/account/providerUsage"
+import { useResetCards } from "@/features/settings/providers/entries/useResetCards"
 import { settingsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -8,13 +9,14 @@ import { useI18n } from "@/platform/i18n/i18n"
  * What is left of the subscription behind a row, for a provider that can tell it. `backend`,
  * `node`, `ready` (whether its login works) and `login` (another value after another login) are
  * getters. `shown` are the props of `PlanUsage`, null while there is nothing to show; `item` is the
- * entry of the menu that asks again.
+ * entry of the menu that asks again, and `use` uses up a reset card of the plan.
  */
 export function usePlanUsage(backend, node, ready, login = () => "") {
   const { t } = useI18n()
   const load = (at) => settingsAPI.getPlanUsage(backend().name, at)
   const plan = useProviderUsage(load, { t, fallbackKey: "providers.usage.failed" })
   const refresh = () => plan.refresh(node())
+  const cards = useResetCards(() => backend().name, node, refresh)
   const asked = computed(() => Boolean(backend().plan_windows && ready()))
 
   watch(
@@ -37,7 +39,12 @@ export function usePlanUsage(backend, node, ready, login = () => "") {
   return reactive({
     shown: computed(() =>
       asked.value && (known.value || error.value)
-        ? { usage: plan.usage.value, error: error.value, stale: plan.stale.value }
+        ? {
+            usage: plan.usage.value,
+            error: error.value,
+            stale: plan.stale.value,
+            usingId: cards.usingId.value,
+          }
         : null,
     ),
     item: computed(
@@ -49,5 +56,6 @@ export function usePlanUsage(backend, node, ready, login = () => "") {
           run: refresh,
         },
     ),
+    use: cards.use,
   })
 }

@@ -12,7 +12,7 @@
     <KeyEditor v-if="editing" :model-value="providers.typed" :name="backend.name" :place="providers.keysPlace" :is-new="isNew" :may-lack="own && !ready" @update:model-value="providers.type" @save="providers.saveKey(backend.name)" @no-key="providers.saveKey(backend.name, NO_KEY)" @cancel="providers.editKey('')" />
     <ProviderLook v-if="!several" :look="providers.looks[backend.name]" />
     <QwenEndpoint v-if="backend.built_in && backend.name === 'qwen' && providers.onHost" :backend="backend" @saved="providers.load" />
-    <template v-if="plan.shown" #usage><PlanUsage v-bind="plan.shown" /></template>
+    <template v-if="plan.shown" #usage><PlanUsage v-bind="plan.shown" @use="plan.use" /></template>
   </ProviderEntry>
 </template>
 

@@ -972,7 +972,14 @@ Codex 的用量和各项上限还剩多少。没登录时 `status` 是 `not_logg
 
 #### `GET /api/usage/plan?provider=NAME`
 
-一个供应商的订阅还剩多少：`codex`、`grok-subscription`，或有 [`plan_windows`](../guides/packages.md#自定义-llm-后端llm_backends) 的扩展包供应商。`{"status", "captured_at", "windows": [{"name", "minutes", "used_percent", "resets_at", "measured_at"}]}`。`status` 是 `ok`；什么都不知道时是 `no_data`；供应商没回答时是 `unavailable`。`measured_at` 是带来这个数据的回答的时间，刚问到的是 null。
+一个供应商的订阅还剩多少：`codex`、`grok-subscription`、`glm-coding`，或有 [`plan_windows`](../guides/packages.md#自定义-llm-后端llm_backends) 的扩展包供应商。`{"status", "captured_at", "windows": [{"name", "minutes", "used_percent", "resets_at", "measured_at"}], "reset_cards"?}`。`status` 是 `ok`；什么都不知道时是 `no_data`；供应商没回答时是 `unavailable`。`measured_at` 是带来这个数据的回答的时间，刚问到的是 null。GLM Coding Plan（包括地址为 `https://api.z.ai/api/anthropic` 的自建供应商）另有 `reset_cards`：`[{"id", "kind", "expires_at"}]`，最先到期的排在前面。`kind` 为 `five_hour` 的卡补满 5 小时额度，`week` 的卡两种额度都补满。
+
+#### `POST /api/usage/plan/reset-card`
+
+用掉 `reset_cards` 中的一张，无法撤销。KT 不会自己用卡。
+
+- 请求体：`{"provider", "card"}`，`card` 是卡的 `id`。`?node` 同上。
+- 响应：`{"outcome", "message"?}`。`outcome` 是 `used`；卡已经不在时是 `gone`；服务拒绝时是 `refused`，并带有它的 `message`；连不上服务、卡还在时是 `unavailable`；服务没说结果时是 `unknown`，这时请先重新读取卡片，再用下一张。
 
 ### 后端
 

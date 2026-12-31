@@ -1368,11 +1368,22 @@ Codex usage and what is left of its limits. Without a login `status` is `not_log
 
 #### `GET /api/usage/plan?provider=NAME`
 
-What is left of the subscription of a provider: `codex`, `grok-subscription`, or one of a package
-with [`plan_windows`](../guides/packages.md#custom-llm-backends-llm_backends). `{"status", "captured_at",
-"windows": [{"name", "minutes", "used_percent", "resets_at", "measured_at"}]}`. `status` is `ok`,
+What is left of the subscription of a provider: `codex`, `grok-subscription`, `glm-coding`, or one
+of a package with [`plan_windows`](../guides/packages.md#custom-llm-backends-llm_backends). `{"status",
+"captured_at", "windows": [{"name", "minutes", "used_percent", "resets_at", "measured_at"}], "reset_cards"?}`. `status` is `ok`,
 `no_data` when nothing is known, or `unavailable` when the provider did not answer. `measured_at` is
-the time of the answer that told the figure, null when it was asked now.
+the time of the answer that told the figure, null when it was asked now. A GLM Coding Plan, also one of your
+own provider at `https://api.z.ai/api/anthropic`, has `reset_cards`: `[{"id", "kind", "expires_at"}]`, the next to
+expire first. A card of the `kind` `five_hour` refills the 5-hour limit, one of `week` both.
+
+#### `POST /api/usage/plan/reset-card`
+
+Use up one of the `reset_cards`, which cannot be undone. KT never does this by itself.
+
+- Body: `{"provider", "card"}`, the `id` of the card. `?node` as above.
+- Response: `{"outcome", "message"?}`. `outcome` is `used`; `gone` when the card is not there any more; `refused`
+  by the service, with its `message`; `unavailable` when the service was not reached and the card is still there; or
+  `unknown` when it did not say what happened. After `unknown` read the cards again before you use another one.
 
 ### Backends
 

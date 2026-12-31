@@ -55,6 +55,10 @@ first default model.
 Claude Code, Codex and Antigravity can also be [creatures of a team](connect-agents.md) with their own loop
 and tools. When a sign-in has expired, its row says so and has **Log in again**.
 
+The row of the GLM Coding Plan shows how much of the 5-hour and the weekly limit is used, and the reset cards you
+have. **Use** takes the card that expires first, after a question, because a used card can't be given back. KT never
+uses one by itself. The cards of a team's plan are not shown.
+
 ### A key of a company
 
 Choose the company, open its page for keys from there, and paste the key. KT tries it with one short

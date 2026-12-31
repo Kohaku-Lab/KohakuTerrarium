@@ -32,6 +32,7 @@ studio/
 │   ├── llm/                   backends, default, native_tools, profiles
 │   ├── codex/                 account, oauth
 │   ├── grok/                  account, subscription
+│   ├── glm/                   account, subscription (the GLM Coding Plan)
 │   ├── mcp/                   servers, usage
 │   └── drive_settings/        settings, io
 ├── sessions/                  live sessions of every node, as the callers see them
