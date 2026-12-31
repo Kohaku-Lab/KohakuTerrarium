@@ -23,5 +23,7 @@ Many thanks to @SLAPaper, who asked for the sessions of a project to come first 
 - A server that works for KT over SSH connects again also when its connection breaks just as KT writes to it. Before, on Linux and macOS, it could stay away until KT was restarted.
 - On Windows, a picture you have just given arrives also while a virus scanner still has it open.
 - At an address for paired devices, what a package adds to the page shows its words.
+- The icons of what is chosen and of buttons stay bright where Chrome darkens pages by itself.
+- The arrow that folds the list of recent conversations points the right way.
 - The log no longer has two warnings that meant nothing.
 - Turning accounts on while the Gems are looked after leaves no error in the log.
