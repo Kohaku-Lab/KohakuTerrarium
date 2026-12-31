@@ -14,6 +14,7 @@ from kohakuterrarium.core.given.played.recording import (
     SOUND_BYTES,
     Recording,
 )
+from kohakuterrarium.utils.file.atomic import read_all
 
 # A longer WAV goes as MP3, a tenth of its size.
 _WAV_BYTES = 2_000_000
@@ -54,7 +55,7 @@ def playable_sound(
     """
     if (start, seconds) == (0, about.seconds):
         if kind := _as_it_is(about, formats):
-            return path.read_bytes(), kind
+            return read_all(path), kind
     if isinstance(sound := sound_of(path), PlainWav):
         return sound.smaller(path, start, seconds, SOUND_BYTES), "wav"
     fits = SOUND_BYTES * 8 / max(seconds, 1)

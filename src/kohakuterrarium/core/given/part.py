@@ -17,6 +17,7 @@ from kohakuterrarium.modules.tool.base import (
     MAX_LINE_CHARS,
 )
 from kohakuterrarium.utils.deferred import deferred, deferred_module
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.file.guard import is_binary_file
 from kohakuterrarium.utils.file.text.encoding import read_with
 from kohakuterrarium.utils.media_types import media_type
@@ -65,7 +66,7 @@ def by_path(path: Path) -> FilePart:
 def part_of(path: Path) -> ImagePart | FilePart:
     """A picture by its bytes, any other file or a folder by its path (blocking)."""
     if path.is_file() and is_picture(path) and path.stat().st_size <= PICTURE_BYTES:
-        return _as_picture(path.read_bytes(), media_type(path), path.name)
+        return _as_picture(read_all(path), media_type(path), path.name)
     return by_path(path)
 
 
@@ -75,7 +76,7 @@ def smaller_picture(path: Path) -> ImagePart | None:
         return None
     if path.stat().st_size <= PICTURE_BYTES:
         return None
-    raw, mime = shrink_image(path.read_bytes(), PICTURE_BYTES)
+    raw, mime = shrink_image(read_all(path), PICTURE_BYTES)
     return _as_picture(raw, mime, path.name) if mime else None
 
 

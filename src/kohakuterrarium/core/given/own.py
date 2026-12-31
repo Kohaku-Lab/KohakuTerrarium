@@ -11,6 +11,7 @@ from typing import Any
 
 from kohakuterrarium.core.given.files import COPIES, FOLDERS
 from kohakuterrarium.llm.media.stored import DELETED_SUFFIX
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.limits import runs_code
 
 _SLASH = r"[\\/]+"
@@ -71,7 +72,7 @@ class _Calls:
                 return False
             for file in _files(other / COPIES / digest):
                 name = f"{COPIES}/{digest}/{file.name}"
-                self._store.write_artifact(name, file.read_bytes())
+                self._store.write_artifact(name, read_all(file))
         files = _files(folder)
         for file in files if self._guard is not None else ():
             self._guard.allow_session_path(file)

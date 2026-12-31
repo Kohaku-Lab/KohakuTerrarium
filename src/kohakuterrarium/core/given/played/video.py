@@ -9,6 +9,7 @@ from kohakuterrarium.core.given.played.converter.protocol import COPY_SOUND_BITS
 from kohakuterrarium.core.given.played.facts import converter_for
 from kohakuterrarium.core.given.played.heads.mp4 import CONTAINER as MP4
 from kohakuterrarium.core.given.played.recording import NotPlayable, Recording
+from kohakuterrarium.utils.file.atomic import read_all
 
 # Of one video at most so much is sent at once.
 VIDEO_BYTES = 8_000_000
@@ -43,7 +44,7 @@ def small_video(
     it is."""
     whole = (start, seconds) == (0, about.seconds)
     if whole and about.size <= VIDEO_BYTES and (kind := _as_it_is(about)):
-        return path.read_bytes(), kind
+        return read_all(path), kind
     bits = min(_MOST_BITS, int(VIDEO_BYTES * 7 / max(seconds, 1)) - COPY_SOUND_BITS)
     return converter_for(path).mp4(path, start, seconds, bits), "video/mp4"
 

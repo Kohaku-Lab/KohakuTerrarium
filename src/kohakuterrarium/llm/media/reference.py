@@ -23,6 +23,7 @@ from kohakuterrarium.llm.media.stored import (
     was_deleted,
 )
 from kohakuterrarium.utils.async_utils import Bound, Setting
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.file.path import file_reference_path
 from kohakuterrarium.utils.limits import require_open
 from kohakuterrarium.utils.logging import get_logger
@@ -162,7 +163,7 @@ def resolve_media_url(url: str, path_resolver: Callable[[str], Path | None]) -> 
         path = path_resolver(url)
         if path is None:
             return url
-        data = path.read_bytes()
+        data = read_all(path)
         require_picture(url, path, data)
     except ArtifactDeletedError:
         return url
@@ -200,7 +201,7 @@ def _prepared_recording(
         return part
     try:
         path = path_resolver(url)
-        data = path.read_bytes() if path is not None else None
+        data = read_all(path) if path is not None else None
     except (ArtifactDeletedError, NotFoundError, OSError, ValueError) as exc:
         logger.warning("A recording cannot be played", url=url, error=str(exc))
         data = None

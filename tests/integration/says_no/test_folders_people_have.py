@@ -1,10 +1,8 @@
 """A project in a folder as people have them: how it is called, how deep it lies, and
 what else on this computer uses its files."""
 
-import ctypes
 import json
 import os
-import threading
 from contextlib import closing
 from pathlib import Path
 
@@ -17,6 +15,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.utils.platform.long_path import allow_long_paths
+from tests.helpers.system.held import hold
 
 ODD = "專案 & #2 50%PATH% 🐉 'x' test"
 DEEP = "/".join(f"ein Ordner mit einem langen Namen {n}" for n in range(8))
@@ -57,18 +56,6 @@ async def test_a_creature_works_in_it(tmp_path, name):
     assert nowhere or (project / "made.txt").read_text("utf-8").strip() == "made"
 
 
-def _hold(path: Path, seconds: float) -> threading.Timer:
-    """Windows: open ``path`` as a program that syncs does, others may only read it."""
-    system = ctypes.WinDLL("kernel32")
-    system.CreateFileW.restype = ctypes.c_void_p
-    handle = system.CreateFileW(str(path), 0x80000000, 1, None, 3, 0, None)
-    letting_go = threading.Timer(
-        seconds, lambda: system.CloseHandle(ctypes.c_void_p(handle))
-    )
-    letting_go.start()
-    return letting_go
-
-
 def test_the_page_changes_its_files(tmp_path_factory):
     """Faults: every line of a file changed by saving it; a refusal while a program
     holds the file for a moment; one that no language of the page has."""
@@ -91,7 +78,7 @@ def test_the_page_changes_its_files(tmp_path_factory):
             ("rename", file, {"old_path": str(file), "new_path": str(moved)}),
             ("delete", moved, {"path": str(moved)}),
         ):
-            holding = _hold(held, 0.3) if os.name == "nt" else None
+            holding = hold(held, 0.3) if os.name == "nt" else None
             assert ask(what, **body).status_code == 200, what
             if holding:
                 holding.join()
@@ -125,7 +112,7 @@ async def test_a_session_comes_back_while_a_program_syncs_its_files(tmp_path):
         await made.agent.run("an apple")
     [file] = sessions.glob("*.kohakutr")
 
-    holding = _hold(Path(f"{file}.lock"), 0.3)
+    holding = hold(Path(f"{file}.lock"), 0.3)
     store = SessionStore(file, writer_lock=True)
     holding.join()
     store.close(update_status=False)

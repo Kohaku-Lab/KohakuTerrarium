@@ -33,6 +33,7 @@ from kohakuterrarium.llm.message import (
     content_part_from_dict,
 )
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -77,10 +78,10 @@ def own_copy(address: str, session_path: Path, *, unchanged: bool = False) -> Pa
         copy = artifacts / called
         if copy.exists() and not unchanged:
             return copy
-        raw = path.read_bytes() if raw is None else raw
+        raw = read_all(path) if raw is None else raw
         if not copy.exists():
             return write_artifact_bytes(artifacts, called, raw)
-        if copy.is_file() and copy.read_bytes() == raw:
+        if copy.is_file() and read_all(copy) == raw:
             return copy
 
 

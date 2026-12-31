@@ -9,6 +9,7 @@ from typing import Any
 
 from kohakuterrarium.core.incoming.pointing import is_pointing
 from kohakuterrarium.llm.message import FilePart, ImagePart
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.media_types import ending
 
 FILES = "given_files"
@@ -65,7 +66,7 @@ def keep_file(raw: bytes, name: str, shelf: Any) -> tuple[str, Path]:
         path = shelf.artifacts_dir / folder / called
         if not path.exists():
             return f"{folder}/{called}", shelf.write_artifact(f"{folder}/{called}", raw)
-        if path.is_file() and path.read_bytes() == raw:
+        if path.is_file() and read_all(path) == raw:
             return f"{folder}/{called}", path
 
 

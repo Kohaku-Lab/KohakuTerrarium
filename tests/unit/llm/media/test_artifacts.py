@@ -2,6 +2,7 @@
 
 import base64
 import io
+import os
 from copy import deepcopy
 
 import pytest
@@ -19,6 +20,7 @@ from kohakuterrarium.llm.media.reference import (
     resolve_session_image_urls,
     session_media_scope,
 )
+from tests.helpers.system.held import NOTHING, hold
 
 KEPT = "/api/sessions/sid123/artifacts/"
 
@@ -158,3 +160,12 @@ def test_a_session_elsewhere_has_its_own_pictures_and_no_others(tmp_path, folder
     for session in (None, local):
         with pytest.raises(MediaReferenceError, match="unavailable"):
             resolve_message_image_urls(message(image(escape)), session_path=session)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="other systems keep nobody from reading")
+def test_a_picture_that_a_scanner_still_has_open_is_sent_along(folder):
+    data = b"\x89PNG\r\n\x1a\n picture"
+    (folder / "new.png").write_bytes(data)
+    letting_go = hold(folder / "new.png", 0.2, NOTHING)
+    assert resolve_artifact_url(KEPT + "new.png") == inline(data)
+    letting_go.join()
