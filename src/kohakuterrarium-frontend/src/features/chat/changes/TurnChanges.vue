@@ -8,8 +8,10 @@
         <ChangeCounts v-else :counts="counts" />
         <span class="i-carbon-chevron-down shrink-0 kt-text-micro transition-transform" :class="open ? 'rotate-180' : ''" aria-hidden="true" />
       </button>
+      <span v-if="changed && possible && turn.commands.length" class="kt-turn-changes__stays text-warm-600 dark:text-warm-400" data-test="turn-changes-commands" @click="open = !open">
+        <span class="whitespace-nowrap">{{ t("change.commandsStay") }}</span>
+      </span>
       <span v-if="changed" class="kt-turn-changes__undo">
-        <span v-if="possible && turn.commands.length" class="text-warm-600 dark:text-warm-400" data-test="turn-changes-commands">{{ t("change.commandsStay") }}</span>
         <UndoButton :host="host" :items="items" :label="t('change.undoTurn')" @problem="problem = $event" />
       </span>
     </div>
@@ -121,12 +123,35 @@ const press = computed(() => {
   gap: 0 1rem;
   flex-wrap: wrap;
 }
+/* Words that end a row stand above those of Undo, whose button reaches further. */
+.kt-turn-changes__row:has(> .kt-turn-changes__undo) {
+  padding-inline-end: 0.875rem;
+}
+/* One row high: without room for its words they wrap below it, out of sight. The list says the same. */
+.kt-turn-changes__stays {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  justify-content: flex-end;
+  column-gap: 1rem;
+  min-width: 0;
+  height: 1.5em;
+  margin-inline-start: -1rem;
+  line-height: 1.5;
+  overflow: hidden;
+  cursor: pointer;
+}
+.kt-turn-changes__stays::before {
+  width: 0;
+  height: 100%;
+  content: "";
+}
 .kt-turn-changes__undo {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
   min-height: 2.25rem;
-  margin-inline-start: auto;
+  margin-inline: auto -0.5rem;
 }
 .kt-turn-changes__head,
 .kt-turn-changes__file,
@@ -148,6 +173,9 @@ const press = computed(() => {
 .kt-turn-changes__head {
   flex: 1 1 auto;
   min-height: 2.25rem;
+}
+.kt-turn-changes__head:has(+ .kt-turn-changes__stays) {
+  flex-grow: 0;
 }
 @media (pointer: coarse) {
   .kt-turn-changes__head,
