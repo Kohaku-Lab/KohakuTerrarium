@@ -165,10 +165,16 @@ The pieces below that begin with `kt.` stand inside this function.
 | `kt.registerGraphBadge(id, component, options?)`, `kt.registerGraphPanel(id, component, options?)` | provide a [graph badge or panel](#graph-badges-and-panels) |
 | `kt.registerMessageDecorator(id, component, options?)` | provide a [message decorator](#message-decorators) |
 | `kt.registerAction(id, handler, options?)` | provide the handler of an [action](#actions); an undeclared action needs `options.targets` |
-| `kt.registerVoiceRecognizer(id, recognize)` | provide a [voice recognizer](#browser-dictation); the id must be declared in the manifest |
+| `kt.registerVoiceRecognizer(id, recognize, options?)` | provide a [voice recognizer](#browser-dictation); the id must be declared in the manifest; `options.live` (SDK 1.4) adds [live dictation previews](#browser-dictation) |
 | `kt.registerOverlay(id, component, options?)`, `kt.showOverlay / hideOverlay / toggleOverlay(id)` | provide and control a floating [overlay](#overlays) |
 
 ### SDK exports (`@kohakuterrarium/ui-sdk` v1)
+
+SDK 1.4 adds the optional `live` callback in `kt.registerVoiceRecognizer(id, recognize, { live })`
+for live previews during ordinary dictation (see [Browser dictation](#browser-dictation)).
+Packages that require `live` declare `ui.sdk: ">=1.4,<2"`; a package that keeps
+`ui.sdk: ">=1.3,<2"` also loads on SDK 1.3, which ignores the third argument and uses
+whole-recording `recognize`.
 
 SDK 1.3 adds `kt.registerVoiceRecognizer`; packages using it must declare `ui.sdk: ">=1.3,<2"`.
 
@@ -715,14 +721,44 @@ Add a `voice-recognizer` under `ui.contributes` to use the existing microphone a
 Register the same ID declared in the manifest in the package entry. Only declared IDs can be registered. Here `transcribe` is your own on-device decoder:
 
 ```js
-kt.registerVoiceRecognizer("dictation", async ({ samples, language, words = [], signal }) => {
-  return await transcribe(samples, { language, words, signal })
-})
+const recognize = async ({ samples, language, words = [], signal }) => {
+  return transcribe(samples, { language, words, signal })
+}
+kt.registerVoiceRecognizer("dictation", recognize)
 ```
 
 `samples` is a copy of one finished recording (mono 16 kHz `Int16Array`). `language` is a hint and may be empty. Return the final text, stop work when the signal aborts, and throw on failure. The signal aborts when the user cancels or the package unloads; a pending call rejects then even if the recognizer ignores the signal. KT handles insertion and retry. Use `kt.onDispose` to release workers and models. A recognizer runs inline only (`isolation: frame` is rejected) and exists only while its package's UI is enabled and loaded.
 
 `words` is an optional list of spelling hints from the user's vocabulary and names at the microphone. Ignore unsupported hints. Return only speech, never the list itself: in a voice conversation KT sends text automatically after a pause. KT supplies complete segments and handles silence detection; recognizers need not stream. Return an empty string for silence, not for a failed request.
+
+#### Live preview (SDK 1.4)
+
+`recognize` is always required. To show provisional text above the message box during ordinary dictation, pass a `live` function as the third argument to the same registration (`kt.registerVoiceRecognizer("dictation", recognize, { live })`). Keep one registration per recognizer id, since the first registration wins:
+
+```js
+const live = async ({ audio, language, words = [], signal, preview }) => {
+  const chunks = []
+  let length = 0
+  for await (const chunk of audio) { // Int16Array, 16 kHz mono; ends at EOF when recording closes
+    chunks.push(chunk)
+    length += chunk.length
+    // Feed your streaming session here; optionally call preview(text) with the full text so far.
+  }
+  signal.throwIfAborted()
+  const all = new Int16Array(length)
+  for (let i = 0, at = 0; i < chunks.length; i++) {
+    all.set(chunks[i], at)
+    at += chunks[i].length
+  }
+  return transcribe(all, { language, words, signal }) // final text for the whole recording, after EOF
+}
+```
+
+- `live({ audio, language, words, signal, preview })` returns a `Promise<string>` with the complete final text of the whole recording. `audio` is an `AsyncIterable` of mono 16 kHz `Int16Array` chunks. Read `audio` through to EOF — it ends when the recording closes — before resolving; resolving before EOF fails the call. `language`, `words` and `signal` mean the same as for `recognize`; return only speech (an empty string for silence), never the hints list.
+- `preview(text)` is optional. Pass the **full** current preview text, not a delta; pass `""` to clear it. KT shows non-empty preview text above the message box only while recording or writing; it is never inserted into the draft and never sent on its own. Previews after cancel or unload are ignored. You can omit `preview` calls altogether.
+- KT calls `live` only for ordinary dictation with a browser recognizer, starting once the recording reaches 0.4 s (6,400 samples at 16 kHz) without waiting for another chunk; later chunks and closing audio arrive through `audio`. Recordings shorter than 0.4 s are still discarded. Voice conversations (**Talking**) never call `live` and keep passing whole segments to `recognize`. `live` can run concurrently with `recognize` or another `live` call, so serialize shared model state yourself and do not let overlapping calls switch models mid-request.
+- Recognizers registered without `live` (including SDK 1.3 packages) get the complete recording in `recognize` when recording stops. Retrying a failed or discarded recording — with its original source or a one-time destination — always transcribes the finished recording as a whole (`recognize` for a browser recognizer), never through `live`.
+- If `live` fails early, KT keeps recording, does not retry it automatically, and reports the failure when the user stops, keeping the recording for manual whole-recording retry. Throw on failure, and stop work when `signal` aborts; as with `recognize`, a pending call rejects on cancel or package unload even if you ignore `signal`. Cancelling cannot take back audio chunks already yielded into `audio` (your engine may already have processed them): stop consuming `audio`, release the session and discard late results.
 
 Use trusted packages: the extension receives audio and hints. Disclose any forwarding to other services. KT does not automatically upload failed browser recordings; the user can explicitly retry a recording on the host.
 
