@@ -24,7 +24,7 @@ def describe(engine: Terrarium, session_id: str) -> dict[str, Any]:
 
     ``session`` and ``listing`` are its handle and listing, ``coming`` whether it is
     still being resumed, ``order`` how the user arranged its lists, ``meta`` Studio's
-    entry for it, ``path`` its file and
+    entry for it, ``path`` its file, ``kept_path`` the one name of that and
     ``policies`` what a client may attach to, for the session (under ``""``) and for
     each creature.
     """
@@ -42,6 +42,7 @@ def describe(engine: Terrarium, session_id: str) -> dict[str, Any]:
         "order": order_kept(engine, session_id),
         "meta": dict(meta_for(engine).get(session_id) or {}),
         "path": None if store is None else str(store.path),
+        "kept_path": None if store is None else store.kept_path,
         "policies": {"": session_attach_policies_for(engine, session_id), **policies},
     }
 

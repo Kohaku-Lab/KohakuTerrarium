@@ -1160,7 +1160,9 @@ class TestNodeProcessIntegration:
             ben.close()
         _reset_migration_state_for_tests()
 
-    async def test_its_creatures_work_with_other_machines(self, world, tmp_path):
+    async def test_its_creatures_work_with_other_machines(
+        self, world, tmp_path, caplog
+    ):
         body = f"@@config_path={tmp_path / 'bob'}\n@@machine=w1\n@@task=find the logs\n"
         folder = tmp_path / "lead"
         folder.mkdir()
@@ -1207,6 +1209,11 @@ class TestNodeProcessIntegration:
                 await node.service.connect(
                     lead.creature_id, child.creature_id, channel="talk"
                 )
+                # A manager finds the team by the file of the session here.
+                own = str(node.directory.path(session.session_id))
+                asked_for = {"only": [own], "exchanges": 1, "limit": 100}
+                (team,) = await node.managers.answer("sessions", asked_for)
+                assert "bob" in str(team)
 
                 # While that machine is away its creatures stay in the list of their team,
                 # also when the process here is another one.
@@ -1262,3 +1269,5 @@ class TestNodeProcessIntegration:
                 await node.stop()
                 await there.shutdown()
         assert node.keeper._process is None
+        mirrored = [r for r in caplog.records if r.name.endswith("mirror.writer")]
+        assert not [r for r in mirrored if r.levelname == "ERROR"]
