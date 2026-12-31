@@ -91,6 +91,9 @@ class _Shell:
     def reads(self, item: str) -> bool:
         return self.reading == item
 
+    def told(self, item: str) -> None:
+        pass
+
     # of a chat in full screen
     read = 90
 

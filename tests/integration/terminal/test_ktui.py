@@ -43,7 +43,6 @@ from kohakuterrarium.terminal.ktui.around import kt as ktui_kt
 from kohakuterrarium.terminal.ktui.settings import everywhere
 from kohakuterrarium.terminal.ktui import guests
 from kohakuterrarium.terminal.ktui.asked import interactions
-from kohakuterrarium.terminal.ktui.asked.fitting import COMPARES
 from kohakuterrarium.terminal.ktui.shell import shell as ktui_shell
 from kohakuterrarium.terminal.ktui.settings import sign_in as ktui_sign_in
 from kohakuterrarium.terminal.ktui.view import view as ktui_view
@@ -1046,7 +1045,7 @@ async def test_the_tutorial_without_a_model(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("LC_ALL", "en")
     monkeypatch.setattr(DemoProvider, "chunk_seconds", 0)
     home = tutorial.begin("en")
-    app = App(backend="test", size=(120, 44), interrupt="event")
+    app = App(backend="test", size=(120, 44), mode="fullscreen", interrupt="event")
 
     def screen() -> str:
         return "\n".join(app.screen())
@@ -1091,17 +1090,19 @@ async def test_the_tutorial_without_a_model(monkeypatch, tmp_path) -> None:
         asked = "Allow it to write list.md?"
         for size, times in (((120, 10), 1), ((43, 38), 2), ((120, 44), 2)):
             app.inject({"resize": size})
+            app.sync()
+            # as it is drawn before ktui knows of the size
+            assert "path: list.md" in screen() and "› •  Allow once" in screen(), size
             await _until(
-                lambda: shell.size == size and screen().count(asked) == times,
-                f"the question at {size}",
+                lambda: shell.size == size
+                and screen().count(asked) == times
+                and ("Settings" in screen()) is (size == (120, 44)),
+                f"the question and the tabs of pages at {size}",
             )
-            await _until(lambda: "› •  Allow once" in screen(), f"it chosen at {size}")
-            assert "path: list.md" in screen(), size
-            assert ("Settings" in screen()) is (size == (120, 44)), "the tabs of pages"
-            if COMPARES:
-                said = " ".join(screen().replace("│", " ").split())
-                always = "Always allow changing files in this session"
-                assert always in said and "Allow everything" in said, size
+            assert "path: list.md" in screen() and "› •  Allow once" in screen(), size
+            said = " ".join(screen().replace("│", " ").split())
+            always = "Always allow changing files in this session"
+            assert always in said and "Allow everything" in said, size
         app.inject({"key": "enter"})
         await _until(lambda: "Five tasks are in" in screen(), "the file")
         assert (practice_folder() / "list.md").is_file()
@@ -1718,6 +1719,9 @@ class TestKtuiWorkflow:
             # in a split of ten rows the question stands once, with what it is about
             for size, times in (((120, 10), 1), ((43, 38), 2), ((100, 30), 2)):
                 app.inject({"resize": size})
+                app.sync()
+                # as it is drawn before ktui knows of the size
+                assert "rm -rf build" in screen() and "› ✗  Deny" in screen(), size
                 await _until(
                     lambda: shell.size == size
                     and screen().count("Allow tool: bash?") == times,

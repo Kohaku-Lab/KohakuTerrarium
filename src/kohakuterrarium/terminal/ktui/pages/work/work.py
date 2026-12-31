@@ -5,6 +5,8 @@ it is on beside it. The keys stay on the list; what they do follows the entry.
 from collections.abc import Coroutine
 from typing import TYPE_CHECKING, Any
 
+from kohakutui.ui import Node
+
 import kohakuterrarium.terminal.ktui.frame.data as data
 from kohakuterrarium.terminal.ktui.board import stop_job
 from kohakuterrarium.terminal.ktui.format import one_line
@@ -125,6 +127,12 @@ class WorkPage:
     def reads(self, item: str) -> bool:
         """``item`` is on screen with all it says."""
         return self.frame.reading and self.at == item
+
+    def told(self, item: str) -> Node | None:
+        """What says what ``item`` is about, while it :meth:`reads` it."""
+        if self.reads(item) and self._detail is not None and self._detail[0] == item:
+            return self._detail[1].told
+        return None
 
     def _read(self) -> None:
         self.drives.poll(self.shell.refresh)

@@ -49,6 +49,8 @@ DECLINING = (
     "skip",
 )
 TITLE_LIMIT = 70
+# between sentences in one row
+JOINED = " · "
 
 
 @dataclass
@@ -160,6 +162,20 @@ class Pending:
             return [(text, None) for text in rest.split("\n") if rest] + change
         body = self._untitled.strip() if listed and self._names_choices else self.body
         return [(text, None) for text in body.split("\n") if body]
+
+    @property
+    def gist(self) -> tuple[str, bool]:
+        """What it is about in one row, such as the command or the file, and whether that is
+        all there is."""
+        lines = [line.strip() for line, _ in self.lines(listed=True) if line.strip()]
+        if self.runs_on:
+            return JOINED.join(lines), True
+        return "".join(lines[self.rest : self.rest + 1]), len(lines) <= 1
+
+    @property
+    def rest(self) -> int:
+        """How many of its :meth:`lines` say the rest of the question."""
+        return sum(1 for line in self._untitled.split("\n") if line.strip())
 
     @property
     def runs_on(self) -> bool:

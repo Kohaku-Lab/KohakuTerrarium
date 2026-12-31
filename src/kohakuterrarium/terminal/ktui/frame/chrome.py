@@ -340,6 +340,10 @@ class Chrome:
         """The Work page shows ``item`` with all it says."""
         return self.page == WORK and self.pages.work.reads(item)
 
+    def told(self, item: str) -> Node | None:
+        """What says on the Work page what ``item`` is about, while it :meth:`reads` it."""
+        return self.pages.work.told(item) if self.page == WORK else None
+
     def resized(self) -> None:
         self.lay_out()
         self.pages.resized()

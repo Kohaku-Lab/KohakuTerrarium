@@ -118,6 +118,8 @@ class Interactions:
         # when enter was last pressed in the input
         self._entered = 0.0
         self._notice: Node | None = None
+        # what shows what the announced one is about: in the notice, or on the Work page
+        self._told: Node | None = None
         self._clipped = False
         self._open: tuple[Pending, asyncio.Task] | None = None
         # its dialog as it is drawn, what of that follows the terminal and the queue (None: it
@@ -384,37 +386,40 @@ class Interactions:
         self.redraw()
 
     def redraw(self) -> None:
-        """The notice, fitted to the screen: the question, what it is about, how to answer."""
-        if self._notice is not None:
-            self._notice.remove()
-            self._notice = None
-        pending = self.current
-        if pending is None or not self.app.running:
-            return
-        self._reshape()
-        if self.shell.chrome.reads(f"ask:{pending.id}"):
+        """The notice, fitted to the screen, and the open dialog with it, in one frame."""
+        with self.app.batch():
+            if self._notice is not None:
+                self._notice.remove()
+            self._notice = self._told = None
+            if self.current is not None and self.app.running:
+                self._draw_notice(self.current)
+                self._reshape()
+
+    def _draw_notice(self, pending: Pending) -> None:
+        """The question, what it is about, how to answer."""
+        item = f"ask:{pending.id}"
+        if self.shell.chrome.reads(item):
             # the Work page shows all of it
             self._clipped = False
+            self._told = self.shell.chrome.told(item)
             return
         opened = self._open is not None and self._open[0] is pending
-        if opened and self.fitting.in_title:
-            _, is_whole = self.fitting.title(pending, self._head(pending))
-            self._clipped = not is_whole
+        if opened and self.fitting.alone:
+            self._clipped = not self.fitting.says_all(pending)
             return
         told = self.fitting.told(pending, opened)
         self._clipped = not told.is_whole
-        lines: list[Component] = [drawn(told.lines)] if told.lines else []
         beside = [self._who(pending), self._place(pending)]
         more = told.hidden and many(told.hidden, "… {n} more line", "… {n} more lines")
         answering = opened and self._takes_keys
         keys = say("answer below") if answering else say(self._keys())
         hints = self._hints(pending)
+        below: list[str] = []
         if self.fitting.is_short:
             notes = [*beside, *hints, more or ""]
             beside = self.fitting.beside(pending, notes, "" if answering else keys)
         else:
-            below = (more, " · ".join([keys, *hints]))
-            lines += [Text(note, tone="muted") for note in below if note]
+            below = [more or "", " · ".join([keys, *hints])]
         self._told_keys = self._keys()
         spec = Cell(
             role="system",
@@ -422,9 +427,18 @@ class Interactions:
             title=pending.title,
             detail=" · ".join(filter(None, beside)) or None,
             tone="attention",
-            children=lines,
         )
-        self._notice = self.app.live.add(spec, index=0)
+        self._notice = self._told = self.app.live.add(spec, index=0)
+        # what it is about is a node of its own, which the dialog names
+        rest = 0 if pending.runs_on else pending.rest
+        if told.lines[:rest]:
+            self._notice.add(drawn(told.lines[:rest]))
+        about = told.lines[rest:]
+        shows = self._notice.add(drawn(about)) if about else None
+        if pending.gist[0]:
+            self._told = shows
+        for note in filter(None, below):
+            self._notice.add(Text(note, tone="muted"))
 
     def _who(self, pending: Pending) -> str:
         """Who asks, where that can be more than one, and on which other machine."""
@@ -448,7 +462,9 @@ class Interactions:
         """The dialog ``spec`` as there is room for it now."""
         self._plain = getattr(spec, "placeholder", None)
         head = self._head(pending)
-        self._form = self.fitting.form(pending, spec.kind, head, self._plain)
+        self._form = self.fitting.form(
+            pending, spec.kind, head, self._plain, self._told
+        )
         for name, value in self._form.items():
             setattr(spec, name, value)
         return spec
@@ -459,7 +475,8 @@ class Interactions:
         if self._dialog is None or self._open is None or self._form is None:
             return
         pending, kind = self._open[0], self._dialog.kind
-        form = self.fitting.form(pending, kind, self._head(pending), self._plain)
+        head, told = self._head(pending), self._told
+        form = self.fitting.form(pending, kind, head, self._plain, told)
         changed = {k: v for k, v in form.items() if v != self._form.get(k)}
         if changed:
             self._form = form
