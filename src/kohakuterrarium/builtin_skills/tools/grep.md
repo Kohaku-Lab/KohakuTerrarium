@@ -20,6 +20,7 @@ lines with their paths and line numbers.
 | limit | integer | no | Maximum matches; must be positive, default 50 |
 | ignore_case | boolean | no | Case-insensitive match |
 | gitignore | boolean | no | Follow scoped `.gitignore` rules; default true. Set false to include paths excluded by those rules |
+| timeout | number | no | Seconds to search, default 60; 0 for no limit |
 
 ## Behavior
 
@@ -31,8 +32,8 @@ lines with their paths and line numbers.
 - Paths start in the working directory, or are absolute outside it: use them as
   they stand.
 - Search stops when `limit` matches have been collected, including within a
-  single file. The output then says more matches may exist; no exhaustive
-  total is computed. Narrow the pattern or file filter to refine the results.
+  single file. The output then says more matches may exist: narrow the pattern
+  or file filter.
 
 ## Limits
 
@@ -52,6 +53,15 @@ be re-included before its children can be searched.
 still skips dot-prefixed entries and built-in dependency/cache directories.
 Git's index, global excludes and `.git/info/exclude` are not consulted, so a
 tracked file can still match a search ignore rule.
+
+### Folders and links
+
+Each folder is searched once. One that a link leads to is searched at its own place
+when that is below `path`, else under the link. A search from `/` leaves out `/proc`
+and `/sys`; name one as `path` to search it.
+
+After `timeout` the result holds what was found so far and names the folders that
+were not searched to the end.
 
 ### Output format
 

@@ -100,7 +100,11 @@ skips failures. Direct.
 Direct.
 
 - Args: `pattern` (required), `path`, `limit` (default 100),
-  `gitignore` (default true).
+  `gitignore` (default true), `timeout` (default 60 s).
+- Each folder is searched once: one that a link leads to at its own place when
+  that is part of the search, else under the link. `/proc` and `/sys` are left
+  out of a search that starts above them. After `timeout` the output names the
+  folders that were not searched to the end. `grep` does the same.
 - Output: paths from the working directory, absolute outside it. `grep` prints
   them the same way. A long list from one deep folder names the folder once
   (`.../ = src/deep/`) and starts each path with `.../`.
@@ -109,7 +113,8 @@ Direct.
 binaries. Direct.
 
 - Args: `pattern` (required), `path`, `glob` (which files),
-  `limit` (default 50), `ignore_case`, `gitignore` (default true).
+  `limit` (default 50), `ignore_case`, `gitignore` (default true),
+  `timeout` (default 60 s).
 
 **`tree`**: Directory listing with YAML-frontmatter summaries for
 markdown files. Direct.

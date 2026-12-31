@@ -62,12 +62,13 @@ tags:
 
 **`glob`**：依修改時間排序的 glob。遵守 `.gitignore`。會提早終止。直接執行。
 
-- 參數：`pattern`（必填）、`path`、`limit`（預設 100）、`gitignore`（預設 true）。
+- 參數：`pattern`（必填）、`path`、`limit`（預設 100）、`gitignore`（預設 true）、`timeout`（預設 60 秒）。
+- 每個資料夾只搜尋一次：連結指向的資料夾如果本身就在搜尋範圍內，就在它原本的位置搜尋，否則就經由連結搜尋。起點在 `/proc`、`/sys` 上層的搜尋會略過這兩個資料夾。超過 `timeout` 時，輸出會列出還沒搜完的資料夾。`grep` 也一樣。
 - 輸出：從工作資料夾開始的路徑，在它之外則是絕對路徑；`grep` 也一樣。來自同一個很深的資料夾的長列表只寫一次該資料夾（`.../ = src/deep/`），每條路徑以 `.../` 開頭。
 
 **`grep`**：跨檔案進行正規表示式搜尋。支援 `ignore_case`。會略過二進位檔案。直接執行。
 
-- 參數：`pattern`（必填）、`path`、`glob`（限定檔案）、`limit`（預設 50）、`ignore_case`、`gitignore`（預設 true）。
+- 參數：`pattern`（必填）、`path`、`glob`（限定檔案）、`limit`（預設 50）、`ignore_case`、`gitignore`（預設 true）、`timeout`（預設 60 秒）。
 
 **`tree`**：目錄列表，並為 markdown 檔案附上 YAML frontmatter 摘要。直接執行。
 

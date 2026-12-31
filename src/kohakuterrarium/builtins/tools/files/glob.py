@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tools.files.missing import folder_not_found
+from kohakuterrarium.builtins.tools.files.searching import left_out, watch_for
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -15,8 +16,9 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
 from kohakuterrarium.utils.file.listing import fold_paths, shown_folder, shown_path
-from kohakuterrarium.utils.file.walk import iter_matching_files_stat
+from kohakuterrarium.utils.file.walk import Watch, iter_matching_files_stat
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.timing.timeouts import resolve_timeout_arg
 
 logger = get_logger(__name__)
 
@@ -81,22 +83,34 @@ class GlobTool(BaseTool):
             "no",
             "0",
         )
+        seconds, wrong = resolve_timeout_arg(args, self.config.timeout)
+        if wrong:
+            return ToolResult(error=wrong)
 
+        watch = watch_for(seconds)
+        folder = context.working_dir.resolve() if context else None
         try:
-            result = await asyncio.to_thread(
+            output = await asyncio.to_thread(
                 self._find_files,
                 base,
                 pattern,
                 limit,
                 follow_gitignore,
+                watch,
                 context.path_guard if context else None,
-                context.working_dir if context else None,
+                folder,
             )
-            return result
-
         except Exception as e:
             logger.error("Glob failed", error=str(e))
             return ToolResult(error=str(e))
+        finally:
+            watch.stop()
+        nothing = f"(no matches below {shown_folder(base, folder)})"
+        notes = left_out(watch, seconds, folder, found=bool(output))
+        output = output or nothing
+        return ToolResult(
+            output=f"{output}\n\n{notes}" if notes else output, exit_code=0
+        )
 
     def _find_files(
         self,
@@ -104,10 +118,11 @@ class GlobTool(BaseTool):
         pattern: str,
         limit: int,
         follow_gitignore: bool,
+        watch: Watch,
         guard: PathBoundaryGuard | None = None,
         folder: Path | None = None,
-    ) -> ToolResult:
-        """Collect and order matching files without blocking the event loop."""
+    ) -> str:
+        """The matching files as text, newest first; empty without any (blocking)."""
         # Collection exceeds the display limit to preserve useful recency sorting,
         # while retaining an upper bound for large trees.
         cap = max(limit * 10, 5_000) if limit > 0 else 50_000
@@ -118,6 +133,7 @@ class GlobTool(BaseTool):
                 pattern,
                 gitignore=follow_gitignore,
                 cap=cap,
+                watch=watch,
             )
         )
         hit_cap = len(entries) >= cap
@@ -136,7 +152,6 @@ class GlobTool(BaseTool):
         if limit > 0 and total > limit:
             entries = entries[:limit]
 
-        folder = folder.resolve() if folder else None
         first, lines = fold_paths([shown_path(match, folder) for match, _ in entries])
         output = "\n".join([first, *lines] if first else lines)
 
@@ -157,5 +172,4 @@ class GlobTool(BaseTool):
             matches=len(entries),
         )
 
-        nothing = f"(no matches below {shown_folder(base, folder)})"
-        return ToolResult(output=output or nothing, exit_code=0)
+        return output

@@ -14,6 +14,9 @@ export default {
     "outage.waiting": "Waiting",
     "chat.row.answerBrokeOff": "The answer broke off. The creature goes on from there.",
     "chat.row.callCut": "A tool call grew too long and was cut off. The creature goes on.",
+    "chat.row.thoughtCut":
+      "The model thought up to its length limit without answering. The creature goes on.",
+    "chat.row.callLost": "A tool call did not arrive. The creature makes it again.",
     "chat.row.screenReturned": "You gave the screen back. The creature goes on.",
   },
   "zh-TW": {
@@ -30,6 +33,8 @@ export default {
     "outage.waiting": "等待中",
     "chat.row.answerBrokeOff": "回答中斷了，生物會接著做下去。",
     "chat.row.callCut": "工具呼叫太長，被截斷了，生物會接著做下去。",
+    "chat.row.thoughtCut": "模型一直思考到長度上限，還沒回答就停了，生物會接著做下去。",
+    "chat.row.callLost": "有一個工具呼叫沒有送到，生物會重新呼叫一次。",
     "chat.row.screenReturned": "你把畫面還回去了，生物會接著做下去。",
   },
   "zh-CN": {
@@ -46,6 +51,8 @@ export default {
     "outage.waiting": "等待中",
     "chat.row.answerBrokeOff": "回答中断了，生物会接着做下去。",
     "chat.row.callCut": "工具调用太长，被截断了，生物会接着做下去。",
+    "chat.row.thoughtCut": "模型一直思考到长度上限，还没回答就停了，生物会接着做下去。",
+    "chat.row.callLost": "有一个工具调用没有送到，生物会重新调用一次。",
     "chat.row.screenReturned": "你把画面还回去了，生物会接着做下去。",
   },
   ja: {
@@ -62,6 +69,9 @@ export default {
     "outage.waiting": "待機中",
     "chat.row.answerBrokeOff": "回答が途切れました。クリーチャーは続きから作業します。",
     "chat.row.callCut": "ツール呼び出しが長すぎて途中で切れました。クリーチャーは作業を続けます。",
+    "chat.row.thoughtCut":
+      "モデルは長さの上限まで考え続け、回答できませんでした。クリーチャーは作業を続けます。",
+    "chat.row.callLost": "ツール呼び出しが届きませんでした。クリーチャーはもう一度呼び出します。",
     "chat.row.screenReturned": "画面を返しました。クリーチャーは続きから作業します。",
   },
   ko: {
@@ -78,6 +88,9 @@ export default {
     "outage.waiting": "대기 중",
     "chat.row.answerBrokeOff": "답변이 끊겼습니다. 크리처가 이어서 진행합니다.",
     "chat.row.callCut": "도구 호출이 너무 길어 잘렸습니다. 크리처가 이어서 진행합니다.",
+    "chat.row.thoughtCut":
+      "모델이 길이 한도까지 생각만 하고 답변하지 못했습니다. 크리처가 이어서 진행합니다.",
+    "chat.row.callLost": "도구 호출이 도착하지 않았습니다. 크리처가 다시 호출합니다.",
     "chat.row.screenReturned": "화면을 돌려주었습니다. 크리처가 이어서 진행합니다.",
   },
   de: {
@@ -95,6 +108,9 @@ export default {
     "chat.row.answerBrokeOff": "Die Antwort brach ab. Die Kreatur macht dort weiter.",
     "chat.row.callCut":
       "Ein Werkzeugaufruf wurde zu lang und abgeschnitten. Die Kreatur macht weiter.",
+    "chat.row.thoughtCut":
+      "Das Modell hat bis zur Längengrenze nachgedacht, ohne zu antworten. Die Kreatur macht weiter.",
+    "chat.row.callLost": "Ein Werkzeugaufruf kam nicht an. Die Kreatur führt ihn erneut aus.",
     "chat.row.screenReturned": "Du hast den Bildschirm zurückgegeben. Die Kreatur macht weiter.",
   },
 }

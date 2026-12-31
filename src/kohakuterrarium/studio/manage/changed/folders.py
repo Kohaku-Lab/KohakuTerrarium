@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.studio.node.files.access import judge_for
-from kohakuterrarium.utils.file.walk import iter_matching_files_stat
+from kohakuterrarium.utils.file.walk import Watch, iter_matching_files_stat
 from kohakuterrarium.utils.gitview.process import GitViewError
 from kohakuterrarium.utils.gitview.repo import find_repo
 from kohakuterrarium.utils.logging import get_logger
@@ -72,11 +72,11 @@ def _files(
     home = Path.home()
     if root == home or root in home.parents:
         return [], False
-    found = []
+    found, watch = [], Watch(until=until)
     try:
-        for path, stat in iter_matching_files_stat(root, "**/*"):
-            if time.monotonic() > until:
-                return sorted(found, reverse=True), False
+        for path, stat in iter_matching_files_stat(root, "**/*", watch=watch):
+            if watch.over():
+                break
             if stat is None or stat.st_mtime < since:
                 continue
             if any(one in path.parents for one in inner) or closed(path):
@@ -85,7 +85,7 @@ def _files(
     except OSError as exc:
         logger.info("A folder was not read", folder=str(root), error=str(exc))
         return sorted(found, reverse=True), False
-    return sorted(found, reverse=True), True
+    return sorted(found, reverse=True), not watch.cut
 
 
 def _branches(root: Path, since: float, told: set[Path]) -> list[tuple[str, int, str]]:

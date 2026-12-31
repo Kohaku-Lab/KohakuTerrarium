@@ -16,6 +16,7 @@ from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.core.loop.calls import ModelCall
 from kohakuterrarium.core.loop.host import Request
 from kohakuterrarium.core.metrics_hook import metrics
+from kohakuterrarium.core.recovery.broken_answer import lost_call_event
 from kohakuterrarium.core.recovery.outage import Woken, service_back_event
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.errors import ResponseStreamError, UnusableResponseError
@@ -115,7 +116,7 @@ class AgentRoundsMixin:
             await events.aclose()
             self._emit_lost_usage(controller)
         turn.tries.answered()
-        turn.cut_calls.answered()
+        lost = turn.broken_answers.answered("".join(words.parts), called=bool(calls))
         tell_what_was_missing(self)
         self._add_round(turn, words.parts)
         # Output wires carry the last round alone.
@@ -126,6 +127,8 @@ class AgentRoundsMixin:
         unfinished = any(call.is_awaited for call in calls)
         if not self._check_termination(words.parts, unfinished=unfinished):
             await self._flush_output()
+            if lost:
+                self._have_read(lost_call_event(lost))
             self._tell_model_more(
                 turn, said=bool("".join(words.parts).strip() or calls)
             )
@@ -173,13 +176,14 @@ class AgentRoundsMixin:
     async def wait_for_service(self) -> str:
         """Wait after a request that failed, until its service may be asked again.
 
-        A model whose call was cut at the output limit is told so and asked at once.
+        A model whose call or thought was cut at the output limit is told so and asked
+        at once.
         """
         turn, controller = self.running_turn, self.controller
-        if turn.cut_calls.may_go_on(turn.fault):
+        if turn.broken_answers.may_go_on(turn.fault):
             # What the model says next is a message of its own.
             turn.half_answer = []
-            self._have_read(turn.cut_calls.event(turn.fault))
+            self._have_read(turn.broken_answers.event(turn.fault))
             return "time"
         with turn.waits.inside():
             woken = await turn.tries.again(

@@ -9,7 +9,7 @@ from typing import Any
 
 from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.file.listing import FOLD, shown_folder, shown_path
-from kohakuterrarium.utils.file.walk import walk_files
+from kohakuterrarium.utils.file.walk import Watch, walk_files
 
 _MAX_NAMED = 5
 # A look below the working folder ends after so many files or seconds.
@@ -86,17 +86,18 @@ def _ends_as_written(known: str, path: str) -> bool:
 
 def _look(name: str, folder: Path, context: Any) -> tuple[list[str], bool]:
     """Files called ``name`` below ``folder``, and whether all of it was looked at."""
-    until = time.monotonic() + _LOOK_SECONDS
+    watch = Watch(until=time.monotonic() + _LOOK_SECONDS)
     wanted, found = os.path.normcase(name), []
-    for seen, path in enumerate(walk_files(folder), start=1):
+    whole = False
+    for seen, path in enumerate(walk_files(folder, watch=watch), start=1):
         if os.path.normcase(path.name) == wanted:
             found.append(path)
-        if len(found) > _MAX_NAMED or seen >= _LOOK_FILES or time.monotonic() > until:
+        if len(found) > _MAX_NAMED or seen >= _LOOK_FILES or watch.over():
             break
     else:
-        seen = 0
+        whole = not watch.cut
     guard = context.path_guard
-    return [str(path) for path in (guard.finds(found) if guard else found)], not seen
+    return [str(path) for path in (guard.finds(found) if guard else found)], whole
 
 
 def _listed(paths: Sequence[str], folder: str | Path) -> str:

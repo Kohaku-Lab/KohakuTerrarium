@@ -242,18 +242,24 @@ the request to the model:
   A preset sets it, so select `@reasoning=low` as well.
 
 With any provider, a turn ends with `UnusableResponseError` when the model or a
-content filter declines the request, or when the whole output limit went into
-thinking. With Claude it also does when the output never matches a schema set
-through `extra_body`. None of the native tool calls in such a response run, and
-the request is not sent again. A declined request is usually declined again: edit
-the message or switch to another model. Except with the native Anthropic provider,
-text that arrived before the decision stays in the conversation. With a text
-`tool_format`, a call that was complete by then has already started.
+content filter declines the request. With Claude it also does when the output
+never matches a schema set through `extra_body`. None of the native tool calls in
+such a response run, and the request is not sent again. A declined request is usually
+declined again: edit the message or switch to another model. Except with the native
+Anthropic provider, text that arrived before the decision stays in the conversation.
+With a text `tool_format`, a call that was complete by then has already started.
 
-When the output limit of a Responses API model cuts an answer inside a tool call,
-the model is told so and asked again, and a sub-agent's model too. After a second cut
-answer in a row the turn ends with `CutCallError`. The session and the log name the
-tool, the length of its arguments, and how they begin and end.
+An answer that broke by itself does not end the turn. The model is told what happened
+and asked again, and a sub-agent's model too:
+
+- The whole output limit went into thinking, with any provider. After a second broken
+  answer in a row the turn ends with `CutThoughtError`.
+- The output limit of a Responses API model cut a tool call. After a second one the
+  turn ends with `CutCallError`. The session and the log name the tool, the length of
+  its arguments, and how they begin and end.
+- The answer makes no call and ends in the marks of one, such as `</tool_call>`,
+  because the service did not take it for a call. After a second one the turn ends as
+  after any answer. Marks in a code block or in a sentence do not count.
 
 A request counts as declined only on a documented value: `finish_reason:
 content_filter`, a `refusal` message or part, a Responses status `incomplete` with

@@ -25,3 +25,4 @@ Renders a directory as an indented tree.
   reflects the project rather than its build artifacts.
 - Folders are opened level by level until `limit` lines are used, so every top folder
   is seen; `... N more` stands where entries are missing.
+- A linked folder is listed under its link, unless it leads to a folder above it.

@@ -25,7 +25,8 @@ concerns stay at the top level.
 | `incoming/inbox.py`      | What waits for a turn: `EventEnvelope`, and `EventInbox`, the view of it that the loop keeps |
 | `incoming/pending.py`    | Stable identities and edit/cancel helpers for queued input                                               |
 | `recovery/outage.py`           | `OutageDesk`: the waits of a creature and its sub-agents while a model's service does not answer: told, ended, given up |
-| `recovery/cut_call.py`          | `CutCalls`: has a model go on whose tool call was cut at the output limit |
+| `recovery/broken_answer.py`     | `BrokenAnswers`: has a model go on whose call or thought was cut at the output limit, or whose call did not arrive |
+| `recovery/lost_call.py`         | `ends_in_lost_call`: a call that came as plain text, in the marks of the known models |
 | `recovery/silence.py`          | `SilenceDesk`: the requests of a creature and its sub-agents that a service has taken and not begun to answer |
 | `incoming/pointing.py`, `incoming/viewing.py` | What the user points at, what they have open beside the chat and what their window can show, as the model reads it |
 | `turn.py`             | `TurnResult` / `TextChunk` / `Activity` / `TurnEnded`: typed turn events + capture                       |
@@ -42,6 +43,7 @@ concerns stay at the top level.
 | `metrics_hook.py`     | Process-wide metrics observation hook                                                                    |
 | `constants.py`        | Framework magic numbers (truncation limits, status preview lengths)                                      |
 | `loader.py`           | `ModuleLoader`: dynamic import of custom tools / inputs / outputs / subagents                            |
+| `config/own_imports.py` | Imports of those files: each folder has its own helpers, whichever creatures share the process           |
 | `registry.py`         | `Registry`: generic module registry for tools and sub-agents                                             |
 | `hands.py`            | `hands_of`: what works at another place for an agent, or None; the one way to ask                        |
 | `config/mcp_servers.py`     | Global MCP server registry shared by config assembly and the identity surface                            |

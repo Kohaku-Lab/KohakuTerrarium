@@ -183,9 +183,13 @@ Anthropic-via-OpenRouter preset 出廠已帶有 `extra_body.cache_control: {type
 - Opus 4.7、Sonnet 5、Haiku 5.5 及之後的版本，以及 Fable 和 Mythos，不會收到 `temperature`、`top_p`、`top_k`。
 - 模型不接受的 `thinking.type` 會改以 `adaptive` 送出。Opus 5.5、Opus 5.6、Sonnet 5.6、Fable 和 Mythos 無法關閉 thinking（`disabled`、`between_tools`）；沒有設定 `output_config.effort` 時，effort 會改為 `low`。Preset 本身會設定它，所以請同時選擇 `@reasoning=low`。
 
-無論使用哪個供應商，只要模型或內容過濾器拒絕請求，或整個輸出上限都用在 thinking 上，該輪就會以 `UnusableResponseError` 結束。使用 Claude 時，輸出始終不符合透過 `extra_body` 設定的 schema 也是如此。這類回應裡的原生工具呼叫一律不會執行，請求也不會重送。被拒絕的請求再送一次通常還是會被拒絕，請編輯訊息或改用其他模型。除了原生 Anthropic provider，在拒絕之前已收到的文字會保留在對話中。使用文字 `tool_format` 時，在那之前已完整輸出的呼叫已經開始執行。
+無論使用哪個供應商，只要模型或內容過濾器拒絕請求，該輪就會以 `UnusableResponseError` 結束。使用 Claude 時，輸出始終不符合透過 `extra_body` 設定的 schema 也是如此。這類回應裡的原生工具呼叫一律不會執行，請求也不會重送。被拒絕的請求再送一次通常還是會被拒絕，請編輯訊息或改用其他模型。除了原生 Anthropic provider，在拒絕之前已收到的文字會保留在對話中。使用文字 `tool_format` 時，在那之前已完整輸出的呼叫已經開始執行。
 
-使用 Responses API 的模型在寫工具呼叫時碰到輸出上限、回答被截斷的話，KT 會告訴模型並再問一次，sub-agent 的模型也一樣。連續第二次被截斷，該輪就以 `CutCallError` 結束。對話檔與日誌會寫明是哪個工具、參數有多長，以及參數的開頭與結尾。
+回答本身出狀況時，該輪照常繼續：KT 把發生的事告訴模型並再問一次，sub-agent 的模型也一樣。
+
+- 整個輸出上限都用在 thinking 上，任何供應商都可能如此。連續第二次出現這種壞掉的回答，該輪就以 `CutThoughtError` 結束。
+- Responses API 模型的輸出上限把一個工具呼叫截斷了。連續第二次發生，該輪就以 `CutCallError` 結束。對話檔與日誌會寫明是哪個工具、參數有多長，以及參數的開頭與結尾。
+- 回答裡沒有任何呼叫，結尾卻是呼叫的標記（例如 `</tool_call>`），原因是服務沒有把它認成呼叫。連續第二次發生，該輪就照一般回答那樣結束。寫在程式碼區塊或句子裡的標記不算。
 
 只有文件中列明的值才算拒絕：`finish_reason: content_filter`、`refusal` 訊息或內容部分、Responses 狀態 `incomplete` 且原因為 `content_filter`，以及 OpenAI、Azure OpenAI 或 OpenRouter 的政策類錯誤碼。`finish_reason` 未知的回答會照常使用。
 

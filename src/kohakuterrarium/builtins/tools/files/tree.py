@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tools.files.missing import folder_not_found
+from kohakuterrarium.builtins.tools.files.searching import watch_for
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -19,7 +20,15 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
 from kohakuterrarium.utils.file.ignore import GitIgnoreFilter
-from kohakuterrarium.utils.file.walk import should_skip_dir
+from kohakuterrarium.utils.file.walk import (
+    Watch,
+    holds,
+    leads_elsewhere,
+    place_in,
+    real_place,
+    should_skip_dir,
+    system_folder,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -77,6 +86,10 @@ class _Node:
     # How many entries of this folder are not shown.
     left_out: int = 0
     problem: str = ""
+    # Why a folder is shown and not listed.
+    closed: str = ""
+    # The real places of this folder and of those it is shown in.
+    places: tuple[str, ...] = ()
 
 
 class _TreeBuilder:
@@ -92,9 +105,11 @@ class _TreeBuilder:
         limit: int,
         show_hidden: bool,
         follow_gitignore: bool,
+        watch: Watch,
         guard: PathBoundaryGuard | None = None,
     ):
-        self._root = _Node(root, True)
+        self._root = _Node(root, True, places=(real_place(root),))
+        self._watch = watch
         self._guard = guard
         self._max_depth = max_depth
         self._show_hidden = show_hidden
@@ -116,7 +131,12 @@ class _TreeBuilder:
                 self.cut = True
                 break
             self._open(level)
-            level = [node for folder in level for node in folder.below if node.is_dir]
+            level = [
+                node
+                for folder in level
+                for node in folder.below
+                if node.is_dir and not node.closed
+            ]
         return list(self._lines(self._root, ""))
 
     def _open(self, level: list[_Node]) -> None:
@@ -134,6 +154,9 @@ class _TreeBuilder:
             self._free -= len(entries) + bool(folder.left_out or folder.problem)
 
     def _entries(self, folder: _Node) -> list[_Node]:
+        if self._watch.over():
+            folder.problem = "not listed"
+            return []
         try:
             with os.scandir(folder.path) as listing:
                 found = {folder.path / entry.name: entry for entry in listing}
@@ -147,9 +170,23 @@ class _TreeBuilder:
         if self._guard is not None:
             paths = list(self._guard.finds(paths))
         nodes = [_Node(path, _is_folder(path, found[path])) for path in paths]
+        for node in nodes:
+            if node.is_dir:
+                self._place(node, folder, found[node.path])
         nodes.sort(key=lambda node: (not node.is_dir, node.path.name.lower()))
         ignores = self._ignore.prepare_dir(folder.path) if self._ignore else None
         return [node for node in nodes if self._is_shown(node, ignores)]
+
+    def _place(self, node: _Node, folder: _Node, entry: os.DirEntry) -> None:
+        """Note where a folder really is; one that would go round in circles is closed."""
+        is_link = leads_elsewhere(entry)
+        here = folder.places[-1]
+        place = real_place(node.path) if is_link else place_in(here, node.path.name)
+        node.places = (*folder.places, place)
+        if is_link and any(holds(place, one) for one in folder.places):
+            node.closed = "leads to a folder above it"
+        elif system_folder(place, self._root.places[0]):
+            node.closed = "the system's own, not listed"
 
     def _is_shown(
         self, node: _Node, ignores: Callable[[str, bool], bool] | None
@@ -169,6 +206,7 @@ class _TreeBuilder:
         for index, node in enumerate(folder.below, start=1):
             last = index == len(folder.below) and not rest
             name = f"{node.path.name}/" if node.is_dir else _described(node.path)
+            name += f" ({node.closed})" if node.closed else ""
             yield f"{prefix}{'└── ' if last else '├── '}{name}"
             yield from self._lines(node, prefix + ("    " if last else "│   "))
         if rest:
@@ -278,7 +316,8 @@ class TreeTool(BaseTool):
             "no",
             "0",
         )
-
+        seconds = self.config.timeout
+        watch = watch_for(seconds)
         try:
             builder = _TreeBuilder(
                 root=path,
@@ -286,6 +325,7 @@ class TreeTool(BaseTool):
                 limit=limit,
                 show_hidden=show_hidden,
                 follow_gitignore=follow_gitignore,
+                watch=watch,
                 guard=context.path_guard if context else None,
             )
             # The root label preserves the caller's path spelling; resolving "."
@@ -296,6 +336,10 @@ class TreeTool(BaseTool):
                 lines.append(
                     f"(Cut at {limit} lines, the deepest levels first. A larger limit, "
                     "or path= of one folder, shows more.)"
+                )
+            if watch.cut:
+                lines.append(
+                    f"(Cut after {seconds:g} s. path= of one folder shows more.)"
                 )
             if builder.skipped:
                 lines.append(f"(Never listed: {_named(builder.skipped)})")
@@ -313,3 +357,5 @@ class TreeTool(BaseTool):
         except Exception as e:
             logger.error("Tree failed", error=str(e))
             return ToolResult(error=str(e))
+        finally:
+            watch.stop()

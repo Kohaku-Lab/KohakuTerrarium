@@ -178,6 +178,29 @@ async def test_nonsense_of_a_model_never_spoils_the_conversation(tmp_path):
             await turn(files, Answer("fine"))
             sent = json.dumps(server.chats[-1]["messages"][-1])
             assert "one" in sent and "two" in sent and "b.bin" in sent
+
+            # Thoughts cut at the output limit and a call whose marks came as text: the
+            # model hears of each beside its newest message, and the turn goes on.
+            thinks = Answer(reasoning="hm " * 50, ends="length")
+            in_tags = Answer("<think>hm hm", ends="length")
+            marks = Answer("<#</｜DSML｜ parameter>\n</｜DSML｜ invoke>")
+            asked = len(server.chats)
+            work = [Answer(call=("echo", {"msg": msg})) for msg in "FGH"]
+            broken = [thinks, work[0], marks, work[1], in_tags, work[2]]
+            await turn("sixth", *broken, Answer("All done."))
+            assert ran[-3:] == ["F", "G", "H"]
+            told = [chat["messages"][-1] for chat in server.chats[asked:]]
+            for at, words in (1, "still thinking"), (3, "did not arrive"):
+                assert told[at]["role"] == "user" and words in told[at]["content"]
+            assert told[5] == told[1]
+
+            # Marks that an answer only shows end it; a second cut in a row does too.
+            await turn("seventh", Answer(f"It writes:\n```\n{marks.text}\n```"))
+            server.script += [thinks, in_tags]
+            asked = len(server.chats)
+            failed = await agent.run("eighth", timeout=60, raise_on_error=False)
+            assert failed.status == "error" and "output limit" in str(failed.error)
+            assert len(server.chats) == asked + 2
             await turn("last", Answer("fine"))
 
 

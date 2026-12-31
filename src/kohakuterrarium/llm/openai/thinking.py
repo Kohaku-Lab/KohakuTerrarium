@@ -39,6 +39,11 @@ class AnswerReader:
         held, self._held = self._held, ""
         return [(self._state == "thinking", held)] if held else []
 
+    @property
+    def only_thinks(self) -> bool:
+        """Whether a ``<think>`` tag is open or nothing has come after it."""
+        return self._state in ("thinking", "gap")
+
     def _part(self, part: Any) -> list[tuple[bool, str]]:
         if not isinstance(part, dict):
             return []

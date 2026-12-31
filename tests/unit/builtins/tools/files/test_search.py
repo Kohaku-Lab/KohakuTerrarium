@@ -9,7 +9,9 @@ import pytest
 from kohakuterrarium.builtins.tools.files.glob import GlobTool
 from kohakuterrarium.builtins.tools.files.grep import GrepTool
 from kohakuterrarium.builtins.tools.files.tree import TreeTool
+from kohakuterrarium.utils.file import walk as file_walk
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
+from tests.helpers.system.links import link_folder
 
 
 @pytest.mark.parametrize("pattern", ["src/**/*.py", r"src\**\*.py"])
@@ -102,6 +104,56 @@ async def test_a_stopped_grep_ends_its_search(run, context, tmp_path):
     assert len(seen) < many
 
 
+@pytest.fixture
+def endless(tmp_path, monkeypatch):
+    """A folder in which every folder holds another; the list of those opened."""
+    (tmp_path / "below").mkdir()
+    scandir, opened = file_walk.scandir, []
+    monkeypatch.setattr(
+        file_walk, "scandir", lambda path: opened.append(path) or scandir(tmp_path)
+    )
+    return opened
+
+
+@pytest.mark.parametrize(
+    "tool, pattern", [(GlobTool, "**/needle"), (GrepTool, "needle")]
+)
+async def test_a_search_without_a_match_ends_when_it_is_stopped_or_out_of_time(
+    run, endless, tool, pattern
+):
+    cut = await run(tool(), pattern=pattern, timeout=0.05)
+    assert "0 matches" in cut.output or "no matches" in cut.output
+    assert "(Cut after 0.05 s, not searched to the end: below" in cut.output
+    task = asyncio.create_task(run(tool(), pattern=pattern, timeout=0))
+    async with asyncio.timeout(30):
+        before = len(endless)
+        while len(endless) == before:
+            await asyncio.sleep(0.001)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        while before != len(endless):
+            before = len(endless)
+            await asyncio.sleep(0.02)
+
+
+async def test_a_search_says_where_a_linked_folder_was_searched(run, tmp_path):
+    for folder in ("libs/shared", "apps"):
+        (tmp_path / folder).mkdir(parents=True)
+    (tmp_path / "libs/shared/x.py").write_text("word", encoding="utf-8")
+    link_folder(tmp_path / "apps/shared", tmp_path / "libs/shared")
+    link_folder(tmp_path / "apps/up", tmp_path)
+    for tool, args in ((GlobTool(), {}), (GrepTool(), {"glob": "**/x.py"})):
+        pattern = "word" if args else "**/x.py"
+        found = (await run(tool, pattern=pattern, **args)).output
+        assert found.count("libs/shared/x.py") == 1 and "apps/shared" not in found
+        below = (await run(tool, pattern=pattern, path="apps", **args)).output
+        assert "apps/shared/x.py" in below and "leads" not in below
+    nothing = (await run(GlobTool(), pattern="**/apps/**/*.py")).output
+    assert "(Linked folders were searched where they lead: " in nothing
+    assert "apps/shared is libs/shared" in nothing
+
+
 @pytest.mark.parametrize(
     ("args", "says"),
     [
@@ -132,6 +184,9 @@ async def test_the_tree_of_a_folder(run, tmp_path):
     assert "keep.log" in tree and "drop.log" not in tree and "temp/" not in tree
     every = (await run(TreeTool(), gitignore=False)).output
     assert "bad.txt" in every and "drop.log" in every
+    link_folder(tmp_path / "sub/up", tmp_path)
+    deep = (await run(TreeTool(), depth=20, limit=0)).output
+    assert deep.count("up/") == 1 and "up/ (leads to a folder above it)" in deep
     whole = str(tmp_path)
     for path, first in ((".", "."), ("sub", "sub/"), (whole, whole + "/")):
         shown = (await run(TreeTool(), path=path, limit=10)).output

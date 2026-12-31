@@ -3,7 +3,6 @@
 import copy
 import hashlib
 import importlib
-import importlib.util
 import inspect
 import sys
 from collections.abc import Mapping
@@ -12,6 +11,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, TypeVar
 
 from kohakuterrarium import __version__
+from kohakuterrarium.core.config.own_imports import FROM_A_FILE, load_file
 from kohakuterrarium.packages.in_use import note_loading
 from kohakuterrarium.packages.installed.other_version import (
     absent_part,
@@ -434,41 +434,11 @@ class ModuleLoader:
         self._module_counter += 1
         text = str(full_path).encode() + full_path.read_bytes()
         mark = f"{hashlib.sha256(text).hexdigest()[:8]}_{self._module_counter}"
-        module_name = f"kohaku_custom_{mark}_{full_path.stem}"
-
-        # A module may import by name what lies beside it or in the agent's
-        # ``custom`` folder.
-        agent_custom_path = (
-            str(self.agent_path / "custom") if self.agent_path is not None else None
-        )
-        own_folder = str(full_path.parent)
-        folder_added = own_folder not in sys.path
-        if folder_added:
-            sys.path.append(own_folder)
-        path_added = False
-        if agent_custom_path is not None and agent_custom_path not in sys.path:
-            sys.path.insert(0, agent_custom_path)
-            path_added = True
-
-        try:
-            spec = importlib.util.spec_from_file_location(module_name, full_path)
-            if spec is None or spec.loader is None:
-                raise ModuleLoadError(f"Cannot create module spec for: {full_path}")
-
-            module = importlib.util.module_from_spec(spec)
-            sys.modules[module_name] = module
-            spec.loader.exec_module(module)
-
-            self._loaded_modules[cache_key] = module
-
-            logger.debug("Loaded module from file", path=str(full_path))
-            return module
-
-        finally:
-            if path_added and agent_custom_path in sys.path:
-                sys.path.remove(agent_custom_path)
-            if folder_added and own_folder in sys.path:
-                sys.path.remove(own_folder)
+        module_name = f"{FROM_A_FILE}{mark}_{full_path.stem}"
+        module = load_file(module_name, full_path, self.agent_path)
+        self._loaded_modules[cache_key] = module
+        logger.debug("Loaded module from file", path=str(full_path))
+        return module
 
     def _load_from_package(self, module_path: str, class_name: str) -> type:
         """Load class from installed package."""
