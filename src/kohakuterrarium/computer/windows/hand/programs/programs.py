@@ -2,7 +2,7 @@
 every system."""
 
 import ctypes
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from ctypes import wintypes
 
 _CLOAKED = 14
@@ -11,6 +11,7 @@ _ALL_PROCESSES = 0x2
 _NO_HANDLE = 2**64 - 1
 MAY_ASK = 0x1000
 _LONGEST_PATH = 32_768
+_TICKS_A_SECOND, _FROM_1601_TO_1970_S = 10_000_000, 11_644_473_600
 
 
 class _Process(ctypes.Structure):
@@ -21,6 +22,18 @@ class _Process(ctypes.Structure):
         *(("parent", wintypes.DWORD), ("priority", wintypes.LONG)),
         *(("flags", wintypes.DWORD), ("name", wintypes.WCHAR * 260)),
     ]
+
+
+def without_later_ones(
+    parents: dict[int, int], began: Callable[[int], float]
+) -> dict[int, int]:
+    """``parents`` with 0 for one that ``began`` after its child: it has the id of the
+    process that started the child, which has ended."""
+    when = {one: began(one) for one in parents}
+    return {
+        child: 0 if 0 < when[child] < when.get(parent, 0) else parent
+        for child, parent in parents.items()
+    }
 
 
 class Programs:
@@ -39,12 +52,31 @@ class Programs:
             *(wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR),
             ctypes.POINTER(wintypes.DWORD),
         ]
+        kernel.GetProcessTimes.argtypes = [
+            wintypes.HANDLE,
+            *([ctypes.POINTER(wintypes.FILETIME)] * 4),
+        ]
         kernel.CloseHandle.argtypes = [wintypes.HANDLE]
         kernel.GetConsoleWindow.restype = wintypes.HWND
 
     def parents(self) -> dict[int, int]:
         """Every process with the one that started it."""
-        return {entry.id: entry.parent for entry in self._listed()}
+        said = {entry.id: entry.parent for entry in self._listed()}
+        return without_later_ones(said, self.started)
+
+    def started(self, process: int) -> float:
+        """When a process began, in seconds since 1970; 0 when it is not told."""
+        began = self._times(process)[0]
+        return began - _FROM_1601_TO_1970_S if began else 0.0
+
+    def _times(self, process: int) -> list[float]:
+        """Its beginning, its end, and its time in the system and in the program."""
+        times = [wintypes.FILETIME() for _ in range(4)]
+        if handle := self._kernel.OpenProcess(MAY_ASK, False, process):
+            self._kernel.GetProcessTimes(handle, *map(ctypes.byref, times))
+            self._kernel.CloseHandle(handle)
+        ticks = (time.dwHighDateTime << 32 | time.dwLowDateTime for time in times)
+        return [number / _TICKS_A_SECOND for number in ticks]
 
     def names(self) -> dict[int, str]:
         """Every process with the name of its program."""
