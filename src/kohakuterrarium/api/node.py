@@ -22,7 +22,7 @@ from kohakuterrarium.machines.node.host import HostNode
 from kohakuterrarium.studio.identity.node_settings import runs_separate
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.manage.afar.host import ManagedAfar
-from kohakuterrarium.studio.manage.hosts import Hosts
+from kohakuterrarium.studio.manage.ending import stop_all
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.studio.node.project_servers import follow_projects
 from kohakuterrarium.studio.node.sessions.known import keep_facts
@@ -138,7 +138,7 @@ def make_node(
             version=__version__,
             on_join=take_in,
             while_there=while_there,
-            before_end=Hosts.stop_all,
+            before_end=stop_all,
         )
     account = asking.account_file(session_dir)
     node.service.host_settings = SettingsForAll(

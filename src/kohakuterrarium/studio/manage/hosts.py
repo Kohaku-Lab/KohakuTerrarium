@@ -12,12 +12,13 @@ import asyncio
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol
-from weakref import WeakKeyDictionary, WeakSet
+from weakref import WeakKeyDictionary
 
 from kohakuterrarium.hosting.node_stopped import NodeStoppedError
 from kohakuterrarium.hosting.running_server import RunningServer
 from kohakuterrarium.studio.manage import rooms
 from kohakuterrarium.studio.manage.caller import Reach
+from kohakuterrarium.studio.manage.ending import ENDING, KINDS
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.utils.file.scope import FolderScope
 
@@ -103,22 +104,18 @@ class Hosts:
     :mod:`~kohakuterrarium.studio.manage.rooms`.
     """
 
-    _kinds: list["Hosts"] = []
-    # The engines that end: no host begins there any more.
-    _ending: WeakSet[Any] = WeakSet()
-
     def __init__(self, kind: str, make: Callable[[Any, Reach], Host]) -> None:
         self._kind = kind
         self._make = make
         self._places: WeakKeyDictionary[Any, _Place] = WeakKeyDictionary()
-        self._kinds.append(self)
+        KINDS.append(self)
         node_op(f"{kind}.stop")(self._stop)
         self.op("tend")(_tend)
         for name, run in OF_ROOMS.items():
             self.op(name)(run)
 
     async def _host_in(self, service: Any, account: Mapping[str, Any]) -> Host:
-        if service.engine in self._ending:
+        if service.engine in ENDING:
             raise NodeStoppedError("KohakuTerrarium is closing.")
         place = self._places.setdefault(service.engine, _Place())
         async with place.lock:
@@ -169,13 +166,6 @@ class Hosts:
             host, place.host = place.host, None
             if host is not None:
                 await host.stop()
-
-    @classmethod
-    async def stop_all(cls, engine: Any) -> None:
-        """Stop the hosts of every kind in ``engine``, which ends."""
-        cls._ending.add(engine)
-        for hosts in cls._kinds:
-            await hosts.stop(engine)
 
 
 async def _tend(host: Host) -> None:

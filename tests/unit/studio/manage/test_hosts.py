@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 import kohakuterrarium.terrarium.service.node.registry as registry
+from kohakuterrarium.studio.manage import ending
 from kohakuterrarium.studio.manage.hosts import Hosts
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -46,7 +47,9 @@ class _Host:
 async def services(monkeypatch):
     # The operations of the trial are gone after the test.
     monkeypatch.setattr(registry, "_operations", dict(registry._operations))
-    monkeypatch.setattr(Hosts, "_kinds", [])
+    kinds = []
+    monkeypatch.setattr("kohakuterrarium.studio.manage.hosts.KINDS", kinds)
+    monkeypatch.setattr(ending, "KINDS", kinds)
     hosts = Hosts("trial", _Host)
 
     @hosts.op("refuses")
@@ -78,7 +81,7 @@ async def test_every_engine_has_one_host_which_is_made_when_asked(services, tmp_
     await one.node_call("trial.stop", {})
     assert host.steps[-1] == "stop" and host.steps.count("stop") == 1
     assert "stop" not in _Host.made[1].steps
-    await Hosts.stop_all(two.engine)
+    await ending.stop_all(two.engine)
     assert _Host.made[1].steps[-1] == "stop"
 
 

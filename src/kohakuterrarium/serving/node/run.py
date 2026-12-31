@@ -25,7 +25,7 @@ from kohakuterrarium.machines.node.directory import ReportingNode
 from kohakuterrarium.machines.node.parts import NodeParts
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.identity.drive_settings import settings as drive_settings
-from kohakuterrarium.studio.manage.hosts import Hosts
+from kohakuterrarium.studio.manage.ending import stop_all
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.studio.node.process import know_peers, settings_of_all
 from kohakuterrarium.studio.node.project_servers import follow_projects
@@ -127,7 +127,7 @@ async def run_node(order: NodeOrder, ends: asyncio.Event) -> None:
             if task is not None:
                 task.cancel()
                 await asyncio.gather(task, return_exceptions=True)
-        await Hosts.stop_all(engine)
+        await stop_all(engine)
         await link.reporter.stop()
         if coming is not None:
             coming.cancel()
