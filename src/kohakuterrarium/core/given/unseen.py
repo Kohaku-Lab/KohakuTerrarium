@@ -1,5 +1,6 @@
 """What a model that takes no pictures gets in the place of each."""
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -35,7 +36,7 @@ def picture_place(part: ImagePart, store: Any) -> str:
 
     The place it was told before stays, also in a copy of the session.
     """
-    if part.place and Path(part.place).is_file():
+    if part.place and os.path.isfile(part.place):
         return part.place
     session = getattr(store, "path", None)
     if session is None:
