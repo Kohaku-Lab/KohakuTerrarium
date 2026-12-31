@@ -317,7 +317,7 @@ host start a child on another worker, but not on the host itself.
 
 ## Settings that hold on every machine
 
-Whether creatures ask before changes, **Allow everything, never ask again** included, and how
+Whether creatures ask before changes, **Never ask again, in any conversation** included, and how
 many creatures others may start are settings of the whole KT. The host has them, and every
 worker follows a change within a second or two; while it is away it keeps what it heard last. The
 same settings on the worker's own computer count only for a KohakuTerrarium that runs there by itself.

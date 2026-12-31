@@ -37,6 +37,25 @@ def _told(creature: Any, settings: dict[str, Any]) -> dict[str, Any]:
     return {"asks": asks, "whose": whose, "settings": as_set}
 
 
+@node_op("approvals.ended")
+async def ended(service: Any, *, creature_id: str) -> dict[str, Any] | None:
+    """The ``question`` on which the user said "never ask again" for this creature and
+    others, and whose they are (``reach``); None when that is not what holds."""
+    file = _file_of(service, creature_id)
+    question = asking.ended_with(file)
+    return {"question": question, "reach": asking.reach_in(file)} if question else None
+
+
+@node_op("approvals.go_back")
+async def go_back(service: Any, *, creature_id: str, question: str) -> bool:
+    """Take back what was said on ``question``; False when something else holds since."""
+    return asking.go_back(_file_of(service, creature_id), question)
+
+
+def _file_of(service: Any, creature_id: str) -> Any:
+    return asking.file_for(context_of(service.engine.get_creature(creature_id).agent))
+
+
 @node_op("approvals.of_one")
 async def of_one(
     service: Any, *, creature_id: str, settings: dict[str, Any]
@@ -88,4 +107,4 @@ def _configured(agent: Any) -> bool | None:
     )
 
 
-__all__ = ["AS_SET", "CHOICES", "choose_for_one", "of_one"]
+__all__ = ["AS_SET", "CHOICES", "choose_for_one", "ended", "go_back", "of_one"]

@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.terminal.ktui.frame.data as data
 from kohakuterrarium.builtins.module_words import ModuleWords, together
+from kohakuterrarium.terminal.ktui.asks import BACK
 from kohakuterrarium.terminal.ktui.format import one_line
 from kohakuterrarium.terminal.ktui.guests import guest_of
 from kohakuterrarium.terminal.ktui.models.items import model_id, model_items
@@ -272,12 +273,25 @@ def asks(shell: "KtuiShell") -> list[Entry]:
     if not now:
         return []
     name = say("Before {name} changes something", name=entry.view.name)
-    return [
+    cid = entry.creature.creature_id
+    back = [
+        Entry(
+            name=one["label"],
+            about=one["detail"],
+            kind=say("settings"),
+            action=f"asks:{cid}/{BACK}",
+            icon="?",
+            words="ask as before again undo approve permission",
+        )
+        for one in shell.asks.choices(entry)
+        if one["value"] == BACK
+    ]
+    return back + [
         Entry(
             name=name,
             about=now,
             kind=say("creature"),
-            action=f"asks:{entry.creature.creature_id}",
+            action=f"asks:{cid}",
             icon="?",
             words=f"{say('Ask me first')} {say('Go ahead')} ask approve allow permission",
         )

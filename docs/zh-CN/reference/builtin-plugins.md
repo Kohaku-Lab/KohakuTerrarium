@@ -328,7 +328,7 @@ LLM 的 Token 用量超过宿主的压缩管理器设的阈值时，提前在后
 
 ### 行为
 
-`pre_tool_execute` 在指定的 `surface` 上发出一个可交互的 `confirm` 输出事件，然后等回复。事件内容里有工具名（`tool`）、发问的子代理（`subagent`，生物自己发问时为空）、运行目录（`cwd`）和全部参数：`detail` 里是文本形式，`args` 里是 `{name, value}` 列表；值是对象列表时（比如 `multi_edit` 的 `edits`）还有 `items`，每个对象各给一份同样的列表。不可见字符和控制字符会写成转义形式。超过 64 KB 的值会被截断：这一项带 `truncated: true` 和 `size`（完整值的字节数），`detail` 在这个值的末尾写明，整个事件内容的 `truncated` 也为 true。可选的回答是 `allow_once`、`allow_session`（“一律允许”）、`deny` 和 `never_ask`（“全部允许，以后不再问”）。`allow_session` 让这个对话以后不再就这个工具发问：对话里的每只生物和子代理都算，继续对话后依然有效，它们已经发出的同类询问也一并放行。事件内容里的 `always` 说明这次放行覆盖什么：这个工具本身、工具 `allowed_as` 里写的模式（比如每个浏览器工具对应的都是 `browser_*`），或代表 `write`、`edit`、`multi_edit`、`notebook_edit` 的 `change_files`。`never_ask` 让[整个 KT](../guides/asking-before-changes.md) 都不再问。其他任何结果（拒绝、取消、`timeout_s` 内没回答、总线出错）都抛 `PluginBlockError`，Agent 看到的就是一次工具失败。
+`pre_tool_execute` 在指定的 `surface` 上发出一个可交互的 `confirm` 输出事件，然后等回复。事件内容里有工具名（`tool`）、发问的子代理（`subagent`，生物自己发问时为空）、运行目录（`cwd`）和全部参数：`detail` 里是文本形式，`args` 里是 `{name, value}` 列表；值是对象列表时（比如 `multi_edit` 的 `edits`）还有 `items`，每个对象各给一份同样的列表。不可见字符和控制字符会写成转义形式。超过 64 KB 的值会被截断：这一项带 `truncated: true` 和 `size`（完整值的字节数），`detail` 在这个值的末尾写明，整个事件内容的 `truncated` 也为 true。可选的回答是 `allow_once`、`allow_session`（“一律允许”）、`deny` 和 `never_ask`（“所有对话都不再问”；它的 `reach` 是 `all`，只对一个账号的生物有效时是 `mine`）。`allow_session` 让这个对话以后不再就这个工具发问：对话里的每只生物和子代理都算，继续对话后依然有效，它们已经发出的同类询问也一并放行。事件内容里的 `always` 说明这次放行覆盖什么：这个工具本身、工具 `allowed_as` 里写的模式（比如每个浏览器工具对应的都是 `browser_*`），或代表 `write`、`edit`、`multi_edit`、`notebook_edit` 的 `change_files`。`never_ask` 让[整个 KT](../guides/asking-before-changes.md) 都不再问。其他任何结果（拒绝、取消、`timeout_s` 内没回答、总线出错）都抛 `PluginBlockError`，Agent 看到的就是一次工具失败。
 
 只有一种情况会不问就放行受管的调用：插件没有可以弹提示的宿主 Agent。它的 `on_load` 运行之前是这样，在不带 Agent 加载插件的宿主里（比如 MCP 工具服务器）也是这样。
 

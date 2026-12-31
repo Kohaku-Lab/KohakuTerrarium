@@ -30,7 +30,7 @@ import ModelSheet from "./ModelSheet.vue"
 import { rememberModels } from "./recentModels"
 import { mountInSession, PHONE_INSTANCE } from "@/features/session/testing/phoneHost"
 import { __inventory } from "@/features/models/inventory/useModelInventory"
-import { activeSection } from "@/state/settings/settingsNav"
+import { activeSection, askedAnchor } from "@/state/settings/settingsNav"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { settingsAPI, terrariumAPI } from "@/platform/api/api"
 import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
@@ -257,7 +257,7 @@ describe("the phone's model sheet", () => {
   it("has the creature go ahead, and says whose choice holds", async () => {
     expect($((await open("lead")).wrapper, "model-asking").exists()).toBe(false)
     terrariumAPI.getAsking.mockResolvedValue({ asks: true, whose: "settings", settings: true })
-    const { wrapper } = await open("lead")
+    const { wrapper, ctx } = await open("lead")
     await $(wrapper, "asking-now").trigger("click")
     const pressed = (id) => $(wrapper, `asking-${id}`).attributes("aria-pressed")
     expect([pressed("ask"), pressed("free"), pressed("settings")]).toEqual([
@@ -275,6 +275,9 @@ describe("the phone's model sheet", () => {
     await flushPromises()
     expect($(wrapper, "asking-error").text()).toContain("no way")
     expect(pressed("free")).toBe("true")
+    await $(wrapper, "asking-open-settings").trigger("click")
+    expect([activeSection.value, askedAnchor.value]).toEqual(["runtime", "approvals"])
+    expect(ctx.sheet.value).toBeNull()
   })
 
   it("searches all providers at once", async () => {

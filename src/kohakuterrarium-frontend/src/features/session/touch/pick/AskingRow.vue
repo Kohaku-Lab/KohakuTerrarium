@@ -10,7 +10,7 @@
       </span>
       <span class="shrink-0 text-warm-500" :class="open ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" aria-hidden="true" />
     </button>
-    <AskingChoices v-if="open" class="pb-2" :name="name" :told="told" :busy="busy" :error="error" @choose="$emit('choose', $event)" />
+    <AskingChoices v-if="open" class="pb-2" :name="name" :told="told" :busy="busy" :error="error" @choose="$emit('choose', $event)" @left="$emit('left')" />
   </section>
 </template>
 
@@ -28,7 +28,7 @@ const props = defineProps({
   busy: { type: Boolean, default: false },
   error: { type: String, default: "" },
 })
-defineEmits(["choose"])
+defineEmits(["choose", "left"])
 
 const t = useV2T()
 const open = ref(false)

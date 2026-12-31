@@ -172,7 +172,7 @@ interface offers it.
   when nobody answers). For a question about a tool call, give `tool` and `args` as for
   `pre_tool_hook`, and options with the `kind` that ACP has for them: `allow_once` and
   `reject_once`, one of each. The user then sees KT's own question before a tool call, in
-  their language, with "Always allow" and "Allow everything, never ask again". Nothing is
+  their language, with "Always allow" and "Never ask again, in any conversation". Nothing is
   asked where they said one of these before, and the id of `allow_once` comes back. An
   option of the kind `allow_always` is not shown, since "Always allow" of KT stands in
   its place. `call_id` and `call_name` are as for `pre_tool_hook`. Without `tool` the

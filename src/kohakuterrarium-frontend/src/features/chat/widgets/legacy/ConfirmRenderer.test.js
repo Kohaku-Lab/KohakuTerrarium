@@ -73,8 +73,15 @@ describe("a tool approval in another language", () => {
       "允許一次",
       "這段對話裡都允許 write",
       "拒絕",
-      "全部允許，之後不再問",
+      "所有對話都不再問",
     ])
+    const mine = four.map((one) => (one.id === "never_ask" ? { ...one, reach: "mine" } : one))
+    expect(
+      show({ ...spec, options: mine })
+        .findAll("button")
+        .at(-1)
+        .text(),
+    ).toBe("我的所有對話都不再問")
     const answered = show(spec, { replied: true, repliedActionId: "deny" })
     expect(answered.get('[data-test="ui-event-answer"]').text()).toBe("→ 拒絕")
   })

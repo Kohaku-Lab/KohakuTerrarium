@@ -15,6 +15,7 @@ from kohakutui import Event
 from kohakutui.ui import Composer, Node, Text, Tree
 
 from kohakuterrarium.terminal.ktui.asked.elsewhere import Next
+from kohakuterrarium.terminal.ktui.asks import BACK
 from kohakuterrarium.terminal.ktui.keys.stack import CHAT, DETAIL, Place
 from kohakuterrarium.terminal.ktui.pages.graph.graph import GRAPH, NAME
 from kohakuterrarium.terminal.ktui.palette.elsewhere import guide_address
@@ -477,6 +478,10 @@ class Palette:
                 shell.spawn(shell.command(entry.name))
             case "model":
                 shell.spawn(shell.settings.use_model(shell.focused, which))
+            case "asks" if which.removesuffix(f"/{BACK}") != which:
+                entry = shell.entries.get(which.removesuffix(f"/{BACK}"))
+                if entry is not None:
+                    shell.spawn(shell.asks.choose(entry, BACK))
             case "asks" if which in shell.entries:
                 shell.spawn(shell.asks.open(shell.entries[which]))
             case "draws" if which in shell.entries:

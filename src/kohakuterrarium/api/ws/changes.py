@@ -96,6 +96,7 @@ from kohakuterrarium.api.ws.sources import (
     SETTINGS,
     Marks,
     Shown,
+    choice_files,
     is_empty,
 )
 from kohakuterrarium.errors import KTError
@@ -408,7 +409,7 @@ async def _audit(caller: Caller, _: str) -> Any:
 
 
 async def _settings(caller: Caller, _: str) -> Any:
-    return await run_in_io_executor(settings_stamp)
+    return await run_in_io_executor(settings_stamp, *choice_files(caller))
 
 
 async def _packages(caller: Caller, _: str) -> Any:

@@ -4,7 +4,7 @@
       <ModelRow v-for="name in agents" :key="name" :name="name" :detail="modelOfCreature(ctx.instance.value, ctx.chat, name)" :data-test="`model-agent-${name}`" @click="agent = name" />
     </template>
     <template v-else>
-      <AskingRow v-if="asking.told.value" :key="agent" :name="agent" :told="asking.told.value" :busy="asking.busy.value" :error="asking.error.value" @choose="asking.choose" />
+      <AskingRow v-if="asking.told.value" :key="agent" :name="agent" :told="asking.told.value" :busy="asking.busy.value" :error="asking.error.value" @choose="asking.choose" @left="ctx.closeSheet()" />
       <PhonePictures v-if="pictures.told.value" :key="`pictures-${agent}`" :pictures="pictures" />
       <KeyRow v-if="keys.told.value" class="kt-v2-line border-b px-4 py-2 min-h-14" :keys="keys" />
       <div class="kt-v2-float sticky top-0 z-1 px-4 pt-3 pb-2 flex items-center gap-1">

@@ -409,7 +409,7 @@ def test_what_ends_unanswered_goes_from_the_phone(tmp_path, browser):
             desk = browser.new_context(locale="en-US").new_page()
             desk.goto(f"{server.url}/?open=session/{made['moss']['session_id']}")
             never = desk.get_by_role(
-                "button", name="Allow everything, never ask again", exact=True
+                "button", name="Never ask again, in any conversation", exact=True
             ).last
             never.wait_for(timeout=SHOWN)
             # Pressed once it has stood long enough to be meant.

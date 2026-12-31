@@ -144,7 +144,7 @@ async def test_a_click_on_a_running_job_stops_that_one():
 
 async def test_every_answer_can_be_read_when_they_do_not_fit_beside_each_other():
     words = ["Allow once", "Always allow bash in this session", "Deny"]
-    words.append("Allow everything, never ask again")
+    words.append("Never ask again, in any of my conversations")
     options = [{"id": f"o{n}", "label": word} for n, word in enumerate(words)]
     app = App()
     async with app.run_test(size=(80, 30)) as pilot:

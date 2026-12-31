@@ -33,6 +33,7 @@ from kohakuterrarium.api.deps import get_service_legacy, set_service
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
 from kohakuterrarium.builtins.kt_ui.markup import convert_block
+from kohakuterrarium.builtins.plugins.permgate import asking
 from kohakuterrarium.terminal.ktui.remote.servers import running_sessions
 from kohakuterrarium.terminal.ktui import KtuiConfig, KtuiShell
 from kohakuterrarium.terminal.ktui.keys.stack import DETAIL, Place
@@ -1863,6 +1864,33 @@ class TestKtuiWorkflow:
             assert "✗  Deny" not in screen()
             router.submit_reply(UIReply(event_id="late-1", action_id="deny"))
             await asyncio.wait_for(late, 30)
+
+            # "never ask again" tells whose creatures that is about; ctrl+k takes it back
+            never = [
+                {"id": "never_ask", "label": "Never", "reach": asking.ALL},
+                {"id": "deny", "label": "Deny", "style": "danger"},
+                {"id": "allow_once", "label": "Allow once"},
+            ]
+            ends = approval("permgate_n", "", tool="n", options=never)
+            await _until(lambda: "to answer" in screen(), "it is announced")
+            await _settled()
+            app.inject({"key": "f2"})
+            await _until(
+                lambda: "in any conversation" in screen(), "how far it reaches"
+            )
+            app.inject({"key": "down"}, {"key": "enter"})
+            await asyncio.wait_for(ends, 30)
+            asking.end_with(asking.host_file(), "permgate_n")
+            await _until(
+                lambda: "All of KT no longer asks" in screen(), "whom it is about"
+            )
+            app.inject({"key": "ctrl+k"}, {"text": "ask as before"})
+            await _until(lambda: "› ? Ask as before" in screen(), "the way back")
+            app.inject({"key": "enter"})
+            await _until(
+                lambda: "asks again, as before" in screen(), "it is taken back"
+            )
+            assert not asking.host_file().exists()
 
             # answered by another client (the web UI): the card and the waiting item go away
             other = OutputEvent(

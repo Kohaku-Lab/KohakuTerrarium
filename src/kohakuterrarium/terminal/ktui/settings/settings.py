@@ -50,6 +50,7 @@ from kohakuterrarium.terminal.ktui.settings.kept import (
     SPAWNING,
     SUMMARIES,
 )
+from kohakuterrarium.terminal.ktui.keys.stack import DETAIL, Place
 from kohakuterrarium.terminal.ktui.models.items import model_id
 from kohakuterrarium.terminal.ktui.models.picker import ModelPicker
 from kohakuterrarium.terminal.ktui.models.pictures import default_words
@@ -480,6 +481,15 @@ class Settings:
             await kept.save(PROCESS, {"process": SEPARATE if separate else SAME})
             said = say("applies from the next start of KT")
         notify(said, "success")
+
+    def show_asking(self) -> None:
+        """Opens the settings on whether creatures ask before changes."""
+        shell, at = self.shell, "switch:asking"
+        if shell.mode == "fullscreen":
+            place = Place(page="settings", area=DETAIL, item=f"behaviour/{at}")
+            shell.chrome.go(place)
+        else:
+            shell.spawn(self.open("behaviour", at))
 
     async def open_page(self, section: str = "") -> None:
         """The settings of the web page."""

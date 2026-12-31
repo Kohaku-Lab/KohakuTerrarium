@@ -25,10 +25,19 @@ export function callText(args) {
     .join("\n")
 }
 
+/** The words of the answer that ends all asking: for all of KT, or for the creatures of one account. */
+const neverKey = (option) => (option?.reach === "mine" ? "touch.ask.neverMine" : OPTIONS.never_ask)
+
+/** Whether `message` is an approval that was answered with "never ask again". */
+export const endedAllAsking = (message) =>
+  message?.uiEventType === "confirm" &&
+  message.replied === true &&
+  message.repliedActionId === "never_ask"
+
 /**
  * The approval `message` asks for, or null when it is another kind of question:
- * `{ tool, covers, subagent, cwd, at, truncated, text, lines, long, allow, always, never, deny }`.
- * `covers` is what "always" holds for. A card shows only the `excerptOf` a `long` one.
+ * `{ tool, covers, subagent, cwd, at, truncated, text, lines, long, allow, always, never, neverText, deny }`.
+ * `covers` is what "always" holds for, `neverText` the key of what "never" says. A card shows only the `excerptOf` a `long` one.
  */
 export function approvalOf(message) {
   const payload = message?.payload || {}
@@ -55,6 +64,7 @@ export function approvalOf(message) {
     allow: allow.id,
     always: option("allow_session")?.id || null,
     never: option("never_ask")?.id || null,
+    neverText: neverKey(option("never_ask")),
     deny: deny.id,
   }
 }
@@ -126,8 +136,10 @@ export function confirmWords(payload, t) {
   const at = signsShown(payload?.at)
   if (!tool || !options.some(({ id }) => id === "allow_once")) return { prompt, options }
   const always = subagent ? "touch.ask.alwaysRun" : OPTIONS.allow_session
-  const label = ({ id, label }) => {
+  const label = (option) => {
+    const { id, label } = option
     if (id === "allow_session") return alwaysText(always, covers || tool, t, at)
+    if (id === "never_ask") return t(neverKey(option))
     return OPTIONS[id] ? t(OPTIONS[id], { tool }) : label
   }
   const what = deedOf(payload, t)

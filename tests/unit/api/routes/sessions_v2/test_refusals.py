@@ -52,6 +52,7 @@ ASKED = {
 CHECK = {"prompt": "x", "every_minutes": 5}
 BODY_OF = {
     "PUT asking": {"choice": "ask"},
+    "POST asking/as-before": {"question": "q"},
     "POST chat": {"message": "x"},
     "POST pearls": {"kind": "doc", "content": "x"},
     "POST pearls/{pearl_id}/versions": {"based_on": "v", "content": "x"},

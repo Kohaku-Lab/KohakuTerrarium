@@ -1,13 +1,15 @@
 import { computed, ref, watch } from "vue"
 
 import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
+import { openSettingsSection } from "@/state/settings/settingsNav"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { terrariumAPI } from "@/platform/api/api"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /**
  * Whether the creature `name()` of `session` asks before it changes something: `told` is
- * `{asks, whose, settings}` of the server, null while nothing is known or it cannot ask.
+ * `{asks, whose, settings, ended}` of the server, null while nothing is known or it cannot ask.
  * It is read again when the settings change and when the creature starts or stops working.
  */
 export function useAsking(session, name) {
@@ -29,13 +31,12 @@ export function useAsking(session, name) {
 
   const load = () => perform(terrariumAPI.getAsking).catch(() => {})
 
-  /** `ask`, `free` or `settings`; whether it worked. */
-  async function choose(choice) {
+  async function change(call) {
     if (busy.value) return false
     busy.value = true
     error.value = ""
     try {
-      await perform((sid, creature) => terrariumAPI.setAsking(sid, creature, choice))
+      await perform(call)
       return true
     } catch (err) {
       error.value = apiErrorDetail(err)
@@ -44,6 +45,12 @@ export function useAsking(session, name) {
       busy.value = false
     }
   }
+
+  /** `ask`, `free` or `settings`; whether it worked. */
+  const choose = (choice) => change((sid, name) => terrariumAPI.setAsking(sid, name, choice))
+  /** Take back the "never ask again" said on `question`; whether it worked. */
+  const askAsBefore = (question) =>
+    change((sid, name) => terrariumAPI.askAsBefore(sid, name, question))
 
   watch(
     at,
@@ -57,7 +64,16 @@ export function useAsking(session, name) {
   watch(works, load)
   useServerChanged(["settings"], load)
 
-  return { told, busy, error, load, choose }
+  return { told, busy, error, load, choose, askAsBefore }
+}
+
+/** The place in Settings that says whether creatures ask, for whoever may change it. */
+export function useAskingSettings() {
+  const auth = useAuthStore()
+  return {
+    mayOpen: computed(() => auth.mayChangeHost),
+    open: () => openSettingsSection("runtime", { anchor: "approvals" }),
+  }
 }
 
 /** The one of the three choices that holds; empty where the creature goes on as it began. */

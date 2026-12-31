@@ -50,20 +50,21 @@ class SettingsForAll:
         projects_file: Path,
     ) -> None:
         self._service = service
-        self._choice_file = choice_file
+        self.choice_file = choice_file
         self._projects_file = projects_file
         # What each worker was told last; None for one that cannot take it.
         self._told: dict[str, HostSettings | None] = {}
         service.messages.on_arrived.append(self._heed_held)
 
     def _now(self, node: str) -> HostSettings:
-        file = self._choice_file()
+        file = self.choice_file()
         return HostSettings(
             asking.is_off(file),
             load_settings(),
             asking.decision_in(file),
             load_attention(),
             self._projects(node),
+            asking.reach_in(file) == asking.ALL,
         )
 
     def _projects(self, node: str) -> tuple[dict[str, Any], ...]:
@@ -113,8 +114,9 @@ class SettingsForAll:
         button = _BUTTON_IN.get(str(answer.get("type")))
         if node in ("", HOST_NODE) or button is None:
             return
-        if asking.is_never_again(answer.get("event_id"), answer.get(button)):
-            asking.turn_off(self._choice_file())
+        question = str(answer.get("event_id"))
+        if asking.is_never_again(question, answer.get(button)):
+            asking.end_with(self.choice_file(), question)
 
     def _heed_held(self, message: Message) -> None:
         if message.kind == "input":

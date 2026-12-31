@@ -291,7 +291,12 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         (),
     ),
     "kohakuterrarium.studio.node.creature.asking": (
-        ("approvals.choose_for_one", "approvals.of_one"),
+        (
+            "approvals.choose_for_one",
+            "approvals.ended",
+            "approvals.go_back",
+            "approvals.of_one",
+        ),
         (),
     ),
     "kohakuterrarium.studio.node.creature.keys": (
@@ -389,6 +394,7 @@ for _module, (_names, _streams) in LATER.items():
 
 # The lists a page begins with, and what only the process knows of an open session.
 let_last(
+    "approvals.ended",
     "approvals.of_one",
     "audit.look",
     "gems.list",
