@@ -139,7 +139,8 @@ def test_a_reader_that_the_system_does_not_start(tmp_path, monkeypatch, where, h
     finally:
         let_go.set()
     for one in set(threading.enumerate()) - before:
-        one.join(30)
+        if one.name == "kt-start-apart":
+            one.join(30)
     # What starts after all is not left running.
     assert late and all(child.returncode is not None for child in late)
 
