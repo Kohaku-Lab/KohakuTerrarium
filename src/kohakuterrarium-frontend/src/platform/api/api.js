@@ -2120,12 +2120,20 @@ export const settingsAPI = {
   },
   /**
    * What is left of the subscription of a provider, by the sign-in of a machine.
-   * @returns {Promise<{status: 'ok'|'no_data'|'unavailable', captured_at?: number, windows: {name: string, minutes: number|null, used_percent: number, resets_at: number|null, measured_at: number|null}[]}>}
+   * @returns {Promise<{status: 'ok'|'no_data'|'unavailable', captured_at?: number, windows: {name: string, minutes: number|null, used_percent: number, resets_at: number|null, measured_at: number|null}[], reset_cards?: {id: string, kind: 'five_hour'|'week', expires_at: number|null}[]}>}
    */
   async getPlanUsage(provider, node = "_host") {
     const there = _nodeQuery(node)
     const params = { provider, ...there?.params }
     const { data } = await api.get("/usage/plan", { ...there, params })
+    return data
+  },
+  /**
+   * Use up one of the `reset_cards` of `getPlanUsage`, which nothing gives back.
+   * @returns {Promise<{outcome: 'used'|'gone'|'refused'|'unavailable'|'unknown', message?: string}>}
+   */
+  async useResetCard(provider, card, node = "_host") {
+    const { data } = await api.post("/usage/plan/reset-card", { provider, card }, _nodeQuery(node))
     return data
   },
   async getCodexUsage(node = "_host") {
