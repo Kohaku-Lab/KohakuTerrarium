@@ -25,6 +25,7 @@ export default {
       "Files changed by this command are not restored:",
       "Files changed by these commands are not restored:",
     ),
+    "change.commandsStay": "Command changes stay",
     "change.lost.size":
       "This change is too large to be kept with the conversation. It cannot be undone here.",
     "change.lost.text":
@@ -80,6 +81,7 @@ export default {
     "change.count": "{name} 改了 {n} 處",
     "change.files": "改了 {n} 個檔案",
     "change.byCommand": "用指令改的檔案不會復原：",
+    "change.commandsStay": "指令改的不會復原",
     "change.lost.size": "這個改動太大，沒有跟著對話保存，不能在這裡復原。",
     "change.lost.text": "這個檔案原本不是文字，沒有保存原本的內容，不能在這裡復原。",
     "change.why.changed": "有 {n} 處沒有動：那幾行現在已經不一樣了。",
@@ -109,6 +111,7 @@ export default {
     "change.count": "{name} 改了 {n} 处",
     "change.files": "改了 {n} 个文件",
     "change.byCommand": "用命令改的文件不会撤销：",
+    "change.commandsStay": "命令改的不会撤销",
     "change.lost.size": "这个改动太大，没有随聊天记录保存，不能在这里撤销。",
     "change.lost.text": "这个文件原来不是文本，没有保存原来的内容，不能在这里撤销。",
     "change.why.changed": "有 {n} 处没有动：那几行现在已经不一样了。",
@@ -138,6 +141,7 @@ export default {
     "change.count": "{name} が {n} か所を変更",
     "change.files": "{n} 個のファイルを変更",
     "change.byCommand": "コマンドによるファイルの変更は元に戻りません：",
+    "change.commandsStay": "コマンドの変更は残ります",
     "change.lost.size": "変更が大きすぎるため会話に保存されていません。ここでは元に戻せません。",
     "change.lost.text":
       "元のファイルがテキストではなかったため、内容は保存されていません。ここでは元に戻せません。",
@@ -169,6 +173,7 @@ export default {
     "change.count": "{name} 변경 {n}곳",
     "change.files": "파일 {n}개 변경됨",
     "change.byCommand": "명령으로 바뀐 파일은 되돌리지 않습니다:",
+    "change.commandsStay": "명령의 변경은 그대로 남음",
     "change.lost.size": "변경이 너무 커서 대화에 보관되지 않았습니다. 여기서 되돌릴 수 없습니다.",
     "change.lost.text":
       "원래 파일이 텍스트가 아니어서 내용이 보관되지 않았습니다. 여기서 되돌릴 수 없습니다.",
@@ -203,6 +208,7 @@ export default {
       "Was dieser Befehl an Dateien geändert hat, bleibt:",
       "Was diese Befehle an Dateien geändert haben, bleibt:",
     ),
+    "change.commandsStay": "Befehlsänderungen bleiben",
     "change.lost.size":
       "Diese Änderung ist zu groß, um sie beim Gespräch zu behalten. Hier lässt sie sich nicht rückgängig machen.",
     "change.lost.text":

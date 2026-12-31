@@ -374,6 +374,8 @@ describe("the changes of a turn", () => {
       props: { messages, index: 0, creature: "lead", show },
     })
     const files = () => wrapper.findAll("[data-test^='turn-file-']").length
+    expect(files()).toBe(0)
+    await tap(wrapper, "turn-changes-toggle")
     expect(files()).toBe(3)
     await tap(wrapper, "turn-changes-all")
     expect(files()).toBe(5)

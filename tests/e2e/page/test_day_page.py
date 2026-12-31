@@ -171,6 +171,7 @@ def test_a_conversation_is_the_same_while_written_and_when_read_again(
         reader = page.locator("[data-test=saved-conversation]")
         reader.locator("img[alt=shelf]").wait_for(timeout=SHOWN)
         is_whole(reader)
+        reader.locator("[data-test=turn-changes-toggle]").click()
         named = reader.locator("[data-test=turn-changes-list]")
         assert named.inner_text().split()[0] == "plan.txt"
         assert not named.locator("button").count(), "nothing is opened or undone here"
