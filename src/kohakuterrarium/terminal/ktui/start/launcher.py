@@ -181,8 +181,8 @@ def _deleted_items(count: int) -> list[dict]:
     if not count:
         return []
     said = many(count, "1 session", "{n} sessions")
-    group = say("archived sessions")
-    return [{"label": say(TITLE), "detail": said, "value": "deleted:", "group": group}]
+    way = {"label": say(TITLE), "detail": said, "value": "deleted:"}
+    return [way | {"group": say(TITLE)}]
 
 
 def _in_order(
