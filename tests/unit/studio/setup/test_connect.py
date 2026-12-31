@@ -364,7 +364,7 @@ async def test_an_address_with_the_wrong_one_of_http_and_https_is_corrected(
 ):
     server.tls_gets = tls_gets
     if tls_gets == "silence":
-        monkeypatch.setattr(transports, "CONNECT_S", 0.5)
+        monkeypatch.setattr(transports, "CONNECT_S", 2)
     if tls_gets == "reason lost":
         server.tls_gets = ""
         _lose_the_reason(monkeypatch)

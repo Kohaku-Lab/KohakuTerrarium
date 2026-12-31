@@ -108,13 +108,14 @@ class TestMediaReferences:
         artifacts.mkdir()
         (artifacts / "pic.png").write_bytes(b"PNG")
         loop_thread = threading.get_ident()
-        original_read = Path.read_bytes
+        original_open = Path.open
         reads = []
 
-        def read(path):
-            reads.append(threading.get_ident())
-            assert threading.get_ident() != loop_thread
-            return original_read(path)
+        def opened(path, *args, **kwargs):
+            if path.suffix == ".png":
+                reads.append(threading.get_ident())
+                assert threading.get_ident() != loop_thread
+            return original_open(path, *args, **kwargs)
 
         async def reply(**params):
             assert (
@@ -129,7 +130,7 @@ class TestMediaReferences:
 
             return chunks()
 
-        monkeypatch.setattr(Path, "read_bytes", read)
+        monkeypatch.setattr(Path, "open", opened)
         monkeypatch.setattr(sdk, "acompletion", reply)
         provider = module.LiteLLMProvider(model="openai/test", api_key="k")
         with session_media_scope(session):

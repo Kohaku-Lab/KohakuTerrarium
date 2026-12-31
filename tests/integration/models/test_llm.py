@@ -2431,7 +2431,7 @@ class TestLlmIntegration:
                 session_store.write_artifact("current.png", image_bytes)
                 local_url = "/api/sessions/selected/artifacts/current.png"
                 missing_url = "/api/sessions/selected/artifacts/missing.png"
-                normal_read = Path.read_bytes
+                normal_open = Path.open
                 for scenario, role, urls, expected_images, should_fail in (
                     (
                         "budget-missing-old",
@@ -2455,13 +2455,13 @@ class TestLlmIntegration:
                     requests_before = len(budget_requests)
                     reads = []
 
-                    def counted_read(path):
+                    def counted_open(path, *args, **kwargs):
                         if path.suffix == ".png" and ".artifacts" in str(path):
                             reads.append(path)
-                        return normal_read(path)
+                        return normal_open(path, *args, **kwargs)
 
                     with monkeypatch.context() as request_patch:
-                        request_patch.setattr(Path, "read_bytes", counted_read)
+                        request_patch.setattr(Path, "open", counted_open)
                         controller.conversation.append("user", "continue")
                         if should_fail:
                             with pytest.raises(
