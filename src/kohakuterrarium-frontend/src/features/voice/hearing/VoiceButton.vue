@@ -5,11 +5,13 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted } from "vue"
 
+import { displayAccelerator } from "@/platform/desktop/accelerator"
+import { isSpeakKey, speakKey } from "@/features/voice/hearing/speakKey"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * Starts and ends speaking into a message box: a press each, or one that is held. The same
- * with Ctrl+Shift+Space while `takesKeys()`; Esc throws the recording away.
+ * with the keys of `speakKey()` while `takesKeys()`; Esc throws the recording away.
  */
 const props = defineProps({
   voice: { type: Object, required: true }, // of `useVoiceInput`
@@ -22,7 +24,7 @@ const props = defineProps({
 const HOLD_MS = 450
 const { t } = useI18n()
 const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches
-const title = computed(() => t(props.voice.busy.value ? "voice.stop" : touch ? "voice.speakTouch" : "voice.speak"))
+const title = computed(() => t(props.voice.busy.value ? "voice.stop" : touch ? "voice.speakTouch" : "voice.speak", { keys: displayAccelerator(speakKey()) }))
 
 let since = 0
 let handled = false
@@ -45,23 +47,28 @@ function click() {
   handled = false
 }
 
-const isKey = (event) => event.code === "Space" && event.ctrlKey && event.shiftKey && !event.altKey
 let keySince = 0
+/** The key that is down, by its `code`. */
+let held = ""
 function onKeydown(event) {
   if (props.voice.busy.value && event.key === "Escape") {
     event.preventDefault()
     event.stopPropagation()
     return void props.voice.cancel()
   }
-  if (!isKey(event) || props.disabled || !props.takesKeys()) return
+  // It goes on repeating, and would write, when Control and Shift are let go first.
+  if (event.repeat && held === event.code) return event.preventDefault()
+  if (!isSpeakKey(event) || props.disabled || !props.takesKeys()) return
   event.preventDefault()
   if (event.repeat) return
+  held = event.code
   if (!props.voice.busy.value) keySince = event.timeStamp
   void props.voice.toggle()
 }
 function onKeyup(event) {
-  if (event.code !== "Space" || !keySince) return
-  if (event.timeStamp - keySince > HOLD_MS) void props.voice.stop()
+  if (event.code !== held) return
+  held = ""
+  if (keySince && event.timeStamp - keySince > HOLD_MS) void props.voice.stop()
   keySince = 0
 }
 onMounted(() => {

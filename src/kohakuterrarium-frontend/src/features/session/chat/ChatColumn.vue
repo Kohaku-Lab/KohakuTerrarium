@@ -385,7 +385,7 @@ function draw(drawn, message, { lastMessage }) {
 }
 function changesBelow(lastMessage) {
   const turn = turnEndedBy(lastMessage)
-  return turn ? [h(TurnChanges, { class: "kt-below-answer", messages: turn, index: turn.length - 1, creature: writer(), folded: props.narrow, show: slots.above ? showChange : null })] : []
+  return turn ? [h(TurnChanges, { class: "kt-below-answer", messages: turn, index: turn.length - 1, creature: writer(), show: slots.above ? showChange : null })] : []
 }
 
 const {

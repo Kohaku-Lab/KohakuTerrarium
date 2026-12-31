@@ -25,7 +25,7 @@ tags:
 
 ## 语音输入
 
-按一下麦克风，说话，再按一下。也可以按住说话，说完松开。快捷键是 `Ctrl+Shift+Space`，同样可以按一下或按住；`Esc` 丢弃这段录音。第一次用的时候，浏览器或系统会问你要不要让 KT 使用麦克风。
+按一下麦克风，说话，再按一下。也可以按住说话，说完松开。快捷键是 `Ctrl+Shift+Space`，Mac 上是 `⌃⇧V`（Control、Shift、V），同样可以按一下或按住；`Esc` 丢弃这段录音。第一次用的时候，浏览器或系统会问你要不要让 KT 使用麦克风。
 
 <img class="when-light" src="../pictures/voice-speak-light.webp#gh-light-mode-only" alt="正在录音的输入框，显示用来听写的模型" width="416">
 <img class="when-dark" src="../pictures/voice-speak-dark.webp#gh-dark-mode-only" alt="正在录音的输入框，显示用来听写的模型" width="416">

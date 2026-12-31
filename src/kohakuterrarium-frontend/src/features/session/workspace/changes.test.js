@@ -151,7 +151,7 @@ async function open() {
       provideChanges(() => "alice")
       return () => [
         h(ToolCallBlock, { tc: MESSAGES[1].parts[0], expanded: true }),
-        h(TurnChanges, { messages: MESSAGES, index: 1, creature: "alice", folded: true }),
+        h(TurnChanges, { messages: MESSAGES, index: 1, creature: "alice" }),
       ]
     },
   })
@@ -256,7 +256,10 @@ describe("what a creature changed", () => {
     onTheWay = () => {}
     editor.updateContent(CART, kept, editor.openFiles[CART])
 
-    // The turn takes back what is left, and says what the command did stays.
+    // The turn takes back what is left, and says what the command did stays, closed as well.
+    const line = wrapper.get("[data-test=turn-changes]")
+    expect(line.find("[data-test=turn-changes-list]").exists()).toBe(false)
+    expect(line.find("[data-test=turn-changes-commands]").exists()).toBe(true)
     await wrapper.get("[data-test=turn-changes-toggle]").trigger("click")
     expect(wrapper.get("[data-test=commands-stay]").text()).toContain("make all")
     await undoIn("[data-test=turn-changes]")

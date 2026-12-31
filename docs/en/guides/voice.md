@@ -27,8 +27,8 @@ A terminal has no microphone: ktui shows where to find this and no more.
 ## Speaking
 
 Press the microphone, speak, press it again. Or hold it and let go when you are done. With the
-keyboard it is `Ctrl+Shift+Space`, also pressed or held; `Esc` throws the recording away. The
-browser or the system asks once whether KT may use the microphone.
+keyboard it is `Ctrl+Shift+Space`, on a Mac `⌃⇧V` (Control, Shift, V), also pressed or held; `Esc`
+throws the recording away. The browser or the system asks once whether KT may use the microphone.
 
 <img class="when-light" src="../pictures/voice-speak-light.webp#gh-light-mode-only" alt="The message box while it records, with the model that listens" width="416">
 <img class="when-dark" src="../pictures/voice-speak-dark.webp#gh-dark-mode-only" alt="The message box while it records, with the model that listens" width="416">

@@ -32,6 +32,7 @@ describe("the microphone button", () => {
   afterEach(() => {
     wrapper.unmount()
     vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   /** The page is busy with something else before it hears of the next. */
@@ -48,14 +49,29 @@ describe("the microphone button", () => {
     expect(voice.state.value).toBe(state)
   })
 
+  // macOS keeps Control+Shift+Space for input sources and tells no page of it.
+  const SPACE = ["Win32", "Ctrl+Shift+Space", { code: "Space", key: " " }]
+  const V = ["MacIntel", "⌃⇧V", { code: "KeyV", key: "V" }]
   it.each([
-    ["the keys do the same", 80, "recording"],
-    ["and end it when they were held", 900, "idle"],
-  ])("%s", (_name, held, state) => {
-    const keys = { code: "Space", ctrlKey: true, shiftKey: true, cancelable: true }
+    ["the keys do the same", ...SPACE, 80, "recording"],
+    ["and end it when they were held", ...SPACE, 900, "idle"],
+    ["on a Mac others do", ...V, 80, "recording"],
+    ["and end it when they were held", ...V, 900, "idle"],
+    ["V is where the layout has it", ...V.with(2, { code: "Period", key: "V" }), 80, "recording"],
+    ["or where it is on others", ...V.with(2, { code: "KeyV", key: "М" }), 80, "recording"],
+  ])("%s (%s)", async (_name, platform, shown, pressed, held, state) => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue(platform)
+    wrapper.unmount()
+    wrapper = mount(VoiceButton, { props: { voice } })
+    expect(wrapper.attributes("title")).toContain(shown)
+    const keys = { ...pressed, ctrlKey: true, shiftKey: true, cancelable: true }
     window.dispatchEvent(at(1000, new KeyboardEvent("keydown", keys)))
     busy()
-    window.dispatchEvent(at(1000 + held, new KeyboardEvent("keyup", keys)))
+    // Control and Shift are let go first: the key goes on by itself and writes nothing.
+    const alone = new KeyboardEvent("keydown", { ...pressed, repeat: true, cancelable: true })
+    window.dispatchEvent(at(1000 + held, alone))
+    expect(alone.defaultPrevented).toBe(true)
+    window.dispatchEvent(at(1000 + held, new KeyboardEvent("keyup", pressed)))
     expect(voice.state.value).toBe(state)
   })
 })
