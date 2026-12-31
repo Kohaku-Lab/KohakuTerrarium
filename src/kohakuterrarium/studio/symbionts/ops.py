@@ -6,7 +6,7 @@ from kohakuterrarium.llm.media.stored import resolve_artifact_file
 from kohakuterrarium.studio.manage.hosts import Hosts
 from kohakuterrarium.studio.symbionts import view
 from kohakuterrarium.studio.symbionts.host import SymbiontHost
-from kohakuterrarium.studio.symbionts.questions import shown_folder
+from kohakuterrarium.studio.symbionts.given import place_for
 
 hosts = Hosts("symbionts", SymbiontHost)
 
@@ -63,9 +63,23 @@ async def work(host: SymbiontHost, *, symbiont_id: str) -> list[dict[str, Any]]:
 
 @hosts.op("user_says")
 async def user_says(
-    host: SymbiontHost, *, symbiont_id: str, text: str
+    host: SymbiontHost,
+    *,
+    symbiont_id: str,
+    text: str,
+    files: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    return await host.get(symbiont_id).user_says(text)
+    return await host.get(symbiont_id).user_says(text, files or [])
+
+
+@hosts.op("room_for")
+async def room_for(
+    host: SymbiontHost, *, symbiont_id: str, name: str
+) -> dict[str, str]:
+    """Where a file that is too large for a message is written before it: ``path`` on
+    this disk, and ``place``, by which the message names it."""
+    place = place_for(name)
+    return {"path": str(host.get(symbiont_id).folder.files / place), "place": place}
 
 
 @hosts.op("user_answers")
@@ -82,9 +96,9 @@ async def user_answers(
 
 @hosts.op("shown_file")
 async def shown_file(host: SymbiontHost, *, symbiont_id: str, path: str) -> str:
-    """Where the copy of a file that was shown with a question lies."""
+    """Where the copy of a file that it showed, or was given, lies."""
     folder, _symbiont = host.find(symbiont_id)
-    return str(resolve_artifact_file(shown_folder(folder), path))
+    return str(resolve_artifact_file(folder.files, path))
 
 
 @hosts.op("user_read")

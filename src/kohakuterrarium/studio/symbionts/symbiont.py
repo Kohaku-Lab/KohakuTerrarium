@@ -1,7 +1,7 @@
 """One Symbiont in the server that listens for it."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from typing import Any, NamedTuple
 
 from kohakuterrarium.builtins.tools.ask.outside import ask_from_outside
@@ -24,12 +24,14 @@ from kohakuterrarium.studio.manage.targets import saved_file
 from kohakuterrarium.studio.manage.views import Member, meant, sessions
 from kohakuterrarium.studio.manage.watch.read import AT_REST
 from kohakuterrarium.studio.manage.watch.watcher import Watcher
+from kohakuterrarium.studio.symbionts import given
 from kohakuterrarium.studio.symbionts.approvals import decide
 from kohakuterrarium.studio.symbionts.book import SymbiontBook
 from kohakuterrarium.studio.symbionts.messages import as_message, is_own
 from kohakuterrarium.studio.symbionts.questions import SymbiontDesk
 from kohakuterrarium.studio.symbionts.record import Symbiont, SymbiontFolder
 from kohakuterrarium.studio.symbionts.tools import tools
+from kohakuterrarium.terrarium.guest.given import read_at
 from kohakuterrarium.terrarium.guest.seat import LEAVES_AFTER as AWAY_AFTER
 from kohakuterrarium.terrarium.guest.talk import NO_TEXT, answer_text
 from kohakuterrarium.utils.logging import get_logger
@@ -90,7 +92,7 @@ class LivingSymbiont:
         self.watcher = Watcher(
             service, self._engine, symbiont, clock.now, self._changed.set
         )
-        self.questions = SymbiontDesk(symbiont.id, folder, self._add)
+        self.questions = SymbiontDesk(folder, self._add)
         self._book = SymbiontBook(folder, self.watcher, clock.now, self._add)
 
     # Life
@@ -217,11 +219,18 @@ class LivingSymbiont:
     def _is_heard(self, seq: int) -> bool:
         return seq <= self.symbiont.state.heard
 
-    async def user_says(self, text: str) -> dict[str, Any]:
-        """Words of the user from its page, with the session they looked at before."""
-        if not text.strip():
+    async def user_says(
+        self, text: str, files: Sequence[dict[str, Any]] = ()
+    ) -> dict[str, Any]:
+        """Words of the user from its page, with the session they looked at before.
+
+        ``files`` are message parts with pictures and files, see :func:`given.keep`.
+        """
+        if not text.strip() and not files:
             raise InvalidRequestError("The message is empty.")
         said = {"kind": "user", "wake": True, "text": text}
+        if files:
+            said["files"] = await asyncio.to_thread(given.keep, self.folder, files)
         if asked := self.questions.named_open():
             said["may_answer"] = asked
         if seen := await looked_at(self._service):
@@ -289,7 +298,7 @@ class LivingSymbiont:
                     ):
                         self.symbiont.state.heard = after["seq"]
                         self.save()
-                    messages = [as_message(e, self.name) for e in found]
+                    messages = await self._told(found)
                     return {"messages": messages, "cursor": after}
                 left = deadline - loop.time()
                 if left <= 0:
@@ -319,7 +328,24 @@ class LivingSymbiont:
             entries = [e for e in entries if e["at"] > float(after)]
         if last is not None:
             entries = entries[-max(1, int(last)) :]
-        return {"messages": [as_message(e, self.name) for e in entries]}
+        return {"messages": await self._told(entries)}
+
+    async def _told(self, entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """The entries as it reads them, with the place of each file."""
+
+        def told(entry: dict[str, Any]) -> dict[str, Any]:
+            lines, files = given.named(self.folder, entry)
+            if lines:
+                text = "\n".join(filter(None, [entry["text"], lines]))
+                entry = {**entry, "text": text}
+            return {**as_message(entry, self.name), "files": files}
+
+        return await asyncio.to_thread(lambda: [told(entry) for entry in entries])
+
+    async def _file(self, body: dict[str, Any]) -> dict[str, Any]:
+        """A part of a file it was given, for one that cannot open its place."""
+        file, at = str(body.get("file") or ""), read_at(body)
+        return await asyncio.to_thread(given.piece, self.folder, file, at)
 
     async def _again(self, body: dict[str, Any]) -> dict[str, Any]:
         read = await self._read({"last": LOOK_BACK})
@@ -538,6 +564,7 @@ _VERBS: dict[str, _Handler] = {
     "hang_up": LivingSymbiont._hang_up,
     "read": LivingSymbiont._read,
     "again": LivingSymbiont._again,
+    "file": LivingSymbiont._file,
     "listen": LivingSymbiont._listen,
     "decide": LivingSymbiont._decide,
     "tools": LivingSymbiont._tools,

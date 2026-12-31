@@ -116,15 +116,17 @@ once, tell it in its own program to read KT. KT does not open a conversation tha
 
 ## Pictures and files
 
-In a session, give a symbiont pictures and files as you give them to a creature: paste or attach them in its own
-chat, or in a channel it hears. The message tells it the name and the place of each, and it opens them with its own
+Give a symbiont pictures and files as you give them to a creature: paste, drag or attach them in its own
+chat, in a channel it hears, or on the page of an agent that manages the whole KT. The message tells it the name and the place of each, and it opens them with its own
 program. Claude Code looks at a picture this way.
 
 When it runs on another computer or in a container, or its program lets it open files only in its own folder, it
 fetches what you gave it with `kt-link get`. The copies lie in `kt-link-files` in the folder it works in, which Git
 leaves out. It gets only files of messages it may read.
 
-The page of an agent that manages the whole KT takes text only. Write the path of the file to it.
+What you give an agent that manages the whole KT is kept with its record and goes when you delete that. An agent that
+came through [an address of its own](connect-agents.md), such as ChatGPT, cannot run `kt-link`: it gets pictures and files
+up to 5 MB with your message.
 
 ## Normal and privileged
 

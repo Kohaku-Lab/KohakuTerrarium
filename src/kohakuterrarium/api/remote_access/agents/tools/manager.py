@@ -1,16 +1,27 @@
 """An agent that may manage KT: a Symbiont that comes through its own tools."""
 
+import base64
 import json
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
 
-from mcp.types import CallToolResult, TextContent, Tool
+from mcp.types import (
+    BlobResourceContents,
+    CallToolResult,
+    EmbeddedResource,
+    ImageContent,
+    TextContent,
+    TextResourceContents,
+    Tool,
+)
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.accounts.users import get_user_by_id
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.remote_access.agents.store import Agent
+from kohakuterrarium.core.given.part import PICTURE_TYPES
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.mcp.sdk import made
 
@@ -20,6 +31,8 @@ if TYPE_CHECKING:
 _NEWS = "kt_news"
 _LONGEST_WAIT = 25
 _FIRST = 20
+# Of the newest files the user gave, so many and so large go along with the news.
+_FILES, _FILE_BYTES = 8, 5 * 1024 * 1024
 _NEWS_TOOL = made(
     Tool,
     name=_NEWS,
@@ -99,11 +112,11 @@ class Managers:
         self, agent: Agent, name: str, args: dict[str, Any]
     ) -> CallToolResult:
         if name == _NEWS:
-            return _said(await self._news(agent, float(args.get("wait") or 0)))
+            return await self._news(agent, float(args.get("wait") or 0))
         answer = await self._request(agent, "call", {"tool": name, "args": args})
         return _said(answer["text"], failed=answer["failed"])
 
-    async def _news(self, agent: Agent, wait: float) -> str:
+    async def _news(self, agent: Agent, wait: float) -> CallToolResult:
         cursor = self._read.get(agent.manager)
         if cursor is None:
             self._read[agent.manager] = (
@@ -116,8 +129,28 @@ class Managers:
             self._read[agent.manager] = found["cursor"]
         messages = found["messages"]
         if not messages:
-            return "Nothing new."
-        return json.dumps(messages, ensure_ascii=False, default=str)
+            return _said("Nothing new.")
+        told = _said(json.dumps(messages, ensure_ascii=False, default=str))
+        files = [file for message in messages for file in message.get("files", ())]
+        for file in files[-_FILES:]:
+            piece = await self._request(agent, "file", {"file": file["id"]})
+            if piece["size"] <= _FILE_BYTES:
+                told.content.append(_shown(file, piece["data"]))
+        return told
+
+
+def _shown(file: dict[str, Any], data: str) -> ImageContent | EmbeddedResource:
+    """A file the user gave, for an agent that cannot open it at its place."""
+    if file["mime"] in PICTURE_TYPES:
+        return made(ImageContent, type="image", data=data, mimeType=file["mime"])
+    about = {"uri": f"kt://given/{file['id']}/{quote(file['name'])}"}
+    about["mimeType"] = file["mime"]
+    try:
+        text = base64.b64decode(data).decode("utf-8")
+        resource = made(TextResourceContents, text=text, **about)
+    except UnicodeDecodeError:
+        resource = made(BlobResourceContents, blob=data, **about)
+    return made(EmbeddedResource, type="resource", resource=resource)
 
 
 def _said(text: str, *, failed: bool = False) -> CallToolResult:

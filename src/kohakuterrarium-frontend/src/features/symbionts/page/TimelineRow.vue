@@ -2,8 +2,12 @@
   <li v-if="question" class="py-1.5" data-test="symbiont-question-row">
     <UIEventBlock :message="question" @reply="({ actionId, values }) => $emit('answer', question.eventId, actionId, values)" />
   </li>
-  <li v-else-if="view.side === 'user'" class="py-1.5 flex justify-end" data-test="symbiont-user">
-    <p class="m-0 max-w-[85%] px-3.5 py-2 rounded-2xl rounded-br-md bg-iolite/12 kt-text-body text-warm-800 dark:text-warm-100 whitespace-pre-line break-words select-text" :title="time">
+  <li v-else-if="view.side === 'user'" class="py-1.5 flex flex-col items-end gap-1.5" data-test="symbiont-user">
+    <template v-for="file in entry.files || []" :key="file.url">
+      <MediaImage v-if="SHOWN.includes(file.mime)" class="max-w-[85%]" :src="file.url" :name="file.name" :alt="file.name" />
+      <GivenFile v-else class="!max-w-[85%]" :file="{ ...file, path: file.url }" data-test="symbiont-file" />
+    </template>
+    <p v-if="view.text" class="m-0 max-w-[85%] px-3.5 py-2 rounded-2xl rounded-br-md bg-iolite/12 kt-text-body text-warm-800 dark:text-warm-100 whitespace-pre-line break-words select-text" :title="time">
       <template v-if="answered"
         ><span class="block kt-text-caption text-warm-500">{{ answered.title }}</span
         >→ {{ answered.text }}</template
@@ -32,6 +36,9 @@ import { computed, ref } from "vue"
 import { changedText } from "@/state/settings/changedText"
 import { clockTime, shown } from "@/features/symbionts/model/timeline"
 import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
+import { MediaImage } from "@/features/markdown/media/MediaPreview"
+import { PICTURE_TYPES as SHOWN } from "@/features/chat/composer/chatAttachments"
+import GivenFile from "@/features/chat/message/given/GivenFile.vue"
 import UIEventBlock from "@/features/chat/message/UIEventBlock.vue"
 import { answerIn } from "@/features/questions/model"
 import { useI18n } from "@/platform/i18n/i18n"
