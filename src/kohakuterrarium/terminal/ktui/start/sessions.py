@@ -9,7 +9,7 @@ Attached to a server, the sessions are those that the server lists, and it resum
 import asyncio
 import os
 import time
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -49,11 +49,15 @@ from kohakuterrarium.studio.persistence.listed.rows import (
     saved_files,
 )
 from kohakuterrarium.studio.persistence.files.known_as import NAMING_KEYS
+from kohakuterrarium.studio.persistence.listed.in_project import (
+    ProjectHere,
+    project_of_saved,
+)
 from kohakuterrarium.studio.persistence.listed.marked import by_marks
 from kohakuterrarium.studio.persistence.listed.waiting import to_decide_in_files
 from kohakuterrarium.studio.persistence.session_index.current import CurrentEntries
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
-from kohakuterrarium.studio.persistence.session_index.folding import called
+from kohakuterrarium.studio.persistence.session_index.folding import Place, called
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     read_entry_from_disk,
 )
@@ -93,19 +97,32 @@ def saved_sessions(
     each of the two. ``waits`` is what a server says of how much waits in them. Blocking.
     """
     with one_look():
-        return _saved_sessions(limit, waits or {})
+        return _saved_sessions(limit, waits or {}, None)[0]
 
 
-def _saved_sessions(limit: int | None, waits: Mapping[str, int]) -> list[SavedEntry]:
+def _saved_sessions(
+    limit: int | None, waits: Mapping[str, int], live: Iterable[Place] | None
+) -> tuple[list[SavedEntry], ProjectHere | None]:
+    """:func:`saved_sessions`; with ``live``, the places of what runs, first those of the
+    project of the working folder, and that project."""
     root = session_dir()
     files = saved_files(root) if root.exists() else []
     if not files:
-        return []
+        return [], None
     now, known = time.time(), CurrentEntries(root)
     found = by_marks(by_last_use(files, known.last_active), known)
+    project = None if live is None else project_of_saved(root, live)
+    ours, seen = [], found.seen
+    if project is not None:
+        ours, seen = project.apart(seen, files, known)
+    here = {row.path for row in ours}
     entries: dict[str, SavedEntry] = {}
-    for paths, apart in ((found.seen, False), (found.away, True)):
-        for row in listed(paths, files, limit, known.alone):
+    for rows, apart in (
+        (ours[:limit], False),
+        (listed(seen, files, limit, known.alone), False),
+        (listed(found.away, files, limit, known.alone), True),
+    ):
+        for row in rows:
             if str(row.path) in entries:
                 continue
             seconds = now - max(last_use(path, known.last_active) for path in row.parts)
@@ -118,9 +135,10 @@ def _saved_sessions(limit: int | None, waits: Mapping[str, int]) -> list[SavedEn
                 files=tuple(path.name for path in (*row.parts, *row.joined)),
                 pinned=not found.marks.pinned.isdisjoint(row.names),
                 apart=apart,
+                here=row.path in here,
             )
             entries[str(row.path)] = entry.telling(entry.about)
-    return list(entries.values())
+    return list(entries.values()), project
 
 
 def _words(saved: SessionIndexEntry) -> str:
@@ -198,9 +216,14 @@ def count_to_decide(count: int) -> str:
     )
 
 
-def recent_sessions(waits: Mapping[str, int] | None = None) -> list[SavedEntry]:
-    """The newest of :func:`saved_sessions`, for the launcher. Blocking."""
-    return saved_sessions(RECENT, waits)
+def recent_sessions(
+    waits: Mapping[str, int] | None = None, live: Iterable[Place] = ()
+) -> tuple[list[SavedEntry], ProjectHere | None]:
+    """The newest of :func:`saved_sessions`, for the launcher: first those ``here``, in the
+    project that the working folder is in, and that project. ``live`` has the places of the
+    sessions that run. Blocking."""
+    with one_look():
+        return _saved_sessions(RECENT, waits or {}, live)
 
 
 def saved_name(session: str) -> str:

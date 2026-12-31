@@ -10,8 +10,16 @@ from urllib.parse import quote
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.session.run_state import STOP_AWAY, STOP_COMING, STOP_ELSEWHERE
 from kohakuterrarium.session.search.query import searched_words
+from kohakuterrarium.studio.persistence.listed.in_project import (
+    ProjectHere,
+    project_here,
+)
 from kohakuterrarium.studio.persistence.listed.reach import away_words, out_of_reach
-from kohakuterrarium.studio.persistence.projects import SessionMarks, out_of_sight
+from kohakuterrarium.studio.persistence.projects import (
+    ProjectView,
+    SessionMarks,
+    out_of_sight,
+)
 from kohakuterrarium.studio.persistence.session_index.said.finding import (
     PATIENCE,
     SaidPlaces,
@@ -21,6 +29,7 @@ from kohakuterrarium.terminal.ktui.remote.resuming import resumed
 from kohakuterrarium.terminal.ktui.remote.servers import (
     OPEN,
     client_of,
+    is_here,
     refusal,
     said_below,
     shown_name,
@@ -73,6 +82,21 @@ async def _marks_of(http: "httpx.AsyncClient") -> SessionMarks:
         return SessionMarks(frozenset(found["pinned"]), frozenset(found["hidden"]))
     except (httpx.HTTPError, ValueError, KeyError, TypeError):
         return SessionMarks()
+
+
+async def project_at(url: str) -> ProjectHere | None:
+    """The project of the server at ``url`` that the working folder is in; None for a server
+    on another computer, whose folders are not those here."""
+    if not is_here(url):
+        return None
+    try:
+        async with client_of(url) as http:
+            asked = {"include_hidden": "true"}
+            response = await http.get("/api/projects", params=asked, timeout=30)
+            records = response.raise_for_status().json()["projects"]
+        return project_here(ProjectView(records, {}))
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        return None
 
 
 def names_of(row: Row) -> tuple[str, ...]:
@@ -256,6 +280,7 @@ __all__ = [
     "entry_of",
     "machines_of",
     "names_of",
+    "project_at",
     "resume",
     "rows_of",
     "said_at",

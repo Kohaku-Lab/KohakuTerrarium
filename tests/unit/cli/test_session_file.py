@@ -145,6 +145,25 @@ def test_without_a_name_the_recent_ones_are_listed(saved, monkeypatch, capsys):
     assert saved[0].stat().st_mtime == before
 
 
+def test_those_of_the_project_one_stands_in_come_first(monkeypatch, tmp_path, capsys):
+    """However many they are, some of the others keep their number."""
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+    for folder in ("sessions", "ours/src", "theirs"):
+        (tmp_path / folder).mkdir(parents=True)
+    for number in range(16):
+        folder = tmp_path / ("ours" if number < 12 else "theirs")
+        name = f"{folder.name}{number:02}"
+        _talked_to(tmp_path / "sessions" / f"{name}.kohakutr", number, pwd=str(folder))
+    monkeypatch.chdir(tmp_path / "ours" / "src")
+    _answers(monkeypatch, "", "11", "14", "")
+    assert resolve_session(None).stem == "ours11"
+    assert resolve_session(None).stem == "theirs15"
+    assert resolve_session(None) is None, "ten of the project and three others"
+    monkeypatch.chdir(tmp_path)
+    assert resolve_session(None).stem == "theirs15", "no project: as they were used"
+    assert resolve_session(None, last=True).stem == "theirs15"
+
+
 def test_a_title_finds_its_session_and_two_of_the_same_are_asked_about(
     saved, tmp_path, monkeypatch, capsys
 ):

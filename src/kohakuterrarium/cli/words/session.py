@@ -9,6 +9,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Ab jetzt alles davon in dieser Sitzung verwenden? [y/N] ",
     ),
     # Which session
+    "In this project:": (
+        "這個專案：",
+        "这个项目：",
+        "このプロジェクト：",
+        "이 프로젝트:",
+        "In diesem Projekt:",
+    ),
     "Recent sessions:": (
         "最近的對話：",
         "最近的对话：",

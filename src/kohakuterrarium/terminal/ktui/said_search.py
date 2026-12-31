@@ -21,10 +21,12 @@ PART_CELLS = 200
 
 @dataclass(frozen=True)
 class SavedEntry(Entry):
-    """A saved session in a list; ``files`` names every file that the row stands for."""
+    """A saved session in a list; ``files`` names every file that the row stands for,
+    ``here`` says that it works in the project of the folder ktui was started in."""
 
     files: tuple[str, ...] = ()
     pinned: bool = False
+    here: bool = False
 
     @property
     def marks(self) -> str:

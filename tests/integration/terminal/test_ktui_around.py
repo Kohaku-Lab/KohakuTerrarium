@@ -15,7 +15,9 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terminal.ktui.asked import interactions
+from kohakuterrarium.terminal.ktui.remote.servers import running_everywhere
 from kohakuterrarium.terminal.ktui.shell import shell
+from kohakuterrarium.terminal.ktui.start import launcher
 from kohakuterrarium.terminal.launch.ktui_remote import attach_ktui
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -49,6 +51,97 @@ def test_the_kt_around_a_session_is_used_from_ktui(monkeypatch, tmp_path):
             asyncio.run(_story(url, tmp_path, monkeypatch))
     finally:
         set_service(None)
+
+
+def test_kt_opened_in_a_project_shows_the_sessions_of_the_project_first(
+    monkeypatch, tmp_path
+):
+    """Two run and two are saved, one of each in the project "ours", which the page has.
+    From a folder in it they come first, in the list of this computer, in that of the
+    server and in that of ``kt attach``; from a folder of no project nothing is first.
+    """
+    sessions = tmp_path / "sessions"
+    for name in ("sessions", "alice", "ours/src", "theirs", "nowhere"):
+        (tmp_path / name).mkdir(parents=True)
+    (tmp_path / "alice" / "config.yaml").write_text(
+        CREATURE.format(name="alice"), encoding="utf-8"
+    )
+    monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
+    monkeypatch.setattr(launcher, "_runnable_items", list)
+    set_service(LocalTerrariumService(Terrarium(session_dir=str(sessions))))
+    try:
+        with serving(create_app()) as url:
+            monkeypatch.setenv("KT_SERVER_URL", url)
+            asyncio.run(_from_a_folder(url, tmp_path, monkeypatch))
+    finally:
+        set_service(None)
+
+
+async def _from_a_folder(url: str, folder: Path, monkeypatch) -> None:
+    active = "/api/sessions/active"
+    async with httpx.AsyncClient(base_url=url, timeout=60) as http:
+
+        async def begun(title: str, at: str) -> str:
+            body = {"config_path": str(folder / "alice"), "pwd": str(folder / at)}
+            made = await http.post(f"{active}/creature", json=body)
+            session = made.json()["session_id"]
+            named = f"/api/sessions/{session}/title"
+            (await http.put(named, json={"title": title})).raise_for_status()
+            return session
+
+        saved = await http.post("/api/projects", json={"path": str(folder / "ours")})
+        saved.raise_for_status()
+        for title, at in (("Parser tests", "ours/src"), ("Trip", "theirs")):
+            session = await begun(title, at)
+            (await http.delete(f"{active}/{session}")).raise_for_status()
+        limiter = await begun("Rate limiter", "ours")
+        shopping = await begun("Shopping", "theirs")
+
+    async def chosen(opening, *keys: str, shows: set[str]) -> tuple[str, str] | None:
+        """What ``keys`` choose in the list, which opens with the sessions ``shows``."""
+        app = App(backend="test", size=(120, 30), interrupt="event")
+        choosing = asyncio.create_task(opening(app))
+        try:
+            terminal = Terminal(app)
+            await wait_until(lambda: app.running, what="the list")
+            await terminal.shows(*shows)
+            titles = {"Parser tests", "Trip", "Rate limiter", "Shopping"}
+            assert {one for one in titles if one in terminal.screen} == shows
+            terminal.keys(*keys)
+            return await asyncio.wait_for(choosing, 60)
+        finally:
+            app.stop()
+            choosing.cancel()
+
+    def here(app: App):
+        return launcher.launch(None, app)
+
+    def there(app: App):
+        return launcher.launch(url, app)
+
+    async def attached(app: App):
+        return await launcher.pick_running(url, await running_everywhere(url), app)
+
+    ours = {"Rate limiter", "Parser tests"}
+    monkeypatch.chdir(folder / "ours" / "src")
+    first = ("attach", f"{url}|{limiter}")
+    assert await chosen(here, "enter", shows=ours) == first
+    verb, path = await chosen(here, "down", "enter", shows=ours)
+    assert (verb, Path(path).parent) == ("resume", folder / "sessions")
+    assert await chosen(there, "enter", shows=ours) == first
+    away = await chosen(here, "left", "down", "enter", "enter", shows=ours)
+    assert away == ("attach", f"{url}|{shopping}"), "the others are one group further"
+    assert await chosen(attached, "enter", shows={"Rate limiter"}) == (url, limiter)
+
+    monkeypatch.chdir(folder / "nowhere")
+    running = {"Rate limiter", "Shopping"}
+    for opening in (here, there, attached):
+        assert await chosen(opening, "esc", shows=running) is None
+
+    # The server goes on with a saved one of the project itself.
+    monkeypatch.chdir(folder / "ours")
+    verb, value = await chosen(there, "down", "enter", shows=ours)
+    assert verb == "attach" and value not in (first[1], away[1])
 
 
 async def _story(url: str, folder: Path, monkeypatch) -> None:

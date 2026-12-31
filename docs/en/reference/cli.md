@@ -169,7 +169,9 @@ Positional:
 
 - `session`: title (or what the lists show for a session without one), file name, a
   part of either, or full path. Omit for an
-  interactive picker of the 10 most-recent sessions.
+  interactive picker of the 10 most-recent sessions. In a folder of a
+  [project](../guides/sessions.md#projects) up to 10 of that project come first, then at least 3
+  others.
 
 Flags:
 

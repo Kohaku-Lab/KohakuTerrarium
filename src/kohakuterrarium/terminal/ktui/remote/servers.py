@@ -156,6 +156,11 @@ def server_url(explicit: str | None = None) -> str:
     return DEFAULT_URL
 
 
+def is_here(url: str) -> bool:
+    """Whether the server at ``url`` is on this computer, and names its folders."""
+    return is_loopback(urlsplit(url).hostname or "")
+
+
 def local_urls(explicit: str | None = None) -> list[str]:
     """Where to look for sessions: :func:`server_url`, then, when nobody named a server,
     the others of this user on this machine."""
@@ -245,7 +250,7 @@ _AGENT = f"ktui ({platform.system().replace('Darwin', 'Macintosh')})"
 
 
 def _given(url: str, seconds: float | None = 5) -> dict[str, Any]:
-    here = is_loopback(urlsplit(url).hostname or "")
+    here = is_here(url)
     return {
         "base_url": url,
         "headers": {"User-Agent": _AGENT} | dict(way_in(url).headers),
@@ -377,7 +382,8 @@ def said_below(row: dict[str, Any]) -> str:
 async def _with_names(url: str) -> list[dict]:
     """The running sessions, each with the name of its file as ``saved_name``, what it is
     called as ``shown``, what stands below that as ``about``, how much waits for the user
-    in it as ``to_decide`` and whether KT keeps it for itself (``kept``)."""
+    in it as ``to_decide``, whether KT keeps it for itself (``kept``) and where it works
+    (``place``, ``pwd``, ``also_in``)."""
     said = await asyncio.gather(*(_answered(url, path) for path in (RUNNING, OPEN)))
     if said.count(None) == 1:
         # The server is there: on a busy computer one question may come too late.
@@ -396,6 +402,7 @@ async def _with_names(url: str) -> list[dict]:
             "about": said_below(row),
             "to_decide": row.get("to_decide") or 0,
             "kept": bool(row.get("kept_by")),
+            **{key: row.get(key) for key in ("place", "pwd", "also_in")},
         }
         for one in running
         if one.get("session_id")
