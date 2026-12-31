@@ -126,17 +126,27 @@ class Keeper:
 
     def of(self, user: User | None) -> AccountManagers:
         """The managers for the account of a request."""
-        isolated = self._isolated
-        if isolated and user is None:
+        return AccountManagers(self, self._account_of(user))
+
+    def _account_of(self, user: User | None) -> User | None:
+        """The account that ``user`` works in now, None in a server without accounts."""
+        if not self._isolated:
+            return None
+        if user is None:
             raise HTTPException(401, self.WHOSE)
-        return AccountManagers(self, user if isolated else None)
+        return user
 
     async def ask(self, user: User | None, operation: str, /, **args: Any) -> Any:
-        name, service = _name(user), self._service(user)
-        if self._asked.get(name) is not service:
-            async with self._lock:
-                await self._move_to(name, service)
-        account = await asyncio.to_thread(self._account, user, service)
+        while True:
+            user = self._account_of(user)
+            name, service = _name(user), self._service(user)
+            if self._asked.get(name) is not service:
+                async with self._lock:
+                    await self._move_to(name, service)
+            account = await asyncio.to_thread(self._account, user, service)
+            if self._asked.get(name) is service:
+                break
+            # Its managers ended meanwhile: accounts were turned on or off.
         found = await ask_here(
             service, f"{self.KIND}.{operation}", account=account, **args
         )

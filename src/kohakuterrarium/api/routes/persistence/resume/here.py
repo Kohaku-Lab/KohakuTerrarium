@@ -19,12 +19,12 @@ from kohakuterrarium.api.routes.persistence.resume.preflight_metadata import (
     MetadataReader,
     read_local_preflight,
 )
-from kohakuterrarium.api.routes.persistence.resume.rest import wait_for_the_rest
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.own.resuming import is_unread
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.images import MissingResumeImagesError
 from kohakuterrarium.session.store.workspace_move import read_resume_workspace_meta
+from kohakuterrarium.studio.persistence.resume.rest import wait_for_the_rest
 from kohakuterrarium.studio.persistence.resume.resume import (
     resume_session as studio_resume,
 )

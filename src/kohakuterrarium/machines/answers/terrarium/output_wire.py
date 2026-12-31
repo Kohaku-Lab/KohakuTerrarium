@@ -434,6 +434,9 @@ class TerrariumOutputWireAdapter:
             return {"delivered": False, "error": "target not found locally"}
         if local_graph_id != target_graph_id:
             return {"delivered": False, "error": "target graph mismatch"}
+        if local_graph_id in self._engine._restoring_stores:
+            # Its file, which knows what came before, is not there yet.
+            return {"delivered": False, "error": "target not running", "coming": True}
         event = _event_from_dict(dict(body.get("event", {})))
         if event.context.get(WAITS):
             creator = self._engine._creatures[target_creature_id]

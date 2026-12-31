@@ -111,7 +111,10 @@ class GemHost:
         async with self._lock:
             living, self._living = list(self._living.values()), {}
             for gem in living:
-                await gem.stop()
+                try:
+                    await gem.stop()
+                except Exception:  # noqa: BLE001 - it lives on elsewhere all the same
+                    logger.exception("A Gems did not stop well", gem=gem.name)
                 gem.folder.lock.release()
 
     def _saved(self) -> list[Path]:

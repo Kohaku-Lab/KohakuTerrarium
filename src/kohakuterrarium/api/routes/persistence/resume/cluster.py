@@ -32,13 +32,13 @@ from kohakuterrarium.api.routes.persistence.resume.remote import (
     RemoteMirrorSnapshot,
     snapshot_mirror,
 )
-from kohakuterrarium.api.routes.persistence.resume.rest import wait_for_the_rest
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.machines.holder import TEAM_KEY
 from kohakuterrarium.session.machines.unanswered import cut_short
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.models import saved_models
 from kohakuterrarium.studio.node.sessions.here import paths_here
+from kohakuterrarium.studio.persistence.resume.rest import wait_for_the_rest
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.cluster.fold import home_member
 from kohakuterrarium.studio.sessions.handles import Session

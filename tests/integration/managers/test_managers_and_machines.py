@@ -34,6 +34,7 @@ from kohakuterrarium.studio.symbionts.host import SymbiontHost
 from kohakuterrarium.terrarium import LocalTerrariumService
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
+from kohakuterrarium.utils.file.lock import FileLock
 from kohakuterrarium.utils.timing.happenings import Happening
 
 from tests.helpers.managers.gem_life import CREATURE, MONDAY, call, new_life
@@ -586,11 +587,17 @@ async def _resumed_there(shop, word):
     # A question outlives the end of its session; the answer brings that back.
     await shop.asks_before_tools(False)
     assert _remarks(shop.far()) == {"Take the fix?": ["Ruby: It has no test yet"]}
+    # Another program has the copy here open to write: what comes for it waits meanwhile.
+    copy = FileLock(f"{shop.cluster.node.mirror.path_of(word)}.lock")
+    copy.acquire()
     await shop.gem("kt_send", to=word, text="hand it in")
     await shop.woken("Take it in?")
+    asyncio.get_running_loop().call_later(2, copy.release)
     await shop.gem("kt_change", action="stop", at=word)
     waiting = await shop.gem("kt_look", at="waiting")
-    asked = re.search(rf"({word}/q_\S+) .*does not run.*Take it in", waiting)[1]
+    asked = re.search(rf"({word}/q_\S+) .*does not run.*Take it in", waiting)
+    assert asked, waiting
+    asked = asked[1]
     said = await shop.gem("kt_send", to=asked, text="With pleasure")
     assert "has your answer" in said, said
     shop.only_there(word)

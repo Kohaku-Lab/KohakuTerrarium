@@ -858,8 +858,8 @@ class LocalTerrariumService(
         sender_id: str | None = None,
         outside: Mapping[str, str] | None = None,
     ) -> SentToChannel:
-        # Local-mode imports kept module-level (ChannelMessage); avoid
-        # in-function imports per CLAUDE.md.
+        # What is sent while the session is being resumed is recorded nowhere.
+        await self._engine._restoring_stores.until_over(graph_id)
         env = self._engine._environments.get(graph_id)
         if env is None:
             raise KeyError(f"graph {graph_id!r} not found")

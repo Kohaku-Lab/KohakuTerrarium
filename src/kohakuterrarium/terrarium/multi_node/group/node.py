@@ -99,13 +99,15 @@ async def deliver(
 ) -> str:
     """Give a message of a group tool to a creature here; why not, or empty.
 
-    One that is sent again counts once.
+    One that is sent again counts once; for a creature whose session is being resumed
+    it waits until the file of that can tell.
     """
     key = (creature_id, message_id)
     if key in _seen:
         with suppress(KeyError):
             await until_kept(service.engine.get_creature(creature_id).agent)
         return ""
+    await service.engine.until_restored(creature_id)
     target = service.engine.get_creature(creature_id)
     store = getattr(target.agent, "session_store", None)
     if await was_taken_in(store, message_id) or key in _seen:

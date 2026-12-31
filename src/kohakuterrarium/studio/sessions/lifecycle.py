@@ -741,7 +741,7 @@ async def _stop_session(
 ) -> list[dict[str, str]]:
     """Stop a session with its team; what of it is just being resumed gives way."""
     how = "ended" if end_conversation else "stopped"
-    files = _files_elsewhere(service, session_id)
+    files = files_elsewhere(service, session_id)
     async with one_end(*files, how=how) as gave_way:
         try:
             return await _stop_now(
@@ -770,7 +770,7 @@ def _keeps_copies(service) -> bool:
     return is_host and service.mirror is not None
 
 
-def _files_elsewhere(service, session_id: str) -> list[Path]:
+def files_elsewhere(service, session_id: str) -> list[Path]:
     """The files here of the session and its team, but for those that run here."""
     if not _keeps_copies(service):
         return []

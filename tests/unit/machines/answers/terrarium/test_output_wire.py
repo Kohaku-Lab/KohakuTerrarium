@@ -234,7 +234,9 @@ class TestWorkerDelivery:
         target.agent._running = running
         adapter = TerrariumOutputWireAdapter(
             SimpleNamespace(
-                _creatures={target.creature_id: target}, arrivals=Arrivals()
+                _creatures={target.creature_id: target},
+                arrivals=Arrivals(),
+                _restoring_stores={},
             ),
             _Messenger("worker-b"),
         )
@@ -253,7 +255,8 @@ class TestWorkerDelivery:
             _creatures={
                 target.creature_id: target,
                 foreign.creature_id: foreign,
-            }
+            },
+            _restoring_stores={},
         )
         adapter = TerrariumOutputWireAdapter(engine, messenger)
         result = await adapter._dispatch(
