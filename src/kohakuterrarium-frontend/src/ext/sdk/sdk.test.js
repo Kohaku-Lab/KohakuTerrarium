@@ -127,6 +127,7 @@ describe("UI SDK surface", () => {
   it("checks version ranges", () => {
     expect(satisfiesRange(SDK_VERSION, ">=1,<2")).toBe(true)
     expect(satisfiesRange(SDK_VERSION, ">=1.1,<2")).toBe(true)
+    expect(satisfiesRange(SDK_VERSION, ">=1.4,<2")).toBe(true)
     expect(satisfiesRange("1.4.2", "^1.2")).toBe(true)
     expect(satisfiesRange("2.0.0", "^1.2")).toBe(false)
     expect(satisfiesRange("1.2.9", "~1.2")).toBe(true)

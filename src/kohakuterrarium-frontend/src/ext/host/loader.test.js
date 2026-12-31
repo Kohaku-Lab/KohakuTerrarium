@@ -204,6 +204,17 @@ describe("ui extension loader", () => {
   it("loads a declared voice recognizer on demand and rejects pending work on unload", async () => {
     const engine = async ({ samples, language }) => `${samples.length}:${language}`
     let waiting = null
+    let liveWaiting = null
+    const live = async ({ audio, language, signal, preview }) => {
+      if (language === "wait") {
+        liveWaiting = signal
+        return new Promise(() => {})
+      }
+      let count = 0
+      for await (const chunk of audio) count += chunk.length
+      preview(`${count}`)
+      return `live:${count}:${language}`
+    }
     setLoaderDeps({
       builtinPackages: () => [],
       enableCompiler: async () => true,
@@ -212,24 +223,29 @@ describe("ui extension loader", () => {
         imported.push(url)
         return {
           default: (kt) => {
-            kt.registerVoiceRecognizer("ear", (request) => {
-              if (request.language === "wait") {
-                waiting = request.signal
-                return new Promise(() => {})
-              }
-              return engine(request)
-            })
+            kt.registerVoiceRecognizer(
+              "ear",
+              (request) => {
+                if (request.language === "wait") {
+                  waiting = request.signal
+                  return new Promise(() => {})
+                }
+                return engine(request)
+              },
+              { live },
+            )
           },
         }
       },
     })
     listing([
       pkg("alpha", {
-        sdk: ">=1.3,<2",
+        sdk: ">=1.4,<2",
         contributes: [{ kind: "voice-recognizer", id: "ear", label: "Ear" }],
       }),
     ])
     await reloadUiExtensions()
+    expect(findPackage("alpha").status).toBe("idle")
     expect(listVoiceRecognizers()).toEqual([
       { selector: "ext:alpha/ear", label: "Ear", description: "" },
     ])
@@ -241,10 +257,22 @@ describe("ui extension loader", () => {
       const loaded = await loadVoiceRecognizer("ext:alpha/ear")
       expect(imported).toEqual(["/api/ext/alpha/ui/TOK/index.js"])
       expect(await loaded({ samples: new Int16Array([1, 2]), language: "zh-CN" })).toBe("2:zh-CN")
+      const previews = []
+      async function* chunks() {
+        yield new Int16Array(3)
+        yield new Int16Array(5)
+      }
+      expect(
+        await loaded.live({ audio: chunks(), language: "zh-CN", preview: (t) => previews.push(t) }),
+      ).toBe("live:8:zh-CN")
+      expect(previews).toEqual(["8"])
+      const pendingLive = loaded.live({ audio: chunks(), language: "wait" })
       const pending = loaded({ samples: new Int16Array([1]), language: "wait" })
       unloadUiExtensions()
       await expect(pending).rejects.toMatchObject({ name: "AbortError" })
+      await expect(pendingLive).rejects.toMatchObject({ name: "AbortError" })
       expect(waiting.aborted).toBe(true)
+      expect(liveWaiting.aborted).toBe(true)
     } finally {
       runtime.ensureLoaded = ensure
     }
