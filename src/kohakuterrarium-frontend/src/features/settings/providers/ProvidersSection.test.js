@@ -38,6 +38,7 @@ vi.mock("@/platform/api/api", () => ({
     getGrokUsage: (node) => server.grok(node),
     getGrokStatus: (node) => server.grokStatus(node),
     codexResetConsume: (...args) => server.redeem(...args),
+    useResetCard: (...args) => server.useCard(...args),
   },
   configAPI: { getModels: async () => [] },
   default: { get: async () => ({}) },
@@ -365,6 +366,87 @@ describe("what is there", () => {
     expect(asked).toEqual([["one", "_host"]])
     // What happened on the other machine is not told here.
     expect(ElMessage.success).not.toHaveBeenCalled()
+  })
+
+  describe("the reset cards of a GLM Coding Plan", () => {
+    const CARDS = [
+      { id: "week:1", kind: "week", expires_at: NOW + 60 },
+      { id: "five_hour:2", kind: "five_hour", expires_at: NOW + 120 },
+      { id: "week:3", kind: "week", expires_at: NOW + 180 },
+    ]
+    let asked
+    let cards
+    beforeEach(() => {
+      asked = []
+      cards = [...CARDS]
+      server.backends.push(known("glm-coding", { has_token: true, plan_windows: true }))
+      server.plan = async () => ({
+        status: "ok",
+        captured_at: NOW,
+        windows: [{ name: "", minutes: 300, used_percent: 90, resets_at: NOW + 60 }],
+        reset_cards: cards,
+      })
+      server.useCard = async (...args) => {
+        asked.push(args)
+        cards = cards.filter((card) => card.id !== args[1])
+        return { outcome: "used" }
+      }
+    })
+    const listed = () => row("glm-coding").findAll("[data-reset-card]")
+    const buttons = () => row("glm-coding").findAll("[data-reset-card-use]")
+
+    it("offers of each kind the one that expires first, and uses it only after the question", async () => {
+      const question = vi.spyOn(ElMessageBox, "confirm").mockRejectedValue("cancel")
+      await open()
+      expect(row("glm-coding").text()).toContain("providers.window.hours 5")
+      expect(
+        listed().map((one) => [one.text().split(" ")[0], one.find("button").exists()]),
+      ).toEqual([
+        [expect.stringContaining("providers.cards.week"), true],
+        [expect.stringContaining("providers.cards.five_hour"), true],
+        [expect.stringContaining("providers.cards.week"), false],
+      ])
+      await press(buttons()[0])
+      expect(question.mock.calls[0][0]).toContain("providers.cards.ask.week")
+      expect(asked).toEqual([])
+
+      question.mockResolvedValue("confirm")
+      await press(buttons()[0])
+      expect(asked).toEqual([["glm-coding", "week:1", "_host"]])
+      expect(ElMessage.success).toHaveBeenCalledTimes(1)
+      expect(listed()).toHaveLength(2)
+      expect(question).toHaveBeenCalledTimes(2)
+    })
+
+    it("asks once for a card that is pressed twice, and not for a machine left meanwhile", async () => {
+      const answer = Promise.withResolvers()
+      const question = vi.spyOn(ElMessageBox, "confirm").mockReturnValue(answer.promise)
+      await open()
+      await press(buttons()[0])
+      await press(buttons()[1])
+      expect(question).toHaveBeenCalledTimes(1)
+      providers.lookAt("worker")
+      answer.resolve("confirm")
+      await flushPromises()
+      expect(asked).toEqual([])
+    })
+
+    it.each([
+      ["refused", async () => ({ outcome: "refused", message: "no" }), "error", "refusedWith no"],
+      ["gone", async () => ({ outcome: "gone" }), "warning", "gone"],
+      ["not reached", async () => ({ outcome: "unavailable" }), "error", "unavailable"],
+      ["no answer", () => Promise.reject(new Error("timeout")), "warning", "unknown"],
+      ["a fault of the server", http(502), "warning", "unknown"],
+      ["no right to it", http(403), "error", "refused"],
+    ])("says what became of the card: %s", async (_how, answer, kind, words) => {
+      vi.spyOn(ElMessageBox, "confirm").mockResolvedValue("confirm")
+      server.useCard = answer
+      await open()
+      await press(buttons()[0])
+      expect(ElMessage[kind].mock.calls[0][0].trim()).toBe(`providers.cards.${words}`)
+      expect(ElMessage.success).not.toHaveBeenCalled()
+      expect(buttons()[0].attributes("disabled")).toBeUndefined()
+    })
   })
 })
 

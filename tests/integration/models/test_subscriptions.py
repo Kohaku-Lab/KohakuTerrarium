@@ -1,7 +1,7 @@
-"""Subscriptions in place of a key: ChatGPT and Grok, until the login ends.
+"""Subscriptions: ChatGPT and Grok until the login ends, and the GLM Coding Plan.
 
 Driven through the HTTP and WebSocket API as the page does it. Only the servers
-of OpenAI and xAI are stand-ins, on loopback ports; the login files, the SDK and
+of OpenAI, xAI and Zhipu are stand-ins, on loopback ports; the login files, the SDK and
 the providers are the real ones.
 """
 
@@ -31,6 +31,7 @@ from tests.helpers.logins.fake_chatgpt import (
     says,
 )
 from tests.helpers.logins.fake_codex_issuer import query_of, visit
+from tests.helpers.logins.fake_glm import card, fake_glm, refuses
 from tests.helpers.logins.fake_grok import FILES, VIDEO, FakeGrok, fake_grok
 
 pytestmark = [pytest.mark.timeout(60), pytest.mark.real_llm_provider]
@@ -623,3 +624,97 @@ def test_grok_with_the_login_of_its_command_until_that_cannot_renew_it(
         grok.turns = ["Still here."]
         assert _turn(ws, "are you there?") == "Still here."
         assert grok.requests[-1][:3] == (XAI_HOST, "/v1/chat/completions", "open")
+
+
+def test_glm_shows_its_quota_and_uses_the_card_that_was_asked_for(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def left(provider: str = "glm-coding") -> dict:
+        return client.get("/api/usage/plan", params={"provider": provider}).json()
+
+    def use(card_id: str, provider: str = "glm-coding") -> dict:
+        body = {"provider": provider, "card": card_id}
+        answer = client.post("/api/usage/plan/reset-card", json=body)
+        assert answer.status_code == 200, answer.text
+        return answer.json()
+
+    with fake_glm(monkeypatch) as glm:
+        assert left() == {"status": "no_data", "windows": []}
+        assert use("week:DIRECT:3") == {"outcome": "gone"}
+        assert not glm.hosts
+
+        key = {"provider": "glm-coding", "key": "glm-key"}
+        assert client.post(f"{SETTINGS}/keys", json=key).status_code == 200
+        backends = client.get(f"{SETTINGS}/backends").json()["backends"]
+        assert [one["name"] for one in backends if one["plan_windows"]] == [
+            "glm-coding"
+        ]
+        # A key that is paid by use has no plan, so nothing is said of one.
+        assert left() == {"status": "no_data", "windows": []}
+
+        until = (time.time() + 3600) * 1000
+        glm.limits = [
+            {"type": "TIME_LIMIT", "unit": 5, "number": 1, "percentage": 3},
+            {"type": "TOKENS_LIMIT", "unit": 3, "number": 5, "percentage": 88}
+            | {"nextResetTime": until},
+            {"type": "TOKENS_LIMIT", "unit": 6, "number": 1, "percentage": 41},
+        ]
+        glm.five_hour = [card(1, "2099-03-01 23:59:59")]
+        glm.week = [
+            card(2, "2099-02-01 23:59:59"),
+            card(3, "2099-01-01 23:59:59"),
+            card(4, "2098-01-01 23:59:59", available=False),
+        ]
+        told = left()
+        assert told["status"] == "ok"
+        assert [
+            (one["minutes"], one["used_percent"], one["resets_at"])
+            for one in told["windows"]
+        ] == [(300, 88, pytest.approx(until / 1000)), (10080, 41, None)]
+        assert [one["id"] for one in told["reset_cards"]] == [
+            "week:DIRECT:3",
+            "week:DIRECT:2",
+            "five_hour:DIRECT:1",
+        ]
+        # Looking uses none.
+        assert glm.used == []
+
+        assert use("week:DIRECT:3") == {"outcome": "used"}
+        sent = glm.used.pop()
+        assert sent.pop("requestId")
+        assert sent == {
+            "targetType": "PERSONAL",
+            "resetType": "WEEK",
+            "recordId": 3,
+            "grantType": "DIRECT",
+        }
+        # It is asked for a second time, as from another page: no other card goes for it.
+        assert use("week:DIRECT:3") == {"outcome": "gone"}
+        assert glm.used == []
+
+        glm.next_use = refuses("重置卡不可用")
+        refused = {"outcome": "refused", "message": "重置卡不可用"}
+        assert use("five_hour:DIRECT:1") == refused
+        glm.next_use = 502
+        assert use("five_hour:DIRECT:1") == {"outcome": "unknown"}
+        glm.next_use = {}
+        assert use("five_hour:DIRECT:1") == {"outcome": "unknown"}
+        assert len(glm.used) == 3
+
+        # The international site is a provider of one's own, here with the plan of a team.
+        body = {
+            "name": "zai-plan",
+            "backend_type": "anthropic",
+            "base_url": "https://api.z.ai/api/anthropic",
+        }
+        assert client.post(f"{SETTINGS}/backends", json=body).status_code == 200
+        key = {"provider": "zai-plan", "key": "glm-key"}
+        assert client.post(f"{SETTINGS}/keys", json=key).status_code == 200
+        glm.hosts.clear()
+        glm.team_limits, glm.limits = glm.limits[1:], []
+        assert [one["minutes"] for one in left("zai-plan")["windows"]] == [300, 10080]
+        assert glm.hosts == {"api.z.ai"}
+
+        glm.key = "another"
+        assert left() == {"status": "unavailable", "windows": []}
+        assert use("five_hour:DIRECT:1")["outcome"] == "refused"

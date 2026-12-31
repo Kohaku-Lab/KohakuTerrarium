@@ -6,7 +6,9 @@ from datetime import datetime
 from typing import Any
 
 from fastapi import Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 
+from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.caller.session_folders import (
     SessionFolders,
     get_session_folders,
@@ -27,6 +29,7 @@ plan_view = deferred("kohakuterrarium.studio.usage.plans:plan_view")
 plans_left = deferred("kohakuterrarium.studio.usage.plans:plans_left")
 report = deferred("kohakuterrarium.studio.usage.report:report")
 spent_in = deferred("kohakuterrarium.studio.usage.spent:spent_in")
+use_reset_card = deferred("kohakuterrarium.studio.usage.plans:use_reset_card")
 used_since = deferred("kohakuterrarium.studio.usage.spent:used_since")
 usage_words = deferred_module("kohakuterrarium.studio.usage.words")
 
@@ -77,6 +80,9 @@ async def get_plan(
     ``status`` is ``ok``, ``no_data`` when nothing is known, or ``unavailable``. Each of
     ``windows`` has ``name``, ``minutes``, ``used_percent``, ``resets_at`` and
     ``measured_at``, the time of the answer that told it, null when it was asked now.
+    A plan with cards that refill it has ``reset_cards``, each with ``id``, ``kind``
+    (``five_hour``, or ``week`` for both limits) and ``expires_at``, the next to expire
+    first.
     """
     if is_host_target(node):
         return await plan_view(provider)
@@ -87,6 +93,36 @@ async def get_plan(
     except NodeOperationError:
         # The KT there is older and cannot tell.
         return {"status": "no_data", "windows": []}
+
+
+class UseResetCardRequest(BaseModel):
+    """The provider, and which of its ``reset_cards`` is used up."""
+
+    provider: str = Field(min_length=1)
+    card: str = Field(min_length=1)
+
+
+@router.post("/plan/reset-card", dependencies=[Depends(verify_admin_token)])
+async def post_reset_card(
+    req: UseResetCardRequest,
+    node: str = "",
+    service: TerrariumService = Depends(get_service),
+) -> dict[str, str]:
+    """Use up a reset card of a subscription, which cannot be undone.
+
+    ``outcome`` is ``used``, ``gone``, ``refused`` with a ``message``, ``unavailable``
+    when the provider was not reached, or ``unknown`` when it did not say what happened.
+    """
+    if is_host_target(node):
+        return await use_reset_card(req.provider, req.card)
+    try:
+        return await service.node_call(
+            "plans.use_reset_card", req.model_dump(), node=node
+        )
+    except NodeOperationError as error:
+        raise HTTPException(409, f"The KT on {node} is too old for this") from error
+    except KeyError as error:
+        raise HTTPException(404, f"Unknown machine: {node}") from error
 
 
 __all__ = ["router"]

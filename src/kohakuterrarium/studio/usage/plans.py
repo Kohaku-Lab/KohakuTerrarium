@@ -13,13 +13,14 @@ from kohakuterrarium.llm.profiles.backend_registry import (
 )
 from kohakuterrarium.llm.profiles.backends import load_backends
 from kohakuterrarium.llm.profiles.types import LLMBackend
-from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
 
 get_usage_async = deferred(
     "kohakuterrarium.studio.identity.codex.oauth:get_usage_async"
 )
 get_usage = deferred("kohakuterrarium.studio.identity.grok.subscription:get_usage")
+glm = deferred_module("kohakuterrarium.studio.identity.glm.subscription")
 
 logger = get_logger(__name__)
 
@@ -83,11 +84,18 @@ def _asks() -> dict[str, Ask]:
     """How each provider is asked that can tell what is left (requires blocking)."""
     asks: dict[str, Ask] = {"codex": _codex, "grok-subscription": _grok}
     telling = {name for name, one in package_backends().items() if one.plan_windows}
-    if telling:
-        for name, backend in load_backends().items():
-            if backend.backend_type in telling:
-                asks[name] = lambda backend=backend: _of_package(backend)
+    for name, backend in load_backends().items():
+        if backend.backend_type in telling:
+            asks[name] = lambda backend=backend: _of_package(backend)
+        elif glm.is_coding_plan(backend):
+            asks[name] = lambda backend=backend: glm.get_windows(backend)
     return asks
+
+
+def _with_cards(provider: str) -> LLMBackend | None:
+    """The provider of that name if its plan has reset cards (requires blocking)."""
+    backend = load_backends().get(provider)
+    return backend if backend is not None and glm.is_coding_plan(backend) else None
 
 
 async def _plan(provider: str, ask: Ask) -> Plan | None:
@@ -114,9 +122,13 @@ async def plan_view(provider: str) -> dict[str, Any]:
 
     ``status`` is ``ok``, ``no_data`` when nothing is known, or ``unavailable`` when the
     provider did not answer. ``captured_at`` is the age of the ``windows``.
+    ``reset_cards`` are there for a plan that has such cards, see :func:`use_reset_card`.
     """
     ask = (await asyncio.to_thread(_asks)).get(provider)
-    plan = await _plan(provider, ask) if ask is not None else None
+    backend = await asyncio.to_thread(_with_cards, provider)
+    if ask is None:
+        return {"status": "no_data", "windows": []}
+    plan, cards = await asyncio.gather(_plan(provider, ask), _cards(backend))
     if plan is None:
         return {"status": "no_data", "windows": []}
     if not plan.windows:
@@ -125,7 +137,22 @@ async def plan_view(provider: str) -> dict[str, Any]:
         "status": "ok",
         "captured_at": plan.measured_at or time.time(),
         "windows": [asdict(one) for one in plan.windows],
+        **({"reset_cards": cards} if backend is not None else {}),
     }
 
 
-__all__ = ["Plan", "Window", "plan_view", "plans_left"]
+async def _cards(backend: LLMBackend | None) -> list[dict[str, Any]]:
+    return [] if backend is None else await glm.get_cards(backend)
+
+
+async def use_reset_card(provider: str, card: str) -> dict[str, str]:
+    """Use up one of the ``reset_cards`` of a provider, by its id: only ever when somebody
+    asked for exactly that one. The ``outcome`` is that of its provider.
+    """
+    backend = await asyncio.to_thread(_with_cards, provider)
+    if backend is None:
+        return {"outcome": "gone"}
+    return await glm.consume_card(backend, card)
+
+
+__all__ = ["Plan", "Window", "plan_view", "plans_left", "use_reset_card"]

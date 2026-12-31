@@ -41,6 +41,7 @@ from kohakuterrarium.llm.profiles.resolve import (
 )
 from kohakuterrarium.packages.installed.newer import newer_packages
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.studio.identity.glm.subscription import is_coding_plan
 from kohakuterrarium.studio.identity.llm import _Unset
 from kohakuterrarium.studio.identity.llm.uses import uses_elsewhere
 from kohakuterrarium.utils.config_dir import saved_sessions_dir
@@ -138,8 +139,10 @@ def list_backends() -> list[dict[str, Any]]:
                 "parallel": backend.parallel,
                 "outage": outage_policy(name).to_dict(),
                 "model_discovery": supports_discovery(backend),
-                # Whether its package tells what is left of the subscription.
-                "plan_windows": bool(descriptor and descriptor.plan_windows),
+                # Whether what is left of the subscription can be asked.
+                "plan_windows": bool(
+                    descriptor.plan_windows if descriptor else is_coding_plan(backend)
+                ),
                 "model_fields": list(model_fields(backend.backend_type)),
                 "built_in": source == "builtin",
                 "source": source,
