@@ -494,8 +494,12 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
         raised = "/api/studio/raise/creatures"
         made = server.post(raised, {"wish": "Sings to me\nevery day"})["name"]
         server.post(f"{raised}/{made}/open", {"kind": "keeper"})
-        titles = [row["title"] for row in server.get("/api/sessions/open")]
-        assert "Sings to me" in titles
+        wait_until_sync(
+            lambda: "Sings to me"
+            in [row["title"] for row in server.get("/api/sessions/open")],
+            what="the title from the wish",
+            timeout=SHOWN / 1000,
+        )
         server.post(f"{raised}/{made}/name", {"name": "singer"})
         titles = [row["title"] for row in server.get("/api/sessions/open")]
         assert "singer" in titles and "Sings to me" not in titles
