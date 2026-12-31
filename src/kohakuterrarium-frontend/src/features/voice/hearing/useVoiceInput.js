@@ -151,8 +151,8 @@ export function useVoiceInput({ place, names, write }) {
       recording = kept
       state.value = "recording"
     } catch (error) {
-      leaveMicrophone(stop)
       if (mine !== attempt) return
+      leaveMicrophone(stop)
       const why = reasonOf(error)
       // KT was left before anything was heard.
       if (why === "off") void rest()

@@ -34,9 +34,11 @@ vi.mock("@/platform/prefs/keptRecordings", () => ({
     if (stored && stored.at === at) kept.delete(place)
   },
 }))
-vi.mock("@/features/voice/microphone/microphone", () => ({
+vi.mock("@/features/voice/microphone/microphone", async (original) => ({
+  ...(await original()),
   microphoneProblem: () => "",
   openMicrophone: async ({ heard }) => {
+    if (device.open) await device.open
     device.heard = heard
     return {
       close: async () => {
@@ -60,6 +62,7 @@ beforeEach(() => {
   server.heard = []
   server.reply = null
   chooseClient(ear)
+  device.open = null
   device.close = null
   device.recognize = async () => "words"
   text = ref("")
@@ -76,6 +79,35 @@ async function start() {
   await voice.start()
   device.heard(new Int16Array(16000), 0.5)
 }
+
+it("reports a current microphone denial and lets the user try again", async () => {
+  device.open = Promise.reject(new DOMException("", "NotAllowedError"))
+  await voice.start()
+  expect(voice.problem.value.code).toBe("denied")
+  device.open = null
+  await start()
+  await voice.stop()
+  expect(text.value).toBe("words")
+})
+
+it("lets another input stop a restarted recording after the first opening fails late", async () => {
+  const first = Promise.withResolvers()
+  device.open = first.promise
+  const opening = voice.start()
+  await flushPromises()
+  await voice.cancel()
+  device.open = null
+  await start()
+  first.reject(new Error("device unavailable"))
+  await opening
+  expect(voice.state.value).toBe("recording")
+
+  const other = scope.run(() => useVoiceBox({ text: ref(""), box: () => null, place: "two" }))
+  await other.start()
+  await flushPromises()
+  expect(text.value).toBe("words")
+  expect(other.state.value).toBe("recording")
+})
 
 const failedCall = () => {
   throw { response: { data: { detail: { code: "failed" } } } }
