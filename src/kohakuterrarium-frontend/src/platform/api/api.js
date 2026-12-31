@@ -182,19 +182,31 @@ async function followResume(sessionName, body, onProgress) {
 
 const api = createClient({ timeout: 30000, adapter: askingAgain(sendByFetch) })
 
-/** A request without an answer after this lets the page look whether the server is there. */
+/**
+ * A request without an answer after this lets the page look whether the server is there, and so
+ * does an answer of which nothing more came for as long.
+ */
 const LATE_MS = 6000
 const LATE_KEY = "__kt_late"
 const ENDED_KEY = "__kt_ended"
 
 api.interceptors.request.use((config) => {
-  config[LATE_KEY] = setTimeout(doubtServer, LATE_MS)
+  const wait = () => {
+    clearTimeout(config[LATE_KEY])
+    config[LATE_KEY] = setTimeout(doubtServer, LATE_MS)
+  }
+  wait()
+  config.onAnswer = () => {
+    heardServer()
+    if (config[ENDED_KEY]) wait()
+  }
   config[ENDED_KEY] = requestBegins()
   return config
 })
 const settled = (config, answer) => {
   clearTimeout(config?.[LATE_KEY])
   config?.[ENDED_KEY]?.()
+  if (config) config[ENDED_KEY] = null
   if (answer) heardServer()
 }
 api.interceptors.response.use(

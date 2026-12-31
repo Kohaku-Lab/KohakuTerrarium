@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest"
+import { createPinia, setActivePinia } from "pinia"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import api, { settingsAPI } from "@/platform/api/api"
 import {
@@ -16,6 +17,8 @@ const originalAdapter = api.defaults.adapter
 
 afterEach(() => {
   api.defaults.adapter = originalAdapter
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
 
 function captureRequests() {
@@ -82,5 +85,50 @@ describe("settings request deadlines", () => {
     requests.length = 0
     await settingsAPI.getGrokUsage()
     expect(requests.map((r) => r.timeout)).toEqual([GROK_USAGE_TIMEOUT_MS])
+  })
+})
+
+describe("a request that takes long", () => {
+  // `parts` come two seconds apart, the first with the head of the answer.
+  it.each([
+    ["never answers", 0, false, 1],
+    ["answers for a minute", 30, true, 0],
+    ["stops in the middle", 5, false, 1],
+    ["stops in a small answer", 1, false, 1, 9],
+  ])("has the page look for the server when it %s: %s", async (_name, parts, ends, looks, size) => {
+    vi.useFakeTimers()
+    setActivePinia(createPinia())
+    let line
+    let looked = 0
+    vi.stubGlobal("fetch", async (url, { signal }) => {
+      if (String(url).endsWith("/capabilities")) {
+        looked += 1
+        return Response.json({})
+      }
+      const body = new ReadableStream({ start: (controller) => (line = controller) })
+      const answer = new Response(body, { headers: size ? { "Content-Length": size } : {} })
+      if (parts) return answer
+      return new Promise((_, stop) => signal.addEventListener("abort", () => stop(signal)))
+    })
+    const stop = new AbortController()
+    const asked = api
+      .get("/files/raw", { responseType: "blob", timeout: 0, signal: stop.signal })
+      .then(
+        ({ data }) => data.size,
+        () => "gone",
+      )
+    await vi.advanceTimersByTimeAsync(0)
+    for (let i = 0; i < parts; i++) {
+      line.enqueue(new Uint8Array(3))
+      await vi.advanceTimersByTimeAsync(2000)
+    }
+    if (ends) line.close()
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(looked).toBe(looks)
+    if (!ends) {
+      stop.abort()
+      if (line) line.error(new Error("aborted"))
+    }
+    expect(await asked).toBe(ends ? 3 * parts : "gone")
   })
 })

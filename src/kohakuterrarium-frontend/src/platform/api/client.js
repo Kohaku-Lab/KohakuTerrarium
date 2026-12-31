@@ -120,6 +120,24 @@ async function readBody(answer, { responseType: type, onPart, onDownloadProgress
   }
 }
 
+/** A body that is not larger comes at once. */
+const AT_ONCE_BYTES = 64 * 1024
+
+/** `answer`, whose body calls `onAnswer` with each part that comes. */
+function heard(answer, onAnswer) {
+  const size = Number(answer.headers.get("content-length") ?? Infinity)
+  if (!onAnswer || !answer.body || size <= AT_ONCE_BYTES || !globalThis.TransformStream)
+    return answer
+  const { status, headers } = answer
+  const telling = new TransformStream({
+    transform(part, to) {
+      onAnswer()
+      to.enqueue(part)
+    },
+  })
+  return new Response(answer.body.pipeThrough(telling), { status, headers })
+}
+
 const WITHOUT_BODY = [204, 205, 304]
 
 /** `fetch` that tells `onProgress` how much of the body is sent, which only this older way can. */
@@ -154,7 +172,10 @@ function fetchTelling(url, { method, headers, body, signal }, onProgress) {
   })
 }
 
-/** Sends one request; `onAnswer` is called once the server has begun to answer. */
+/**
+ * Sends one request; `onAnswer` is called when the server begins to answer, and with each part
+ * of a large answer.
+ */
 export async function sendByFetch(config) {
   const { timeout, signal } = config
   const method = config.method.toUpperCase()
@@ -186,7 +207,7 @@ export async function sendByFetch(config) {
       : fetch(url, init))
     config.onAnswer?.()
     response = {
-      data: await readBody(answer, config),
+      data: await readBody(heard(answer, config.onAnswer), config),
       status: answer.status,
       statusText: answer.statusText,
       headers: Object.fromEntries(answer.headers),

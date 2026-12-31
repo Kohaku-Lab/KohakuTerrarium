@@ -85,7 +85,10 @@ async function once(send, config, patience) {
     return await send({
       ...config,
       signal: stop.signal,
-      onAnswer: () => pending.delete(read),
+      onAnswer: () => {
+        pending.delete(read)
+        config.onAnswer?.()
+      },
     })
   } catch (error) {
     if (dead) return null
