@@ -102,8 +102,9 @@ function normalizeCreature(raw, { sessionId, sessionHost, hasRoot, asks }) {
     contextLength: raw.context_length ?? null,
     tokens: Number(raw.token_usage?.total) || 0,
     contextTokens: Number(raw.context_tokens) || 0,
-    tools: (raw.tools || []).length,
-    subagents: [...(raw.subagents || [])],
+    // Those it can use now; a machine with an older KT tells only the names of all.
+    tools: raw.usable_tools ?? (raw.tools || []).length,
+    subagents: (raw.subagents || []).filter((one) => !raw.disabled_tools?.includes(one)),
     listen: [...(raw.listen_channels || [])],
     send: [...(raw.send_channels || [])],
   }

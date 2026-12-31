@@ -287,6 +287,9 @@ export default {
     "Werkzeuge, die der Anbieter selbst ausführt (z. B. image_gen). Angehakte Werkzeuge bekommt jede Kreatur, die über diesen Anbieter läuft.",
 
   "settings.mcp.deleteConfirm": "Diesen MCP-Server entfernen?",
+  "settings.mcp.forOne":
+    "Einen nur einer Kreatur, einer Unterhaltung oder einem Projekt geben oder bei einer Kreatur weglassen: {place}.",
+  "settings.mcp.forOne.place": "Einstellungen der Unterhaltung > Werkzeuge & Plugins > MCP-Server",
   "settings.mcp.none": "Keine MCP-Server eingerichtet",
   "settings.mcp.addServer": "MCP-Server hinzufügen",
   "settings.mcp.name": "Name *",
@@ -1004,7 +1007,7 @@ export default {
     "Woher Modelle kommen: deine Abos und API-Schlüssel, und wie viel davon verbraucht ist.",
   "settings.desc.models": "Das Modell deiner Kreaturen und alle anderen zur Auswahl.",
   "settings.desc.mcp":
-    "MCP-Server geben Kreaturen weitere Werkzeuge, zum Beispiel deinen Kalender oder eine Datenbank. Die hier gelten ab der nächsten Nachricht für alle Kreaturen. Einen nur einer Kreatur, einer Unterhaltung oder einem Projekt geben oder bei einer Kreatur weglassen: Einstellungen der Unterhaltung > Werkzeuge & Plugins > MCP-Server.",
+    "MCP-Server geben Kreaturen weitere Werkzeuge, zum Beispiel deinen Kalender oder eine Datenbank. Die hier gelten ab der nächsten Nachricht für alle Kreaturen.",
   "settings.desc.runtime":
     "Wann Kreaturen dich fragen, was sie von deinem Bildschirm wissen und wie groß ihre Teams werden dürfen.",
   "settings.desc.account": "Wer sich bei diesem KohakuTerrarium anmelden kann.",
@@ -1298,7 +1301,7 @@ export default {
   "graph.status.error": "Fehler",
   "graph.status.away": "getrennt",
   "graph.node.privileged": "Privilegierter Knoten",
-  "graph.node.tools": "Registrierte Werkzeuge",
+  "graph.node.tools": "Werkzeuge, die es jetzt benutzen kann",
   "graph.node.toolCount": ({ count }) => (count === 1 ? "1 Werkzeug" : `${count} Werkzeuge`),
   "graph.node.subagentCount": ({ count }) => `${count} Sub-Ag.`,
   "graph.channel.members": "{senders} rein · {listeners} raus",

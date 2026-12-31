@@ -1,7 +1,7 @@
 <template>
   <SectionShell :title="t('settings.section.modules')" :hint="t('settings.modules.sessionHint')" bare>
     <template #aside><CreaturePicker v-model="target" /></template>
-    <ModuleSettings v-if="target" :key="`${sessionId}:${target}`" :session-id="sessionId" :creature-id="target" :home="home" />
+    <ModuleSettings v-if="target" :key="`${sessionId}:${target}`" :session-id="sessionId" :creature-id="target" :home="home" :asked="session.settingsKind.value" />
   </SectionShell>
 </template>
 

@@ -20,6 +20,8 @@ export default {
     "Werkzeuge mit der Markierung builtin laufen auf dieser Maschine. Ersetzt eine andere Quelle ein Werkzeug gleichen Namens, zeigt die Liste das aktive. Ein ausgeschaltetes Werkzeug fehlt auch den Sub-Agenten.",
   "settings.modules.standing.on":
     "Diese Kreatur läuft auf {machine}, es zählt der Schalter für diese Maschine.",
+  "settings.modules.standing.everyone":
+    "Für eine Kreatur auf einer anderen Maschine zählt der Schalter dort.",
   "settings.modules.standing.open": "Einstellungen öffnen",
   "settings.modules.held": ({ n }) => `${n} Werkzeug${n === 1 ? "" : "e"}, zurzeit nicht da`,
   "settings.modules.off": "aus",

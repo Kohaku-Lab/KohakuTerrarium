@@ -19,8 +19,9 @@
  * - `showConversation(tabKey)`: opens a conversation of the session in its chat.
  * - `leaveConversation(tabKey)`: the first of the other conversations takes its place on screen.
  * - `debugView`: the view the Debug tab shows (events, logs, prompt, trace).
- * - `openSettings(section)`: the Settings tab on one of its sections, for the
- *   creature of the active conversation (`settingsRequest` counts these).
+ * - `openSettings(section, { kind })`: the Settings tab on one of its sections, for the
+ *   creature of the active conversation (`settingsRequest` counts these), and with `kind`
+ *   on that list of its modules.
  * - `stop()`: asks whether to stop the session.
  * - `openAdd(kind, { channel })` / `closeAdd()`: the "Add to session" dialog,
  *   opened on one of its kinds (creature, inline, terrarium, channel); a new
@@ -107,6 +108,7 @@ export function createSessionV2({
   const debugView = ref("events")
   const settingsSection = ref("")
   const settingsRequest = ref(0)
+  const settingsKind = shallowRef(null)
   const column = {
     attachments: composerFiles(chat, () => chat.activeTab),
     scrollPositions: chatViewState(chat).scrollPositions,
@@ -318,6 +320,7 @@ export function createSessionV2({
     debugView,
     settingsSection,
     settingsRequest,
+    settingsKind,
     setTab,
     showOnce,
     arrangement,
@@ -334,8 +337,9 @@ export function createSessionV2({
       if (next) chat.openTab(next.key)
     },
     stop,
-    openSettings(section) {
-      if (leaves("openSettings", section)) return
+    openSettings(section, { kind = "" } = {}) {
+      if (leaves("openSettings", section, { kind })) return
+      settingsKind.value = kind ? { kind } : null
       settingsSection.value = section
       settingsRequest.value += 1
       if (phone.value) markDirectOpen()

@@ -191,7 +191,7 @@ export default {
     "Where models come from: your subscriptions and API keys, and how much of them is used.",
   "settings.desc.models": "The model your creatures use, and every other one you can choose.",
   "settings.desc.mcp":
-    "MCP servers give creatures more tools, for example your calendar or a database. The ones here are for every creature, from the next message on. To give one to a single creature, a conversation or a project, or to leave one out: Settings of the conversation > Tools & Plugins > MCP servers.",
+    "MCP servers give creatures more tools, for example your calendar or a database. The ones here are for every creature, from the next message on.",
   "settings.desc.runtime":
     "When creatures ask you, what they know of your screen, and how large their teams may grow.",
   "settings.desc.account": "Who can sign in to this KohakuTerrarium.",
@@ -400,6 +400,9 @@ export default {
   "settings.backends.nativeToolsHint":
     "Tools the provider handles itself (e.g. image_gen). Tick to auto-inject into every creature that runs through this provider.",
   "settings.mcp.deleteConfirm": "Remove this MCP server?",
+  "settings.mcp.forOne":
+    "To give one to a single creature, a conversation or a project, or to leave one out, go to {place}.",
+  "settings.mcp.forOne.place": "Settings of the conversation > Tools & Plugins > MCP servers",
   "settings.mcp.none": "No MCP servers configured",
   "settings.mcp.addServer": "Add MCP Server",
   "settings.mcp.name": "Name *",
@@ -1264,7 +1267,7 @@ export default {
   "graph.status.error": "error",
   "graph.status.away": "away",
   "graph.node.privileged": "Privileged node",
-  "graph.node.tools": "Registered tools",
+  "graph.node.tools": "Tools it can use now",
   "graph.node.toolCount": ({ count }) => `${count} tool${count === 1 ? "" : "s"}`,
   "graph.node.subagentCount": ({ count }) => `${count} sub-agent${count === 1 ? "" : "s"}`,
   "graph.channel.members": ({ senders, listeners }) => `${senders} in · ${listeners} out`,

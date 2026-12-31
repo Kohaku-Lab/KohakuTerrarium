@@ -18,6 +18,7 @@ export default {
   "settings.modules.originHint":
     "標成 builtin 的工具在這台電腦上執行。同名的工具被別的來源取代時，清單顯示實際在用的那個。關掉的工具，sub-agent 也不能用。",
   "settings.modules.standing.on": "這隻生物跑在 {machine} 上，開關以那台電腦的為準。",
+  "settings.modules.standing.everyone": "在別台電腦上跑的生物，以那台電腦的開關為準。",
   "settings.modules.standing.open": "開啟設定",
   "settings.modules.held": "{n} 個工具，目前沒有",
   "settings.modules.off": "已關閉",

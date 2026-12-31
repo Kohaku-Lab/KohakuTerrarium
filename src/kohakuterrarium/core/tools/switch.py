@@ -118,6 +118,27 @@ def native_tool_inventory(agent: Any) -> list[dict[str, Any]]:
     return _tools_of(agent, native=True)
 
 
+def usable_tools(agent: Any) -> int | None:
+    """How many ordinary tools ``agent`` can use now: switched on, and kept back by no
+    plugin. None for an agent without tools of KT."""
+    registry = getattr(agent, "registry", None)
+    if registry is None:
+        return None
+    names = [
+        name
+        for name in registry.list_tools()
+        if not getattr(registry.get_tool(name), "is_provider_native", False)
+        and registry.is_tool_enabled(name)
+    ]
+    return len(names) - len(_held_back(agent, names))
+
+
+def _held_back(agent: Any, names: list[str]) -> dict[str, str]:
+    """Those of ``names`` that a plugin keeps from the model now, each with the plugin."""
+    held_back = getattr(getattr(agent, "plugins", None), "tools_held_back", None)
+    return held_back(names) if callable(held_back) else {}
+
+
 def _tools_of(agent: Any, *, native: bool) -> list[dict[str, Any]]:
     registry = getattr(agent, "registry", None)
     if registry is None:
@@ -125,8 +146,7 @@ def _tools_of(agent: Any, *, native: bool) -> list[dict[str, Any]]:
     helper = getattr(agent, "native_tool_options" if native else "tool_options", None)
     declared = "provider_native_option_schema" if native else "runtime_option_schema"
     module_type = "native_tool" if native else "tool"
-    held_back = getattr(getattr(agent, "plugins", None), "tools_held_back", None)
-    held = held_back(registry.list_tools()) if callable(held_back) else {}
+    held = _held_back(agent, registry.list_tools())
     out: list[dict[str, Any]] = []
     for name in registry.list_tools():
         tool = registry.get_tool(name)
@@ -162,4 +182,5 @@ __all__ = [
     "switch_subagent",
     "switch_tool",
     "tool_switch_state",
+    "usable_tools",
 ]

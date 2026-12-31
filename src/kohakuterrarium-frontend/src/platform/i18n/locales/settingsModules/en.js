@@ -20,6 +20,8 @@ export default {
     "Tools marked builtin run on this machine. When another source replaces a tool of the same name, the list shows the active one. A tool you turn off is off for the sub-agents too.",
   "settings.modules.standing.on":
     "This creature runs on {machine}, so the switch for that machine counts.",
+  "settings.modules.standing.everyone":
+    "A creature on another machine goes by the switch of that machine.",
   "settings.modules.standing.open": "Open settings",
   "settings.modules.held": ({ n }) => `${n} tool${n === 1 ? "" : "s"}, not there now`,
   "settings.modules.off": "off",

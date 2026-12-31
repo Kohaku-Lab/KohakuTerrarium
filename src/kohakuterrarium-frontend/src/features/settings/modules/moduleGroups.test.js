@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest"
 
 import "@/platform/i18n/settingsTexts"
 import ModuleSettings from "./ModuleSettings.vue"
-import { moduleEntries, settingsPlace } from "./moduleEntries"
+import { countThere, moduleEntries, settingsPlace } from "./moduleEntries"
 import { activeSection } from "@/state/settings/settingsNav"
 import { moduleAPI, moduleDefaultsAPI } from "@/platform/api/api"
 
@@ -43,6 +43,12 @@ beforeEach(() => {
 it("makes one entry of the plugins of a group, where the first of them stands, and none of an unlisted one", () => {
   const entries = moduleEntries(listed()).map((one) => one.modules.map((m) => m.name))
   expect(entries).toEqual([["computer", "browser"], ["budget"], ["rain"]])
+})
+
+it("counts what there is to use now", () => {
+  const tool = (name, more = {}) => ({ ...plugin(name, more), type: "tool" })
+  const tools = [tool("read"), tool("bash", { enabled: false }), tool("act", { held_back_by: "x" })]
+  expect(countThere(tools)).toBe(1)
 })
 
 it("reads the section and the card, also of a section a package adds", () => {
