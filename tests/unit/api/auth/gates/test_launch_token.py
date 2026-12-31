@@ -12,6 +12,7 @@ from starlette.websockets import WebSocketDisconnect
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.gates.asset_token import mint_asset_token
 from kohakuterrarium.api.auth.gates.launch_token import (
     COOKIE_NAME,
     LAUNCH_ENV,
@@ -134,6 +135,25 @@ def _app(monkeypatch, cfg):
     app = create_app()
     app.state.auth_config = cfg
     return app, TestClient(app, base_url=BASE, client=HERE)
+
+
+def test_the_ui_files_of_a_package_come_with_their_token_and_nothing_else_does(
+    monkeypatch,
+):
+    app, client = _app(monkeypatch, AuthConfig())
+    token, _ = mint_asset_token(app.state.ui_asset_secret, "alpha")
+    # What the page reads without its cookie, such as the words of a package.
+    let_in = client.get(f"/api/ext/alpha/ui/{token}/i18n/en.json")
+    assert let_in.headers.get("x-auth-required") != "launch"
+    for path in (
+        f"/api/ext/beta/ui/{token}/i18n/en.json",
+        "/api/ext/alpha/ui/none/i18n/en.json",
+        f"/api/ext/alpha/data?token={token}",
+        "/api/sessions",
+    ):
+        refused = client.get(path)
+        assert refused.status_code == 401, path
+        assert refused.headers["x-auth-required"] == "launch"
 
 
 def _socket_answers(client, headers):
