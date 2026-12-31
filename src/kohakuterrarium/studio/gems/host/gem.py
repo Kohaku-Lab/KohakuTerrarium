@@ -151,7 +151,7 @@ class LivingGem:
             did = self.folder.results.as_deeds(cut["at"])
             self._note(cut["at"], cut["reasons"], TurnReport("failed", CUT), did)
             self._failed(CUT, cut["reasons"])
-        self.save()
+        self._save_if_it_can()
         self.watcher.start()
         self.places.start()
         self._loop_task = asyncio.create_task(self._live(), name=f"gem_{self.gem.id}")
@@ -191,7 +191,7 @@ class LivingGem:
             )
         finally:
             self.gem.state.loads = False
-            self.save()
+            self._save_if_it_can()
 
     async def _round(self) -> float:
         """Do what is due now; the time to look again at the latest."""
@@ -871,6 +871,13 @@ class LivingGem:
 
     def save(self) -> None:
         self.folder.save(self.gem)
+
+    def _save_if_it_can(self) -> None:
+        """Save it; what a full disk does not take now goes with the next save."""
+        try:
+            self.save()
+        except OSError as exc:
+            logger.warning("A Gems is not saved now", gem=self.name, error=str(exc))
 
 
 __all__ = ["LivingGem"]

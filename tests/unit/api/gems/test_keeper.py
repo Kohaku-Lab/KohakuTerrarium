@@ -26,8 +26,8 @@ from kohakuterrarium.api.gems.keeper import GemKeeper
 from kohakuterrarium.looks import own_looks
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.studio.gems.host import session
-from kohakuterrarium.studio.gems.host.gem import LivingGem
 from kohakuterrarium.studio.gems.ops import hosts
+from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.persistence.session_index import close_session_index
@@ -315,15 +315,15 @@ def _the_book_of_one_is_not_that_of_another(client, ann, ben):
     assert made["id"] == "book-2"
 
 
-def _disk_full(_gem):
+def _disk_full(_folder, _gem):
     raise OSError("No space left on device")
 
 
 @pytest.mark.parametrize("change", ["accounts off", "opened again", "not saved"])
 def test_a_gem_is_not_kept_by_what_ended(accounts, monkeypatch, change):
     """Fault: a page asked while the creatures of its account were ended, and the Gems
-    came back where everything ended; or it could not write its file at its end. It held
-    that file: until KT was started again it "lives in another KT"."""
+    came back where everything ended; or it could not write its file as it ended and
+    began. It held that file: until KT was started again it "lives in another KT"."""
     late, goes_on, asked = [], threading.Event(), []
     facts, evict = keeper_module.server_facts, Scopes.evict_all_async
 
@@ -352,9 +352,13 @@ def test_a_gem_is_not_kept_by_what_ended(accounts, monkeypatch, change):
         assert _until(lambda: _wakes(client))
         if change == "not saved":
             with monkeypatch.context() as full:
-                full.setattr(LivingGem, "save", _disk_full)
+                full.setattr(GemFolder, "save", _disk_full)
                 assert client.post("/api/auth/accounts/off").is_success
-            assert client.get(f"{GEMS}/ruby/diary").status_code == 200
+                diary = client.get(f"{GEMS}/ruby/diary")
+                assert diary.status_code == 200, diary.text
+            # It goes on by itself once there is room.
+            assert client.post(f"{GEMS}/ruby/wake").is_success
+            _until(lambda: len(_wakes(client) or ()) == 2)
             return
         monkeypatch.setattr(Scopes, "evict_all_async", evict_late)
         late.append("the page asks")

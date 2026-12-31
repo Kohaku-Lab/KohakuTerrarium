@@ -54,6 +54,7 @@ from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.errors import ExternalBackendBindingError
 from kohakuterrarium.external.binding import bound_creature_class
+from kohakuterrarium.llm.recovery.recordings import when_refused
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.tool.origin import RUNTIME_ORIGIN
@@ -280,6 +281,8 @@ class Agent(
                 wire_plugin_failures(self)
 
         self.lost_limits.of_config(config.plugins)
+        # One that could not be built is not told.
+        when_refused(self._on_recording_refused)
 
         logger.info(
             "Agent initialized",

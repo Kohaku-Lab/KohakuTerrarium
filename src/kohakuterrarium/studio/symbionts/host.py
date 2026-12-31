@@ -59,7 +59,10 @@ class SymbiontHost:
         async with self._lock:
             seated, self._seated = list(self._seated.values()), {}
             for one in seated:
-                await one.stop()
+                try:
+                    await one.stop()
+                except Exception:  # noqa: BLE001 - another process goes on with it
+                    logger.exception("A Symbiont did not stop well", symbiont=one.name)
                 one.folder.lock.release()
 
     def _saved(self) -> list[Path]:

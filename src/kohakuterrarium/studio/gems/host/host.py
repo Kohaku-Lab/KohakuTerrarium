@@ -140,7 +140,6 @@ class GemHost:
             return self._not_read(path)
         if not self._has_look(gem.look):
             gem.look = pick([], self._looks())
-            folder.save(gem)
         if gem.id in self._living or gem.id in NO_IDS:
             gem.id = self._free_id(gem.id)
         try:
@@ -157,8 +156,15 @@ class GemHost:
             folder.lock.release()
             return self._not_read(path)
         self._living[gem.id] = living
-        living.session.claim()
-        living.start()
+        try:
+            living.session.claim()
+            living.start()
+        except OSError as exc:
+            # The next look tries it again.
+            del self._living[gem.id]
+            folder.lock.release()
+            logger.warning("A Gems cannot begin now", gem=gem.name, error=str(exc))
+            return None
         logger.info("A Gems lives", gem=gem.name)
         return living
 
