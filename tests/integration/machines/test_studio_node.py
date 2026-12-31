@@ -342,7 +342,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("approvals.of_one", **one)
     for choice in ("ask", "free", "settings"):
         await ask("approvals.choose_for_one", **one, choice=choice)
-    assert await ask("approvals.ended", creature_id=alice) is None
+    assert not (await ask("approvals.ended", creature_id=alice))["question"]
     assert not await ask("approvals.go_back", creature_id=alice, question="q")
 
     # Which model draws for it: it has no tool for that.

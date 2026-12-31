@@ -1383,8 +1383,8 @@ export default {
     "touch.ask.allComputer": "Alle Computer-Werkzeuge",
     "touch.ask.allFiles": "Ändern von Dateien",
     "touch.ask.allAdding": "Hinzufügen von Kreaturen",
-    "touch.ask.never": "Nie mehr fragen, in keinem Gespräch",
-    "touch.ask.neverMine": "Nie mehr fragen, in keinem meiner Gespräche",
+    "touch.ask.never": "In keinem Gespräch mehr fragen",
+    "touch.ask.neverMine": "In keinem meiner Gespräche mehr fragen",
     "touch.ask.notSent":
       "Nicht gesendet: Die Sitzung ist nicht verbunden. Versuche es gleich noch einmal.",
     "touch.lab.waiting": "Wartet auf dich",

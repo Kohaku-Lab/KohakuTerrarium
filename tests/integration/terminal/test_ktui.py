@@ -1101,9 +1101,30 @@ async def test_the_tutorial_without_a_model(monkeypatch, tmp_path) -> None:
                 f"the question and the tabs of pages at {size}",
             )
             assert "path: list.md" in screen() and "› •  Allow once" in screen(), size
-            said = " ".join(screen().replace("│", " ").split())
-            always = "Always allow changing files in this session"
-            assert always in said and "Allow everything" in said, size
+
+        # every answer stands there whole, in each language and at each size
+        def missing() -> list[str]:
+            said = "".join(screen().replace("│", " ").split())
+            answers = [one["label"] for one in shell.interactions.current.options()]
+            assert len(answers) == 4
+            return [one for one in answers if "".join(one.split()) not in said]
+
+        for language in (*LANGUAGES[1:], "en"):
+            app.inject({"key": "esc"})
+            await _until(lambda: len(missing()) == 4, "the dialog closed")
+            monkeypatch.setenv("LC_ALL", language)
+            await _settled()
+            app.inject({"key": "f2"})
+            # in ten rows the long answers in German are a list that scrolls
+            low = [] if language == "de" else [(120, 10)]
+            for size in (*low, (43, 38), (120, 44)):
+                app.inject({"resize": size})
+                await _until(
+                    lambda: shell.size == size and not missing(),
+                    f"every answer in {language} at {size}",
+                )
+        app.inject({"key": "down"})
+        await _until(lambda: "› •  Allow once" in screen(), "it is chosen again")
         app.inject({"key": "enter"})
         await _until(lambda: "Five tasks are in" in screen(), "the file")
         assert (practice_folder() / "list.md").is_file()

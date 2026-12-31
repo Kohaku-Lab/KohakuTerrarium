@@ -47,9 +47,17 @@ def _kept_here(service: TerrariumService, creature_id: str) -> Path | None:
 async def _ended(service: TerrariumService, creature_id: str) -> dict[str, Any] | None:
     if (file := _kept_here(service, creature_id)) is None:
         args = {"creature_id": creature_id}
-        return await service.node_call("approvals.ended", args, creature=creature_id)
-    question = await asyncio.to_thread(asking.ended_with, file)
-    return {"question": question, "reach": asking.reach_in(file)} if question else None
+        try:
+            told = await service.node_call(
+                "approvals.ended", args, creature=creature_id
+            )
+        except NodeOperationError:
+            # an older KT on its machine
+            return None
+    else:
+        question = await asyncio.to_thread(asking.ended_with, file)
+        told = {"question": question, "reach": asking.reach_in(file)}
+    return told if told["question"] else None
 
 
 async def choose_asking(

@@ -26,6 +26,7 @@ from kohakuterrarium.laboratory._internal.protocol import (
 )
 from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.machines.answers import TerrariumEventsAdapter
+from kohakuterrarium.studio.sessions.creature.asking import asking_of
 from kohakuterrarium.studio.sessions.module_defaults import initialize_modules
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
@@ -80,7 +81,8 @@ async def test_a_worker_with_an_older_kohakuterrarium_does_what_it_can(monkeypat
     monkeypatch.setattr(held, "RETRY_SECONDS", 0.05)
     async with two_workers() as (service, engines, w1, _w2):
         a, b = await team_of_two(service, engines)
-        make_older(w1, "switch_module", "hears", "browser.settings", "judge")
+        lacks = "switch_module", "hears", "browser.settings", "judge", "approvals.ended"
+        make_older(w1, *lacks)
 
         # A module is switched, not flipped, although the worker can only flip.
         for wanted in (False, False, True):
@@ -92,6 +94,10 @@ async def test_a_worker_with_an_older_kohakuterrarium_does_what_it_can(monkeypat
         await initialize_modules(service, a.creature_id, {"plugin": {"budget": saved}})
         rows = await service.list_modules(a.creature_id)
         assert [one["enabled"] for one in rows if one["name"] == "budget"] == [True]
+
+        # Whether it asks is told, without what only a newer one keeps.
+        told = await asking_of(service, a.creature_id)
+        assert told["settings"] in (True, False) and told["ended"] is None
 
         # What it cannot do names the machine, and how to update it.
         ann = User(7, "ann", "user", True, "", None, "limited", ("w1: /srv",))

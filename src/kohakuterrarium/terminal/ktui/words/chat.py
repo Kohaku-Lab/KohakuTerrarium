@@ -1388,14 +1388,14 @@ WORDS = {
         "所有对话都不再问",
         "どの会話でも今後は確認しない",
         "모든 대화에서 다시 묻지 않기",
-        "Nie mehr fragen, in keinem Gespräch",
+        "In keinem Gespräch mehr fragen",
     ),
     "Never ask again, in any of my conversations": (
         "我的所有對話都不再問",
         "我的所有对话都不再问",
         "自分のどの会話でも今後は確認しない",
         "내 모든 대화에서 다시 묻지 않기",
-        "Nie mehr fragen, in keinem meiner Gespräche",
+        "In keinem meiner Gespräche mehr fragen",
     ),
     "All of KT no longer asks": (
         "整個 KT 都不再問了",
