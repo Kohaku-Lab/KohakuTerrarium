@@ -2,6 +2,7 @@
   <SectionShell :title="title" :hint="hint" bare>
     <template #aside><NodeScope v-model="node" /></template>
     <div class="flex flex-col gap-6">
+      <ForOneOnly />
       <SettingsGroup v-if="servers.length" data-place="mcp-servers">
         <div v-for="server in servers" :key="server.name" class="px-4 py-3" data-test="mcp-server">
           <div class="flex flex-wrap items-center gap-2 mb-1">
@@ -88,6 +89,7 @@ import { MCP_TRANSPORT_OPTIONS, transportOption } from "@/features/settings/modu
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import { useI18n } from "@/platform/i18n/i18n"
 
+import ForOneOnly from "./ForOneOnly.vue"
 import McpPaste from "./McpPaste.vue"
 import McpTry from "./McpTry.vue"
 import { useMcpServers } from "./useMcpServers"

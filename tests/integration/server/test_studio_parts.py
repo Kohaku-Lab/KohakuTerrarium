@@ -101,6 +101,7 @@ def test_a_creature_is_told_with_what_it_has_from_its_base(studio):
         {"name": "fern_expert", "description": "Knows ferns."}
     ]
     assert facts["wakers"] == ["add_schedule"]
+    assert facts["gone"] == {}
     assert [(t["interval"], t["prompt"]) for t in facts["triggers"]] == [
         (3600, "Look at the plants.")
     ]

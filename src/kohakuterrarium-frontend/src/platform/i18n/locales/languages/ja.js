@@ -288,6 +288,9 @@ export default {
     "プロバイダー側で処理されるツールです（image_gen など）。チェックすると、このプロバイダーを使うすべてのクリーチャーに自動で追加されます。",
 
   "settings.mcp.deleteConfirm": "この MCP サーバーを削除しますか？",
+  "settings.mcp.forOne":
+    "1 体だけ、ひとつの会話だけ、ひとつのプロジェクトだけに渡す、または 1 体だけ外すには、会話の{place}で。",
+  "settings.mcp.forOne.place": "「設定 > ツールとプラグイン > MCP サーバー」",
   "settings.mcp.none": "設定済みの MCP サーバーはありません",
   "settings.mcp.addServer": "MCP サーバーを追加",
   "settings.mcp.name": "名前 *",
@@ -570,7 +573,7 @@ export default {
   "graph.status.error": "エラー",
   "graph.status.away": "未接続",
   "graph.node.privileged": "特権ノード",
-  "graph.node.tools": "登録済みのツール",
+  "graph.node.tools": "いま使えるツール",
   "graph.node.toolCount": "ツール {count}",
   "graph.node.subagentCount": "サブ {count}",
   "graph.channel.members": "送信 {senders} · 受信 {listeners}",
@@ -1225,7 +1228,7 @@ export default {
   "settings.desc.providers": "どこのモデルを使うか。サブスクリプションと API キー、その使用量。",
   "settings.desc.models": "クリーチャーが使うモデルと、選べるほかのモデル。",
   "settings.desc.mcp":
-    "MCP サーバーは、カレンダーやデータベースなどのツールをクリーチャーに足します。ここに追加したものは、次のメッセージからすべてのクリーチャーが使えます。1 体だけ、ひとつの会話だけ、ひとつのプロジェクトだけに渡す、または 1 体だけ外すには、会話の「設定 > ツールとプラグイン > MCP サーバー」で。",
+    "MCP サーバーは、カレンダーやデータベースなどのツールをクリーチャーに足します。ここに追加したものは、次のメッセージからすべてのクリーチャーが使えます。",
   "settings.desc.runtime":
     "クリーチャーがいつ確認するか、画面について何を知るか、チームがどこまで増えてよいか。",
   "settings.desc.account": "この KohakuTerrarium に誰がログインできるか。",

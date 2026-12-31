@@ -79,6 +79,14 @@ button.st-crumb:hover {
   container: st-design / inline-size;
   background: var(--v2-canvas);
 }
+.st-stays {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  max-height: 40%;
+  overflow-y: auto;
+  background: var(--v2-canvas);
+}
 .st-aside {
   display: flex;
   flex-direction: column;

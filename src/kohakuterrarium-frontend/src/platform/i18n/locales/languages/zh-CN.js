@@ -196,7 +196,7 @@ export default {
   "settings.desc.providers": "模型从哪里来：你的订阅和 API 密钥，以及用掉了多少。",
   "settings.desc.models": "生物使用的模型，以及其他可以选择的模型。",
   "settings.desc.mcp":
-    "MCP 服务器让生物多一些工具，例如你的日历或数据库。加在这里的，所有生物从下一条消息开始都能用。只想给某一只、某个对话或某个项目用，或不让某一只用，就到对话的“设置 > 工具与插件 > MCP 服务器”。",
+    "MCP 服务器让生物多一些工具，例如你的日历或数据库。加在这里的，所有生物从下一条消息开始都能用。",
   "settings.desc.runtime": "生物什么时候先问你、知不知道你在看什么，以及能创建多少帮手。",
   "settings.desc.account": "谁能登录这个 KohakuTerrarium。",
   "settings.desc.sites": "让其他机器上的生物和这里的一起工作。",
@@ -390,6 +390,8 @@ export default {
     "由供应商自行处理的工具（如 image_gen）。勾选后会自动注入使用该供应商的每只生物。",
 
   "settings.mcp.deleteConfirm": "要移除这个 MCP 服务器吗？",
+  "settings.mcp.forOne": "只想给某一只、某个对话或某个项目用，或不让某一只用，就到对话的{place}。",
+  "settings.mcp.forOne.place": "“设置 > 工具与插件 > MCP 服务器”",
   "settings.mcp.none": "尚未设置任何 MCP 服务器",
   "settings.mcp.addServer": "添加 MCP 服务器",
   "settings.mcp.name": "名称 *",
@@ -1137,7 +1139,7 @@ export default {
   "graph.status.error": "错误",
   "graph.status.away": "离线",
   "graph.node.privileged": "特权生物",
-  "graph.node.tools": "已注册工具",
+  "graph.node.tools": "现在能用的工具",
   "graph.node.toolCount": "{count} 个工具",
   "graph.node.subagentCount": "{count} 个子代理",
   "graph.channel.members": ({ senders, listeners }) => `${senders} 发言 · ${listeners} 收听`,

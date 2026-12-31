@@ -6,6 +6,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, expect, it, vi } from "vitest"
 
 vi.mock("@/platform/api/api", () => ({
+  sessionAPI: {},
   settingsAPI: {
     listMCP: vi.fn(),
     addMCP: vi.fn(async () => ({})),
@@ -19,6 +20,8 @@ vi.mock("@/platform/api/api", () => ({
 import NodeScope from "@/features/cluster/NodeScope.vue"
 import { settingsAPI } from "@/platform/api/api"
 import { translate } from "@/platform/i18n/i18n"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 import McpSection from "./McpSection.vue"
 
@@ -103,4 +106,19 @@ it("says before it replaces a server of the same name", async () => {
   expect(saved._host[0].command).toBe("uvx")
   await press("mcp.addPasted")
   expect(saved._host).toEqual([FILES])
+})
+
+it("leads to the servers of a conversation once one runs", async () => {
+  const { page } = await shown()
+  const link = () => page.find("[data-test=mcp-to-conversation]")
+  expect(link().exists()).toBe(false)
+  const place = translate("en", "settings.mcp.forOne.place")
+  expect(page.get("[data-test=mcp-for-one]").text()).toContain(place)
+  useConversationsStore().$patch({ rows: [{ is_live: true, runtime_id: "s1" }] })
+  await flushPromises()
+  await link().trigger("click")
+  expect(useTabsStore().takeWantedChat("s1").then).toEqual({
+    way: "openSettings",
+    args: ["modules", { kind: "servers" }],
+  })
 })

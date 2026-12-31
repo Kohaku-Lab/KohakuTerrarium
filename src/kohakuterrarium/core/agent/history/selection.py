@@ -42,6 +42,8 @@ PLUGINS_KNOWN_STATE_KEY = "plugins_known"
 PLUGINS_BY_DEFAULT_STATE_KEY = "plugins_by_default"
 # Those that a new creature had on by default then, chosen or turned off here or not.
 PLUGINS_DEFAULT_ON_STATE_KEY = "plugins_default_on"
+# Those that a user turned off in this conversation.
+PLUGINS_OFF_BY_HAND_STATE_KEY = "plugins_off_by_hand"
 TOOL_SELECTION_STATE_KEY = "disabled_tools"
 MCP_SWITCHES_STATE_KEY = "mcp_switches"
 PROMPT_EDITS_STATE_KEY = "prompt_edits"
@@ -127,6 +129,8 @@ def persist_plugin_selection(agent: Any, enabled_names: list[str]) -> None:
             store.state[_state_key(agent, PLUGINS_KNOWN_STATE_KEY)] = json.dumps(known)
             by_default = json.dumps(sorted(manager.default_on_names()))
             store.state[_state_key(agent, PLUGINS_BY_DEFAULT_STATE_KEY)] = by_default
+            by_hand = json.dumps(sorted(manager.off_by_hand()))
+            store.state[_state_key(agent, PLUGINS_OFF_BY_HAND_STATE_KEY)] = by_hand
             usual = json.dumps(sorted(default_on()))
             store.state[_state_key(agent, PLUGINS_DEFAULT_ON_STATE_KEY)] = usual
             if (left := getattr(agent, "left_out", None)) is not None:
@@ -379,6 +383,8 @@ def _align(agent: Any, store: Any, pm: Any, enabled: list[str], guards: Any) -> 
                 plugin_name=name,
                 exc_info=True,
             )
+    by_hand, _ = _load_name_list(agent, store, PLUGINS_OFF_BY_HAND_STATE_KEY)
+    pm.know_off_by_hand(by_hand)
     known, known_ok = _load_name_list(agent, store, PLUGINS_KNOWN_STATE_KEY)
     came_later = current - set(known) if known_ok else set(NEW_SINCE_2)
     if not told:

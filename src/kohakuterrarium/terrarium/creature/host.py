@@ -40,6 +40,7 @@ from kohakuterrarium.core.token_ledger import (
     context_figures,
     token_snapshot,
 )
+from kohakuterrarium.core.tools.switch import usable_tools
 from kohakuterrarium.core.turn import AgentEventStream, ReplyCapture, TurnResult
 from kohakuterrarium.errors import AgentNotRunningError, EndedMeanwhileError
 from kohakuterrarium.llm.profiles.access import creature_capabilities, selection_status
@@ -1029,6 +1030,7 @@ class Creature:
             "helpers": _helpers_of(agent),
             "screens": screens_of(agent),
             "tools": agent.tools,
+            "usable_tools": usable_tools(agent),
             "disabled_tools": sorted(getattr(agent, "disabled_tools", ())),
             "subagents": agent.subagents,
             "pwd": pwd,

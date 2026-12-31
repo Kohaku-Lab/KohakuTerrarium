@@ -339,6 +339,16 @@ class TriggerManager:
         ]
 
     @property
+    def configured(self) -> frozenset[str]:
+        """The ids of the triggers that the config names and nobody took away."""
+        return frozenset(self._configured)
+
+    @property
+    def dropped(self) -> frozenset[str]:
+        """The ids of the triggers of the config that were taken away since."""
+        return frozenset(self._dropped)
+
+    @property
     def clock_rests(self) -> bool:
         """Whether the session wants its creatures not to be woken by a clock."""
         store = self.returns_to if self._session_store is None else self._session_store

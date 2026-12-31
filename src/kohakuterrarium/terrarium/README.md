@@ -81,7 +81,9 @@ terrarium/
 ├── recipe/                apply a TerrariumConfig recipe
 │   ├── loader.py  apply.py  transaction.py  identity.py  discard.py  remote.py
 │   ├── again.py           a saved graph as its recipe describes it now
-│   └── carried.py         a recipe or creature with all it names, for another machine
+│   ├── carried.py         a recipe or creature with all it names, for another machine
+│   └── written/           the recipe of a live graph: own.py (the config a member builds on)  switched.py
+│                          (what was switched and set while it ran)  differences.py  graph.py
 ├── tools/                 the group_* tool surface
 │   ├── group.py           registration; every creature has them all
 │   ├── spawn/             group_add_node: spawn.py  place.py  bud.py  elsewhere.py

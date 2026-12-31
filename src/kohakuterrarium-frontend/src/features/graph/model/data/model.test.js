@@ -140,8 +140,12 @@ describe("graph model", () => {
               max_context: 200000,
               token_usage: { prompt: 9000, completion: 1000, cached: 0, total: 10000 },
               context_tokens: 4500,
+              tools: ["read", "bash", "act"],
+              usable_tools: 1,
+              subagents: ["explore", "critic"],
+              disabled_tools: ["bash", "critic"],
             }),
-            creature("fresh", { model: "raw-only" }),
+            creature("fresh", { model: "raw-only", tools: ["read"] }),
           ],
           channels: [],
           output_edges: [],
@@ -159,6 +163,9 @@ describe("graph model", () => {
     ])
     expect([byName.fresh.creatureClass, byName.fresh.lockedBackend]).toEqual([null, null])
     expect(byName.fresh.tokens).toBe(0)
+    // One number everywhere: what it can use now.
+    expect([byName.worker.tools, byName.worker.subagents]).toEqual([1, ["explore"]])
+    expect(byName.fresh.tools).toBe(1)
   })
 
   it("maps cluster member graph ids back to the session and orders hosts host-first", () => {

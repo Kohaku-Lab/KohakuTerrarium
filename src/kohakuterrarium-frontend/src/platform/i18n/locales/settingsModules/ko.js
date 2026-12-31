@@ -20,6 +20,8 @@ export default {
     "builtin으로 표시된 도구는 이 컴퓨터에서 실행됩니다. 다른 출처가 같은 이름의 도구를 대체하면 목록에는 현재 사용 중인 도구가 표시됩니다. 끈 도구는 하위 에이전트도 쓸 수 없습니다.",
   "settings.modules.standing.on":
     "이 크리처는 {machine}에서 실행되므로 그 컴퓨터의 스위치가 적용됩니다.",
+  "settings.modules.standing.everyone":
+    "다른 컴퓨터에서 실행되는 크리처에는 그 컴퓨터의 스위치가 적용됩니다.",
   "settings.modules.standing.open": "설정 열기",
   "settings.modules.held": "도구 {n}개, 지금은 없음",
   "settings.modules.off": "꺼짐",

@@ -25,13 +25,18 @@ _LOG_SIZE = CreatureConfig.output_log_size
 
 
 def written_recipe(
-    manifest: GraphManifest, own: Mapping[str, OwnConfig], *, name: str
+    manifest: GraphManifest,
+    own: Mapping[str, OwnConfig],
+    *,
+    name: str,
+    configs: Mapping[str, AgentConfig] | None = None,
 ) -> dict[str, Any]:
     """What to write into ``terrarium.yaml`` to start the team of ``manifest`` anew.
 
     ``own`` holds what each creature is without the recipe, by id
     (:func:`~kohakuterrarium.terrarium.recipe.written.own.own_configs`); an entry
-    says only what differs from it, and ``${NAME}`` for a secret. Conversations,
+    says only what differs from it, and ``${NAME}`` for a secret. ``configs`` are the
+    creatures as they are now, by id; without them, as the manifest has them. Conversations,
     memory, looks, machines and working folders are no part of a recipe.
     """
     called = _member_names(manifest)
@@ -42,7 +47,8 @@ def written_recipe(
         for channel in manifest.channels
         if not (channel.name in direct and channel.closed)
     }
-    configs = {item.creature_id: item.unpack_config() for item in manifest.creatures}
+    if configs is None:
+        configs = {one.creature_id: one.unpack_config() for one in manifest.creatures}
     generations = saved_generations(manifest.creatures)
     creatures = []
     for item in manifest.creatures:

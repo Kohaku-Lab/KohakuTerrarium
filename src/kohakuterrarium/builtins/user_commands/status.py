@@ -5,6 +5,7 @@ from rich.cells import cell_len
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.core.shown_name import shown_name
+from kohakuterrarium.core.tools.switch import usable_tools
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,
@@ -31,7 +32,7 @@ class StatusCommand(BaseUserCommand):
         agent = context.agent
         model = agent.llm_identifier() or getattr(agent.llm, "model", "") or "unknown"
         msgs = len(agent.controller.conversation.get_messages())
-        tools = len(agent.registry.list_tools())
+        tools = usable_tools(agent)
         running_jobs = len(agent.executor.get_running_jobs())
         compacting = (
             agent.compact_manager.is_compacting if agent.compact_manager else False

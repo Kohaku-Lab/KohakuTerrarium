@@ -6,7 +6,8 @@
       <li v-for="row in rows" :key="`${row.kind}:${row.name}`" :class="{ 'is-fresh': units.changed.value.has(`${row.kind}:${row.name}`) }">
         <button type="button" :data-test="`design-part-${row.name}`" @click="$emit('open', row)">
           <span class="block kt-text-body font-medium font-mono [overflow-wrap:anywhere]">{{ row.name }}</span>
-          <span class="block st-mute kt-text-caption line-clamp-2 [overflow-wrap:anywhere]"
+          <span v-if="row.gone" class="flex items-center gap-1 kt-text-caption text-coral" :data-test="`design-gone-${row.name}`"><span class="i-carbon-warning shrink-0" aria-hidden="true" />{{ t("part.gone") }}</span>
+          <span v-else class="block st-mute kt-text-caption line-clamp-2 [overflow-wrap:anywhere]"
             ><em v-if="row.own" class="not-italic text-[var(--kg-ink-taaffeite)]">{{ t("raise.does.own") }}・</em>{{ row.about || t("part.unsaid") }}<span v-if="!row.about && maySay(row)" class="st-link">{{ t("part.unsaid.write") }}</span></span
           >
         </button>
