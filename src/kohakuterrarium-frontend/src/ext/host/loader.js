@@ -56,20 +56,20 @@ import { openSocket } from "@/platform/ws/wsUrl"
 const QUIET = { __kt_auth_retry: true }
 const TOKEN_MARGIN_SECONDS = 60
 
+/** A file of a package, asked for as the browser asks for its scripts and styles: with the
+ * cookie of this address, by which an address for paired devices knows the device. */
+async function fetchAsset(url) {
+  const resp = await fetch(url, { credentials: "same-origin" })
+  if (!resp.ok) throw new Error(`${resp.status} fetching ${url}`)
+  return resp
+}
+
 const defaultDeps = {
   importModule: (url) => import(/* @vite-ignore */ url),
   enableCompiler: enableRuntimeCompiler,
   builtinPackages: () => BUILTIN_UI_PACKAGES,
-  fetchJson: async (url) => {
-    const resp = await fetch(url, { credentials: "omit" })
-    if (!resp.ok) throw new Error(`${resp.status} fetching ${url}`)
-    return resp.json()
-  },
-  fetchText: async (url) => {
-    const resp = await fetch(url, { credentials: "omit" })
-    if (!resp.ok) throw new Error(`${resp.status} fetching ${url}`)
-    return resp.text()
-  },
+  fetchJson: async (url) => (await fetchAsset(url)).json(),
+  fetchText: async (url) => (await fetchAsset(url)).text(),
   now: () => Date.now() / 1000,
 }
 const deps = { ...defaultDeps }

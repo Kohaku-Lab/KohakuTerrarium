@@ -21,12 +21,32 @@ IPHONE = (
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 "
     "(KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
 )
+PACKAGE = "kt-qa-words"
+MANIFEST = f"""name: {PACKAGE}
+version: 0.1.0
+ui:
+  sdk: ">=1.1,<2"
+  entry: ui/index.js
+  i18n: {{en: ui/en.json}}
+  contributes:
+    - {{kind: settings, id: words, label: QA words}}
+"""
+ENTRY = """export default (kt) => kt.registerSettingsSection("words", {
+  template: `<p data-test="said">{{ said }}</p>`,
+  setup: () => ({ said: kt.t("greeting") }),
+})
+"""
 ON_HOME_SCREEN = "Object.defineProperty(navigator, 'standalone', { value: true })"
 
 
 def test_kt_is_opened_from_the_home_screen(tmp_path, browser):
     kt = Kt(tmp_path / "home", [{"response": "Hello."}])
     kt.command = "tests.helpers.network.kt.home_network"
+    package = kt.home / "kt" / "packages" / PACKAGE / "ui"
+    package.mkdir(parents=True)
+    (package.parent / "kohaku.yaml").write_text(MANIFEST)
+    (package / "index.js").write_text(ENTRY)
+    (package / "en.json").write_text('{"greeting": "Good evening"}')
     creature = tmp_path / "probe"
     creature.mkdir()
     (creature / "config.yaml").write_text("name: probe\nsystem_prompt: hi\n")
@@ -80,6 +100,13 @@ def test_kt_is_opened_from_the_home_screen(tmp_path, browser):
         assert chrome.send("Page.getAppManifest")["errors"] == []
         errors = chrome.send("Page.getInstallabilityErrors")["installabilityErrors"]
         assert {error["errorId"] for error in errors} <= {"in-incognito"}
+
+        # What a package adds has its words there too.
+        page.goto(f"{address}/?open=settings")
+        page.get_by_text("QA words").locator("visible=true").first.tap(timeout=SHOWN)
+        said = page.locator("[data-test=said]:visible")
+        said.wait_for(timeout=SHOWN)
+        assert said.inner_text() == "Good evening"
 
         # At the computer: the temporary address opens beside the home network.
         page_of_computer = f"{server.url}/?open=settings/remote"
