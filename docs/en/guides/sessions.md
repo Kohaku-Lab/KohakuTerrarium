@@ -453,8 +453,9 @@ No `.kohakutr` is created. This also disables compaction's ability to recover pr
   Lab workers inspect their own filesystem. Terminal scripts can select
   `--missing-images=ignore|warn|error`; Python callers can pass the equivalent
   `missing_images=` to `Terrarium.resume`, `adopt_session`, or `Studio.resume`.
-  Python defaults to `warn`: it leaves history unchanged and may still fail at
-  the next model request if that request needs an unavailable image. `ignore`
+  Python defaults to `warn`: it leaves history unchanged. The next request sends a
+  note for each missing image that the model has answered already, and fails for one
+  it has not. `ignore`
   skips inspection; `error` raises `MissingResumeImagesError` before adopting the
   session. The exception carries a `report` with counts and individual references.
   `inspect_resume_images(path)` can also return the report without starting an agent.

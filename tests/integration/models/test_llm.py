@@ -2775,7 +2775,7 @@ class TestLlmIntegration:
                             ],
                         }
                     ]
-                    # Required missing media fails before a WS submission.
+                    # The model saw the picture before, so its words go instead.
                     source.unlink()
                     ws_history.extend(
                         [
@@ -2784,24 +2784,14 @@ class TestLlmIntegration:
                         ]
                     )
                     saved_history = json.dumps(ws_history)
-                    with pytest.raises(
-                        MediaReferenceError, match="Required local media is unavailable"
-                    ):
-                        _ = [chunk async for chunk in ws_provider.chat(ws_history)]
-                    assert len(ws_submissions) == 5
-                    assert json.dumps(ws_history) == saved_history
-                    without_file = [
-                        {**ws_history[0], "content": [ws_history[0]["content"][0]]},
-                        *ws_history[1:],
+                    assert [chunk async for chunk in ws_provider.chat(ws_history)] == [
+                        "continued"
                     ]
-                    assert [
-                        chunk async for chunk in ws_provider.chat(without_file)
-                    ] == ["continued"]
                     assert len(ws_submissions) == 6
                     assert "previous_response_id" not in ws_submissions[5]
-                    assert ws_submissions[5]["input"][0]["content"] == [
-                        {"type": "input_text", "text": "Inspect"}
-                    ]
+                    asked, gone = ws_submissions[5]["input"][0]["content"]
+                    assert asked == {"type": "input_text", "text": "Inspect"}
+                    assert gone["type"] == "input_text" and source.name in gone["text"]
                     assert file_reference not in json.dumps(ws_submissions[5])
                     assert json.dumps(ws_history) == saved_history
                 finally:

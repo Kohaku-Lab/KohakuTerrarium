@@ -4036,10 +4036,10 @@ class TestCoreIntegration:
             )
             assert (await legacy.run("read the image")).ok
             legacy_image.unlink()
-            failed = await legacy.run("continue", raise_on_error=False)
-            assert not failed.ok and "Required local media is unavailable" in str(
-                failed.error
-            )
+            # The model has answered to the picture, so its words are enough.
+            assert (await legacy.run("continue")).text == "continued"
+            sent = str(legacy.agent.llm.last_messages)
+            assert legacy_image.name in sent and "image_url" not in sent
             context = UserCommandContext(agent=legacy.agent)
             preview = await repair_command.execute("", context)
             assert preview.success and legacy_image.as_uri() in preview.output
