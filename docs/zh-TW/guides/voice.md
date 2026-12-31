@@ -25,7 +25,7 @@ tags:
 
 ## 用講的
 
-按一下麥克風開始講，講完再按一下。也可以按住不放，講完再放開。鍵盤是 `Ctrl+Shift+Space`，Mac 是 `⌃⇧V`（Control、Shift、V），一樣可以按一下或按住；`Esc` 會丟掉這段錄音。第一次用的時候，瀏覽器或系統會問你要不要讓 KT 使用麥克風。
+按一下麥克風開始講，講完再按一下。也可以按住不放，講完再放開。快速鍵是 `Ctrl+Shift+Space`，Mac 是 `⌃⇧V`（Control、Shift、V），一樣可以按一下或按住；`Esc` 會丟掉這段錄音。第一次用的時候，瀏覽器或系統會問你要不要讓 KT 使用麥克風。
 
 <img class="when-light" src="../pictures/voice-speak-light.webp#gh-light-mode-only" alt="錄音中的訊息框，上面寫著是哪個模型在聽" width="416">
 <img class="when-dark" src="../pictures/voice-speak-dark.webp#gh-dark-mode-only" alt="錄音中的訊息框，上面寫著是哪個模型在聽" width="416">
