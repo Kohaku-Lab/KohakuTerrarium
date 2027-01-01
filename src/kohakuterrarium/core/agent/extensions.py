@@ -13,7 +13,6 @@ from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.tool.origin import RUNTIME_ORIGIN, ToolOrigin
 from kohakuterrarium.modules.trigger.base import BaseTrigger
-from kohakuterrarium.packages.walk import packages_known
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -67,8 +66,7 @@ class AgentExtensionsMixin:
             self.refresh_system_prompt()
             refresh_commands = getattr(self, "refresh_user_commands", None)
             if callable(refresh_commands):
-                async with packages_known():
-                    refresh_commands()
+                refresh_commands()
         except Exception:
             if name:
                 self.plugins.unregister(name)

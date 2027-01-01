@@ -409,7 +409,7 @@ async def _resume_reserved_manifest(
 
         # Keep the authoritative store detached until every synchronous start
         # succeeds so a failed resume cannot append startup state or events.
-        with _checkpoint.suppress(engine):
+        with _checkpoint.suppress(engine, manifest.graph_id):
             await engine.attach_session(manifest.graph_id, store)
             # Their turns are still held.
             for creature in created:

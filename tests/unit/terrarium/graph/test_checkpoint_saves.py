@@ -33,6 +33,27 @@ async def _say(creature, text):
             await asyncio.sleep(0)
 
 
+async def test_a_change_of_one_team_holds_back_only_its_own_record(tmp_path):
+    async with Terrarium(session_dir=tmp_path) as engine:
+        alice = await _creature(engine, "alice")
+        bob = await _creature(engine, "bob")
+        begun, done = asyncio.Event(), asyncio.Event()
+
+        async def change():
+            with checkpoint.suppress(engine, alice):
+                begun.set()
+                await done.wait()
+                return await checkpoint.checkpoint(engine, alice.graph_id)
+
+        changing = asyncio.create_task(change())
+        await begun.wait()
+        assert await checkpoint.checkpoint(engine, bob.graph_id)
+        assert not await checkpoint.checkpoint(engine, alice.graph_id)
+        done.set()
+        assert not await changing
+        assert await checkpoint.checkpoint(engine, alice.graph_id)
+
+
 async def test_a_failed_early_save_is_reported_by_the_checkpoint(tmp_path, monkeypatch):
     async with Terrarium(session_dir=tmp_path) as engine:
         alice = await _creature(engine, "alice")

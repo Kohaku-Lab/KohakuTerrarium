@@ -17,7 +17,6 @@ from datetime import datetime
 from typing import Any
 from weakref import WeakValueDictionary
 
-from kohakuterrarium.session.store.lifecycle.open import finish_owned
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
 from kohakuterrarium.terrarium.drive.manager.manager import DriveManager
@@ -99,6 +98,11 @@ class GraphDriveRegistry:
     def _turn(self, graph_id: str) -> asyncio.Lock:
         return self._turns.setdefault(graph_id, asyncio.Lock())
 
+    @property
+    def is_in_sessions(self) -> bool:
+        """Whether the Drives of a graph are kept beside its session."""
+        return self._provider is None
+
     def peek(self, graph_id: str) -> DriveManager | None:
         """Return an existing graph manager without creating one."""
         return self._managers.get(graph_id)
@@ -173,13 +177,7 @@ class GraphDriveRegistry:
         # consuming a single-store provider during precedence checks.
         if self._provider_repo(graph_id) is not None:
             return self.manager_for(graph_id)
-        repo = await finish_owned(
-            asyncio.to_thread(open_session_drive_repository, session_store)
-        )
-        if self._bound_stores.get(graph_id) is session_store:
-            # Somebody asked for the Drives of the graph meanwhile.
-            await finish_owned(asyncio.to_thread(repo.close_blocking))
-            return self._managers[graph_id]
+        repo = open_session_drive_repository(session_store)
         existing = self._managers.get(graph_id)
         if existing is None:
             # Dispatch remains dormant until restoration finishes, avoiding
