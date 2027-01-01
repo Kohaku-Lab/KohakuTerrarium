@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.api.remote_access.entrance.listener import Listener
 
 new_listener = deferred("kohakuterrarium.api.remote_access.entrance.listener:Listener")
+until_free = deferred("kohakuterrarium.api.remote_access.entrance.listener:until_free")
 
 logger = get_logger(__name__)
 
@@ -39,6 +40,7 @@ class Timing:
     longest_again: float = 300
     goodbye: float = 0.3
     look: float = 3
+    port: float = 3
 
 
 # What may be over soon: the network comes back, or another server lets go.
@@ -258,8 +260,12 @@ class Opening:
         try:
             if lock is not None:
                 beside = not self._take(lock)
-            host, port = way.listen_at()
-            listener = new_listener(self._hearing(entrance), host, port, beside)
+            host, *ports = way.listen_at()
+            if not beside:
+                await until_free(host, ports[0], self._timing.port)
+            listener = new_listener(
+                self._hearing(entrance), host, *ports, beside=beside
+            )
             await listener.start()
             self._line = await way.connect(listener)
             reason = await self._watch(gate, listener, self._line)

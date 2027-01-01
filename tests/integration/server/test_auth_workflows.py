@@ -44,6 +44,8 @@ import base64
 import json
 import os
 import socket
+import struct
+import sys
 import time
 import zipfile
 from pathlib import Path
@@ -1446,6 +1448,7 @@ def _a_phone_uses_this_computer(app, folder):
 
             name, secret = next(iter(phone.cookies.items()))
             cookie = {"Cookie": f"{name}={secret}"}
+            _the_phone_goes_to_another_network(address, cookie)
             url = address.replace("http", "ws", 1) + "/ws/changes"
             with connect(url, additional_headers=cookie, proxy=None) as socket:
                 socket.send('{"watch": ["active_sessions"]}')
@@ -1463,6 +1466,27 @@ def _a_phone_uses_this_computer(app, folder):
         assert computer.post(f"{base}/close").json()["state"] == "closed"
         with pytest.raises(httpx.ConnectError):
             httpx.get(address, trust_env=False)
+
+
+def _the_phone_goes_to_another_network(address, cookie):
+    """It has another IP address from one moment to the next: its socket dies without a
+    word, and the same cookie opens the next one."""
+    host, port = address.removeprefix("http://").split(":")
+    url = f"ws://{host}:{port}/ws/changes"
+    for own in ("127.0.0.1", "127.0.0.2", "127.0.0.1"):
+        if own != host and sys.platform == "darwin":
+            # A Mac has no second address of its own.
+            continue
+        line = socket.create_connection((host, int(port)), 20, source_address=(own, 0))
+        changes = connect(url, sock=line, additional_headers=cookie, proxy=None)
+        changes.send('{"watch": ["active_sessions"]}')
+        assert "watching" in changes.recv(timeout=20)
+        no_goodbye = struct.pack("ii" if os.name != "nt" else "hh", 1, 0)
+        line.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, no_goodbye)
+        line.close()
+        way = httpx.HTTPTransport(local_address=own)
+        with httpx.Client(transport=way, headers=cookie) as phone:
+            assert phone.get(f"{address}/api/sessions/active").status_code == 200
 
 
 def _the_same_phone_through_a_tunnel(app, folder):

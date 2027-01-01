@@ -102,6 +102,11 @@ machine --> address --> entrance (own port) --> machines' door --> pairing, or i
 - Cookies do not know ports. At an address without TLS a device gets its cookie under two names:
   `kt_device_<id>`, so that two KTs of one computer leave each other in, and `kt_device`, the only
   one that an Android app or a KT of an earlier version reads.
+- A device that was allowed may bring its ticket again until it came in once, and gets another
+  secret each time (`PairingRequest.device_id`): the answer may be lost.
+- The home network has one port for good, `port` in `home.json`, which each start tries first and
+  waits three seconds for. While another program keeps it, the entrance is at `spare`, which stays
+  the same too, and only until the next start.
 - Before the address is known, a request is answered with 503: a page that hears 401 takes its
   device for a stranger.
 - The agents' door answers its own few paths (`agents/paths.py`) and only while agents are an

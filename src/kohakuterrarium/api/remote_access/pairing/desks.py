@@ -93,10 +93,15 @@ class PairingDesks:
         """The request behind a ticket at the address ``at``, and the account whose
         phone it is."""
         for owner, desk in [("", self.main), *self._own.items()]:
-            request = desk.look_at(ticket, at)
+            request = desk.look_again(ticket, at)
             if request is not None:
                 return request, owner
         return None, ""
+
+    def came_in(self, device_id: str) -> None:
+        """A device has used its secret: see :meth:`PairingDesk.came_in`."""
+        for desk in (self.main, *self._own.values()):
+            desk.came_in(device_id)
 
     def new_code(self) -> str:
         """Show a code to whoever runs this KT."""

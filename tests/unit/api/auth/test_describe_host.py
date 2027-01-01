@@ -118,6 +118,10 @@ def test_every_page_makes_the_cookie_of_a_login_last_as_long_as_the_login(bearer
         assert renewed.json()["user"]["username"] == "bob"
         assert renewed.headers["set-cookie"].startswith(f"{sent['Cookie']};")
         assert renewed.headers["x-session-expires"] > login.expires_at
+        # A phone that leaves its Wi-Fi asks from another address from then on.
+        for address in ("192.168.1.7", "203.0.113.9"):
+            with one_loop_client(client.app, client=(address, 5000)) as moved:
+                assert moved.get(HOST, headers=sent).json()["user"]["username"] == "bob"
 
 
 def test_a_caller_let_in_without_the_token_gets_no_cookie(bearer):
