@@ -118,6 +118,11 @@ def _modes() -> list[dict]:
     return [{"prefix": "!", "label": say("shell command")}]
 
 
+# An answer is there before the next event, and with whoever asked after so many steps of
+# the loop at most.
+ANSWER_STEPS = 5
+
+
 class KtuiShell(ShellInput):
     """Runs until ``/exit``, a second ctrl+c with nothing to stop, or the app stopping."""
 
@@ -570,6 +575,7 @@ class KtuiShell(ShellInput):
 
     async def _consume(self) -> None:
         async for ev in self.app.aevents():
+            await self._answers_heard()
             try:
                 await self._handle(ev)
             except Exception as exc:
@@ -577,6 +583,15 @@ class KtuiShell(ShellInput):
                     "ktui event failed", kind=ev.kind, error=str(exc), exc_info=True
                 )
         self.exit()
+
+    async def _answers_heard(self) -> None:
+        """Lets whoever asked go on with an answer that came before the event handled next:
+        a dialog the user has closed is open for no key after it."""
+        count = len(self._dialogs)
+        for _ in range(ANSWER_STEPS):
+            if len(self._dialogs) < count or not count:
+                return
+            await asyncio.sleep(0)
 
     async def _handle(self, ev: Event) -> None:
         # what one key changes lands in one frame

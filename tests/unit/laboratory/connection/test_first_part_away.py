@@ -2,6 +2,7 @@
 
 import asyncio
 import threading
+import time
 from itertools import count
 from pathlib import Path
 from types import SimpleNamespace
@@ -163,7 +164,10 @@ async def test_a_team_nobody_named_is_called_by_what_was_said(
     tmp_path, monkeypatch, first
 ):
     """Fault: a team was called like one of its creatures, or that as soon as a machine
-    was away. ``first`` is the one whose session the team is."""
+    was away. ``first`` is the one whose session the team is. The words of a turn that is
+    over are there although the computer was slow to read the file before."""
+    slow = {**vars(time), "thread_time": count(0, 10).__next__}
+    monkeypatch.setattr(reconcile, "time", SimpleNamespace(**slow))
     ids = count(1)
     monkeypatch.setattr(
         topology, "uuid4", lambda: SimpleNamespace(hex=f"{next(ids):012x}")

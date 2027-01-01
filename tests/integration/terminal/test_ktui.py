@@ -2220,6 +2220,13 @@ class TestKtuiWorkflow:
                 "the open trace following the result",
             )
             assert "s stop" not in "\n".join(app.screen()), "nothing left to stop"
+            # closed and the board wanted in one delivery, while KT is busy
+            app.inject({"key": "esc"}, {"key": "ctrl+b"})
+            app.sync()
+            await _until(
+                lambda: "✓ explore  find the flaky test" in "\n".join(app.screen()),
+                "the board right after the trace",
+            )
             app.inject({"key": "esc"})
             await _until(
                 lambda: any("message solo" in line for line in app.screen()),
