@@ -1066,6 +1066,10 @@ export default {
   "software.updates.title": "Updates",
   "software.mode.title": "Automatische Updates",
   "software.mode.app": "Das gilt auch für die Desktop-App selbst.",
+  "software.mode.packages":
+    "KT sucht auch einmal am Tag nach neueren Versionen deiner Pakete. Von selbst installiert es keine davon.",
+  "software.mode.nothing":
+    "KT sucht weder nach eigenen neuen Versionen noch nach denen deiner Pakete. Die Bibliothek fragt weiterhin nach, wenn du sie öffnest.",
   "software.mode.manual": "Nicht von selbst suchen",
   "software.mode.notify-on-launch": "Beim Start melden",
   "software.mode.auto-on-launch": "Beim Start installieren",

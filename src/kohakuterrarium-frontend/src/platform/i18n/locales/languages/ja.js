@@ -1286,6 +1286,10 @@ export default {
   "software.updates.title": "更新",
   "software.mode.title": "自動更新",
   "software.mode.app": "デスクトップアプリ自体の更新にも適用されます。",
+  "software.mode.packages":
+    "パッケージの新しいバージョンも 1 日 1 回確認します。自動でインストールすることはありません。",
+  "software.mode.nothing":
+    "KT 自体の新しいバージョンも、パッケージの新しいバージョンも確認しません。ライブラリは開いたときに確認します。",
   "software.mode.manual": "自動では確認しない",
   "software.mode.notify-on-launch": "起動時に知らせる",
   "software.mode.auto-on-launch": "起動時にインストール",

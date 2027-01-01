@@ -1,4 +1,4 @@
-"""Which installed packages are behind, from what was asked at most once a day."""
+"""Which installed packages are behind, from what KT asks at most once a day by itself."""
 
 import asyncio
 import time
@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.launcher.settings import looks_by_itself
 from kohakuterrarium.packages import git_backend
 from kohakuterrarium.packages.installed.at_fault import package_in
 from kohakuterrarium.packages.installed.newer_words import (
@@ -213,13 +214,14 @@ def _is_other_kt(state: dict[str, Any]) -> bool:
     return state.get("kt") != marketplace.running_version()
 
 
-def _wait(state: dict[str, Any]) -> float:
-    """The seconds until somebody may be asked again; a new KohakuTerrarium asks at once."""
+def _wait(state: dict[str, Any], within: float) -> float:
+    """The seconds until somebody may be asked again, ``within`` after the last answer; a
+    new KohakuTerrarium asks at once."""
     if _is_other_kt(state):
         return 0.0
     now = time.time()
     due = 0.0
-    for key, pause in (("answered", DAY), ("asked", HOUR)):
+    for key, pause in (("answered", within), ("asked", HOUR)):
         at = state.get(key)
         # A clock that was set back does not put it off.
         if isinstance(at, (int, float)) and at <= now:
@@ -227,15 +229,16 @@ def _wait(state: dict[str, Any]) -> float:
     return max(0.0, due - now)
 
 
-async def look() -> float:
-    """Ask what is newer, when the last answer is a day old or an older KohakuTerrarium
-    got it; the seconds until the next time.
+async def look(within: float | None = None) -> float:
+    """Ask what is newer, when the last answer is older than ``within`` (a day) or an older
+    KohakuTerrarium got it; the seconds until the next time.
 
     Without an answer what is known stays. Nothing is asked while no package has
     somebody to ask.
     """
+    within = DAY if within is None else within
     state = await asyncio.to_thread(_state)
-    if wait := _wait(state):
+    if wait := _wait(state, within):
         return wait
     market, clones = await asyncio.to_thread(_whom_to_ask)
     if not market and not clones:
@@ -262,7 +265,15 @@ async def look() -> float:
     # A terminal may have told something meanwhile.
     state = await asyncio.to_thread(_state) | found
     await asyncio.to_thread(write_json, config_dir() / _STATE, state)
-    return _wait(state)
+    return _wait(state, within)
+
+
+async def look_for_user() -> bool:
+    """Ask for somebody who opens the list of packages, whatever they chose for what KT
+    does by itself; whether something new is known. An answer holds for an hour."""
+    before = await asyncio.to_thread(stamp)
+    await look(HOUR)
+    return await asyncio.to_thread(stamp) != before
 
 
 def _whom_to_ask() -> tuple[bool, dict[str, Path]]:
@@ -292,11 +303,13 @@ async def _ask_marketplaces(anew: bool) -> bool:
 
 
 async def keep_looking(then: Callable[[], Awaitable[None]] | None = None) -> None:
-    """Look once a day for as long as this KT runs, and call ``then`` after each look."""
+    """Look once a day for as long as this KT runs, unless the user wants it to look for
+    nothing by itself, and call ``then`` after each time."""
     await asyncio.sleep(AFTER_START)
     while True:
         try:
-            wait = await look()
+            by_itself = await asyncio.to_thread(looks_by_itself)
+            wait = await look() if by_itself else HOUR
             if then is not None:
                 await then()
         except Exception as error:
@@ -312,6 +325,7 @@ __all__ = [
     "is_later",
     "keep_looking",
     "look",
+    "look_for_user",
     "newer_packages",
     "stamp",
     "to_tell",

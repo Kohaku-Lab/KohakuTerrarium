@@ -50,7 +50,9 @@ The graph page and the diagrams of Mermaid lay out with ELK. The build gives bot
   unplugin-vue-components
 - **Element Plus 2.11** for dialogs, dropdowns, selects, tooltips
 - **Monaco Editor** for code editing
-- **Vditor** for rich markdown editing
+- **Vditor** for rich markdown editing. The files it loads while it runs are in the build, in
+  `assets/vditor-<version>/` (`scripts/vite-vditor.mjs`); code, formulas and Mermaid it draws with the page's own
+  libraries (`features/editor/vditorParts.js`)
 - **xterm.js** for the terminal
 - **highlight.js** for canvas code viewer
 

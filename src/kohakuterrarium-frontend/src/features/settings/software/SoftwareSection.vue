@@ -5,7 +5,7 @@
       <UpdateLine class="kt-v2-card min-h-11 !px-5 tight:!px-3" />
       <NewerAppLine in-settings />
       <template v-if="auth.mayChangeHost">
-        <UpdateSettingsGroup v-if="update.managed.value" :update="update" />
+        <UpdateSettingsGroup v-if="update.known.value" :update="update" />
         <DownloadSourcesGroup />
         <DiagnosticsActions :data="diagnostics" :error="diagnosticsError" />
         <SettingsFold v-if="update.managed.value || diagnostics" :inside="[update.managed.value && t('software.updates.title'), t('software.install')]" :places="['update-source']">

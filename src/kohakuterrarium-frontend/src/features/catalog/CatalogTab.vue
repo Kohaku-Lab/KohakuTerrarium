@@ -319,6 +319,13 @@ async function loadInstalled() {
   }
 }
 
+/** Who opens the Library asks what is newer; an answer comes after the list. */
+async function lookForNewer() {
+  const onNode = target.value
+  const news = await packagesAPI.look({ onNode }).catch(() => false)
+  if (news && onNode === target.value) await loadInstalled()
+}
+
 async function onRefresh() {
   if (activeTab.value === "modules") {
     await modulesEl.value?.load()
@@ -448,10 +455,12 @@ watch(
 onMounted(() => {
   marketplace.fetch().catch(() => {})
   loadInstalled()
+  lookForNewer()
 })
 watch(target, () => {
   installed.value = []
   loadInstalled()
+  lookForNewer()
 })
 useServerChanged(["packages"], loadInstalled)
 // The list of libraries is one of the settings.

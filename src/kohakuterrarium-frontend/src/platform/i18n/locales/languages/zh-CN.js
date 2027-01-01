@@ -253,6 +253,8 @@ export default {
   "software.updates.title": "更新",
   "software.mode.title": "自动更新",
   "software.mode.app": "桌面版本身也按这个设置更新。",
+  "software.mode.packages": "KT 每天也会查一次扩展包有没有新版本，更新由你来装。",
+  "software.mode.nothing": "KT 和扩展包的新版本都不自动查；打开资源库时照样会查扩展包。",
   "software.mode.manual": "不自动检查",
   "software.mode.notify-on-launch": "启动时提醒我",
   "software.mode.auto-on-launch": "启动时自动安装",

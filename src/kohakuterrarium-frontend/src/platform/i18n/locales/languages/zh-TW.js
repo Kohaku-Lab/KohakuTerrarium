@@ -247,6 +247,8 @@ export default {
   "software.updates.title": "更新",
   "software.mode.title": "自動更新",
   "software.mode.app": "桌面版本身也照這個設定更新。",
+  "software.mode.packages": "KT 每天也會查一次套件有沒有新版，要不要更新由你決定。",
+  "software.mode.nothing": "KT 不查自己和套件的新版；打開資源庫時仍會查套件。",
   "software.mode.manual": "不自動檢查",
   "software.mode.notify-on-launch": "啟動時提醒我",
   "software.mode.auto-on-launch": "啟動時自動安裝",

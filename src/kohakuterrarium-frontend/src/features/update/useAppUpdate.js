@@ -9,6 +9,8 @@ import { useNodeProcessStore } from "@/state/machines/nodeProcess"
 
 export const UPDATE_CHANNELS = ["stable", "beta", "nightly"]
 export const UPDATE_MODES = ["manual", "notify-on-launch", "auto-on-launch"]
+// What of the form says which release is the newest.
+const ASKED_ABOUT = ["channel", "feedKind", "feedRepo", "feedUrl", "pinned"]
 const DEFAULT_REPO = "Kohaku-Lab/KohakuTerrarium"
 
 /**
@@ -56,6 +58,8 @@ export function useAppUpdate() {
   const node = useNodeProcessStore()
 
   const managed = computed(() => state.launcher_install && !state.package)
+  // Whether the server tells of its install; the source mode of the desktop app does not.
+  const known = computed(() => Boolean(state.platform))
   // A candidate of the next release follows the candidates, also under "stable".
   const channel = computed(() =>
     form.channel === "stable" ? state.followed_channel || "stable" : form.channel,
@@ -145,7 +149,6 @@ export function useAppUpdate() {
     }
   }
 
-  // Persist the form, then re-probe because the channel, feed or pin may have changed.
   function set(patch) {
     Object.assign(form, patch)
   }
@@ -153,11 +156,12 @@ export function useAppUpdate() {
   // Change form fields and persist them in one step.
   function edit(patch) {
     set(patch)
-    return save()
+    return save({ asks: ASKED_ABOUT.some((field) => field in patch) })
   }
 
-  async function save() {
-    if (!managed.value || (form.feedKind === "custom" && !form.feedUrl)) return
+  /** Persist the form; `asks`: what was changed can make another release the newest. */
+  async function save({ asks = true } = {}) {
+    if (form.feedKind === "custom" && !form.feedUrl) return
     busy.value = true
     error.value = ""
     try {
@@ -176,7 +180,7 @@ export function useAppUpdate() {
         },
       })
       applySettings(echoed)
-      await probeFeed()
+      if (asks && managed.value) await probeFeed()
     } catch (err) {
       error.value = apiErrorDetail(err, t("software.saveFailed"))
     } finally {
@@ -226,7 +230,7 @@ export function useAppUpdate() {
 
   onMounted(async () => {
     await load()
-    if (!managed.value && !state.package) return
+    if ((!managed.value && !state.package) || form.updateMode === "manual") return
     try {
       await probeFeed()
     } catch (err) {
@@ -245,6 +249,7 @@ export function useAppUpdate() {
     error,
     progress,
     managed,
+    known,
     channel,
     target,
     previous,

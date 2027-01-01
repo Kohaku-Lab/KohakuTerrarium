@@ -181,10 +181,15 @@ Platform tags: `linux-x64`, `linux-arm64`, `macos-x64`, `macos-arm64`,
 | Mode | Behaviour on launch |
 |---|---|
 | `manual` | Never check; you update from the UI explicitly |
-| `notify-on-launch` | Check daily; show a banner if newer is available |
-| `auto-on-launch` | Check and install before KohakuTerrarium starts |
+| `notify-on-launch` | Check once a day at most; show a banner if newer is available |
+| `auto-on-launch` | Check once a day at most, and install before KohakuTerrarium starts |
 
-Set it in **Settings → Version and updates → Automatic updates**.
+Set it in **Settings → Version and updates → Automatic updates**. `manual` is called **Never look for one by
+itself** there, and also stops the daily look for [newer packages](packages.md#when-something-newer-is-there).
+
+"Once a day" is `update.check-cache-hours` in the [settings file](#settings-file). The page, ktui and the start of the
+app share one answer: as long as it is younger than that, none of them asks again. **Check for updates**,
+`kt self-update` and opening **Version and updates** ask at once; with `manual`, opening the page asks nothing.
 
 The same choice holds for the window of the desktop app, which is [a part of its own](desktop-app.md#updates).
 

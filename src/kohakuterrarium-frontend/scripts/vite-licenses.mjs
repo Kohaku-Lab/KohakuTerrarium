@@ -1,4 +1,4 @@
-/** Vite plugin that puts the license of every bundled font and that of the figures in the build, in `licenses/`. */
+/** Vite plugin that puts the license of every bundled font, of the Markdown editor and of the figures in the build, in `licenses/`. */
 
 import { readFileSync } from "node:fs"
 import { createRequire } from "node:module"
@@ -8,6 +8,7 @@ const LICENSES = {
   "inter.txt": resolve("@fontsource-variable/inter/LICENSE"),
   "jetbrains-mono.txt": resolve("@fontsource-variable/jetbrains-mono/LICENSE"),
   "noto-sans-tc.txt": resolve("@fontsource-variable/noto-sans-tc/LICENSE"),
+  "vditor.txt": resolve("vditor/LICENSE"),
   "figures.md": new URL("../../../LICENSE-figures.md", import.meta.url),
 }
 

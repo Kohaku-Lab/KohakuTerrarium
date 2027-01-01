@@ -153,10 +153,12 @@ kt self-update --feed-url https://internal.mirror/kt --channel stable
 | 模式 | 启动时做什么 |
 |---|---|
 | `manual` | 从不检查；你在界面里手动更新 |
-| `notify-on-launch` | 每天检查一次；有新版本就显示横幅 |
-| `auto-on-launch` | 在 KohakuTerrarium 启动前检查并安装 |
+| `notify-on-launch` | 每天最多检查一次；有新版本就显示横幅 |
+| `auto-on-launch` | 每天最多检查一次，有新版本就在 KohakuTerrarium 启动前装好 |
 
-在 **设置 → 版本与更新 → 自动更新** 里设置。
+在 **设置 → 版本与更新 → 自动更新** 里设置。`manual` 在那里叫**不自动检查**，选了它，每天查一次[扩展包有没有新版本](packages.md#有新版的时候)也会停。
+
+这里的“每天”由[设置文件](#设置文件)里的 `update.check-cache-hours` 决定。网页、ktui 和应用启动时共用一份结果，没过期就不重新查。点**检查更新**、运行 `kt self-update` 或打开**版本与更新**，都会马上检查；选了 `manual` 时，打开这一页不检查。
 
 桌面版的窗口是[单独的一部分](desktop-app.md#更新)，也按这个选择更新。
 

@@ -40,7 +40,10 @@ class FeedConfig:
 
 @dataclass
 class UpdateConfig:
-    """Configure update policy, caching, and release retention."""
+    """Configure update policy, caching, and release retention.
+
+    ``mode`` ``manual`` also stops the daily look for newer packages.
+    """
 
     mode: str = "notify-on-launch"
     check_cache_hours: int = DEFAULT_CHECK_CACHE_HOURS
@@ -238,6 +241,12 @@ def saved_sources() -> DownloadSources:
     return load().downloads if settings_path().is_file() else DownloadSources()
 
 
+def looks_by_itself() -> bool:
+    """Whether KT looks unasked for what is newer, of itself and of the packages; unlike
+    :func:`load` it writes no file."""
+    return not settings_path().is_file() or load().update.mode != "manual"
+
+
 def sources() -> DownloadSources:
     """The download sources in force: those of the file below those of the environment."""
     return of_environment(saved_sources(), get_logger())
@@ -302,6 +311,7 @@ __all__ = [
     "AppSettings",
     "DownloadSources",
     "load",
+    "looks_by_itself",
     "save",
     "saved_sources",
     "reset",

@@ -6,9 +6,11 @@
 import { onBeforeUnmount, onMounted, ref, watch } from "vue"
 import Vditor from "vditor"
 import "vditor/dist/index.css"
-import { version } from "vditor/package.json"
 
-import "@/features/markdown/code/code-theme.css"
+import { showPlantuml } from "@/features/editor/plantuml"
+import { VDITOR_FILES, VDITOR_WORDS, lendParts } from "@/features/editor/vditorParts"
+import { useI18n } from "@/platform/i18n/i18n"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useThemeStore } from "@/platform/prefs/theme"
 
 const props = defineProps({
@@ -22,6 +24,8 @@ const props = defineProps({
 const emit = defineEmits(["edit", "change", "save"])
 
 const theme = useThemeStore()
+const { locale } = useI18n()
+const t = useV2T()
 const editorEl = ref(null)
 let vd = null
 let suppressChange = false
@@ -80,21 +84,15 @@ function onClick(event) {
   if (event.target.closest?.(".vditor-toolbar")) Promise.resolve().then(flushChange)
 }
 
-/** Fill the place where Vditor puts its colours of code: they would replace those of every code on the page. */
-function keepCodeColours() {
-  if (document.getElementById("vditorHljsStyle")) return
-  const place = document.createElement("link")
-  place.id = "vditorHljsStyle"
-  place.setAttribute("href", `https://unpkg.com/vditor@${version}/dist/js/highlight.js/styles/github.min.css`)
-  document.head.append(place)
-}
-
 onMounted(() => {
   if (!editorEl.value) return
   const initialContent = props.content
-  keepCodeColours()
+  lendParts()
+  showPlantuml(editorEl.value, () => loadedBuffer, t)
 
   vd = new Vditor(editorEl.value, {
+    cdn: VDITOR_FILES,
+    lang: VDITOR_WORDS[locale.value],
     mode: "ir", // instant rendering (WYSIWYG-ish)
     value: props.content,
     height: "100%",

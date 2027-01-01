@@ -16,7 +16,10 @@ from kohakuterrarium.studio.catalog.packages.packages import (
     update_and_tell,
 )
 from kohakuterrarium.studio.catalog.packages.scan import scan_worker_creatures
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+look_for_user = deferred("kohakuterrarium.packages.installed.newer:look_for_user")
 
 logger = get_logger(__name__)
 
@@ -64,6 +67,8 @@ class StudioCatalogAdapter:
             case "list":
                 packages = await asyncio.to_thread(packages_with_state)
                 return {"packages": packages}
+            case "look":
+                return {"news": await look_for_user()}
             case "install":
                 return await self._op_install(msg.body)
             case "uninstall":

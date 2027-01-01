@@ -13,6 +13,7 @@ const server = vi.hoisted(() => ({
   version: "3.0.0",
   replaced: null,
   restarts: 0,
+  probes: 0,
 }))
 vi.mock("@/platform/ws/serverChanges/feed", () => ({ watchKind: () => () => {} }))
 vi.mock("@/platform/api/api", async (original) => ({
@@ -28,7 +29,10 @@ vi.mock("@/platform/api/api", async (original) => ({
 vi.mock("@/features/update/appUpdateApi", () => ({
   appUpdateAPI: {
     getState: async () => server.state,
-    probeFeed: async () => server.probe,
+    async probeFeed() {
+      server.probes += 1
+      return server.probe
+    },
     putSettings: async (body) => (server.saved = body),
     getNewer: async () => ({}),
     restart: async () => (server.restarts += 1),
@@ -47,6 +51,7 @@ import { useAuthStore } from "@/platform/hosts/auth"
 const launcher = {
   active: { version: "3.0.0" },
   launcher_install: true,
+  platform: "linux-x64",
   settings: { channel: "stable" },
 }
 const update = "sudo apt update && sudo apt install --only-upgrade kt"
@@ -79,7 +84,7 @@ it.each([
   await flushPromises()
   expect(page.find("[data-status]").attributes("data-status")).toBe("available")
   expect(page.find("[data-action='update']").exists()).toBe(shown.button)
-  expect(page.find("[data-place='updates']").exists()).toBe(shown.button)
+  expect(page.find("[data-test='update-channel']").exists()).toBe(shown.button)
   const command = page.find("[data-update-command] [data-test='command']")
   expect(command.exists() && command.text()).toBe(shown.command && update)
   if (shown.by) expect(page.find("[data-updated-by]").text()).toContain(shown.by)
@@ -157,6 +162,37 @@ it("sends to the website when only a new installation brings the newest version"
   page.unmount()
 })
 
+it.each([
+  ["the desktop app", { launcher_install: true }, 3],
+  ["a KT from pip", { launcher_install: false }, 2],
+])("%s looks for nothing by itself once that is chosen", async (_, install, choices) => {
+  const settings = { update: { mode: "notify-on-launch", "check-cache-hours": 24 } }
+  server.state = { ...launcher, package: null, settings, ...install }
+  setActivePinia(createPinia())
+  const open = async () => {
+    server.probes = 0
+    const page = mount(SoftwareSection, { global: { components: { ElOption, ElSelect } } })
+    await flushPromises()
+    return page
+  }
+  const both = ["new versions", "packages"]
+  const page = await open()
+  const mode = page
+    .findAllComponents(ElSelect)
+    .find((one) => one.attributes("data-test") === "update-mode")
+  expect(mode.findAllComponents(ElOption)).toHaveLength(choices)
+  server.probes = 0
+  mode.vm.$emit("change", "manual")
+  await flushPromises()
+  expect(server.saved.update.mode).toBe("manual")
+  for (const word of both) expect(page.find("[data-place='updates']").text()).toContain(word)
+  page.unmount()
+  server.state.settings = server.saved
+  const again = await open()
+  expect(server.probes).toBe(0)
+  again.unmount()
+})
+
 it("keeps as many older versions as chosen, whatever else is changed after that", async () => {
   const settings = { update: { mode: "manual", "check-cache-hours": 12, "keep-versions": 4 } }
   server.state = { ...launcher, package: null, settings }
@@ -199,13 +235,13 @@ it.each([
 )
 
 it("says in a container that the image is what gets newer", async () => {
-  server.state = { active: { version: "3.0.0" }, launcher_install: false, container: true }
+  server.state = { ...launcher, launcher_install: false, container: true }
   setActivePinia(createPinia())
   const page = mount(SoftwareSection)
   await flushPromises()
   expect(page.find("[data-status]").attributes("data-status")).toBe("container")
   expect(page.find("[data-status]").text()).toContain("new image")
-  expect(page.find("[data-place='updates']").exists()).toBe(false)
+  expect(page.find("[data-test='update-channel']").exists()).toBe(false)
   page.unmount()
 })
 
