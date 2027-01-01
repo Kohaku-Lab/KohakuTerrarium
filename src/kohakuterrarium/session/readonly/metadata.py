@@ -1,5 +1,7 @@
 """Strictly read session metadata without writing to the session file family."""
 
+import errno
+import os
 from pathlib import Path
 from typing import Any
 
@@ -26,9 +28,6 @@ copy_legacy_index_only = deferred(
 )
 
 logger = get_logger(__name__)
-
-# What SQLite says of a file that is away or refused by the system.
-_NOT_OPENED = "unable to open database file"
 
 
 class MetaDecodeError(ValueError):
@@ -131,8 +130,6 @@ class MetaTableRead:
                 self.released = False
 
     def _open_strictly(self) -> KVault:
-        """Raises ``FileNotFoundError`` when the file was deleted meanwhile, and
-        ``PermissionError`` while Windows is at it."""
         options = {
             "table": "meta",
             "read_only": True,
@@ -149,8 +146,6 @@ class MetaTableRead:
                 return KVault(self.source, **options)
             if still := uri_for_full_disk(exc, self.source):
                 return KVault(still, **options)
-            if _NOT_OPENED in str(exc):
-                self.source.resolve(strict=True)
             raise
 
     def _selected(self, vault: KVault, key: str) -> tuple[Any] | None:
@@ -175,39 +170,65 @@ class MetaTableRead:
 def read_strict_session_meta(
     path: str | Path, *, keys: tuple[str, ...] | None = None
 ) -> dict[str, Any]:
-    """Read metadata for writable admission with strict resource cleanup."""
+    """Read metadata for writable admission with strict resource cleanup.
+
+    Raises ``FileNotFoundError`` when the file was deleted meanwhile, whatever the
+    read said then.
+    """
     validate_metadata_keys(keys)
     source = coerce_fs_path(path).expanduser().resolve(strict=True)
     lease = acquire_legacy(source, "read_format")
     read = MetaTableRead(
         source, missing_ok=False, strict_open=True, strict_values=True, keys=keys
     )
-    primary = None
+    was = _which(source)
     try:
-        try:
-            meta = read.run()
-        except BaseException as exc:
-            primary = exc
-        if primary is not None and not isinstance(primary, Exception):
-            primary.metadata_cleanup_errors = (
-                () if read.close_error is None else (read.close_error,)
-            )
-            raise primary
-        if read.close_error is not None and not isinstance(read.close_error, Exception):
-            raise read.close_error from primary
-        if isinstance(primary, ResourceReleaseError) and read.close_error is None:
-            raise primary
-        if read.close_error is not None or not read.released:
-            error = ResourceReleaseError("Session metadata release failed")
-            error.cleanup_errors = (
-                () if read.close_error is None else (read.close_error,)
-            )
-            raise error from (primary if primary is not None else read.close_error)
-        if primary is not None:
-            raise primary
-        return meta
+        return _run_strictly(read)
+    except Exception as exc:
+        if (now := _which(source)) is not None and now == was:
+            raise
+        # Nothing of what is at the path now can be held by this read.
+        read.released = True
+        raise FileNotFoundError(
+            errno.ENOENT, "Deleted while it was read", str(source)
+        ) from exc
     finally:
         lease.finish(source_released=read.released)
+
+
+def _which(path: Path) -> tuple[int, ...] | None:
+    """Tells the file at ``path`` from another one put there later; None for none."""
+    try:
+        found = os.stat(path)
+    except OSError:
+        return None
+    made = getattr(found, "st_birthtime_ns", 0) or getattr(found, "st_birthtime", 0)
+    return found.st_dev, found.st_ino, made
+
+
+def _run_strictly(read: MetaTableRead) -> dict[str, Any]:
+    """The rows of ``read``; raises also when its handle may still be open."""
+    primary = None
+    try:
+        meta = read.run()
+    except BaseException as exc:
+        primary = exc
+    if primary is not None and not isinstance(primary, Exception):
+        primary.metadata_cleanup_errors = (
+            () if read.close_error is None else (read.close_error,)
+        )
+        raise primary
+    if read.close_error is not None and not isinstance(read.close_error, Exception):
+        raise read.close_error from primary
+    if isinstance(primary, ResourceReleaseError) and read.close_error is None:
+        raise primary
+    if read.close_error is not None or not read.released:
+        error = ResourceReleaseError("Session metadata release failed")
+        error.cleanup_errors = () if read.close_error is None else (read.close_error,)
+        raise error from (primary if primary is not None else read.close_error)
+    if primary is not None:
+        raise primary
+    return meta
 
 
 def read_session_meta(

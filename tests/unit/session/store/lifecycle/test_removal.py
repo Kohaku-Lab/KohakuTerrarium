@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 
 import pytest
+from kohakuvault.errors import KohakuVaultError
 
 from kohakuterrarium.session.occupancy.gate import resource_gate
 from kohakuterrarium.session.readonly import metadata
@@ -43,25 +44,34 @@ async def test_one_that_goes_on_while_the_maker_gives_up_keeps_what_it_writes(tm
         assert _written(path) == ["still here"]
 
 
-async def test_one_that_is_given_up_while_it_is_looked_at_is_made_anew(
-    tmp_path, monkeypatch
+@pytest.mark.parametrize("another", [False, True])
+@pytest.mark.parametrize("says", ["", "disk I/O error"])
+async def test_one_that_is_given_up_while_it_is_looked_at_is_opened_as_it_is_then(
+    tmp_path, monkeypatch, says, another
 ):
     path = tmp_path / "x.kohakutr"
     first = await open_minted(_opener(path))
-    opened = metadata.KVault
+    opened, before = metadata.KVault, []
 
     def late(*args, **options):
-        # Closed and deleted between the look for the file and its opening.
+        monkeypatch.setattr(metadata, "KVault", opened)
+        # Deleted after the look for the file, before or while SQLite has it open.
         first.store.discard()
         assert not path.exists()
+        if another:
+            with contextlib.closing(_opener(path)()) as store:
+                _write(store, "of another")
+            before.append("of another")
+        if says:
+            raise KohakuVaultError(f"SQLite error: {says}")
         return opened(*args, **options)
 
     monkeypatch.setattr(metadata, "KVault", late)
     second = await open_minted(_opener(path))
-    assert second.created
+    assert second.created is not another
     _write(second.store, "still here")
     await asyncio.to_thread(second.store.close)
-    assert _written(path) == ["still here"]
+    assert _written(path) == [*before, "still here"]
     assert not resource_gate.snapshot(path).legacy_uncertain
 
 
