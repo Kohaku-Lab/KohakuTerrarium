@@ -18,8 +18,10 @@ from kohakuterrarium.parsing import (
     ToolCallEvent,
 )
 from kohakuterrarium.session.history.told import OWED
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.steps.typed import without_typed
+
+without_typed = deferred("kohakuterrarium.utils.steps.typed:without_typed")
 
 logger = get_logger(__name__)
 

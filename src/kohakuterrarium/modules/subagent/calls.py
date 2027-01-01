@@ -21,7 +21,9 @@ from kohakuterrarium.core.tools.results import call_end
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.parsing import ToolCallEvent
-from kohakuterrarium.utils.steps.typed import without_typed
+from kohakuterrarium.utils.deferred import deferred
+
+without_typed = deferred("kohakuterrarium.utils.steps.typed:without_typed")
 
 _PREVIEW_CHARS = 100
 
