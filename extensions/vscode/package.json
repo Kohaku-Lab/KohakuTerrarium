@@ -2,7 +2,7 @@
   "name": "kohakuterrarium-vscode",
   "displayName": "KohakuTerrarium",
   "description": "%description%",
-  "version": "3.0.6",
+  "version": "3.0.7",
   "publisher": "kohaku-lab",
   "private": true,
   "license": "LicenseRef-KohakuTerrarium-1.0",
