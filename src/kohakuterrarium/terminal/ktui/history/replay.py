@@ -29,6 +29,7 @@ from kohakuterrarium.terminal.ktui.format import (
     page_line,
     stop_line,
     trigger_line,
+    whole_of,
 )
 from kohakuterrarium.terminal.ktui.history.beside import (
     side_goes_on,
@@ -411,16 +412,22 @@ class _Replay:
                 view.render("inbound", inbound_of(data))
             case "trigger_fired":
                 self.flush_text()
-                view.render("notice", trigger_line(data), "attention", None)
+                view.render(
+                    "notice", trigger_line(data), "attention", None, whole_of(data)
+                )
             case "activity:interrupt" if data.get("stopped_by"):
                 self.flush_text()
                 self.stopped = stop_line(data)
             case "activity:drive_turn":
                 self.flush_text()
-                view.render("notice", drive_line(data), "attention", None)
+                view.render(
+                    "notice", drive_line(data), "attention", None, whole_of(data)
+                )
             case "activity:page_message":
                 self.flush_text()
-                view.render("notice", page_line(data), "attention", None)
+                view.render(
+                    "notice", page_line(data), "attention", None, whole_of(data)
+                )
             case "activity:wire_inbound":
                 self.flush_text()
                 view.render("inbound", inbound_of(data))

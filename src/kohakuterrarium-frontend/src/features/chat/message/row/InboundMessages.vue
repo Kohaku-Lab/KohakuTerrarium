@@ -1,5 +1,5 @@
 <template>
-  <div class="rounded-lg border overflow-hidden" :class="waiting ? 'kt-v2-b bg-amber/5 border-amber/20' : 'kt-answer-width max-w-[90%] bg-iolite/6 dark:bg-iolite/8 border-iolite/15 dark:border-iolite/20'" data-testid="inbound-messages">
+  <div class="rounded-lg border overflow-hidden" :class="waiting ? 'kt-v2-b bg-amber/5 border-amber/20' : 'kt-answer-width max-w-[90%] bg-iolite/6 dark:bg-iolite/8 border-iolite/15 dark:border-iolite/20'" data-testid="inbound-messages" data-came="message">
     <RoomQuote v-if="answered" one-line class="mx-3 mt-1.5 !w-auto !pl-4.5" :quote="answered.quote" :id="target(answered)" @jump="goTo(answered)" />
     <div :role="opens ? 'button' : undefined" :tabindex="opens ? 0 : undefined" :aria-expanded="opens ? open : undefined" class="flex items-center gap-2 py-1.5 px-3" :class="[waiting ? 'kt-text-body text-warm-500' : 'kt-text-caption text-iolite-shadow dark:text-iolite-light', opens ? 'cursor-pointer select-none' : '']" @click="toggle" @keydown.enter="toggle" @keydown.space.prevent="toggle">
       <span class="kt-text-body shrink-0" :class="waiting ? 'i-carbon-time text-amber/60' : 'i-carbon-connect text-iolite dark:text-iolite-light'" />
@@ -28,19 +28,21 @@
       <span v-else-if="waiting" class="text-warm-500 kt-text-caption shrink-0">{{ t(later ? "attention.laterOne" : "chat.queued") }}</span>
       <span v-if="opens" class="i-carbon-chevron-down kt-text-micro shrink-0 opacity-60 transition-transform" :class="{ 'rotate-180': open }" />
     </div>
-    <div v-if="open" class="px-3 py-2 border-t kt-text-body text-warm-700 dark:text-warm-300 max-h-96 overflow-y-auto flex flex-col gap-1" :class="waiting ? 'border-amber/20' : 'border-iolite/10 dark:border-iolite/15'" data-testid="inbound-list">
-      <div v-for="message in sent" :key="message.id" class="flex items-baseline gap-2 min-w-0">
-        <span v-if="senders.length > 1" class="shrink-0 max-w-[30%] truncate font-semibold text-iolite-shadow dark:text-iolite-light">{{ senderOf(message, t("chat.row.you")) }}</span>
-        <span v-if="sent.length > 1" class="shrink-0 min-w-10 max-w-[30%] truncate" :class="message.channel ? PLACE : 'text-warm-500'">{{ message.channel ? `#${message.channel}` : t("chat.row.inboundDirect") }}</span>
-        <span v-if="message.ping" class="opacity-60">{{ t("chat.row.ping") }}</span>
-        <div v-else class="flex-1 min-w-0">
-          <RoomQuote v-if="message.quote && !answered" one-line class="mb-0.5" :quote="message.quote" :id="target(message)" @jump="goTo(message)" />
-          <component :is="scope || 'div'" v-bind="scope ? { sender: message.from } : {}">
-            <MarkdownRenderer :content="readableNote(message.text, t)" :origin="origin" />
-          </component>
+    <ArrivedBox v-if="open" class="kt-text-body text-warm-700 dark:text-warm-300" :class="waiting ? 'border-amber/20' : 'border-iolite/10 dark:border-iolite/15'">
+      <div class="flex flex-col gap-1" data-testid="inbound-list">
+        <div v-for="message in sent" :key="message.id" class="flex items-baseline gap-2 min-w-0">
+          <span v-if="senders.length > 1" class="shrink-0 max-w-[30%] truncate font-semibold text-iolite-shadow dark:text-iolite-light">{{ senderOf(message, t("chat.row.you")) }}</span>
+          <span v-if="sent.length > 1" class="shrink-0 min-w-10 max-w-[30%] truncate" :class="message.channel ? PLACE : 'text-warm-500'">{{ message.channel ? `#${message.channel}` : t("chat.row.inboundDirect") }}</span>
+          <span v-if="message.ping" class="opacity-60">{{ t("chat.row.ping") }}</span>
+          <div v-else class="flex-1 min-w-0">
+            <RoomQuote v-if="message.quote && !answered" one-line class="mb-0.5" :quote="message.quote" :id="target(message)" @jump="goTo(message)" />
+            <component :is="scope || 'div'" v-bind="scope ? { sender: message.from } : {}">
+              <ArrivedText :text="readableNote(message.text, t)" :origin="origin" />
+            </component>
+          </div>
         </div>
       </div>
-    </div>
+    </ArrivedBox>
   </div>
 </template>
 
@@ -50,7 +52,8 @@ import { computed, inject, ref } from "vue"
 import RoomQuote from "@/features/chat/room/RoomQuote.vue"
 import { useRoom } from "@/features/chat/room/room"
 import { lineOf } from "@/features/chat/room/rows"
-import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
+import ArrivedBox from "@/features/chat/message/arrived/ArrivedBox.vue"
+import ArrivedText from "@/features/chat/message/arrived/ArrivedText.vue"
 import { CREATURE_NAMES_KEY, SENDER_SCOPE_KEY } from "./senderScope.js"
 import { MAX_BANNER_GROUPS } from "@/features/chat/message/backgroundResult"
 import { useI18n } from "@/platform/i18n/i18n"

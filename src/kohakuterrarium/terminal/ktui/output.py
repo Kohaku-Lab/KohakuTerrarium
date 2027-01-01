@@ -34,6 +34,7 @@ from kohakuterrarium.terminal.ktui.format import (
     skipped_line,
     stop_line,
     trigger_line,
+    whole_of,
 )
 from kohakuterrarium.terminal.ktui.history.replay import draw, replay
 from kohakuterrarium.terminal.ktui.history.beside import tell_ended, tell_started
@@ -602,11 +603,13 @@ class KtuiOutput(BaseOutputModule):
             case "trigger_fired" if md.get("channel"):
                 view.render("inbound", inbound_of(md))
             case "trigger_fired":
-                view.render("notice", trigger_line(md, name), "attention", None)
+                view.render(
+                    "notice", trigger_line(md, name), "attention", None, whole_of(md)
+                )
             case "page_message":
-                view.render("notice", page_line(md), "attention", None)
+                view.render("notice", page_line(md), "attention", None, whole_of(md))
             case "drive_turn":
-                view.render("notice", drive_line(md), "attention", None)
+                view.render("notice", drive_line(md), "attention", None, whole_of(md))
             case "file_note":
                 note = md.get("note") or {}
                 line = file_note_line(note) if note else detail

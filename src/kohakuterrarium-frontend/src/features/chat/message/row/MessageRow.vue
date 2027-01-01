@@ -42,7 +42,7 @@
   <InboundMessages v-else-if="inbound.length" :messages="inbound" :origin="markdownOrigin" />
 
   <!-- Trigger fired (expandable if has message content) -->
-  <div v-else-if="message.role === 'trigger'" class="rounded-lg bg-amber/6 dark:bg-amber/8 border border-amber/15 dark:border-amber/20 overflow-hidden">
+  <div v-else-if="message.role === 'trigger'" data-came="trigger" class="rounded-lg bg-amber/6 dark:bg-amber/8 border border-amber/15 dark:border-amber/20 overflow-hidden">
     <div :role="message.triggerContent ? 'button' : undefined" :tabindex="message.triggerContent ? 0 : undefined" :aria-expanded="message.triggerContent ? !!expandedTools.trig : undefined" class="flex items-center gap-2 py-1.5 px-3" :class="message.triggerContent ? 'cursor-pointer select-none' : ''" @click="message.triggerContent && toggleTool('trig')" @keydown.enter="message.triggerContent && toggleTool('trig')" @keydown.space.prevent="message.triggerContent && toggleTool('trig')">
       <span v-if="message.fromPage" class="i-carbon-application-web kt-text-body text-amber-shadow dark:text-amber-light shrink-0" />
       <span v-else class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" />
@@ -58,10 +58,9 @@
       </span>
       <span v-if="message.triggerContent" class="i-carbon-chevron-down text-amber/50 kt-text-micro transition-transform" :class="{ 'rotate-180': expandedTools.trig }" />
     </div>
-    <div v-if="expandedTools.trig && message.triggerContent" class="px-3 py-2 border-t border-amber/10 dark:border-amber/15 kt-text-caption max-h-32 overflow-y-auto">
-      <div v-if="message.fromPage || goesOnKey(message.triggerName)" class="whitespace-pre-wrap break-words">{{ message.triggerContent }}</div>
-      <MarkdownRenderer v-else :content="message.triggerContent" :origin="markdownOrigin" />
-    </div>
+    <ArrivedBox v-if="expandedTools.trig && message.triggerContent" class="border-amber/10 dark:border-amber/15 kt-text-body">
+      <ArrivedText :text="message.triggerContent" :plain="message.fromPage || !!goesOnKey(message.triggerName)" :origin="markdownOrigin" />
+    </ArrivedBox>
   </div>
 
   <!-- User message -->
@@ -285,6 +284,8 @@ import { ElMessage } from "element-plus"
 import { askerOf } from "./asker.js"
 import { errorText as wholeError, errorTitle, noModelReason } from "@/features/chat/message/refused/messageError.js"
 import { useLaterParts } from "./laterParts.js"
+import ArrivedBox from "@/features/chat/message/arrived/ArrivedBox.vue"
+import ArrivedText from "@/features/chat/message/arrived/ArrivedText.vue"
 import NoModelRow from "@/features/chat/message/refused/NoModelRow.vue"
 import MoreStep from "./MoreStep.vue"
 import RefusedRow from "@/features/chat/message/refused/RefusedRow.vue"
