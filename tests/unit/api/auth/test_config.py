@@ -19,7 +19,7 @@ def config():
 
 def test_nothing_set_means_everything_is_off(config):
     """What guards KT without a word from its owner is written out here."""
-    for text in (None, "[auth\nnot really toml"):
+    for text in (None, "[auth]\n"):
         if text:
             config.write_text(text, encoding="utf-8")
         found = load_auth_config()

@@ -52,7 +52,8 @@ class AccountMode:
 
         What its user or the first administrator left is brought to where it is used.
         """
-        await asyncio.to_thread(carry_over, self._state.auth_config)
+        if not self._state.auth_config.only_here:
+            await asyncio.to_thread(carry_over, self._state.auth_config)
         await asyncio.to_thread(settle_rows, self._app)
         if not has_accounts(self._state):
             await open_shared()

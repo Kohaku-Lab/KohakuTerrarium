@@ -10,7 +10,6 @@ The desktop app goes by names instead (``let_in_names.py``): that setting opens 
 there, and a request under a name the user let in is marked with ``LET_IN_SCOPE_KEY``.
 """
 
-import dataclasses
 import time
 from collections.abc import Callable
 from typing import Any
@@ -25,6 +24,7 @@ from kohakuterrarium.api.auth.config_write import write_auth_section
 from kohakuterrarium.api.auth.gates.entrance_mark import device_of
 from kohakuterrarium.api.auth.gates.link_paths import LINK_PATHS
 from kohakuterrarium.utils.config_dir import for_strangers
+from kohakuterrarium.api.auth.config import changed
 
 LET_IN_SCOPE_KEY = "kohakuterrarium.let_in"
 _UNGATED_PATHS = frozenset({"/healthz", "/readyz", *LINK_PATHS})
@@ -192,7 +192,7 @@ class PublicRequests:
     def _change(self, **values: Any) -> None:
         kept = {k: list(v) if isinstance(v, tuple) else v for k, v in values.items()}
         write_auth_section(kept)
-        self._state.auth_config = dataclasses.replace(self._state.auth_config, **values)
+        self._state.auth_config = changed(self._state.auth_config, **values)
         self._refused = None
         self.on_change()
 

@@ -36,7 +36,8 @@ Everything is off by default, and each can be turned on alone.
 **Admin** is there for administrators when accounts are on. ktui sets none of this.
 
 What the page changes holds at once. A change in `config.toml` or of a `KT_AUTH_*` variable holds from
-the next start of the server.
+the next start of the server. A broken `config.toml` changes nothing about who may come in: **Settings** →
+**Security check** names the line to correct.
 
 ## The four layers
 

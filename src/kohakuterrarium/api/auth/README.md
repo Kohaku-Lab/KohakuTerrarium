@@ -56,6 +56,11 @@ request has passed a stronger check than L2 and the launch cookie, and still mee
 one device from another, to give each its own look back (`studio/identity/ui_prefs/`); it opens
 nothing.
 
+`config_read.py` keeps the `[auth]` table beside `config.toml` (`auth-kept.json`) whenever it was read
+or written as a whole; a file that cannot be read counts as what was kept. Without that,
+`AuthConfig.only_here` is set: `gates/only_here.py` answers this computer alone and looks at the
+file again, once a second at most, when somebody else asks.
+
 `gates/launch_token.py` keeps the server of the desktop app to its window. What comes under another
 name than this computer's or through a proxy goes to `gates/let_in_names.py`: without L2 or L4 it
 gets in only under a name the user let in (`app_names`), whatever `refuse_public_without_login`

@@ -279,6 +279,7 @@ from kohakuterrarium.api.ws import pty as ws_pty
 from kohakuterrarium.api.ws import runtime_graph as ws_runtime_graph
 from kohakuterrarium.api.ws import screen as ws_screen
 from kohakuterrarium.api.ws import trace as ws_trace
+from kohakuterrarium.api.auth.gates.only_here import OnlyHere, OnlyHereMiddleware
 
 
 class PollingAccessLogFilter(logging.Filter):
@@ -436,6 +437,10 @@ def create_app(
 
     # Requests from the internet, while neither L2 nor L4 protects the server.
     app.add_middleware(PublicRequestMiddleware, requests=public_requests)
+
+    # Everybody elsewhere, while nobody can read who may come in.
+    app.state.only_here = OnlyHere(app.state)
+    app.add_middleware(OnlyHereMiddleware, only_here=app.state.only_here)
 
     # Desktop shells set a per-launch token, checked before everything above.
     app.state.launch_gate = launch_gate = LaunchGate.from_env()

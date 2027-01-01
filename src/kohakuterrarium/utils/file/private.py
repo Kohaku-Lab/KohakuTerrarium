@@ -19,6 +19,7 @@ PRIVATE_MODE = 0o600
 SECRET_PLACES = (
     "api_keys.yaml",
     "at-login/start.json",
+    "auth-kept.json",
     "auth.db",
     "browser",
     "client.yaml",
