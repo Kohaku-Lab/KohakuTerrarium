@@ -502,12 +502,10 @@ def inbound_notice(
     """Build the ``wire_inbound`` notice of a delivery from another creature.
 
     The receiver's chat shows it as "Inbound from <source>" where a turn takes
-    the event. Output wiring and every direct message of the group tools use it.
+    the event, with all of the message. Output wiring and every direct message of the
+    group tools use it.
     """
-    preview = (content or "").strip()
-    if len(preview) > 240:
-        preview = preview[:239] + "…"
-    preview = "\n".join(part for part in (preview, note) if part)
+    said = "\n".join(part for part in ((content or "").strip(), note) if part)
     return EventNotice(
         "wire_inbound",
         f"Inbound from {source}",
@@ -515,7 +513,7 @@ def inbound_notice(
             "from": source,
             "to": to,
             "with_content": with_content,
-            "content_preview": preview,
+            "content_preview": said,
             "source_event_type": source_event_type,
             # The SOURCE's turn number. Never emitted as ``turn_index``:
             # stream frames and store rows interpret that key as

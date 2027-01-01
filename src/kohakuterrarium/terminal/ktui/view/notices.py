@@ -46,6 +46,10 @@ def _marked(text: str) -> tuple[str | None, str]:
     return None, text
 
 
+# So much of a text stands in the line that tells of it.
+LINE_HOLDS = 80
+
+
 class NoticeCells:
     app: Any
     doc: Transcript
@@ -59,11 +63,28 @@ class NoticeCells:
     # the line about a question that waits for its answer
     _question: Node | None
 
-    def _notice(self, text: str, tone: str = "muted", icon: str | None = None) -> None:
+    def _notice(
+        self,
+        text: str,
+        tone: str = "muted",
+        icon: str | None = None,
+        whole: str = "",
+    ) -> None:
+        """One line; it opens to ``whole`` where that is more than a line holds."""
         self._assistant_end()
         if icon is None:
             icon, text = _marked(text)
-        self._seal(Cell(role="system", icon=icon, children=[Text(text, tone=tone)]))
+        spec = Cell(role="system", icon=icon, children=[Text(text, tone=tone)])
+        if whole.strip() != one_line(whole, LINE_HOLDS):
+            spec = Cell(
+                role="system",
+                icon=icon,
+                title=text,
+                tone=tone,
+                collapsed=True,
+                children=[Text(whole.strip(), tone="muted")],
+            )
+        self._seal(spec)
 
     def _open_question(self, text: str) -> None:
         """A line that stands only until something is said."""

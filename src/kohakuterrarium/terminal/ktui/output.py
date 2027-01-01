@@ -34,6 +34,7 @@ from kohakuterrarium.terminal.ktui.format import (
     skipped_line,
     stop_line,
     trigger_line,
+    whole_of,
 )
 from kohakuterrarium.terminal.ktui.history.replay import draw, replay
 from kohakuterrarium.terminal.ktui.history.beside import tell_ended, tell_started
@@ -501,7 +502,7 @@ class KtuiOutput(BaseOutputModule):
                 )
             case "tool_done" | "tool_error":
                 error = str(md.get("error") or rest) if kind == "tool_error" else ""
-                printed = md.get("output_preview", md.get("output"))
+                printed = md.get("output", md.get("output_preview"))
                 output = str(rest if printed is None and not error else printed or "")
                 failed = "interrupted" if plain_end(error) else "error"
                 status = ENDED.get(md.get("final_state"), failed if error else "ok")
@@ -602,11 +603,13 @@ class KtuiOutput(BaseOutputModule):
             case "trigger_fired" if md.get("channel"):
                 view.render("inbound", inbound_of(md))
             case "trigger_fired":
-                view.render("notice", trigger_line(md, name), "attention", None)
+                view.render(
+                    "notice", trigger_line(md, name), "attention", None, whole_of(md)
+                )
             case "page_message":
-                view.render("notice", page_line(md), "attention", None)
+                view.render("notice", page_line(md), "attention", None, whole_of(md))
             case "drive_turn":
-                view.render("notice", drive_line(md), "attention", None)
+                view.render("notice", drive_line(md), "attention", None, whole_of(md))
             case "file_note":
                 note = md.get("note") or {}
                 line = file_note_line(note) if note else detail

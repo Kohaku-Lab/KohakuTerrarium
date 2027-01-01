@@ -129,7 +129,8 @@ class AgentStartupMixin:
             sender = ctx.get("sender", "")
             trigger = self.trigger_manager.get_trigger(trigger_id)
             # What came, else what the trigger tells by itself.
-            said = ctx.get("raw_content") or getattr(trigger, "prompt", None) or ""
+            own = getattr(trigger, "prompt", None) or event.content
+            said = ctx.get("raw_content") or own or ""
             content = content_display_text(said)
             detail = f"[{trigger_id}] channel={channel} sender={sender}"
             event.notice = EventNotice(
@@ -142,7 +143,7 @@ class AgentStartupMixin:
                     "channel": channel,
                     "sender": sender,
                     "message_id": ctx.get("message_id", ""),
-                    "content": content[:2000],
+                    "content": content,
                     **quoted(ctx),
                 },
             )

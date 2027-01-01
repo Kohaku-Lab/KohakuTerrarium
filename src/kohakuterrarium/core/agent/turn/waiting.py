@@ -34,6 +34,8 @@ logger = get_logger(__name__)
 
 WAITING_ACTIVITY = "event_queue"
 PREVIEW_CHARS = 240
+# What came can be read whole while it waits.
+_WHOLE_KINDS = frozenset({"user", "message", "wire", "channel", "trigger"})
 MAX_WAITING_SHOWN = 100
 # What a creature is told by itself when it goes on; it is made anew each time.
 _GO_ON = frozenset(
@@ -93,7 +95,7 @@ def _preview(kind: str, event: TriggerEvent, ctx: dict[str, Any]) -> str:
     if kind == "trigger" and event.notice is not None:
         raw = event.notice.metadata.get("content")
     text = render_content_text(raw or event.content or event.prompt_override or "")
-    if kind == "user" or len(text) <= PREVIEW_CHARS:
+    if kind in _WHOLE_KINDS or len(text) <= PREVIEW_CHARS:
         return text
     return text[: PREVIEW_CHARS - 1] + "…"
 
@@ -108,7 +110,7 @@ def _in_channel(event: TriggerEvent, kind: str, aside: bool) -> dict[str, Any]:
 def describe_waiting(env: EventEnvelope, aside: bool = False) -> dict[str, Any]:
     """Describe one queued event: id, kind, sender, channel and a preview.
 
-    A user message keeps its whole text, so an interface can offer to edit it, and one
+    What came keeps its whole text; that of the user can be offered for editing, and one
     with files has their names as ``files`` and its words alone as ``text``. A channel
     message has its ``message_id``, and ``later`` when it opens no turn by itself, as one
     that is ``aside``.

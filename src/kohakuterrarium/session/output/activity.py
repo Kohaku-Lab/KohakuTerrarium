@@ -475,6 +475,11 @@ class SessionActivityMixin:
                 "detail": metadata.get("detail", detail),
                 "job_id": metadata.get("job_id", ""),
                 "call": metadata.get("call", ""),
+                **(
+                    {"tool_call_id": metadata["tool_call_id"]}
+                    if metadata.get("tool_call_id")
+                    else {}
+                ),
                 **_change_of(metadata),
             },
         )

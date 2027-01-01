@@ -18,7 +18,7 @@ from kohakuterrarium.terminal.ktui.words import say
 
 BATCH_SIZE = 3
 PREVIEW_LINES = 12
-# an opened result keeps at most this many lines (the box shows PREVIEW_LINES at a time)
+# the output of a running command keeps at most this many lines
 OUTPUT_LINES = 400
 
 
@@ -104,10 +104,4 @@ class ToolRuns:
 
 def output_box(output: str) -> Scroll:
     """A tool's output in a scroll box: the last lines show, the wheel (full screen) scrolls."""
-    lines = output.rstrip().splitlines()
-    if len(lines) > OUTPUT_LINES:
-        dropped = len(lines) - OUTPUT_LINES
-        lines = [say("… {dropped} earlier lines not kept", dropped=dropped)] + lines[
-            -OUTPUT_LINES:
-        ]
-    return Scroll(height=PREVIEW_LINES, children=[Code("\n".join(lines))])
+    return Scroll(height=PREVIEW_LINES, children=[Code(output.rstrip())])

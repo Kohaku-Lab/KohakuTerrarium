@@ -99,6 +99,8 @@ src/kohakuterrarium-frontend/src/
 
 挂载哪些行、跟随末尾、读者看到了哪里、分页，都在 `features/chat/transcript/` 里。某个地方需要不一样的行，就传一个 `draw(row, message, context)`，不要加开关。对话的输入框是 `features/chat/composer/ChatComposer.vue`。
 
+一行里放不下的文字只显示开头（`beginningOf`），下面放一个 `WholeButton`；`useWhole` 打开显示全文的窗口。两者都在 `features/chat/whole/` 里。一次调用传入和返回的全部内容走 `useWholeCall`（`features/chat/tools/`），页面缺的部分由它向服务器要。生物输入到屏幕里的文字显示成圆点，有人要看时才显示（`argumentRows`）。
+
 一个对话连续跑了几个小时后，页面只留最新的一段（`features/chat/store/history/held.js`）；更早的内容等有人往上滚时再读回来。读者停在末尾上方时，或者离开时停在那里，什么都不会被丢掉。所以 `messagesByTab` 从来不保证是完整的聊天记录：要完整的就问服务器。
 
 对话还在进行时读历史，读到的可能是旧的。以什么为准，看的是日志里的顺序，而不是哪个响应最后到：实时帧带着自己在日志里的位置（`log_position`），一次读取会说明它读到了哪个位置（`live.position`）；没读到页面上最后显示的那一帧的，不采用，重新请求一次（`features/chat/store/history/upToDate.js`）。页面自己做的、日志里没有位置的改动，用 `_changedHere(tab)` 记下来。在这里做过、日志里还没有的东西（一个回答、一条消息、某个小组件的状态），在服务器拿到之前一直盖在每一份历史上面。所以新增一种帧的处理函数不用自己操心；页面上新增一个会改动行的操作，要调用 `_changedHere`。

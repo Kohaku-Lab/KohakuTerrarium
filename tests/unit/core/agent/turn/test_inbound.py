@@ -4,6 +4,7 @@ Everything a creature is told by someone other than its user must be found in
 its event log and in a conversation rebuilt from it.
 """
 
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -21,11 +22,13 @@ from kohakuterrarium.core.events import (
     create_tool_complete_event,
     create_user_input_event,
 )
+from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
 from tests.helpers.creatures.shown import ShownInOrder
+from tests.helpers.waiting import wait_until
 from tests.helpers.creatures.queued_turns import (
     CALL_GATE,
     queued_turns,
@@ -163,6 +166,24 @@ class TestRecordedMessages:
             await turns.agent.regenerate_last_response()
             await turns.settle()
             assert as_shown(inbound_of(store)[-1])["trigger_id"] == "clock"
+
+    async def test_a_trigger_without_a_prompt_records_what_its_event_says(
+        self, tmp_path, store
+    ):
+        class Hook(BaseTrigger):
+            async def wait_for_trigger(self):
+                if getattr(self, "sent", False):
+                    await asyncio.Event().wait()
+                self.sent = True
+                return TriggerEvent(type="hook", content=LONG_TASK)
+
+        async with queued_turns(tmp_path, ["a"], store=store) as turns:
+            await turns.agent.trigger_manager.add(Hook(), "hook")
+            await wait_until(lambda: inbound_of(store), what="the trigger")
+            await turns.settle()
+            [fired] = map(as_shown, inbound_of(store))
+            assert fired["trigger_id"] == "hook"
+            assert fired["content"].endswith(LONG_TASK)
 
     async def test_the_record_stands_between_the_two_replies(self, tmp_path, store):
         """A message that came while a reply without a tool call was written."""

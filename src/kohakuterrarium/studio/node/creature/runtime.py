@@ -1,9 +1,18 @@
 """Small questions about the running creatures of a node, and the reload of keys."""
 
+import asyncio
 from typing import Any
 
 from kohakuterrarium.core.jobs.job import running_jobs
+from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.studio.persistence.viewer.calls import (
+    call_inside,
+    is_inside,
+    read_call,
+)
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.terrarium.session.reading import readable_store
 from kohakuterrarium.terrarium.spawn.cut_off import take_back
 from kohakuterrarium.utils.logging import get_logger
 
@@ -52,6 +61,23 @@ async def creature_event(
 ) -> dict[str, Any]:
     """One saved event in full; ``KeyError`` when there is none."""
     return await service.chat_event(creature_id, event_id)
+
+
+@node_op("creatures.call")
+async def creature_call(
+    service: Any, *, creature_id: str, job_id: str, **which: Any
+) -> dict[str, Any]:
+    """One call with everything it was given and gave back (``viewer/calls.py``)."""
+    creature = service.engine.get_creature(creature_id)
+    store = getattr(creature.agent, "session_store", None) or readable_store(
+        service.engine, creature.graph_id
+    )
+    if is_inside(which):
+        run = await service.read_subagent_conversation(creature_id, job_id=job_id)
+        return await asyncio.to_thread(call_inside, run["messages"], **which)
+    if store is None:
+        raise NotFoundError(f"no session keeps the call {job_id!r}")
+    return await store.run(read_call, store, record_key(creature), job_id, **which)
 
 
 @node_op("creatures.read_subagent")
