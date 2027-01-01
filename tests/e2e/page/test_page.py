@@ -1555,3 +1555,59 @@ def test_a_place_far_back_is_found_and_kept(tmp_path, browser, phone):
         tab("Conversation")
         wait_until_sync(lambda: abs(top_of(read) - before) < 3, what="the same place")
         page.close()
+
+
+def test_what_a_command_answered_stays_where_it_was_asked(tmp_path, browser):
+    """They ask for the skills on a device that still reads the conversation; on another one
+    it goes on."""
+    creature = tmp_path / "potter"
+    skill = creature / "prompts" / "skills" / "pour"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text(
+        "---\nname: pour\ndescription: Pour the tea.\n---\nSlowly.\n", encoding="utf-8"
+    )
+    (creature / "config.yaml").write_text(
+        "name: potter\nsystem_prompt: You help.\n", encoding="utf-8"
+    )
+    answers = ["The first cup.", "The second cup.", "The third cup."]
+    kt = Kt(tmp_path / "home", [{"response": one} for one in answers])
+    with kt.serve() as server:
+        body = {"config_path": str(creature), "pwd": str(kt.work)}
+        sid = server.post("/api/sessions/active/creature", body)["session_id"]
+
+        def asks_elsewhere(text: str) -> None:
+            body = {"content": text, "event_id": text}
+            server.post(f"/api/sessions/{sid}/creatures/potter/input", body)
+
+        asks_elsewhere("Pour one")
+        page = browser.new_page(viewport={"width": 1280, "height": 1000})
+        reads, is_held = [], True
+        page.route(
+            "**/history*",
+            lambda read: reads.append(read) if is_held else read.continue_(),
+        )
+        page.goto(f"{server.url}/?open=session/{sid}")
+        writes = page.locator("textarea:visible").last
+        writes.fill("/skill", timeout=SHOWN)
+        writes.press("Enter")
+        page.get_by_text("Pour the tea").first.wait_for(timeout=SHOWN)
+        is_held = False
+        for read in reads:
+            read.continue_()
+
+        def shown() -> list[str]:
+            """What stands in the conversation, from the top to the bottom."""
+            rows = page.locator("[data-message-key]:visible").all_inner_texts()
+            known = [answers[0], "Pour the tea", *answers[1:]]
+            return [one for row in rows for one in known if one in row]
+
+        order = [answers[0], "Pour the tea"]
+        wait_until_sync(lambda: shown() == order, what=f"{order}")
+        for number, answer in enumerate(answers[1:]):
+            asks_elsewhere(f"One more, {number}")
+            order.append(answer)
+            wait_until_sync(lambda: answer in shown(), what=answer)
+            # Once the turn is over the conversation is read again.
+            page.wait_for_timeout(1000)
+            assert shown() == order
+        page.close()

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import {
   bindLocalCommandResultContexts,
   buildLocalCommandResultMessage,
+  captureLocalCommandResultContext,
   commandResultViewKey,
   inOrderGiven,
   isLocalAnswer,
@@ -78,6 +79,37 @@ describe("local chat command results", () => {
     expect(
       mergeLocalCommandResults(canonical, [result], new Map()).map((message) => message.id),
     ).toEqual(["one", "command-1", "two", "three"])
+  })
+
+  it("keeps an answer in its turn while the loaded part of a long conversation moves on", () => {
+    const turns = (first, last) =>
+      Array.from({ length: last - first + 1 }, (_, i) => [
+        { id: `u${first + i}`, role: "user", turnIndex: first + i },
+        { id: `a${first + i}`, role: "assistant", turnIndex: first + i },
+      ]).flat()
+    const view = (last) => new Map(turns(1, last).map((row) => [row.turnIndex, 1]))
+    const given = (rows) => {
+      const context = captureLocalCommandResultContext(rows, true, view(40))
+      return commandResult(null, { context: { dispatchSeq: 1, ...context } })
+    }
+    const order = (rows, result, last) =>
+      mergeLocalCommandResults(rows, [result], view(last)).map((row) => row.id)
+
+    const idle = given(turns(1, 40))
+    const sent = [...turns(1, 40), { id: "c_new", role: "user" }]
+    const running = given(sent)
+    for (const last of [41, 42, 45]) {
+      const rows = turns(last - 9, last)
+      for (const [result, before] of [
+        [idle, "a40"],
+        [running, "a41"],
+      ]) {
+        const shown = order(rows, result, last)
+        expect(shown[shown.indexOf("command-1") - 1]).toBe(before)
+      }
+    }
+    expect(order(turns(50, 60), idle, 60)).not.toContain("command-1")
+    expect(order(turns(39, 60), idle, 60)[4]).toBe("command-1")
   })
 
   it("shows an answer once when the log tells it too, in the row that was there", () => {

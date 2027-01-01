@@ -115,6 +115,32 @@ function notLogged(rows, results) {
   })
 }
 
+/** The turn `row` belongs to; what came from another creature counts the turns of that one. */
+const turnOf = (row) => (["user", "assistant"].includes(row?.role) && row.turnIndex) || 0
+
+/** The turn after which, or in which, something is said below `messages` now. */
+function turnNow(messages, selection) {
+  const known = messages.findLastIndex(turnOf)
+  const turn = Math.max(lastTurnOf(selection), turnOf(messages[known]))
+  // A message that was just sent has no number yet.
+  return turn + messages.slice(known + 1).filter((row) => row.role === "user").length
+}
+
+const lastTurnOf = (selection) =>
+  Math.max(0, ...(normalizeCommandResultBranchSelection(selection) || []).map(([turn]) => turn))
+
+/**
+ * The places in `rows` where an answer given in `turn` can stand: from its first row to the first
+ * of a later turn. Null when `rows`, of which only the newest may be loaded, begin later.
+ */
+function placesIn(rows, turn) {
+  const first = rows.find((row) => turnOf(row))
+  if (first && turnOf(first) > Math.max(turn, 1)) return null
+  const until = rows.findIndex((row) => turnOf(row) > turn)
+  const from = rows.findIndex((row) => turnOf(row) && turnOf(row) >= turn)
+  return [Math.max(from, 0), until < 0 ? rows.length : until]
+}
+
 export function mergeLocalCommandResults(messages, commandResults, currentSelection = null) {
   const canonical = Array.isArray(messages) ? messages : []
   if (!commandResults?.length) return [...canonical]
@@ -147,7 +173,13 @@ export function mergeLocalCommandResults(messages, commandResults, currentSelect
           : Number.isInteger(result?._anchorIndex)
             ? result._anchorIndex
             : canonical.length
-    const anchor = Math.max(0, Math.min(rawAnchor, canonical.length))
+    // As long as the history is being read, its turns are not known.
+    if (normalizedCurrent != null) result._turn ??= turnNow(canonical, normalizedCurrent)
+    const isPlaced = beforeIndex >= 0 || !Number.isInteger(result._turn)
+    const places = isPlaced ? [0, canonical.length] : placesIn(canonical, result._turn)
+    if (!places) continue
+    const [from, until] = places
+    const anchor = Math.max(from, Math.min(rawAnchor, until))
     if (normalizedCurrent != null) {
       result._anchorIndexesByView = { ...viewAnchors, [viewKey]: anchor }
     }
@@ -170,11 +202,11 @@ export function mergeLocalCommandResults(messages, commandResults, currentSelect
 }
 
 export function captureLocalCommandResultContext(messages, eventsKnown, branchSelection) {
+  const rows = (messages || []).filter((message) => !isLocalAnswer(message))
   return {
     branchSelection: eventsKnown ? normalizeCommandResultBranchSelection(branchSelection) : null,
-    anchorIndex: eventsKnown
-      ? (messages || []).filter((message) => !isLocalAnswer(message)).length
-      : null,
+    anchorIndex: eventsKnown ? rows.length : null,
+    turn: eventsKnown ? turnNow(rows, branchSelection) : null,
   }
 }
 
@@ -236,6 +268,7 @@ export function buildLocalCommandResultMessage({ id, commandText, response, cont
     data: response?.data || null,
     timestamp,
     _anchorIndex: anchorIndex,
+    _turn: context?.turn ?? null,
     _beforeMessageId: context?.beforeMessageId || null,
     _beforeEventId: context?.beforeEventId || null,
     _dispatchSeq: Number.isInteger(context?.dispatchSeq) ? context.dispatchSeq : null,

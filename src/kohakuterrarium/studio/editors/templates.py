@@ -7,10 +7,15 @@ code-generation modules, plus the import-block and literal helpers templates use
 import ast
 import json
 import sys
+from functools import cache
 from pathlib import Path
+from typing import Any
 
 import yaml
-from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
+
+from kohakuterrarium.utils.deferred import deferred_module
+
+jinja2 = deferred_module("jinja2")
 
 # Template data lives beside this module so all editor code uses one loader root.
 _TEMPLATE_DIR = Path(__file__).resolve().parent / "templates_data"
@@ -71,25 +76,31 @@ def _yaml_list(items: list) -> str:
     return "\n" + "\n".join(f"  {line}" for line in text.rstrip().splitlines())
 
 
-_env = Environment(
-    loader=FileSystemLoader(str(_TEMPLATE_DIR)),
-    undefined=StrictUndefined,
-    keep_trailing_newline=True,
-    autoescape=select_autoescape(disabled_extensions=("j2", "py", "yaml")),
-)
-_env.filters["pyrepr"] = py_literal
-_env.filters["doctext"] = _doctext
-_env.filters["pystr"] = _pystr
-_env.filters["yaml_list"] = _yaml_list
+@cache
+def _env() -> Any:
+    """The environment of every template here, with its filters."""
+    env = jinja2.Environment(
+        loader=jinja2.FileSystemLoader(str(_TEMPLATE_DIR)),
+        undefined=jinja2.StrictUndefined,
+        keep_trailing_newline=True,
+        autoescape=jinja2.select_autoescape(disabled_extensions=("j2", "py", "yaml")),
+    )
+    env.filters |= {
+        "pyrepr": py_literal,
+        "doctext": _doctext,
+        "pystr": _pystr,
+        "yaml_list": _yaml_list,
+    }
+    return env
 
 
 def render(template_name: str, **context) -> str:
-    return _env.get_template(template_name).render(**context)
+    return _env().get_template(template_name).render(**context)
 
 
 def render_string(source: str, **context) -> str:
     """Render template text that is not a file (a starter's prompt seed)."""
-    return _env.from_string(source).render(**context)
+    return _env().from_string(source).render(**context)
 
 
 def _import_group(module: str) -> int:
