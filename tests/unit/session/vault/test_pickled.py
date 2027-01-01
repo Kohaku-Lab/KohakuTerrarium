@@ -2,12 +2,13 @@
 
 import os
 import pickle
-from collections import OrderedDict, deque
+from collections import Counter, OrderedDict, deque
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from pathlib import Path
-from uuid import UUID
+from fractions import Fraction
+from pathlib import Path, PureWindowsPath
+from uuid import SafeUUID, UUID
 
 import numpy as np
 import pytest
@@ -22,6 +23,7 @@ from kohakuterrarium.llm.message import TextPart
 from kohakuterrarium.session.vault.io import read_prefix
 from kohakuterrarium.session.vault.lenient import LenientTable, is_damage
 from kohakuterrarium.session.vault.library import KVault
+from kohakuterrarium.session.vault.pickled import plain_loads
 
 DATA = {
     "set": {"a": {1, 2}},
@@ -29,8 +31,15 @@ DATA = {
     "time": [datetime(2026, 1, 2, tzinfo=timezone.utc), timedelta(3)],
     "path": {"a": Path("a/b")},
     "id": UUID(int=5),
-    "number": {"a": Decimal("1.5"), "b": 1 + 2j, "c": np.float32(1.5)},
+    "number": {
+        "a": Decimal("1.5"),
+        "b": 1 + 2j,
+        "c": np.float32(1.5),
+        "d": Fraction(1, 3),
+    },
     "ordered": OrderedDict(b={1}, a=2),
+    "counted": Counter("aab"),
+    "windows": PureWindowsPath("C:/a"),
     "bytes": {"a": bytearray(b"x"), "b": deque([1])},
 }
 
@@ -76,6 +85,30 @@ def test_a_value_that_runs_something_is_a_damaged_row(tmp_path):
         assert repr(read) == repr(dict(sorted(DATA.items())))
         assert dict(LenientTable(table).items()).keys() == {k.encode() for k in DATA}
     assert not os.path.exists(mark)
+
+
+def _written_to(module: str, name: str) -> bytes:
+    """A value that sets ``there`` on what it asks for."""
+    asked = b"".join(
+        b"\x8c" + bytes([len(one)]) + one.encode() for one in (module, name)
+    )
+    return b"\x80\x04" + asked + b"\x93N}\x8c\x05thereK\x01s\x86b."
+
+
+@pytest.mark.parametrize(
+    "thing",
+    [Counter, Fraction, type(Path()), PureWindowsPath, UUID, SafeUUID, np.ndarray]
+    + [np._core.numeric._frombuffer, TextPartPayload],
+    ids=lambda thing: thing.__name__,
+)
+def test_a_value_writes_to_nothing_that_the_whole_process_has(thing):
+    part = pickle.dumps(TextPartPayload(type="text", text="a"))
+    # ``pathlib`` has the classes that some versions of Python keep elsewhere.
+    module = "pathlib" if "pathlib" in thing.__module__ else thing.__module__
+    with pytest.raises(Exception):
+        plain_loads(_written_to(module, thing.__name__))
+    assert not hasattr(thing, "there")
+    assert plain_loads(part) == {"type": "text", "text": "a"}
 
 
 def test_parts_of_a_message_that_older_kt_saved_as_objects_are_dicts(tmp_path):

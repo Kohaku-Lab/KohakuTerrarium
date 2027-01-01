@@ -27,9 +27,11 @@ _PLAIN = {
     "numpy.core.numeric": _ARRAYS,
     "pathlib": _PATHS,
     "pathlib._local": _PATHS,
-    "uuid": {"SafeUUID", "UUID"},
+    "uuid": {"UUID"},
     "zoneinfo": {"ZoneInfo"},
 }
+# The flag of a class that nothing can be written to.
+_FIXED = 1 << 8
 # Parts of a message, which KT before 3.0 saved as objects; they are read as dicts.
 _PARTS = "kohakuterrarium.api.schemas"
 _PART_NAMES = {
@@ -69,10 +71,19 @@ def _plain_class(module: str, name: str) -> Any:
     if name not in _PLAIN.get(module, ()):
         raise NotPlainError(f"it needs {module}.{name}, which is no plain data")
     if name == "scalar":
-        return _scalar
+        return _only_called(_scalar)
     # ``pathlib._local`` is there in some versions of Python only.
     home = "pathlib" if name in _PATHS else module
-    return getattr(import_module(home), name)
+    return _only_called(getattr(import_module(home), name))
+
+
+def _only_called(thing: Any) -> Any:
+    """``thing`` in a form that a value can call and not write to: the whole process has it."""
+    if not isinstance(thing, type):
+        return type(thing).__call__.__get__(thing)
+    # A class with a ``__setstate__`` of its own takes a state for its objects alone.
+    is_kept = thing.__flags__ & _FIXED or hasattr(thing, "__setstate__")
+    return thing if is_kept else type.__call__.__get__(thing)
 
 
 class _PlainUnpickler(pickle.Unpickler):
@@ -93,6 +104,8 @@ class _PartsUnpickler(pickle._Unpickler):
         return _plain_class(module, name)
 
     def load_build(self) -> None:
+        if self.stack[-2] is _Part:
+            raise NotPlainError("it writes to the class of a part of a message")
         if type(self.stack[-2]) is not dict:
             super().load_build()
             return

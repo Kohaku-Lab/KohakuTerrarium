@@ -133,7 +133,7 @@ class EventDigestMixin:
             passed = at
             while rows[at][1] != key:
                 at += 1
-            if lost is not None:
+            if lost is not None and passed < at:
                 lost.extend(seq for seq, _ in rows[passed:at])
             yield rows[at][0], event
             at += 1
