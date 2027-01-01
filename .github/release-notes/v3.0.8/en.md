@@ -14,6 +14,7 @@ Many thanks to @cyber-meow, who repaired three faults (#893, #894, #908), to @17
 - **Settings** → **Files** shows how much room the deleted ones take, empties them, and sets the number of days. With 0, a conversation is gone at once. With accounts on, the administrator sets the days for everybody.
 - When the disk is nearly full, KT offers to delete for good at once and says how much room that frees.
 - **Hide** is now called **Archive**, for conversations and for projects.
+- In Studio you can delete a creature, a team or a part such as a tool: right-click it, or press **⋯**. It stays for 30 days under **Recently deleted** in Studio, conversations that use it go on, and **Restore** puts it back where it was.
 
 ### A new conversation
 

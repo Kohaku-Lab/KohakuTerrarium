@@ -5,6 +5,7 @@ Supports YAML, JSON, and TOML formats with environment variable interpolation.
 """
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -67,6 +68,7 @@ from kohakuterrarium.packages.resolve import (
     resolve_package_path,
 )
 from kohakuterrarium.prompt.template import render_template_safe
+from kohakuterrarium.utils.deleted import lies_at
 from kohakuterrarium.utils.env_interp import (
     interpolate_env_vars as _interpolate_env_vars,
     is_only_default,
@@ -169,6 +171,24 @@ def load_config_file(path: Path) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise at_place(str(path), wrong_kind("the file", data, A_MAPPING))
     return data
+
+
+def _deleted_name(base_config: str, child_dir: Path) -> str:
+    """The name of the creature a config means when it was deleted in Studio and can
+    still come back, else "" (requires blocking)."""
+    clean = base_config.strip("\"'")
+    if clean.startswith("@"):
+        package, _, rest = clean.partition("/")
+        try:
+            places = [resolve_package_path(package) / rest]
+        except (FileNotFoundError, ValueError):
+            places = []
+    elif clean.startswith("creatures/"):
+        places = [folder / clean for folder in (child_dir, *child_dir.parents)]
+    else:
+        places = [child_dir / clean]
+    deleted = (place for place in places if lies_at(place) != place)
+    return next((Path(os.path.normpath(place)).name for place in deleted), "")
 
 
 def resolve_base_config(base_config: str, child_dir: Path) -> Path | None:
@@ -497,6 +517,19 @@ def _resolve_inheritance(
         except (FileNotFoundError, ValueError):
             pass
     if not base_path:
+        if name := _deleted_name(base_config_ref, agent_path):
+            heir = agent_path.name
+            if any(agent_path.glob("terrarium.y*ml")):
+                raise ConfigNotFoundError(
+                    f'The team "{heir}" lacks "{name}", which was deleted in Studio. '
+                    "Press Restore under Recently deleted in Studio, or take it out "
+                    "of the team."
+                )
+            raise ConfigNotFoundError(
+                f'"{heir}" is built on "{name}", which was deleted in Studio. '
+                "Press Restore under Recently deleted in Studio, or build it on "
+                "another creature."
+            )
         raise ConfigNotFoundError(
             f"base_config {base_config_ref!r} could not be resolved "
             f"(from {agent_path}). Install the missing package or fix "

@@ -21,7 +21,6 @@ from kohakuterrarium.session.machines.holder import (
     workers_of,
 )
 from kohakuterrarium.session.path_list import PathList
-from kohakuterrarium.session.pearls.shelf import pearls_of_file
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.repair.damage import shows_damage
@@ -49,8 +48,11 @@ from kohakuterrarium.studio.persistence.store import (
 )
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.budding.copies import births_in, tidy_left
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.platform.disk_room import runs_short
+
+pearls_of_file = deferred("kohakuterrarium.session.pearls.shelf:pearls_of_file")
 
 logger = get_logger(__name__)
 
