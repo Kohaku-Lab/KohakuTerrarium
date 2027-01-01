@@ -3,10 +3,11 @@ import { download } from './pages/download.mjs'
 import { examples } from './pages/examples.mjs'
 import { home } from './pages/home.mjs'
 import { missing } from './pages/missing.mjs'
+import { privacy } from './pages/privacy.mjs'
 import { session } from './pages/session.mjs'
 import { whatsNew } from './pages/whats-new.mjs'
 
-const PAGES = [home, examples, session, download, missing]
+const PAGES = [home, examples, session, download, privacy, missing]
 
 /** Every page of the site around the docs, in every language that has it. */
 export default ({ locales, asset }) => locales.flatMap(({ code }) => [...PAGES, ...(NEWS.codes.includes(code) ? [whatsNew] : [])].map((make) => ({ locale: code, ...make({ code, asset }) })))

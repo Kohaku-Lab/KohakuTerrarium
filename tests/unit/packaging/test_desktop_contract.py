@@ -558,6 +558,15 @@ def test_winget_finds_what_the_setup_programs_put_into_the_list_of_apps(tmp_path
     kt = said["KohakuLab.kt"]
     assert kt["Installers"][0]["InstallerUrl"] == f"https://x/{setup}"
     assert kt["Commands"] == list(SHIM_SUBCOMMANDS)
+    for one in said.values():
+        assert "DisplayVersion" not in one["AppsAndFeaturesEntries"][0]
+    locales = [
+        yaml.safe_load(path.read_text(encoding="utf-8"))
+        for path in tmp_path.glob("out/*/*/*.locale.en-US.yaml")
+    ]
+    addresses = {one["PrivacyUrl"] for one in locales}
+    assert addresses == {"https://terrarium.kohaku-lab.org/en/privacy"}
+    assert (ROOT / "site/src/pages/privacy.mjs").is_file()
     nsi = (ROOT / "packaging/terminal/setup.nsi").read_text(encoding="utf-8")
     assert listing.KEY in nsi and f"$Terminal\\{listing.UNINSTALLER}" in nsi
 
