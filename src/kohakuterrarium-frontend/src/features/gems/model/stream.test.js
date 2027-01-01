@@ -130,10 +130,19 @@ describe("words in the stream", () => {
     ])
   })
 
-  it("of other creatures and the answers to them are one line", () => {
-    const rows = [letter(23, 9), answer(23, 9), letter(23, 10), answer(23, 10), words(23, 11)]
-    const [aside, talk] = streamOf(rows, [])
-    expect([aside.kind, aside.turns.length, talk.kind]).toEqual(["aside", 2, "talk"])
+  it("of other creatures are one line, until it tells the user something", () => {
+    const said = (day, hour) => row("assistant", day, hour, { says: true })
+    const rows = [
+      ...[letter(23, 9), answer(23, 9), letter(23, 10), answer(23, 10)],
+      ...[letter(23, 11), said(23, 11), letter(23, 12), answer(23, 12), words(23, 13)],
+    ]
+    const items = streamOf(rows, [])
+    expect(items.map((item) => [item.kind, item.turns?.length, item.tells])).toEqual([
+      ["aside", 2, false],
+      ["aside", 1, true],
+      ["aside", 1, false],
+      ["talk", undefined, undefined],
+    ])
   })
 
   it("stand for what it did in a conversation", () => {

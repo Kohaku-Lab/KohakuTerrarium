@@ -95,6 +95,12 @@ export const isStep = (call) => !SHOWN.has(toolName(call.name))
 
 const wordsOf = (part) => String(part.content ?? part.text ?? "").trim()
 
+/** Whether a message is an answer with words in it. */
+export const hasWords = (message) =>
+  message.role === "assistant" &&
+  (message.parts?.some((part) => part?.type === "text" && wordsOf(part)) ||
+    (typeof message.content === "string" && !!message.content.trim()))
+
 /** What a turn said before its first call; "" when it called nothing. */
 export function firstWords(messages) {
   const parts = messages.flatMap((message) => (message.role === "assistant" && message.parts) || [])
