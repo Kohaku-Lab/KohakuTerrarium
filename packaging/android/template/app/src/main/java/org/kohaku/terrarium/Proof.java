@@ -17,6 +17,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -32,8 +34,10 @@ final class Proof {
     private static final int LONGEST = 8_192;
     // The id of a device, as this app and KohakuTerrarium write it.
     private static final Pattern ID = Pattern.compile("[\\w-]{1,100}");
-    // The login of this app at an address without TLS.
-    private static final Pattern LOGIN = Pattern.compile("(?:^|;\\s*)kt_device=([^.;]+)\\.([^;]+)");
+    // The logins of this app at an address without TLS, whose ports share their cookies:
+    // those of other computers' addresses may be among them.
+    private static final Pattern LOGIN =
+        Pattern.compile("(?:^|;\\s*)kt_device(?:_[^=;]*)?=([^.;]+\\.[^;]+)");
     private static final Pattern ANSWER = Pattern.compile("\\b[0-9a-f]{64}\\b");
 
     private Proof() {}
@@ -44,26 +48,32 @@ final class Proof {
     }
 
     /**
-     * Ask ``address`` for its proof by the login that ``cookies`` have; again when that became
-     * another one meanwhile, as at a pairing.  Blocks, each time up to ``waitMs``.
+     * Ask ``address`` for its proof by the logins that ``cookies`` have; again when there is
+     * another one meanwhile, as at a pairing.  Blocks, for each up to ``waitMs``.
      */
     static Result ask(String address, Supplier<String> cookies, int waitMs) {
-        String before = loginOf(cookies);
+        Set<String> before = loginsOf(cookies);
         Result answer = askBy(address, before, waitMs);
-        String now = loginOf(cookies);
-        return now.equals(before) ? answer : askBy(address, now, waitMs);
+        Set<String> now = loginsOf(cookies);
+        now.removeAll(before);
+        return now.isEmpty() ? answer : askBy(address, now, waitMs);
     }
 
-    private static String loginOf(Supplier<String> cookies) {
+    private static Set<String> loginsOf(Supplier<String> cookies) {
         String all = cookies.get();
         Matcher login = LOGIN.matcher(all == null ? "" : all);
-        return login.find() ? login.group(1) + "." + login.group(2) : "";
+        Set<String> found = new LinkedHashSet<>();
+        while (login.find()) found.add(login.group(1));
+        return found;
     }
 
-    private static Result askBy(String address, String login, int waitMs) {
-        int dot = login.indexOf('.');
-        if (dot < 0) return Result.WRONG;
-        return ask(address, login.substring(0, dot), login.substring(dot + 1), waitMs);
+    private static Result askBy(String address, Set<String> logins, int waitMs) {
+        for (String login : logins) {
+            int dot = login.indexOf('.');
+            Result answer = ask(address, login.substring(0, dot), login.substring(dot + 1), waitMs);
+            if (answer != Result.WRONG) return answer;
+        }
+        return Result.WRONG;
     }
 
     /** Ask ``address`` for its proof to ``device``, by the ``secret`` both know; blocks. */

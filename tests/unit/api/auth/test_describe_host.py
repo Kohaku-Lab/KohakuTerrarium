@@ -14,6 +14,7 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.accounts.tokens import create_token
 from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.logins import begin_login
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     connection,
@@ -99,6 +100,24 @@ def test_its_cookie_reads_but_neither_writes_nor_proves_the_token(bearer):
             host_token="new", loopback_bypass=False
         )
         assert client.get("/api/configs/server-info").status_code == 401
+
+
+def test_every_page_makes_the_cookie_of_a_login_last_as_long_as_the_login(bearer):
+    """Each use moves the end of the login on; a cookie that ended 90 days after the
+    password was typed would end it for that browser."""
+    with connection() as conn:
+        user = create_user(conn, "bob", "x", bcrypt_rounds=4)
+        login, _ = begin_login(conn, user.id, "phone", expire_hours=1, with_token=False)
+    auth = {"host_token": "", "multi_user": "required", "session_expire_hours": 48}
+    with _client(**auth) as client:
+        with connection() as conn:
+            conn.execute("UPDATE sessions SET last_seen = NULL")
+            conn.commit()
+        sent = {"Cookie": f"kt_session={login.session_id}"}
+        renewed = client.get(HOST, headers=sent)
+        assert renewed.json()["user"]["username"] == "bob"
+        assert renewed.headers["set-cookie"].startswith(f"{sent['Cookie']};")
+        assert renewed.headers["x-session-expires"] > login.expires_at
 
 
 def test_a_caller_let_in_without_the_token_gets_no_cookie(bearer):

@@ -92,6 +92,18 @@ machine --> address --> entrance (own port) --> machines' door --> pairing, or i
 - The home network has such a lock too: a start leaves its port to the server that has it. Opened
   by hand, it opens beside that one on another port.
 - A device secret is stored as a hash and is removed from the request before KT sees it.
+- Nothing but removing a device ends its pairing. A new secret for an address it can use already
+  leaves the one before good until the new one is used (`Device.earlier`): the answer with the new
+  one may be lost or overtaken. While the list cannot be read or makes no sense, the last one
+  holds (`SharedList`); a damaged file is kept beside it before it is written over.
+- Each page brings the cookie of the device again. Safari keeps a cookie for seven days only when
+  it came with a request of the page that another IP address answered than the page itself, as
+  happens behind Cloudflare; one that came with the page has its full time.
+- Cookies do not know ports. At an address without TLS a device gets its cookie under two names:
+  `kt_device_<id>`, so that two KTs of one computer leave each other in, and `kt_device`, the only
+  one that an Android app or a KT of an earlier version reads.
+- Before the address is known, a request is answered with 503: a page that hears 401 takes its
+  device for a stranger.
 - The agents' door answers its own few paths (`agents/paths.py`) and only while agents are an
   audience of that address; everything else is the gate's. A token or key of an agent opens no
   route of KT. While an address is open for agents only, a paired device is a stranger there.

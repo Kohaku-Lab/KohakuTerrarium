@@ -29,6 +29,15 @@ class Address:
         """The device cookie; the prefix keeps other sites of the domain from setting it."""
         return "__Host-kt_device" if self.secure else "kt_device"
 
+    def cookie_names(self, device_id: str) -> list[str]:
+        """Every name a device gets its cookie under, its own last.
+
+        Cookies do not know ports, so at an address without a name of its own each KT of
+        the computer needs another one. An earlier app of a phone reads the first only.
+        """
+        own = [] if self.secure else [f"{self.cookie_name}_{device_id}"]
+        return [self.cookie_name, *own]
+
     def proof(self, key: str, number: str) -> str:
         """The proof of this address for a ``number`` of the app, by a ``key`` both know."""
         said = f"kt-address\n{self.origin}\n{number}".encode("utf-8", "replace")
