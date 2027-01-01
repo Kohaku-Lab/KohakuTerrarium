@@ -145,6 +145,14 @@ def test_how_a_turn_ended(rows, failed, stopped):
     assert (over.failed, over.stopped) == (failed, stopped)
 
 
+def test_an_answer_that_was_stopped_is_not_sent():
+    *words, (kind, whole) = _round("Half of")
+    cut = {"message": {**whole["message"], "metadata": {"stopped": True}}}
+    rows = [_user("hi"), START, *words, (kind, cut), STOP, END]
+    *said, over = Conversation().read(_events(*rows))
+    assert _texts(said) == ["hi"] and over.stopped
+
+
 def test_it_goes_on_in_the_middle_of_a_round():
     rows = _events(_user("hi"), START, *_round("Hello there."), END)
     reader, found = Conversation(), []

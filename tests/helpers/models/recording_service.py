@@ -3,11 +3,13 @@
 It answers by what the newest message says, so that any process may talk to it: each line
 ``CALL name {json}`` is a call, everything else gets a short text. A creature whose tools
 stand in its prompt gets the calls as text. Every answer thinks first and hands the thought
-over sealed, which only the service could read.
+over sealed, which only the service could read. After ``TAKE YOUR TIME`` a chat says all
+it has to say and then does not end.
 """
 
+import asyncio
 import json
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
@@ -218,12 +220,20 @@ class RecordingService:
     def app(self) -> FastAPI:
         app = FastAPI()
 
-        def stream(text: str) -> StreamingResponse:
-            return StreamingResponse(iter([text]), media_type="text/event-stream")
+        def stream(text: str | AsyncIterator[str]) -> StreamingResponse:
+            pieces = iter([text]) if isinstance(text, str) else text
+            return StreamingResponse(pieces, media_type="text/event-stream")
+
+        async def without_end(text: str) -> AsyncIterator[str]:
+            yield "\n\n".join(text.split("\n\n")[:-3]) + "\n\n"
+            await asyncio.Event().wait()
 
         @app.post("/v1/chat/completions")
         async def chat(request: Request):
-            return stream(self._chat(await request.json(), request.headers))
+            body = await request.json()
+            said = self._chat(body, request.headers)
+            waits = "TAKE YOUR TIME" in _texts(body["messages"][-1])
+            return stream(without_end(said) if waits else said)
 
         @app.post("/v1/messages")
         async def messages(request: Request):

@@ -102,6 +102,9 @@ class AgentRoundsMixin:
                         self._command_answers.heard(event)
                     case _:
                         await self._route(event, words)
+        except asyncio.CancelledError:
+            await controller.tell_cut_answer()
+            raise
         except Exception as exc:
             if exc is not controller.model_fault:
                 raise

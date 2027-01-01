@@ -31,6 +31,7 @@ from kohakuterrarium.core.controller.plugins import (
     run_post_llm_call_chain,
 )
 from kohakuterrarium.core.controller.messages import (
+    STOPPED,
     begin_assistant,
     end_assistant,
     incomplete_assistant,
@@ -264,6 +265,8 @@ class Controller:
         self._measured_prompt: Any = None
         # The answer to the last request, or what stays of one that broke off.
         self.answer: Message | None = None
+        # What a stop left of an answer, until the outputs have heard of it.
+        self._cut_answer = ""
         # Not set while the session knows an answer that the conversation has not.
         self.answer_stands = asyncio.Event()
         self.answer_stands.set()
@@ -468,7 +471,16 @@ class Controller:
         if (answer := self.answer) is not None:
             left = [name for name in call_names(answer) if name not in call_ids]
             return without_calls(answer, left) if left else answer
-        return create_message("assistant", text) if text.strip() else None
+        self._cut_answer = text.strip() and text
+        return create_message("assistant", text) if self._cut_answer else None
+
+    async def tell_cut_answer(self) -> None:
+        """Tell the outputs of an answer that a stop cut short, in the words that the
+        conversation keeps of it."""
+        if text := self._cut_answer:
+            self._cut_answer = ""
+            self.answer = create_message("assistant", text, metadata={STOPPED: True})
+            await self._tell_answer()
 
     async def _tell_answer(self) -> None:
         if self.output_router is not None:
@@ -759,6 +771,7 @@ class Controller:
             message then, which is not in the conversation yet.
         """
         self.model_fault = self.answer = self.rewritten_answer = None
+        self._cut_answer = ""
         self.repeat_is_due = False
         if self.before_llm_request is not None:
             await self.before_llm_request()
