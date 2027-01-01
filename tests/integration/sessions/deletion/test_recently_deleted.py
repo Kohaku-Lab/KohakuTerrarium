@@ -45,16 +45,22 @@ def save(folder: Path, saved_as: str, said: str, **meta) -> None:
     store.close()
 
 
-def contents(folder: Path) -> dict[str, bytes]:
-    """The files of the conversations as a person has them, by their places."""
-    return {
-        file.relative_to(folder).as_posix(): file.read_bytes()
+def files_of(folder: Path) -> list[Path]:
+    """The files of the conversations as a person has them."""
+    return [
+        file
         for file in sorted(folder.rglob("*"))
         if file.is_file()
         and not file.name.startswith((".kt-index", ".deleted"))
         and not file.name.endswith(("lock", "-shm", "-wal"))
         and file.parent.name != ".kt-search"
-    }
+    ]
+
+
+def contents(folder: Path) -> dict[str, bytes]:
+    """What is in :func:`files_of`, by their places."""
+    found = files_of(folder)
+    return {one.relative_to(folder).as_posix(): one.read_bytes() for one in found}
 
 
 def test_deleted_brought_back_and_gone_after_its_days(client, tmp_path):
@@ -228,17 +234,17 @@ def test_the_server_and_the_terminal_end_the_old_ones_by_themselves(
 
     deleted_long_ago("by-server")
     with TestClient(create_app()):
-        wait_until_sync(lambda: contents(folder) == {}, what="the end of the first")
+        wait_until_sync(lambda: not files_of(folder), what="the end of the first")
         # It looks again.
         deleted_long_ago("later")
-        wait_until_sync(lambda: contents(folder) == {}, what="the end of the later")
+        wait_until_sync(lambda: not files_of(folder), what="the end of the later")
 
     deleted_long_ago("by-terminal")
     monkeypatch.setattr(ui, "OLD_DELETED_SECONDS", 0.05)
     monkeypatch.setattr(ui, "ktui_unavailable", lambda: "")
 
     def launched(*_args) -> int:
-        wait_until_sync(lambda: contents(folder) == {}, what="the end of the last")
+        wait_until_sync(lambda: not files_of(folder), what="the end of the last")
         return 0
 
     monkeypatch.setattr(ui, "_run", launched)

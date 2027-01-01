@@ -350,7 +350,8 @@ project, Pearls, pictures and Drives, and with the sessions that were joined int
 its name by then, it gets a number behind it.
 
 Settings → **Files** → **Recently deleted** shows how much room they take, empties them, and has the number of
-days. With 0 a session is gone at once; the question before it then has a box for its pictures, videos and other files.
+days. When less than 1 GB is free on the disk, the question before a deletion and the notice after it offer to
+delete for good at once, and say what that frees. With 0 days a session is gone at once; the question before it then has a box for its pictures, videos and other files.
 
 Until then the files are in the folder `Recently deleted` of the [session folder](#where-sessions-live), one
 folder for each deletion with its time and title. If KT does not start, move what is in there back into the

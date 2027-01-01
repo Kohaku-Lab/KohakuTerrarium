@@ -482,7 +482,9 @@ the same: its return ends first. The sessions that were joined into it go with i
 `joined` has their names.
 
 Response: `{"status": "deleted", "name", "files", "artifacts", "node",
-"node_waits", "joined", "aside"}`. `artifacts` is `none` (there were none), `kept` or `deleted`;
+"node_waits", "joined", "aside", "frees"}`. `frees` is the number of bytes that deleting it for good would
+give, when less than 1 GB is free on the disk, else 0. `?for_good=true` deletes at once whatever days are set.
+`artifacts` is `none` (there were none), `kept` or `deleted`;
 `node` names the machines with a copy, separated by commas (empty without one).
 With `node_waits` it names those that still have to delete theirs.
 
@@ -494,7 +496,7 @@ deleted does not stop the others. Of pictures that several of them show, none is
 for a session that is deleted with it.
 
 Response: `{"deleted": [names], "joined": [names], "failed": [{"name", "error"}], "artifacts",
-"desks_left", "node", "node_waits", "aside"}`, with a list of ids in `aside`. `POST /api/sessions/deletion` with
+"desks_left", "node", "node_waits", "aside", "frees"}`, with a list of ids in `aside`. The body takes `for_good` too. `POST /api/sessions/deletion` with
 `{"names": [...]}` answers the question before it: the sums of what
 `GET /api/sessions/{session_name}/deletion` gives, where `files` and `bytes` count
 only what goes and `shown_elsewhere` says that there are more files, which stay.
@@ -505,18 +507,20 @@ What deleting a session concerns, for the question before it: `files` and `bytes
 (its pictures, videos and other files), `shown_elsewhere` (another saved session
 may show them, so they stay), `pearls`, `joined` (the titles of the sessions that
 were joined into it and go too), `node` (the machines with a copy) and
-`node_away` (then `node` names only those that are away), and `days`, for how long it can be brought back.
+`node_away` (then `node` names only those that are away), `days`, for how long it can be brought back, and `frees` as in the answer of `DELETE`.
 
 ### `GET /api/sessions/deleted`
 
-The deleted sessions that can still come back, the last one first: `{"items", "bytes", "days"}`. An item has
+The deleted sessions that can still come back, the last one first: `{"items", "total", "bytes", "days"}`.
+`?limit=` (100, at most 10000) and `?offset=` choose the page; `total` and `bytes` count all. An item has
 `id`, `name`, `title`, `joined` (how many sessions that were joined into it are with it), `bytes`, `deleted_at`
 and `until` (seconds since 1970). `days` is how long a deleted session is kept.
 
 ### `POST /api/sessions/deleted/restore`
 
-Bring back the items in `{"ids": [...]}`: `{"restored": [{"id", "name", "title"}], "failed": [{"id", "title", "error"}]}`. `name`
-is what the session is called now, which differs when its name was taken. `404` when none of them is there.
+Bring back the items in `{"ids": [...]}`: `{"restored": [{"id", "name", "was", "title"}], "failed": [{"id", "title", "error"}]}`. `name`
+is what the session is called now. It differs from what it `was` when that name was taken, and links to the old
+name then open the other session. `404` when none of them is there.
 
 ### `POST /api/sessions/deleted/delete`
 

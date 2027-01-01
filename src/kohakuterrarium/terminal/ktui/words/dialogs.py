@@ -883,9 +883,9 @@ WORDS = {
         "{ago} 삭제",
         "gelöscht {ago}",
     ),
-    "1 day left": ("還留 1 天", "还保留 1 天", "残り 1 日", "1일 남음", "noch 1 Tag"),
+    "1 day left": ("剩 1 天", "还保留 1 天", "残り 1 日", "1일 남음", "noch 1 Tag"),
     "{n} days left": (
-        "還留 {n} 天",
+        "剩 {n} 天",
         "还保留 {n} 天",
         "残り {n} 日",
         "{n}일 남음",
@@ -921,7 +921,7 @@ WORDS = {
         "Diese {n} Sitzungen endgültig löschen? Dann lassen sie sich nicht mehr zurückholen.",
     ),
     "{name} is back": (
-        "{name} 回來了",
+        "已復原 {name}",
         "已恢复 {name}",
         "{name} を元に戻しました",
         "{name}을(를) 되살렸습니다",
@@ -935,7 +935,7 @@ WORDS = {
         "den alten Namen hat eine andere Sitzung, sie heißt jetzt {name}",
     ),
     "The disk is nearly full. Deleting it for good frees {size} at once.": (
-        "磁碟快滿了。永久刪除會馬上空出 {size}。",
+        "硬碟快滿了。永久刪除會馬上空出 {size}。",
         "磁盘快满了。永久删除会马上腾出 {size}。",
         "ディスクの空きがほとんどありません。完全に削除するとすぐに {size} 空きます。",
         "디스크가 거의 찼습니다. 완전히 삭제하면 바로 {size}가 확보됩니다.",
@@ -984,8 +984,8 @@ WORDS = {
         "Sie lässt sich {days} Tage lang zurückholen.",
     ),
     "Its pictures, videos and other files go along: {files} ({size}).": (
-        "它的圖片、影片和其他檔案會一起過去：{files} 個（{size}）。",
-        "它的图片、视频和其他文件会一起移走：{files} 个（{size}）。",
+        "它的圖片、影片和其他檔案會一起移到「最近刪除」：{files} 個（{size}）。",
+        "它的图片、视频和其他文件会一起移到“最近删除”：{files} 个（{size}）。",
         "画像、動画、その他のファイルも一緒に移ります：{files} 件（{size}）。",
         "사진, 동영상 등 파일도 함께 옮겨집니다: {files}개 ({size}).",
         "Bilder, Videos und andere Dateien gehen mit: {files} ({size}).",
