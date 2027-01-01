@@ -1,0 +1,73 @@
+// Texts of the window that shows a call or a message with nothing cut.
+export default {
+  en: {
+    "chat.whole.open": "Show all",
+    "chat.whole.given": "Arguments",
+    "chat.whole.result": "Result",
+    "chat.whole.typed": "Show what was typed",
+    "chat.whole.hide": "Hide what was typed",
+    "chat.whole.gone":
+      "{size} are left out here. The whole output is in {path}, which this computer does not have.",
+    "chat.whole.lost": "The tool left out {size} and kept them nowhere.",
+    "chat.whole.failed": "The rest did not come.",
+    "chat.whole.only": "The rest was not kept.",
+  },
+  "zh-TW": {
+    "chat.whole.open": "看全部",
+    "chat.whole.given": "參數",
+    "chat.whole.result": "結果",
+    "chat.whole.typed": "顯示輸入內容",
+    "chat.whole.hide": "隱藏輸入內容",
+    "chat.whole.gone": "這裡少了 {size}：完整輸出存在 {path}，但這台電腦上沒有這個檔案。",
+    "chat.whole.lost": "工具省略了 {size}，這部分沒有存下來。",
+    "chat.whole.failed": "其餘內容載入失敗。",
+    "chat.whole.only": "其餘內容沒有存下來。",
+  },
+  "zh-CN": {
+    "chat.whole.open": "查看全部",
+    "chat.whole.given": "参数",
+    "chat.whole.result": "结果",
+    "chat.whole.typed": "显示输入内容",
+    "chat.whole.hide": "隐藏输入内容",
+    "chat.whole.gone": "这里少了 {size}：完整输出存在 {path}，但这台电脑上没有这个文件。",
+    "chat.whole.lost": "工具省略了 {size}，这部分没有保存下来。",
+    "chat.whole.failed": "其余内容加载失败。",
+    "chat.whole.only": "其余内容没有保存。",
+  },
+  ja: {
+    "chat.whole.open": "すべて表示",
+    "chat.whole.given": "引数",
+    "chat.whole.result": "結果",
+    "chat.whole.typed": "入力した文字を表示",
+    "chat.whole.hide": "入力した文字を隠す",
+    "chat.whole.gone":
+      "ここでは {size} が省かれています。全体は {path} にありますが、このコンピューターにはありません。",
+    "chat.whole.lost": "ツールが {size} を省き、どこにも残していません。",
+    "chat.whole.failed": "残りを読み込めませんでした。",
+    "chat.whole.only": "残りは保存されていません。",
+  },
+  ko: {
+    "chat.whole.open": "전체 보기",
+    "chat.whole.given": "인수",
+    "chat.whole.result": "결과",
+    "chat.whole.typed": "입력한 글자 보기",
+    "chat.whole.hide": "입력한 글자 숨기기",
+    "chat.whole.gone":
+      "여기에는 {size}가 빠져 있습니다. 전체 출력은 {path}에 있지만 이 컴퓨터에는 없습니다.",
+    "chat.whole.lost": "도구가 {size}를 생략했고 어디에도 저장하지 않았습니다.",
+    "chat.whole.failed": "나머지를 불러오지 못했습니다.",
+    "chat.whole.only": "나머지는 저장되지 않았습니다.",
+  },
+  de: {
+    "chat.whole.open": "Alles zeigen",
+    "chat.whole.given": "Argumente",
+    "chat.whole.result": "Ergebnis",
+    "chat.whole.typed": "Eingetipptes zeigen",
+    "chat.whole.hide": "Eingetipptes verbergen",
+    "chat.whole.gone":
+      "Hier fehlen {size}. Die ganze Ausgabe steht in {path}; diese Datei hat dieser Computer nicht.",
+    "chat.whole.lost": "Das Werkzeug hat {size} weggelassen und nirgends aufbewahrt.",
+    "chat.whole.failed": "Der Rest ist nicht angekommen.",
+    "chat.whole.only": "Der Rest wurde nicht aufbewahrt.",
+  },
+}

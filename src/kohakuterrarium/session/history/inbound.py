@@ -1,5 +1,9 @@
 """How a logged message from elsewhere is shown."""
 
+from typing import Any
+
+# How much of a message the notices of earlier versions hold, before "…".
+_CUT_AFTER = 239
 # The trigger whose notice tells that the server restarted.
 RESTARTED = "server_restart"
 # The trigger whose notice tells that the process of the creatures ended.
@@ -39,4 +43,17 @@ def as_shown(event: dict) -> dict:
         return event
     activity = str(notice.get("activity") or "")
     kind = activity if activity == "trigger_fired" else f"activity:{activity}"
-    return {**event, **notice, "type": kind}
+    shown = {**event, **notice, "type": kind}
+    if whole := _whole_of_cut(notice.get("content_preview"), event.get("content")):
+        shown["content_preview"] = whole
+    return shown
+
+
+def _whole_of_cut(preview: Any, read: Any) -> str:
+    """The message that an earlier version cut in its notice, out of what the model read."""
+    if not isinstance(preview, str) or not isinstance(read, str):
+        return ""
+    begins, cut, _ = preview.partition("…")
+    if not cut or len(begins) != _CUT_AFTER or (at := read.find(begins)) < 0:
+        return ""
+    return read[at:]

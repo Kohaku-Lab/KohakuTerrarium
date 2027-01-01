@@ -501,7 +501,7 @@ class KtuiOutput(BaseOutputModule):
                 )
             case "tool_done" | "tool_error":
                 error = str(md.get("error") or rest) if kind == "tool_error" else ""
-                printed = md.get("output_preview", md.get("output"))
+                printed = md.get("output", md.get("output_preview"))
                 output = str(rest if printed is None and not error else printed or "")
                 failed = "interrupted" if plain_end(error) else "error"
                 status = ENDED.get(md.get("final_state"), failed if error else "ok")

@@ -8,6 +8,7 @@ from typing import Any
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.files.known_as import file_name_of, title_in
+from kohakuterrarium.studio.persistence.viewer.calls import build_call_payload
 from kohakuterrarium.studio.persistence.viewer.events import build_events_payload
 from kohakuterrarium.studio.persistence.viewer.exchanges import build_exchanges_payload
 from kohakuterrarium.studio.persistence.viewer.export import build_export
@@ -40,6 +41,7 @@ def _export(store: SessionStore, name: str, *, format: str, agent: str | None) -
 
 
 VIEWS: dict[str, View] = {
+    "call": View(build_call_payload, whole_log=False),
     "events": View(build_events_payload),
     "exchanges": View(build_exchanges_payload, whole_log=False),
     "export": View(_export),

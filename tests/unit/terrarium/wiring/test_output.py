@@ -180,8 +180,7 @@ class TestEmit:
         )
         notice = bob.agent.events[0].notice
         assert notice.activity == "wire_inbound"
-        preview = notice.metadata["content_preview"]
-        assert len(preview) <= 240 and preview.endswith("…")
+        assert notice.metadata["content_preview"] == "x" * 500
         # A plain ``turn_index`` would be taken for a turn of the receiver.
         assert notice.metadata["source_turn_index"] == 1
         assert "turn_index" not in notice.metadata

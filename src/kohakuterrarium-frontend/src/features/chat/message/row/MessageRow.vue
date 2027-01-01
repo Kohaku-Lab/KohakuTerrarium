@@ -58,10 +58,11 @@
       </span>
       <span v-if="message.triggerContent" class="i-carbon-chevron-down text-amber/50 kt-text-micro transition-transform" :class="{ 'rotate-180': expandedTools.trig }" />
     </div>
-    <div v-if="expandedTools.trig && message.triggerContent" class="px-3 py-2 border-t border-amber/10 dark:border-amber/15 kt-text-caption max-h-32 overflow-y-auto">
+    <div v-if="expandedTools.trig && message.triggerContent" ref="triggerEl" class="px-3 py-2 border-t border-amber/10 dark:border-amber/15 kt-text-caption max-h-32 overflow-y-auto">
       <div v-if="message.fromPage || goesOnKey(message.triggerName)" class="whitespace-pre-wrap break-words">{{ message.triggerContent }}</div>
       <MarkdownRenderer v-else :content="message.triggerContent" :origin="markdownOrigin" />
     </div>
+    <WholeButton v-if="triggerOverflows && expandedTools.trig" class="px-3 w-full border-t border-amber/10 dark:border-amber/15" @open="openWindow({ title: firedName(t, message) || t('chat.row.triggered'), parts: triggerParts })" />
   </div>
 
   <!-- User message -->
@@ -303,6 +304,9 @@ import { useJoinedCalls } from "@/features/chat/tools/joinedCalls"
 import ScreenCard from "@/features/chat/tools/screen/ScreenCard.vue"
 import { screenCards, useScreenLink } from "@/features/chat/tools/screen/screenLink"
 import ToolCallBlock from "@/features/chat/tools/ToolCallBlock.vue"
+import { useWhole } from "@/features/chat/whole/useWhole"
+import WholeButton from "@/features/chat/whole/WholeButton.vue"
+import { useOverflows } from "@/design/dom/useOverflows"
 import GivenFile from "@/features/chat/message/given/GivenFile.vue"
 import GetConverter from "@/features/converter/GetConverter.vue"
 import KButton from "@/design/ActionButton.vue"
@@ -411,6 +415,11 @@ const errorFirstLine = computed(() => {
   const most = props.message.stopped ? 200 : 80
   return firstLine.length > most ? firstLine.slice(0, most) + "…" : firstLine
 })
+
+const triggerEl = ref(null)
+const triggerOverflows = useOverflows(triggerEl)
+const openWindow = useWhole()
+const triggerParts = () => [{ name: firedName(t, props.message) || t("chat.row.triggered"), text: props.message.triggerContent, words: !props.message.fromPage }]
 
 function toggleTool(id) {
   expandedTools[id] = !expandedTools[id]

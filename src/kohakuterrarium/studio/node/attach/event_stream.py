@@ -146,7 +146,8 @@ def _parse_detail(detail: str) -> tuple[str, str]:
 
 def _stream_metadata(activity_type: str, metadata: dict) -> dict:
     """The fields of an activity that clients get; the bounded preview stands for the
-    output. A field that neither list names is told in the log, once."""
+    output, with ``output_cut`` where that is longer. A field that neither list names is
+    told in the log, once."""
     for k in metadata.keys() - _KNOWN_FIELDS:
         if (activity_type, k) not in _told_left_out:
             _told_left_out.add((activity_type, k))
@@ -161,6 +162,8 @@ def _stream_metadata(activity_type: str, metadata: dict) -> dict:
     # carry the bounded preview so WS payloads stay small.
     if "output_preview" in metadata and "output" in out:
         out["output"] = metadata["output_preview"]
+        if len(metadata["output_preview"]) < len(metadata["output"] or ""):
+            out["output_cut"] = True
     return out
 
 
@@ -642,6 +645,8 @@ _STREAM_METADATA_KEYS = (
     "way_on",
     "tool",
     "call",
+    # The id the model gave to a call inside a sub-agent, by which its words are found.
+    "tool_call_id",
     "interrupted",
     # Who stopped a turn.
     "stopped_by",
@@ -742,7 +747,6 @@ _KEPT_HERE = (
     "title_at_turn",
     "title_source",
     "tool_call_arguments",
-    "tool_call_id",
     "tool_name",
     "trigger_channel",
     "trigger_sender",

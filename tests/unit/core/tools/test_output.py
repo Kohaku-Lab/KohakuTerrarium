@@ -12,12 +12,18 @@ import pytest
 
 from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.core.tools.output import (
+    cut_noted,
     materialize_image_part,
     merge_tool_metadata,
     normalize_tool_output,
     normalize_tool_result,
     render_content_text,
     truncate_text_utf8,
+)
+from kohakuterrarium.core.tools.whole_output import (
+    PIECE_BYTES,
+    new_output_file,
+    read_whole_from,
 )
 from kohakuterrarium.llm.message import (
     ImagePart,
@@ -491,6 +497,34 @@ class TestMaterializeImagePartImmutable:
 
 
 # ── _render_image_placeholder no-URL description-only (line 320) ──
+
+
+@pytest.mark.parametrize("line", ["a row of 24 signs, 琥珀 🐉\n", "珀"])
+def test_a_cut_output_says_where_all_of_it_is_and_gives_it_in_pieces(line):
+    text = line * (3 * PIECE_BYTES // len(line.encode()))
+    parts = [TextPart(text=text[:5000]), TextPart(text=text[5000:])]
+    for whole, output in ((text, text), ("\n".join(p.text for p in parts), parts)):
+        made = normalize_tool_output(output, max_output=2000, tool_name="bash")
+        noted = cut_noted(made.text)
+        assert noted.left_out == made.metadata["omitted_text_bytes"]
+        at, pieces = 0, []
+        while at is not None:
+            piece = read_whole_from(noted.path, at)
+            pieces.append(piece["text"])
+            at = piece["next"]
+        assert len(pieces) > 2 and "".join(pieces) == whole
+        Path(noted.path).unlink()
+        assert read_whole_from(noted.path, 0) is None
+
+
+def test_only_files_of_outputs_are_given_in_pieces(tmp_path):
+    other = tmp_path / "private.txt"
+    other.write_text("private")
+    inside = new_output_file("bash")
+    inside.close()
+    around = f"{Path(inside.name).parent}/../{other.name}"
+    for path in (str(other), around, ""):
+        assert read_whole_from(path, 0) is None
 
 
 @pytest.mark.parametrize(("tool", "end_kept"), [("bash", True), ("read", False)])

@@ -19,3 +19,12 @@ def test_what_the_user_wrote_stays_what_it_is():
     for source in ("web", "cli", ""):
         row = {"type": "user_input", "source": source, "content": "hello"}
         assert as_shown(row) is row
+
+
+def test_a_message_that_an_earlier_version_cut_is_whole():
+    message = "Look at the jars, 琥珀 🐉. " * 30 + "The end."
+    read = f"[direct from anna] {message}"
+    for shown, whole in ((message[:239] + "…", message), ("Short… one", "Short… one")):
+        notice = {"activity": "wire_inbound", "from": "anna", "content_preview": shown}
+        row = {"type": "inbound_message", "content": read, "notice": notice}
+        assert as_shown(row)["content_preview"] == whole

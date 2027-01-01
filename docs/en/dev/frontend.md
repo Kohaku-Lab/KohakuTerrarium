@@ -111,6 +111,11 @@ drawn, loaded or scrolled is made there once.
 that needs a row of its own form passes `draw(row, message, context)` instead of a switch. The message box of a session is
 `features/chat/composer/ChatComposer.vue`.
 
+A text that is too long for its row shows its beginning there (`beginningOf`) with a `WholeButton`; `useWhole` opens the window
+with all of it. Both are in `features/chat/whole/`. What a call was given and gave back whole comes through `useWholeCall`
+(`features/chat/tools/`), which asks the server for what the page lacks. Text that a creature typed into the screen is shown as
+dots until somebody asks for it (`argumentRows`).
+
 Of a conversation that goes on for hours the page holds the newest part (`features/chat/store/history/held.js`); what comes before
 it is read again when somebody scrolls up. Nothing is let go of while a reader is above the end or has left the
 conversation there. So `messagesByTab` is never the whole conversation: ask the server for that.

@@ -90,7 +90,7 @@ Drag a divider to change a width; ktui remembers it.
 ## The conversation
 
 - **Tool calls** in a row fold into one line that names the files they changed, such as
-  `5 tool calls  app.py +12 -3, 2 more files`; `ctrl+o` opens them. A changed file shows its lines with numbers, the
+  `5 tool calls  app.py +12 -3, 2 more files`; `ctrl+o` opens them, with all that each was given. A changed file shows its lines with numbers, the
   old and the new.
 - **What a creature draws** is drawn in the terminal too: tables, code with colours, formulas, Mermaid flowcharts,
   pictures, and the [charts, forms, quizzes and timers](chat-widgets.md) of an answer, with keys of their own.

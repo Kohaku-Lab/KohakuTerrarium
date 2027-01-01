@@ -3,6 +3,7 @@
 import json
 import re
 from collections.abc import Iterable
+from contextlib import suppress
 from datetime import datetime
 from typing import Any
 
@@ -11,6 +12,10 @@ from rich.cells import cell_len, set_cell_size
 import kohakuterrarium.studio.setup.texts as texts
 from kohakuterrarium.builtins.command_words.trigger import trigger_name
 from kohakuterrarium.builtins.command_words.turn_error import said_in_short
+from kohakuterrarium.builtins.plugins.permgate.arguments import (
+    describe_args,
+    shown_args,
+)
 from kohakuterrarium.terminal.ktui.words import many, say
 from kohakuterrarium.core.constants import NO_MODEL
 from kohakuterrarium.core.compact.aim import IDLE
@@ -52,6 +57,9 @@ _KEY_ARGS: dict[str, tuple[str, ...]] = {
 
 # Tools that take a list of steps: its argument, and in each step what it does.
 _STEPS = {"computer_do": ("steps", "do"), "browser_act": ("actions", "kind")}
+# Steps whose text goes into a field of the screen.
+_TYPED = frozenset({"type", "dialog"})
+_DOTS = "••••••"
 
 
 # How much a line shows of what the user had asked for.
@@ -124,6 +132,43 @@ def args_preview(tool: str, args: Any, limit: int = 72) -> str:
         if not key.startswith("_")
     ]
     return _arg_line(" ".join(shown), limit)
+
+
+def args_listed(tool: str, args: Any, limit: int = 72) -> str:
+    """Every argument of a call by name, whole; empty when the line of the call says it all.
+
+    Dots stand for what was typed into the screen: it may be a login.
+    """
+    if isinstance(args, str):
+        return args if one_line(args, limit) != args.strip() else ""
+    given = {k: v for k, v in (args or {}).items() if not k.startswith("_")}
+    if len(given) == 1:
+        [value] = given.values()
+        if isinstance(value, str) and args_preview(tool, given, limit) == value.strip():
+            return ""
+    if tool in _STEPS:
+        listed, does = _STEPS[tool]
+        given = {k: _untyped(v, does) if k == listed else v for k, v in given.items()}
+    return describe_args(shown_args(given), say) if given else ""
+
+
+def _untyped(steps: Any, does: str) -> Any:
+    """``steps`` with dots for what was typed, or for all when they cannot be read."""
+    if isinstance(steps, str):
+        with suppress(ValueError):
+            steps = json.loads(steps)
+    if not isinstance(steps, list):
+        return _DOTS if steps else steps
+    shown = []
+    for step in steps:
+        if isinstance(step, dict):
+            step = dict(step)
+            if step.get(does) in _TYPED and step.get("text"):
+                step["text"] = _DOTS
+            if "steps" in step:
+                step["steps"] = _untyped(step["steps"], does)
+        shown.append(step)
+    return shown
 
 
 def _arg_line(text: Any, limit: int) -> str:

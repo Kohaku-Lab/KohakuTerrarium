@@ -134,6 +134,7 @@ import { isOpenQuestion, legacyKindOf, widgetFromMessage } from "@/state/message
 import { helloRenderers, watchHelloRenderers } from "@/ext/kinds/chat/widgets"
 import { asShown, isRestartNote, RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
 import { syncQueuedMessages } from "@/features/chat/store/inbound/waitingEvents"
+import { extractTextContent, resultWithError } from "@/features/chat/tools/callResult"
 import { nextToolDraft } from "@/features/chat/tools/toolDraft"
 import { comeBack } from "@/platform/ws/comeBack"
 import { doubtServer, serverSilent } from "@/platform/ws/serverSilent"
@@ -233,15 +234,6 @@ function normalizeContentParts(content) {
       typeof part.type === "string" &&
       ["text", "image_url", "file"].includes(part.type),
   )
-}
-
-function extractTextContent(content) {
-  if (typeof content === "string") return content
-  if (!Array.isArray(content)) return ""
-  return content
-    .filter((part) => part?.type === "text")
-    .map((part) => part.text || "")
-    .join("\n")
 }
 
 const ATTENTION_INTERACTIVE_TYPES = ["ask_text", "confirm", "selection", "card"]
@@ -718,7 +710,10 @@ function _wholeTextIndex(shown, longer) {
 
 /** Complete a tool shown without its call, which an older page has now brought. */
 function _extendTool(tool, fresh) {
-  if (!Object.keys(tool.args || {}).length) tool.args = fresh.args
+  if (!Object.keys(tool.args || {}).length) {
+    tool.args = fresh.args
+    tool.argsCut = fresh.argsCut
+  }
   tool.startedAt ??= fresh.startedAt
   if (tool.kind !== fresh.kind && fresh.kind === "subagent") tool.kind = fresh.kind
   if (!fresh.children?.length) return
@@ -826,16 +821,6 @@ export function _parseSlashCommand(content) {
   return { command: match[1].toLowerCase(), args: match[2] || "" }
 }
 
-/** What a finished call shows: its output, led by its error when the output does not say it. */
-function resultWithError(output, data) {
-  const error = data.error ? String(data.error) : ""
-  if (!output?.length) return error
-  const interrupted = data.interrupted || data.final_state === "interrupted"
-  if (!error || interrupted || extractTextContent(output).includes(error)) return output
-  const line = `Error: ${error}`
-  return Array.isArray(output) ? [{ type: "text", text: line }, ...output] : `${line}\n${output}`
-}
-
 /** The open call in `sa` that `data` is about; older records name only its tool. */
 function _openCallOf(sa, name, data, isOpen) {
   const call = data.call || ""
@@ -870,6 +855,7 @@ function toolResultPayload(result, data = {}) {
     result,
     resultParts: parts ? markRaw(parts) : parts,
     resultMeta: resultMeta ? markRaw(resultMeta) : resultMeta,
+    cut: !!data.output_cut && (data.result ? result !== data.result : true),
   }
 }
 
@@ -1519,7 +1505,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     return typeof evt?.ts === "number" ? Math.round(evt.ts * 1000) : null
   }
 
-  function addTool(name, kind, args, jobId, startedTs) {
+  function addTool(name, kind, args, jobId, startedTs, argsCut = false) {
     const c = ensureCur()
     commitPendingReasoningRound(c)
     const tail = c.parts.length ? c.parts[c.parts.length - 1] : null
@@ -1539,6 +1525,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       name,
       kind,
       args: markRaw(args || {}),
+      argsCut,
       status: initialStatus,
       result: "",
       tools_used: [],
@@ -1618,6 +1605,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         result: "",
         tools_used: [],
         call: evt.call || "",
+        toolCallId: evt.tool_call_id || "",
       }
       if (!sa.children) sa.children = []
       sa.children.push(tool)
@@ -1687,6 +1675,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       tc.result = payload.result
       tc.resultParts = payload.resultParts
       tc.resultMeta = payload.resultMeta
+      tc.cut = payload.cut
       const isInterrupted = opts?.interrupted || opts?.finalState === "interrupted"
       if (opts?.finalState === "cancelled") tc.stopped = true
       if (opts?.finalState === "not_started") tc.notStarted = true
@@ -2145,7 +2134,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       cur = null
       pushKeyed(_triggerMessage(evt, stableId("h_"), ""), evt)
     } else if (t === "tool_call") {
-      addTool(evt.name, "tool", evt.args || {}, jobOf(evt), _evtStartedTs(evt))
+      const isCut = !!evt._history_truncated
+      addTool(evt.name, "tool", evt.args || {}, jobOf(evt), _evtStartedTs(evt), isCut)
       if (cur) addHistoryKey(cur, evt)
     } else if (t === "tool_result") {
       const jobId = jobOf(evt)
@@ -2170,6 +2160,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
           canvas_preview: pictures.named(evt.canvas_preview),
           change: evt.change,
           tool_metadata: evt.tool_metadata,
+          output_cut: evt._history_truncated,
         },
         jobOf(evt),
       )
@@ -5161,7 +5152,7 @@ const _chatStoreOptions = {
           jobId,
           name,
           kind: at === "subagent_start" ? "subagent" : "tool",
-          args: markRaw(data.args || { info: data.detail }),
+          args: markRaw(data.args || (data.task ? { task: data.task } : { info: data.detail })),
           status: "running",
           result: "",
           tools_used: data.tools_used || [],
@@ -5200,6 +5191,7 @@ const _chatStoreOptions = {
         tc.result = payload.result
         tc.resultParts = payload.resultParts
         tc.resultMeta = payload.resultMeta
+        tc.cut = payload.cut
         if (data.tools_used) tc.tools_used = data.tools_used
         if (data.turns != null) tc.turns = data.turns
         if (data.duration != null) tc.duration = data.duration
@@ -5241,6 +5233,7 @@ const _chatStoreOptions = {
         tc.result = payload.result
         tc.resultParts = payload.resultParts
         tc.resultMeta = payload.resultMeta
+        tc.cut = payload.cut
         if (data.tools_used) tc.tools_used = data.tools_used
         if (data.turns != null) tc.turns = data.turns
         if (data.duration != null) tc.duration = data.duration
@@ -5280,6 +5273,7 @@ const _chatStoreOptions = {
               status: "running",
               result: "",
               call: data.call || "",
+              toolCallId: data.tool_call_id || "",
             })
             if (!sa.tools_used.includes(toolName)) sa.tools_used.push(toolName)
           } else if (["tool_done", "tool_error"].includes(subAct) && toolName) {
