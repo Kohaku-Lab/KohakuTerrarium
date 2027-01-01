@@ -162,20 +162,23 @@ async def test_what_it_looks_up_says_who_reads_along(talk, life, ruby):  # noqa:
         read = len(talk.minds.read)
         talk.write(place, who, "what is new?", **more)
         sends = [call("kt_send", to=place, text="Not much.")] * (place != "dm")
-        await talk.hear(look, *sends, "Looked.")
+        await talk.hear(look, look, *sends, "Looked.")
         await life.settled()
         await life.pass_time(1)
         told = "\n".join(talk.minds.read[read:])
         return told.partition("[This is for you.")[2]
 
-    assert await read_by("dm", "ann") == ""
+    # Her user alone reads the answer, and may ask it to write to the group: said once.
+    alone = await read_by("dm", "ann")
+    assert "If you write of this to #work, everybody" in alone
+    assert "[This is for you." not in alone
     assert "cy asked at #work, and everybody" in await read_by(
         "#work", "cy", to_bot=True
     )
     assert "Others write at #work" in await read_by("#work", "cy")
     own = await read_by("#work", "ann", to_bot=True)
     assert "Your user asks at #work, and everybody" in own
-    assert await read_by("dm", "ann") == ""
+    assert "If you write of this to #work" in await read_by("dm", "ann")
 
     # The group writes while it talks with its user: the one with most readers counts.
     talk.minds.hold = asyncio.Event()
