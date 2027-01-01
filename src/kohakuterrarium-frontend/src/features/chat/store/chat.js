@@ -3329,9 +3329,9 @@ const _chatStoreOptions = {
       const generation = this._instanceGeneration
 
       try {
-        const changes = this._changesArrive(target, sendNow)
-        if (changes) {
-          const taken = (await changes) === false
+        const first = this._arrivesFirst(target, sendNow)
+        if (first) {
+          const taken = (await first) === false
           if (taken || generation !== this._instanceGeneration) return
         }
         // Interrupt the main agent processing only.

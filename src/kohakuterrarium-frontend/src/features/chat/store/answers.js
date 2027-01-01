@@ -110,6 +110,7 @@ export const answerActions = {
       sentAs: newId(),
     }
     const entry = { tab, answer, socket: null, waited: false }
+    entry.arrived = new Promise((done) => (entry.arrives = done))
     this._answers ??= markRaw(new Map())
     this._answers.set(eventId, entry)
     this._keepAnswer(eventId, entry)
@@ -243,6 +244,14 @@ export const answerActions = {
       .map(([eventId, entry]) => frameOf(eventId, entry))
   },
 
+  /** For each answer given here that the server of `tab` is being sent now: when it has it. */
+  _answersUnderWay(tab) {
+    return [...(this._answers?.values() || [])]
+      .filter((one) => one.tab === tab && one.arrived && one.socket && one.socket === this._ws)
+      .filter((one) => !one.answer.ended && !one.held)
+      .map((one) => one.arrived)
+  },
+
   _letAnswerWait(eventId, entry) {
     entry.waited = true
     const { ended } = entry.answer
@@ -270,6 +279,7 @@ export const answerActions = {
 
   /** The server has the answer, or it is not to be sent any more. */
   _settleAnswer(eventId) {
+    this._answers?.get(eventId)?.arrives?.()
     if (!this._answers?.delete(eventId)) return
     delete this.answersOut[eventId]
     keepWork(unsentKeyFor(this._instanceId), eventId, null)
@@ -277,6 +287,7 @@ export const answerActions = {
 
   /** Nobody waits any more for an answer that did not get through: say so, once. */
   _endAnswer(eventId, entry) {
+    entry.arrives?.()
     entry.answer.ended = true
     entry.held = ""
     this._keepAnswer(eventId, entry)

@@ -5,7 +5,8 @@ new in it. An agent from outside that manages the KT leaves a remark on it, and 
 person still says yes: the listed command runs without another question. A second
 question is still in the list after the server was restarted, and is answered from there
 on a phone, where its page opens each time and leaves with the answer. One that holds the
-creature up is answered on the phone in the conversation itself.
+creature up is answered on the phone in the conversation itself; the answer to another
+counts although the turn is stopped while it is on its way.
 
 Another person comes back to a list of old proposals: it says which are out of date, and
 each is ended from there, also one whose session does not run.
@@ -84,6 +85,7 @@ SCRIPT = [
         "response": _ask(title="Which lid?", options=["Cork", "Glass"], wait=True),
     },
     {"match": 'picked "Cork"', "response": "Cork fits."},
+    {"match": "Call the pot", "response": _ask(title="What name?", wait=True)},
     {"response": "I am ready."},
 ]
 CREATURE = """name: maple
@@ -136,6 +138,16 @@ LATE_BACK = """(() => {
   history.go = slowly(history.go.bind(history))
   if (window.navigation) navigation.traverseTo = slowly(navigation.traverseTo.bind(navigation))
 })()"""
+
+
+# An answer is half a second on its way; what is asked next goes another one.
+LATE_ANSWER = """() => {
+  const send = WebSocket.prototype.send
+  WebSocket.prototype.send = function (frame) {
+    if (String(frame).includes('"widget_msg"')) setTimeout(() => send.call(this, frame), 500)
+    else send.call(this, frame)
+  }
+}"""
 
 
 def _answers_on_a_phone(page, url: str) -> None:
@@ -259,8 +271,27 @@ def test_a_person_changes_and_takes_what_a_creature_hands_in(tmp_path, browser):
         )
         assert "?" not in titled() and "!" not in titled()
 
-        # One that holds the creature up is led to where the conversation asks it, once.
+        # Stopped while the answer is on its way, the creature has it all the same.
         composer = page.locator("[data-test=v2-composer-area] textarea")
+        composer.fill("Call the pot something")
+        composer.press("Enter")
+        words = page.locator("[data-test=question-words]:visible")
+        words.fill("Old Tom", timeout=SHOWN)
+        page.evaluate(LATE_ANSWER)
+        page.locator("[data-test=question-send]:visible").click()
+        page.get_by_role("button", name="Stop generation").first.dispatch_event("click")
+        [one] = server.get("/api/sessions/active")
+        [maple] = server.get(f"/api/sessions/active/{one['session_id']}/creatures")
+        history = (
+            f"/api/sessions/{one['session_id']}/creatures"
+            f"/{maple['creature_id']}/history"
+        )
+        wait_until_sync(
+            lambda: "Old Tom" in str(server.get(history)["events"]),
+            what="the answer in the conversation",
+        )
+
+        # One that holds the creature up is led to where the conversation asks it, once.
         composer.fill("Pick a lid")
         composer.press("Enter")
         page.locator("[data-test=rail-nav-lab]").click()
