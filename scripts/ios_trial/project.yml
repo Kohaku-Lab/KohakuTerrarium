@@ -1,0 +1,28 @@
+name: Trial
+options:
+  bundleIdPrefix: org.kohaku.trial
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  GENERATE_INFOPLIST_FILE: YES
+  SWIFT_VERSION: "5.0"
+  CODE_SIGN_IDENTITY: "-"
+targets:
+  Host:
+    type: application
+    platform: iOS
+    sources: [Host]
+  Hand:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Hand]
+    dependencies:
+      - target: Host
+schemes:
+  Hand:
+    build:
+      targets:
+        Host: all
+        Hand: all
+    test:
+      targets: [Hand]

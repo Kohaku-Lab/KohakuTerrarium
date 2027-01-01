@@ -1,0 +1,78 @@
+# The top edge of KT's page on an iPhone and an iPad in the simulator, before and after its
+# repair. See scripts/ios_trial/trial.py. Releases nothing and needs no secret.
+name: Trial on an iPhone
+
+on:
+  push:
+    branches: [trial/ios-top]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  top-edge:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mac: macos-26, xcode: "26.5", ios: "26.5", device: "iPhone 17 Pro" }
+          - { mac: xcode-27, xcode: "27.2", ios: "27.2", device: "iPhone 18 Pro" }
+          - { mac: xcode-27, xcode: "27.2", ios: "27.2", device: "iPad Air 11-inch (M4)" }
+    name: ${{ matrix.device }}, iOS ${{ matrix.ios }}
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: after
+
+      - uses: actions/checkout@v4
+        with:
+          path: before
+          ref: 916b87be87042d0371082c12fdc0921c99774fb7
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install KT and build both pages
+        run: |
+          pip install -e "after[dev]" pillow
+          for tree in before after; do
+            (cd "$tree/src/kohakuterrarium-frontend" && npm ci && node node_modules/vite/bin/vite.js build)
+          done
+
+      - name: Build the finger
+        run: |
+          brew install xcodegen
+          cd after/scripts/ios_trial
+          xcodegen generate
+          xcodebuild build-for-testing -project Trial.xcodeproj -scheme Hand \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath "${RUNNER_TEMP}/hand" \
+            | tail -40
+          ls "${RUNNER_TEMP}/hand/Build/Products"
+
+      - name: Look at the page
+        run: |
+          python after/scripts/ios_trial/trial.py --before before --after after \
+            --device "${{ matrix.device }}" --ios "${{ matrix.ios }}" \
+            --xctestrun "$(ls "${RUNNER_TEMP}"/hand/Build/Products/*.xctestrun)" --out trial
+
+      - name: Name of the pictures
+        if: always()
+        run: echo "NAME=$(echo '${{ matrix.device }}-${{ matrix.ios }}' | tr -c 'A-Za-z0-9.\n' '-')" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-${{ env.NAME }}
+          path: |
+            trial/
+            !trial/**/*.xcresult
