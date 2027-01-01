@@ -742,7 +742,7 @@ class KtuiShell(ShellInput):
         spec: Component,
         on_open: Callable[[Node], Any] | None = None,
         unseen: float = 0.0,
-        following: Callable[[Any], Component | None] | None = None,
+        following: Callable[[Any], Component | None] = lambda _: None,
     ) -> Any:
         """Opens a dialog and waits for its answer; the key line knows what is open. It
         takes no key before it was on screen for ``unseen`` seconds. A dialog that
