@@ -28,7 +28,7 @@ Many thanks to @cyber-meow, who repaired three faults (#893, #894, #908), to @17
 - A paired phone stays paired. It could lose its pairing when its page or app was open while KT started, when two KTs ran on one computer on your home network, or when it changed addresses and an answer got lost. For two KTs on one computer, update the Android app too.
 - KT keeps its port on the home network, so the address your phone saved still works after a restart. A pairing whose answer got lost goes on by itself.
 - With accounts on, a browser you use stays signed in. Before, it asked for the password again after 90 days.
-- On an iPhone, the top of the page is sharp now, also where you pair a phone or sign in. Since iOS 26 the system blurred it.
+- Opened from the home screen of an iPhone or iPad with iOS 27, the top of the page is sharp now. Before, the system blurred it.
 - You still pair anew when the computer gets another address at home, or a temporary Cloudflare address after a restart.
 
 ### Conversations
