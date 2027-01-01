@@ -4,7 +4,7 @@
 
 Deleted conversations can be brought back, paired phones stay paired, and more repairs after [3.0.7](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/tag/v3.0.7). Install with the files below or the line on [the website](https://terrarium.kohaku-lab.org).
 
-Many thanks to @cyber-meow, who repaired two faults (#893, #894), to @172908710, who reported the ones with names and nightly updates (#907, #892), and to @kevin-zf1123, who asked for clearer Chinese (#904).
+Many thanks to @cyber-meow, who repaired three faults (#893, #894, #908), to @172908710, who reported the ones with names and nightly updates (#907, #892), and to @kevin-zf1123, who asked for clearer Chinese (#904).
 
 ## What is new
 
@@ -24,11 +24,13 @@ Many thanks to @cyber-meow, who repaired two faults (#893, #894), to @172908710,
 ### Phones and other devices
 
 - A paired phone stays paired. It could lose its pairing when its page or app was open while KT started, when two KTs ran on one computer on your home network, or when it changed addresses and an answer got lost. For two KTs on one computer, update the Android app too.
+- KT keeps its port on the home network, so the address your phone saved still works after a restart. A pairing whose answer got lost goes on by itself.
 - With accounts on, a browser you use stays signed in. Before, it asked for the password again after 90 days.
 - You still pair anew when the computer gets another address at home, or a temporary Cloudflare address after a restart.
 
 ### Conversations
 
+- A large conversation with messages from before 3.0 could stop KT from answering for more than 40 seconds after each start. It opens at once now, and the old messages that were missing are shown again.
 - A conversation opens when a name in it holds `#`, `?` or `/`, on the page, in the terminal interface and in `kt`.
 - A picture that is gone from the disk no longer stops a creature that has answered it already. The creature gets the file name in its place, and the picture is back when the file is.
 - A saved conversation that points into a folder your account may not open, such as one of another account of the computer, opens, and the creature goes on.
