@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 import kohakuterrarium.session.run_state as rs
-import kohakuterrarium.terrarium.session.autosession as autosession
 from kohakuterrarium.llm.media.stored import (
     artifacts_folder,
     write_artifact_bytes,
@@ -167,10 +166,10 @@ async def test_a_session_is_listed_before_its_file_is_there(
 async def test_a_failed_start_is_not_listed(
     service, scripted, creature_dir, monkeypatch
 ):
-    async def fails(*_args, **_kwargs):
+    def fails(*_args, **_kwargs):
         raise OSError("disk full")
 
-    monkeypatch.setattr(autosession, "open_owned_store", fails)
+    monkeypatch.setattr(SessionStore, "init_meta", fails)
     with pytest.raises(OSError):
         await start_creature(service, config_path=str(creature_dir))
     assert live_sessions().rows() == []

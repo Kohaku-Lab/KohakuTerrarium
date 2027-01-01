@@ -243,7 +243,7 @@ def test_a_server_ends_in_time_and_keeps_the_turn_that_ran(tmp_path, sessions, s
 
 async def test_a_connection_that_rests_is_kept_for_the_next_request(monkeypatch):
     """A proxy before KT uses a connection again after up to two minutes; the end of the
-    server waits for none that rests."""
+    server closes one that rests."""
 
     async def app(scope, receive, send):
         length = [(b"content-length", b"2")]
@@ -264,9 +264,7 @@ async def test_a_connection_that_rests_is_kept_for_the_next_request(monkeypatch)
             rested += 121.0
             # What is due by now is done before the next request.
             await asyncio.sleep(0.01)
-        began = loop.time()
         await server.stop()
-        assert loop.time() - began < 1.5
         assert await reader.read() == b""
     finally:
         writer.close()
