@@ -23,6 +23,7 @@ from kohakuterrarium.errors import ConflictError, NotFoundError
 from kohakuterrarium.session.files import is_session_file_name, stem_of_name
 from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.utils.file.atomic import read_json, write_json
+from kohakuterrarium.utils.file.beside import read_beside
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
 
@@ -74,7 +75,8 @@ class Family:
                 dict.fromkeys(one.relative_to(root).as_posix() for one in paths)
             )
 
-        return cls(name, *places([current]), places(older), places(beside))
+        (in_use,) = places([current])
+        return cls(name, in_use, places(older), places(beside))
 
 
 @dataclass(frozen=True)
@@ -434,7 +436,10 @@ def _move_to_disk(source: Path, target: Path) -> None:
         if source.is_dir():
             shutil.copytree(source, copy, symlinks=True)
         else:
-            shutil.copy2(source, copy, follow_symlinks=False)
+            # A plain handle on it would take the locks of who still reads it away.
+            with copy.open("xb") as file:
+                file.writelines(read_beside(source))
+            shutil.copystat(source, copy)
         copy.rename(target)
     except OSError:
         shutil.rmtree(copy, ignore_errors=True)

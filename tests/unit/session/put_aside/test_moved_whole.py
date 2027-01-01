@@ -106,6 +106,22 @@ def test_a_file_that_is_held_leaves_all_where_they_were(root, monkeypatch, numbe
     assert there(root) == before
 
 
+def test_a_folder_on_another_disk_is_copied_whole(root, monkeypatch):
+    """As where ``mirror/`` is a link: the system renames nothing from disk to disk."""
+    before, rename = there(root), Path.rename
+
+    def moved(self: Path, target: Path) -> Path:
+        if self.parent != target.parent:
+            raise OSError(errno.EXDEV, "another disk")
+        return rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", moved)
+    entry = put(root / "Shelf", "one", [FAMILY], {})
+    assert (there(root), there(entry.folder)) == ({}, before)
+    bring_back(entry)
+    assert there(root) == before and entries(root / "Shelf") == []
+
+
 def test_a_full_disk_loses_nothing_and_gives_everything_back(root, monkeypatch):
     """It takes no note any more, whichever is the first that it refuses."""
     before, shelf, write = there(root), root / "Shelf", put_aside.write_json
