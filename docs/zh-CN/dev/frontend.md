@@ -136,15 +136,14 @@ src/kohakuterrarium-frontend/src/
 
 ## iPhone 页面的最上缘
 
-从 iOS 26 起，系统会把页面最上面模糊掉，连第一行也一起；除非 Safari 在那里找到一个元素，能用它的颜色作时钟那一行的底色。
+在 iOS 27 上，从主屏幕打开的页面，系统会把最上面模糊掉，连第一行也一起；除非在那里找到一个元素，能用它的颜色作时钟那一行的底色。
 这个元素就是 `index.html` 里的 `.kt-top-edge`。它什么都不画，Safari 直接读取样式里的 `background-color`。
 
 - Safari 看的是最上缘往下 4 px、左右正中间的位置，要找 `position: fixed` 或 `sticky`、和屏幕一样宽、高度超过 10 px、
   而且不透明的元素。叠在上面的先算，所以它叠在所有东西上面。
 - 从主屏幕打开时 `env(safe-area-inset-top)` 是 0，所以这里的高度都不靠它。
-- 只有固定位置的元素出现或消失时，Safari 才会再看一次。因此换颜色时，`paintTopEdge()`（`platform/device/topEdge.js`）
-  会把它重新放进页面。最上面的横条用 `useTopBar` 就会做到，自己有底色的整页则用 `useTopEdge`。
-- 在 iPad 上，Safari 会一直用第一次触摸时的颜色。
+- 换颜色时，`paintTopEdge()`（`platform/device/topEdge.js`）会把它重新放进页面：固定位置的元素出现或消失，
+  Safari 就会再看一次。最上面的横条用 `useTopBar` 就会做到，自己有底色的整页则用 `useTopEdge`。
 - 不用 Vue 的页面（配对、agent 登录、登录完成）各有自己的 `.edge`。
 
 ## 手指和 `hover:`

@@ -1,8 +1,8 @@
 /**
  * The colour that an iPhone gives the line of its clock (`.kt-top-edge` in style.css).
  *
- * Safari takes it from the element at the top edge, and looks again only when an element with
- * a fixed place comes or goes: for another colour the element is put in anew.
+ * Safari takes it from the element at the top edge, and looks again when an element with a
+ * fixed place comes or goes: for another colour the element is put in anew.
  */
 
 const EDGE = ".kt-top-edge"

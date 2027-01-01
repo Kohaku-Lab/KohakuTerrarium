@@ -1,9 +1,9 @@
 """What an iPhone finds at the top edge of a page, by the rules of its browser engine.
 
-Since iOS 26 the system blurs the top of a page, unless WebKit finds an element there whose
+From the home screen of iOS 27 the system blurs the top of a page, unless WebKit finds an element there whose
 colour it can give the line of the clock (`LocalFrameView::fixedContainerEdges`). It looks in
 the middle, 4 px below the top, through what is not fixed, and reads the colour from the style.
-It looks again only when an element with a fixed place comes or goes.
+An element with a fixed place that comes or goes makes it look again.
 """
 
 import io

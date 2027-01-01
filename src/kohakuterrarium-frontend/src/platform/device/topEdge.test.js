@@ -1,6 +1,6 @@
 /**
  * What covers the top of the page gives the line of an iPhone's clock its colour, and only as
- * long as it is there. Safari sees another colour only on an element that is put in anew.
+ * long as it is there. An element that is put in anew makes Safari look again.
  */
 
 import { mount } from "@vue/test-utils"
