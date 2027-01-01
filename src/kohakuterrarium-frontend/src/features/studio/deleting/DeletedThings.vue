@@ -22,9 +22,10 @@
 import { onMounted, ref } from "vue"
 
 import { CREATURE_ICON, TERRARIUM_ICON, kindMeta } from "@/features/studio/app/studioKinds"
-import { bringThingsBack, endThings } from "@/features/studio/deleting/deleteThing"
-import { useDeletedThingsStore } from "@/features/studio/deleting/deletedThings"
+import { bringThingsBack } from "@/features/studio/deleting/deleteThing"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useDeletedThingsStore } from "@/state/studio/deletedThings"
+import { endThings } from "@/state/studio/endThings"
 import { whenLabel } from "@/state/sessions/saved/historyRows"
 import "@/platform/i18n/deletionTexts"
 

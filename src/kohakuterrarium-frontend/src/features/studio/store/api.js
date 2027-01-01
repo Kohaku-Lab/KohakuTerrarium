@@ -100,16 +100,13 @@ const placeOf = ({ kind, name }) =>
     ? `/${kind}/${encodeURIComponent(name)}`
     : `/modules/${kind}/${encodeURIComponent(name)}`
 
-/** Deleting a creature, a team or a part, `{kind, name}` with the name of its folder or file, and its way back. */
+/** Deleting a creature, a team or a part, `{kind, name}` with the name of its folder or file. */
 export const deletedAPI = {
-  /** `{name, aside, days, users: {creatures, teams, gems}, together}`: `together` was in the same file, `aside` brings it back, "" when it is gone for good. */
+  /**
+   * `{name, aside, days, users: {creatures, teams, gems}, together}`: `together` was in the same file, and
+   * `aside` brings it back (`state/studio/deletedThings`), "" when it is gone for good.
+   */
   put: (thing) => run(() => http.delete(placeOf(thing), { timeout: SLOW_READ_TIMEOUT_MS })),
-  /** `{items: [{id, kind, name, title, place, root, deleted_at, until, bytes}], bytes, days}`, the last one first. */
-  list: () => run(() => http.get("/deleted")),
-  /** `{restored: [{id, kind, name, was, title, root}], failed: [{title, error, said}]}`. */
-  restore: (ids) => run(() => http.post("/deleted/restore", { ids }, { timeout: 0 })),
-  /** Delete `ids` for good, or all with null: the list that is left, and the titles that `failed`. */
-  end: (ids) => run(() => http.post("/deleted/delete", { ids }, { timeout: 0 })),
 }
 
 const promptAt = (name, rel) =>

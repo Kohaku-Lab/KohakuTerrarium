@@ -1,15 +1,17 @@
 /** Deleting a creature, a team or a part in Studio, and bringing it back; each says itself how it went. */
 
-import { ElMessage, ElMessageBox } from "element-plus"
+import { ElMessage } from "element-plus"
 
-import { useDeletedThingsStore } from "@/features/studio/deleting/deletedThings"
+import { useDeletedThingsStore } from "@/state/studio/deletedThings"
 import { deletedAPI } from "@/features/studio/store/api"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
 import { useStudioModuleStore } from "@/features/studio/store/module"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { inPageLanguage } from "@/platform/api/said"
 import { goStudio, useStudioRoute } from "@/state/tabs/useStudioRoute"
 import { useNotificationsStore } from "@/state/attention/notifications"
+import { confirmed } from "@/state/studio/endThings"
 import "@/platform/i18n/deletionTexts"
 
 const UNDO_MS = 10_000
@@ -22,19 +24,6 @@ function isOpen(route, { kind, name }) {
 }
 
 const messageOf = (err) => inPageLanguage(err?.raw || {}, "message") || err?.message || String(err)
-
-async function confirmed(text, button, t) {
-  try {
-    await ElMessageBox.confirm(text, button, {
-      type: "warning",
-      confirmButtonText: button,
-      cancelButtonText: t("common.cancel"),
-    })
-    return true
-  } catch {
-    return false
-  }
-}
 
 /**
  * Delete `thing`, `{kind, name, title}` with the name of its folder or file. It can come back, so nothing
@@ -100,23 +89,9 @@ export async function bringThingsBack(t, ids) {
       ElMessage.error(t("recentlyDeleted.notBack", { names: one.title, message }))
     }
   } catch (err) {
-    ElMessage.error(t("recentlyDeleted.failed", { message: messageOf(err) }))
+    ElMessage.error(t("recentlyDeleted.failed", { message: apiErrorDetail(err) }))
   }
   void useStudioWorkspaceStore()
     .refresh()
     .catch(() => {})
-}
-
-/** Delete `items` of the list for good after one question, or all with null, which take `size`. */
-export async function endThings(t, items, size = "") {
-  const question = items
-    ? t("recentlyDeleted.ask", { name: items[0].title })
-    : t("recentlyDeleted.askEmpty", { size })
-  if (!(await confirmed(question, t("recentlyDeleted.end"), t))) return
-  try {
-    const held = await useDeletedThingsStore().end(items && items.map((one) => one.id))
-    if (held.length) ElMessage.warning(t("recentlyDeleted.held", { names: held.join(", ") }))
-  } catch (err) {
-    ElMessage.error(t("recentlyDeleted.failed", { message: messageOf(err) }))
-  }
 }
