@@ -15,6 +15,7 @@ from kohakuterrarium.session.mirror.writer import SESSION_ENDED
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     REST,
     read_entry_from_disk,
+    rest_no_more,
 )
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
@@ -64,6 +65,7 @@ class LateTalk:
 
     def soon(self, path: Path) -> None:
         """``path`` need not rest: a turn ended in it, or somebody opens it."""
+        rest_no_more(path)
         key = file_key(path)
         with self._news:
             self._rests_until.pop(key, None)

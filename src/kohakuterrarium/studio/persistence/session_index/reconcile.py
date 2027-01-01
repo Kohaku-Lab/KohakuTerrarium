@@ -94,6 +94,8 @@ _TRIES = 3
 DEAR_SECONDS = 0.25
 # Until when files rest; those that are due go with the next pass.
 _rests_until: dict[str, float] = {}
+# When something that the lists show at once was last written to a file.
+_news_at: dict[str, float] = {}
 
 
 def _worker_budget() -> int:
@@ -270,13 +272,20 @@ def _whole_meta(reader: SessionReadView, known: dict[str, Any] | None) -> dict:
     return reader.load_meta()
 
 
+def rest_no_more(path: Path) -> None:
+    """Have the next pass read ``path``, however long that took the last time."""
+    _news_at[file_key(path)] = time.monotonic()
+    _rests_until.pop(file_key(path), None)
+
+
 def _rests(found: FoundFile) -> bool:
     """Whether a file that somebody writes was read a short while ago, which took long."""
     if not _rests_until:
         return False
-    until = _rests_until.get(found.place, 0.0)
+    key = file_key(found.place)
+    until = _rests_until.get(key, 0.0)
     if until and (not found.in_use or until <= time.monotonic()):
-        _rests_until.pop(found.place, None)
+        _rests_until.pop(key, None)
         return False
     return bool(until)
 
@@ -414,15 +423,16 @@ def _entries_of(
     def read(path: Path, row: dict | None) -> SessionIndexEntry | None:
         if ending.is_set():
             return None
-        began = time.thread_time()
+        began, at = time.thread_time(), time.monotonic()
         try:
             if leave_talk and row and row.get("workers"):
                 return read_entry_from_disk(path, row, leave_talk=True)
             return read_entry_from_disk(path, row)
         finally:
             took = time.thread_time() - began
-            if took > DEAR_SECONDS:
-                _rests_until[str(path)] = time.monotonic() + REST * took
+            key = file_key(path)
+            if took > DEAR_SECONDS and _news_at.pop(key, 0.0) < at:
+                _rests_until[key] = time.monotonic() + REST * took
 
     count = workers if workers is not None else min(_worker_budget(), len(paths))
     rows = (known(path.name) for path in paths)
