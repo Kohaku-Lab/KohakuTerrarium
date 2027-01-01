@@ -32,6 +32,7 @@ mod popout;
 mod popout_chip;
 #[cfg(windows)]
 mod popout_drag;
+pub mod rights;
 mod runtime;
 mod settings;
 mod smoke;
@@ -119,6 +120,7 @@ pub fn run() {
             Some(vec![window::BACKGROUND_FLAG]),
         ))
         .manage(Backend::default())
+        .manage(rights::Rights::default())
         .manage(DeepLinks::default())
         .manage(overlay::HitRegions::default())
         .manage(overlay::OverlayWindows::default())

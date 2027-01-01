@@ -245,7 +245,9 @@ def test_secondary_windows_may_only_call_commands_that_act_on_themselves():
 @pytest.mark.parametrize("name", WINDOWS)
 def test_only_the_page_of_the_app_may_call_the_shell(name):
     capability = _json(f"capabilities/{name}")
-    assert capability["remote"]["urls"] == ["http://127.0.0.1:*"]
+    # The port is known only once the server runs; rights.rs lets that one in then.
+    assert "remote" not in capability
+    assert f'include_str!("../capabilities/{name}")' in _rust("rights.rs")
     assert capability["windows"] == WINDOWS[name]
 
 

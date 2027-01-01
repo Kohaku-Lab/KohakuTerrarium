@@ -13,7 +13,7 @@ from types import ModuleType, SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.hosting.desktop_launch import LAUNCH_ENV, launch_url
+from kohakuterrarium.hosting.desktop_launch import LAUNCH_ENV, home_url, launch_url
 from kohakuterrarium.serving import web
 from kohakuterrarium.serving.desktop import desktop, server
 from kohakuterrarium.serving.desktop.stay.record import records_folder
@@ -40,6 +40,7 @@ class _Webview(ModuleType):
         self.page, self.urls, self.shown = {}, [], []
         self.before_closing = lambda: None
         self.patience = 10
+        self.util = SimpleNamespace(js_bridge_call=lambda *_call: None)
 
     def create_window(self, _title, *, html, **_options):
         # The end of a former window is still being told, and is no end of this one.
@@ -149,6 +150,8 @@ def test_a_window_opens_the_server_it_started_and_ends_it(window, servers, tmp_p
         tokens.append(token)
     assert len(set(tokens)) == 2 and min(map(len, tokens)) >= 32
     assert (tmp_path / "app.log").exists()
+    # What the page calls goes past the check of who called, at the address it has now.
+    assert window.util.js_bridge_call.windows[window].home == home_url(8002)
     assert window.at_creation["ALLOW_DOWNLOADS"] and window.at_creation["OTHER"] == 1
     # What the page calls, by name (platform/desktop/hostBridge.js).
     assert set(window.page) - {"set_desktop_theme"} == {

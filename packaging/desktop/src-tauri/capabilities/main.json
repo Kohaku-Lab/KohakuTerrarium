@@ -3,9 +3,6 @@
   "identifier": "main",
   "description": "Native calls the loading shell and the app page may make.",
   "windows": ["main"],
-  "remote": {
-    "urls": ["http://127.0.0.1:*"]
-  },
   "permissions": [
     "core:event:default",
     "allow-get-desktop-capabilities",

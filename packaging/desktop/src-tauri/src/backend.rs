@@ -21,6 +21,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::os::image;
 use crate::overlay;
 use crate::popout::{self, PopoutRegistry};
+use crate::rights;
 use crate::smoke;
 
 /// Must equal `hosting/desktop_launch.py`; a Python test compares the two.
@@ -594,6 +595,7 @@ fn start_child(app: &AppHandle, token: &str, port: u16) -> Result<u16, String> {
     *backend.child.lock().unwrap() = Some(child);
 
     let ready = wait_ready(&backend, &state_path, &activity, clock)?;
+    rights::give(app, &app.state::<rights::Rights>(), ready)?;
     backend.port.store(ready, Ordering::SeqCst);
     *backend.started_at.lock().unwrap() = Some(Instant::now());
     backend.set_phase(Phase::Running);

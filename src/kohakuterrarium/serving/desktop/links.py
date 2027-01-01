@@ -68,6 +68,11 @@ class AppLinks:
         self._window.expose(open_external, self.open_page_again)
         self._window.events.loaded += self._on_loaded
 
+    @property
+    def home(self) -> str | None:
+        """The address of the app's page, once its server runs."""
+        return self._home
+
     def set_home(self, url: str) -> None:
         self._home = url
 
