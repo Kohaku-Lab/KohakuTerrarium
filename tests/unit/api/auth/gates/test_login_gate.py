@@ -131,6 +131,8 @@ FOR_USERS = {
     "/api/catalog/validate/": "no change",
     "/api/settings/drives/validate": "no change",
     "/api/studio/module_schema": "no change",
+    # Asks the sources of the packages what is newer, and installs nothing.
+    "/api/studio/packages/look": "no change",
     "/api/studio/starters/preview": "no change",
     "/api/studio/templates/render": "no change",
     "/api/studio/validate/": "no change",

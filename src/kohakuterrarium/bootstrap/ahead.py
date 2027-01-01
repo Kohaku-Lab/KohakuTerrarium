@@ -20,6 +20,7 @@ from kohakuterrarium.builtins.plugin_catalog import (
     list_catalog_plugins,
     resolve_plugin_specs,
 )
+from kohakuterrarium.builtins.subagent_catalog import get_builtin_subagent_config
 from kohakuterrarium.builtins.tool_catalog import is_builtin_tool
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.loader import ModuleLoader
@@ -46,6 +47,7 @@ logger = get_logger(__name__)
 
 _given = deferred_module("kohakuterrarium.core.given.part")
 _browser = deferred_module("kohakuterrarium.browser.program.here")
+_render = deferred("kohakuterrarium.prompt.template:render_template")
 _choosing_keys = deferred_module("kohakuterrarium.llm.keys.choosing")
 load_settings = deferred("kohakuterrarium.computer.settings:load_settings")
 list_builtin_user_commands = deferred(
@@ -87,6 +89,7 @@ def _look(
         _tried(lambda: _browser.PROGRAM.can_be_here())
         _tried(lambda: _browser.PROGRAM.uses())
         _tried(load_settings)
+        _tried(lambda: _render(""))
         _tried(lambda: _given.converter.converts())
         _tried(read_own_docs)
         _tried(list_builtin_user_commands)
@@ -149,6 +152,8 @@ def _import_parts(loader: ModuleLoader, config: AgentConfig) -> None:
     for tool in config.tools:
         if tool.type == "builtin" and not is_removed(tool):
             _tried(partial(is_builtin_tool, tool.name))
+    for helper in config.subagents:
+        _tried(partial(get_builtin_subagent_config, helper.name))
     for entries, find in (
         (config.tools, resolve_package_tool),
         (config.subagents, resolve_package_subagent),

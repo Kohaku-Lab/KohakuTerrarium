@@ -1581,14 +1581,17 @@ def test_what_a_command_answered_stays_where_it_was_asked(tmp_path, browser):
 
         asks_elsewhere("Pour one")
         page = browser.new_page(viewport={"width": 1280, "height": 1000})
-        reads = []
-        page.route("**/history*", reads.append)
+        reads, is_held = [], True
+        page.route(
+            "**/history*",
+            lambda read: reads.append(read) if is_held else read.continue_(),
+        )
         page.goto(f"{server.url}/?open=session/{sid}")
         writes = page.locator("textarea:visible").last
         writes.fill("/skill", timeout=SHOWN)
         writes.press("Enter")
         page.get_by_text("Pour the tea").first.wait_for(timeout=SHOWN)
-        page.unroute("**/history*")
+        is_held = False
         for read in reads:
             read.continue_()
 

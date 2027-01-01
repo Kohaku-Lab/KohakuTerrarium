@@ -7,25 +7,21 @@ package-level side effects. Internal code should import from here.
 
 import copy
 
-from kohakuterrarium.builtins.subagents.critic import CRITIC_CONFIG
-from kohakuterrarium.builtins.subagents.explore import EXPLORE_CONFIG
-from kohakuterrarium.builtins.subagents.fork import FORK_CONFIG
-from kohakuterrarium.builtins.subagents.memory_read import MEMORY_READ_CONFIG
-from kohakuterrarium.builtins.subagents.memory_write import MEMORY_WRITE_CONFIG
-from kohakuterrarium.builtins.subagents.summarize import SUMMARIZE_CONFIG
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
+from kohakuterrarium.utils.deferred import load
 
-# All builtin sub-agent configurations
-_BUILTIN_CONFIGS: dict[str, SubAgentConfig] = {
-    "critic": CRITIC_CONFIG,
-    "explore": EXPLORE_CONFIG,
-    "fork": FORK_CONFIG,
-    "memory_read": MEMORY_READ_CONFIG,
-    "memory_write": MEMORY_WRITE_CONFIG,
-    "summarize": SUMMARIZE_CONFIG,
+_HERE = "kohakuterrarium.builtins.subagents"
+# Where the configuration of each is; its prompt is made when it is first asked for.
+_BUILTIN_CONFIGS = {
+    "critic": f"{_HERE}.critic:CRITIC_CONFIG",
+    "explore": f"{_HERE}.explore:EXPLORE_CONFIG",
+    "fork": f"{_HERE}.fork:FORK_CONFIG",
+    "memory_read": f"{_HERE}.memory_read:MEMORY_READ_CONFIG",
+    "memory_write": f"{_HERE}.memory_write:MEMORY_WRITE_CONFIG",
+    "summarize": f"{_HERE}.summarize:SUMMARIZE_CONFIG",
 }
 
-BUILTIN_SUBAGENTS = list(_BUILTIN_CONFIGS.keys())
+BUILTIN_SUBAGENTS = list(_BUILTIN_CONFIGS)
 
 
 def get_builtin_subagent_config(name: str) -> SubAgentConfig | None:
@@ -34,8 +30,8 @@ def get_builtin_subagent_config(name: str) -> SubAgentConfig | None:
     Returns a defensive copy so per-agent inline overrides never mutate the
     catalog singleton used by later agents or tests.
     """
-    config = _BUILTIN_CONFIGS.get(name)
-    return copy.deepcopy(config) if config is not None else None
+    place = _BUILTIN_CONFIGS.get(name)
+    return copy.deepcopy(load(place)) if place else None
 
 
 def list_builtin_subagents() -> list[str]:
