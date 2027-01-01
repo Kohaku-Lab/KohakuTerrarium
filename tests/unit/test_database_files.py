@@ -57,6 +57,7 @@ PLAIN = {
     "session/pearls/read.py": "files of a pearl",
     "session/pearls/shelf.py": "files of a pearl",
     "session/pearls/words.py": "files of a pearl",
+    "session/put_aside/files.py": "a copy for another disk, read by read_beside",
     "session/run_sync/marks.py": "a conversation in a JSON file",
     "session/run_sync/receive.py": "a conversation still being received",
     "session/search/index.py": "tables of KohakuVault",

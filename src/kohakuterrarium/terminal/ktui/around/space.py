@@ -7,11 +7,13 @@ from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.terminal.ktui.around.gems.telling import when
 from kohakuterrarium.terminal.ktui.around.reading import read
-from kohakuterrarium.terminal.ktui.around.saved import manage_deleted
 from kohakuterrarium.terminal.ktui.format import size_text
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
-from kohakuterrarium.terminal.ktui.start.deleted import TITLE, Deleted
 from kohakuterrarium.terminal.ktui.words import many, say
+from kohakuterrarium.utils.deferred import deferred
+
+manage_deleted = deferred("kohakuterrarium.terminal.ktui.around.saved:manage_deleted")
+Deleted = deferred("kohakuterrarium.terminal.ktui.start.deleted:Deleted")
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell
@@ -93,7 +95,7 @@ def _figures(
     if gone:
         some = many(len(gone), "1 session", "{n} sessions")
         size = size_text(sum(row["bytes"] for row in gone))
-        lines += ["", f"**{say(TITLE)}**: {some}, {size}"]
+        lines += ["", f"**{say('Recently deleted')}**: {some}, {size}"]
     lines += ["", f"`{disk['session_dir']}`"]
     return "\n".join(lines)
 

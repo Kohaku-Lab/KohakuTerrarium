@@ -3,8 +3,8 @@
     <SettingsRow :title="t('recentlyDeleted.room')" :status="summary">
       <el-button v-if="deleted.count" type="danger" plain :loading="emptying" data-test="deleted-empty" @click="empty">{{ t("recentlyDeleted.empty") }}</el-button>
     </SettingsRow>
-    <SettingsRow v-if="auth.mayChangeHost" :title="t('recentlyDeleted.kept')" :hint="t('recentlyDeleted.keptHint')">
-      <NumberInput v-model="days" :min="0" :max="3650" :precision="0" :disabled="saving" :aria-label="t('recentlyDeleted.daysOf')" data-test="deleted-days" @change="save" />
+    <SettingsRow :title="t('recentlyDeleted.kept')" :hint="t('recentlyDeleted.keptHint')" :status="auth.mayChangeHost ? '' : String(deleted.days)">
+      <NumberInput v-if="auth.mayChangeHost" v-model="days" :min="0" :max="3650" :precision="0" :disabled="saving" :aria-label="t('recentlyDeleted.daysOf')" data-test="deleted-days" @change="save" />
     </SettingsRow>
   </SettingsGroup>
 </template>

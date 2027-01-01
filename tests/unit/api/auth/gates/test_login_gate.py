@@ -163,6 +163,8 @@ FOR_USERS = {
 FOR_OPERATORS = {
     # The key store is of the whole KT.
     "/api/studio/raise/x/x/values",
+    # How long deleted sessions are kept, also those of the other accounts.
+    "/api/sessions/deleted/days",
 }
 
 
