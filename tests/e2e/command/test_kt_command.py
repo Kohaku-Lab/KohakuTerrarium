@@ -22,7 +22,6 @@ from websockets.sync.client import connect
 from kohakuterrarium.session.store import SessionStore
 from tests.e2e._kt import Kt, Server, free_port
 from tests.helpers.network.broken_off import break_off
-from tests.helpers.network.ports import OWN_CONNECTIONS
 from tests.helpers.packages.market import market
 from tests.helpers.waiting import wait_until_sync
 
@@ -250,9 +249,7 @@ def test_a_server_in_the_background_goes_on_with_a_session(saved, said, kt):
     try:
         assert str(port) in said("serve", "status")
         assert said("doctor").count("KT_AUTH_MULTI_USER=requierd") == 1
-        with httpx.Client(
-            base_url=f"http://127.0.0.1:{port}", timeout=60, limits=OWN_CONNECTIONS
-        ) as http:
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=60) as http:
             resumed = http.post(f"/api/sessions/{saved.stem}/resume", json={})
             assert resumed.status_code == 200, resumed.text
             session = resumed.json()["instance_id"]
@@ -286,9 +283,7 @@ def test_a_server_in_the_background_goes_on_with_a_session(saved, said, kt):
         assert late and not kept.exists()
         assert answers_saved() == [*before, late]
         # The button of the page that starts it anew, as after an update.
-        with httpx.Client(
-            base_url=f"http://127.0.0.1:{port}", timeout=60, limits=OWN_CONNECTIONS
-        ) as http:
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=60) as http:
 
             def process() -> int:
                 try:

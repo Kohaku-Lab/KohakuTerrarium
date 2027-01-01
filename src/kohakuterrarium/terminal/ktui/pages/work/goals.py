@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 from kohakutui.ui import KV, Markdown, Node, Picker, Prompt, Text
 
 from kohakuterrarium.terminal.ktui.format import one_line
+from kohakuterrarium.terminal.ktui.keys.stack import Place
 from kohakuterrarium.terminal.ktui.pages.work.detail import Detail, when
 from kohakuterrarium.terminal.ktui.remote.drives import drive_service, finish, go_on
 from kohakuterrarium.terminal.ktui.words import reason_of, say
@@ -110,8 +111,9 @@ class Goals:
         values = await self.shell.forms.ask(title, [field])
         return str((values or {}).get("objective") or "").strip()
 
-    async def menu(self, drive_id: str) -> None:
-        """Everything that can be done with a drive, in a list."""
+    async def menu(self, drive_id: str, asked_at: Place) -> None:
+        """Everything that can be done with a drive, in a list; none once the user has gone
+        on from ``asked_at``."""
         view = await self.service.get_drive(drive_id, **USER)
         if view is None:
             return
@@ -145,6 +147,8 @@ class Goals:
         ]
         if not items:
             self.shell.app.notify(say("nothing to do with this one any more"), "info")
+            return
+        if self.shell.chrome.place() != asked_at:
             return
         title = one_line(str(row["title"]), 60)
         picked = await self.shell.panel(Picker(items=items, title=title))

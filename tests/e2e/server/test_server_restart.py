@@ -45,7 +45,7 @@ from kohakuterrarium.session.store import SessionStore
 
 from tests.e2e._kt import Kt
 from tests.e2e._words import started, telling
-from tests.helpers.network.ports import OWN_CONNECTIONS, free_port
+from tests.helpers.network.ports import free_port
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
@@ -139,9 +139,7 @@ class _Server:
         )
         started(self.proc, "the server", log)
         self.base = f"http://127.0.0.1:{self.port}"
-        self.client = httpx.Client(
-            base_url=self.base, timeout=60, limits=OWN_CONNECTIONS
-        )
+        self.client = httpx.Client(base_url=self.base, timeout=60)
         deadline = time.monotonic() + 90
         while time.monotonic() < deadline:
             try:
@@ -535,9 +533,7 @@ def test_only_an_end_that_was_asked_for_lets_a_turn_go_on_by_itself(tmp_path):
         store.meta["own_parts"] = {}
 
     assert kt.run("serve", "start", "--port", port).returncode == 0
-    client = httpx.Client(
-        base_url=f"http://127.0.0.1:{port}", timeout=60, limits=OWN_CONNECTIONS
-    )
+    client = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=60)
     try:
         wait_until_sync(left_open, what="the turn that was cut off", timeout=60)
         [cut] = left_open()

@@ -51,6 +51,7 @@ from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
 from kohakuterrarium.cli.worker.lab_client import running_worker
 from kohakuterrarium.core.agent.history import compact as _agent_compact_mod
 from kohakuterrarium.core.agent import model as _agent_model_mod
+from kohakuterrarium.hosting.quiet_server import IDLE_SECONDS
 from kohakuterrarium.laboratory import ClientConfig
 from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.machines.identity_cache import IdentityCache
@@ -61,7 +62,6 @@ from kohakuterrarium.terrarium.drive.config import (
 )
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.e2e._words import ask, started, telling
-from tests.helpers.network.ports import OWN_CONNECTIONS
 
 # Generous-but-finite: a healthy multi-node op (spawn / chat turn / stop)
 # completes in well under a second over loopback. A deadlock blows past
@@ -162,6 +162,7 @@ class RealLabHost:
             port=0,
             log_level="warning",
             lifespan="on",
+            timeout_keep_alive=IDLE_SECONDS,
         )
         self._server = uvicorn.Server(config)
         # A server run as a loop task must NOT grab the process signal
@@ -174,9 +175,7 @@ class RealLabHost:
         await self._wait_for(lambda: self._server.started, "uvicorn startup")
         self.http_port = self._server.servers[0].sockets[0].getsockname()[1]
         self.http_base = f"http://127.0.0.1:{self.http_port}"
-        self.http = httpx.AsyncClient(
-            base_url=self.http_base, timeout=OP_TIMEOUT, limits=OWN_CONNECTIONS
-        )
+        self.http = httpx.AsyncClient(base_url=self.http_base, timeout=OP_TIMEOUT)
 
         # The real bound port of the door is what workers dial.
         await self._wait_for(

@@ -102,11 +102,15 @@ async def _work(user) -> None:
     await user.shows(ENTER)
     user.keys("enter")
     await user.hides(ENTER)
+    await user.shows("edit the objective")
     user.keys("esc")
+    await user.hides("edit the objective")
 
 
 async def _again(user) -> None:
-    user.keys("esc", "alt+1")
+    # Gone on before the menu of the goal is there, it opens over nothing.
+    user.keys("enter", "alt+1")
+    await user.shows("#plans")
     await asyncio.sleep(0.5)
     await user.line("/lesson work")
     await user.shows(OVER)
