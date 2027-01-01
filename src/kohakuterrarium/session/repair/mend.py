@@ -15,17 +15,25 @@ from kohakuterrarium.session.building import (
     discard_abandoned,
     fold_in,
     is_being_built,
+    place,
 )
+from kohakuterrarium.session.drives.migration_lock import (
+    drive_migration_guard,
+    drive_sidecar_path,
+)
+from kohakuterrarium.session.drives.schema import DRIVE_SCHEMA
 from kohakuterrarium.session.files import version_in_name
 from kohakuterrarium.session.migrations.v4.copying import copy_database
 from kohakuterrarium.session.migrations.v4.migrate import convert_copy
 from kohakuterrarium.session.occupancy.registry import live_store_for, replacing
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.repair.check import (
+    has_tables_of_others,
     is_corruption,
     is_damaged,
     is_database,
     is_sound,
+    is_whole_by,
     looks_broken,
 )
 from kohakuterrarium.session.repair.log import write_missing_turns
@@ -36,7 +44,7 @@ from kohakuterrarium.session.repair.mark import (
     taken_events,
 )
 from kohakuterrarium.session.repair.note import add_file_note
-from kohakuterrarium.session.repair.salvage import salvage
+from kohakuterrarium.session.repair.salvage import read_into_own_tables, salvage
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.digests.store import is_digest_key
 from kohakuterrarium.session.store.events.seq_index import event_seq
@@ -82,7 +90,41 @@ def mend_if_broken(path: Path, *, thorough: bool = False) -> bool:
     and length are looked at. Only what :func:`is_damaged` says is replaced; a
     file of which nothing can be read, without an older one, stays as it is, and so
     does one that a store of this process has open; none opens it meanwhile.
+
+    One that is whole but has other tables than KT makes is replaced in the same way,
+    without a line about it, and so are the Drives beside it.
     """
+    replaced = _mend_if_broken(path, thorough)
+    if thorough and replaced:
+        # An older file that took the place of a damaged one is looked at as well.
+        _mend_if_broken(path, thorough)
+    if thorough and live_store_for(path) is None:
+        own_drives(path)
+    return replaced
+
+
+def own_drives(path: Path) -> None:
+    """Read the Drives beside the session at ``path`` into the tables of KT, unless they are
+    in these."""
+    drives = Path(drive_sidecar_path(path))
+    if not drives.is_file() or is_whole_by(drives, DRIVE_SCHEMA):
+        return
+    lock = acquire_writer_lock(str(path))
+    try:
+        with drive_migration_guard(path), ExitStack() as cleanup:
+            if is_whole_by(drives, DRIVE_SCHEMA):
+                return
+            building = building_name(drives)
+            cleanup.callback(discard, building)
+            read_into_own_tables(drives, building, DRIVE_SCHEMA)
+            run_apart("leave_wal", drives)
+            place(building, drives)
+    finally:
+        release_writer_lock(lock)
+    logger.info("Drives of a session read into tables of KT", path=str(drives))
+
+
+def _mend_if_broken(path: Path, thorough: bool) -> bool:
     mark = file_mark(path)
     if mark is None or not path.is_file():
         return False
@@ -146,9 +188,15 @@ def _mend(path: Path) -> bool:
     _undo_stopped(path)
     discard_abandoned(path)
     left, building = building_name(path), building_name(path)
+    is_whole = has_tables_of_others(path)
     with ExitStack() as cleanup:
         cleanup.callback(discard, building)
         cleanup.callback(discard, left)
+        if is_whole:
+            rows = read_into_own_tables(path, left)
+            _swap(left, path, _aside_name(path))
+            logger.info("Session read into tables of KT", path=str(path), rows=rows)
+            return True
         rows = salvage(path, left)
         from_old = _from_older_file(path, building, left)
         if from_old:

@@ -21,12 +21,13 @@ from kohakuterrarium.session.own.seals import forget, look_first
 from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.repair.check import looks_broken
 from kohakuterrarium.session.repair.mend import finish_mended
-from kohakuterrarium.session.repair.salvage import salvage
+from kohakuterrarium.session.repair.salvage import read_into_own_tables, salvage
+from kohakuterrarium.session.store.lifecycle.tables import TABLES_SQL
 from kohakuterrarium.session.store.records.allowed import forget_allowed
 from kohakuterrarium.session.store.records.guests import GUESTS
 from kohakuterrarium.session.store.records.state_rows import EMBEDDING_KEY
 from kohakuterrarium.session.vault.apart.process import connect_private
-from kohakuterrarium.session.vault.apart.program import is_corruption
+from kohakuterrarium.session.vault.apart.program import is_corruption, made_by
 from kohakuterrarium.studio.persistence.viewer.paths import (
     normalize_session_stem,
     resolve_session_path,
@@ -144,10 +145,20 @@ def _leave_behind(building: Path) -> None:
 
 
 def _copy_whole(source: Path, building: Path) -> None:
-    """Copy ``source``, or what can still be read of it, to ``building``."""
+    """Copy ``source``, or what can still be read of it, to ``building``, which has the
+    tables that KT makes."""
     if not looks_broken(source):
         try:
             copy_database(source, building, snapshot=True)
+            with closing(connect_private(building)) as db:
+                is_own = made_by(db, TABLES_SQL)
+            if not is_own:
+                came = Path(f"{building}.came")
+                building.rename(came)
+                try:
+                    read_into_own_tables(came, building)
+                finally:
+                    discard(came)
             return
         except sqlite3.DatabaseError as exc:
             discard(building)

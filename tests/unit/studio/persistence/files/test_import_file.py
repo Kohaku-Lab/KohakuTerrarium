@@ -16,11 +16,13 @@ from kohakuterrarium.studio.persistence.files.bring_in import (
 )
 from kohakuterrarium.studio.persistence.viewer.paths import all_session_files
 
+_EVENTS = "CREATE TABLE events (key BLOB PRIMARY KEY NOT NULL, value BLOB NOT NULL)"
+
 
 def _database(path, rows=("a", "b")):
     connection = sqlite3.connect(path)
-    connection.execute("CREATE TABLE events (body TEXT)")
-    connection.executemany("INSERT INTO events VALUES (?)", [(row,) for row in rows])
+    connection.execute(_EVENTS)
+    connection.executemany("INSERT INTO events VALUES (?, ?)", zip(rows, rows))
     connection.commit()
     connection.close()
 
@@ -28,7 +30,7 @@ def _database(path, rows=("a", "b")):
 def _rows(path):
     connection = sqlite3.connect(path)
     try:
-        return [row[0] for row in connection.execute("SELECT body FROM events")]
+        return [row[0] for row in connection.execute("SELECT value FROM events")]
     finally:
         connection.close()
 
@@ -104,8 +106,8 @@ def test_a_write_ahead_log_is_not_lost(tmp_path):
     source = tmp_path / "wal.kohakutr"
     writer = sqlite3.connect(source)
     writer.execute("PRAGMA journal_mode=WAL")
-    writer.execute("CREATE TABLE events (body TEXT)")
-    writer.execute("INSERT INTO events VALUES ('only-in-wal')")
+    writer.execute(_EVENTS)
+    writer.execute("INSERT INTO events VALUES ('a', 'only-in-wal')")
     writer.commit()
     try:
         name = import_session_file(source, tmp_path / "sessions")

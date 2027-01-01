@@ -14,9 +14,10 @@ from kohakuterrarium.session.migrations import (
 )
 from kohakuterrarium.session.output.text_buffer import record_cut_off_texts
 from kohakuterrarium.session.own.resuming import is_unread
+from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.repair.mend import mend_if_broken
+from kohakuterrarium.session.repair.mend import mend_if_broken, own_drives
 from kohakuterrarium.session.repair.older import keep_older_writes
 from kohakuterrarium.session.readonly.target import reject_retired_writer
 from kohakuterrarium.session.store.lifecycle.version import SessionFormatError
@@ -55,6 +56,9 @@ def open_store_with_migration(
         )
     if writer_lock:
         _keep_older_writes(resolved)
+        # A conversion leaves Drives that lay beside the new name already.
+        if live_store_for(resolved) is None:
+            own_drives(resolved)
     store = _open_mended(resolved, writer_lock)
     if writer_lock:
         try:

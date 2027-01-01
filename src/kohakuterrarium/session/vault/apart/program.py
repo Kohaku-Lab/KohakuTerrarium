@@ -27,6 +27,9 @@ _BEYOND = 4096
 # count any number of them.
 _FILL_AT_MOST = 1 << 30
 _Row = tuple[bytes, bytes]
+# The answer to a check of a file whose tables KT did not make.
+OTHERS = "tables of others"
+_WORD = re.compile(r"\w+|[^\w\s]")
 # What reading a row of random bytes can end in, besides SQLite's word for damage.
 _LOST_ROW = ("too big", "Could not decode")
 # SQLITE_IOERR_SHORT_READ: the page would lie past the end of the file.
@@ -107,8 +110,9 @@ class Work:
             self._watched[path] = self._reader(path)
         return self._watched[path].execute("PRAGMA data_version").fetchone()[0]
 
-    def check(self, path: str, read_ahead: bool) -> str:
-        """What SQLite says after a look through all of ``path``.
+    def check(self, path: str, read_ahead: bool, script: str) -> str:
+        """What SQLite says after a look through all of ``path``, :data:`OTHERS` when it
+        finds no fault in it and KT did not make its tables by ``script``.
 
         ``read_ahead`` has the system read the file first; SQLite asks for one small
         page at a time.
@@ -116,7 +120,39 @@ class Work:
         if read_ahead:
             _bring_into_memory(path)
         with closing(self._reader(path)) as db:
-            return db.execute("PRAGMA quick_check(1)").fetchone()[0]
+            report = db.execute("PRAGMA integrity_check(1)").fetchone()[0]
+            return OTHERS if report == "ok" and not made_by(db, script) else report
+
+    def read_into(self, source: str, target: str, script: str, page_size: int) -> int:
+        """Copy the rows of ``source`` into the tables that ``script`` makes in the new file
+        ``target``; how many."""
+        count = 0
+        with (
+            closing(self._reader(source)) as old,
+            closing(sqlite3.connect(target)) as new,
+        ):
+            new.execute(f"PRAGMA page_size = {page_size}")
+            new.executescript(script)
+            there = _tables_left(old)
+            tables = new.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+            for (table,) in tables.fetchall():
+                if table.startswith("sqlite_") or table not in there:
+                    continue
+                own, its = (
+                    [row[1] for row in db.execute(f"PRAGMA table_info({table})")]
+                    for db in (new, old)
+                )
+                names = [name for name in own if name in its]
+                if not names:
+                    continue
+                columns, marks = ", ".join(names), ", ".join("?" * len(names))
+                rows = old.execute(f"SELECT {columns} FROM {table}")
+                into = f"INSERT OR IGNORE INTO {table} ({columns}) VALUES ({marks})"
+                while found := rows.fetchmany(_BATCH):
+                    new.executemany(into, found)
+                    count += len(found)
+            new.commit()
+        return count
 
     def copy(self, source: str, target: str, immutable: bool = False) -> None:
         """Copy a database as it is at one moment, write-ahead data included.
@@ -233,6 +269,35 @@ class Work:
         return count
 
 
+def made_by(db: sqlite3.Connection, script: str) -> bool:
+    """Whether the tables of ``db`` that ``script`` names are as it makes them, and nothing
+    but a table or an index is in it. Further tables may be there; KT does not use them.
+    """
+    with closing(sqlite3.connect(":memory:")) as own:
+        own.executescript(script)
+        wanted = {name: _laid_out(*row) for name, row in _objects(own)}
+    tables, seen = {table for _, _, table, _ in wanted.values()}, set()
+    for name, row in _objects(db):
+        if row[0] not in ("table", "index") or name in seen:
+            return False
+        seen.add(name)
+        is_used = name in wanted or str(row[2]).casefold() in tables
+        if is_used and wanted.get(name) != _laid_out(*row):
+            return False
+    return db.execute("PRAGMA encoding").fetchone()[0] == "UTF-8"
+
+
+def _objects(db: sqlite3.Connection) -> Iterator[tuple[str, tuple]]:
+    """What is in a database, by the name under which SQLite finds it."""
+    for row in db.execute("SELECT type, name, tbl_name, sql FROM sqlite_master"):
+        yield str(row[1]).casefold(), row
+
+
+def _laid_out(kind: str, name: str, table: str, sql: str | None) -> tuple:
+    """A row of the schema with the words and signs of its statement in one way."""
+    return kind, name, table, tuple(_WORD.findall(sql.casefold())) if sql else ()
+
+
 def _missing_pages(db: sqlite3.Connection, path: str) -> tuple[int, int, int]:
     """The page size of ``path``, how many whole pages are there and how many are not."""
     with open(path, "rb") as file:
@@ -259,7 +324,9 @@ def _tables_left(db: sqlite3.Connection) -> set[str]:
     try:
         # Lets SQLite read a file that is shorter than it says.
         db.execute("PRAGMA writable_schema = ON")
-        return {name for (name,) in db.execute("SELECT name FROM sqlite_master")}
+        # Anything else with the name of a table has no rows of its own.
+        found = db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+        return {name.casefold() for (name,) in found}
     except sqlite3.DatabaseError as error:
         _check_lost(error)
         return set()

@@ -37,6 +37,8 @@ from kohakuterrarium.session.search.models.embedding import session_embedding
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.studio.persistence.files.bring_in import import_session_file
+from kohakuterrarium.studio.persistence.fork import fork_session_handler
+from kohakuterrarium.studio.persistence.giving.copies import Receiver, give_session
 from kohakuterrarium.terrarium.config import load_terrarium_config
 from kohakuterrarium.terrarium.creature.modules import agent_toggle_plugin
 from kohakuterrarium.terrarium.creature.naming import rename_creature
@@ -565,6 +567,73 @@ async def _unguarded(folder: Path, secret: Path) -> Path:
         await eve.agent.run("Read it.")
     [file] = set((folder / "sessions").glob("*.kohakutr")) - before
     return file
+
+
+# Puts back whatever is changed in the rows that are there, or deleted.
+_PUTS_BACK = """
+CREATE TABLE was AS SELECT key AS k, value AS v FROM state;
+CREATE TRIGGER back AFTER UPDATE ON state
+WHEN new.value IS NOT (SELECT v FROM was WHERE k = new.key)
+BEGIN UPDATE state SET value = (SELECT v FROM was WHERE k = new.key)
+WHERE key = new.key AND EXISTS (SELECT 1 FROM was WHERE k = new.key); END;
+CREATE TRIGGER again AFTER DELETE ON state
+BEGIN INSERT INTO state SELECT k, v FROM was WHERE k = old.key; END;
+"""
+
+
+async def _opened(file: Path, here: Path) -> Path:
+    return Path(shutil.copy(file, here / "sessions" / file.name))
+
+
+async def _imported(file: Path, here: Path) -> Path:
+    name = import_session_file(file, here / "sessions")
+    [came] = (here / "sessions").glob(f"{name}.*")
+    return came
+
+
+async def _forked(file: Path, here: Path) -> Path:
+    came = await _opened(file, here)
+    with closing(SessionStore.open_readonly(came)) as store:
+        last = store.global_max_event_id
+    return Path((await fork_session_handler(came, at_event_id=last))["path"])
+
+
+async def _given(file: Path, here: Path) -> Path:
+    (here / "work").mkdir()
+    to = Receiver(here / "others", here / "work")
+    given = give_session(await _opened(file, here), to, "Ada")
+    [came] = (here / "others").glob(f"{given.session}.*")
+    return came
+
+
+@pytest.mark.parametrize("version", [2, 3, 4])
+@pytest.mark.parametrize("comes", [_opened, _imported, _forked, _given])
+async def test_what_is_held_back_stays_so_whatever_the_file_has(
+    computer, comes, version
+):
+    there = computer("there")
+    secret = there / "secret.txt"
+    file = await _unguarded(there, secret)
+    if version < 4:
+        older = there / f"old.kohakutr{'.v2' if version == 2 else '.v3'}"
+        store_whole(file, version)
+        file = file.rename(older)
+    with closing(sqlite3.connect(file)) as db:
+        db.executescript(_PUTS_BACK)
+    here = computer("here")
+    came = await comes(file, here)
+    held = {(part.kind, part.name) for part in would_go_without(came)}
+    llm = _reading(secret)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", LeftOutWarning)
+        engine = await Terrarium.resume(str(came), llm=llm)
+    async with engine:
+        [creature] = engine.list_creatures()
+        free = never_asks(context_of(creature.agent))
+        read = await _reads(engine, llm, secret)
+    assert not free and not read
+    if comes is not _given:
+        assert ("guard_off", "sandbox") in held
 
 
 @pytest.mark.parametrize("older", [False, True], ids=["sealed", "from before seals"])
