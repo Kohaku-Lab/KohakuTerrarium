@@ -5,6 +5,7 @@ turn, the browser that watches it is cut off, another caller still waits for its
 and the server is asked to end. The server is a real process with a scripted model.
 """
 
+import asyncio
 import json
 import os
 import socket
@@ -19,6 +20,7 @@ import httpx
 import pytest
 from websockets.sync.client import connect
 
+from kohakuterrarium.api.remote_access.entrance.listener import Listener
 from kohakuterrarium.serving.desktop.stay.record import new_record, read_record
 from kohakuterrarium.hosting.ending import END_SECONDS, REQUESTS_SECONDS
 from kohakuterrarium.session.run_state import STOP_SHUTDOWN, stop_reason
@@ -237,6 +239,38 @@ def test_a_server_ends_in_time_and_keeps_the_turn_that_ran(tmp_path, sessions, s
         assert "activity:interrupt" in kinds
         said = "".join(e["content"] for e in events if e["type"] == "text_chunk")
         assert any(said.startswith(part) for part in heard)
+
+
+async def test_a_connection_that_rests_is_kept_for_the_next_request(monkeypatch):
+    """A proxy before KT uses a connection again after up to two minutes; the end of the
+    server waits for none that rests."""
+
+    async def app(scope, receive, send):
+        length = [(b"content-length", b"2")]
+        await send({"type": "http.response.start", "status": 200, "headers": length})
+        await send({"type": "http.response.body", "body": b"ok"})
+
+    loop, rested = asyncio.get_running_loop(), 0.0
+    clock = loop.time
+    monkeypatch.setattr(loop, "time", lambda: clock() + rested)
+    server = Listener(app, "127.0.0.1", 0)
+    await server.start()
+    reader, writer = await asyncio.open_connection("127.0.0.1", server.port)
+    try:
+        for _ in range(3):
+            writer.write(b"GET / HTTP/1.1\r\nHost: kt\r\n\r\n")
+            answer = await reader.readuntil(b"ok")
+            assert answer.startswith(b"HTTP/1.1 200")
+            rested += 121.0
+            # What is due by now is done before the next request.
+            await asyncio.sleep(0.01)
+        began = loop.time()
+        await server.stop()
+        assert loop.time() - began < 1.5
+        assert await reader.read() == b""
+    finally:
+        writer.close()
+        await server.stop()
 
 
 def test_the_phone_app_opened_again_at_once_has_its_session_open(tmp_path, sessions):

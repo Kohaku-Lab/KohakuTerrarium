@@ -1,4 +1,4 @@
-"""A uvicorn server that sleeps while nothing happens."""
+"""A uvicorn server that sleeps while nothing happens, and keeps connections that rest."""
 
 import asyncio
 import socket
@@ -8,6 +8,9 @@ import uvicorn
 from kohakuterrarium.utils.network.listening import keep_listening
 from kohakuterrarium.utils.timing.together import until_next
 
+# So long a connection without a request stays open: longer than a tunnel or proxy before
+# KT keeps one for its next request (Caddy 120 s, cloudflared and Traefik 90 s, nginx 60 s).
+IDLE_SECONDS = 150
 # How often the Date header is made anew.
 _TICK_SECONDS = 1.0
 # Uvicorn does its work of a second on every tenth tick.
@@ -20,6 +23,10 @@ class QuietServer(uvicorn.Server):
     _ends = False
     _loop: asyncio.AbstractEventLoop | None = None
     _woken: asyncio.Event | None = None
+
+    def __init__(self, config: uvicorn.Config) -> None:
+        config.timeout_keep_alive = IDLE_SECONDS
+        super().__init__(config)
 
     @property
     def should_exit(self) -> bool:
@@ -53,4 +60,4 @@ class QuietServer(uvicorn.Server):
                 pass
 
 
-__all__ = ["QuietServer"]
+__all__ = ["IDLE_SECONDS", "QuietServer"]
