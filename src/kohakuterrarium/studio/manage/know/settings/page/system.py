@@ -542,15 +542,16 @@ ENTRIES = (
     setting(
         "storage",
         "recently-deleted",
-        "For how many days a deleted session can be brought back from History, how much "
-        "room the deleted ones take, and a button to empty them. With 0 days a session is "
-        "gone at once.",
+        "For how many days a deleted session can be brought back from History, and a "
+        "creature, team or part deleted in Studio from Studio's first page, how much room "
+        "the deleted ones take, and a button to empty them. With 0 days they are gone at "
+        "once.",
         _recently_deleted,
         "sessions",
         host=False,
         words=("undo", "restore", "trash", "deleted", "undelete", "bring back", "days"),
-        by_user="The user brings one back in History (kt_point(history.deleted)), and sets "
-        "the days or empties them there.",
+        by_user="The user brings one back in History (kt_point(history.deleted)) or under "
+        "Recently deleted on Studio's first page, and sets the days or empties them there.",
     ),
     setting(
         "storage",
