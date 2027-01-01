@@ -115,8 +115,10 @@ def test_the_library_measures_loudness_as_ffmpeg_does(tmp_path, made):
         assert without.peak == pytest.approx(theirs.peak, abs=0.15)
 
 
-@pytest.mark.parametrize("version, is_used", [("12.3.0", False), ("14.2.0", True)])
-def test_a_pyav_too_old_for_kt_is_as_none(tmp_path, monkeypatch, version, is_used):
+@pytest.mark.parametrize(
+    "version, is_used", [("12.3.0", False), ("14.2.0", True), ("19.2.0", False)]
+)
+def test_a_pyav_that_kt_cannot_use_is_as_none(tmp_path, monkeypatch, version, is_used):
     (tmp_path / "av").mkdir()
     (tmp_path / "av/__init__.py").touch()
     about = tmp_path / f"av-{version}.dist-info/METADATA"

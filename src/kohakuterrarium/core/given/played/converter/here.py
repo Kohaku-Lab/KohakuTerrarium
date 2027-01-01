@@ -32,6 +32,8 @@ _MB = 1_000_000
 _version = deferred("packaging.version:Version")
 # As the extra "media" asks for.
 _OLDEST = "14.2.0"
+# It writes no MP3 of 128 kbit/s or more.
+_FAULTY = frozenset({"19.2.0"})
 
 
 def _python() -> str:
@@ -231,16 +233,17 @@ def _installed() -> bool:
         return False
     if Path(found.origin).parents[1].name.startswith("av-"):
         return False
-    return _new_enough(found.origin)
+    return _is_usable(found.origin)
 
 
 @lru_cache(maxsize=4)
-def _new_enough(origin: str) -> bool:
+def _is_usable(origin: str) -> bool:
     """Whether the PyAV at ``origin`` can what KT asks of it; read once."""
     try:
-        return _version(importlib.metadata.version("av")) >= _version(_OLDEST)
+        found = importlib.metadata.version("av")
     except importlib.metadata.PackageNotFoundError:
         return True
+    return found not in _FAULTY and _version(found) >= _version(_OLDEST)
 
 
 CONVERTER = MediaConverter()
