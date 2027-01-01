@@ -1802,8 +1802,12 @@ class TestMcpIntegration:
                             cfg, session=saved, io="headless", llm=ScriptedLLM(["ok"])
                         )
                         await wait_until(
-                            lambda: worker.agent._mcp_manager.servers["snapshot"].status
-                            == "connected",
+                            lambda: (
+                                info := worker.agent._mcp_manager.servers.get(
+                                    "snapshot"
+                                )
+                            )
+                            and info.status == "connected",
                             what="the server of the creature",
                         )
                         assert (
@@ -1827,8 +1831,12 @@ class TestMcpIntegration:
                         await engine.adopt_session(str(saved), llm=ScriptedLLM(["ok"]))
                         (worker,) = engine.list_creatures()
                         await wait_until(
-                            lambda: worker.agent._mcp_manager.servers["snapshot"].status
-                            == "connected",
+                            lambda: (
+                                info := worker.agent._mcp_manager.servers.get(
+                                    "snapshot"
+                                )
+                            )
+                            and info.status == "connected",
                             what="the server of the creature",
                         )
                         assert (

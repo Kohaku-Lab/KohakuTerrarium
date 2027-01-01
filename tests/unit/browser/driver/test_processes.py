@@ -454,7 +454,7 @@ class FakePlaywright:
         api = SimpleNamespace(Error=Error, async_playwright=lambda: self)
         monkeypatch.setattr(driver_module, "load_playwright", lambda: api)
         monkeypatch.setattr(driver_module, "check_event_loop", lambda: None)
-        monkeypatch.setattr(driver_module, "CLEANUP_TIMEOUT_S", 0.1)
+        monkeypatch.setattr(driver_module, "CLEANUP_TIMEOUT_S", 20.0)
 
     async def start(self):
         self.events.append("starting")
@@ -516,6 +516,7 @@ class TestFailedLaunch:
         self, playwright, monkeypatch, stop_hangs
     ):
         playwright.stop_hangs = stop_hangs
+        monkeypatch.setattr(driver_module, "CLEANUP_TIMEOUT_S", 0.1)
         killed = []
         monkeypatch.setattr(
             driver_module, "_end_processes", lambda *_: killed.append(True)

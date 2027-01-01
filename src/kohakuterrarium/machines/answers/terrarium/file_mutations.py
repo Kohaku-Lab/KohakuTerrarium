@@ -6,6 +6,7 @@ from pathlib import Path
 
 from kohakuterrarium.session.occupancy.family import acquire_family
 from kohakuterrarium.session.occupancy.mutation import run_mutation_worker
+from kohakuterrarium.utils.file.atomic import patiently, replace_file
 
 
 def write_bytes_enrolled(
@@ -70,7 +71,7 @@ def replace_enrolled(
     try:
         if validate is not None:
             validate()
-        os.replace(source, target)
+        replace_file(source, target)
     finally:
         lease.finish(source_released=True)
 
@@ -92,7 +93,7 @@ def unlink_enrolled(
     try:
         if validate is not None:
             validate()
-        os.unlink(target)
+        patiently(lambda: os.unlink(target))
     finally:
         lease.finish(source_released=True)
 

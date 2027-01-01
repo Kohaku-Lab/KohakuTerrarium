@@ -1,6 +1,7 @@
 """A saved session is changed by one at a time: who writes waits, and nobody enters then."""
 
 import os
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -110,3 +111,13 @@ def test_other_files_wait_for_nobody(tmp_path, change, name):
     finally:
         has_it_open.finish(source_released=True)
     assert_idle(other)
+
+
+def test_a_file_that_is_read_for_a_moment_is_waited_for(tmp_path, change):
+    path = plain_file(tmp_path, data=b"old")
+    with open(path, "rb") as read:
+        ends = threading.Timer(0.2, read.close)
+        ends.start()
+        change(path)
+        ends.join()
+    assert change.is_done(path)
