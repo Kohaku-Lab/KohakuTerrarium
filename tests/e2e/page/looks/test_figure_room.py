@@ -204,8 +204,15 @@ def test_the_last_line_stands_above_the_figure(tmp_path, each_browser):
         page.locator(".kt-transcript-viewport:visible").last.hover()
         page.mouse.wheel(0, -900)
         figure.wait_for(state="detached", timeout=SHOWN)
-        # The wheel still turns for a moment in WebKit.
-        page.wait_for_timeout(600)
+        # The wheel still turns for a moment in WebKit, on a busy computer a long one.
+        page.evaluate("() => void (seen.length = 0)")
+        page.wait_for_function(
+            """() => {
+              const last = seen.slice(-30).map((one) => one.reads.join())
+              return last.length === 30 && new Set(last).size === 1
+            }""",
+            timeout=SHOWN,
+        )
         name, stood = at_rest()["reads"]
         for seen in away_and_back():
             assert not any(one["figure"] for one in seen)
