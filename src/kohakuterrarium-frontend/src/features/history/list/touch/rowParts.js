@@ -1,7 +1,7 @@
 /** What a row of the History list on a touch screen shows, taken from a `historyRow` with its running conversation as `live`. Pure functions. */
 
 import { groupByProject, whenLabel } from "@/state/sessions/saved/historyRows"
-import { CLOCK, dateText } from "@/platform/time/dateText"
+import { CLOCK, dateText, dayShown } from "@/platform/time/dateText"
 
 const DAY_MS = 86400000
 
@@ -16,14 +16,13 @@ function daysAgo(value, now) {
   return Math.max(0, Math.round((startOf(now) - startOf(date)) / DAY_MS))
 }
 
-/** The time for today and yesterday, else the date, with its year when that is another one. */
+/** The time for today and yesterday, else the date (`dayShown`). */
 export function timeUnderDay(value, now = new Date()) {
   const days = daysAgo(value, now)
   if (days === null) return ""
   const date = new Date(value)
   if (days < 2) return dateText(date, CLOCK)
-  const year = date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }
-  return dateText(date, { month: "short", day: "numeric", ...year })
+  return dateText(date, dayShown(date, now))
 }
 
 /**

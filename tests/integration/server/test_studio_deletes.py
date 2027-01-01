@@ -134,10 +134,18 @@ def test_a_deleted_creature_hurts_nobody_and_comes_back(shop):
     listed = yaml.safe_load((shop.root / "kohaku.yaml").read_text("utf-8"))
     assert [one["name"] for one in listed["creatures"]] == ["twin"]
 
-    # Nobody starts the team without it, and is told who is missing.
-    team = {"config_path": str(shop.root / "terrariums" / "crew")}
-    refused = shop.ask("POST", "/sessions/active/terrarium", 400, **team)
-    assert "clerk" in refused["detail"] and "clerk" in refused["said"]["zh-TW"]
+    # Who starts the team, or what is built on it, hears who is missing and the way back.
+    for kind, folder_of in (
+        ("terrarium", "terrariums/crew"),
+        ("creature", "creatures/twin"),
+    ):
+        asked = {"config_path": str(shop.root / folder_of)}
+        refused = shop.ask("POST", f"/sessions/active/{kind}", 400, **asked)
+        for told, way in (
+            (refused["detail"], "Recently deleted"),
+            (refused["said"]["zh-TW"], "最近刪除"),
+        ):
+            assert folder_of[-4:] in told and "clerk" in told and way in told
 
     # The conversation that runs goes on, and so do those that slept, with its own tools.
     assert awake.uses("pour") == "oolong: poured"

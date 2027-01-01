@@ -12,7 +12,10 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.stickers import PICTURES, shelf
-from kohakuterrarium.stickers.offer import fetch, offer
+from kohakuterrarium.utils.deferred import deferred
+
+fetch = deferred("kohakuterrarium.stickers.offer:fetch")
+offer = deferred("kohakuterrarium.stickers.offer:offer")
 
 router = Router(dependencies=[Depends(get_service)])
 

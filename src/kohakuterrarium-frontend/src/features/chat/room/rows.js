@@ -6,7 +6,7 @@ import { bareModelName } from "@/features/models/inventory/modelName"
 import { extractTextPreview } from "@/state/message/multimodal"
 import { plainLine } from "@/state/message/plainText"
 import { splitMarkup } from "@/features/chat/widgets/ktui/markup"
-import { dateLanguage, dateText } from "@/platform/time/dateText"
+import { dateLanguage, dateText, dayShown } from "@/platform/time/dateText"
 
 const PAUSE_MS = 25 * 60 * 1000
 const QUOTE_CHARS = 160
@@ -134,19 +134,14 @@ function nearDay(ms, locale, now) {
   return `${day[0].toLocaleUpperCase(dateLanguage(locale))}${day.slice(1)}`
 }
 
-/** What a date shows: the year only when it is another one. */
-function dateParts(ms, now) {
-  const sameYear = new Date(ms).getFullYear() === now.getFullYear()
-  return { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) }
-}
-
 /** The day and time of a row: "Today 14:02", "Yesterday 09:10", "Dec 3, 09:10". */
 export function momentOf(row, locale, now = new Date()) {
   const ms = timeOf(row)
   if (!ms) return ""
   const near = nearDay(ms, locale, now)
   if (near) return `${near} ${clockOf(row, locale)}`
-  return dateText(new Date(ms), { ...dateParts(ms, now), ...TIME }, locale)
+  const date = new Date(ms)
+  return dateText(date, { ...dayShown(date, now), ...TIME }, locale)
 }
 
 /** The day of `row` when it is another one than that of the row `before` it, else "". */
@@ -155,7 +150,8 @@ export function dayWords(row, before, locale, now = new Date()) {
   const last = before?.role === "channel" ? timeOf(before) : 0
   if (!ms || (last && dayOf(last) === dayOf(ms))) return ""
   const near = nearDay(ms, locale, now)
-  return near || dateText(new Date(ms), { weekday: "short", ...dateParts(ms, now) }, locale)
+  const date = new Date(ms)
+  return near || dateText(date, { weekday: "short", ...dayShown(date, now) }, locale)
 }
 
 /** The text of a message as it was written; pictures and files as short words. */

@@ -72,6 +72,7 @@ from kohakuterrarium.studio.persistence.projects import (
 from kohakuterrarium.studio.persistence.projects.paths import normalize_node
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
+    open_session_index,
 )
 from kohakuterrarium.studio.persistence.session_index.entry import starter_name
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
@@ -127,6 +128,11 @@ def _call(
             else:
                 here = {**part, **here}
         row |= called([here, *saved_parts])
+
+
+def _by_name(index: SessionIndex) -> dict[str, dict]:
+    """The saved rows by the names their sessions are opened by."""
+    return {str(one.get("name") or ""): one for one in index.stored()}
 
 
 def _seen_as_saved(rows: list[dict[str, Any]], indexed: dict[str, dict]) -> None:
@@ -368,7 +374,7 @@ def rows_that_run(
     """The running part of :func:`build_open_session_rows`; the index is as fresh."""
     with one_look():
         rows, paths, _ids = _live_rows(service, facts)
-        _look_again(Path(session_dir), paths)
+        _seen_as_saved(rows, _by_name(_look_again(Path(session_dir), paths)))
     return rows
 
 
@@ -403,7 +409,7 @@ def _open_rows(
     waiting: list[dict[str, Any]] = []
     kept = kept_names(session_dir, but=live_paths)
     entries = index.stored()
-    saved = {str(one.get("name") or ""): one for one in entries}
+    saved = _by_name(index)
     _call(live_rows, parts, saved)
     _seen_as_saved(live_rows, saved)
     _as_late_as_its_parts(live_rows, parts, saved)
@@ -591,6 +597,7 @@ def build_running_rows(
     """The rows of what runs, with their projects; waits for no look at the files."""
     with one_look():
         rows, _paths, _ids = _live_rows(service, facts)
+        _seen_as_saved(rows, _by_name(open_session_index(folders.own)))
         rows.sort(key=lambda row: str(row.get("last_active", "")), reverse=True)
         call_by_creature(folders.own, rows)
         view = build_view(

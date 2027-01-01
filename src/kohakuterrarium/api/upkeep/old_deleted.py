@@ -8,10 +8,10 @@ from typing import Any
 from kohakuterrarium.api.deps import all_session_dirs, awake_services
 from kohakuterrarium.api.link.keys import LinkKeys
 from kohakuterrarium.studio.sessions.deleting import mirror_of
-from kohakuterrarium.studio.sessions.deletion.recently_deleted import end_old
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
+end_old = deferred("kohakuterrarium.studio.sessions.deletion.recently_deleted:end_old")
 end_old_of_studio = deferred("kohakuterrarium.studio.editors.deleted.shelf:end_old")
 
 logger = get_logger(__name__)

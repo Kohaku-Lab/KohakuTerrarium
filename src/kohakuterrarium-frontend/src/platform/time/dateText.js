@@ -34,6 +34,14 @@ function formatOf(language, options = {}) {
   return format
 }
 
+/** Options of `dateText` for the day of something past: its year only when it is another one and eleven months or more ago. */
+export function dayShown(date, now = new Date()) {
+  const day = { month: "short", day: "numeric" }
+  const far = new Date(now.getFullYear(), now.getMonth() - 11, now.getDate())
+  const near = date > far || date.getFullYear() === now.getFullYear()
+  return near ? day : { ...day, year: "numeric" }
+}
+
 /** `date` in the language the page is shown in, or in `shown`. */
 export function dateText(date, options, shown) {
   if (Number.isNaN(date.getTime())) return String(date)
