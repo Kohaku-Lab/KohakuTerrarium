@@ -31,6 +31,9 @@ LEFT_OUT = (
 
 # The task of the node process that brings its sessions back; None before it starts.
 _coming: asyncio.Task | None = None
+# What came of each so far, and what is set once there is more or all are over.
+_came: list[dict] = []
+_news = asyncio.Event()
 
 
 def rows_of(session_dir: str | Path) -> list[dict]:
@@ -84,6 +87,11 @@ def _refusal_under(limits: Limits | None) -> RefusalFor | None:
     return refusal
 
 
+def _note(outcome: dict) -> None:
+    _came.append(outcome)
+    _news.set()
+
+
 async def _bring_back(
     service: Any, left_out: Collection[str], nudge: bool
 ) -> list[dict]:
@@ -101,6 +109,7 @@ async def _bring_back(
         _refusal_under(engine.limits),
         rows=rows,
         nudge=nudge,
+        came=_note,
     )
 
 
@@ -108,8 +117,10 @@ def bring_back(
     service: Any, *, left_out: Collection[str] = (), nudge: bool = True
 ) -> asyncio.Task:
     """Start to bring back what ran in this session dir, but for the files ``left_out``."""
-    global _coming
+    global _coming, _came, _news
+    _came, _news = [], asyncio.Event()
     _coming = asyncio.create_task(_bring_back(service, left_out, nudge))
+    _coming.add_done_callback(lambda _task, news=_news: news.set())
     return _coming
 
 
@@ -122,6 +133,19 @@ def still_coming() -> bool:
 async def brought_back(service: Any) -> list[dict]:
     """What came of each session, once all are back."""
     return [] if _coming is None else await asyncio.shield(_coming)
+
+
+@node_op("sessions.came_back")
+async def came_back(service: Any, *, known: int) -> dict[str, Any]:
+    """What came of further sessions than the first ``known``, once there are any, and
+    whether all ``is_over``."""
+    while still_coming() and len(_came) <= known:
+        _news.clear()
+        await _news.wait()
+    if len(_came) <= known and _coming is not None:
+        # It is over; what went wrong as a whole is told last.
+        _coming.result()
+    return {"outcomes": _came[known:], "is_over": not still_coming()}
 
 
 @node_op("sessions.bring_one_back")

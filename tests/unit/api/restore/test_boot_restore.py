@@ -160,7 +160,7 @@ async def test_a_session_asked_for_while_it_comes_back_is_waited_for(
 
 
 async def test_a_restore_that_fails_leaves_a_server_without_sessions(monkeypatch):
-    async def fails(*_):
+    async def fails(*_, **_more):
         raise RuntimeError("the list cannot be read")
 
     monkeypatch.setattr(boot_restore, "restore_live_sessions", fails)
