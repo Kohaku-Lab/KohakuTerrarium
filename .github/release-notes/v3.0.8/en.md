@@ -67,3 +67,4 @@ Many thanks to @cyber-meow, who repaired three faults (#893, #894, #908), to @17
 - A computer that KT reaches over SSH ends by itself after some hours without work. Connecting at just that moment works now, and what it could not send is sent again.
 - In the terminal, what you type right after you close a question with Esc is no longer lost, and a panel or command you open right after Esc opens.
 - In Chinese, the button that turns a question down is worded more clearly.
+- With a ChatGPT (Codex) login on Windows, KT could say for a moment that you are not signed in, just while the login was being renewed. It waits for the new one now.

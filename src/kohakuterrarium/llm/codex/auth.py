@@ -20,6 +20,7 @@ from kohakuterrarium.llm.codex.claims import account_id_from_id_token, end_of_to
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.utils.config_dir import config_dir, to_run
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.outside.clients import async_client, client
@@ -172,7 +173,7 @@ class CodexTokens:
                 if p == _default_token_path():
                     restrict_to_owner(p)
                 try:
-                    data = json.loads(p.read_text())
+                    data = json.loads(read_all(p, encoding="utf-8"))
                     tokens = cls._from_dict(data)
                     if tokens and tokens.access_token:
                         if path is None and p != _default_token_path():
