@@ -34,7 +34,7 @@ class ScreenDriver(HeadlessDriver):
     newest: "ScreenDriver | None" = None
 
     def __init__(self, app, **options) -> None:
-        super().__init__(app, **{**options, "size": (150, 50)})
+        super().__init__(app, **{**options, "size": (150, 80)})
         self.app = app
         type(self).newest = self
 
