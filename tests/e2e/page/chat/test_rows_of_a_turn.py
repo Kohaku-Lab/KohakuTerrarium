@@ -134,6 +134,9 @@ def test_a_press_on_a_row_that_just_came_counts(session):
     looked.locator("[data-testid=tool-toggle]").press("Enter")
     for name in ("x.md", "y.md"):
         page.locator("[data-calls]", has_text=name).last.wait_for(timeout=SHOWN)
+        # The line opened above moved the card: its keys count once they lie still.
+        allow.scroll_into_view_if_needed()
+        page.wait_for_timeout(600)
         allow.click(timeout=SHOWN)
     rests(server, sid)
     kept = several.locator("[data-testid=tool-decision]", has_text="Allow once")

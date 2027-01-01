@@ -24,15 +24,18 @@ KNOWN = 5_000
 CREATURE = """name: {name}
 system_prompt: You keep a garden.
 tool_format: bracket
-tools: [{{name: ask, type: builtin}}, {{name: bash, type: builtin}}]
-plugins: [{{name: permgate, options: {{gated_tools: [bash]}}}}]
+tools: [{{name: ask, type: builtin}}, {{name: bash, type: builtin}}, {{name: read, type: builtin}}]
+plugins: [{{name: permgate, options: {{gated_tools: [bash, read]}}}}]
 """
 COLOUR = "[/ask]\n@@question=Which colour?\n@@wait=true\n[ask/]"
 SWEEP = "[/bash]\n@@command=echo swept\n[bash/]"
+# Calls that wait for their answers together.
+LOOK = "\n".join(f"[/read]\n@@path=bed{n}.md\n[read/]" for n in range(3))
 # A creature uses each entry once.
 SCRIPT = [
     *({"match": "Paint", "response": COLOUR} for _ in range(2)),
     *({"match": "Sweep", "response": SWEEP} for _ in range(3)),
+    {"match": "Look", "response": LOOK},
     {"match": "Plant", "response": "[/ask]\n@@question=Which seed?\n[ask/]"},
     *({"response": "Done."} for _ in range(9)),
 ]
@@ -103,6 +106,7 @@ def test_what_ends_in_one_place_ends_in_all(tmp_path, browser):
     def press(button) -> None:
         """Press once it has stood long enough to be meant; it goes then."""
         button.wait_for(timeout=SHOWN)
+        button.scroll_into_view_if_needed()
         button.page.wait_for_timeout(700)
         button.click()
         button.wait_for(state="hidden", timeout=KNOWN)
@@ -146,6 +150,30 @@ def test_what_ends_in_one_place_ends_in_all(tmp_path, browser):
         phone.goto(f"{server.url}/?open=lab")
         all_show(1, asking=1)
         press(option("Allow once"))
+        all_show(0, asking=0)
+
+        # Three wait together in the chat: a double press answers one of them, and three
+        # presses that are meant answer all.
+        say(server, "moss", "Look")
+        asked = chat.get_by_role("button", name="Allow once", exact=True)
+        asked.nth(2).wait_for(timeout=SHOWN)
+
+        def twice(pause: int) -> None:
+            """Press twice where the last of them lies."""
+            box = asked.last.bounding_box()
+            place = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+            chat.mouse.click(*place)
+            chat.wait_for_timeout(pause)
+            chat.mouse.click(*place)
+            chat.wait_for_timeout(600 - pause)
+
+        chat.wait_for_timeout(700)
+        twice(150)
+        assert asked.count() == 2, "one press answered what was not seen yet"
+        for left in (1, 0):
+            asked.last.click()
+            chat.wait_for_timeout(600)
+            assert asked.count() == left, "a press that was meant did not count"
         all_show(0, asking=0)
 
         # "Never ask again" in the chat of one lets the other through as well.

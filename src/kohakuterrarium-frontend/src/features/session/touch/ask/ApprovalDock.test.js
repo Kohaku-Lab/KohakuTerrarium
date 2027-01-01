@@ -41,7 +41,9 @@ function dock(props) {
         onFind: find,
       }),
   })
-  return { ...mountInSession(Host), state, asking, find }
+  // The sheet is drawn beside the dock, and its elements stay the same.
+  const stubs = { teleport: { template: "<div><slot /></div>" } }
+  return { ...mountInSession(Host, { stubs }), state, asking, find }
 }
 
 const at = (wrapper, name) => wrapper.find(`[data-test='${name}']`)
@@ -74,6 +76,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 const settle = async () => {
+  await flushPromises()
   vi.advanceTimersByTime(SETTLE_MS)
   await flushPromises()
 }

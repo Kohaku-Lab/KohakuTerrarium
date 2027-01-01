@@ -72,6 +72,15 @@ sleeping keeper or trial is loaded for it by `raising.load_saved`, with all that
 | An agent outside KT (`kt-link`, `kt mcp-serve`) | `open_questions_of` in the engine, at the call | when it looks, or waits for news | a late answer is told that the question is over |
 | Studio, the two sides of a trial | the engine of the trial, every 2 seconds while it is seen | while the creature stands still | with the question |
 
+## A press counts for what was seen
+
+When an answer is given, its card leaves and the next one can lie at the same place. So the keys of a question take a
+press only once they have lain where they are for `SETTLE_MS` (450 ms, `state/waiting/useSettledTap.js`): more than a double
+press takes, less than the time between two presses that are meant. The time begins when the keys come, when something
+pushes them as far as a key is high, and when another question leaves; the person's own scrolling does not begin it, and an answer by itself does
+not either. Until then they look pale, and a key that is held down answers once. Every card, sheet and row with such keys
+uses `useSettledTap(el)`: `el` is the ref of the keys, `guard(fn)` the answer, `ready` the look.
+
 ## Limits of the state
 
 - **A hidden page** keeps the line only when it shows something outside itself (title, icon, tray, notifications),

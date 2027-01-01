@@ -7,6 +7,9 @@ import PromptCard from "./PromptCard.vue"
 import PromptSheet from "./PromptSheet.vue"
 import { SETTLE_MS } from "@/state/waiting/useSettledTap"
 
+// A sheet beside its opener, whose elements stay the same.
+const HERE = { template: "<div><slot /></div>" }
+
 const item = (lines, extra = {}) => ({
   key: "e1",
   who: "coder",
@@ -29,8 +32,10 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
 })
 const settle = async () => {
+  await nextTick()
   vi.advanceTimersByTime(SETTLE_MS)
   await nextTick()
 }
@@ -48,17 +53,42 @@ describe("PromptCard", () => {
     expect(card.emitted("answer")).toEqual([["allow_once"]])
   })
 
-  it("lets a second tap grant nothing on the card that moves up under it", async () => {
+  it("counts a press only for what lay there long enough to be seen", async () => {
+    const place = { y: 300 }
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => ({
+      x: 0,
+      y: place.y,
+      width: 90,
+    }))
     const first = mount(PromptCard, { props: { item: item(1) } })
     const second = mount(PromptCard, { props: { item: item(1) } })
+    const answers = async () => {
+      await second.find("[data-test=prompt-allow]").trigger("click")
+      return second.emitted("answer")?.length || 0
+    }
     await settle()
-    await first.find("[data-test=prompt-allow]").trigger("click")
-    await second.find("[data-test=prompt-allow]").trigger("click")
-    expect(second.emitted("answer")).toBeUndefined()
-    await settle()
+    expect(await answers()).toBe(1)
+    // The card of the first leaves, and this one lies where it was.
     first.unmount()
-    await second.find("[data-test=prompt-allow]").trigger("click")
-    expect(second.emitted("answer")).toBeUndefined()
+    expect(await answers()).toBe(1)
+    await nextTick()
+    expect(second.find("[data-test=prompt-allow]").attributes("aria-disabled")).toBe("true")
+    await settle()
+    expect(await answers()).toBe(2)
+    // Something pushes it, which nobody told.
+    place.y = 52
+    expect(await answers()).toBe(2)
+    await settle()
+    expect(await answers()).toBe(3)
+    // A push of less than a key is high changes nothing.
+    place.y = 68
+    expect(await answers()).toBe(4)
+    // What the person scrolled to counts at once.
+    window.dispatchEvent(new Event("wheel"))
+    place.y = 10
+    window.dispatchEvent(new Event("scroll"))
+    expect(await answers()).toBe(5)
+    second.unmount()
   })
 
   it("offers to never ask again where the host does, on the card and the whole call", async () => {
@@ -66,7 +96,7 @@ describe("PromptCard", () => {
     for (const Part of [PromptCard, PromptSheet]) {
       const part = mount(Part, {
         props: { item: item(1, { options }) },
-        global: { stubs: { teleport: true } },
+        global: { stubs: { teleport: HERE } },
       })
       await settle()
       await part.find("[data-test=prompt-never]").trigger("click")
@@ -107,7 +137,7 @@ describe("PromptCard", () => {
 
 describe("PromptSheet", () => {
   const open = (props) =>
-    mount(PromptSheet, { props, global: { stubs: { teleport: true } }, attachTo: document.body })
+    mount(PromptSheet, { props, global: { stubs: { teleport: HERE } }, attachTo: document.body })
 
   it("shows every line and allows without scrolling to the last one", async () => {
     const sheet = open({ item: item(12), session: "Export fix" })

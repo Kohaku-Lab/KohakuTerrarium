@@ -15,23 +15,23 @@
         </template>
       </div>
       <p v-if="item.awayAt" :id="laterId" class="shrink-0 m-0 px-3 pt-2 kt-text-caption text-warm-600 dark:text-warm-400" data-test="prompt-later">{{ t("interaction.getsLater", { machine: item.awayAt }) }}</p>
-      <div class="shrink-0 flex gap-2.5 px-3 pt-2.5" :class="ready ? '' : 'opacity-60'">
-        <button type="button" :class="[BUTTON, 'flex-1 border border-coral/50 text-coral-shadow dark:text-coral-light']" data-test="prompt-deny" @click="guard(() => $emit('answer', approval.deny))">{{ t("touch.ask.deny") }}</button>
-        <button type="button" :class="[BUTTON, PRIMARY]" data-test="prompt-allow" @click="guard(() => $emit('answer', approval.allow))">{{ t("touch.ask.allow") }}</button>
+      <div ref="keysEl" class="shrink-0 flex gap-2.5 px-3 pt-2.5" :class="ready ? '' : 'opacity-60'">
+        <button type="button" :class="[BUTTON, 'flex-1 border border-coral/50 text-coral-shadow dark:text-coral-light']" :aria-disabled="!ready" data-test="prompt-deny" @click="guard(() => $emit('answer', approval.deny))">{{ t("touch.ask.deny") }}</button>
+        <button type="button" :class="[BUTTON, PRIMARY]" :aria-disabled="!ready" data-test="prompt-allow" @click="guard(() => $emit('answer', approval.allow))">{{ t("touch.ask.allow") }}</button>
       </div>
-      <button v-if="approval.never" type="button" class="shrink-0 w-full min-h-[46px] px-3 text-left kt-text-body text-iolite dark:text-iolite-light" data-test="prompt-never" @click="guard(() => $emit('answer', approval.never))">{{ t(approval.neverText) }}</button>
+      <button v-if="approval.never" type="button" class="shrink-0 w-full min-h-[46px] px-3 text-left kt-text-body text-iolite dark:text-iolite-light" :class="ready ? '' : 'opacity-60'" :aria-disabled="!ready" data-test="prompt-never" @click="guard(() => $emit('answer', approval.never))">{{ t(approval.neverText) }}</button>
       <!-- A second tap on the line this card grew from lands here, and only opens the details. -->
       <button type="button" class="shrink-0 w-full min-h-[46px] flex items-center gap-2 pl-3 pr-1.5 text-left kt-text-body text-warm-600 dark:text-warm-400" data-test="prompt-details" @click="guard(() => $emit('read'))">
         <span class="flex-1 min-w-0 py-1.5 leading-5 [overflow-wrap:anywhere]">{{ approval.cwd ? t("touch.ask.runsIn", { path: pathEnd(approval.cwd, 34) }) : t("touch.ask.details") }}</span>
         <span class="i-carbon-chevron-right shrink-0" />
       </button>
     </template>
-    <div v-else-if="item.message" class="kt-prompt-other min-h-0 overflow-y-auto overscroll-contain px-3 pb-3"><UIEventBlock :message="item.message" :away-at="item.awayAt" :machine="item.machine" @reply="onReply" /></div>
+    <div v-else-if="item.message" ref="keysEl" class="kt-prompt-other min-h-0 overflow-y-auto overscroll-contain px-3 pb-3"><UIEventBlock :message="item.message" :away-at="item.awayAt" :machine="item.machine" @reply="onReply" /></div>
   </section>
 </template>
 
 <script setup>
-import { computed, useId } from "vue"
+import { computed, ref, useId } from "vue"
 
 import { ASKS_SIGN } from "@/design/signs"
 import WholeWords from "@/design/WholeWords"
@@ -45,7 +45,7 @@ import { useI18n } from "@/platform/i18n/i18n"
  * One question that waits, to answer in place: a tool approval with the call,
  * its folder, Deny, Allow once and, where offered, Never ask again, or another prompt in its usual form. Of a
  * long call it shows the first and last lines and how many there are. Emits `answer(id, values)`, `read` for the
- * whole call and `collapse`. For a moment after any question appears or leaves, its buttons do nothing.
+ * whole call and `collapse`. For a moment after it appears or changes its place its buttons do nothing, and look it.
  */
 const props = defineProps({
   item: { type: Object, required: true },
@@ -60,7 +60,8 @@ const PRIMARY = "flex-[1.7] bg-iolite text-white active:bg-iolite-shadow"
 const TEXT = "m-0 font-mono kt-text-body leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]"
 
 const { t } = useI18n()
-const { ready, guard } = useSettledTap()
+const keysEl = ref(null)
+const { ready, guard } = useSettledTap(keysEl)
 const approval = computed(() => approvalOf(props.item.message))
 const excerpt = computed(() => (approval.value?.long ? excerptOf(approval.value) : null))
 const readLabel = computed(() => {

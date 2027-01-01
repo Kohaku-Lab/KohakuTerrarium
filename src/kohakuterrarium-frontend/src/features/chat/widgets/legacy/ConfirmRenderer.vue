@@ -13,8 +13,8 @@
     </div>
     <div v-if="spec.truncated" class="mb-2 kt-text-caption text-coral" data-test="confirm-cut">{{ t("interaction.cut") }}</div>
     <div v-if="spec.cwd && !isResolved" class="mb-2 kt-text-caption text-warm-500 break-words" data-test="confirm-cwd">{{ t("interaction.runsIn", { path: spec.cwd }) }}</div>
-    <div v-if="!isResolved" class="flex gap-2 flex-wrap">
-      <el-button v-for="opt in words.options" :key="opt.id" :type="buttonOf(opt).type" :plain="buttonOf(opt).plain" :class="buttonOf(opt).tone" @click="host.send(opt.id, {})">{{ opt.label || opt.id }}</el-button>
+    <div v-if="!isResolved" ref="keysEl" class="flex gap-2 flex-wrap" :class="ready ? '' : 'opacity-60'">
+      <el-button v-for="opt in words.options" :key="opt.id" :type="buttonOf(opt).type" :plain="buttonOf(opt).plain" :class="buttonOf(opt).tone" :aria-disabled="!ready" @click="guard(() => host.send(opt.id, {}))">{{ opt.label || opt.id }}</el-button>
     </div>
     <div v-else-if="repliedActionId" class="kt-text-body text-warm-500" data-test="ui-event-answer">→ {{ answerLine(widget, t) }}</div>
   </div>
@@ -28,6 +28,7 @@ import { ASKS_SIGN } from "@/design/signs"
 import { answerLine, confirmButtonType, useResolution } from "./legacyShared.js"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { approvalOf, confirmWords } from "@/state/waiting/approval"
+import { useSettledTap } from "@/state/waiting/useSettledTap"
 import { placeNode } from "@/platform/api/placeNode"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -41,6 +42,8 @@ const spec = computed(() => props.widget.spec || {})
 const where = computed(() => (spec.value.at ? placeNode("", spec.value.at) : props.widget.machine))
 const { isResolved, resolvedLabel, repliedActionId } = useResolution(props)
 const { t } = useI18n()
+const keysEl = ref(null)
+const { ready, guard } = useSettledTap(keysEl)
 const words = computed(() => confirmWords(spec.value, t))
 // Whoever comes to the buttons hears what is asked, and that the answer waits for a machine.
 const heard = computed(() => {
