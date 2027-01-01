@@ -90,6 +90,16 @@ describe("ConversationRail busy marks", () => {
     await alone.get('[data-test="more-alice"]').trigger("click")
     expect(document.querySelectorAll("[role=menuitem]").length).toBeGreaterThan(0)
     expect(removal()).toBeNull()
+    // Once it is saved, the whole conversation can go.
+    useConversationsStore().rows = [
+      { runtime_id: "g1", saved_name: "kept", is_live: true, creatures: [] },
+    ]
+    await flushPromises()
+    expect(removal().closest("button").textContent).toContain("Delete this conversation")
+    removal().closest("button").click()
+    await vi.waitUntil(() => document.querySelector(".el-message-box"))
+    expect(document.querySelector(".el-message-box").textContent).toContain("Delete")
+    document.querySelector(".el-message-box__headerbtn, .el-message-box__btns button").click()
     alone.unmount()
     const { wrapper } = mountRail({}, { creatures: team })
     await wrapper.get('[data-test="more-bob"]').trigger("click")

@@ -85,6 +85,9 @@ import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import RemoveCreature from "@/features/session/status/RemoveCreature.vue"
 import { makeCreature } from "@/state/tabs/studioDoor"
+import { loadPart } from "@/platform/pageVersion/lazyView"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { useSessionTitle } from "@/state/sessions/names/useSessionTitle"
 import { useRoomsStore } from "@/state/rooms/rooms"
 import { isAsking } from "@/state/waiting/asks"
 import WaitingLine from "@/features/waiting/WaitingLine.vue"
@@ -95,7 +98,7 @@ import { useI18n } from "@/platform/i18n/i18n"
  * dragged them) and designed channels, one click each, with busy, status, unread and
  * waiting marks, and under a waiting agent what it asks; each header's + opens the "Add to session" dialog. A row's button,
  * or Ctrl/Cmd+click, opens it beside the active conversation (`beside` is
- * the one there now). The menu of an agent also gives it another look, lets it become two, takes a bud back, makes a creature of it in Studio and removes it, after the question the graph asks. Resizable by its grip, or collapsed to an icon column; both choices are remembered.
+ * the one there now). The menu of an agent also gives it another look, lets it become two, takes a bud back, makes a creature of it in Studio and removes it, after the question the graph asks; that of a creature alone deletes the conversation. Resizable by its grip, or collapsed to an icon column; both choices are remembered.
  * A chat of little width has the icon column.
  */
 /** In rem: the conversation keeps its smallest width beside it. */
@@ -108,6 +111,8 @@ const emit = defineEmits(["open-beside", "close-beside"])
 const ctx = useSessionV2()
 const chat = ctx.chat
 const rooms = useRoomsStore()
+const conversations = useConversationsStore()
+const title = useSessionTitle({ target: () => ctx.instanceId.value, given: () => [ctx.instance.value?.config_name] })
 const t = useV2T()
 const { t: it } = useI18n()
 const giveBack = useGiveBack()
@@ -138,11 +143,14 @@ function pick(o, event) {
 }
 const idOf = (o) => o.creature?.creature_id || o.creature?.id || ""
 const canRemove = (o) => o.kind === "creature" && options.value.filter((one) => one.kind === "creature").length > 1 && !!idOf(o) && !!ctx.canRenameCreature?.(o.creature)
+// Of a creature alone the whole conversation is deleted, once it is saved.
+const savedName = computed(() => conversations.liveRows.find((row) => row.runtime_id === ctx.instanceId.value)?.saved_name || "")
+const canDeleteAll = (o) => o.kind === "creature" && !hasTeam.value && !!savedName.value
 const canChangeLook = (o) => o.kind === "creature" && ctx.canChangeLook(o.creature)
 const canKeep = (o) => o.kind === "creature" && !o.guest && !!idOf(o) && !!ctx.canRenameCreature?.(o.creature)
 // What its own button offers; the menu of a right click has all of it.
 const canBud = (o) => o.kind === "creature" && ctx.canBecomeTwo(o.creature)
-const hasMore = (o) => canChangeLook(o) || canBud(o) || canRemove(o)
+const hasMore = (o) => canChangeLook(o) || canBud(o) || canRemove(o) || canDeleteAll(o)
 
 const menu = ref(null)
 // The creature whose removal is asked about, by id.
@@ -157,6 +165,7 @@ const menuItems = computed(() => {
   if (canBud(row) && row.creature.bud_of) items.push({ id: "give-back", label: it("budding.giveBack", { of: row.creature.bud_of.name }), icon: "i-carbon-reply" })
   if (canKeep(row)) items.push({ id: "make-creature", label: it("shell.leave.creature"), icon: "i-carbon-bee" })
   if (canRemove(row)) items.push({ id: "remove", label: it("graph.action.removeCreature"), icon: "i-carbon-trash-can", danger: true })
+  if (canDeleteAll(row)) items.push({ id: "delete-session", label: t("rail.deleteSession"), icon: "i-carbon-trash-can", danger: true })
   return items
 })
 function openMenu(row, anchor, event) {
@@ -172,7 +181,14 @@ function pickMenu(id) {
   else if (id === "bud") ctx.becomeTwo(row.creature)
   else if (id === "give-back") void giveBack(ctx.sessionId.value, row.creature)
   else if (id === "make-creature") void makeCreature(ctx.sessionId.value, idOf(row))
+  else if (id === "delete-session") void deleteAll()
   else removing.value = idOf(row)
+}
+/** As in History: after one question, with a way back. */
+async function deleteAll() {
+  const name = savedName.value
+  const { deleteSession } = await loadPart(() => import("@/features/history/list/deletion/deleteSession"))
+  await deleteSession(it, { name, label: title.label.value || name, live: true })
 }
 function closeRemoval() {
   removing.value = ""
