@@ -7,8 +7,10 @@ import { onBeforeUnmount, onMounted, ref, watch } from "vue"
 import Vditor from "vditor"
 import "vditor/dist/index.css"
 
+import { showPlantuml } from "@/features/editor/plantuml"
 import { VDITOR_FILES, VDITOR_WORDS, lendParts } from "@/features/editor/vditorParts"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useThemeStore } from "@/platform/prefs/theme"
 
 const props = defineProps({
@@ -23,6 +25,7 @@ const emit = defineEmits(["edit", "change", "save"])
 
 const theme = useThemeStore()
 const { locale } = useI18n()
+const t = useV2T()
 const editorEl = ref(null)
 let vd = null
 let suppressChange = false
@@ -85,6 +88,7 @@ onMounted(() => {
   if (!editorEl.value) return
   const initialContent = props.content
   lendParts()
+  showPlantuml(editorEl.value, () => loadedBuffer, t)
 
   vd = new Vditor(editorEl.value, {
     cdn: VDITOR_FILES,

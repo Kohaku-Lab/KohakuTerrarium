@@ -45,7 +45,8 @@ It is Monaco, the editor of VS Code: tabs, colours for more than 20 languages, f
 - `Ctrl+S` saves. Text you have not saved stays on this device and is there after a reload.
 - When the file changed on the disk meanwhile, the editor says so before you save.
 - Markdown is edited as code or as it looks (**Code**, **Rich**). Everything **Rich** draws with comes with KT, so it works
-  without internet too. Only a PlantUML diagram is drawn elsewhere: its text goes to plantuml.com.
+  without internet too. A PlantUML diagram stands there as its text until you press **Draw it**: then plantuml.com gets
+  the text of the PlantUML diagrams in this file and draws them, for as long as the file is open.
 - Pictures, PDF, video, sound and HTML pages open in a tab as well.
 - The button with the two letters changes the text size of the editor alone.
 

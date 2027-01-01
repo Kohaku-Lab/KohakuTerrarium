@@ -13,7 +13,7 @@ const PACKAGE = createRequire(import.meta.url).resolve("vditor/package.json")
 const ROOT = dirname(PACKAGE)
 const { version } = JSON.parse(readFileSync(PACKAGE, "utf8"))
 
-// Code, formulas and Mermaid are drawn by KT's own libraries (`features/editor/vditorParts.js`).
+// Code, formulas, Mermaid and PlantUML are KT's own affair (`features/editor/vditorParts.js`).
 const SHIPPED = [
   "dist/css/content-theme/dark.css",
   "dist/css/content-theme/light.css",
@@ -28,7 +28,6 @@ const SHIPPED = [
   "dist/js/katex/mhchem.min.js",
   "dist/js/lute",
   "dist/js/markmap",
-  "dist/js/plantuml",
   "dist/js/smiles-drawer",
 ]
 // A mind map with a formula gets this to wait for fonts that the page already has.

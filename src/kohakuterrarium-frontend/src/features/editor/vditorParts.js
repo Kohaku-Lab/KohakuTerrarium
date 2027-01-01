@@ -1,8 +1,8 @@
 /**
  * What the formatted view of a Markdown file draws with: Vditor's own files, which
  * `scripts/vite-vditor.mjs` puts into the build, and KT's libraries for code, formulas and
- * Mermaid diagrams. All of it comes from KT; a file's own pictures, videos and PlantUML
- * diagrams come from where the file says.
+ * Mermaid diagrams. All of it comes from KT; a file's own pictures and videos come from where
+ * the file says, and PlantUML diagrams are drawn elsewhere once asked for (`plantuml.js`).
  */
 
 import hljs from "highlight.js"
@@ -11,6 +11,7 @@ import { version } from "vditor/package.json"
 import "@/features/markdown/code/code-theme.css"
 import { renderMermaid } from "@/features/markdown/code/mermaidRender.js"
 import { katex } from "@/features/markdown/mathParts.js"
+import { plantumlEncoder } from "./plantuml.js"
 import { vditorFolder } from "./vditorFolder.js"
 
 /** Where Vditor finds its files. */
@@ -32,6 +33,7 @@ export const FROM_KT = {
   vditorKatexScript: "katex/katex.min.js",
   vditorKatexStyle: "katex/katex.min.css",
   vditorMermaidScript: "mermaid/mermaid.min.js",
+  vditorPlantumlScript: "plantuml/plantuml-encoder.min.js",
 }
 // Its colours of code would replace those of every code on the page.
 const COLOURS = `${VDITOR_FILES}/dist/js/highlight.js/styles/github.min.css`
@@ -59,7 +61,7 @@ function mark(id, href = "") {
 
 /** Give Vditor KT's libraries, before the first editor is made. */
 export function lendParts() {
-  for (const [name, part] of Object.entries({ hljs, katex, mermaid }))
+  for (const [name, part] of Object.entries({ hljs, katex, mermaid, plantumlEncoder }))
     // The library for mind maps has an older KaTeX in it and would put that here.
     Object.defineProperty(window, name, { configurable: true, get: () => part, set() {} })
   // That library also brings Prism, which would take the colours from all code on the page.

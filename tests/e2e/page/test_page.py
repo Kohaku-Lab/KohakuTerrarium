@@ -29,6 +29,7 @@ import base64
 import io
 import json
 import re
+import zlib
 
 import pytest
 from PIL import Image
@@ -85,7 +86,23 @@ digraph { seed -> leaf }
 ## It costs $y^2$
 ## Leaves
 ```
+
+```plantuml
+Seed -> Leaf: grows für {n} days
+```
+
+```plantuml
+Leaf -> Seed
+```
 """
+PLANTUML = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
+BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+
+def _read_by_plantuml(address: str) -> str:
+    """The text that plantuml.com finds in ``address``."""
+    code = address.partition("/svg/")[2].translate(str.maketrans(PLANTUML, BASE64))
+    return zlib.decompress(base64.b64decode(code), wbits=-15).decode()
 
 
 def _writes(name: str) -> str:
@@ -1287,7 +1304,8 @@ def test_a_file_is_saved_compared_and_asked_about(tmp_path, browser):
 
     Beside the last commit stand that file and one the creature writes; a line that was
     there before is marked, and the creature is told which one. Without Git there is no list.
-    A Markdown file as it looks is drawn with what KT brought, and nobody else is asked.
+    A Markdown file as it looks is drawn with what KT brought, and nobody else is asked,
+    until the user has its PlantUML diagrams drawn.
     Where the editor is narrow, the buttons at marked lines are still all in it.
     """
     script = [
@@ -1387,6 +1405,30 @@ def test_a_file_is_saved_compared_and_asked_about(tmp_path, browser):
         assert max(small) < min(whole)
         outside = [one for one in asked if re.match(r"https?://(?!127\.0\.0\.1)", one)]
         assert outside == []
+
+        sent = []
+
+        def drawn_there(route):
+            sent.append(_read_by_plantuml(route.request.url))
+            picture = '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>'
+            route.fulfill(body=picture, content_type="image/svg+xml")
+
+        page.route("https://www.plantuml.com/**", drawn_there)
+        drawn.get_by_text("Leaf -> Seed").wait_for(timeout=SHOWN)
+        keys = drawn.get_by_role("button", name="Draw it")
+        keys.nth(1).wait_for(timeout=SHOWN)
+        assert (keys.count(), sent) == (2, [])
+        keys.last.click()
+        pictures = drawn.locator("img[alt*=Seed]")
+        pictures.nth(1).wait_for(timeout=SHOWN)
+        both = ["Leaf -> Seed", "Seed -> Leaf: grows für {n} days"]
+        assert (sorted(sent), keys.count()) == (both, 0)
+        # Another file and back: it is still open. What was pressed changed no text.
+        part("v2-file-tree").get_by_text("notes.txt").click(timeout=SHOWN)
+        editor.get_by_text("of two").wait_for(timeout=SHOWN)
+        part("v2-file-tree").get_by_text("drawn.md").click(timeout=SHOWN)
+        pictures.nth(1).wait_for(timeout=SHOWN)
+        assert page.get_by_role("button", name="Save", exact=True).is_disabled()
         page.get_by_role("button", name="Rich", exact=True).click()
         part("v2-file-tree").get_by_text("notes.txt").click(timeout=SHOWN)
 
