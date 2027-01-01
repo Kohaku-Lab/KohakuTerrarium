@@ -21,7 +21,7 @@ import pytest
 import pytest_timeout
 
 _FILE = "kt_standstill_file"
-# After the limit of a test, for putting it away; after the last test, for the run to end.
+# After the limit of a test, for putting it away; for a report, and after the last test.
 _GRACE_SECONDS = float(os.environ.get("KT_TEST_GRACE_SECONDS", 60))
 _END_SECONDS = 180
 _AGAIN_SECONDS = _GRACE_SECONDS / 6
@@ -89,13 +89,29 @@ class _Watch:
 
     @pytest.hookimpl(wrapper=True, tryfirst=True)
     def pytest_runtest_protocol(self, item: pytest.Item) -> Iterator[None]:
-        limit = pytest_timeout._get_item_settings(item).timeout
-        if limit and not pytest_timeout.is_debugging():
-            self._end_after(limit + _GRACE_SECONDS)
+        self._end_past_limit_of(item)
         try:
             return (yield)
         finally:
             faulthandler.cancel_dump_traceback_later()
+
+    def _end_past_limit_of(self, item: pytest.Item) -> None:
+        limit = pytest_timeout._get_item_settings(item).timeout
+        if limit and not pytest_timeout.is_debugging():
+            self._end_after(limit + _GRACE_SECONDS)
+
+    @pytest.hookimpl(wrapper=True, tryfirst=True)
+    def pytest_runtest_makereport(
+        self, item: pytest.Item, call: pytest.CallInfo
+    ) -> Iterator[None]:
+        """The time that pytest takes to write a fault down is not that of the test."""
+        if call.excinfo is None or pytest_timeout.is_debugging():
+            return (yield)
+        self._end_after(_END_SECONDS)
+        try:
+            return (yield)
+        finally:
+            self._end_past_limit_of(item)
 
     @pytest.hookimpl(wrapper=True, tryfirst=True)
     def pytest_runtest_setup(self) -> Iterator[None]:

@@ -71,8 +71,12 @@ def test_passes():
 
 def _run(folder: Path, *options: str) -> str:
     (folder / "conftest.py").write_text(
-        "from tests.helpers.system import standstill\n\n\n"
-        "def pytest_configure(config):\n    standstill.install(config)\n",
+        "import time\n\nfrom tests.helpers.system import standstill\n\n\n"
+        "def pytest_configure(config):\n    standstill.install(config)\n\n\n"
+        # A report that takes longer than a test may.
+        "def pytest_runtest_makereport(item, call):\n"
+        "    if call.excinfo and item.name == 'test_loop':\n"
+        "        time.sleep(2.5)\n",
         encoding="utf-8",
     )
     (folder / "test_waits.py").write_text(WAITS, encoding="utf-8")
