@@ -197,21 +197,26 @@ export default {
   'privacy.we.h': ['What we receive', '我們收到的資料', '我们会收到什么'],
   'privacy.we.p': ['We are Kohaku Lab, and we make KT.', '我們是 Kohaku Lab，KT 是我們做的。', '我们是 Kohaku Lab，KT 是我们做的。'],
   'privacy.we.1': [
-    '**This website** is hosted by Cloudflare. Cloudflare gets what every website gets: your IP address, the page you ask for and the name of your browser. We add no analytics and no advertising. Your choice of language and of light or dark stays in your browser.',
-    '**本網站**由 Cloudflare 代管。Cloudflare 拿到的是任何網站都會拿到的資料：你的 IP 位址、你要看的頁面和瀏覽器名稱。我們沒有加任何流量分析或廣告。你選的語言和淺色、深色模式只存在你的瀏覽器裡。',
-    '**本网站**托管在 Cloudflare。Cloudflare 拿到的是任何网站都会拿到的信息：你的 IP 地址、你访问的页面和你浏览器的名称。我们没有加任何访问分析或广告。你选的语言和浅色、深色模式只保存在你的浏览器里。',
+    '**This website** is hosted by Cloudflare. Cloudflare gets what every website gets: your IP address, the page you ask for and the name of your browser. We show no advertising. Your choice of language and of light or dark stays in your browser.',
+    '**本網站**由 Cloudflare 代管。Cloudflare 拿到的是任何網站都會拿到的資料：你的 IP 位址、你要看的頁面和瀏覽器名稱。網站上沒有廣告。你選的語言和淺色、深色模式只存在你的瀏覽器裡。',
+    '**本网站**托管在 Cloudflare。Cloudflare 拿到的是任何网站都会拿到的信息：你的 IP 地址、你访问的页面和你浏览器的名称。网站上没有广告。你选的语言和浅色、深色模式只保存在你的浏览器里。',
   ],
   'privacy.we.2': [
+    '**Visits to this website are counted** by two scripts that Cloudflare puts into every page. **Web Analytics** sends Cloudflare the address of the page, the page you came from and how long loading took; it sets no cookie. **Zaraz** sends Cloudflare the address and title of the page, the page you came from, the size of your screen and window and your time zone, and sets the cookie `cf_zaraz_client`, which stays for a year. We can see the numbers that come of it, such as visits for each page and country. A browser that blocks both scripts shows this website as usual.',
+    '**本網站會統計瀏覽次數**，用的是 Cloudflare 加進每一頁的兩支程式。**Web Analytics** 會把頁面網址、你從哪個頁面過來、載入花了多久傳給 Cloudflare，不用 cookie。**Zaraz** 會把頁面的網址和標題、你從哪個頁面過來、螢幕和視窗大小、你的時區傳給 Cloudflare，並存下名為 `cf_zaraz_client` 的 cookie，保留一年。我們看得到統計出來的數字，例如每一頁、每個國家有多少次瀏覽。瀏覽器就算擋掉這兩支程式，網站照常能看。',
+    '**本网站会统计访问量**，用的是 Cloudflare 加进每个页面的两个脚本。**Web Analytics** 会把页面地址、你从哪个页面过来、加载用了多久发给 Cloudflare，不用 cookie。**Zaraz** 会把页面的地址和标题、你从哪个页面过来、屏幕和窗口大小、你的时区发给 Cloudflare，并写入名为 `cf_zaraz_client` 的 cookie，保留一年。我们能看到统计出来的数字，例如每个页面、每个国家有多少次访问。在浏览器里拦截这两个脚本，网站照常显示。',
+  ],
+  'privacy.we.3': [
     '**Downloads through this website**: when GitHub or another source is slow or does not answer, KT can get lists and files here. Cloudflare then sees the IP address of your computer and the name of the file.',
     '**透過本網站下載**：GitHub 或其他來源很慢或沒有回應時，KT 可能改從這裡取得清單和檔案。這時 Cloudflare 看得到你電腦的 IP 位址和檔案名稱。',
     '**经本网站下载**：GitHub 或其他来源很慢或没有响应时，KT 可能从这里获取列表和文件。这时 Cloudflare 能看到你电脑的 IP 地址和文件名。',
   ],
-  'privacy.we.3': [
+  'privacy.we.4': [
     '**GitHub** hosts our code, releases and list of packages, and gets the same when KT or you ask for them. It counts how often each file was downloaded, and everybody can see that number.',
     '**GitHub** 放著我們的程式碼、發布的版本和套件清單，KT 或你向它要這些東西時，它拿到的資料和上面說的一樣。它會統計每個檔案被下載幾次，這個數字任何人都看得到。',
     '**GitHub** 托管我们的代码、发布版本和扩展包列表，KT 或你向它请求这些内容时，它拿到的信息和上面一样。它会统计每个文件被下载了多少次，这个数字所有人都能看到。',
   ],
-  'privacy.we.4': [
+  'privacy.we.5': [
     '**What you send us**: an issue on GitHub is public, with your name there and everything you attach.',
     '**你傳給我們的東西**：GitHub 上的 issue 是公開的，上面會有你的名稱和你附上的所有內容。',
     '**你发给我们的东西**：GitHub 上的 issue 是公开的，包括你在那里显示的名字和你附上的所有内容。',
