@@ -16,6 +16,11 @@ Many thanks to @cyber-meow, who repaired three faults (#893, #894, #908), to @17
 - **Hide** is now called **Archive**, for conversations and for projects.
 - In Studio you can delete a creature, a team or a part such as a tool: right-click it, or press **⋯**. It stays for 30 days under **Recently deleted** in Studio, conversations that use it go on, and **Restore** puts it back where it was.
 
+### Calls and messages
+
+- Press a tool call to see what it was given and what it gave back. Where something is cut, **Show all** opens everything, to read and to copy. In ktui, press `ctrl+o`.
+- Messages from other creatures, channel messages and triggers can be read whole in the creature that received them, in older conversations too. Before, they were cut without a sign.
+
 ### A new conversation
 
 - A new conversation opens with fewer waits. You notice it most when KT keeps its data on a slow disk.
