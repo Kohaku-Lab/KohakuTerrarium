@@ -3,9 +3,11 @@
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import pytest
 
@@ -121,7 +123,13 @@ held = open(home / "runtime/versions/3.0.0/manifest.json")
     launcher = "import subprocess, sys; subprocess.run([sys.executable, '-c', sys.argv[1]], check=True)"
     local = tmp_path / "local"
     env = {**os.environ, "KT_CONFIG_DIR": str(home), "LOCALAPPDATA": str(local)}
-    subprocess.run([sys.executable, "-c", launcher, command], env=env, check=True)
+    # started in a folder that has another program under the name of one of Windows
+    shell = tmp_path / "started in/powershell.exe"
+    shell.parent.mkdir()
+    shutil.copy(Path(os.environ["SYSTEMROOT"]) / "System32/whoami.exe", shell)
+    env.pop("NODEFAULTCURRENTDIRECTORYINEXEPATH", None)  # some tools set it
+    start = [sys.executable, "-c", launcher, command]
+    subprocess.run(start, env=env, cwd=shell.parent, check=True)
     until = time.monotonic() + 30
     while home.exists() and time.monotonic() < until:
         time.sleep(0.05)

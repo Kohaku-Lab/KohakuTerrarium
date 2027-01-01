@@ -8,6 +8,7 @@ from pathlib import Path
 
 from kohakuterrarium.cli.uninstall.own import own_folders
 from kohakuterrarium.hosting.installs.shims import SHIM_SUBCOMMANDS
+from kohakuterrarium.utils.platform.system_program import system_program
 
 # Python with KT as its module, with the line the launcher hands on, or with a ``kt`` command.
 _KT = re.compile(
@@ -46,8 +47,7 @@ def every_process() -> list[str]:
         return _from_proc()
     command = ["/bin/ps", "-axww", "-o", "pid=,ppid=,args="]
     if sys.platform == "win32":
-        system = os.environ.get("SYSTEMROOT", r"C:\Windows")
-        program = rf"{system}\System32\WindowsPowerShell\v1.0\powershell.exe"
+        program = system_program("powershell")
         command = [program, "-NoProfile", "-NonInteractive", "-Command", _WINDOWS]
     try:
         done = subprocess.run(

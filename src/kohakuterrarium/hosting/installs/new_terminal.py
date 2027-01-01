@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from contextlib import suppress
 from pathlib import Path
 
+from kohakuterrarium.utils.platform.system_program import system_program
 from kohakuterrarium.utils.platform.user_path import saved_path
 
 WAIT_SECONDS = 10.0
@@ -31,7 +32,8 @@ def new_terminal_path(shell: str = "") -> str:
         named = Path(shell).stem.lower() in ("powershell", "pwsh")
         tell = f"[Console]::WriteLine('{_MARK}' + $env:Path)"
         utf8 = "[Console]::OutputEncoding = [Text.Encoding]::UTF8"
-        words = [shell if named else "powershell.exe", "-NoLogo", "-NonInteractive"]
+        program = shell if named else system_program("powershell")
+        words = [program, "-NoLogo", "-NonInteractive"]
         return _told([*words, "-Command", f"{utf8}; {tell}"], known) or known
     known = os.environ.get("PATH", "")
     if not (shell := shell or os.environ.get("SHELL", "")):

@@ -24,6 +24,7 @@ from kohakuterrarium.launcher.terminal import TERMINAL_ENV
 from kohakuterrarium.utils.file.atomic import read_all, read_json, remove_file
 from kohakuterrarium.utils.file.private import read_private_text, write_private_text
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.platform.system_program import system_program
 from kohakuterrarium.utils.process.identity import Match, match
 from kohakuterrarium.utils.process.interpreter import (
     bundled_runtime,
@@ -219,7 +220,7 @@ class LoginStart:
             return False
         if sys.platform == "win32":
             if not self._ended_when_asked():
-                kill = ["taskkill", "/PID", str(pid), "/T", "/F"]
+                kill = [system_program("taskkill"), "/PID", str(pid), "/T", "/F"]
                 subprocess.run(kill, capture_output=True, check=False)
         else:
             os.killpg(pid, signal.SIGTERM)

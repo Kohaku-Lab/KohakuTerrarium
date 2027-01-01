@@ -32,6 +32,7 @@ tasks and blocking calls.
 | `wording/sentences.py` | `speaker`: says the sentences of a table in the language of the user |
 | `install/` | This KT as something installed: how it got here and its commands (`kind`), what is wrong with its libraries (`health`), whether a checkout asks for others since it was installed (`checkout`), what a command says then (`trouble`) |
 | `platform/over_open.py` | `rename_over_open`: a rename over a file that another program has open, on Windows |
+| `platform/system_program.py` | `system_program`: a program of Windows itself by its whole path, whatever lies in the folder where KT was started |
 | `platform/webp.py` | `has_webp`: whether Pillow reads and writes WebP here; on Android it does neither |
 | `media_types.py` | `media_type`: the media type of a file by its name, the same on every machine; the only module that uses `mimetypes` |
 | `deleted.py` | Where a file lies that Studio deleted and that can still come back: `studio_shelf` of an account, `lies_at` for the sessions that ran with it |

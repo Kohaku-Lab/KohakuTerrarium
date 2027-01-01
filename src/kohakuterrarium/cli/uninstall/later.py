@@ -8,6 +8,7 @@ from pathlib import Path
 from kohakuterrarium import launcher
 from kohakuterrarium.hosting.installs.shims import build_plan
 from kohakuterrarium.launcher.paths import runtime_dir
+from kohakuterrarium.utils.platform.system_program import system_program
 
 _REMOVAL = Path(launcher.__file__).with_name("removal.ps1").read_text(encoding="utf-8")
 
@@ -63,10 +64,11 @@ def remove_later(paths: list[Path], when_empty: list[Path]) -> None:
         subprocess, "CREATE_NEW_PROCESS_GROUP", 0
     )
     breakaway = getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0)
+    shell = (system_program("powershell"), "-NoProfile", "-NonInteractive", "-Command")
     for flags in (base | breakaway, base):
         try:
             subprocess.Popen(  # noqa: S603 - a fixed script over our own paths
-                ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                [*shell, script],
                 creationflags=flags,
                 close_fds=True,
                 stdin=subprocess.DEVNULL,
