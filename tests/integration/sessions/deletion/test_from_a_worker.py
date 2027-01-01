@@ -10,6 +10,7 @@ import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.llm.media.stored import artifacts_folder
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.persistence.deletion import waiting_copies
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions import lifecycle
@@ -23,6 +24,9 @@ PICTURE = "generated_images/cat.png"
 def _no_index_left():
     yield
     close_session_index()
+
+
+GUEST = "guest_0123456789ab"
 
 
 async def _session_with_picture(one) -> tuple[str, Path, Path]:
@@ -40,6 +44,19 @@ async def _session_with_picture(one) -> tuple[str, Path, Path]:
     return sid, Path(store.path), mirror
 
 
+async def _guest_asks(one, sid: str, mirror: Path) -> None:
+    """An agent outside KT sits in the session and asks the user something."""
+    [ann] = one.engine.get_graph(sid).resident_ids
+    await one.service.seat_guest(ann, guest_id=GUEST, name="claude")
+    asked = {"title": "Which size?"}
+    await one.service.guest_request(GUEST, verb="ask_user", body=asked)
+    await wait_until(lambda: _asks(mirror), what="the question in the mirror")
+
+
+def _asks(session: Path) -> bool:
+    return bool(read_session_meta(session).get("open_questions", {}).get("claude"))
+
+
 def _has_picture(session: Path) -> bool:
     return (artifacts_folder(session) / PICTURE).is_file()
 
@@ -49,9 +66,11 @@ async def test_the_conversation_of_a_worker_comes_back_whole(
     tmp_path, monkeypatch, away
 ):
     """Until its days are over the worker keeps its copy, runs it no more, and what it
-    sends brings nothing back by itself, also after a restart of the host."""
+    sends brings nothing back by itself, also after a restart of the host. An agent from
+    outside that sat and asked in it does so no more."""
     async with host_and_worker(tmp_path, monkeypatch) as one:
         sid, there, mirror = await _session_with_picture(one)
+        await _guest_asks(one, sid, mirror)
         if away:
             await one.leave()
         answer = (await one.http.delete(f"/sessions/{sid}")).json()
@@ -71,6 +90,12 @@ async def test_the_conversation_of_a_worker_comes_back_whole(
         assert mirror.exists() and _has_picture(mirror)
         assert one.service.mirror.path_of(sid) == mirror
         assert not one.service.mirror.is_deleted(sid)
+        assert not _asks(mirror)
+        resumed = await one.http.post(f"/sessions/{sid}/resume", json={"on_node": "w1"})
+        assert resumed.status_code == 200, resumed.text
+        [graph] = (await one.service.runtime_graph_snapshot(now=True))["graphs"]
+        assert [creature["name"] for creature in graph["creatures"]] == ["ann"]
+        there = Path(one.engine._session_stores[sid].path)
 
         asked = {"ids": [(await one.http.delete(f"/sessions/{sid}")).json()["aside"]]}
         await one.http.post("/sessions/deleted/delete", json=asked)

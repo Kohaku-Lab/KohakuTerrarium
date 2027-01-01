@@ -7,8 +7,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from kohakuterrarium.api import deps, old_deleted
+from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.upkeep import old_deleted
 from kohakuterrarium.cli.entry import ui
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.deletion import delete_row

@@ -30,6 +30,7 @@ from kohakuterrarium.studio.persistence.artifacts.use import (
 )
 from kohakuterrarium.studio.persistence.kin import Relations
 from kohakuterrarium.studio.persistence.recently_deleted.days import days_kept
+from kohakuterrarium.studio.persistence.recently_deleted.guests import end_visits
 from kohakuterrarium.studio.persistence.session_index.current import (
     EntriesSoFar,
     current_index,
@@ -230,9 +231,12 @@ def is_over(entry: Entry, days: int, now: float | None = None) -> bool:
 def take_back(entry: Entry) -> dict[str, Path]:
     """Bring the sessions of ``entry`` back; the file of each, by the name it had.
 
-    One whose name somebody else has by now comes back with another one.
+    One whose name somebody else has by now comes back with another one. Agents outside
+    KT that were in them are so no more.
     """
     back = bring_back(entry)
+    for path in back.values():
+        end_visits(path)
     listed = PathList(entry.root / MIRROR_FOLDER / SAVED_PATHS_FILE)
     for session_id, path in continued_by(entry, back).items():
         listed.add(session_id, path)

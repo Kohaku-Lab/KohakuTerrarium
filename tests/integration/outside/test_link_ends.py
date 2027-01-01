@@ -237,7 +237,9 @@ async def test_every_end_of_a_visit(tmp_path, monkeypatch):
         await kt.ask("DELETE", f"/{copy.json()['name']}")
         assert "\nada  " in (await agent.run("who"))[1]
 
-        # Closed, the session only waits for the user; deleted, the visit is over.
+        # Closed, the session only waits for the user; deleted, the visit is over, also
+        # when the session comes back: nobody sits in it, and nobody asks.
+        assert (await agent.run("ask", "user", "Which size?"))[0] == 0
         await kt.ask("DELETE", f"/active/{row['runtime_id']}")
         code, said = await agent.run("who")
         assert code == 1 and "not open now" in said
@@ -247,10 +249,17 @@ async def test_every_end_of_a_visit(tmp_path, monkeypatch):
         waiting = asyncio.create_task(agent.run("wait"))
         links = Path(agent.env["KT_LINK_HOME"])
         await wait_until(lambda: any(links.glob("claude.*.wait")), timeout=30)
-        await kt.ask("DELETE", f"/{name}")
+        deleted = await kt.ask("DELETE", f"/{name}")
         code, said = await waiting
         assert code == 1 and "the session is gone" in said and "Stop your work" in said
         assert not settings.exists() and not (links / "claude.json").exists()
+        assert (await agent.run(*line.split()))[0] == 1
+        await kt.ask("POST", "/deleted/restore", ids=[deleted["aside"]])
+        await kt.ask("POST", f"/{name}/resume")
+        row = await kt.open()
+        assert row["questions"] == []
+        listed = await kt.ask("GET", f"/{row['runtime_id']}/guests")
+        assert (listed["guests"], listed["invitations"]) == ([], [])
         assert (await agent.run(*line.split()))[0] == 1
     finally:
         for program in (first, second):
