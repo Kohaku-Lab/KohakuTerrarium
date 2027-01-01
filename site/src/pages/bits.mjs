@@ -28,8 +28,8 @@ export const data = (value) => `<script type="application/json" id="page-data">$
 /** A config file; the lines that inherit are marked. */
 export const config = (text) => escape(text).replace(/^(\s*(?:- )?)(base_config|no_inherit)(:.*)$/gm, '$1<b>$2$3</b>')
 
-/** The end of a page: every entry of the menu, with `here` marked, then licence and maker. */
+/** The end of a page: every entry of the menu, with `here` marked, then licence, maker and privacy. */
 export function foot(t, code, here) {
   const pages = menu(code).map(({ name, page, href }) => `<a href="${href}"${here && page === here ? ' aria-current="page"' : ''}>${t(name)}</a>`)
-  return `<footer class="foot"><nav aria-label="${plain(t('menu.h'))}">${pages.join('')}<a href="${SOURCE}">GitHub</a></nav><p>${t('foot.lic')}</p><p>${t('foot.lab')}</p></footer>`
+  return `<footer class="foot"><nav aria-label="${plain(t('menu.h'))}">${pages.join('')}<a href="${SOURCE}">GitHub</a></nav><p>${t('foot.lic')}</p><p>${t('foot.lab')} · ${t('foot.privacy')}</p></footer>`
 }
