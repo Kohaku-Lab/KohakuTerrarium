@@ -2,7 +2,7 @@
 
 [English](en.md) · [简体中文](zh-CN.md)
 
-這一版讓刪掉的對話救得回來，並做了一些 [3.0.7](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/tag/v3.0.7) 之後的修正。下載下面的檔案，或用[網站](https://terrarium.kohaku-lab.org)上的那一行指令安裝。
+這一版讓刪掉的對話救得回來、配對過的手機不再掉配對，並做了一些 [3.0.7](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/tag/v3.0.7) 之後的修正。下載下面的檔案，或用[網站](https://terrarium.kohaku-lab.org)上的那一行指令安裝。
 
 特別謝謝 @cyber-meow 修好兩個問題（#893、#894），@172908710 回報名稱和 nightly 更新的問題（#907、#892），以及 @kevin-zf1123 建議把中文寫得更清楚（#904）。
 
@@ -20,6 +20,12 @@
 - 開新對話時要等的地方變少了。KT 的資料放在慢的硬碟上時最感覺得出來。
 
 ## 修正
+
+### 手機和其他裝置
+
+- 配對過的手機會一直保持配對。以前這些情況可能掉配對：KT 啟動時手機上的網頁或 app 正開著、家用網路裡同一台電腦跑著兩個 KT，或換網址時回覆剛好沒收到。同一台電腦跑兩個 KT 的話，Android app 也要更新。
+- 開了帳號功能時，常用的瀏覽器會一直保持登入。以前 90 天後要重新輸入密碼。
+- 電腦在家用網路換了位址，或重開後拿到新的臨時 Cloudflare 網址時，還是要重新配對。
 
 ### 對話
 

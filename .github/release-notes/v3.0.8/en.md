@@ -2,7 +2,7 @@
 
 [繁體中文](zh-TW.md) · [简体中文](zh-CN.md)
 
-Deleted conversations can be brought back, and more repairs after [3.0.7](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/tag/v3.0.7). Install with the files below or the line on [the website](https://terrarium.kohaku-lab.org).
+Deleted conversations can be brought back, paired phones stay paired, and more repairs after [3.0.7](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/tag/v3.0.7). Install with the files below or the line on [the website](https://terrarium.kohaku-lab.org).
 
 Many thanks to @cyber-meow, who repaired two faults (#893, #894), to @172908710, who reported the ones with names and nightly updates (#907, #892), and to @kevin-zf1123, who asked for clearer Chinese (#904).
 
@@ -20,6 +20,12 @@ Many thanks to @cyber-meow, who repaired two faults (#893, #894), to @172908710,
 - A new conversation opens with fewer waits. You notice it most when KT keeps its data on a slow disk.
 
 ## Fixes
+
+### Phones and other devices
+
+- A paired phone stays paired. It could lose its pairing when its page or app was open while KT started, when two KTs ran on one computer on your home network, or when it changed addresses and an answer got lost. For two KTs on one computer, update the Android app too.
+- With accounts on, a browser you use stays signed in. Before, it asked for the password again after 90 days.
+- You still pair anew when the computer gets another address at home, or a temporary Cloudflare address after a restart.
 
 ### Conversations
 
