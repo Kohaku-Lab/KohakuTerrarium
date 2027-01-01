@@ -7,12 +7,13 @@ vi.mock("@/features/studio/store/api", () => ({
   workspaceAPI: { get: vi.fn() },
   starterAPI: { list: vi.fn(async () => []) },
   raiseAPI: { begin: vi.fn() },
-  deletedAPI: { put: vi.fn(), list: vi.fn(), restore: vi.fn(), end: vi.fn() },
+  deletedAPI: { put: vi.fn() },
 }))
 
 import StudioRailNav from "@/features/studio/app/rail/StudioRailNav.vue"
 import StudioStart from "@/features/studio/start/StudioStart.vue"
 import { deletedAPI, workspaceAPI } from "@/features/studio/store/api"
+import api from "@/platform/api/api"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { useNotificationsStore } from "@/state/attention/notifications"
 import { useTabsStore } from "@/state/tabs/tabs"
@@ -44,6 +45,13 @@ const ROW = {
   bytes: 9,
 }
 
+// What the server answers about the deleted: the list, and who came back.
+const shelf = { list: vi.fn(), restore: vi.fn() }
+const answer = (calls) => (path) =>
+  path in calls ? calls[path]().then((data) => ({ data })) : Promise.reject(new Error(path))
+vi.spyOn(api, "get").mockImplementation(answer({ "/studio/deleted": shelf.list }))
+vi.spyOn(api, "post").mockImplementation(answer({ "/studio/deleted/restore": shelf.restore }))
+
 let on
 beforeEach(() => {
   on?.unmount()
@@ -51,15 +59,15 @@ beforeEach(() => {
   setActivePinia(createPinia())
   localStorage.clear()
   _resetStudioRouteForTests()
-  deletedAPI.list.mockReset().mockResolvedValue({ items: [], bytes: 0, days: 30 })
+  shelf.list.mockReset().mockResolvedValue({ items: [], bytes: 0, days: 30 })
   deletedAPI.put.mockReset().mockImplementation(async () => {
     workspaceAPI.get.mockResolvedValue(WITHOUT)
-    deletedAPI.list.mockResolvedValue({ items: [ROW], bytes: 9, days: 30 })
+    shelf.list.mockResolvedValue({ items: [ROW], bytes: 9, days: 30 })
     return { aside: "a1", days: 30, users: { creatures: ["Twin"], teams: ["morning"], gems: [] } }
   })
-  deletedAPI.restore.mockReset().mockImplementation(async () => {
+  shelf.restore.mockReset().mockImplementation(async () => {
     workspaceAPI.get.mockResolvedValue(SUMMARY)
-    deletedAPI.list.mockResolvedValue({ items: [], bytes: 0, days: 30 })
+    shelf.list.mockResolvedValue({ items: [], bytes: 0, days: 30 })
     return { restored: [{ name: "post", was: "post", title: "Post" }], failed: [] }
   })
 })
@@ -142,7 +150,7 @@ describe("deleting in Studio", () => {
   })
 
   it("asks beforehand only where deleted things are not kept", async () => {
-    deletedAPI.list.mockResolvedValue({ items: [], bytes: 0, days: 0 })
+    shelf.list.mockResolvedValue({ items: [], bytes: 0, days: 0 })
     const asked = vi.spyOn(ElMessageBox, "confirm").mockRejectedValue("cancel")
     await open(StudioStart)
     await at("studio-more-Post").trigger("click")
