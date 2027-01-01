@@ -9,6 +9,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.process.interpreter import own_module
 
 logger = get_logger(__name__)
 
@@ -88,7 +89,7 @@ class Permissions:
 
     async def _ask(self, *names: str) -> None:
         module = "kohakuterrarium.computer.macos.hand.asking"
-        command = [sys.executable, "-m", module, *names]
+        command = [sys.executable, *own_module(module, *names)]
         said = await self._run(command, self._environment())
         try:
             self._known = Rights(**json.loads(said))

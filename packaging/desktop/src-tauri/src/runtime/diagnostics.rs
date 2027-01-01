@@ -158,7 +158,7 @@ pub fn collect(app: &AppHandle) -> Vec<(String, String)> {
             "doctor.txt".into(),
             run_captured(
                 app,
-                &["-m", "kohakuterrarium.launcher", "doctor"],
+                &["-P", "-m", "kohakuterrarium.launcher", "doctor"],
                 DOCTOR_TIMEOUT,
             ),
         ),

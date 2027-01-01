@@ -255,7 +255,7 @@ def compile_release(version_root: Path) -> None:
     modules = site_packages_dir(version_root)
     try:
         subprocess.run(
-            [sys.executable, "-m", "compileall", "-qq", "-j4", str(modules)],
+            [sys.executable, "-I", "-m", "compileall", "-qq", "-j4", str(modules)],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,

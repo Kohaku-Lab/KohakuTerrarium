@@ -16,7 +16,7 @@ from kohakuterrarium.mcp_server.endpoint import Endpoint, EndpointStore
 from kohakuterrarium.mcp_server.patience import Patience
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
-from kohakuterrarium.utils.process.interpreter import python_command
+from kohakuterrarium.utils.process.interpreter import own_module, python_command
 
 misfit = deferred("kohakuterrarium.utils.install.trouble:misfit")
 
@@ -216,8 +216,7 @@ def _start(
             process = subprocess.Popen(
                 [
                     *python_command(),
-                    "-m",
-                    "kohakuterrarium.serving.mcp",
+                    *own_module("kohakuterrarium.serving.mcp"),
                     *store.server_arguments,
                     "--run-id",
                     run_id,

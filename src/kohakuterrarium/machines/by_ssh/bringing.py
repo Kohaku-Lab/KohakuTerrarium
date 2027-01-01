@@ -9,6 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
+from kohakuterrarium.launcher.interpreter_mode import own_code
 from kohakuterrarium.hypha.lines.python import VERSION as PYTHON
 from kohakuterrarium.hypha.lines.python import archive_for
 from kohakuterrarium.hypha.link import Link, LinkStream
@@ -35,7 +36,7 @@ _MB = 1024 * 1024
 SIZE, BESIDE = 700, 100
 # pip of this computer, which chooses the libraries for the other one.
 _FOR_THERE = (
-    "import json,sys;import pip._vendor.packaging.markers as m;"
+    "import json;import pip._vendor.packaging.markers as m;"
     "own,there=m.default_environment,json.loads(sys.argv.pop(1));"
     "m.default_environment=lambda:{**own(),**there};"
     "from pip._internal.cli.main import main;sys.exit(main(sys.argv[1:]))"
@@ -194,7 +195,7 @@ def _download(kt: Packed, facts: dict[str, Any], folder: Path) -> None:
     }
     kinds = [word for kind in platforms(facts) for word in ("--platform", kind)]
     command = [
-        *(*python_command(), "-c", _FOR_THERE, json.dumps(there), "download"),
+        *(*python_command(), *own_code(_FOR_THERE, json.dumps(there), "download")),
         *("--only-binary", ":all:", "--python-version", minor, "--implementation"),
         *("cp", "--abi", f"cp{minor.replace('.', '')}", "--abi", "abi3"),
         *("--abi", "none", *kinds, "-d", str(folder), str(wheel)),

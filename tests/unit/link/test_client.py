@@ -832,7 +832,7 @@ class TestInstructions:
     def test_an_invitation_names_the_address_the_agent_reaches(self):
         lines = invitation_text("aa-bb", "http://box:9/").splitlines()
         assert "kt-link join aa-bb --at http://box:9" in lines
-        [fetch] = [line for line in lines if line.startswith("python -c")]
+        [fetch] = [line for line in lines if line.startswith("python -I -c")]
         assert "'http://box:9/api/link/kt-link.py', 'kt-link.py'" in fetch
         # Without $, backticks or ! the line means the same in every shell.
         assert not set("$`!%") & set(fetch)

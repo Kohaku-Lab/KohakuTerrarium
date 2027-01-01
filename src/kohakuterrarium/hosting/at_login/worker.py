@@ -29,6 +29,7 @@ from kohakuterrarium.utils.process.interpreter import (
     bundled_runtime,
     drop_verbatim_prefix,
     is_briefcase_runtime,
+    own_module,
     python_command,
 )
 
@@ -171,12 +172,13 @@ class LoginStart:
         this one took its place; False when nothing had to change."""
         order = self.order()
         command = order.get("command", [])
-        if not self.is_on() or "-m" not in command:
+        at = keeper.module_at(command)
+        if not self.is_on() or not at:
             return False
         if all(os.path.exists(p) and not is_replaced(p) for p in self.programs()):
             return False
         environment = order.get("env", {})
-        fresh = start_order(command[command.index("-m") + 2 :], environment)
+        fresh = start_order(command[at + 1 :], environment)
         self.add({**order, **fresh, "env": {**environment, **fresh["env"]}})
         return True
 
@@ -363,7 +365,7 @@ def start_order(words: list[str], environment: Mapping[str, str]) -> dict[str, A
             "KT_BOOTSTRAP_DIR": bootstrap,
             TERMINAL_ENV: "1",
         }
-    command = [*_python(), "-m", module, *words]
+    command = [*_python(), *own_module(module, *words)]
     return {"command": command, "env": env, "without": list(SETTING_NAMES)}
 
 

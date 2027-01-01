@@ -12,7 +12,7 @@ from kohakuterrarium.machines.node.apart.order import END, NodeOrder
 from kohakuterrarium.session.run_state import is_left_alone
 from kohakuterrarium.studio.identity.node_settings import runs_separate
 from kohakuterrarium.utils.logging import get_logger, log_dir, log_file_name
-from kohakuterrarium.utils.process.interpreter import python_command
+from kohakuterrarium.utils.process.interpreter import own_module, python_command
 from kohakuterrarium.utils.process.name import process_name
 
 logger = get_logger(__name__)
@@ -44,7 +44,7 @@ def _start() -> subprocess.Popen:
     """Start a process that loads its modules and then waits for its order."""
     command, environment = _interpreter()
     return subprocess.Popen(
-        [*command, "-m", ENTRY],
+        [*command, *own_module(ENTRY)],
         stdin=subprocess.PIPE,
         env=environment,
         # A window of its own would take Ctrl+C, which is for the host alone.

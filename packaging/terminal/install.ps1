@@ -124,7 +124,7 @@ function Install-KohakuTerrarium {
 
         # the same last step as in setup.nsi: the release, the kt commands, PATH, and
         # what remembers the runtime before
-        $install = @("-m", "kohakuterrarium.launcher", "--install", "--channel", $channel, "--add-commands")
+        $install = @("-P", "-m", "kohakuterrarium.launcher", "--install", "--channel", $channel, "--add-commands")
         if ($env:KT_FEED_URL) { $install += @("--feed-url", $env:KT_FEED_URL) }
         & $python @install | Out-Host
         if ($LASTEXITCODE -ne 0) { throw "KohakuTerrarium did not install (see above)" }
@@ -157,7 +157,7 @@ try:
 except Exception:
     sys.exit(1)
 '@
-    & $python -s -c $code $bootstrap @args
+    & $python -s -P -c $code $bootstrap @args
     if ($LASTEXITCODE -ne 0) { Write-Host $plain }
     $global:LASTEXITCODE = 0
 }
@@ -316,7 +316,7 @@ function Test-KtRuntime([string] $dir, [string] $wanted) {
     if ([System.IO.File]::ReadAllText($record).Trim() -ne $wanted) { return $false }
     $code = "import sys; sys.path.insert(0, sys.argv[1]); import kohakuterrarium.launcher"
     try {
-        & $python -s -c $code (Join-Path $dir "bootstrap") 2>&1 | Out-Null
+        & $python -s -P -c $code (Join-Path $dir "bootstrap") 2>&1 | Out-Null
         return $LASTEXITCODE -eq 0
     } catch { return $false }
 }

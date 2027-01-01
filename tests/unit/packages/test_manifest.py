@@ -25,9 +25,10 @@ from kohakuterrarium.packages.manifest import (
     get_package_framework_hints,
     renew_libraries,
 )
+from kohakuterrarium.utils.process.interpreter import own_module
 from tests.helpers.system.programs import answer_programs
 
-PIP = [sys.executable, "-m", "pip", "install"]
+PIP = [sys.executable, *own_module("pip", "install")]
 CONFLICT = b"""ERROR: Cannot install demo-lib==2.0.0 because of conflicting dependencies.
 The conflict is caused by:
     demo-lib 2.0.0 depends on demo-shipped>=2.0
@@ -44,8 +45,9 @@ class _Programs:
 
     def run(self, command, **_):
         self.commands.append(command)
-        if "-c" in command:
-            pins = Path(command[command.index("-c") + 1]).read_text(encoding="utf-8")
+        asked = command[command.index("pip") :] if "pip" in command else []
+        if "-c" in asked:
+            pins = Path(asked[asked.index("-c") + 1]).read_text(encoding="utf-8")
             self.constraints.append(set(pins.split()))
         for word, stderr in self.fail.items():
             if word in command:
@@ -91,8 +93,8 @@ def test_an_update_asks_for_newer_libraries_but_not_for_those_of_kt(programs, pa
     (package / "requirements.txt").write_text("--index-url https://x.test\nblack\n")
     assert renew_libraries(package) == []
     [command] = programs.commands
-    assert command[:5] == [*PIP, "--upgrade"]
-    assert [one for one in command[7:]] == ["pytest<99,>=1"]
+    assert command[: len(PIP) + 1] == [*PIP, "--upgrade"]
+    assert [one for one in command[len(PIP) + 3 :]] == ["pytest<99,>=1"]
     assert any(one.startswith("httpx") for one in programs.constraints[0])
 
 
@@ -107,7 +109,7 @@ def test_an_interpreter_without_pip(programs, package, monkeypatch, uv):
         done = run(command, **options)
         if "ensurepip" in command:
             has_pip.append(True)
-        elif command[:3] == ["py", "-m", "pip"] and not has_pip:
+        elif command[0] == "py" and "pip" in command and not has_pip:
             raise subprocess.CalledProcessError(
                 1, command, stderr=b"No module named pip"
             )
@@ -120,8 +122,8 @@ def test_an_interpreter_without_pip(programs, package, monkeypatch, uv):
         assert programs.commands[1:] == [by_uv]
         return
     assert programs.commands[1:] == [
-        ["py", "-m", "ensurepip", "--default-pip"],
-        ["py", "-m", "pip", "install", "rich", "httpx"],
+        ["py", *own_module("ensurepip", "--default-pip")],
+        ["py", *own_module("pip", "install", "rich", "httpx")],
     ]
     has_pip.clear()
     programs.fail = {"ensurepip": b"nope"}
@@ -199,9 +201,14 @@ class TestShippedRelease:
         _install_python_deps(package)
         declared, listed = programs.commands
         for command in (declared, listed):
-            assert command[:7] == [*PIP, "--prefix", release["prefix"], "-c"]
-        assert declared[8:] == ["rich", "httpx"]
-        assert listed[8:] == ["-r", str(package / "requirements.txt")]
+            assert command[: len(PIP) + 3] == [
+                *PIP,
+                "--prefix",
+                release["prefix"],
+                "-c",
+            ]
+        assert declared[len(PIP) + 4 :] == ["rich", "httpx"]
+        assert listed[len(PIP) + 4 :] == ["-r", str(package / "requirements.txt")]
         pins = {"demo-shipped==1.0.0", "Demo_Lib==2.0.0"}
         assert programs.constraints == [pins, pins]
 

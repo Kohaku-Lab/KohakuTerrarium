@@ -26,7 +26,8 @@ pub fn outcome(line: &str) -> Option<Result<(), String>> {
 
 /// Run the launcher's repair module with the bundled interpreter, relaying its progress.
 pub fn run(app: &AppHandle) -> Result<(), String> {
-    let mut command = backend::python_command(app, &["-m", "kohakuterrarium.launcher.repair"])?;
+    let module = "kohakuterrarium.launcher.repair";
+    let mut command = backend::python_command(app, &["-P", "-m", module])?;
     let mut child = command
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

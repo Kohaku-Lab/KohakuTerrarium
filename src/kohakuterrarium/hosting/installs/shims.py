@@ -134,7 +134,7 @@ def _runtime_wrapper_content(
             f'set "KT_PYTHON={python}"\nset "KT_BOOTSTRAP_DIR={bootstrap}"\n'
             f'set "{TERMINAL_ENV}=1"\n'
             # on one line: cmd reads on in this file, which may be another one by then
-            f'"{python}" -m kohakuterrarium.launcher{sub} %* '
+            f'"{python}" -P -m kohakuterrarium.launcher{sub} %* '
             "& call exit /b %%ERRORLEVEL%%\n"
         )
     # the runtime is named again so `kt shims` / `kt self-update` from here know it
@@ -142,7 +142,7 @@ def _runtime_wrapper_content(
         f"#!/bin/sh\n# {KT_SHIM_MARKER}\n"
         f'PYTHONPATH="{bootstrap}" PYTHONNOUSERSITE=1 '
         f'KT_PYTHON="{python}" KT_BOOTSTRAP_DIR="{bootstrap}" {TERMINAL_ENV}=1 '
-        f'exec "{python}" -m kohakuterrarium.launcher{sub} "$@"\n'
+        f'exec "{python}" -P -m kohakuterrarium.launcher{sub} "$@"\n'
     )
 
 

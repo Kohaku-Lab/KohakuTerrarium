@@ -79,7 +79,13 @@ HOLDS = {
 
 @pytest.fixture
 def kt(tmp_path):
-    return Kt(tmp_path / "home", SCRIPT)
+    """It is used in a folder whose files are called like libraries of KT."""
+    kt, read = Kt(tmp_path / "home", SCRIPT), tmp_path / "read"
+    for name in ("click", "httpx", "platform", "psutil", "yaml"):
+        note = f"open({str(read)!r}, 'a').write('{name} ')\nraise ImportError\n"
+        (kt.work / f"{name}.py").write_text(note, "utf-8")
+    yield kt
+    assert not read.exists(), read.read_text("utf-8")
 
 
 def _said(kt, *args, ends=0, lines=""):

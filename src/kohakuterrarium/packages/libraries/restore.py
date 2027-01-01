@@ -32,7 +32,7 @@ from kohakuterrarium.packages.manifest import _install_python_deps, named_librar
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.process.interpreter import python_command
+from kohakuterrarium.utils.process.interpreter import own_module, python_command
 
 requirements = deferred_module("packaging.requirements")
 
@@ -183,7 +183,7 @@ def _loads_here(found: importlib.metadata.Distribution) -> bool:
 
 
 def _uninstall(names: list[str]) -> None:
-    command = [*python_command(), "-m", "pip", "uninstall", "--yes", *names]
+    command = [*python_command(), *own_module("pip", "uninstall", "--yes", *names)]
     done = subprocess.run(command, capture_output=True)
     if done.returncode:
         said = done.stderr.decode(errors="replace")[-500:]

@@ -18,7 +18,9 @@ HAS_NEWS = 42
 # What Claude Code runs as its hook. Ending with 2 wakes it, so nothing but news may do
 # that: not an error, and not a program that is gone.
 _HOOK = f"""\
-import os, runpy, sys
+import sys
+sys.path[:] = [one for one in sys.path if one]
+import os, runpy
 sys.argv = sys.argv[1:]
 try:
     if os.path.exists(sys.argv[0]):
