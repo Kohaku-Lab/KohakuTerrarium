@@ -11,7 +11,7 @@
         <LookFace :id="faces[folderOf(c)]" :size="20" class="-ml-0.5 shrink-0"><span :class="CREATURE_ICON" class="shrink-0 text-iolite" /></LookFace><span class="truncate">{{ c.name }}</span>
         <SideMark :mark="marks.creatures[folderOf(c)]" class="shrink-0" />
       </button>
-      <MoreButton v-if="has" :name="c.name" class="st-rail-more" :data-test="`studio-rail-more-${c.name}`" @click="open($event, creatureThing(c))" />
+      <MoreButton :name="c.name" class="st-rail-more" :data-test="`studio-rail-more-${c.name}`" @click="open($event, creatureThing(c))" />
     </div>
 
     <template v-if="terrariums.length">
@@ -23,7 +23,7 @@
           <span :class="TERRARIUM_ICON" class="shrink-0 text-taaffeite" /><span class="truncate">{{ tr.name }}</span>
           <SideMark :mark="marks.teams[teamFolderOf(tr)]" class="shrink-0" />
         </button>
-        <MoreButton v-if="has" :name="tr.name" class="st-rail-more" :data-test="`studio-rail-more-${tr.name}`" @click="open($event, teamThing(tr))" />
+        <MoreButton :name="tr.name" class="st-rail-more" :data-test="`studio-rail-more-${tr.name}`" @click="open($event, teamThing(tr))" />
       </div>
     </template>
 
@@ -39,7 +39,7 @@
           <span class="truncate">{{ m.name }}</span>
           <span v-if="m.users && !m.users.length" class="ml-auto w-1.5 h-1.5 rounded-full bg-amber shrink-0" :title="t('studioApp.overview.unused')" />
         </button>
-        <MoreButton v-if="has" :name="m.name" class="st-rail-more" :data-test="`studio-rail-more-${m.name}`" @click="open($event, partThing(m))" />
+        <MoreButton :name="m.name" class="st-rail-more" :data-test="`studio-rail-more-${m.name}`" @click="open($event, partThing(m))" />
       </div>
     </template>
     <ThingMenu :menu="menu" @close="menu = null" />
@@ -51,9 +51,9 @@ import { computed } from "vue"
 
 import StudioWorkspaceMenu from "@/features/studio/app/rail/StudioWorkspaceMenu.vue"
 import { CREATURE_ICON, MODULE_KINDS, TERRARIUM_ICON, folderOf, teamFolderOf, workspaceModules } from "@/features/studio/app/studioKinds"
-import MoreButton from "@/features/studio/deleting/MoreButton.vue"
-import ThingMenu from "@/features/studio/deleting/ThingMenu.vue"
-import { creatureThing, partThing, teamThing, useThingMenu } from "@/features/studio/deleting/useThingMenu"
+import MoreButton from "@/features/studio/thing/MoreButton.vue"
+import ThingMenu from "@/features/studio/thing/ThingMenu.vue"
+import { creatureThing, partThing, teamThing, useThingMenu } from "@/features/studio/thing/useThingMenu"
 import { goStudio, useStudioRoute } from "@/state/tabs/useStudioRoute"
 import LookFace from "@/features/looks/figure/LookFace.vue"
 import SideMark from "@/features/studio/design/frame/SideMark.vue"
@@ -73,7 +73,7 @@ const ws = useStudioWorkspaceStore()
 const { route } = useStudioRoute()
 const marks = useMarks()
 const faces = useFaces()
-const { menu, has, open } = useThingMenu()
+const { menu, open } = useThingMenu()
 
 const isOpen = (view, name, kind) => route.value.view === view && route.value.name === name && (!kind || route.value.kind === kind)
 

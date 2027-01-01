@@ -31,7 +31,7 @@ Python and HTTP: [Session files for programs](session-files.md).
 | Give it to somebody, or keep it as a file | **History** → the session's menu (`···`) → **Export as a session file**, **a web page** or **Markdown** | `/export` | |
 | Give a copy to another account of the same server | **History** → the session's menu (`···`) → **Give a copy to…**; see [Give somebody a copy](give-a-copy.md) | `/give` | `kt admin users give` |
 | Open one that somebody gave you | **History** → **Open a session file** | | `kt resume <file>` |
-| Delete it | **History** → the session's menu (`···`) → **Delete** | The launcher, or `/sessions` | |
+| Delete it | **History** → the session's menu (`···`) → **Delete**, or a right click on its only creature beside the chat → **Delete this conversation** | The launcher, or `/sessions` | |
 | Bring a deleted one back | **Restore** in the notice right after it, or **History** → **Recently deleted** | The launcher, or `/deleted` | |
 | Delete several | **History** → **Select several**; on a phone it is in the sheet beside the search | | |
 | Keep sessions in another folder | | | `KT_SESSION_DIR`, or `--session <file>` for one run |

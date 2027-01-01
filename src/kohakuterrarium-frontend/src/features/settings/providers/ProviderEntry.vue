@@ -1,6 +1,6 @@
 <template>
   <div class="provider-row px-4 py-3 flex flex-col gap-3" :data-place="`provider:${id}`" :data-provider-state="state.kind">
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-2" @contextmenu="openRowMenu">
       <div class="flex-1 min-w-0">
         <p class="m-0 flex flex-wrap items-baseline gap-x-2">
           <span class="kt-text-body font-medium text-warm-800 dark:text-warm-100 [overflow-wrap:anywhere]" data-provider-name>{{ name }}</span>
@@ -13,7 +13,7 @@
       </div>
       <slot name="action" />
       <el-dropdown v-if="shownItems.length" class="shrink-0 -mr-2.5 [@media(pointer:coarse)]:-mr-3.5" trigger="click" placement="bottom-end" @command="(item) => item.run()">
-        <button type="button" class="btn-icon !w-9 !h-9" :title="t('settings.providers.more')" :aria-label="`${t('settings.providers.more')}: ${name}`" data-provider-menu><span class="i-carbon-overflow-menu-horizontal" aria-hidden="true" /></button>
+        <button type="button" class="btn-icon !w-9 !h-9" :title="t('settings.providers.more')" :aria-label="`${t('settings.providers.more')}: ${name}`" data-row-more data-provider-menu><span class="i-carbon-overflow-menu-horizontal" aria-hidden="true" /></button>
         <template #dropdown>
           <el-dropdown-menu>
             <el-dropdown-item v-for="item in shownItems" :key="item.id" :command="item" :data-provider-do="item.id">{{ item.label }}</el-dropdown-item>
@@ -29,6 +29,7 @@
 <script setup>
 import { computed } from "vue"
 
+import { openRowMenu } from "@/design/menu/rowMenu"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

@@ -1,6 +1,6 @@
 <template>
   <ul class="kt-v2-card m-0 p-0 list-none overflow-hidden divide-y divide-[var(--v2-line)]">
-    <li v-for="machine in machines" :key="machine.key" class="px-4 py-3 flex flex-col gap-1" :data-test="machine.test">
+    <li v-for="machine in machines" :key="machine.key" class="px-4 py-3 flex flex-col gap-1" :data-test="machine.test" @contextmenu="openRowMenu">
       <div class="flex items-center gap-3">
         <span class="shrink-0 w-4 h-4" :class="machine.icon" aria-hidden="true" />
         <div class="flex-1 min-w-0">
@@ -34,6 +34,7 @@
 <script setup>
 import { computed } from "vue"
 
+import { openRowMenu } from "@/design/menu/rowMenu"
 import KButton from "@/design/ActionButton.vue"
 import { clockNote } from "@/features/cluster/clockNote"
 import { machineName } from "@/state/machines/machineName"

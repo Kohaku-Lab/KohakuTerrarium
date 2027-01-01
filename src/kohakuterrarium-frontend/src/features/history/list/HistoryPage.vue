@@ -83,7 +83,7 @@
               <span class="truncate font-medium">{{ head.id ? head.name || head.id : t("lab.history.noProject") }}</span>
               <span class="font-mono text-warm-500">{{ head.rows.length }}</span>
             </li>
-            <li v-else class="kt-v2-line border-b last:border-b-0 history-row grid items-center gap-x-3 px-4 py-2.5 hover:bg-warm-200/60 dark:hover:bg-warm-800/40" :class="choosing ? ['cursor-pointer select-none', isChosen(r) ? 'bg-iolite/10 dark:bg-iolite/20' : ''] : ''" :data-test="`history-row-${r.key}`" @click="choosing && pick(r, $event.shiftKey)">
+            <li v-else class="kt-v2-line border-b last:border-b-0 history-row grid items-center gap-x-3 px-4 py-2.5 hover:bg-warm-200/60 dark:hover:bg-warm-800/40" :class="choosing ? ['cursor-pointer select-none', isChosen(r) ? 'bg-iolite/10 dark:bg-iolite/20' : ''] : ''" :data-test="`history-row-${r.key}`" @contextmenu="openRowMenu" @click="choosing && pick(r, $event.shiftKey)">
               <input v-if="choosing" type="checkbox" :class="BOX" class="mx-0.5" :checked="isChosen(r)" :aria-label="r.label" data-test="history-pick" @click.stop="pick(r, $event.shiftKey)" />
               <span v-else-if="r.damage" class="i-carbon-warning-alt mx-0.5" :class="r.damage === 'unreadable' ? 'text-coral' : 'text-amber'" />
               <button v-else type="button" class="w-5 h-5 flex items-center justify-center rounded text-warm-500 hover:text-iolite hover:bg-iolite/10" :aria-expanded="expanded.has(r.key)" :title="expanded.has(r.key) ? t('lab.history.hideQuote') : t('lab.history.showQuote')" :aria-describedby="`history-label-${r.key}`" data-test="history-expand" @click="toggle(r.key)">
@@ -138,7 +138,7 @@
                 <button v-if="r.damage !== 'unreadable'" type="button" class="!text-iolite dark:!text-iolite-light" :class="[GHOST, resuming && resuming !== r.key ? 'opacity-50' : '']" :disabled="!!resuming" data-test="history-resume" :aria-describedby="`history-label-${r.key}`" @click="act('resume', r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
                 <button v-if="r.damage" type="button" :class="GHOST" data-test="history-delete" @click="act('delete', r)"><span class="i-carbon-trash-can text-coral" />{{ t("common.delete") }}</button>
                 <el-dropdown v-else trigger="click" :persistent="false" :popper-options="WITHIN_THE_WINDOW" @command="(command) => act(command, r)">
-                  <button type="button" :class="GHOST" :title="t('common.more')" :aria-label="`${t('common.more')}: ${r.label}`" :data-control="`history.more:${r.key}`" data-test="history-more"><span class="i-carbon-overflow-menu-horizontal" /></button>
+                  <button type="button" :class="GHOST" :title="t('common.more')" :aria-label="`${t('common.more')}: ${r.label}`" :data-control="`history.more:${r.key}`" data-row-more data-test="history-more"><span class="i-carbon-overflow-menu-horizontal" /></button>
                   <template #dropdown>
                     <el-dropdown-menu>
                       <el-dropdown-item command="resumeInspector" :disabled="!!resuming"><span class="i-carbon-radar mr-1" />{{ t(r.live ? "lab.history.openInspector" : "lab.history.resumeInspector") }}</el-dropdown-item>
@@ -177,6 +177,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from "vue"
 
+import { openRowMenu } from "@/design/menu/rowMenu"
 import Segments from "@/design/choice/Segments.vue"
 import { canGive } from "@/features/canvas/giving/giveCopy"
 import RecentlyDeleted from "@/features/history/list/deletion/RecentlyDeleted.vue"

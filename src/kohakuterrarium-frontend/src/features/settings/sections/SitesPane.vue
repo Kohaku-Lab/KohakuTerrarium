@@ -29,7 +29,7 @@
           </thead>
           <tbody>
             <template v-for="site in cluster.sites" :key="site.nodeId">
-              <tr :class="line(site.nodeId)" class="hover:bg-warm-200/60 dark:hover:bg-warm-800/30">
+              <tr :class="line(site.nodeId)" @contextmenu="openRowMenu" class="hover:bg-warm-200/60 dark:hover:bg-warm-800/30">
                 <td class="py-2 px-3">
                   <SiteChip :node-id="site.nodeId" always-show />
                 </td>
@@ -54,7 +54,7 @@
               <NoteRow v-if="clock(site.nodeId)" :data-test="`clock-note-${site.nodeId}`">{{ clock(site.nodeId) }}</NoteRow>
             </template>
             <template v-for="machine in absent" :key="machine.key">
-              <tr :class="hasNote(machine) ? '' : ROW_LINE" :data-test="`site-away-${machine.nodeId}`">
+              <tr :class="hasNote(machine) ? '' : ROW_LINE" :data-test="`site-away-${machine.nodeId}`" @contextmenu="openRowMenu">
                 <td class="py-2 px-3 text-warm-600 dark:text-warm-300">
                   <span class="flex items-center gap-2"
                     ><span class="i-carbon-cloud-offline shrink-0 kt-text-body text-warm-500" />{{ machineName(machine.nodeId, t) }}<span v-if="machine.paired?.owner && machine.isForeign" class="kt-text-caption text-warm-500">{{ t("ownPhone.of", { name: machine.paired.owner }) }}</span></span
@@ -98,6 +98,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
+import { openRowMenu } from "@/design/menu/rowMenu"
 import KButton from "@/design/ActionButton.vue"
 import { useIsNarrow } from "@/design/dom/useIsNarrow"
 import SiteChip from "@/features/cluster/SiteChip.vue"

@@ -36,7 +36,7 @@
       </div>
 
       <ul v-if="cards.length" class="pearl-grid">
-        <li v-for="pearl in cards" :key="pearl.same_as" class="pearl-place">
+        <li v-for="pearl in cards" :key="pearl.same_as" class="pearl-place" @contextmenu="openMenu($event, pearl)">
           <div class="pearl-tile" :aria-busy="opening === pearl" :data-test="`pearl-tile-${pearl.pearl_id}`" :data-control="`pearl.open:${pearl.pearl_id}`" @click="open(pearl)">
             <PearlLook :pearl="pearl" :scroller="root" :from="placeOf(pearl)" />
             <div class="pearl-tile-words">
@@ -68,6 +68,7 @@
       <div v-if="unread" class="pearls-note" role="status" data-test="pearls-unread">{{ t("pearl.list.unread", { n: unread }) }}</div>
       <button v-if="pearls.length < total" type="button" class="btn-secondary self-center" data-test="pearls-more" :disabled="busy" @click="more">{{ t("pearl.list.more", { n: total - pearls.length }) }}</button>
     </div>
+    <GraphContextMenu v-if="menu" :x="menu.x" :y="menu.y" :title="menu.pearl.title || t('pearl.name')" :items="menuItems" @pick="pick" @close="menu = null" />
     <AppSheet v-if="acting" :title="acting.title || t('pearl.name')" test-id="pearl-actions-sheet" @close="acting = null">
       <p class="m-0 px-4 pt-2.5 pb-3.5 kt-text-caption text-warm-600 dark:text-warm-400 [overflow-wrap:anywhere]">{{ [...factsOf(acting), projectLabel(projectOf(acting)), sessionOf(acting)].filter(Boolean).join(" · ") }}</p>
       <button v-for="act in actsOf(acting)" :key="act.id" type="button" :class="[SHEET_ROW, act.red ? '!text-coral-shadow dark:!text-coral-light' : '']" :data-test="`pearl-${act.id}-${acting.pearl_id}`" @click="actOn(act)"><span :class="[SHEET_ICON, act.icon, act.red ? '!text-coral' : '']" />{{ t(act.text) }}</button>
@@ -83,6 +84,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { ElMessage } from "element-plus"
 
 import Segments from "@/design/choice/Segments.vue"
+import GraphContextMenu from "@/design/menu/GraphContextMenu.vue"
+import { keepsBrowserMenu } from "@/design/menu/rowMenu"
+import { contextMenuAnchor } from "@/design/menu/useFloatingMenu"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { canGive, givePearl } from "@/features/canvas/giving/giveCopy"
 import { settleDeletions } from "@/state/attention/deleteWithUndo"
@@ -301,6 +305,21 @@ const ACTS = [
 ]
 /** One that came by itself has no conversation; a copy needs somebody to give it to. */
 const actsOf = (pearl) => ACTS.filter(({ id }) => (id === "session" ? !giverOf(pearl) : id !== "give" || canGive()))
+
+// What a right click opened, with the same actions as the buttons of the card.
+const menu = ref(null)
+const menuItems = computed(() => [{ id: "open", label: t("pearl.open"), icon: "i-carbon-launch" }, ...actsOf(menu.value.pearl).map((act) => ({ id: act.id, label: t(act.text), icon: act.icon, danger: !!act.red }))])
+function openMenu(event, pearl) {
+  if (opening.value || keepsBrowserMenu(event)) return
+  event.preventDefault()
+  menu.value = { pearl, ...contextMenuAnchor(event) }
+}
+function pick(id) {
+  const { pearl } = menu.value
+  menu.value = null
+  if (id === "open") void open(pearl)
+  else void ACTS.find((act) => act.id === id).run(pearl)
+}
 function actOn(act) {
   const pearl = acting.value
   acting.value = null

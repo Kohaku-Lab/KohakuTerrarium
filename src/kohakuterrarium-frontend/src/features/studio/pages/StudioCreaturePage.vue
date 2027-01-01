@@ -9,7 +9,7 @@
         <button v-if="!(narrow && part)" type="button" class="h-9 px-4 tight:px-3 rounded-lg flex items-center gap-1.5 kt-text-body font-medium bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!!creatureNameProp && !creature.saved" :title="t('studioApp.run.hint')" :aria-label="t('studioApp.run.label')" data-control="studio.run" data-test="creature-run" @click="onRun">
           <span class="i-carbon-chat-launch" aria-hidden="true" /><span class="st-word">{{ t(narrow ? "studioApp.run.short" : "studioApp.run.label") }}</span>
         </button>
-        <MoreButton v-if="has && !part && !member" :name="title" class="!w-9 !h-9" data-test="creature-more" @click="openMenu($event, thing)" />
+        <MoreButton v-if="!part && !member" :name="title" class="!w-9 !h-9" data-test="creature-more" @click="openMenu($event, thing)" />
       </template>
       <template v-if="raised.state.value?.compared && !raised.state.value.compared.without" #whole><CompareView :name="wholeOf(at())" :raised="raised" /></template>
       <template #design>
@@ -33,7 +33,7 @@
       <template #build="{ narrow }"><TalkBody kind="keeper" :raised="raised" :seen="part?.name || title" :alone="narrow" /></template>
       <template #try="{ narrow }"><TalkBody kind="trial" :raised="raised" :member="member" :about="about" :alone="narrow" /></template>
     </StudioFrame>
-    <ThingMenu :menu="menu" @close="menu = null" @deleted="goBack" />
+    <ThingMenu :menu="menu" here @close="menu = null" @deleted="goBack" @renamed="raised.look()" />
     <NewSessionDialog v-if="run.config" :mode="run.mode" :initial-config="run.config" @started="(started) => started.opened && setAppMode('terrarium')" @close="run = {}" />
   </div>
 </template>
@@ -53,9 +53,9 @@ import { CREATURE_ICON, TERRARIUM_ICON, folderOf, teamFolderOf } from "@/feature
 import { PROJECT_REF, rememberWorkspace } from "@/state/tabs/useStudioRoute"
 import CreatureDesign from "@/features/studio/design/creature/CreatureDesign.vue"
 import DesignNotes from "@/features/studio/design/DesignNotes.vue"
-import MoreButton from "@/features/studio/deleting/MoreButton.vue"
-import ThingMenu from "@/features/studio/deleting/ThingMenu.vue"
-import { useThingMenu } from "@/features/studio/deleting/useThingMenu"
+import MoreButton from "@/features/studio/thing/MoreButton.vue"
+import ThingMenu from "@/features/studio/thing/ThingMenu.vue"
+import { creatureThing, teamThing, useThingMenu } from "@/features/studio/thing/useThingMenu"
 import StudioFrame from "@/features/studio/design/frame/StudioFrame.vue"
 import PartPage from "@/features/studio/design/part/PartPage.vue"
 import PastButton from "@/features/studio/design/frame/PastButton.vue"
@@ -126,9 +126,14 @@ watch(
   },
   { immediate: true },
 )
-const { menu, has, open: openMenu } = useThingMenu()
+const { menu, open: openMenu } = useThingMenu()
 /** What is open, for its menu. */
-const thing = computed(() => ({ kind: props.team ? "teams" : "creatures", name: props.team || props.creatureNameProp, title: title.value }))
+const thing = computed(() => {
+  const name = props.team || props.creatureNameProp
+  const [rows, nameOf, asThing] = props.team ? [ws.summary?.terrariums, teamFolderOf, teamThing] : [ws.creatures, folderOf, creatureThing]
+  const listed = rows?.find((one) => nameOf(one) === name)
+  return { ...asThing(listed || { name, folder: name }), title: title.value }
+})
 const run = ref({})
 const copying = ref(false)
 
