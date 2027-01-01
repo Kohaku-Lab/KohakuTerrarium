@@ -78,6 +78,7 @@ _READING = {
 _READING_OPERATIONS = {
     "browser.settings",
     "computer.settings",
+    "creatures.call",
     "files.browse",
     "files.creature_find",
     "files.creature_part",

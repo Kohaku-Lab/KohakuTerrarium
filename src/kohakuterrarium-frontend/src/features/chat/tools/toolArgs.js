@@ -1,6 +1,7 @@
 /** The one-line argument summary of a tool call, with the file it names set apart. */
 
 import { parseLocalPath } from "@/features/markdown/localPaths.js"
+import { withoutTyped } from "@/features/chat/tools/given/typed"
 import { toolOf } from "@/features/chat/tools/toolDraft"
 
 const PATH_KEYS = new Set(["path", "file_path", "filename", "notebook_path"])
@@ -108,6 +109,13 @@ export function argsOf(call) {
   }
 }
 
+/** What the tool `name` is about, by the names of its arguments. */
+const leadsOf = (name, args, among = null) =>
+  TEAM_ARGS[name] || [leadOf(args, among || LEADS, STEP_TOOLS[name])]
+
+/** The arguments of a call, `[name, value]` each, with what it is about in front. */
+export const argsInOrder = (name, args) => leadFirst(args, leadsOf(name, args))
+
 function fileTarget(call, args, value) {
   let target = parseLocalPath(value, "link")
   if (!target && FILE_TOOLS.has(call.name) && !/[\\/]$|^[a-z][a-z\d+.-]+:|^[\\/]{2}/i.test(value))
@@ -129,12 +137,15 @@ export function toolArgPieces(shown, { carded = false } = {}) {
   // a call that runs has its number behind its name
   const call = { ...shown, name: toolOf(shown.name) }
   if (!call.args) return []
-  const args = argsOf(call)
+  const args = withoutTyped(toolOf(call.name), argsOf(call))
   const team = TEAM_ARGS[call.name]
   let shownKeys = CARD_TOOL_ARGS[call.name]
   if (shownKeys && carded && call.status === "done")
     shownKeys = shownKeys.filter((key) => key !== "title")
-  if (!args) return shownKeys ? [] : [{ text: String(call.args).slice(0, 80), file: null }]
+  if (!args)
+    return shownKeys
+      ? []
+      : [{ text: String(withoutTyped(toolOf(call.name), call.args)).slice(0, 80), file: null }]
   if (
     !shownKeys &&
     !team &&
@@ -145,7 +156,7 @@ export function toolArgPieces(shown, { carded = false } = {}) {
     return [{ text: call.args.slice(0, MAX_VALUE), file: null }]
   if (CHANGE_TOOLS.has(call.name) && Object.keys(args).some((key) => PATH_KEYS.has(key)))
     shownKeys = [...PATH_KEYS]
-  const leads = team || [leadOf(args, shownKeys || LEADS, STEP_TOOLS[call.name])]
+  const leads = leadsOf(call.name, args, shownKeys)
   return leadFirst(args, leads)
     .filter(([key, value]) => (shownKeys ? shownKeys.includes(key) : key !== "info" || value))
     .flatMap(([key, raw], at) => {

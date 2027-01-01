@@ -192,6 +192,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | 方法 + 路径 | 用途 |
 |---|---|
 | `GET {creature}/history` | 历史记录的一页。`{creature_id}` 可以写成 `ch:<channel>`。查询参数：`limit`、`before`、`after`、`stream`、`history_id`、`since_event_id`；`shared_paths=true` 时每条分支路径只发一次。记录文件写不进去期间 `saving` 为 false。一次要整份记录的请求会被拒绝。 |
+| `GET {creature}/calls/{job_id}` | 一次调用的全部内容：`{name, args, output, error, cut}`。工具省略了内容时，`cut` 是 `{left_out, path, here}`；`here` 为真时，用 `?at=0` 分段读取完整输出的文件，每段是 `{text, next, size}`。`inside`（调用的 id）指的是这个 job 的子代理里的调用。保存的对话用 `/api/sessions/{session_name}/calls/{job_id}?agent=`。 |
 | `GET {creature}/history/detail` | 页面上只显示了预览的某个值：`stream`、`ref`、`history_id`。 |
 | `GET {creature}/events/{event_id}` | 单个事件的完整内容，例如某个工具的全部输出。 |
 | `GET {creature}/branches` | 每一轮的分支：`{"turns": [{"turn_index", "branches", "latest_branch"}]}`。 |

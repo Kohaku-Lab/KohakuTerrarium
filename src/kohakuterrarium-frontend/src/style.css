@@ -468,6 +468,18 @@ body {
 :root {
   --kt-safe-top: max(0px, env(safe-area-inset-top, 0px) - var(--kt-top-bar, 0px));
 }
+/* The line of the clock on an iPhone gets the colour said here; without an element like this
+ * the system blurs the top of the page. It is no lower than Safari looks for, lies above
+ * everything, lets each press through and paints nothing itself (`platform/device/topEdge.js`). */
+.kt-top-edge {
+  position: fixed;
+  inset: 0 0 auto;
+  height: calc(16px / var(--kt-zoom, 1));
+  z-index: 2147483647;
+  pointer-events: none;
+  background-color: var(--v2-chrome);
+  background-clip: text;
+}
 .kt-app {
   height: calc(100% - var(--kt-keyboard, 0px));
   padding: var(--kt-safe-top) env(safe-area-inset-right) env(safe-area-inset-bottom)

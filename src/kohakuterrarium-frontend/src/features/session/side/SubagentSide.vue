@@ -37,6 +37,7 @@ import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import ConversationMessage from "@/features/chat/message/row/ConversationMessage"
 import AssistantText from "@/features/chat/message/row/AssistantText.vue"
 import SubagentUsage from "@/features/chat/tools/SubagentUsage.vue"
+import { provideCallsOf } from "@/features/chat/tools/useWholeCall"
 import { tabLabel } from "@/state/sessions/members/creatureKeys"
 import { provideConversationFiles } from "@/features/session/model/canvas/conversationFiles"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
@@ -58,6 +59,7 @@ const ctx = useSessionV2()
 const t = useV2T()
 const { t: tGlobal } = useI18n()
 provideConversationFiles(ctx, () => props.payload.parent, { inSide: true })
+provideCallsOf(() => ({ live: !!props.payload.live, session: ctx.sessionId.value, agent: props.payload.parent || "root", job: props.payload.jobId }))
 const messages = ref([])
 const meta = ref(null)
 const loading = ref(false)

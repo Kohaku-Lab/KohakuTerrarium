@@ -29,6 +29,7 @@ from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.model import as_card, left_open
 from kohakuterrarium.modules.output.widgets.legacy import render_widget_as_legacy
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.steps.typed import without_typed
 
 logger = get_logger(__name__)
 
@@ -567,7 +568,8 @@ class RichCLIOutput(BaseOutputModule):
 
     @staticmethod
     def _extract_args_preview(metadata: dict[str, Any]) -> str:
-        args = metadata.get("args") or {}
+        name = str(metadata.get("tool_name") or "")
+        args = without_typed(name, metadata.get("args") or {})
         if not isinstance(args, dict):
             return ""
         parts = []

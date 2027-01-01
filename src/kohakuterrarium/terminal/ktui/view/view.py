@@ -45,6 +45,7 @@ from kohakuterrarium.terminal.ktui.view.calls.call_ends import (
 )
 from kohakuterrarium.terminal.ktui.view.drawn import Drawn, Recorded
 from kohakuterrarium.terminal.ktui.format import (
+    args_listed,
     args_preview,
     duration,
     one_line,
@@ -883,6 +884,8 @@ class CreatureView(
             summary = tool_summary(name, args, output, self.media, room)
         body = None if error else tool_body(name, args, output, self.media)
         inside: list[Component] = []
+        if body is None and (given := args_listed(name, args, room)):
+            inside.append(Text(given, tone="muted"))
         if error:
             tone = "muted" if plain or ended == "not_started" else "danger"
             inside.append(Text(error, tone=tone))

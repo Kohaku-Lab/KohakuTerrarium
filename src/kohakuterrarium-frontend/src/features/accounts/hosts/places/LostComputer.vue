@@ -23,6 +23,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
 import { useLayer } from "@/design/dom/useLayer"
+import { useTopEdge } from "@/design/dom/useTopEdge"
 import { HINT, LINK, PRIMARY, SECONDARY } from "@/features/accounts/hosts/fields/styles"
 import { answersSomewhere } from "@/features/accounts/hosts/places/otherAddress"
 import { leadsOn, lostComputer, stayOnPhone } from "@/features/accounts/hosts/places/useAppPlace"
@@ -36,6 +37,7 @@ const RETRY_MS = 5000
 const { t } = useI18n()
 const cardEl = ref(null)
 useLayer(cardEl)
+useTopEdge(cardEl)
 const title = computed(() => t(lostComputer.value.unpaired ? "appPlace.unpaired" : "hosts.gate.unreachable", { name: lostComputer.value.name }))
 const openList = (page) => window.dispatchEvent(new CustomEvent("kt-open-host-picker", { detail: { page } }))
 

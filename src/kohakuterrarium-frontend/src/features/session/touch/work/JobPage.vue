@@ -17,6 +17,7 @@
             <GivenFile v-else :file="part.file" class="mb-2" />
           </template>
           <pre v-if="output || !media.length" class="rounded-xl bg-warm-100 dark:bg-warm-800/80 px-3 py-2.5" :class="TEXT" data-test="job-output">{{ output || t("touch.jobs.noOutput") }}</pre>
+          <WholeButton v-if="isCut" @open="openWindow(whole.windowProps())" />
           <p v-if="job.part.resultMeta?.truncated" class="mt-1.5 text-[13px] text-amber-shadow dark:text-amber-light">{{ t("touch.jobs.cut") }}</p>
         </template>
       </template>
@@ -42,6 +43,9 @@ import { computed } from "vue"
 import { MediaImage } from "@/features/markdown/media/MediaPreview.js"
 import GivenFile from "@/features/chat/message/given/GivenFile.vue"
 import WaitingLine from "@/features/chat/tools/WaitingLine.vue"
+import { placeInChat, useWholeCall } from "@/features/chat/tools/useWholeCall"
+import { useWhole } from "@/features/chat/whole/useWhole"
+import WholeButton from "@/features/chat/whole/WholeButton.vue"
 import { builtinToolBody } from "@/features/chat/tools/bodies/builtinToolBodies"
 import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
 import { fileScope } from "@/features/session/model/canvas/conversationFiles"
@@ -69,6 +73,13 @@ const { t } = useI18n()
 const { error, stop, ownerOf } = useStopJob(ctx)
 
 const job = computed(() => findJob(chat, props.payload.id))
+const whole = useWholeCall(
+  () => job.value?.part || {},
+  () => placeInChat(chat, job.value ? ownerOf(job.value) : ""),
+)
+const openWindow = useWhole()
+// The page is as long as what it shows: only what it does not have is cut.
+const isCut = computed(() => whole.lacks.value || output.value.includes("[output truncated: "))
 const who = computed(() => (job.value ? creatureNameFor(ownerOf(job.value), chat._rootSourceName) : ""))
 const title = computed(() => (job.value ? (job.value.sub ? t("touch.jobs.subagent", { name: job.value.name }) : job.value.name) : t("touch.session.jobs")))
 const sub = computed(() => {

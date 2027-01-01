@@ -10,6 +10,7 @@ from typing import Any
 from fastapi import Depends, Header, HTTPException, Request
 
 from kohakuterrarium.api.answers.json_response import json_response
+from kohakuterrarium.api.caller.asked_call import asked_call
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2._helpers import (
     read_creature,
@@ -452,6 +453,32 @@ async def creature_event(
     except KeyError as exc:
         raise HTTPException(404, error_text(exc)) from exc
     return await json_response(event)
+
+
+@router.get("/{session_id}/creatures/{creature_id}/calls/{job_id}")
+async def creature_call(
+    session_id: str,
+    creature_id: str,
+    job_id: str,
+    which: dict[str, Any] = Depends(asked_call),
+    service: TerrariumService = Depends(get_service),
+):
+    """One call with all of its arguments and its result, or a piece of its whole output."""
+    try:
+        call = await read_creature(
+            service,
+            session_id,
+            creature_id,
+            lambda cid: service.node_call(
+                "creatures.call",
+                {"creature_id": cid, "job_id": job_id, **which},
+                creature=cid,
+            ),
+            lambda copy: copy.call(job_id, **which),
+        )
+    except (NotFoundError, KeyError) as exc:
+        raise HTTPException(404, error_text(exc)) from exc
+    return await json_response(call)
 
 
 @router.get("/{session_id}/creatures/{creature_id}/branches")

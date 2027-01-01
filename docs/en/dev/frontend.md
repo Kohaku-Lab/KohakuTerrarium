@@ -111,6 +111,11 @@ drawn, loaded or scrolled is made there once.
 that needs a row of its own form passes `draw(row, message, context)` instead of a switch. The message box of a session is
 `features/chat/composer/ChatComposer.vue`.
 
+A text that is too long for its row shows its beginning there (`beginningOf`) with a `WholeButton`; `useWhole` opens the window
+with all of it. Both are in `features/chat/whole/`. What a call was given and gave back whole comes through `useWholeCall`
+(`features/chat/tools/`), which asks the server for what the page lacks. Text that a creature typed into the screen is shown as
+dots until somebody asks for it (`argumentRows`).
+
 Of a conversation that goes on for hours the page holds the newest part (`features/chat/store/history/held.js`); what comes before
 it is read again when somebody scrolls up. Nothing is let go of while a reader is above the end or has left the
 conversation there. So `messagesByTab` is never the whole conversation: ask the server for that.
@@ -173,6 +178,20 @@ A small script in `index.html` asks for what the page cannot do without and an o
 code cannot be read, it loads `public/old-browser.js`, which says so. Both are JavaScript of 2009 and use nothing of the
 page. When the first screen or a conversation begins to need something newer, add it to that script, and raise `OLDEST`
 in `BrowserPart.java` of the Android app.
+
+## The top edge on an iPhone
+
+On iOS 27 the system blurs the top of a page opened from the home screen, its first line included, unless it finds an
+element there whose colour it can give the line of the clock. That element is `.kt-top-edge` in `index.html`. It paints nothing: Safari reads
+its `background-color` from the style.
+
+- Safari looks 4 px below the top, in the middle, for an element with `position: fixed` or `sticky` that is as wide as
+  the screen, higher than 10 px and not see-through. What lies above it counts first, so it lies above everything.
+- `env(safe-area-inset-top)` is 0 on the home screen, so no height here comes from it.
+- For another colour `paintTopEdge()` (`platform/device/topEdge.js`) puts it in anew: a fixed element that comes or goes
+  makes Safari look again. A bar at the top does this through `useTopBar`, a whole page with a ground of its own
+  through `useTopEdge`.
+- The pages without Vue (pairing, sign-in of an agent, end of a sign-in) have an `.edge` of their own.
 
 ## A finger and `hover:`
 

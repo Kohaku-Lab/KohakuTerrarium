@@ -84,6 +84,7 @@ tags:
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/branches` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/bud` | What to know before a creature becomes two. |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/bud` | Let a creature become two: the new one, its bud, has the same conversation, settings and notes, and goes its own way in the same team. | `{name, turn, branch, folder, task, word}` |
+| `GET /api/sessions/{session_id}/creatures/{creature_id}/calls/{job_id}` | One call with all of its arguments and its result, or a piece of its whole output. | `?inside, line, nth, at` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/changes` | List the files that differ from the last commit where the creature works. | `?root` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/chat` | Non-streaming HTTP chat fallback — collects the streaming chunks. | `{message, content}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/command` | Execute a user command against a creature. | `?wait, operation` `{command*, args, language, typed}` |
@@ -237,6 +238,7 @@ tags:
 | `DELETE /api/sessions/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, for_good, wait, operation` |
 | `GET /api/sessions/{session_name}/artifact-path/{filepath}` | Report the absolute local path of a session artifact. |  |
 | `GET /api/sessions/{session_name}/artifacts/{filepath}` | Serve a session artifact while enforcing directory containment. | `?small` |
+| `GET /api/sessions/{session_name}/calls/{job_id}` | One call with all of its arguments and its result, or a piece of its whole output. | `?agent*, inside, line, nth, at` |
 | `GET /api/sessions/{session_name}/deletion` | What deleting a session concerns: its other files, its pearls, its machine. | `?team` |
 | `GET /api/sessions/{session_name}/diff` | Return a structured diff of one conversation against another session. | `?other*, agent` |
 | `GET /api/sessions/{session_name}/events` |  | `?agent, turn_index, types, from_ts, to_ts, limit, cursor` |
@@ -864,6 +866,7 @@ tags:
 | `GET /api/persistence/saved/stats` | Return aggregations over the sessions of the caller's list. |  |
 | `DELETE /api/persistence/saved/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, for_good, wait, operation` |
 | `GET /api/persistence/saved/{session_name}/deletion` | What deleting a session concerns: its other files, its pearls, its machine. | `?team` |
+| `GET /api/persistence/viewer/{session_name}/calls/{job_id}` | One call with all of its arguments and its result, or a piece of its whole output. | `?agent*, inside, line, nth, at` |
 | `GET /api/persistence/viewer/{session_name}/diff` | Return a structured diff of one conversation against another session. | `?other*, agent` |
 | `GET /api/persistence/viewer/{session_name}/drives` | Return persisted Drive records for a saved or live session. |  |
 | `GET /api/persistence/viewer/{session_name}/events` |  | `?agent, turn_index, types, from_ts, to_ts, limit, cursor` |

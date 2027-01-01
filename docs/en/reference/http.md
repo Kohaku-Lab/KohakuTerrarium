@@ -250,6 +250,7 @@ Cut the conversation off at a message without answering. Returns
 | Method + path | Purpose |
 |---|---|
 | `GET {creature}/history` | A page of the history. `{creature_id}` may be `ch:<channel>`. Query: `limit`, `before`, `after`, `stream`, `history_id`, `since_event_id`; `shared_paths=true` sends each branch path once. `saving` is false while the session file cannot be written. A request for the whole log at once is refused. |
+| `GET {creature}/calls/{job_id}` | One call whole: `{name, args, output, error, cut}`. `cut` is `{left_out, path, here}` when the tool left something out; with `here`, `?at=0` gives the file with all of it in pieces, `{text, next, size}`. `inside` (the id of a call) asks for a call of the sub-agent that is this job. A saved session has the same at `/api/sessions/{session_name}/calls/{job_id}?agent=`. |
 | `GET {creature}/history/detail` | A value the page only previewed: `stream`, `ref`, `history_id`. |
 | `GET {creature}/events/{event_id}` | One event in full, such as the whole output of a tool. |
 | `GET {creature}/branches` | The branches of each turn: `{"turns": [{"turn_index", "branches", "latest_branch"}]}`. |

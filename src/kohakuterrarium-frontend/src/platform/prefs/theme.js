@@ -8,6 +8,7 @@ import {
 import { inEditor, watchEditorTheme } from "@/platform/desktop/vscode/editor"
 import { setPageZoom } from "@/platform/device/pageZoom"
 import { tellGround } from "@/platform/device/phoneApp"
+import { paintTopEdge } from "@/platform/device/topEdge"
 
 export const MIN_UI_ZOOM = 0.6
 export const MAX_UI_ZOOM = 2
@@ -137,6 +138,7 @@ export const useThemeStore = defineStore("theme", {
       const bar = document.querySelector('meta[name="theme-color"]')
       if (bar) bar.content = ground
       tellGround(ground)
+      paintTopEdge()
     },
 
     /** Follow the system's setting, and what another window of this browser chooses. */
