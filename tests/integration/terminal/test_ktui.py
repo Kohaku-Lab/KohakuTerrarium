@@ -1776,6 +1776,10 @@ class TestKtuiWorkflow:
                     f"the question at {size}",
                 )
                 assert "rm -rf build" in screen() and "› ✗  Deny" in screen(), size
+            # put off and wanted again in one delivery
+            app.inject({"key": "esc"}, {"key": "f2"})
+            app.sync()
+            await _until(lambda: "› ✗  Deny" in screen(), "the same dialog again")
             app.inject({"text": "2 always allow"}, {"key": "enter"})
             await _until(lambda: "no matches" in screen(), "typing finds no answer")
             assert not answer.done()
