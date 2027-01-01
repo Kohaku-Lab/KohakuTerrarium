@@ -664,7 +664,7 @@ class KtuiShell(ShellInput):
             case "answer":
                 # an open choice, such as one of setup, is what waits
                 if self.interactions.current or not self.dialogs:
-                    self.interactions.open_current()
+                    self.interactions.open_current(focus)
             case "next_approval":
                 self.interactions.next()
             case "restart_node":

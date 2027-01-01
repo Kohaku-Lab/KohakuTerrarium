@@ -508,10 +508,13 @@ class Interactions:
 
     # -- answering ------------------------------------------------------
 
-    def open_current(self) -> None:
+    def open_current(self, focus: Any = None) -> None:
         """F2: the announced item's dialog; with none here, a drive that stopped, what a
-        restart cut off or what waits in other sessions."""
+        restart cut off or what waits in other sessions. ``focus``: the id of the control
+        that had the keys."""
         if self._open is not None:
+            if focus and self._dialog is not None and focus != self._dialog.id:
+                self._open_again()
             return
         elsewhere = self.shell.elsewhere
         if self.current is None and (elsewhere.items or elsewhere.here):
@@ -527,8 +530,23 @@ class Interactions:
         that ``sent`` a message."""
         now = time.monotonic()
         again, self._entered = now - self._entered < AGAIN_SECONDS, now
-        if not (sent or again) and self.current is not None and not self.shell.dialogs:
+        if sent or again or self.current is None:
+            return
+        if self._open is not None:
+            self._open_again()
+        elif not self.shell.dialogs:
             self.open_current()
+
+    def _open_again(self) -> None:
+        """A key came from below the open dialog: it was put off just before. It opens
+        anew once that is through."""
+        pending, task = self._open
+
+        def put_off(_: asyncio.Task) -> None:
+            if self.current is pending:
+                self.open_current()
+
+        task.add_done_callback(put_off)
 
     @property
     def one_in_sight(self) -> bool:
