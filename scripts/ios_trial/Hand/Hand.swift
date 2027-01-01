@@ -59,18 +59,23 @@ final class Hand: XCTestCase {
             keep("after \(way)", safari)
         }
         XCTAssertTrue(asked, "no way to \(wanted)")
-        for _ in 0..<10 {
-            sleep(1)
-            if let add = find("Add", in: safari) ?? find("Add", in: board) {
-                keep("the question", safari)
-                add.tap()
-                sleep(3)
-                keep("added", board)
-                return
+        // The question is there before its name and icon are, and does nothing until then.
+        sleep(8)
+        keep("the question", safari)
+        var was = false
+        for _ in 0..<8 {
+            guard let add = find("Add", in: safari) ?? find("Add", in: board) else {
+                if was { break }
+                sleep(2)
+                continue
             }
+            was = true
+            add.tap()
+            sleep(4)
         }
-        keep("no Add", safari)
-        XCTFail("no button Add")
+        keep("added", board)
+        XCTAssertTrue(was, "no button Add")
+        XCTAssertNil(find("Add", in: safari), "the question stays")
     }
 
     func testOpen() {

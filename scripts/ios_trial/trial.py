@@ -29,7 +29,7 @@ HERE = Path(__file__).parent
 PORTS = {"before": 8101, "after": 8102}
 STATE = """(() => {
   const probe = document.body.appendChild(document.createElement("div"))
-  probe.style.cssText = "position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)"
+  probe.style.cssText = "position:absolute;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)"
   const { paddingTop, paddingBottom } = getComputedStyle(probe)
   probe.remove()
   const edge = document.querySelector(".kt-top-edge")
@@ -37,6 +37,7 @@ STATE = """(() => {
     path: location.pathname + location.search,
     standalone: navigator.standalone, width: innerWidth, height: innerHeight,
     top: paddingTop, bottom: paddingBottom, dark: document.documentElement.className,
+    asked: matchMedia("(prefers-color-scheme: dark)").matches, seen: document.visibilityState,
     edge: edge && getComputedStyle(edge).backgroundColor,
     agent: navigator.userAgent,
   }
@@ -50,6 +51,7 @@ SCROLL = """(() => {
 })()"""
 IN_PLACE = """(() => { const edge = document.querySelector(".kt-top-edge")
   if (edge) edge.style.backgroundColor = "rgb(200, 40, 40)"; return !!edge })()"""
+GONE = """(() => { document.querySelector(".kt-top-edge")?.remove(); return true })()"""
 ANEW = """(() => { const edge = document.querySelector(".kt-top-edge")
   if (edge) edge.replaceWith(edge.cloneNode()); return !!edge })()"""
 
@@ -258,27 +260,43 @@ def look(phone, pages, name, where, session, stop, report) -> None:
 
     def keep(view: str) -> None:
         path = phone.out / f"{where}-{view}-{name}.png"
-        state = pages.ask(who, STATE)
         phone.picture(path)
+        state = pages.ask(who, STATE)
         width = state.get("width") if isinstance(state, dict) else None
         found = sharpness(path, width) if width else {}
         report[f"{where} {view} {name}"] = {"page": state, **found}
         print(where, view, name, found, state, flush=True)
 
+    def theme(name_of: str, chosen: str) -> None:
+        """Let the system change its theme, and tell how long the page takes to follow."""
+        phone.appearance(chosen)
+        since, took = time.monotonic(), None
+        while took is None and time.monotonic() < since + 20:
+            state = pages.ask(who, STATE)
+            if isinstance(state, dict) and state.get("asked") == (chosen == "dark"):
+                took = round(time.monotonic() - since, 1)
+            time.sleep(0.5)
+        time.sleep(3)
+        report[f"{where} {name_of} {name} followed after"] = took
+        keep(name_of)
+
     time.sleep(5)
     keep("first")
-    phone.appearance("light")
-    time.sleep(3)
-    keep("first-light")
-    phone.appearance("dark")
-    time.sleep(3)
-    keep("first-dark-again")
+    theme("first-light", "light")
+    theme("first-dark-again", "dark")
     pages.ask(who, IN_PLACE)
     time.sleep(2)
     keep("red-in-place")
     pages.ask(who, ANEW)
     time.sleep(2)
     keep("red-anew")
+    # The same page without the element, for what the system does by itself.
+    go("/")
+    pages.ask(who, GONE)
+    time.sleep(2)
+    keep("taken-away")
+    theme("taken-away-light", "light")
+    theme("taken-away-dark-again", "dark")
     go(f"/?open=session/{session}")
     keep("session")
     pages.ask(who, SCROLL)
@@ -337,6 +355,9 @@ def main() -> None:
             report[f"safari opened {name}"] = pages.here(f"{PORTS[name]}-safari", 120)
             hands = out / f"hand-{name}"
             added = phone.hand("testAdd", hands / "add")
+            if not added:
+                phone.open(url)
+                added = phone.hand("testAdd", hands / "add-again")
             at_home = f"{PORTS[name]}-home"
             opened = phone.hand("testOpen", hands / "open")
             opened = pages.here(at_home, 20) and opened
