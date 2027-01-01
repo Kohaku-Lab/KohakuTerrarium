@@ -3,6 +3,7 @@
 On an iPhone the page there shares nothing with Safari, where a scanned code opens, so
 its code is typed. Android installs the page with the pairing of its browser. A second
 address opens beside the first one, and the phone uses both after one pairing.
+The line of an iPhone's clock has the colour of the page below it, in both themes.
 """
 
 import os
@@ -11,6 +12,7 @@ import pytest
 
 from tests.e2e._kt import Kt
 from tests.e2e.page.outside.test_machines_page import _looks
+from tests.helpers.browser.top_edge import check_top_edge, expect_new_top_edge
 from tests.helpers.network.kt.home_network import at_home
 from tests.helpers.waiting import wait_until_sync
 
@@ -73,16 +75,23 @@ def test_kt_is_opened_from_the_home_screen(tmp_path, browser):
         iphone.add_init_script(ON_HOME_SCREEN)
         page = iphone.new_page()
         page.goto(address)
+        page.get_by_role("textbox", name="Code").wait_for(timeout=SHOWN)
+        check_top_edge(page)
         page.get_by_role("textbox", name="Code").fill(code["text"].lower())
         page.get_by_role("button", name="Connect").tap()
         request = outside("request")
         page.get_by_text(request["number"]).wait_for(timeout=SHOWN)
         server.post(f"{OUTSIDE}/requests/{request['id']}", {"allow": True})
         page.locator("[data-test=lab-headline]:visible").wait_for(timeout=SHOWN)
+        check_top_edge(page)
+        page.emulate_media(color_scheme="dark")
+        expect_new_top_edge(page)
+        check_top_edge(page)
 
         # A link to a session, as a notification opens it; Back leads to the first page.
         page.goto(f"{address}/?open=session/{made['session_id']}")
         page.locator(".kt-chat-composer textarea:visible").tap(timeout=SHOWN)
+        check_top_edge(page)
         page.wait_for_timeout(100)
         page.go_back()
         page.locator("[data-test=lab-headline]:visible").wait_for(timeout=SHOWN)

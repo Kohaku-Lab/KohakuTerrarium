@@ -174,6 +174,20 @@ code cannot be read, it loads `public/old-browser.js`, which says so. Both are J
 page. When the first screen or a conversation begins to need something newer, add it to that script, and raise `OLDEST`
 in `BrowserPart.java` of the Android app.
 
+## The top edge on an iPhone
+
+On iOS 27 the system blurs the top of a page opened from the home screen, its first line included, unless it finds an
+element there whose colour it can give the line of the clock. That element is `.kt-top-edge` in `index.html`. It paints nothing: Safari reads
+its `background-color` from the style.
+
+- Safari looks 4 px below the top, in the middle, for an element with `position: fixed` or `sticky` that is as wide as
+  the screen, higher than 10 px and not see-through. What lies above it counts first, so it lies above everything.
+- `env(safe-area-inset-top)` is 0 on the home screen, so no height here comes from it.
+- For another colour `paintTopEdge()` (`platform/device/topEdge.js`) puts it in anew: a fixed element that comes or goes
+  makes Safari look again. A bar at the top does this through `useTopBar`, a whole page with a ground of its own
+  through `useTopEdge`.
+- The pages without Vue (pairing, sign-in of an agent, end of a sign-in) have an `.edge` of their own.
+
 ## A finger and `hover:`
 
 A browser keeps `:hover` on what a finger touched last. `platform/device/fingerPoints.js` marks `<html>` with

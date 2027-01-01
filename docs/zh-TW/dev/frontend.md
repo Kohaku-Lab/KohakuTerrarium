@@ -127,6 +127,18 @@ src/kohakuterrarium-frontend/src/
 
 `index.html` 裡有一小段 script，檢查頁面少不了、舊瀏覽器卻沒有的東西：`Array.findLast`（Chrome 97、Firefox 104）和正規表示式的 lookbehind（Safari 16.4）。缺了其中一樣，或頁面自己的程式碼讀不懂時，它會載入 `public/old-browser.js`，告訴使用者瀏覽器太舊。這兩段都是 2009 年的 JavaScript，不用頁面上的任何東西。第一個畫面或對話如果開始用更新的功能，就把它加進這個檢查，也要提高 Android App 裡 `BrowserPart.java` 的 `OLDEST`。
 
+## iPhone 網頁的最上緣
+
+在 iOS 27 上，從主畫面打開的網頁，系統會把最上面模糊掉，連第一行也一起；除非在那裡找到一個元素，能拿它的顏色當時鐘那一行的底色。
+這個元素就是 `index.html` 裡的 `.kt-top-edge`。它什麼都不畫，Safari 直接讀樣式裡的 `background-color`。
+
+- Safari 看的是最上緣往下 4 px、左右正中間的位置，要找 `position: fixed` 或 `sticky`、和螢幕一樣寬、高度超過 10 px、
+  而且不透明的元素。疊在上面的先算，所以它疊在所有東西上面。
+- 從主畫面打開時 `env(safe-area-inset-top)` 是 0，所以這裡的高度都不靠它。
+- 換顏色時，`paintTopEdge()`（`platform/device/topEdge.js`）會把它重新放進網頁：固定位置的元素出現或消失，
+  Safari 就會再看一次。最上面的橫條用 `useTopBar` 就會做到，自己有底色的整頁則用 `useTopEdge`。
+- 不用 Vue 的頁面（配對、agent 登入、登入完成）各有自己的 `.edge`。
+
 ## 手指和 `hover:`
 
 手指最後碰過的東西，瀏覽器會讓它一直停在 `:hover`。手指指著頁面時，`platform/device/fingerPoints.js` 會在 `<html>` 標上 `data-finger`；有這個標記時，`hover:` class（`uno.config.js`）只在手指按著的期間有效。`group-hover:` 照舊，因為一列有哪些按鈕要靠它顯示。自己寫的 CSS 用 `:hover:where(:active, html:not([data-finger]) *)` 就有同樣的效果。
