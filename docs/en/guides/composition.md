@@ -320,6 +320,11 @@ async for event in audit.stream("src/"):
             print(trace.value)
 ```
 
+Creatures that work at the same time speak in between one another, and two runs
+of one creature have the same `at.name`. Every event of one run has the same `at`
+object, the one in `trace.steps`: compare it with `is` to tell the runs apart.
+`at.input` is what that run was given.
+
 Wrap it in `contextlib.aclosing` when you leave the loop early, so that the
 creatures stop at once.
 

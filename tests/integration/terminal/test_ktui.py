@@ -126,8 +126,8 @@ class App(KohakuApp):
         App.newest = self
 
     async def run_dialog_async(self, spec, timeout=None, on_open=None, **how):
-        """The dialog is drawn before what its opening changes around it, as it is when
-        the computer is slow."""
+        """A frame that had the dialog without what its opening changes around it would be
+        on the screen here."""
 
         def opened(node) -> None:
             self.sync()
@@ -994,9 +994,9 @@ async def test_the_first_start_without_a_model(monkeypatch, tmp_path) -> None:
             app.inject({"key": "enter"})
             await _until(lambda: "Add a provider · No key" in screen(), "the offer")
             await _until(lambda: "My own server or" in screen(), "the open list")
-            app.inject({"key": "esc"})
+            # A hand that is quicker than KT: it has heard of nothing yet.
+            app.inject({"key": "esc"}, {"text": "who are you"}, {"key": "enter"})
             await _until(lambda: "F2 to answer" in screen(), "the waiting line")
-            await _type(app, "who are you")
             await _until(lambda: "queued · who are you" in screen(), "the held message")
             await _until(
                 lambda: "waits here" in _seen(app) or "waits here" in screen(),
@@ -1013,8 +1013,11 @@ async def test_the_first_start_without_a_model(monkeypatch, tmp_path) -> None:
             await _until(lambda: "My own server or" in screen(), "the open list")
             assert "queued · who are you" in screen()
             await _settled()
-            await _type(app, "own server")
+            # Pasted before KT has heard of the choice: never into the message below.
+            app.inject({"text": "own server"}, {"key": "enter"}, {"paste": "sk-secret"})
+            app.inject({"key": "enter"})
             await _until(lambda: "Address of the server" in screen(), "the address")
+            assert "sk-secret" not in _seen(app)
             await _type(app, "http://127.0.0.1:9/v1")
             await _until(lambda: "Change the address" in screen(), "the problem")
             assert "queued · who are you" in screen()
