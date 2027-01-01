@@ -3329,6 +3329,11 @@ const _chatStoreOptions = {
       const generation = this._instanceGeneration
 
       try {
+        const changes = this._changesArrive(target, sendNow)
+        if (changes) {
+          const taken = (await changes) === false
+          if (taken || generation !== this._instanceGeneration) return
+        }
         // Interrupt the main agent processing only.
         // Background jobs (sub-agents, background tools) are NOT cancelled —
         // they have their own lifecycle and must be stopped individually

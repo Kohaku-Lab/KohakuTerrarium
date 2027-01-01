@@ -1,9 +1,10 @@
 /** Messages that wait for a running turn: held, changed, taken back, taken into the turn. */
 
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
+import { terrariumAPI } from "@/platform/api/api"
 import { useNotificationsStore } from "@/state/attention/notifications"
-import { listen, openChat, roles, useFreshChat, words } from "../openChat"
+import { answerHistory, listen, openChat, roles, useFreshChat, words } from "../openChat"
 
 useFreshChat()
 
@@ -61,6 +62,25 @@ describe("a queued message", () => {
     frame(chat, "input_cancel_ack", { event_id, status })
     expect(await done).toBe(taken)
     expect(queue()).toEqual([])
+  })
+
+  it.each([
+    ["sent now", "edited", true, 1],
+    ["sent now, and a turn has it already", "already_sent", true, 0],
+    ["left waiting while the turn is stopped", "edited", false, 1],
+  ])("is changed first, then %s", async (_when, status, alone, stops) => {
+    const { chat, ids } = await busy("old")
+    const [event_id] = ids
+    answerHistory([], { is_processing: false })
+    const stop = vi.spyOn(terrariumAPI, "interruptCreature").mockResolvedValue({})
+    chat.editQueuedMessage("main", event_id, "older")
+    chat.editQueuedMessage("main", event_id, "new")
+    const sent = chat.interrupt("main", { sendNow: alone ? event_id : "" })
+    await Promise.resolve()
+    expect(stop).not.toHaveBeenCalled()
+    frame(chat, "input_edit_ack", { event_id, status })
+    await sent
+    expect(stop).toHaveBeenCalledTimes(stops)
   })
 
   it("stays while a silent machine keeps it waiting, and the user is told", async () => {

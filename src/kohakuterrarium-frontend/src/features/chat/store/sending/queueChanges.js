@@ -9,6 +9,9 @@
 
 import { markRaw } from "vue"
 
+// The stop button waits no longer than this for a change that is on its way.
+const STOP_WAITS_MS = 1000
+
 export const queueChangeActions = {
   /**
    * Edit a queued message by id. The row shows the new content at once; a string
@@ -67,11 +70,28 @@ export const queueChangeActions = {
     this._queueChanges ??= markRaw(new Map())
     // A newer wish takes the place of the one before, which nobody waits for then.
     this._settleChange(frame.event_id, null)
-    return new Promise((done) => {
-      const entry = { tab, frame, done, socket: null, tries: 0 }
-      this._queueChanges.set(frame.event_id, entry)
-      this._askNow(entry)
-    })
+    const entry = { tab, frame, socket: null, tries: 0 }
+    entry.answer = new Promise((done) => (entry.done = done))
+    this._queueChanges.set(frame.event_id, entry)
+    this._askNow(entry)
+    return entry.answer
+  },
+
+  /**
+   * What to wait for before the turn of `tab` is stopped, as that goes another way to
+   * the server than the changes of what waits: null for nothing. With `sendNow`, the id
+   * of the message that goes next, it gives false when a turn had that one unchanged.
+   */
+  _changesArrive(tab, sendNow) {
+    const open = [...(this._queueChanges?.values() || [])].filter(
+      (entry) => entry.tab === tab && (!sendNow || entry.frame.event_id === sendNow),
+    )
+    if (!open.length) return null
+    const answers = Promise.all(open.map((entry) => entry.answer))
+    if (!sendNow)
+      return Promise.race([answers, new Promise((done) => setTimeout(done, STOP_WAITS_MS))])
+    // Another change may have taken the place of this one meanwhile.
+    return answers.then(([made]) => this._changesArrive(tab, sendNow) ?? made !== false)
   },
 
   _askNow(entry) {

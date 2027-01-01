@@ -600,6 +600,14 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         waits.locator("input").fill("And in both?")
         give(waits.locator("input"), "paste", "blue.png", "image/png", square("blue"))
         waits.get_by_text("blue.png").wait_for(timeout=SHOWN)
+        # The change is half a second on its way; what is asked next goes another one.
+        page.evaluate("""() => {
+          const send = WebSocket.prototype.send
+          WebSocket.prototype.send = function (frame) {
+            const late = String(frame).includes('"input_edit"') ? 500 : 0
+            late ? setTimeout(() => send.call(this, frame), late) : send.call(this, frame)
+          }
+        }""")
         waits.get_by_role("button", name="Save").click()
         page.get_by_role("button", name="Send now (stops the current reply)").click()
         shows("One is red, one is blue.")
