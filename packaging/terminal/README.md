@@ -54,7 +54,10 @@ that runtime does not know the sentence. Before that runtime is there they show
 only names of files and places. What stops them is said in English.
 
 Afterwards `kt self-update` installs newer trees (and refreshes the launcher copy in
-the current runtime); `kt self-uninstall` removes the wrappers, their PATH entry and the runtimes.
+the current runtime). The `kt` commands stay the files they were: the first start of one that
+an older version wrote writes all of them anew, and what starts at login and the hooks of
+outside agents with them (`renew_commands` in `hosting/installs/follow.py`).
+`kt self-uninstall` removes the wrappers, their PATH entry and the runtimes.
 
 ## Several runtimes side by side
 

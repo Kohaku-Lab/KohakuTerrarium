@@ -16,6 +16,11 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.hosting.installs.shims import (
+    SHIM_SUBCOMMANDS,
+    apply_plan,
+    build_plan,
+)
 from kohakuterrarium.launcher import (
     bootloader,
     paths,
@@ -150,6 +155,32 @@ def test_the_command_runs_on_the_release_and_what_it_ships(
     dependencies = paths.scheme_site_dirs(paths.package_deps_prefix())
     expected = [str(site), *map(str, dependencies), *filter(None, [inherited])]
     assert os.environ["PYTHONPATH"].split(os.pathsep) == expected
+
+
+def test_the_commands_of_an_older_version_are_written_anew_at_their_first_start(
+    ship, monkeypatch, tmp_path
+):
+    """An update brings a release and the launcher; ``kt`` itself stays the file it was."""
+    ship("9.9.9")
+    site = bootloader.prepare([]).site_packages
+    shutil.rmtree(site / "kohakuterrarium")
+    source = Path(bootloader.__file__).parents[2]
+    (site / "kt.pth").write_text(f"{source}\n", encoding="utf-8")
+    for name in ("LOCALAPPDATA", "HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(tmp_path / "home"))
+    monkeypatch.setenv("KT_PYTHON", sys.executable)
+    monkeypatch.setenv("KT_BOOTSTRAP_DIR", str(tmp_path / "bootstrap"))
+    monkeypatch.setenv("KT_LAUNCHER_TERMINAL", "1")
+    plan = build_plan()
+    apply_plan(plan)
+    texts = [item.dest.read_text(encoding="utf-8") for item in plan.items]
+    for item, text in zip(plan.items, texts):
+        item.dest.write_text(text.replace(" -P -m ", " -m "), encoding="utf-8")
+    monkeypatch.setattr(bootloader, "_hand_off", lambda line: subprocess.call(line))
+
+    assert bootloader.main(["--version"]) == 0
+    assert len(texts) == len(SHIM_SUBCOMMANDS) and " -P -m " in texts[0]
+    assert [one.dest.read_text(encoding="utf-8") for one in plan.items] == texts
 
 
 @pytest.mark.parametrize("windows", [True, False])

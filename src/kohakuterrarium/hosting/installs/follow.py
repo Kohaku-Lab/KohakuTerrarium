@@ -1,4 +1,4 @@
-"""What remembers where KT lies goes over to the KT that took its place.
+"""What remembers how KT is started goes over to the KT that took its place.
 
 The Python of the terminal install, the release that runs and the copy that a package runs
 from are folders of their own for each version, and the older ones are deleted. What starts
@@ -12,6 +12,7 @@ from kohakuterrarium.hosting.installs.shims import (
     SHIM_SUBCOMMANDS,
     build_plan,
     is_ours,
+    refresh_installed_shims,
     shim_path,
 )
 from kohakuterrarium.launcher.keeping import (
@@ -35,14 +36,25 @@ logger = get_logger(__name__)
 
 
 def follow_this_kt() -> None:
-    """Point both at the KT that runs, where they name one that is gone or that it
-    replaced. Those of another KT that is still there stay."""
+    """Have both start the KT that runs the way it starts now, where they name it, one
+    that is gone or one that it replaced. Those of another KT that is still there stay.
+    """
     try:
         for title in refresh_starts():
             logger.info("The start at login follows KT", start=title)
         renew_hooks(_is_past)
     except OSError as exc:
         logger.warning("What starts KT could not be renewed", error=str(exc))
+
+
+def renew_commands() -> None:
+    """Write the ``kt`` commands of an older version, and what else starts KT, anew."""
+    try:
+        for line in refresh_installed_shims():
+            logger.info("A command of an older version", now=line)
+    except OSError as exc:
+        logger.warning("The commands could not be renewed", error=str(exc))
+    follow_this_kt()
 
 
 def leave_older_runtimes() -> bool:
@@ -80,4 +92,9 @@ def _is_past(program: str) -> bool:
     return path.resolve().relative_to(releases).parts[0] != running
 
 
-__all__ = ["follow_this_kt", "leave_older_copies", "leave_older_runtimes"]
+__all__ = [
+    "follow_this_kt",
+    "leave_older_copies",
+    "leave_older_runtimes",
+    "renew_commands",
+]

@@ -577,6 +577,12 @@ class TestHook:
         assert {(one["command"], one["args"][2]) for one in runs if "args" in one} == {
             ("new-python", "new-program")
         }
+        # an older version of this KT wrote them
+        written = settings.read_text(encoding="utf-8")
+        code = json.dumps(next(one["args"][1] for one in runs if "args" in one))
+        settings.write_text(written.replace(code, '"import os"'), encoding="utf-8")
+        client.renew_hooks(lambda _program: False)
+        assert json.loads(settings.read_text(encoding="utf-8")) == json.loads(written)
 
     @pytest.mark.parametrize("case", ["broken", "off", "old", "unwanted"])
     def test_where_it_cannot_be_the_agent_listens_itself(

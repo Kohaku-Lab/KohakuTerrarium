@@ -167,10 +167,11 @@ class LoginStart:
         at = keeper.module_at(command)
         if not self.is_on() or not at:
             return False
-        if all(os.path.exists(p) and not is_replaced(p) for p in self.programs()):
-            return False
         environment = order.get("env", {})
         fresh = start_order(command[at + 1 :], environment)
+        stays = all(os.path.exists(p) and not is_replaced(p) for p in self.programs())
+        if stays and not _is_older_way(command, fresh["command"]):
+            return False
         self.add({**order, **fresh, "env": {**environment, **fresh["env"]}})
         return True
 
@@ -297,6 +298,13 @@ def started_from(folders: list[Path], starts: Iterable[LoginStart]) -> list[Logi
         if any(folder in one.parents for folder in inside for one in programs):
             found.append(start)
     return found
+
+
+def _is_older_way(command: list[str], fresh: list[str]) -> bool:
+    """Whether ``command`` runs the same module of the same Python as ``fresh``, but with
+    other options."""
+    at, now = keeper.module_at(command), keeper.module_at(fresh)
+    return (command[0], command[at]) == (fresh[0], fresh[now]) and command != fresh
 
 
 def _real(folder: Path) -> Path:

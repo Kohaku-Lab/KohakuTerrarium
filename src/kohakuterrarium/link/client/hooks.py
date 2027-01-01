@@ -132,7 +132,7 @@ def _drop_hooks(settings: dict[str, Any], label: str) -> bool:
 
 def renew_hook(file: Path, label: str, is_past: Callable[[str], bool]) -> None:
     """Have the hooks of the seat ``label`` run this Python and this program, where
-    ``is_past`` says so of the ones they name."""
+    ``is_past`` says so of the ones they name, and the way this version does."""
     mine, changed = ["--as", label, "hear"], False
     try:
         settings = _read_settings(file)
@@ -145,6 +145,8 @@ def renew_hook(file: Path, label: str, is_past: Callable[[str], bool]) -> None:
                 hook["command"], changed = sys.executable, True
             if is_past(args[2]):
                 args[2], changed = itself(), True
+            if hook["command"] == sys.executable and args[:2] != ["-c", _HOOK]:
+                args[:2], changed = ["-c", _HOOK], True
         if changed:
             _write_settings(file, settings)
     except (OSError, ValueError, TypeError, AttributeError, KeyError, IndexError):

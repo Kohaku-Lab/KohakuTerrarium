@@ -9,11 +9,19 @@ import os
 import sys
 
 TERMINAL_ENV = "KT_LAUNCHER_TERMINAL"
+# Tells the release that the command which was typed is one of an older version.
+OLD_COMMAND_ENV = "KT_COMMAND_IS_OLD"
 
 
 def in_terminal() -> bool:
     """Started from a terminal wrapper or installer."""
     return os.environ.get(TERMINAL_ENV) == "1"
+
+
+def by_old_command() -> bool:
+    """Started by a ``kt`` command that an older version wrote: it leaves the folder where
+    it was typed among the places for modules."""
+    return in_terminal() and not getattr(sys.flags, "safe_path", False)
 
 
 class TerminalProgress:
@@ -43,4 +51,10 @@ class TerminalProgress:
         self.stream.flush()
 
 
-__all__ = ["TERMINAL_ENV", "TerminalProgress", "in_terminal"]
+__all__ = [
+    "OLD_COMMAND_ENV",
+    "TERMINAL_ENV",
+    "TerminalProgress",
+    "by_old_command",
+    "in_terminal",
+]

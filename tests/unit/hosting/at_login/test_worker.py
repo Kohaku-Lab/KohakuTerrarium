@@ -143,6 +143,13 @@ def test_a_start_goes_over_to_the_kt_that_took_the_place_of_its_own(
     assert start.order()["env"]["KT_CONFIG_DIR"] == str(tmp_path)
     assert refresh_starts() == []
 
+    # an older version of this KT wrote it
+    module = words[words.index("kohakuterrarium") :]
+    start.add({**start.order(), "command": [str(now), "-m", *module]})
+    assert refresh_starts() == [start.title]
+    assert start.order()["command"][1:] == words
+    assert refresh_starts() == []
+
 
 def test_a_start_goes_over_to_the_newer_runtime_of_the_same_install(
     system, tmp_path, monkeypatch

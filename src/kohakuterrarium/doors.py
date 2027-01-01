@@ -5,6 +5,7 @@ is told in sentences.
 """
 
 import functools
+import os
 import sys
 import threading
 import traceback
@@ -12,6 +13,7 @@ from collections.abc import Callable, Sequence
 
 from kohakuterrarium.errors import NoHomeError
 from kohakuterrarium.launcher.paths import package_releases_dir
+from kohakuterrarium.launcher.terminal import OLD_COMMAND_ENV
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.install.checkout import asks_anew
 from kohakuterrarium.utils.logging import (
@@ -29,6 +31,7 @@ triage_alone = deferred("kohakuterrarium.hosting.triage.alone:main")
 leave_older_copies = deferred(
     "kohakuterrarium.hosting.installs.follow:leave_older_copies"
 )
+renew_commands = deferred("kohakuterrarium.hosting.installs.follow:renew_commands")
 
 logger = get_logger(__name__)
 
@@ -82,11 +85,22 @@ aio = told_of_install(deferred("kohakuterrarium.cli.worker.aio:run"))
 
 def main() -> int:
     """``kt`` of a release that the launcher unpacked, which looks after the older ones."""
+    if os.environ.pop(OLD_COMMAND_ENV, ""):
+        _renew()
     threading.Thread(target=_tidy, name="kt-old-releases", daemon=True).start()
     code = kt()
     if not code:
         note_start()
     return code
+
+
+def _renew() -> None:
+    """Put this version's ``kt`` in the place of the older one that was typed; an install
+    that is not whole leaves it, and ``kt`` says what is wrong."""
+    try:
+        renew_commands()
+    except Exception as error:
+        logger.info("the older commands stay", error=str(error), exc_info=True)
 
 
 def _tidy() -> None:

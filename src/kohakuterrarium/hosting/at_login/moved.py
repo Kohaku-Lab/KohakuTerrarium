@@ -6,7 +6,8 @@ from kohakuterrarium.hosting.at_login.worker import LoginStart, installed
 
 def refresh_starts() -> list[str]:
     """Point the starts whose KT is gone, or an older runtime of the terminal install, at
-    the one that runs; gives their titles.
+    the one that runs, and have those that name it start it as it is started now; gives
+    their titles.
 
     Those of a KT that is still there, and those the user switched off, stay as they are.
     """

@@ -55,7 +55,12 @@ from kohakuterrarium.launcher.update_runner import (
     reset as runner_reset,
     run_update,
 )
-from kohakuterrarium.launcher.terminal import TerminalProgress, in_terminal
+from kohakuterrarium.launcher.terminal import (
+    OLD_COMMAND_ENV,
+    TerminalProgress,
+    by_old_command,
+    in_terminal,
+)
 
 _IS_WINDOWS = os.name == "nt"
 
@@ -384,6 +389,8 @@ def main(argv: list[str] | None = None) -> int:
     log = get_logger()
     forward = sys.argv[1:] if argv is None else list(argv)
     os.environ.update(_release_environment(result.version_root))
+    if by_old_command():
+        os.environ[OLD_COMMAND_ENV] = "1"
     # Only the command: what follows it may be a token or a key.
     log.info(
         "launcher: exec %s with kohakuterrarium.cli %s",
