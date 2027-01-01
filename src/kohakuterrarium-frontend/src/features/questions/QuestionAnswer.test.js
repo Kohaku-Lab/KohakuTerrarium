@@ -40,6 +40,7 @@ it("sends an option at once, and one that asks for a remark only with a second a
     { id: "2", label: "Keep it" },
   ]
   const w = mount(QuestionAnswer, { props: { id: "q-remark", spec: { options } } })
+  await flushPromises()
   vi.advanceTimersByTime(1000)
   await at(w, "question-option-1").trigger("click")
   expect(w.emitted("answer")).toBeUndefined()

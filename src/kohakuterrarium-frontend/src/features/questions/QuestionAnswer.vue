@@ -1,8 +1,8 @@
 <template>
-  <div class="flex flex-col gap-2 min-w-0" data-test="question-answer">
+  <div ref="rootEl" class="flex flex-col gap-2 min-w-0" data-test="question-answer">
     <div v-if="spec.options?.length" class="flex flex-col gap-1.5">
       <div v-for="option in spec.options" :key="option.id">
-        <button type="button" class="kt-question-option kt-v2-line" :class="{ 'is-picked': picked === option }" :aria-pressed="option.remark ? picked === option : undefined" :data-test="`question-option-${option.id}`" @click="guard(() => choose(option))">
+        <button type="button" class="kt-question-option kt-v2-line" :class="{ 'is-picked': picked === option, 'opacity-60': !ready }" :aria-disabled="!ready" :aria-pressed="option.remark ? picked === option : undefined" :data-test="`question-option-${option.id}`" @click="guard(() => choose(option))">
           <span class="kt-question-number">{{ option.id }}</span>
           <span class="min-w-0">
             <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ option.label }}</span>
@@ -16,9 +16,9 @@
       <span class="i-carbon-folder shrink-0 mt-0.5 text-warm-500" /><span class="kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ t("question.pickFolder") }}</span>
     </button>
     <FolderChoice v-if="spec.folder" v-model="choosing" :node="machine || '_host'" :title="t('touch.new.pickFolder')" @pick="pick" />
-    <div v-if="spec.takes_yes || spec.options?.length" class="flex flex-wrap gap-2">
-      <el-button v-if="spec.takes_yes" type="primary" data-test="question-yes" @click="guard(() => send('yes'))">{{ remarks.length ? t("question.yesWith", { n: remarks.length }) : t("question.yes") }}</el-button>
-      <el-button class="!ml-0" data-test="question-no" @click="guard(() => send('no'))">{{ t("question.no") }}</el-button>
+    <div v-if="spec.takes_yes || spec.options?.length" class="flex flex-wrap gap-2" :class="ready ? '' : 'opacity-60'">
+      <el-button v-if="spec.takes_yes" type="primary" :aria-disabled="!ready" data-test="question-yes" @click="guard(() => send('yes'))">{{ remarks.length ? t("question.yesWith", { n: remarks.length }) : t("question.yes") }}</el-button>
+      <el-button class="!ml-0" :aria-disabled="!ready" data-test="question-no" @click="guard(() => send('no'))">{{ t("question.no") }}</el-button>
     </div>
     <!-- In a narrow card the button stands below the field, which keeps room for words. -->
     <VoiceLine :voice="voice" />
@@ -63,7 +63,8 @@ const props = defineProps({
 const emit = defineEmits(["answer", "open"])
 
 const { t } = useI18n()
-const { guard } = useSettledTap()
+const rootEl = ref(null)
+const { ready, guard } = useSettledTap(rootEl)
 const shownOf = (option) =>
   props.pictures
     ? allShown(props.spec)

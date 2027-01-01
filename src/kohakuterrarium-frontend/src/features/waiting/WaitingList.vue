@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div ref="listEl">
     <section v-for="{ sessionId, chat } in items ? [] : waiting.unsent.value" :key="sessionId" class="px-4 pb-3 flex flex-col gap-1.5" data-test="waiting-unsent">
       <p class="m-0 kt-text-body text-warm-600 dark:text-warm-400 truncate">{{ waiting.sessionName(sessionId) }}</p>
       <AnswersOut :chat="chat" />
@@ -24,7 +24,7 @@
         <CutOffRow v-else-if="item.cutOff" :item="item" @open="waiting.show(item)" />
         <div v-else class="kt-row flex items-stretch">
           <WaitingRow class="flex-1 min-w-0" :item="item" :now="since[questionId(item)]" :beside="!!questionId(item)" :narrow="narrow" @click="open?.(item) || waiting.show(item)" />
-          <button v-if="questionId(item)" type="button" class="kt-v2-line shrink-0 min-w-11 pr-4 border-x-0 border-t-0 border-b bg-transparent kt-text-body text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800" :class="narrow ? 'pl-0' : 'pl-3'" :title="t('question.no')" :data-test="`waiting-decline-${item.key}`" @click="guard(() => waiting.decline(item))">{{ t("question.notNeeded") }}</button>
+          <button v-if="questionId(item)" type="button" class="kt-v2-line shrink-0 min-w-11 pr-4 border-x-0 border-t-0 border-b bg-transparent kt-text-body text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800" :class="[narrow ? 'pl-0' : 'pl-3', ready ? '' : 'opacity-60']" :aria-disabled="!ready" :title="t('question.no')" :data-test="`waiting-decline-${item.key}`" @click="guard(() => waiting.decline(item))">{{ t("question.notNeeded") }}</button>
         </div>
       </template>
     </section>
@@ -32,7 +32,7 @@
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, ref } from "vue"
 
 import AnswersOut from "@/features/questions/AnswersOut.vue"
 import { provideQuestionHost } from "@/state/waiting/questionHost"
@@ -70,7 +70,9 @@ const { t } = useI18n()
 const waiting = useWaiting()
 const shown = computed(() => props.items || waiting.all.value)
 const since = useSinceAsked(shown)
-const { guard } = useSettledTap()
+const listEl = ref(null)
+// A row that comes or goes moves the others in the list.
+const { ready, guard } = useSettledTap(listEl, () => shown.value.map(({ key }) => key).join())
 // A row leads there by itself; it needs the line only when that says more.
 const groups = computed(() =>
   bySession(shown.value).map(({ id, items }) => {

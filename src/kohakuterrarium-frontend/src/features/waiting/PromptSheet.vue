@@ -14,21 +14,21 @@
         <li v-for="(line, i) in approval.lines" :key="i" :style="{ '--hang': `${hangOf(line)}ch` }"><WholeWords :text="line || ' '" /></li>
       </ol>
       <p class="m-0 px-4 pb-3 text-center kt-text-caption text-warm-500" data-test="prompt-end">{{ t(approval.truncated ? "touch.ask.endCut" : "touch.ask.end") }}</p>
-      <button v-if="approval.always" type="button" class="kt-v2-line shrink-0 min-h-[46px] mt-auto px-4 border-x-0 border-b-0 border-t kt-text-body text-iolite dark:text-iolite-light" data-test="prompt-always" @click="guard(() => $emit('answer', approval.always))">{{ alwaysText(approval.subagent ? "touch.ask.alwaysRun" : "touch.ask.always", approval.covers, t, approval.at) }}</button>
-      <button v-if="approval.never" type="button" class="kt-v2-line shrink-0 min-h-[46px] px-4 border-x-0 border-b-0 border-t kt-text-body text-iolite dark:text-iolite-light" data-test="prompt-never" @click="guard(() => $emit('answer', approval.never))">{{ t(approval.neverText) }}</button>
+      <button v-if="approval.always" type="button" class="kt-v2-line shrink-0 min-h-[46px] mt-auto px-4 border-x-0 border-b-0 border-t kt-text-body text-iolite dark:text-iolite-light" :class="ready ? '' : 'opacity-60'" :aria-disabled="!ready" data-test="prompt-always" @click="guard(() => $emit('answer', approval.always))">{{ alwaysText(approval.subagent ? "touch.ask.alwaysRun" : "touch.ask.always", approval.covers, t, approval.at) }}</button>
+      <button v-if="approval.never" type="button" class="kt-v2-line shrink-0 min-h-[46px] px-4 border-x-0 border-b-0 border-t kt-text-body text-iolite dark:text-iolite-light" :class="ready ? '' : 'opacity-60'" :aria-disabled="!ready" data-test="prompt-never" @click="guard(() => $emit('answer', approval.never))">{{ t(approval.neverText) }}</button>
     </template>
     <template v-if="approval" #footer>
       <p v-if="item.awayAt" class="m-0 mb-2 kt-text-caption text-warm-600 dark:text-warm-400" data-test="prompt-sheet-later">{{ t("interaction.getsLater", { machine: item.awayAt }) }}</p>
-      <div class="flex gap-2.5">
-        <button type="button" :class="[BUTTON, 'flex-1 border border-coral/50 text-coral-shadow dark:text-coral-light']" data-test="prompt-sheet-deny" @click="guard(() => $emit('answer', approval.deny))">{{ t("touch.ask.deny") }}</button>
-        <button type="button" :class="[BUTTON, 'flex-[1.7] bg-iolite text-white active:bg-iolite-shadow']" data-test="prompt-sheet-allow" @click="guard(() => $emit('answer', approval.allow))">{{ t("touch.ask.allow") }}</button>
+      <div ref="keysEl" class="flex gap-2.5" :class="ready ? '' : 'opacity-60'">
+        <button type="button" :class="[BUTTON, 'flex-1 border border-coral/50 text-coral-shadow dark:text-coral-light']" :aria-disabled="!ready" data-test="prompt-sheet-deny" @click="guard(() => $emit('answer', approval.deny))">{{ t("touch.ask.deny") }}</button>
+        <button type="button" :class="[BUTTON, 'flex-[1.7] bg-iolite text-white active:bg-iolite-shadow']" :aria-disabled="!ready" data-test="prompt-sheet-allow" @click="guard(() => $emit('answer', approval.allow))">{{ t("touch.ask.allow") }}</button>
       </div>
     </template>
   </AppSheet>
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, ref } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import WholeWords from "@/design/WholeWords"
@@ -53,7 +53,8 @@ defineEmits(["answer", "close", "back"])
 const BUTTON = "kt-v2-b min-h-[46px] px-3 rounded-[11px] kt-text-emphasis font-medium flex items-center justify-center whitespace-nowrap"
 
 const { t } = useI18n()
-const { guard } = useSettledTap()
+const keysEl = ref(null)
+const { ready, guard } = useSettledTap(keysEl)
 // The rest of a long line stands two letters further in than its beginning.
 const hangOf = (line) => Math.min(line.search(/\S|$/), 12) + 2
 const approval = computed(() => approvalOf(props.item.message))
