@@ -147,6 +147,9 @@ FOR_USERS = {
     "/api/catalog/creatures/": "files",
     "/api/catalog/manifest/sync": "files",
     "/api/catalog/modules/": "files",
+    "/api/catalog/teams/": "files",
+    # Their own shelf, and back only into a folder they may write in.
+    "/api/catalog/deleted/": "files",
     "/api/catalog/workspace/open": "files",
     "/api/catalog/workspace/close": "files",
     "/api/registry/x/copy": "files",
@@ -154,6 +157,9 @@ FOR_USERS = {
     "/api/studio/creatures": "files",
     "/api/studio/creatures/": "files",
     "/api/studio/modules/": "files",
+    "/api/studio/teams/": "files",
+    # Their own shelf, and back only into a folder they may write in.
+    "/api/studio/deleted/": "files",
     "/api/studio/raise/": "files",
     "/api/studio/workspace/open": "files",
     "/api/studio/workspace/close": "files",

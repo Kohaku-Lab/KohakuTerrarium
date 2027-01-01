@@ -58,6 +58,7 @@ TEXT = re.compile(r"t\([`']([^`']+)[`']")
 # entry that tells of them. A new row is named here, or ``changedText.js`` has its value.
 TOLD_ROWS = {
     "recentlyDeleted.": "recently-deleted",
+    "studioDelete.room": "recently-deleted",
     "appPlace.list": "ways",
     "atHand.": "at-hand",
     "browser.logins": "computer-places",
