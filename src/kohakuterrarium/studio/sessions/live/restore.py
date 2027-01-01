@@ -262,13 +262,14 @@ async def restore_live_sessions(
     *,
     rows: list[dict] | None = None,
     nudge: bool = True,
+    came: Callable[[dict], None] = lambda _outcome: None,
 ) -> list[dict]:
     """Restore the rows an earlier boot left, every one or those of ``rows``.
 
     ``service_for_dir`` maps a row's session dir to its service; ``nudge`` is the one
     of :func:`restore_row`. Of several rows of one session, which may name files of
     different formats, one is restored; a session that runs already is left alone, here or
-    in another program.
+    in another program. ``came`` is called with each outcome as soon as it is known.
     """
     registry = live_sessions()
     left = [
@@ -278,10 +279,13 @@ async def restore_live_sessions(
         and not hosted_by_another_server(row)
     ]
     left, outcomes = await asyncio.to_thread(drop_merged, left)
+    for outcome in outcomes:
+        came(outcome)
     seen: set[str] = set()
     async for row in _let_go(left):
         outcome = await _bring_back(row, seen, service_for_dir, refusal_for, nudge)
         outcomes.append(outcome)
+        came(outcome)
     return outcomes
 
 

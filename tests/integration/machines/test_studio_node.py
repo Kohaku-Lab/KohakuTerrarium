@@ -910,6 +910,7 @@ def _own(name: str) -> bool:
         "package.call",
         "sessions.bring_one_back",
         "sessions.brought_back",
+        "sessions.came_back",
         "sessions.resume",
     }
 
