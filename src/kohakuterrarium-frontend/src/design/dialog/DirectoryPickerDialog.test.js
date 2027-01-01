@@ -2,13 +2,17 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const { browseDirectories, makeFolder, pickFolderNative, at } = vi.hoisted(() => ({
+const { browseDirectories, makeFolder, pickFolderNative, at, projects } = vi.hoisted(() => ({
+  projects: vi.fn(),
   at: vi.fn(),
   browseDirectories: vi.fn(),
   makeFolder: vi.fn(),
   pickFolderNative: vi.fn(),
 }))
-vi.mock("@/platform/api/api", () => ({ filesAPI: { browseDirectories, makeFolder, at } }))
+vi.mock("@/platform/api/api", () => ({
+  filesAPI: { browseDirectories, makeFolder, at },
+  projectsAPI: { list: projects },
+}))
 vi.mock("@/platform/desktop/hostBridge", () => ({ pickFolderNative }))
 vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
 
@@ -92,6 +96,8 @@ const choose = (wrapper) => button(wrapper, "use") || button(wrapper, "selectHig
 
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
+  projects.mockResolvedValue({ projects: [] })
   browseDirectories.mockResolvedValue({ current: null, roots: [], directories: [] })
   pickFolderNative.mockResolvedValue(undefined)
 })
@@ -488,5 +494,70 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
     await settle(held[""][0], rootsListing("C:\\"))
     expect(entry(wrapper, "/worker/src")).toBeTruthy()
     expect(entry(wrapper, "C:\\")).toBeUndefined()
+  })
+})
+
+describe("DirectoryPickerDialog where it begins", () => {
+  const parents = {
+    "D:\\work": "D:\\",
+    "D:\\work\\shop": "D:\\work",
+    "E:\\": null,
+    "E:\\lab": "E:\\",
+  }
+  const shown = (wrapper) => wrapper.find('[data-testid="picker-path"]').attributes("title")
+
+  beforeEach(() => {
+    const project = (path, last_active, more) => ({ path, last_active, exists: true, ...more })
+    projects.mockResolvedValue({
+      projects: [
+        project("E:\\films", "2026-10-01"),
+        project("D:\\work\\shop", "2026-12-30"),
+        project("D:\\work\\blog", "2026-12-20"),
+        project("/srv/a", "2026-12-31", { node: "worker-1" }),
+      ],
+    })
+    browseDirectories.mockImplementation(async (path) => {
+      if (!path) return rootsListing("D:\\", "E:\\")
+      if (!(path in parents)) throw new Error("Not found")
+      const inside = Object.keys(parents).filter((one) => parents[one] === path)
+      return folderListing(path, parents[path], ...inside)
+    })
+  })
+
+  async function open(props) {
+    const wrapper = mountPicker(props)
+    await wrapper.setProps({ modelValue: true })
+    await flushPromises()
+    return wrapper
+  }
+
+  it("begins beside the newest projects, and the next time where something was chosen", async () => {
+    const wrapper = await open({ purpose: "project" })
+    expect(shown(wrapper)).toBe("D:\\work")
+    await button(wrapper, "roots").trigger("click")
+    await flushPromises()
+    await entry(wrapper, "E:\\").trigger("click")
+    await flushPromises()
+    await entry(wrapper, "E:\\lab").trigger("click")
+    await choose(wrapper).trigger("click")
+    expect(wrapper.emitted("pick")).toEqual([["E:\\lab"]])
+
+    expect(shown(await open({ purpose: "project" }))).toBe("E:\\")
+    expect(shown(await open({ purpose: "gems" }))).toBe("D:\\work")
+    expect(shown(await open({ purpose: "project", initialPath: "D:\\work" }))).toBe("D:\\work")
+  })
+
+  it("goes on where one looked around, and leaves a place that is gone", async () => {
+    const wrapper = await open({ purpose: "project" })
+    await entry(wrapper, "D:\\work\\shop").trigger("dblclick")
+    await flushPromises()
+    await wrapper.setProps({ modelValue: false })
+    expect(shown(await open({ purpose: "project" }))).toBe("D:\\work\\shop")
+
+    delete parents["D:\\work\\shop"]
+    const again = await open({ purpose: "project" })
+    parents["D:\\work\\shop"] = "D:\\work"
+    expect(shown(again)).toBe("D:\\work")
+    expect(again.text()).not.toContain("Not found")
   })
 })

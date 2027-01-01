@@ -33,16 +33,16 @@
 
     <div v-if="!unlisted" class="relative min-h-24" :aria-busy="loading">
       <!-- Roots view -->
-      <div v-if="!current" :class="['flex flex-col gap-2 max-h-96 overflow-y-auto transition-opacity', showLoading && 'opacity-50']">
+      <div v-if="!current" :class="['flex flex-col gap-0.5 max-h-96 overflow-y-auto transition-opacity', showLoading && 'opacity-50']">
         <div class="kt-text-micro text-warm-500 font-medium">
           {{ t("studio.picker.allowedRoots") }}
         </div>
-        <button v-for="r in roots" :key="r.path" :disabled="isBlocked(r.path)" :class="['text-left px-3 py-2 rounded border transition-colors', isBlocked(r.path) ? 'opacity-50 cursor-not-allowed border-transparent' : 'border-transparent hover:bg-warm-50 dark:hover:bg-warm-800']" @click="browseTo(r.path)">
+        <button v-for="r in roots" :key="r.path" :disabled="isBlocked(r.path)" :class="['text-left px-3 py-2 [@media(pointer:fine)]:py-0.5 rounded border transition-colors', isBlocked(r.path) ? 'opacity-50 cursor-not-allowed border-transparent' : 'border-transparent hover:bg-warm-50 dark:hover:bg-warm-800']" @click="browseTo(r.path)">
           <div class="flex items-start gap-2 min-w-0">
             <div class="i-carbon-folder text-amber shrink-0 mt-0.5" />
-            <div class="min-w-0 flex-1">
-              <div data-testid="entry-name" class="font-medium kt-text-body text-warm-800 dark:text-warm-200 break-words">{{ signsShown(r.name) }}</div>
-              <PathText v-if="r.path !== r.name" data-testid="entry-path" class="kt-text-caption text-warm-500 font-mono" :path="r.path" />
+            <div class="min-w-0 flex-1 flex items-baseline gap-2">
+              <span data-testid="entry-name" class="min-w-0 font-medium kt-text-body text-warm-800 dark:text-warm-200 break-words">{{ signsShown(r.name) }}</span>
+              <PathText v-if="r.path !== r.name" data-testid="entry-path" class="flex-1 kt-text-caption text-warm-500 font-mono" :path="r.path" />
             </div>
           </div>
         </button>
@@ -52,14 +52,14 @@
       </div>
 
       <!-- Directory view -->
-      <div v-else :class="['flex flex-col gap-1 max-h-96 overflow-y-auto transition-opacity', showLoading && 'opacity-50']">
+      <div v-else :class="['flex flex-col gap-0.5 max-h-96 overflow-y-auto transition-opacity', showLoading && 'opacity-50']">
         <div v-if="naming" class="flex items-center gap-2 pl-3 pr-1 py-1 shrink-0">
           <span class="i-carbon-folder-add text-amber shrink-0" />
           <input ref="folderInput" v-model="folderName" data-testid="picker-folder-name" class="flex-1 min-w-0 rounded border border-warm-300 bg-white px-2 py-1 kt-text-body text-warm-800 outline-none focus:border-iolite dark:border-warm-700 dark:bg-warm-900 dark:text-warm-100" :placeholder="t('studio.picker.folderName')" :aria-label="t('studio.picker.folderName')" @keydown.enter.prevent="makeFolder" @keydown.esc="leaveNaming" />
           <KButton size="sm" data-testid="picker-make-folder" :disabled="making || !folderName.trim()" @click="makeFolder">{{ t("studio.picker.makeFolder") }}</KButton>
         </div>
         <div v-for="d in directories" :key="d.path" class="relative flex flex-col shrink-0">
-          <button :disabled="isBlocked(d.path)" :class="['text-left pl-3 pr-10 py-2 rounded border transition-colors', isBlocked(d.path) ? 'opacity-50 cursor-not-allowed border-transparent' : selectedPath === d.path ? 'border-iolite bg-iolite/10 dark:bg-iolite/15' : 'border-transparent hover:bg-warm-50 dark:hover:bg-warm-800']" @click="select(d.path)" @dblclick="browseTo(d.path)">
+          <button :disabled="isBlocked(d.path)" :class="['text-left pl-3 pr-10 py-2 [@media(pointer:fine)]:py-0.5 rounded border transition-colors', isBlocked(d.path) ? 'opacity-50 cursor-not-allowed border-transparent' : selectedPath === d.path ? 'border-iolite bg-iolite/10 dark:bg-iolite/15' : 'border-transparent hover:bg-warm-50 dark:hover:bg-warm-800']" @click="select(d.path)" @dblclick="browseTo(d.path)">
             <div class="flex items-start gap-2 min-w-0">
               <div class="i-carbon-folder text-amber shrink-0 mt-0.5" />
               <div class="min-w-0 flex-1">
@@ -67,7 +67,7 @@
               </div>
             </div>
           </button>
-          <button v-if="!isBlocked(d.path)" type="button" class="absolute right-1 inset-y-1 w-8 flex items-center justify-center rounded text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t('studio.picker.open', { name: signsShown(d.name) })" :aria-label="t('studio.picker.open', { name: signsShown(d.name) })" data-testid="entry-open" @click="browseTo(d.path)"><span class="i-carbon-chevron-right" aria-hidden="true" /></button>
+          <button v-if="!isBlocked(d.path)" type="button" class="absolute right-1 inset-y-0.5 w-8 flex items-center justify-center rounded text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t('studio.picker.open', { name: signsShown(d.name) })" :aria-label="t('studio.picker.open', { name: signsShown(d.name) })" data-testid="entry-open" @click="browseTo(d.path)"><span class="i-carbon-chevron-right" aria-hidden="true" /></button>
         </div>
         <div v-if="!loading && !directories.length && !naming" class="kt-text-body text-warm-500 py-6 text-center">
           {{ t("studio.picker.noSubdirs") }}
@@ -104,6 +104,7 @@ import { ElDialog } from "element-plus"
 import PathText from "@/design/PathText.vue"
 import KButton from "@/design/PickerButton.vue"
 import { baseName, folderIn } from "@/design/format/paths"
+import { folderAbove, folderOfProjects, keepLastFolder, lastFolder } from "@/design/dialog/startFolder"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { filesAPI } from "@/platform/api/api"
 import { pickFolderNative } from "@/platform/desktop/hostBridge"
@@ -111,12 +112,14 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
-  /** Path to start at (falls back to roots view when missing). */
+  /** Path to start at; without one the last place, beside the newest projects, or the roots. */
   initialPath: { type: String, default: "" },
   /** The machine whose folders are listed; this server without one. */
   onNode: { type: String, default: "" },
   /** What the folder is for; "Choose a folder" without one. */
   title: { type: String, default: "" },
+  /** Each purpose remembers its last place. */
+  purpose: { type: String, default: "folder" },
 })
 
 const emit = defineEmits(["update:modelValue", "pick"])
@@ -168,6 +171,8 @@ const selectedName = computed(() => (typed.value.trim() ? "" : baseName(selected
 // The latest listing request and the path it asked for.
 let request = null
 let requestedPath = null
+// The folder the dialog began in, or the one that is open when a choice is made.
+let beganIn = ""
 
 watch(
   () => props.modelValue,
@@ -196,6 +201,7 @@ async function openNative() {
 
 watch(localOpen, (v) => {
   if (!v) {
+    keepWhereOneWas()
     request?.abort()
     clearHintTimer()
   }
@@ -219,12 +225,34 @@ async function open() {
   typing.value = naming.value = unlisted.value = false
   typed.value = ""
   blocked.value = []
-  let listed = initial ? await browseTo(initial) : false
+  let listed = initial ? await browseTo(initial) : await browseUsual()
   if (listed === false) listed = await browseTo(null)
   if (listed === false && remote.value) {
     unlisted.value = true
     selectedPath.value = initial
   }
+  beganIn = current.value?.path || ""
+}
+
+/** Who looked around and took nothing goes on there the next time. */
+function keepWhereOneWas() {
+  const path = current.value?.path
+  if (path && path !== beganIn) keepLastFolder(props.purpose, props.onNode, path)
+}
+
+/** Begin in the last place, or beside the newest projects; false where neither can be listed. */
+async function browseUsual() {
+  const last = lastFolder(props.purpose, props.onNode)
+  const listed = last ? await browseTo(last) : false
+  if (listed !== false) return listed
+  cancelRequest()
+  const { signal } = (request = new AbortController())
+  requestedPath = undefined
+  beginLoading()
+  const beside = await folderOfProjects(props.onNode).catch(() => "")
+  if (signal.aborted) return undefined
+  endLoading()
+  return beside ? browseTo(beside) : false
 }
 
 /** Stop waiting for the latest listing; its answer, should one still come, is dropped. */
@@ -371,6 +399,8 @@ function select(path) {
 
 function pick(path) {
   if (!path || isBlocked(path)) return
+  keepLastFolder(props.purpose, props.onNode, folderAbove(path) || path)
+  beganIn = current.value?.path || ""
   emit("pick", path)
   close()
 }

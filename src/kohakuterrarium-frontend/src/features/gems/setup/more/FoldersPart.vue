@@ -22,7 +22,7 @@
       </ul>
     </div>
     <FolderSheet v-if="picking && isCompact" :title="t(places.length ? 'gems.setup.addFolder' : 'gems.setup.chooseFolder')" initial="" @close="picking = false" @back="picking = false" @pick="add" />
-    <DirectoryPickerDialog v-else-if="!isCompact" v-model="picking" @pick="add" />
+    <DirectoryPickerDialog v-else-if="!isCompact" v-model="picking" purpose="gems" @pick="add" />
   </div>
 </template>
 

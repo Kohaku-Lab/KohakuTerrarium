@@ -9,7 +9,7 @@
       </span>
     </button>
     <button type="button" class="w-full px-4 py-2.5 flex items-center gap-3 text-left bg-transparent border-none cursor-pointer kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800/40" data-control="agents.folder-other" data-action="other-folder" @click="picking = true"><span class="i-carbon-add shrink-0 kt-text-emphasis" />{{ t("remote.agents.folders.other") }}</button>
-    <DirectoryPickerDialog v-if="picking" v-model="picking" @pick="remote.addFolder($event)" />
+    <DirectoryPickerDialog v-if="picking" v-model="picking" purpose="agents" @pick="remote.addFolder($event)" />
   </SettingsGroup>
 </template>
 
