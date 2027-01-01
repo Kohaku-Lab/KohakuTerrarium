@@ -21,17 +21,26 @@ Many thanks to @cyber-meow, who repaired two faults (#893, #894), to @172908710,
 
 ## Fixes
 
+### Conversations
+
 - A conversation opens when a name in it holds `#`, `?` or `/`, on the page, in the terminal interface and in `kt`.
-- A picture that is gone from the disk no longer stops a creature that has answered it already. The creature gets its file name in its place, and the picture is back when the file is.
+- A picture that is gone from the disk no longer stops a creature that has answered it already. The creature gets the file name in its place, and the picture is back when the file is.
+- A saved conversation that points into a folder your account may not open, such as one of another account of the computer, opens, and the creature goes on.
 - A project keeps its notes when you moved its folder and also the folder around its new place.
-- Nightly and release candidate desktop apps can be updated again. When an update cannot be installed, the app comes back by itself and says why.
-- The window of the desktop app answers KT's own page alone.
-- A computer that KT reaches over SSH, and that ends by itself after some hours without work, starts again for a host that connects at just that moment. What it could not send, it sends again.
-- A folder of a saved conversation that your account may not open counts as missing, so the conversation opens and the creature goes on.
-- In the terminal, what you type right after you close a question with Esc is no longer lost.
 - A Pearl made just after you open a conversation opens by itself.
-- The message box of a Gems no longer shows whether it asks first: a Gems never asks.
 - The list shows at once that a conversation on another computer has ended.
-- Through a tunnel or a proxy, a request no longer gets lost after the page was idle for a while.
-- In Chinese, the second answer to a question now says clearly that it is about this question only.
+- The message box of a Gems no longer shows whether it asks first: a Gems never asks.
+
+### The desktop app and `kt app`
+
+- Nightly and release candidate apps can be updated again. When an update cannot be installed, the app comes back by itself and says why.
+- In `kt app` on Windows, **Reload** after KT was started again loads the page anew. Before, nothing happened.
+- The window of the desktop app answers KT's own page alone.
 - To install the `.msi` from a network drive, copy it to this computer first, or take the `.exe`.
+
+### Other
+
+- Through a tunnel or a proxy, a request no longer gets lost after the page was idle for a while.
+- A computer that KT reaches over SSH ends by itself after some hours without work. Connecting at just that moment works now, and what it could not send is sent again.
+- In the terminal, what you type right after you close a question with Esc is no longer lost.
+- In Chinese, the button that turns a question down is worded more clearly.
