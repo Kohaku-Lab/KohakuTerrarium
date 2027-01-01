@@ -128,6 +128,7 @@ async def start_remote_terrarium(
             "name": session_name,
             "kind": "terrarium",
             "status": "running",
+            "pwd": (creatures[0].pwd if creatures else "") or pwd or "",
             "created_at": created_at,
             "on_node": on_node,
             "creature_id": creatures[0].creature_id if creatures else None,

@@ -77,6 +77,23 @@ def _place_in(meta: dict[str, Any]) -> Place | None:
         return None
 
 
+def folder_in(meta: dict[str, Any]) -> str:
+    """The folder a session is listed under.
+
+    A team whose creatures all work in one folder is listed there, also when its
+    metadata name the one in which the KT of its machine was started.
+    """
+    saved = str(meta.get(PENDING_KEY) or meta.get("pwd") or "")
+    graph = meta.get(MANIFEST_KEY)
+    if meta.get(PENDING_KEY) or meta.get("config_type") != "terrarium":
+        return saved
+    members = graph.get("creatures") if isinstance(graph, dict) else None
+    folders = {
+        str(one.get("pwd") or "") for one in members or () if isinstance(one, dict)
+    }
+    return folders.pop() if len(folders) == 1 and "" not in folders else saved
+
+
 # Bump for any stored or FTS schema change; the derived sidecar is rebuilt on
 # mismatch. Version 2 added terrarium/config search fields and WAL-aware
 # fingerprints. Version 3 added the persisted conversation-open marker;
@@ -343,7 +360,7 @@ class SessionIndexEntry:
         primary = primary_agent(meta)
         successor = merged_into(meta)
         place = _place_in(meta)
-        folder = str(meta.get(PENDING_KEY) or meta.get("pwd") or "")
+        folder = folder_in(meta)
         forked_raw = meta.get("forked_children") or []
         forked_children = [
             c.get("session_id") if isinstance(c, dict) else c

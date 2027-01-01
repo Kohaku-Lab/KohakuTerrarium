@@ -37,6 +37,7 @@ Many thanks to @cyber-meow, who repaired three faults (#893, #894, #908), to @17
 - A project keeps its notes when you moved its folder and also the folder around its new place.
 - A Pearl made just after you open a conversation opens by itself.
 - The list shows at once that a conversation on another computer has ended.
+- A team you start on another computer is listed under the folder it works in. Before, it stood under the folder in which KT was started there, and its own project said that it had no conversation yet. Teams that stand in the wrong place move to the right one after you update KT on this computer.
 - The message box of a Gems no longer shows whether it asks first: a Gems never asks.
 
 ### The desktop app and `kt app`
