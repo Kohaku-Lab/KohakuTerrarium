@@ -5,7 +5,7 @@ import random
 from contextlib import closing, contextmanager
 
 import pytest
-from kohakuvault import KVault
+from kohakuvault import KVault, Pickle
 
 import kohakuterrarium.session.store.events.digest as digest_mod
 import kohakuterrarium.session.store.events.digests.store as digest_store
@@ -405,6 +405,39 @@ def test_a_digest_that_no_longer_matches_the_log_is_rebuilt(
     found = _state(store.event_digest("a"))
     assert found == _folded_anew(store)
     assert (found[0] == header) is (damage in ("drop_chunk", "version"))
+
+
+@pytest.mark.parametrize("place", ["middle", "end"])
+def test_a_row_that_cannot_be_read_does_not_have_the_log_read_each_time(
+    store, open_store, saved_soon, folded, place
+):
+    _fill(store, turns=10)
+    end = store.event_sequence("a")
+    store.close()
+    seq = end - 1 if place == "end" else 20
+    key = f"a:e{seq:06d}"
+    with _raw(store, "events") as events, _raw(store, "state") as state:
+        row = events[key]
+        events[key] = Pickle({**row, "content": print})
+        state.delete(digest_key("a"))
+    with closing(open_store()) as store:
+        digest = store.event_digest("a")
+        assert (digest.complete, digest.count) == (False, end - 1)
+        before = _state(digest)
+
+    store = open_store()
+    folded.clear()
+    assert _state(store.event_digest("a")) == before
+    assert folded == []
+    _turn(store, 11, 1, [(t, 1) for t in range(1, 11)])
+    assert folded == [end, end + 1, end + 2]
+    store.close()
+
+    with _raw(store, "events") as events:
+        events[key] = row
+    store = open_store()
+    assert store.event_digest("a").complete
+    assert _state(store.event_digest("a")) == _folded_anew(store)
 
 
 def test_short_namespaces_are_not_persisted_and_readonly_never_writes(store):
