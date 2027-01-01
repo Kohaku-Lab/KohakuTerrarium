@@ -1603,8 +1603,8 @@ def test_what_a_command_answered_stays_where_it_was_asked(tmp_path, browser):
 
         order = [answers[0], "Pour the tea"]
         wait_until_sync(lambda: shown() == order, what=f"{order}")
-        for answer in answers[1:]:
-            asks_elsewhere(f"Then {answer}")
+        for number, answer in enumerate(answers[1:]):
+            asks_elsewhere(f"One more, {number}")
             order.append(answer)
             wait_until_sync(lambda: answer in shown(), what=answer)
             # Once the turn is over the conversation is read again.
