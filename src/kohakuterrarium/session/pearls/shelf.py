@@ -14,6 +14,7 @@ from kohakuterrarium.llm.media.stored import (
     has_artifacts,
     resolve_artifact_file,
 )
+from kohakuterrarium.session.errors import SessionNotReadyError
 from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.pearls.read import (
@@ -28,6 +29,8 @@ from kohakuterrarium.session.store import SessionStore
 _T = TypeVar("_T")
 
 EXCERPT = 280
+# How long a store that is just opening its file is waited for.
+OPENING_SECONDS = 2.0
 _READ_AS_TEXT = ("doc", "code")
 
 
@@ -81,7 +84,10 @@ def _file_stamp(path: Path) -> tuple[int, int] | None:
 
 
 def _read(path: Path, read: Callable[[SessionStore, Path], _T]) -> _T:
-    """Read the session at ``path`` through the store that writes it, or its file."""
+    """Read the session at ``path`` through the store that writes it, or its file.
+
+    Raises :class:`SessionNotReadyError` while that store goes on opening it.
+    """
     if (asked := _ask_running(path, read)) is not None:
         return asked.result()
     store = SessionStore.open_readonly(path, snapshot=True)
@@ -97,6 +103,10 @@ def _ask_running(
     """The answer of the store that writes ``path`` in this process, if there is one."""
     live = live_store_for(path)
     if live is None or live.read_only:
+        return None
+    if not live.wait_opened(OPENING_SECONDS):
+        raise SessionNotReadyError(f"Session is still opening: {path}")
+    if not live.is_ready:
         return None
     try:
         return live.submit(read, live, path)
