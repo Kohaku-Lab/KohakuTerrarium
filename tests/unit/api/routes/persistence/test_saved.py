@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from kohakuterrarium.api.routes.persistence import saved as saved_mod
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.recently_deleted import days
 
 
 def _app() -> FastAPI:
@@ -36,7 +37,8 @@ def test_the_list_says_which_folders_are_gone_and_has_bounds(monkeypatch, tmp_pa
 
 @pytest.mark.parametrize("asked", [False, True])
 def test_delete_success(monkeypatch, tmp_path, asked):
-    """Its pictures and other files go only when the request says so."""
+    """At once: its pictures and other files go only when the request says so."""
+    monkeypatch.setattr(days, "DEFAULT_DAYS", 0)
     client, picture = _saved_with_picture(monkeypatch, tmp_path)
     about = client.get("/saved/foo/deletion")
     assert about.json() == {
@@ -48,6 +50,8 @@ def test_delete_success(monkeypatch, tmp_path, asked):
         "desks": 0,
         "node": "",
         "node_away": False,
+        "days": 0,
+        "frees": 0,
     }
     resp = client.delete("/saved/foo" + ("?artifacts=true" if asked else ""))
     assert resp.status_code == 200

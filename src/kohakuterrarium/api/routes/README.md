@@ -12,7 +12,7 @@ appropriate prefix.
 | `catalog/`         | Package / registry / marketplace / config discovery, module + creature CRUD, workspace, templates, validation, server info |
 | `identity/`        | LLM backends + profiles, API keys, Codex OAuth, MCP server registry, UI prefs, config files |
 | `sessions_v2/`     | Engine-backed active sessions: `creatures/` (per-creature chat / command / ctl / model / modules / plugins / state / sub-agents), topology, wiring, history search |
-| `persistence/`     | Saved `.kohakutr` sessions: list / delete, `lists/` (what the lists of conversations show), `resume/` (single, cluster, remote, coordinator, request / response, compensation), fork, history, viewer, artifacts, search index, `projects/` (`/api/projects`: the list, and the MCP servers of a project) |
+| `persistence/`     | Saved `.kohakutr` sessions: list / delete, `recently_deleted.py` (bring back, delete for good, for how many days), `lists/` (what the lists of conversations show), `resume/` (single, cluster, remote, coordinator, request / response, compensation), fork, history, viewer, artifacts, search index, `projects/` (`/api/projects`: the list, and the MCP servers of a project) |
 | `attach/`          | Workspace files + attach policy hints                                                   |
 | `app_*.py` | This KT as a program: updates, start at login, files to open, where keys are kept, the `kt` command |
 | `gems/gems.py`, `gems/chat.py`, `symbionts.py` | Gems and their chat apps; agents outside KT that manage it |

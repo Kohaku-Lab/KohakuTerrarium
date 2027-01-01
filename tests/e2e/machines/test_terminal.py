@@ -145,20 +145,20 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
         await saved(screen, "nothing said yet", "Pier plan")
         app.inject(*[{"key": "down"}] * 3, {"key": "enter"})
         # The list stays among the recent ones; those put away are the section below.
-        await screen.shows("hidden sessions    1", "recent             1")
+        await screen.shows("archived sessions    1", "recent               1")
         app.inject({"key": "left"}, {"key": "down"}, {"key": "right"})
-        await screen.shows("hidden ·")
+        await screen.shows("archived ·")
         app.inject({"key": "right"})
-        await screen.shows("unhide", "‹ back")
+        await screen.shows("take out of the archive", "‹ back")
         app.inject(*[{"key": "down"}] * 4, {"key": "enter"})
-        await screen.shows("This cannot be undone.")
+        await screen.shows("It can be brought back for 30 days.")
         app.inject({"key": "left"}, {"key": "enter"})
-        await screen.shows("deleted ", "running    1", "recent     1")
+        await screen.shows("deleted ", "Recently deleted    1", "running             1")
         app.inject({"key": "esc"})
 
     async def stops(app: App) -> None:
         screen = Screen(app)
-        await screen.shows("Pier plan", "running    1")
+        await screen.shows("Pier plan", "running             1")
         app.inject({"key": "right"})
         await screen.shows("attach", "‹ back")
         app.inject({"key": "down"}, {"key": "enter"})
@@ -167,7 +167,7 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
 
         def listed_again() -> bool:
             rows = "\n".join(app.screen())
-            return "type to search" in rows and "running    1" not in rows
+            return "type to search" in rows and "running             1" not in rows
 
         await wait_until(listed_again, what="the list without it", timeout=40)
         app.inject({"key": "esc"})

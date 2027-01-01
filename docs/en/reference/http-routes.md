@@ -209,7 +209,11 @@ server shows the types.
 | `POST /api/sessions/bud-copies/delete` | Delete those of the copies `ids` in which nothing is lost, with their branches. | `{ids*}` |
 | `GET /api/sessions/choices` | What the list can be narrowed to: `oldest`, a time, and `creatures` by name. |  |
 | `GET /api/sessions/converting` | List the saved sessions that are being converted to the present format. |  |
-| `POST /api/sessions/delete` | Delete these sessions one after the other, as `DELETE /{session_name}` does. | `?wait, operation` `{names*, artifacts}` |
+| `POST /api/sessions/delete` | Delete these sessions one after the other, as `DELETE /{session_name}` does. | `?wait, operation` `{names*, artifacts, for_good}` |
+| `GET /api/sessions/deleted` | The deleted conversations that can still come back, the last one first. | `?limit, offset` |
+| `PUT /api/sessions/deleted/days` | Set the days, also for what is deleted already; answers with the list. | `{days*}` |
+| `POST /api/sessions/deleted/delete` | Delete them for good; answers with the list that is left, and `failed`. | `{ids}` |
+| `POST /api/sessions/deleted/restore` | Bring deleted conversations back to where they were. | `{ids}` |
 | `POST /api/sessions/deletion` | What deleting these sessions concerns, each with its parts on all machines. | `{names*}` |
 | `GET /api/sessions/disk-usage` | What the caller's saved sessions take on the disk: files in use, old files, search, media. |  |
 | `POST /api/sessions/import` | Save the session in the body: a session file, or the archive of one with pictures. | `?name` |
@@ -233,7 +237,7 @@ server shows the types.
 | `GET /api/sessions/{session_id}/left-running` | What still runs after the command that started it has ended, the oldest first. |  |
 | `POST /api/sessions/{session_id}/left-running/{left_id}/end` | End what a command left running on the machine `node`. | `?node` |
 | `POST /api/sessions/{session_id}/task` | Have the creature a user would talk to work on a task. | `{text*, timeout, background_wait, commands, language}` |
-| `DELETE /api/sessions/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, wait, operation` |
+| `DELETE /api/sessions/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, for_good, wait, operation` |
 | `GET /api/sessions/{session_name}/artifact-path/{filepath}` | Report the absolute local path of a session artifact. |  |
 | `GET /api/sessions/{session_name}/artifacts/{filepath}` | Serve a session artifact while enforcing directory containment. | `?small` |
 | `GET /api/sessions/{session_name}/deletion` | What deleting a session concerns: its other files, its pearls, its machine. | `?team` |
@@ -363,8 +367,9 @@ server shows the types.
 | `GET /api/symbionts` |  |  |
 | `POST /api/symbionts/invitations` | Create a one-time code, shown only in this answer; `text` is for the agent. | `{at, chosen}` |
 | `DELETE /api/symbionts/{symbiont_id}` | Take back an invitation or a key; its timeline is kept. |  |
-| `GET /api/symbionts/{symbiont_id}/files/{path}` | The copy of a file it showed with a question. |  |
-| `POST /api/symbionts/{symbiont_id}/messages` | Words of the user; they wake it if it waits, else it reads them later. | `{text*}` |
+| `POST /api/symbionts/{symbiont_id}/files` | Save the request body, the bytes of one file, for the next message. | `?name*` |
+| `GET /api/symbionts/{symbiont_id}/files/{path}` | The copy of a file it showed with a question, or was given. |  |
+| `POST /api/symbionts/{symbiont_id}/messages` | Words of the user; they wake it if it waits, else it reads them later. | `{text, files}` |
 | `POST /api/symbionts/{symbiont_id}/questions/{question}` | The answer of the user to one version of a question it put. | `{action*, values}` |
 | `POST /api/symbionts/{symbiont_id}/read` |  | `{seq*}` |
 | `DELETE /api/symbionts/{symbiont_id}/record` | Delete the timeline and the list of one that has left. |  |
@@ -856,7 +861,7 @@ server shows the types.
 | `POST /api/persistence/saved/old-files/delete` | Delete the old files of these `ids`; returns the list, and what is `kept`. | `{ids*}` |
 | `GET /api/persistence/saved/reading` | How far the first look at the session files after a start is. |  |
 | `GET /api/persistence/saved/stats` | Return aggregations over the sessions of the caller's list. |  |
-| `DELETE /api/persistence/saved/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, wait, operation` |
+| `DELETE /api/persistence/saved/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, for_good, wait, operation` |
 | `GET /api/persistence/saved/{session_name}/deletion` | What deleting a session concerns: its other files, its pearls, its machine. | `?team` |
 | `GET /api/persistence/viewer/{session_name}/diff` | Return a structured diff of one conversation against another session. | `?other*, agent` |
 | `GET /api/persistence/viewer/{session_name}/drives` | Return persisted Drive records for a saved or live session. |  |

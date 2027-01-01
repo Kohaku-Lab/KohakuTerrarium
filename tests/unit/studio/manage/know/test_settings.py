@@ -57,6 +57,7 @@ TEXT = re.compile(r"t\([`']([^`']+)[`']")
 # Rows of the settings page that ``kt_set`` does not change, by the text on them, and the
 # entry that tells of them. A new row is named here, or ``changedText.js`` has its value.
 TOLD_ROWS = {
+    "recentlyDeleted.": "recently-deleted",
     "appPlace.list": "ways",
     "atHand.": "at-hand",
     "browser.logins": "computer-places",

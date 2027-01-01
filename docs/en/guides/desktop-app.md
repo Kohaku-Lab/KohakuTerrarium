@@ -29,6 +29,9 @@ between them. Everything on this page is in the installed app; what `kt app` has
 On Windows KT is installed once: the `.exe` takes the place of an installed `.msi`, and the `.msi` that
 of an installed `.exe`. Sessions, settings, the terminal commands and the version to go back to stay.
 
+If the `.msi` is on a network drive, copy it to a disk of this computer first, or take the `.exe`: Windows installs
+an `.msi` as administrator, who does not see your network drives.
+
 ## Where to set it
 
 What only the desktop app has is set in its window, under Settings → **Desktop**:
@@ -170,8 +173,8 @@ default).
 ## Deleting a saved session from the sidebar
 
 In the desktop app, right-click a saved session's row under its project in the
-left sidebar and choose **Delete**. A confirmation asks first. Its pictures, videos
-and other files stay on the disk unless you tick the box that deletes them too.
+left sidebar and choose **Delete**. A confirmation asks first. For 30 days it can be
+[brought back](sessions.md#when-you-deleted-a-session).
 Sessions that live on a remote worker node's project offer no menu there — delete
 those from the History page on that node instead.
 

@@ -5,10 +5,11 @@
 * **running**: sessions in the KT servers of this machine, or in the named one; enter
   attaches, → offers to stop it;
 * **recent**: saved sessions, found by their title and by what was said in them; enter
-  resumes, → offers to rename, pin, hide or delete it. Those of a named server are the ones
+  resumes, → offers to rename, pin, archive or delete it. Those of a named server are the ones
   it lists, and it does all of that;
 * what can be started: creatures and terrariums;
-* **hidden sessions**: the saved ones that the user put away.
+* **archived sessions**: the saved ones that the user put away.
+* **Recently deleted**: those that can still be brought back, when there are any.
 
 ctrl+c leaves, as esc does.
 
@@ -19,7 +20,7 @@ or None when cancelled. :func:`pick_running` is the running-sessions part alone,
 """
 
 import asyncio
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Iterable
 from dataclasses import replace
 from typing import Any
 
@@ -57,6 +58,7 @@ from kohakuterrarium.terminal.ktui.said_search import (
     said_in,
 )
 from kohakuterrarium.terminal.ktui.settings.remembered import KtuiConfig
+from kohakuterrarium.terminal.ktui.start.deleted import TITLE, Deleted, show_deleted
 from kohakuterrarium.terminal.ktui.start.saved_actions import (
     SEP,
     Asking,
@@ -168,27 +170,40 @@ def _recent_items(entries: list[SavedEntry], where: str, group: str) -> list[dic
             "value": f"{where}:{e.action}",
             "words": e.words,
             "group": say(group),
-            "more": say("rename, pin, hide, delete"),
+            "more": say("rename, pin, archive, delete"),
         }
         for e in entries
     ]
 
 
+def _deleted_items(count: int) -> list[dict]:
+    """The way to the ``count`` sessions that can be brought back."""
+    if not count:
+        return []
+    said = many(count, "1 session", "{n} sessions")
+    way = {"label": say(TITLE), "detail": said, "value": "deleted:"}
+    return [way | {"group": say(TITLE)}]
+
+
 def _in_order(
-    running: list[dict], saved: list[SavedEntry], where: str, runnables: list[dict]
+    running: list[dict],
+    saved: list[SavedEntry],
+    where: str,
+    runnables: list[dict],
+    deleted: Iterable[dict] = (),
 ) -> list[dict]:
     """The items of the list: first what works in the project of this folder, last the
-    sessions put away."""
-    groups = {"this project": [], "recent": [], "hidden sessions": []}
+    sessions put away and the ``deleted`` ones."""
+    groups = {"this project": [], "recent": [], "archived sessions": []}
     for e in saved:
         shown = "this project" if e.here else "recent"
-        groups["hidden sessions" if e.apart else shown].append(e)
+        groups["archived sessions" if e.apart else shown].append(e)
     here, recent, hidden = (
         _recent_items(entries, where, group) for group, entries in groups.items()
     )
     first = [i for i in running if i["group"] == say("this project")]
     others = running[len(first) :]
-    return [*first, *here, *others, *recent, *runnables, *hidden]
+    return [*first, *here, *others, *recent, *runnables, *hidden, *deleted]
 
 
 async def _picker(
@@ -312,6 +327,7 @@ async def _searched(
     where: str,
     look: Look,
     section: str,
+    deleted: list[dict],
 ) -> tuple[str, bool] | None:
     """The answer of :func:`_picker` over the three; what is typed is also looked for, by
     ``look``, in what was said in the ``recent`` sessions, which are ``where``. The list opens
@@ -320,7 +336,7 @@ async def _searched(
     nodes: list[Node] = []
 
     def listed() -> list[dict]:
-        return _in_order(running, search.entries, where, runnables)
+        return _in_order(running, search.entries, where, runnables, deleted)
 
     def changed() -> None:
         told = " · ".join(filter(None, (title, search.still)))
@@ -373,11 +389,13 @@ async def _chosen(
         attachable = [
             {**i, "more": say("stop")} for i in _running_items(running, project)
         ]
-        items = _in_order(attachable, recent, where, runnables)
+        there = url if served is not None and url else ""
+        deleted = _deleted_items(len(await Deleted(there).rows()))
+        items = _in_order(attachable, recent, where, runnables, deleted)
         if not items:
             return ("install", STARTER)
         picked = await _searched(
-            app, attachable, recent, runnables, where, look, section
+            app, attachable, recent, runnables, where, look, section, deleted
         )
         if picked is None:
             return None
@@ -385,6 +403,9 @@ async def _chosen(
         verb, _, value = chosen.partition(":")
         if verb == "run" or (verb == "attach" and not more):
             return (verb, value)
+        if verb == "deleted":
+            await show_deleted(ui, there)
+            continue
         entry = next(i for i in items if i["value"] == chosen)
         called, section = entry["label"], entry["group"]
         if verb == "attach":

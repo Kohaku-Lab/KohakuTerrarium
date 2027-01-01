@@ -360,19 +360,35 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 
 ### `DELETE /api/sessions/{session_name}`
 
-刪掉一段對話。接受 stem 或完整檔名。加上 `?artifacts=true` 時，圖片、影片與其他檔案也會刪除，除非另一個存下的對話可能還要顯示它們；預設保留。每台執行過該對話的電腦上的副本也會刪除，其檔案遵循同一規則：立即刪除，或在該電腦回來後刪除。正在恢復到其電腦上的對話同樣會刪除：先結束恢復，再刪除。併入它的對話會一起刪除，`joined` 是它們的名稱。
+刪掉一段對話。接受 stem 或完整檔名。它會連同圖片、影片與其他檔案移到「最近刪除」，在設定的天數內可以用 `aside` 裡的 id [復原](#get-apisessionsdeleted)。天數是 0 時立刻刪掉，`aside` 是空的；其他檔案只有加上 `?artifacts=true` 才一起刪，另一個存下的對話可能還要顯示時會保留。永久刪除時，每台執行過該對話的電腦上的副本也會刪除，其檔案遵循同一規則：立即刪除，或在該電腦回來後刪除。正在它的電腦上重新打開、還沒開好的對話也一樣能刪：會先停止打開，再刪除。併入它的對話會一起刪除，`joined` 是它們的名稱。
 
-Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits", "joined"}`。`artifacts` 是 `none`（沒有這類檔案）、`kept` 或 `deleted`；`node` 是有副本的電腦名稱，多台以逗號分隔（沒有則為空）；`node_waits` 為真時，只列出尚未刪除副本的電腦。
+Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits", "joined", "aside", "frees"}`。`frees` 是硬碟剩不到 1 GB 時，永久刪除能空出的位元組數，其他時候是 0。`?for_good=true` 不管設定幾天都立刻刪掉。`artifacts` 是 `none`（沒有這類檔案）、`kept` 或 `deleted`；`node` 是有副本的電腦名稱，多台以逗號分隔（沒有則為空）；`node_waits` 為真時，只列出尚未刪除副本的電腦。
 
 ### `POST /api/sessions/delete`
 
 一次刪除多個對話：`{"names": [...], "artifacts": false}`。每一個都按 `DELETE /api/sessions/{session_name}?team=true` 的方式刪除；其中一個刪不掉，不影響其他的。幾個對話都顯示的圖片，不會為了同時被刪除的對話而保留。
 
-Response：`{"deleted": [名稱], "joined": [名稱], "failed": [{"name", "error"}], "artifacts", "desks_left", "node", "node_waits"}`。`POST /api/sessions/deletion`（`{"names": [...]}`）回答刪除前的確認：把 `GET /api/sessions/{session_name}/deletion` 的內容加總，其中 `files` 與 `bytes` 只計算會被刪除的檔案，`shown_elsewhere` 表示還有其他檔案會保留。
+Response：`{"deleted": [名稱], "joined": [名稱], "failed": [{"name", "error"}], "artifacts", "desks_left", "node", "node_waits", "aside", "frees"}`，`aside` 是 id 的清單。Body 也可以帶 `for_good`。`POST /api/sessions/deletion`（`{"names": [...]}`）回答刪除前的確認：把 `GET /api/sessions/{session_name}/deletion` 的內容加總，其中 `files` 與 `bytes` 只計算會被刪除的檔案，`shown_elsewhere` 表示還有其他檔案會保留。
 
 ### `GET /api/sessions/{session_name}/deletion`
 
-刪除對話會涉及什麼，用於刪除前的確認：`files` 與 `bytes`（圖片、影片與其他檔案）、`shown_elsewhere`（另一個存下的對話可能還要顯示它們，因此會保留）、`pearls`、`joined`（併入它、會一起刪除的對話的標題）、`node`（有副本的電腦）與 `node_away`（為真時 `node` 只列出離線的電腦）。
+刪除對話會涉及什麼，用於刪除前的確認：`files` 與 `bytes`（圖片、影片與其他檔案）、`shown_elsewhere`（另一個存下的對話可能還要顯示它們，因此會保留）、`pearls`、`joined`（併入它、會一起刪除的對話的標題）、`node`（有副本的電腦）、`node_away`（為真時 `node` 只列出離線的電腦）、`days`（之後幾天內可以復原）與 `frees`（同 `DELETE` 的回答）。
+
+### `GET /api/sessions/deleted`
+
+還能復原的已刪除對話，最近刪的在前：`{"items", "total", "bytes", "days"}`。`?limit=`（100，最多 10000）與 `?offset=` 選頁，`total` 與 `bytes` 計算全部。每一項有 `id`、`name`、`title`、`joined`（一起在裡面的、併入它的對話數）、`bytes`、`deleted_at` 與 `until`（1970 年起的秒數）。`days` 是刪掉的對話保留幾天。
+
+### `POST /api/sessions/deleted/restore`
+
+復原 `{"ids": [...]}` 所列各項：`{"restored": [{"id", "name", "was", "title"}], "failed": [{"id", "title", "error"}]}`。`name` 是對話現在的名稱；原來的名稱（`was`）已有別的對話在用時會不同，舊連結這時打開的是那一段。一項都不在時回 `404`。
+
+### `POST /api/sessions/deleted/delete`
+
+永久刪除 `{"ids": [...]}` 所列各項，`{"ids": null}` 是全部。回傳新的清單；還在使用中而沒刪掉的，標題列在 `failed` 裡。
+
+### `PUT /api/sessions/deleted/days`
+
+`{"days": n}`，0 到 3650：刪掉的對話保留幾天，已經在裡面的也照算。0 表示立刻刪掉。只有管理員能改；回傳新的清單。
 
 ### `GET /api/sessions/left-files`
 

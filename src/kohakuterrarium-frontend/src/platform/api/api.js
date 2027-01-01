@@ -1586,8 +1586,8 @@ export const sessionAPI = {
   },
 
   /** Delete a session, a team on all its machines; `artifacts` includes its pictures, videos and other files. */
-  async delete(sessionName, { artifacts = false } = {}) {
-    const params = { artifacts, team: true }
+  async delete(sessionName, { artifacts = false, forGood = false } = {}) {
+    const params = { artifacts, team: true, ...(forGood && { for_good: true }) }
     const { data } = await detached.delete(`/sessions/${sessionName}`, { params })
     return data
   },
@@ -1602,8 +1602,8 @@ export const sessionAPI = {
    * Delete several sessions as `delete` does; answers which are gone and which `failed`.
    * `onStatus` gets the running operation, with its `done` of `total` once it knows them.
    */
-  async deleteSeveral(names, { artifacts = false } = {}, onStatus) {
-    const body = { names, artifacts }
+  async deleteSeveral(names, { artifacts = false, forGood = false } = {}, onStatus) {
+    const body = { names, artifacts, ...(forGood && { for_good: true }) }
     const { data } = await detached.post("/sessions/delete", body, {}, onStatus)
     return data
   },

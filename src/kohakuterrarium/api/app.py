@@ -174,6 +174,9 @@ from kohakuterrarium.api.routes.persistence import (
 from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
 from kohakuterrarium.api.routes.persistence import saved as persistence_saved
 from kohakuterrarium.api.routes.persistence import (
+    recently_deleted as persistence_recently_deleted,
+)
+from kohakuterrarium.api.routes.persistence import (
     session_marks as persistence_session_marks,
 )
 from kohakuterrarium.api.routes.persistence import several as persistence_several
@@ -503,6 +506,9 @@ def create_app(
     )
     app.include_router(
         persistence_session_marks.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        persistence_recently_deleted.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         persistence_saved.router, prefix="/api/sessions", tags=["sessions"]

@@ -12,11 +12,13 @@ from fastapi.testclient import TestClient
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.recently_deleted import days
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(60)
 
+DELETED = "/api/sessions/deleted"
 OPEN = "/api/sessions/open"
 
 
@@ -194,6 +196,8 @@ def test_a_joined_session_is_deleted_with_all_it_was_joined_from(
         what="the row without the creature that left",
     )
 
+    before, pictures = {*listed(client)}, {*tmp_path.glob("*.artifacts/*/*.png")}
+    assert pictures
     if several:
         names = [team, "other"]
         about = client.post("/api/sessions/deletion", json={"names": names}).json()
@@ -209,12 +213,25 @@ def test_a_joined_session_is_deleted_with_all_it_was_joined_from(
 
     rows = client.get("/api/sessions", params={"refresh": True}).json()["sessions"]
     assert [row["name"] for row in rows] == ([] if several else ["other"])
+    assert not list(tmp_path.glob("*.artifacts/*/*.png"))
+
+    # They come back as the one row that they were, each with its pictures.
+    ids = {"ids": done["aside"] if several else [done["aside"]]}
+    assert client.post(f"{DELETED}/restore", json=ids).is_success
+    client.get("/api/sessions", params={"refresh": True})
+    assert {*listed(client)} == before
+    assert {*tmp_path.glob("*.artifacts/*/*.png")} == pictures
+
+    ids = {"ids": [client.delete(f"/api/sessions/{team}").json()["aside"]]}
+    assert client.post(f"{DELETED}/delete", json=ids).json()["items"] == []
     assert not list(tmp_path.rglob("*.png"))
 
 
 def test_several_are_deleted_after_one_question_and_what_others_show_stays(
-    client, tmp_path
+    client, tmp_path, monkeypatch
 ):
+    monkeypatch.setattr(days, "DEFAULT_DAYS", 0)
+
     # A fork has its own copy of a picture and names the one of its parent. Of "parent" and
     # "root" (through "middle") one stays; "first" and "second" have only each other.
     def forked(source: SessionStore, name: str) -> SessionStore:

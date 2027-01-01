@@ -20,6 +20,12 @@ _SCOPE = "config://"
 _FOLDERS = ("sessions", STAGING_FOLDER)
 
 
+async def stop_there(host: Any, node: str, session_ids: Collection[str]) -> None:
+    """Stop these sessions on ``node``; their files stay."""
+    for session_id in session_ids:
+        await _ask(host, node, "session", "unload", {"graph_id": session_id})
+
+
 async def delete_there(
     host: Any, node: str, session_ids: Collection[str], *, artifacts: bool
 ) -> bool:
@@ -39,8 +45,7 @@ async def delete_there(
     files = [path for path in found if _session_of(path) in session_ids]
     if not any(is_session_file_name(path) for path in files):
         return False
-    for session_id in session_ids:
-        await _ask(host, node, "session", "unload", {"graph_id": session_id})
+    await stop_there(host, node, session_ids)
     # The session file comes before the files that SQLite keeps beside it.
     for path in sorted(files):
         if path.endswith(".artifacts") and not artifacts:

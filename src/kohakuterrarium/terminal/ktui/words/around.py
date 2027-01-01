@@ -716,19 +716,26 @@ WORDS = {
         "KT 서버의 세션은 다른 컴퓨터에도 크리처를 둘 수 있습니다. 이 세션을 그곳에서 이어갈까요?",
         "Im KT-Server kann eine Sitzung Kreaturen auf anderen Maschinen haben. Soll diese dort weitergehen?",
     ),
-    "words from a session · enter: rename, pin, hide, delete": (
-        "輸入對話裡出現過的字 · enter：改名、釘選、隱藏、刪除",
-        "输入对话里的字词 · enter：重命名、置顶、隐藏、删除",
-        "セッション内の言葉 · enter：名前の変更、ピン留め、非表示、削除",
-        "세션에 나온 말 · enter: 이름 변경, 고정, 숨기기, 삭제",
-        "Wörter aus einer Sitzung · enter: umbenennen, anheften, ausblenden, löschen",
+    "words from a session · enter: rename, pin, archive, delete": (
+        "輸入對話裡出現過的字 · enter：改名、釘選、封存、刪除",
+        "输入对话里的字词 · enter：重命名、置顶、归档、删除",
+        "セッション内の言葉 · enter：名前の変更、ピン留め、アーカイブ、削除",
+        "세션에 나온 말 · enter: 이름 변경, 고정, 보관, 삭제",
+        "Wörter aus einer Sitzung · enter: umbenennen, anheften, archivieren, löschen",
     ),
-    "the saved sessions: rename, pin, hide or delete one": (
-        "存下來的對話：改名、釘選、隱藏或刪除",
-        "保存的对话：重命名、置顶、隐藏或删除",
-        "保存したセッション：名前の変更、ピン留め、非表示、削除",
-        "저장된 세션: 이름 변경, 고정, 숨기기, 삭제",
-        "die gespeicherten Sitzungen: umbenennen, anheften, ausblenden oder löschen",
+    "the saved sessions: rename, pin, archive or delete one": (
+        "存下來的對話：改名、釘選、封存或刪除",
+        "保存的对话：重命名、置顶、归档或删除",
+        "保存したセッション：名前の変更、ピン留め、アーカイブ、削除",
+        "저장된 세션: 이름 변경, 고정, 보관, 삭제",
+        "die gespeicherten Sitzungen: umbenennen, anheften, archivieren oder löschen",
+    ),
+    "the sessions deleted lately: bring one back": (
+        "最近刪除的對話：把它救回來",
+        "最近删除的对话：恢复其中一个",
+        "最近削除したセッション：元に戻す",
+        "최근 삭제한 세션: 되살리기",
+        "die zuletzt gelöschten Sitzungen: eine zurückholen",
     ),
     "Its files cannot be read.": (
         "讀不了它的檔案。",

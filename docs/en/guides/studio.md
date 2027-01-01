@@ -360,15 +360,16 @@ finally:
     store.close()
 ```
 
-Delete all versions of a saved session:
+Delete a saved session with all its versions. It can be brought back from **Recently deleted** for
+the days that are set (30):
 
 ```python
 await studio.sessions.stop(session.session_id)      # a session that runs is not deleted
 deleted_paths = studio.persistence.delete(name)
 ```
 
-The sessions that were joined into it go with it. With `artifacts=True` its pictures,
-videos and other files go too, unless another saved session may show them;
+The sessions that were joined into it go with it. Its pictures, videos and other files go along; with 0 days only
+with `artifacts=True`, and never when another saved session may show them;
 `describe_deletion(name)` tells how many there are, and in `joined` what goes along.
 
 ## Attach policies

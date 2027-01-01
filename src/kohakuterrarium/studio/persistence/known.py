@@ -10,6 +10,10 @@ from kohakuterrarium.session.own.seals import whose
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.persistence.deleted import deleted_among
 from kohakuterrarium.studio.persistence.projects.marks import session_marks
+from kohakuterrarium.studio.persistence.recently_deleted.putting import (
+    deleted_in,
+    ids_of,
+)
 from kohakuterrarium.studio.persistence.session_index import SessionIndex
 from kohakuterrarium.studio.persistence.session_index.current import current_index
 from kohakuterrarium.studio.persistence.session_index.folding import (
@@ -30,7 +34,8 @@ def known_sessions(
     """How each session stands that is, or was, in one of ``folders`` (blocking).
 
     A row has its ``state``, whether the user has it ``hidden``, and who else it was
-    ``given_by``. A session that was joined to others, or divided, is saved for as long
+    ``given_by``. One that was deleted and can still come back is saved and hidden. A
+    session that was joined to others, or divided, is saved for as long
     as one with its content is. One without a row is not known here.
     """
     found: dict[str, Row] = {}
@@ -44,6 +49,7 @@ def known_sessions(
 def _known_in(folder: Path, session_ids: Collection[str]) -> dict[str, Row]:
     gone = deleted_among(folder, session_ids)
     found = {one: _row(DELETED) for one in gone}
+    aside = {one for entry in deleted_in(folder) for one in ids_of(entry)}
     index, rows = _listed(folder)
     owner = whose(folder)
     hidden = session_marks(int(owner) if owner else None, strict=False).hidden
@@ -63,6 +69,8 @@ def _known_in(folder: Path, session_ids: Collection[str]) -> dict[str, Row]:
             found[one] = _row(
                 SAVED, hidden=one in hidden, given_by=_giver(_meta(files[0], "given"))
             )
+        elif one in aside:
+            found[one] = _row(SAVED, hidden=True)
     return found
 
 

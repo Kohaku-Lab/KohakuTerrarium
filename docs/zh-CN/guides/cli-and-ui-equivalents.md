@@ -20,7 +20,7 @@ tags:
 | 启动一只生物或一个团队 | **新对话** | 启动界面；对话里用 `/new` | `kt run <creature>`、`kt ui <creature>` |
 | 接着做保存过的对话 | **历史** → **继续** | 启动界面、`/resume` | `kt resume`、`kt resume --last` |
 | 加入正在服务器里运行的对话 | 打开它 | 启动界面 | `kt attach` |
-| 重命名、置顶、隐藏、删除 | 对话的 `···` | 启动界面里按 `→`、`/sessions`、`/rename` | |
+| 重命名、置顶、归档、删除、恢复 | 对话的 `···` | 启动界面里按 `→`、`/sessions`、`/rename`、`/deleted` | |
 | 搜索说过的话 | **历史** 里的搜索、`Ctrl+K`；单个对话里 **查看** → **搜索** | 启动界面、`/resume` | `kt history search <session> <words>` |
 | 让对话能按语义搜索 | **历史** → **查看** → **搜索** → **建立向量索引** | | `kt history index <session>` |
 | 重建全文索引 | | | `kt history rebuild <session>` |

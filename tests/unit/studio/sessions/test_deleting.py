@@ -1,6 +1,7 @@
 """What a deletion takes along on every machine that has the session, and what it leaves.
 
-A host and a worker over real WebSockets, driven through the routes of the server.
+A host and a worker over real WebSockets, driven through the routes of the server. With 0
+days it goes at once, and so it does at the end of the days that it can come back.
 """
 
 import asyncio
@@ -32,6 +33,7 @@ from kohakuterrarium.studio.persistence.deletion import (
     describe_deletion,
     waiting_copies,
 )
+from kohakuterrarium.studio.persistence.recently_deleted import days
 from kohakuterrarium.studio.persistence.session_index import (
     close_session_index,
     get_session_index_default,
@@ -51,7 +53,8 @@ PICTURE = "generated_images/cat.png"
 
 
 @pytest.fixture(autouse=True)
-def _no_index_left():
+def _at_once(monkeypatch):
+    monkeypatch.setattr(days, "DEFAULT_DAYS", 0)
     yield
     close_session_index()
 
@@ -102,6 +105,8 @@ async def test_the_file_of_the_worker_goes_and_its_pictures_only_with_the_tick(
             "joined": [],
             "node": "w1",
             "node_away": False,
+            "days": 0,
+            "frees": 0,
         }
         heirs = one.service._record.heirs
         heirs.add(("creator",), None, {sid})

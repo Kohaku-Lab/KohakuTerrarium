@@ -62,4 +62,4 @@ copy brings no tools that run commands and no plugins or MCP servers either, unl
 one of an installed package.
 
 A copy for somebody without an account on this server is a file:
-[Copying or archiving sessions](sessions.md#copying-or-archiving-sessions).
+[Copying or backing up sessions](sessions.md#copying-or-backing-up-sessions).

@@ -262,7 +262,7 @@ async def test_searching_and_forking_leave_the_file_as_it_was(
         assert [hit["content"] for hit in found["results"]] == ["never before"]
 
         studio.persistence.delete("alice")
-        assert not old.exists() and not list(folder.rglob("*.search"))
+        assert not old.exists() and not list(folder.glob(".kt-search/*.search"))
 
 
 class _PaidModel(BaseEmbedder):

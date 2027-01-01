@@ -52,9 +52,9 @@ From top to bottom:
 Things you can do there:
 
 - **Drag** a project to another place, or a session into another project: its creatures then work in that folder.
-- **Right-click a running session**: open its chat or its [inspector](inspector.md), open it in a window of its own, pin it, hide it
+- **Right-click a running session**: open its chat or its [inspector](inspector.md), open it in a window of its own, pin it, archive it
   once it has ended, **Make a creature of this**, **Save this team…**, end it.
-- **The menu of a project** (`···`): a new session there, pin, rename, hide, its [MCP servers](mcp.md).
+- **The menu of a project** (`···`): a new session there, pin, rename, archive, its [MCP servers](mcp.md).
 - **The plus beside Projects** adds a folder that has no session yet.
 - The button at the top folds the list to a strip of icons; its edge is dragged to a width.
 

@@ -90,7 +90,8 @@ creature in it, `kt resume` goes on with a session.
 | `remote/servers.py` | Finding the KT servers of this machine and what each says of its machines, their running sessions (to stop, rename or delete one) and the log file of `kt serve`; the sign-ins kept on this computer |
 | `remote/app_pass.py` | `AppPass`: the way into the server of the desktop app, signed with the key file of this user |
 | `start/launcher.py` | The launcher of `kt`: the sessions of this folder's project first, then running (attach, stop), recent and hidden ones and what can be started |
-| `start/saved_actions.py` | What can be done with one saved session (resume, rename, pin, hide, delete), for the launcher and `/sessions` |
+| `start/saved_actions.py` | What can be done with one saved session (resume, rename, pin, archive, delete), for the launcher and `/sessions` |
+| `start/deleted.py` | The sessions deleted lately: bring one back or delete it for good, for the launcher, `/deleted` and `/space` |
 | `around/` | The whole KT beside this session, over its REST API: `gems/`, `pearls`, `made` (`/studio`), `saved` (`/sessions`), `usage`, `space`, `machines`, `looks` (`/look`, the picture on the Graph page); `kt` asks, `reading` shows a longer text, `moving` lets the session go on in the KT server |
 | `around/at/` | `/at`: where the creature on screen works; the list, a new place, connecting again |
 | `around/outside.py` | The REST calls about agents outside KT |

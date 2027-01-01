@@ -26,6 +26,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `files.py`          | Which session a file path stands for: the one name KT keeps it under (`kept_path`), whatever its folder is called by whoever opens it, and how paths are compared |
 | `path_list.py`      | A small list on disk of which file belongs to which session                                                                  |
 | `session.py`        | Async wrapper around a running agent + `SessionStore`                                                                        |
+| `put_aside/`        | Files of sessions moved as one entry into a folder beside them and back: a cut move is finished, a held file undoes it, a taken name gets a number. It knows nothing of why |
 | `drives/`           | The Drives beside a session file as rows: `schema`, `rows` (read, write, delete), `changes` (tells who listens which rows were written) |
 | `sync/`             | The machine's end of a mirrored session: `send` (`SessionEventTee`: what a store records goes to the host, in order), `ask` (what the machine asks and tells the host about the copy), `complete` (bring the copy of a session that no longer runs up to date from its file), `wire` (names and marks that both ends use) |
 | `mirror/`           | The host's end: `writer` (`SessionMirrorWriter`: takes the messages of the machines), assembled from `files` (which copies are open, where they lie, and how something is written there), `owners` (which machine has a session and may write its copy), `metadata` (joins the metadata a machine sends with what only the host knows) and `parts` (what a machine recorded after another one had the session) |
@@ -67,7 +68,9 @@ the session in one place, whole, with at most the rows lost that were in memory 
 | mended (`repair/mend.py`) | the new file under a hidden name, the damaged one gets a second name, then the new one takes the place; no store of the process opens the file meanwhile, and what a machine sends for its copy waits | a file lies at the path at every moment |
 | resumed | writer lock, damage, conversion, then the retirement is looked at again under the lock | nothing was changed but the format, in a new file |
 | mirrored to the host (`sync/`, `mirror/`) | what the machine sends that has the session now; a part recorded elsewhere is brought in before its file is deleted | sent again from where the host's copy ends |
-| deleted (`studio/persistence/`) | noted for the other machines first, then the files here | the machines that were away delete theirs when they are back |
+| deleted (`studio/persistence/`) | moved aside as one entry, whose `about.json` is written first and names every file (`put_aside/`) | the rest goes where the file in use is |
+| brought back | the same files in the opposite order | the same rule |
+| deleted for good | noted for the other machines first, then the files here | the machines that were away delete theirs when they are back |
 
 What goes from one place to another is in the second before it leaves the first, so a kill
 can leave it in both, never in neither; the next start reads it once:
@@ -216,7 +219,8 @@ What still waits when the session is closed goes into `unsaved/` in KT's folder
 | nothing, and the deleted file can still be read, as on Linux and macOS while it is open | the whole session: a copy of it at the old path opens as before |
 | nothing, and nothing can be read, as when a drive was pulled out | what waits, without the beginning |
 
-A session that is deleted in KT is closed first, and nothing of it is kept.
+A session that is deleted in KT is closed first. Its files are in the folder `Recently deleted` for the days that are
+set, and nothing of it is kept after that.
 
 ## What the host's copy of a worker's session holds
 

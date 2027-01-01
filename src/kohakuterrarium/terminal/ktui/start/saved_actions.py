@@ -1,4 +1,4 @@
-"""What can be done with one saved session of a list: go on with it, rename, pin, hide or
+"""What can be done with one saved session of a list: go on with it, rename, pin, archive or
 delete it. The launcher of ``kt`` and ``/sessions`` ask for it, each in its own dialogs.
 """
 
@@ -54,6 +54,8 @@ from kohakuterrarium.terminal.ktui.words import reason_of, say
 SEP = "|"
 # How many of the conversations that go along are named.
 NAMED = 4
+# The answers to the question that delete, see :func:`_sure_to_delete`.
+DELETES = ("keep", "all", "end")
 
 
 @dataclass(frozen=True)
@@ -67,7 +69,7 @@ class Asking:
 async def act_on_saved(
     ui: Asking, path: str, called: str, running: list[dict], more: bool
 ) -> tuple[str, str] | None:
-    """Resume, or with ``more`` rename / pin / hide / delete, for one saved session;
+    """Resume, or with ``more`` rename / pin / archive / delete, for one saved session;
     None goes back to the list. A damaged one shows what its file allows. The server
     that runs it, among ``running``, goes on with it, renames and deletes it.
     """
@@ -130,7 +132,10 @@ def _what_else(pinned: bool, hidden: bool) -> list[dict]:
         {"label": say("resume"), "value": "resume"},
         {"label": say("rename"), "value": "rename"},
         {"label": say("unpin" if pinned else "pin"), "value": "pinned"},
-        {"label": say("unhide" if hidden else "hide"), "value": "hidden"},
+        {
+            "label": say("take out of the archive" if hidden else "archive"),
+            "value": "hidden",
+        },
         {"label": say("delete"), "value": "delete", "tone": "error"},
         {"label": say("‹ back"), "value": "back"},
     ]
@@ -167,13 +172,13 @@ async def act_on_listed(
             about = await saved_there.deletion_of(url, name)
             desks = int((about or {}).get("desks") or 0)
             chosen = await _sure_to_delete(ui, called, about, desks)
-            if chosen not in ("keep", "all"):
+            if chosen not in DELETES:
                 return None
-            error, _ = await _delete_now(name, (name,), url, chosen == "all")
+            error, _ = await _delete_now(name, (name,), url, chosen)
             if error:
                 ui.notify(say("not deleted: {why}", why=one_line(error, 90)), "error")
             else:
-                ui.notify(say("deleted {name}", name=called), "success")
+                ui.notify("; ".join(_deleted(called, about, chosen)), "success")
     return None
 
 
@@ -223,28 +228,43 @@ async def delete_asked(
     about, sessions = await asyncio.to_thread(_describe, names)
     desks = await count_desks(sessions) if about else 0
     choice = await _sure_to_delete(ui, name, about, desks)
-    if choice in ("keep", "all"):
-        error, stay = await _delete_now(name, names, url, choice == "all")
+    if choice in DELETES:
+        error, stay = await _delete_now(name, names, url, choice)
         if error:
             ui.notify(say("not deleted: {why}", why=one_line(error, 90)), "error")
             return
-        told = [say("deleted {name}", name=name)]
+        told = _deleted(name, about, choice)
         if stay:
             told.append(say("its files stay"))
-        if choice == "all" and await delete_desks_of(sessions):
+        if choice in ("all", "end") and await delete_desks_of(sessions):
             told.append(say("a desktop could not be deleted"))
         ui.notify("; ".join(told), "success")
+
+
+def _deleted(name: str, about: dict | None, how: str) -> list[str]:
+    """What is said once it is deleted, and where it can be brought back."""
+    told = [say("deleted {name}", name=name)]
+    if (about or {}).get("days") and how != "end":
+        told.append(say("it is in “Recently deleted”"))
+    return told
 
 
 async def _sure_to_delete(
     ui: Asking, name: str, about: dict | None, desks: int
 ) -> str | None:
     """``keep`` or ``all`` when the session is to be deleted, without or with its other
-    files and its ``desks``."""
+    files and its ``desks``, and ``end`` for good though it could stay a while."""
     if about is None:
         ui.notify(say("{name} is not there any more", name=name), "warning")
         return None
-    lines = [say("This cannot be undone.")]
+    days = about.get("days") or 0
+    lines = [
+        (
+            say("It can be brought back for {days} days.", days=days)
+            if days
+            else say("This cannot be undone.")
+        )
+    ]
     if joined := about.get("joined"):
         lines.append(
             say("What was joined into it goes too: {names}.", names=_some(joined))
@@ -257,6 +277,15 @@ async def _sure_to_delete(
         lines.append(
             say("Another session may show its pictures and other files: they stay.")
         )
+    elif about["files"] and days:
+        size = size_text(about["bytes"])
+        lines.append(
+            say(
+                "Its pictures, videos and other files go along: {files} ({size}).",
+                files=about["files"],
+                size=size,
+            )
+        )
     elif about["files"]:
         size = size_text(about["bytes"])
         lines.append(
@@ -266,7 +295,7 @@ async def _sure_to_delete(
                 size=size,
             )
         )
-    elif about["node"] and not about["shown_elsewhere"]:
+    elif about["node"] and not (days or about["shown_elsewhere"]):
         lines.append(
             say(
                 "{node} may have pictures, videos and other files of it.",
@@ -274,20 +303,32 @@ async def _sure_to_delete(
             )
         )
     if desks:
-        lines.append(say("Its creatures' desktops: {desks}.", desks=desks))
+        lines.append(
+            say("Its creatures' desktops go with it then: {desks}.", desks=desks)
+            if days
+            else say("Its creatures' desktops: {desks}.", desks=desks)
+        )
     files = (about["files"] or about["node"]) and not about["shown_elsewhere"]
-    if desks or files:
+    if (desks or files) and not days:
         actions[0]["label"] = say("Delete, keep these")
         actions.insert(1, {"id": "all", "label": say("Delete with these")})
-    if about["pearls"]:
+    if about["pearls"] and not days:
         lines.append(say("Its pearls go with the session; a fork keeps its own."))
-    if about["node"]:
+    if about["node"] and not days:
         lines.append(
             say(
                 "The copy on {node} is deleted when it next connects.",
                 node=literal(about["node"]),
             )
         )
+    if frees := about.get("frees"):
+        lines.append(
+            say(
+                "The disk is nearly full. Deleting it for good frees {size} at once.",
+                size=size_text(frees),
+            )
+        )
+        actions.insert(1, {"id": "end", "label": say("Delete for good")})
     title, body = say("Delete {name}?", name=name), "\n\n".join(lines)
     return await ui.ask(Card(title=title, body=body, actions=actions, default="back"))
 
@@ -299,17 +340,20 @@ def _some(titles: list[str]) -> str:
 
 
 async def _delete_now(
-    name: str, names: tuple[str, ...], url: str, artifacts: bool
+    name: str, names: tuple[str, ...], url: str, how: str
 ) -> tuple[str, bool]:
-    """Why the session was not deleted, "" when it was, and whether files of it stay."""
+    """Why the session was not deleted, "" when it was, and whether files of it stay;
+    ``how`` is one of ``DELETES``."""
+    chosen = {"artifacts": how in ("all", "end"), "for_good": how == "end"}
     if url:
-        return await delete_session(url, name, artifacts=artifacts) or "", False
+        return await delete_session(url, name, **chosen) or "", False
     try:
-        done = await asyncio.to_thread(delete_row, names, artifacts=artifacts)
+        done = await asyncio.to_thread(delete_row, names, **chosen)
     except (OSError, KTError) as exc:
         return reason_of(exc), False
-    gone = {normalize_session_stem(path) for one in done for path in one.files}
-    await asyncio.to_thread(forget_marks, {*names, *gone})
+    if not any(one.aside for one in done):
+        gone = {normalize_session_stem(path) for one in done for path in one.files}
+        await asyncio.to_thread(forget_marks, {*names, *gone})
     return "", any(one.artifacts == "kept" for one in done)
 
 

@@ -12,6 +12,7 @@
       <p class="m-0 break-words">{{ t("sessions.deleteConfirm", { name: sessions[0].label }) }}</p>
       <p v-if="running" class="m-0 break-words" data-test="delete-running">{{ t("sessionDelete.running") }}</p>
     </template>
+    <p v-if="days" class="m-0" data-test="delete-days">{{ t(many ? "recentlyDeleted.undoneMany" : "recentlyDeleted.undone", { days }) }}</p>
     <p v-if="unsaved" class="m-0 break-words" data-test="delete-unsaved">{{ t("sessionDelete.unsaved", { titles: unsaved }) }}</p>
     <template v-if="about">
       <div v-if="joined.length" class="flex flex-col gap-1" data-test="delete-joined">
@@ -21,7 +22,12 @@
           <li v-if="joined.length > firstOf(joined).length" class="list-none text-secondary">{{ t("sessionDelete.several.more", { n: joined.length - firstOf(joined).length }) }}</li>
         </ul>
       </div>
-      <p v-if="about.shown_elsewhere && (many || about.files)" class="m-0 kt-text-caption text-secondary" data-test="delete-files-shared">{{ say("shared") }}</p>
+      <p v-for="line in along" :key="line" class="m-0 kt-text-caption text-secondary" data-test="delete-along">{{ line }}</p>
+      <label v-if="days && about.frees" class="inline-flex items-start gap-2 cursor-pointer select-none" data-test="delete-for-good">
+        <input type="checkbox" class="mt-1 shrink-0 w-3.5 h-3.5 rounded border-warm-300 dark:border-warm-600 accent-iolite cursor-pointer" @change="$emit('forGood', $event.target.checked)" />
+        <span>{{ t("recentlyDeleted.short", { size: formatBytes(about.frees) }) }}</span>
+      </label>
+      <p v-if="!days && about.shown_elsewhere && (many || about.files)" class="m-0 kt-text-caption text-secondary" data-test="delete-files-shared">{{ say("shared") }}</p>
       <div v-if="offers.length" class="flex flex-col gap-0.5">
         <label class="inline-flex items-start gap-2 cursor-pointer select-none" data-test="delete-files">
           <input type="checkbox" class="mt-1 shrink-0 w-3.5 h-3.5 rounded border-warm-300 dark:border-warm-600 accent-iolite cursor-pointer" @change="$emit('artifacts', $event.target.checked)" />
@@ -31,8 +37,8 @@
         </label>
         <p class="m-0 pl-5.5 kt-text-caption text-secondary">{{ t("sessionDelete.filesStay") }}</p>
       </div>
-      <p v-if="about.pearls" class="m-0 kt-text-caption text-secondary" data-test="delete-pearls">{{ say("pearls", { n: about.pearls }) }}</p>
-      <p v-if="about.node" class="m-0 kt-text-caption text-secondary" data-test="delete-machine">{{ machines }}</p>
+      <p v-if="!days && about.pearls" class="m-0 kt-text-caption text-secondary" data-test="delete-pearls">{{ say("pearls", { n: about.pearls }) }}</p>
+      <p v-if="!days && about.node" class="m-0 kt-text-caption text-secondary" data-test="delete-machine">{{ machines }}</p>
     </template>
   </div>
 </template>
@@ -47,11 +53,12 @@ import { machineName } from "@/state/machines/machineName"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * The question before one or several `sessions` (`name`, `label`, `live`) are deleted: what goes, what
- * stays, and `artifacts` tells whether their files go too.
+ * The question before one or several `sessions` (`name`, `label`, `live`) are deleted: for how long they
+ * can come back and what goes along; where they are gone at once, what goes, what stays, and `artifacts`
+ * tells whether their files go too. On a disk that is nearly full `forGood` tells whether to free the room at once.
  */
 const props = defineProps({ sessions: { type: Array, required: true } })
-defineEmits(["artifacts"])
+defineEmits(["artifacts", "forGood"])
 const { t } = useI18n()
 const NAMED = 5
 const about = ref(null)
@@ -69,8 +76,18 @@ const say = (key, values) => t(`sessionDelete.${many ? "several." : ""}${key}`, 
 const joined = computed(() => about.value?.joined || [])
 // Of several the answer counts only the files that go.
 const files = computed(() => (about.value?.shown_elsewhere && !many ? 0 : about.value?.files))
+/** How long it can be brought back; 0 from a server that deletes at once. */
+const days = computed(() => about.value?.days || 0)
+/** What goes with sessions that can come back, and comes back with them. */
+const along = computed(() => {
+  if (!days.value) return []
+  const { bytes, desks } = about.value
+  const line = (key, values) => t(`recentlyDeleted.${key}${many ? "Many" : ""}`, values)
+  return [files.value && line("files", { n: files.value, size: formatBytes(bytes) }), desks && line("desks", { n: desks })].filter(Boolean)
+})
 /** What the box deletes: its files, the desktops of its creatures, what a machine that is away may have. */
 const offers = computed(() => {
+  if (days.value) return []
   const { bytes, desks, node, node_away: away, shown_elsewhere: shown } = about.value
   const lines = []
   if (files.value) {

@@ -19,6 +19,7 @@ from kohakuterrarium.machines.answers.terrarium.session import (
     TerrariumSessionAdapter,
 )
 from kohakuterrarium.session import run_state
+from kohakuterrarium.studio.persistence.recently_deleted import days
 from kohakuterrarium.studio.persistence.resume import one_at_a_time as one_resume
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.terrarium.multi_node.record import record_of
@@ -285,6 +286,7 @@ def test_what_is_wanted_of_a_start_happens_at_once(server, tmp_path, monkeypatch
 async def test_a_start_on_another_machine_gives_way(tmp_path, monkeypatch):
     """stop of a first start there → a new name while it starts → deleted while it is
     opened again: nothing runs or stays on either machine."""
+    monkeypatch.setattr(days, "DEFAULT_DAYS", 0)
     snail = SlowCreature(tmp_path / "snail", "snail")
     async with host_and_worker(tmp_path, monkeypatch) as one:
 

@@ -419,7 +419,7 @@ def delete_session_files(
             else:
                 _remove_artifacts(path)
 
-    _purge_index_entries(targets, session_dir)
+    purge_index_entries(targets, session_dir)
     for path in targets:
         _live.forget(path)
         forget_kept(path)
@@ -434,7 +434,7 @@ def delete_when(path: Path, unneeded: Callable[[], bool]) -> bool:
         if not unneeded():
             return False
         remove_files([path], index_files(path))
-    _purge_index_entries([path], path.parent)
+    purge_index_entries([path], path.parent)
     drop_unused(keys, path)
     return True
 
@@ -450,7 +450,7 @@ def _remove_artifacts(path: Path) -> None:
     logger.warning("Artifacts of a deleted session are in use", folder=str(folder))
 
 
-def _purge_index_entries(
+def purge_index_entries(
     deleted_paths: list[Path], session_dir: Path | None = None
 ) -> None:
     """Best-effort removal of deleted filenames from the session index.

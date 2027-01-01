@@ -1,7 +1,7 @@
 """Delete the copies that other machines have of a deleted session."""
 
 import asyncio
-from collections.abc import Awaitable, Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Collection, Iterable, Sequence
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -20,16 +20,25 @@ from kohakuterrarium.studio.persistence.deletion import (
     describe_deletion,
     joined_into,
     joined_into_each,
+    put_aside,
     session_ids,
     waiting_copies,
     worker_copies,
 )
+from kohakuterrarium.studio.persistence.recently_deleted.days import days_kept
+from kohakuterrarium.studio.persistence.recently_deleted.putting import (
+    deleted_in,
+    frees_now,
+)
 from kohakuterrarium.studio.persistence.store import session_targets_of
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
-from kohakuterrarium.studio.sessions import older_worker
+from kohakuterrarium.studio.sessions.deletion import older_worker
 from kohakuterrarium.studio.sessions.registry import meta_for
+from kohakuterrarium.studio.sessions.stop.remote import stop_absent
+from kohakuterrarium.terrarium.multi_node.away.stopped_sessions import absent_sessions
 from kohakuterrarium.terrarium.multi_node.channels.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.look import one_look
@@ -70,6 +79,7 @@ async def describe(
 ) -> dict[str, Any] | None:
     """What deleting a session concerns, on this computer and on its machines.
 
+    ``frees`` is the room that it would give for good, when the disk runs short.
     ``node`` names the machines with a copy. With ``node_away`` it names only those
     that are away, whose copies are deleted when they are back.
     """
@@ -78,7 +88,12 @@ async def describe(
         return None
     now, away = found.pop("now"), found.pop("away")
     del found["pearl_ids"]
-    return found | {"node": ", ".join(away or now), "node_away": bool(away)}
+    return found | {
+        "node": ", ".join(away or now),
+        "node_away": bool(away),
+        "days": await run(days_kept),
+        "frees": await run(frees_now, [name], session_dir),
+    }
 
 
 async def _describe(
@@ -158,11 +173,7 @@ async def delete_session(
         if mirror is not None:
             mirror.take_again(ids)
         raise
-    gone = {normalize_session_stem(path) for path in done.files}
-    for notes in record_of(service).notes:
-        notes.forget(gone)
-    record_of(service).returns.settle_graphs(gone)
-    record_of(service).heirs.settle(gone)
+    _forget_waiting(service, done)
     if done.files and own:
         done = replace(done, desks_left=await delete_desks_of(own))
     waiting = []
@@ -205,6 +216,8 @@ async def describe_team(
         "node": ", ".join(named),
         "node_away": bool(away),
         "nodes_now": now if away else [],
+        "days": await run(days_kept),
+        "frees": await run(frees_now, names, session_dir),
     }
 
 
@@ -252,7 +265,13 @@ async def describe_several(
         "desks": await count_desks(own) + sum(one.get("desks", 0) for one in there),
         "node": ", ".join(away or _once(node for one in each for node in one["nodes"])),
         "node_away": bool(away),
+        "days": await run(days_kept),
+        "frees": await run(_frees, with_joined(teams, joined)),
     }
+
+
+def _frees(teams: Iterable[tuple[Sequence[str], Path]]) -> int:
+    return sum(frees_now(names, folder) for names, folder in teams)
 
 
 def with_joined(
@@ -299,12 +318,19 @@ async def delete_team(
     *,
     artifacts: bool,
     shared: bool | None = None,
+    joined: Collection[str] = (),
+    for_good: bool = False,
     run: Run,
 ) -> tuple[Deletion, list[str]]:
-    """:func:`delete_session` for the sessions of a team, the leading one last.
+    """Delete the sessions of a team, the leading one first in ``names``, and those of
+    them that were ``joined`` into the others.
 
-    So a deletion that fails halfway leaves the team in the list by the same name.
+    For the days that are set they are put aside as one, unless it is ``for_good``. Else it is
+    :func:`delete_session` of each, the leading one last: so a deletion that fails
+    halfway leaves the team in the list by the same name.
     """
+    if not for_good and await run(days_kept):
+        return await _put_aside(service, names, session_dir, joined, run), []
     if artifacts and shared is None:
         shared = await run(_shared, names, session_dir)
     done, waiting = [], []
@@ -324,6 +350,71 @@ async def delete_team(
         ),
         list(dict.fromkeys(waiting)),
     )
+
+
+async def _put_aside(
+    service: Any,
+    names: Sequence[str],
+    session_dir: Path,
+    joined: Collection[str],
+    run: Run,
+) -> Deletion:
+    """Put sessions aside, and have the mirror take nothing for them meanwhile."""
+    mirror = mirror_of(service, session_dir)
+    ids: set[str] = set()
+    if mirror is not None:
+        copies = await run(_copies_of, names, session_dir)
+        ids = {one for copy in copies for one in copy.session_ids}
+        await _stop_everywhere(service, copies)
+        mirror.drop(ids, put_aside=True)
+    try:
+        done = await run(partial(put_aside, names, session_dir, joined=joined))
+    except BaseException:
+        if mirror is not None:
+            mirror.take_again(ids)
+        raise
+    if done.aside:
+        _forget_waiting(service, done)
+    return done
+
+
+def _copies_of(names: Sequence[str], session_dir: Path) -> list[WorkerCopy]:
+    """The copies of these sessions on other machines (blocking)."""
+    return [
+        copy
+        for name in names
+        if (targets := session_targets_of(name, session_dir))
+        for copy in worker_copies(targets, session_dir)
+    ]
+
+
+async def _stop_everywhere(service: Any, copies: Iterable[WorkerCopy]) -> None:
+    """End deleted sessions that machines run, with their last records in the copies here.
+
+    One that is away does so once it is back.
+    """
+    homes, metas = graph_homes(service), meta_for(service)
+    for copy in copies:
+        ids = [one for one in copy.session_ids if homes.get(one) == copy.node]
+        if not ids:
+            continue
+        if is_connected(service, copy.node):
+            await _stop_there(service, copy.node, ids)
+        else:
+            absent = absent_sessions(service, {*ids})
+            stop_absent(service, absent, metas, end_conversation=True)
+        for session_id in ids:
+            metas.pop(session_id, None)
+        forget_graphs(service, ids)
+
+
+def _forget_waiting(service: Any, done: Deletion) -> None:
+    """Drop what waited for the machines of sessions that are deleted."""
+    gone = {normalize_session_stem(path) for path in done.files}
+    for notes in record_of(service).notes:
+        notes.forget(gone)
+    record_of(service).returns.settle_graphs(gone)
+    record_of(service).heirs.settle(gone)
 
 
 def _shared(names: Sequence[str], session_dir: Path) -> bool:
@@ -384,12 +475,16 @@ async def delete_waiting_copies(
 ) -> None:
     """Have a machine that joined delete the copies of sessions deleted meanwhile.
 
-    A session that is on this computer again is left alone.
+    A session that is on this computer again is left alone. One that can still come back
+    is only stopped there.
     """
     mirror = getattr(service, "mirror", None)
     if mirror is None:
         return
     session_dir = mirror.folder.parent
+    if aside := await asyncio.to_thread(copies_aside, session_dir, node_id):
+        ids = {one for copy in aside for one in copy.session_ids}
+        await _stop_there(service, node_id, ids)
     for copy in await asyncio.to_thread(waiting_copies, session_dir, node_id):
         if any(mirror.path_of(one).exists() for one in copy.session_ids):
             await asyncio.to_thread(copy_deleted, session_dir, copy)
@@ -399,14 +494,52 @@ async def delete_waiting_copies(
         await delete_copy(service, session_dir, copy)
 
 
+async def _stop_there(service: Any, node: str, session_ids: Collection[str]) -> None:
+    """End those of these deleted sessions that a machine still runs; their files stay."""
+    try:
+        if not service.service_for(node).knows_message_ids:
+            # A machine from before the operations.
+            running = {*graph_homes(service)}.intersection(session_ids)
+            await older_worker.stop_there(service.host, node, running)
+            return
+        running = await service.node_call("sessions.live_facts", node=node)
+        for session_id in {*running}.intersection(session_ids):
+            args = {"session_id": session_id}
+            for name, more in (
+                ("sessions.stop", {"end_conversation": True}),
+                ("sessions.records_sent", {}),
+            ):
+                await service.node_call(name, args | more, node=node, timeout=_SECONDS)
+    except Exception as exc:  # noqa: BLE001 - what else it has to do is still asked
+        logger.warning(
+            "a machine did not stop a deleted session", node_id=node, error=str(exc)
+        )
+
+
+def copies_aside(session_dir: Path, node: str = "") -> list[WorkerCopy]:
+    """The copies on ``node``, or on any machine, of deleted sessions that can still come
+    back (blocking)."""
+    return [
+        WorkerCopy(str(one["node"]), tuple(one["session_ids"]))
+        for entry in deleted_in(session_dir)
+        for one in entry.about.get("copies") or ()
+        if not node or one["node"] == node
+    ]
+
+
 def refuse_deleted(service: "MultiNodeTerrariumService") -> None:
-    """Have the mirror take nothing of sessions whose deletion still waits."""
+    """Have the mirror take nothing of sessions whose deletion still waits, or can still
+    be taken back."""
     mirror = service.mirror
-    for copy in waiting_copies(mirror.folder.parent):
+    session_dir = mirror.folder.parent
+    for copy in copies_aside(session_dir):
+        mirror.drop(copy.session_ids, put_aside=True)
+    for copy in waiting_copies(session_dir):
         mirror.drop(copy.session_ids)
 
 
 __all__ = [
+    "copies_aside",
     "delete_copy",
     "delete_session",
     "delete_team",

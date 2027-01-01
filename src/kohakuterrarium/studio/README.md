@@ -41,12 +41,14 @@ studio/
 │   ├── search/                build, search
 │   ├── cluster/               fold, paths, the fork of a whole team, the order of its lists
 │   ├── live/  summary/        live run tracking, session summaries
+│   ├── deletion/              deleting on an older machine; the return and the real end of what was deleted
 │   ├── giving/                the pictures a copy for another person brings along
 │   ├── stop/                  marks of stopped sessions, stopping on other machines
 │   └── lifecycle.py  registry.py  topology.py  ...
 ├── persistence/               saved sessions: store, fork, history, resume, artifacts, viewer,
 │                              projects (working-folder groups and their MCP servers), giving (a copy for another person),
-│                              deletion, and what became of a session somebody remembers (known)
+│                              deletion, recently_deleted (what can still come back, for how many days,
+│                              and its real end), and what became of a session somebody remembers (known)
 ├── editors/                   creature / module / workspace editing
 │   ├── codegen/               common, init, io, plugin, subagent, tool, trigger
 │   ├── workspace/             fs, manifest, wiring, package (parts of a workspace as a package)

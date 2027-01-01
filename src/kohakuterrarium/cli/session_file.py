@@ -232,12 +232,12 @@ def _asked(
 ) -> str | None:
     """What the user answers below the numbered ``rows``; None for who leaves.
 
-    ``aside`` is how many hidden ones are not among them. The first ``ours`` are those of
+    ``aside`` is how many archived ones are not among them. The first ``ours`` are those of
     this project, and the others the recent ones.
     """
     marks = session_marks(strict=False)
     for number, row in enumerate(rows, 1):
-        flags = (("pinned", marks.pinned), ("hidden", marks.hidden))
+        flags = (("pinned", marks.pinned), ("archived", marks.hidden))
         on = [say(flag) for flag, names in flags if not names.isdisjoint(row.names)]
         if number == 1 and ours:
             tell(say("In this project:"))
@@ -245,7 +245,7 @@ def _asked(
             tell(say("Recent sessions:"))
         tell(f"  {number}. {_described(row, on)}")
     if aside:
-        tell(say("  Hidden: {count}. A word of its title finds one.", count=aside))
+        tell(say("  Archived: {count}. A word of its title finds one.", count=aside))
     tell()
     if not is_terminal(sys.stdin):
         raise NobodyToAsk(say(_NOBODY))

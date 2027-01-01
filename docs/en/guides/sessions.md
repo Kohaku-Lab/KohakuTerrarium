@@ -25,13 +25,14 @@ Python and HTTP: [Session files for programs](session-files.md).
 | Go on with an old session | **History** → the session → **Resume** | `/resume`, or the launcher (`kt`) | `kt resume`, `kt resume --last` |
 | Find a session by what was said | **History**: a word in the search, a month, a creature, a project; or Ctrl+K | `/resume` | |
 | Search inside one | **History** → **View** → [**Find**](inspector.md#find) | | `kt history search <session> <words>` |
-| Keep one on top, or out of the way | The session's menu (`···` in **History**, a right click in the sidebar, a long press on a phone) → **Pin**, **Hide** | The launcher, or `/sessions` | |
+| Keep one on top, or out of the way | The session's menu (`···` in **History**, a right click in the sidebar, a long press on a phone) → **Pin**, **Archive** | The launcher, or `/sessions` | |
 | Go on from the middle in a new one | The branch button under an answer, in the chat or in **History** → **View** | `/fork` | |
 | Compare two | **History** → **View** → [**Diff**](inspector.md#diff) | | |
 | Give it to somebody, or keep it as a file | **History** → the session's menu (`···`) → **Export as a session file**, **a web page** or **Markdown** | `/export` | |
 | Give a copy to another account of the same server | **History** → the session's menu (`···`) → **Give a copy to…**; see [Give somebody a copy](give-a-copy.md) | `/give` | `kt admin users give` |
 | Open one that somebody gave you | **History** → **Open a session file** | | `kt resume <file>` |
-| Delete it | **History** → the session's menu (`···`) → **Delete**; tick the box there to delete its pictures and videos too | The launcher, or `/sessions` | |
+| Delete it | **History** → the session's menu (`···`) → **Delete** | The launcher, or `/sessions` | |
+| Bring a deleted one back | **Restore** in the notice right after it, or **History** → **Recently deleted** | The launcher, or `/deleted` | |
 | Delete several | **History** → **Select several**; on a phone it is in the sheet beside the search | | |
 | Keep sessions in another folder | | | `KT_SESSION_DIR`, or `--session <file>` for one run |
 | Do not save this one | | | `--no-session` |
@@ -141,7 +142,7 @@ its filter shows one project only.
   to that project; with nested projects the deepest one wins. The folder of an installed
   package is no project.
 - **New session** offers the folder you worked in last on that machine.
-- The `+` beside **Projects** (**Add folder**), rename, pin, or hide keeps it
+- The `+` beside **Projects** (**Add folder**), rename, pin, or archive keeps it
   in `projects.json` in the config folder (per user,
   `users/<id>/projects.json`, when multi-user auth is on).
 - **MCP servers** in the menu of a project are for
@@ -184,17 +185,17 @@ The words are read once for each session. After an update KT does that by itself
 background, slower while a creature works. A search that comes first shows what it has and
 how many sessions are left.
 
-**Pin** and **Hide** are in the menu of a session, and for several at once under **Select
+**Pin** and **Archive** are in the menu of a session, and for several at once under **Select
 several**. Pinned sessions stand first in their project and in **History**, the last used one
-on top. Hidden ones are gone from the sidebar and from the first page on a phone; in
-**History** the eye beside the search shows them, and a search finds them and says so. While a
-hidden session runs or asks you something it is in its place again. Both are kept on the
+on top. Archived ones are gone from the sidebar and from the first page on a phone; in
+**History** the box beside the search shows them, and a search finds them and says so. While a
+archived session runs or asks you something it is in its place again. Both are kept on the
 server for each user, so every browser, the phone and the terminal UI show the same.
 The list of `kt resume` follows them too, and so does what a Gems sees. When a pinned session
 is merged into another one, that one is pinned.
 
 The conversations in which Studio [raises a creature](raising-creatures.md) are in none of these lists and
-in no search; the same eye in **History** shows them too.
+in no search; the same box in **History** shows them too.
 
 ## Compaction
 
@@ -237,7 +238,7 @@ A provider keeps a conversation in its cache only for a while: Claude for five m
 
 The line in the chat says that it happened while you were away, and opens to the summary. The session keeps every message, and editing or rerunning an older one goes back behind the summary as after every compaction.
 
-## Copying or archiving sessions
+## Copying or backing up sessions
 
 The whole of KT with its projects, Gems and settings: [Back up and move](back-up-and-move.md).
 
@@ -280,7 +281,7 @@ On a computer that has neither, the session opens all the same. The creature the
 without the value, and a line in the chat names it and says where to give it: the config
 file, `kt config key set` with the name in that line, or the options of the plugin.
 
-Deleting a session also takes its values out of the key store, unless another session
+When a deleted session is gone for good, its values leave the key store too, unless another session
 in a folder that KT lists still needs them. A copy that you keep elsewhere, such as a
 backup, then lacks them and asks as described above.
 
@@ -342,13 +343,25 @@ worker knows, so it goes on elsewhere without a question, also while that worker
 
 ## When you deleted a session
 
-A deleted session cannot be recovered or undeleted: KT keeps no copy, there is no trash to restore it from, and the copies
-on other machines go too. If it was joined from several sessions, those go with it: the question before it names them.
-What is still there:
+It can be brought back for 30 days: with **Restore** in the notice right after deleting, or later in
+**History** → **Recently deleted** (on a phone in the sheet for sorting and filtering). There one, several
+or all can be brought back or deleted for good. A session comes back as it was: its name, pin, archive mark,
+project, Pearls, pictures and Drives, and with the sessions that were joined into it. When something else has
+its name by then, it gets a number behind it.
+
+Settings → **Files** → **Recently deleted** shows how much room they take, empties them, and has the number of
+days. When less than 1 GB is free on the disk, the question before a deletion and the notice after it offer to
+delete for good at once, and say what that frees. With 0 days a session is gone at once; the question before it then has a box for its pictures, videos and other files.
+
+Until then the files are in the folder `Recently deleted` of the [session folder](#where-sessions-live), one
+folder for each deletion with its time and title. If KT does not start, move what is in there back into the
+session folder by hand. While they are there no list, search, `kt resume` or older KT shows them.
+
+After the days, or with **Delete for good**, the copies on other machines go too: at once, or when the
+machine is back. What is still there then:
 
 - **What it changed in your folders.** Deleting a session touches none of it.
-- **Its pictures, videos and other files**, unless you ticked the box that deletes them too:
-  Settings → **Files** lists them.
+- **Pictures, videos and other files that another saved session may show.** Settings → **Files** lists what is left.
 - **What you took out before**: a session you continued in a new one from the middle, an
   exported session file or page, or a [backup](back-up-and-move.md) of the KT folder.
 - **What a plugin wrote down of it** in files of its own, until that plugin runs again. KT then
@@ -413,10 +426,9 @@ session file that owns the run — including a custom `session=` path or a
 `Terrarium(session_dir=...)` run — not under a global `KT_SESSION_DIR` when
 those differ. Predictable sibling paths: `generated_images/` for
 provider-generated images and `generated_videos/` for videos. Generic binary
-tool output remains under `tool_outputs/`. Deleting a session
-does not delete its artifacts unless you choose that: the question has a box for
-its pictures, videos and other files, not ticked at first, with their number and
-size. Even then they stay when another saved session may show them: a fork, a
+tool output remains under `tool_outputs/`. They go
+and come back with a [deleted session](#when-you-deleted-a-session). They stay when
+another saved session may show them: a fork, a
 merged or split session, or one of the same team. The pearls of a session are
 deleted with it; a fork keeps its own. What stayed on the
 computer KT runs on is listed under Settings → **Files** with its size, and can be

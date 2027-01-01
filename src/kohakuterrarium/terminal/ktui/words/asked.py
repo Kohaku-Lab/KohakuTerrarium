@@ -130,13 +130,13 @@ WORDS = {
         "Der Pfad eines Ordners",
     ),
     "No, or not now": (
-        "不要，或先不要",
-        "不要，或先不要",
+        "這次不要",
+        "这次不要",
         "いいえ、または今はしない",
         "아니요, 또는 지금은 아님",
         "Nein, oder nicht jetzt",
     ),
-    "not now": ("先不要", "先不要", "今はしない", "지금은 아님", "nicht jetzt"),
+    "not now": ("這次不要", "这次不要", "今はしない", "지금은 아님", "nicht jetzt"),
     "Show all of it": (
         "顯示全部",
         "显示全部",

@@ -41,9 +41,11 @@ class SeveralRequest(BaseModel):
 
 
 class DeleteSeveralRequest(SeveralRequest):
-    """``artifacts`` deletes their pictures, videos and other files too."""
+    """``artifacts`` deletes their pictures, videos and other files too, ``for_good`` all
+    at once whatever days are set."""
 
     artifacts: bool = False
+    for_good: bool = False
 
 
 async def _teams(
@@ -89,7 +91,8 @@ async def delete_sessions(
     One that cannot be deleted does not stop the others: ``deleted`` has the names of
     those that are gone and ``failed`` the others, each with its ``error``, and ``said``
     where the page has a sentence for it. ``joined`` has the names of those that went
-    along because they had been joined into one.
+    along because they had been joined into one, and ``aside`` the ids by which they can
+    come back.
     """
     teams = await _teams(req.names, service, folders)
     joined = await run_in_persistence_executor(joined_into_each, list(teams.values()))
@@ -112,6 +115,7 @@ async def delete_sessions(
                     req.artifacts,
                     kept,
                     joined=more,
+                    for_good=req.for_good,
                     user_id=user_id_of(user),
                 )
             )
@@ -130,6 +134,8 @@ async def delete_sessions(
         "deleted": [one["name"] for one in done],
         "joined": [name for one in done for name in one.get("joined", ())],
         "failed": failed,
+        "aside": [one["aside"] for one in done if one.get("aside")],
+        "frees": sum(one.get("frees", 0) for one in done),
         "artifacts": next((one for one in ("kept", "deleted") if one in told), "none"),
         "desks_left": sum(one.get("desks_left", 0) for one in done),
         "node": ", ".join(dict.fromkeys(waiting)),

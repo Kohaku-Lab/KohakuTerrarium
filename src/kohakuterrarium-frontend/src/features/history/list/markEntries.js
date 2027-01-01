@@ -7,17 +7,17 @@ export const MARKS = {
 }
 
 /**
- * The entries to pin a session and to put it away, or to undo that: `[{ id, icon, text }]`
+ * The entries to pin a session and to archive it, or to undo that: `[{ id, icon, text }]`
  * with `text` as a key. One that is `live` stays in sight until it has ended, and its entry says so.
  */
 export function markEntries({ pinned, hidden, live }) {
-  const away = live ? "marks.hideWhenEnded" : "lab.rail.projects.hide"
+  const away = live ? "marks.hideWhenEnded" : "marks.hide"
   return [
     pinned
       ? { id: "unpin", icon: "i-carbon-pin-filled", text: "lab.rail.projects.unpin" }
       : { id: "pin", icon: "i-carbon-pin", text: "lab.rail.projects.pin" },
     hidden
-      ? { id: "unhide", icon: "i-carbon-view", text: "lab.rail.projects.unhide" }
-      : { id: "hide", icon: "i-carbon-view-off", text: away },
+      ? { id: "unhide", icon: "i-carbon-archive", text: "marks.unhide" }
+      : { id: "hide", icon: "i-carbon-archive", text: away },
   ]
 }

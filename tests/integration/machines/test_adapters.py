@@ -84,6 +84,7 @@ from kohakuterrarium.studio.catalog.packages.scan import invalidate_scan_caches
 from kohakuterrarium.studio.identity.module_defaults import patch_defaults
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.targets import Targets
+from kohakuterrarium.studio.persistence.recently_deleted import days
 from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.persistence.session_index.exchange import (
     latest_exchange,
@@ -1251,6 +1252,7 @@ class TestWorkerSessionResume:
             staged = tmp_path / "config" / "resume"
             sent = {path.stem for path in staged.glob("*/*.kohakutr")}
             assert sid in sent and set(saved()) == {*pair, sid}
+            monkeypatch.setattr(days, "DEFAULT_DAYS", 0)
             gone = await http.delete(f"/sessions/{sid}?artifacts=true")
             assert (gone.json()["node"], gone.json()["node_waits"]) == ("w2, w1", False)
             left = {path.stem for path in staged.glob("*/*.kohakutr")}
@@ -1837,6 +1839,7 @@ class TestWorkerSessionResume:
             assert answer.json()["status"] == "restored"
 
             # Deleted while it is being sent, it is gone, here and there, for good.
+            monkeypatch.setattr(days, "DEFAULT_DAYS", 0)
             await all_have_it(ask())
             await both_down()
             hold()

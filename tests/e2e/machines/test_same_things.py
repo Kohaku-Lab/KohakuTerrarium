@@ -335,6 +335,10 @@ def test_a_plugin_hears_what_became_of_a_session_on_every_machine(tmp_path):
                 assert (info["state"], info["hidden"]) == ("saved", hidden)
             gone = server.http.delete(f"/api/sessions/{name}")
             assert gone.status_code < 300, gone.text
+            # It may come back, so what is known of it is kept.
+            info = hears(second, "it is away")["sessions"][known]
+            assert (info["state"], info["hidden"]) == ("saved", True)
+            server.post("/api/sessions/deleted/delete", {"ids": [gone.json()["aside"]]})
             assert hears(second, "it is gone")["sessions"][known]["state"] == "deleted"
 
 

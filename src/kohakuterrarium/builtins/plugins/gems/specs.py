@@ -233,7 +233,7 @@ ACTIONS = """\
 | interrupt | | ends the turn the creature is in; it keeps its messages |
 | stop | | saves the session and unloads it; a message brings it back |
 | end | | finishes the conversation, also of a saved one; it stays in the history |
-| hide | on? | puts a session away: the lists of the user leave it out; `on: false` brings it back |
+| hide | on? | archives a session: the lists of the user leave it out; `on: false` brings it back |
 | move | machine, folder? | runs the session on that machine from now on ('this computer' too), saved or not; folder: a full path there, if its own is not there |
 | rename | name | the title the user reads |
 | model | model | the model of that creature, as provider/name@option=value; kt_look at='settings/models/PROVIDER' lists them |
@@ -255,7 +255,7 @@ add_creature for each, wire each to the next, then kt_send the first piece to th
 "Make me a creature that does X every morning" is two calls: kt_start with a creature of
 the catalog and X as its task, then times. It wakes as long as its session runs: do not
 stop or end that. An action on a saved session has it run again, but for end, hide and move.
-Deleting a session for good is the user's: hide it, or show where with kt_point.
+Deleting a session is the user's: archive it with hide, or show where with kt_point.
 """
 
 TOPICS = {

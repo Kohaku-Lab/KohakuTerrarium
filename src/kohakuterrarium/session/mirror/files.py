@@ -3,7 +3,7 @@
 import asyncio
 import time
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
@@ -44,6 +44,7 @@ class MirrorFilesMixin:
 
     # Owned by the owners part.
     _deleted: set[str]
+    take_again: Callable[[Iterable[str]], None]
     _may_write: Callable[[str, str], bool]
     # Owned by the metadata part.
     _apply_meta: Callable[..., None]
@@ -101,7 +102,7 @@ class MirrorFilesMixin:
         the next event, so records another writer added meanwhile are kept.
         """
         self.release(session_id)
-        self._deleted.discard(session_id)
+        self.take_again([session_id])
         self._saved_paths.add(session_id, path)
 
     async def _until_mended(self, session_id: str) -> None:

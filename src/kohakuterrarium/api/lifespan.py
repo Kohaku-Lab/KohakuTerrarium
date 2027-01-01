@@ -13,6 +13,7 @@ from fastapi import FastAPI
 from kohakuterrarium.api.account_mode import AccountMode
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
 from kohakuterrarium.api.at_work import sessions_at_work
+from kohakuterrarium.api.old_deleted import keep_ending
 from kohakuterrarium.api.restore.boot import restore_on_boot
 from kohakuterrarium.api.deps import _session_dir, stop_shared
 from kohakuterrarium.packages.libraries.state import is_wanting
@@ -175,6 +176,8 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     for keeper in keepers.values():
         keeper.start(after=restore_task)
     await app.state.push.start()
+    old = asyncio.create_task(keep_ending(app.state, lambda: _is_busy(app)))
+    parts.ends("deleted conversations", old)
     parts.ends("new code", asyncio.create_task(app.state.new_code.follow()))
     # The server does not wait for the deletion of older releases, not at its end either.
     threading.Thread(

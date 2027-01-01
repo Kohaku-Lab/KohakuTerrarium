@@ -20,7 +20,7 @@ tags:
 | 開始一隻生物或一個團隊 | **新對話** | 啟動畫面；對話裡打 `/new` | `kt run <creature>`、`kt ui <creature>` |
 | 接著做存下的對話 | **歷史** → **繼續** | 啟動畫面、`/resume` | `kt resume`、`kt resume --last` |
 | 加入伺服器裡正在跑的對話 | 直接打開 | 啟動畫面 | `kt attach` |
-| 改名、釘選、隱藏、刪除 | 對話的 `···` | 啟動畫面裡按 `→`、`/sessions`、`/rename` | |
+| 改名、釘選、封存、刪除、復原 | 對話的 `···` | 啟動畫面裡按 `→`、`/sessions`、`/rename`、`/deleted` | |
 | 搜尋講過的話 | **歷史**的搜尋、`Ctrl+K`；單一對話用 **檢視** → **搜尋** | 啟動畫面、`/resume` | `kt history search <session> <words>` |
 | 讓對話能照意思搜尋 | **歷史** → **檢視** → **搜尋** → **建立向量索引** | | `kt history index <session>` |
 | 重建全文索引 | | | `kt history rebuild <session>` |

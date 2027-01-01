@@ -304,7 +304,8 @@ Switched on and off while a creature runs. [Guide](guides/plugins.md) · [Refere
 [Guide](guides/sessions.md)
 
 - **One file for each session** with everything said, done and spent; you go on with it whenever you like, `new` on another machine too.
-- **Pin, hide, rename, search, export, compare.**
+- **Pin, archive, rename, search, export, compare.**
+- **A deleted session can be brought back** `new` for 30 days. [Guide](guides/sessions.md#when-you-deleted-a-session)
 - **Give a copy** `new` to another account of the same KT. [Guide](guides/give-a-copy.md)
 - **A session from elsewhere** `new` uses only what is installed here until you allow the rest.
 - **Keys stay out of the file** `new`.

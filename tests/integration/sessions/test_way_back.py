@@ -160,9 +160,11 @@ def _kept_on_top_or_out_of_the_way(
     assert client.delete(f"/api/sessions/active/{runs}").status_code == 200
     assert in_sight() == (["login_1", "gem_1"], 2)
 
-    # Marks go with the session, and are taken off one by one.
+    # Marks stay for as long as the session can come back, and are taken off one by one.
     gone = client.post("/api/sessions/delete", json={"names": [saved]}).json()
     assert gone["deleted"] == [saved], gone
+    assert saved in client.get("/api/sessions/marks").json()["hidden"]
+    client.post("/api/sessions/deleted/delete", json={"ids": gone["aside"]})
     kept = {"pinned": ["login_1", "paint_1"], "hidden": ["paint_1"]}
     assert client.get("/api/sessions/marks").json() == kept
     mark("paint_1", hidden=False)

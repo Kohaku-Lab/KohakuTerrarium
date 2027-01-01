@@ -59,6 +59,7 @@ you where one is, and changes it when you ask.
 | Which model draws | Settings → **Models** → **Model for pictures** | `ctrl+k` → **Default model for pictures** | `kt config pictures set model <name>` |
 | Speaking into the message box, reading aloud ([Voice](voice.md)) | Settings → **Voice** | | `kt config voice` |
 | See the folders KT uses | Settings → **Files** → **Where things are** | | `kt config path` |
+| How long a deleted session can be brought back, and the room they take | Settings → **Files** → **Recently deleted** | `/space`, `/deleted` | |
 | See and delete the files of deleted sessions, and old session files left after an upgrade | Settings → **Files** | `/space` | |
 | See and delete releases and libraries KT itself no longer uses | Settings → **Files** | | |
 | Edit a settings file by hand | Settings → **Files** | | `kt config edit <name>` |

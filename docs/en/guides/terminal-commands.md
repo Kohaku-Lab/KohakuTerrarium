@@ -145,8 +145,8 @@ The launcher lists, in one picker:
   sessions and then its saved ones. The groups below have the rest.
 - **running**: sessions in the background KT server; `enter` attaches to one, `→` offers to stop it.
 - **recent**: saved sessions, found by their title or by what was said in them; `enter` goes on with one,
-  `→` offers to rename, pin, hide or delete it.
-  Its pictures, videos and other files are deleted only when you choose that.
+  `→` offers to rename, pin, archive or delete it. A deleted one can be brought back for 30 days
+  under **Recently deleted**.
 - each package's **creatures and terrariums**, to start.
 
 With `kt ui`, `--inline`, `--hybrid` and `--fullscreen` pick the layout for one run; otherwise the

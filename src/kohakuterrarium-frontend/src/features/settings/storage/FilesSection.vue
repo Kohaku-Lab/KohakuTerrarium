@@ -4,6 +4,7 @@
       <PhoneFoldersGroup />
       <FoldersGroup v-if="auth.mayChangeHost" />
       <SpaceGroup ref="space" />
+      <DeletedGroup @deleted="space?.load()" />
       <PeopleSpaceGroup v-if="auth.isAdmin" />
       <LeftFilesGroup @deleted="space?.load()" />
       <template v-if="auth.mayChangeHost">
@@ -20,6 +21,7 @@ import { ref } from "vue"
 import SectionShell from "@/design/settings/SectionShell.vue"
 import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
 import AdvancedPanel from "@/features/settings/sections/AdvancedPanel.vue"
+import DeletedGroup from "@/features/settings/storage/DeletedGroup.vue"
 import FoldersGroup from "@/features/settings/storage/FoldersGroup.vue"
 import LeftFilesGroup from "@/features/settings/storage/LeftFilesGroup.vue"
 import LogFilesGroup from "@/features/settings/storage/LogFilesGroup.vue"

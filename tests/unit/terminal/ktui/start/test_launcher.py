@@ -15,6 +15,7 @@ from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.deletion import session_ids, waiting_copies
 from kohakuterrarium.studio.persistence.projects import mark_sessions, session_marks
+from kohakuterrarium.studio.persistence.recently_deleted import days
 from kohakuterrarium.studio.persistence.session_index.said import finding
 from kohakuterrarium.terminal.ktui import said_search
 from kohakuterrarium.terminal.ktui.remote import servers
@@ -64,6 +65,8 @@ def _saved(folder, name, files=(), said=("hello",)):
 def dialog(monkeypatch, tmp_path):
     """Answer the dialogs of ``delete`` by keys, and return what they showed."""
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    # What is deleted at once asks what of it goes.
+    monkeypatch.setattr(days, "DEFAULT_DAYS", 0)
     app = App(backend="test", size=(100, 24), interrupt="event")
     app.start()
 
@@ -215,7 +218,7 @@ async def test_a_session_is_pinned_put_away_and_brought_back(choose, tmp_path):
         entry(2),
         ("pinned ·", "right"),
         entry(3),
-        ("hidden sessions", "right"),
+        ("archived sessions", "right"),
         entry(3),
         ("recent", "esc"),
     )
@@ -228,9 +231,24 @@ async def test_a_session_is_pinned_put_away_and_brought_back(choose, tmp_path):
     answer = await choose(
         ("type to search", "left", "down", "right", "right"),
         entry(2),
-        ("pinned · hidden ·", "esc"),
+        ("pinned · archived ·", "esc"),
     )
     assert answer is None, "the list opens again among those put away"
+
+
+async def test_a_deleted_session_is_brought_back_from_the_list(choose, tmp_path):
+    path = _saved(tmp_path, "cat", ["cat.png"])
+    picture = tmp_path / "cat.artifacts" / "cat.png"
+    answer = await choose(
+        ("type to search", "right"),
+        ("Session hello", *["down"] * 4, "enter"),
+        ("brought back for 30 days", "left", "enter"),
+        ("1 session", "enter"),
+        ("30 days left", "enter"),
+        ("Bring back", "enter"),
+        ("recent", "esc"),
+    )
+    assert answer is None and path.exists() and picture.exists()
 
 
 async def test_one_that_is_open_elsewhere_says_so_and_the_list_stays(choose, tmp_path):

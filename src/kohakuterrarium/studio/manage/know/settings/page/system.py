@@ -29,6 +29,11 @@ from kohakuterrarium.studio.manage.know.settings.write import running, system
 from kohakuterrarium.studio.manage.views import sessions
 from kohakuterrarium.studio.persistence.files.leftovers import find_leftovers
 from kohakuterrarium.studio.persistence.files.old import find_old_files
+from kohakuterrarium.studio.persistence.recently_deleted.days import days_kept
+from kohakuterrarium.studio.persistence.recently_deleted.putting import (
+    deleted_in,
+    row_of,
+)
 from kohakuterrarium.studio.persistence.store import disk_usage_of
 from kohakuterrarium.studio.setup import approvals, readiness, state
 from kohakuterrarium.utils import log_files
@@ -210,6 +215,14 @@ def _folders(here: Here) -> str:
 def _space(here: Here) -> str:
     used = disk_usage_of(here.reach.session_dirs)
     return f"{used['total_bytes'] / 1e6:,.0f} MB in {used['count']} sessions"
+
+
+def _recently_deleted(here: Here) -> str:
+    days = days_kept()
+    found = [one for folder in here.reach.session_dirs for one in deleted_in(folder)]
+    size = sum(row_of(one, days)["bytes"] for one in found)
+    kept = f"kept for {days} days" if days else "deleted sessions are gone at once"
+    return f"{kept}; {len(found)} there now, {size / 1e6:,.0f} MB"
 
 
 def _left_files(here: Here) -> str:
@@ -525,6 +538,19 @@ ENTRIES = (
         words=("disk", "space", "size", "large", "full"),
         by_user=NOTHING,
         cards=("people-space",),
+    ),
+    setting(
+        "storage",
+        "recently-deleted",
+        "For how many days a deleted session can be brought back from History, how much "
+        "room the deleted ones take, and a button to empty them. With 0 days a session is "
+        "gone at once.",
+        _recently_deleted,
+        "sessions",
+        host=False,
+        words=("undo", "restore", "trash", "deleted", "undelete", "bring back", "days"),
+        by_user="The user brings one back in History (kt_point(history.deleted)), and sets "
+        "the days or empties them there.",
     ),
     setting(
         "storage",

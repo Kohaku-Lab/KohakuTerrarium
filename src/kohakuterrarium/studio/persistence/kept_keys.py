@@ -15,6 +15,7 @@ from kohakuterrarium.core.config.secrets.home import (
     named_in,
 )
 from kohakuterrarium.session.files import session_key
+from kohakuterrarium.session.put_aside.files import DELETED, session_files_in
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.resume.staged import STAGING_FOLDER
 from kohakuterrarium.session.store.records.secret_rows import is_secret_row
@@ -48,8 +49,8 @@ def keys_of(*paths: Path) -> frozenset[str]:
 def drop_unused(names: Collection[str], *gone: Path) -> None:
     """Drop those of ``names`` that no session needs once ``gone`` are deleted (blocking).
 
-    Looked at are all session folders of KT, those of ``gone``, and every session that
-    is at work. A failure keeps them.
+    Looked at are all session folders of KT, those of ``gone``, what can still come back
+    to them, and every session that is at work. A failure keeps them.
     """
     if not names:
         return
@@ -91,6 +92,8 @@ def _sessions(gone: Collection[Path]) -> Iterator[FoundFile]:
     folders += filter(Path.is_dir, (config_path() / STAGING_FOLDER).glob("*"))
     for folder in {folder.resolve() for folder in folders}:
         yield from scan_session_files(folder)
+        for path in session_files_in(folder / DELETED):
+            yield FoundFile(str(path.parent), path.name, path.stat(), True)
     for row in live_sessions().rows():
         if (path := Path(row["path"])).is_file():
             path = path.resolve()
