@@ -19,7 +19,7 @@ The runtime path is:
 | -------------------- | -------------------------------------------------------------------------------------------------- |
 | `web.py`             | Static frontend / FastAPI launcher used by `kt web`, `kt serve`, and `kt app`.                     |
 | `running_page.py`    | The address that opens the page of a KT that runs already, for `kt web` and a window of `kt app`.   |
-| `desktop/`           | The pywebview desktop app: `desktop.py` (`launch_desktop_app`), `chrome`, `frame`, `palette`, `titlebar`, `attention`, `server` (the server process), `shell_process` (is the window's process alive), `stay/` (a server that goes on for a Gems after its window closed, and the next window that joins it). |
+| `desktop/`           | The pywebview desktop app: `desktop.py` (`launch_desktop_app`), `chrome`, `frame`, `palette`, `titlebar`, `attention`, `callers` (only KT's own page may call its window), `server` (the server process), `shell_process` (is the window's process alive), `stay/` (a server that goes on for a Gems after its window closed, and the next window that joins it). |
 | `hosting/page_socket.py`     | The WebSocket connections of every server: one whose page stands still is cut off at the ping's time limit. |
 | `hosting/quiet_server.py`    | The uvicorn server of every KT server: it wakes once a second, and at once when it is to end.     |
 | `events.py`          | Legacy serving event dataclasses for older transport-facing code.                                  |

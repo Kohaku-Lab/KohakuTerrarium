@@ -3,9 +3,6 @@
   "identifier": "popout",
   "description": "Native calls a session window may make: the page's theme sync, external links and pictures.",
   "windows": ["popout-*"],
-  "remote": {
-    "urls": ["http://127.0.0.1:*"]
-  },
   "permissions": [
     "allow-clipboard-file-paths",
     "core:event:default",

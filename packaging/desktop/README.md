@@ -56,7 +56,8 @@ are loaded.
 | `src-tauri/src/navigation.rs` | which URLs may load in the window |
 | `src-tauri/src/smoke.rs` | headless self-check for installer tests |
 | `src-tauri/src/leave.rs` | every exit and restart of the app, with a time limit for the event loop |
-| `src-tauri/capabilities/main.json` | the loopback origin and the commands it may invoke |
+| `src-tauri/capabilities/main.json` | the commands the main window may invoke |
+| `src-tauri/src/rights.rs` | lets the page of the app's own server, and no other address, invoke them |
 | `shell/index.html` | loading and error page shown before the backend is ready |
 | `stage_runtime.py` | downloads the pinned interpreter, stages the launcher and the release archive |
 | `python-runtime.json` | pinned python-build-standalone release, and the wheel with the C++ libraries of Microsoft that go beside the Windows interpreter |

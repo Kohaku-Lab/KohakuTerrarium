@@ -20,6 +20,7 @@ from kohakuterrarium.hosting.desktop_launch import (
 )
 from kohakuterrarium.hosting.ending import END_SECONDS
 from kohakuterrarium.serving.desktop.attention import expose_desktop_attention
+from kohakuterrarium.serving.desktop.callers import only_own_page
 from kohakuterrarium.serving.desktop.chrome import configure_desktop_chrome
 from kohakuterrarium.serving.desktop.links import AppLinks
 from kohakuterrarium.serving.desktop.palette import BACKGROUND, FOREGROUND
@@ -438,6 +439,7 @@ def run_desktop_app(port: int = 8001, log_level: str = "INFO") -> None:
     )
     expose_desktop_attention(window)
     links = AppLinks(window)
+    only_own_page(webview, window, links)
     links.attach()
     Pictures(window, webview).attach()
     closing = Closing(window)
