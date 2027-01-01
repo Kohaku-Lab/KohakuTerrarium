@@ -360,6 +360,14 @@ def test_an_open_list_follows_an_update_of_kt(tmp_path, browser):
             choose(provider)
             found.get_by_text("opus-old").wait_for()
         assert set(asked_for()) == {"shown", "unseen"}
+        # In a low window the title and the keys at the end stay in sight.
+        whole = page.viewport_size
+        for height in (360, 260):
+            page.set_viewport_size({"width": 1100, "height": height})
+            for part in ("header", "footer"):
+                box = page.locator(f".el-dialog__{part}:visible").bounding_box()
+                assert box["y"] >= 0 and box["y"] + box["height"] <= height, part
+        page.set_viewport_size(whole)
         page.evaluate(WATCHES)
 
     publish("1.1.0", "steady", "opus-new")

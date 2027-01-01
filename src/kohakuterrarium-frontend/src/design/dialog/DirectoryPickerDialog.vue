@@ -33,7 +33,7 @@
 
     <div v-if="!unlisted" class="relative min-h-24" :aria-busy="loading">
       <!-- Roots view -->
-      <div v-if="!current" :class="['flex flex-col gap-0.5 max-h-96 overflow-y-auto transition-opacity', showLoading && 'opacity-50']">
+      <div v-if="!current" :class="['flex flex-col gap-0.5 max-h-[min(24rem,calc(100dvh-13rem))] overflow-y-auto transition-opacity', showLoading && 'opacity-50']">
         <div class="kt-text-micro text-warm-500 font-medium">
           {{ t("studio.picker.allowedRoots") }}
         </div>
@@ -52,7 +52,7 @@
       </div>
 
       <!-- Directory view -->
-      <div v-else :class="['flex flex-col gap-0.5 max-h-96 overflow-y-auto transition-opacity', showLoading && 'opacity-50']">
+      <div v-else :class="['flex flex-col gap-0.5 max-h-[min(24rem,calc(100dvh-13rem))] overflow-y-auto transition-opacity', showLoading && 'opacity-50']">
         <div v-if="naming" class="flex items-center gap-2 pl-3 pr-1 py-1 shrink-0">
           <span class="i-carbon-folder-add text-amber shrink-0" />
           <input ref="folderInput" v-model="folderName" data-testid="picker-folder-name" class="flex-1 min-w-0 rounded border border-warm-300 bg-white px-2 py-1 kt-text-body text-warm-800 outline-none focus:border-iolite dark:border-warm-700 dark:bg-warm-900 dark:text-warm-100" :placeholder="t('studio.picker.folderName')" :aria-label="t('studio.picker.folderName')" @keydown.enter.prevent="makeFolder" @keydown.esc="leaveNaming" />
