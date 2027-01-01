@@ -590,6 +590,9 @@ class TeamKeeper(Protocol):
     def look(self) -> None:
         """Save soon what changed."""
 
+    def removed(self, graph_id: str, *, is_so: bool = True) -> None:
+        """Save that the last creature of a graph was removed, or that it was not."""
+
     async def settled(self) -> None:
         """Return once everything that changed is saved."""
 
@@ -624,6 +627,13 @@ def teams_changed(service: object) -> None:
     names = getattr(service, "team_names", None)
     if names is not None:
         names.look()
+
+
+def part_removed(service: object, graph_id: str, *, is_so: bool = True) -> None:
+    """Have the file of a part say that its last creature was removed from the team, or
+    that it was not, where somebody keeps the teams in the files."""
+    if (teams := getattr(service, "saved_teams", None)) is not None:
+        teams.removed(graph_id, is_so=is_so)
 
 
 async def teams_saved(service: object) -> None:
@@ -798,6 +808,7 @@ __all__ = [
     "goes_on_at",
     "held_before",
     "is_being_resumed",
+    "part_removed",
     "put_back",
     "record_of",
     "resumed_on",

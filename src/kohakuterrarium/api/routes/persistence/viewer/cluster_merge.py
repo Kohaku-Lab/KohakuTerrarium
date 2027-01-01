@@ -8,6 +8,7 @@ loop after dispatching member loads onto worker or affinity threads.
 
 from typing import Any
 
+from kohakuterrarium.studio.persistence.teams.teams import Part, key_of, with_keys
 from kohakuterrarium.studio.persistence.viewer.rollups import (
     COST_NOTES,
     _add_usage,
@@ -18,6 +19,37 @@ from kohakuterrarium.studio.persistence.viewer.rollups import (
     sum_turns,
     usage_totals,
 )
+
+
+def as_removed(answer: Any, part: Part) -> Any:
+    """What a part that was removed from a team says of itself, as its team has it: the
+    creatures by their keys, and of its tree only what worked beside them."""
+    if not isinstance(answer, dict):
+        return answer
+    left = [
+        {
+            **one,
+            "name": key_of(one["name"], part),
+            "shown": part.creatures.get(one["name"], one["name"]),
+            "node_id": part.node,
+        }
+        for one in answer.get("left") or ()
+    ]
+    beside = [one for one in answer.get("nodes") or () if one.get("type") == "attached"]
+    nodes = [
+        {
+            **one,
+            **{key: key_of(one[key], part) for key in ("id", "host") if one.get(key)},
+        }
+        for one in beside
+    ]
+    edges = [
+        {"from": one["host"], "to": one["id"], "type": "attach"}
+        for one in nodes
+        if one.get("host")
+    ]
+    own = {"left": left, "nodes": nodes, "edges": edges}
+    return with_keys(answer, part) | {key: own[key] for key in own if key in answer}
 
 
 def merge_exchanges(

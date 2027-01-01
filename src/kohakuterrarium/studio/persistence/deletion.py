@@ -121,7 +121,8 @@ def joined_into(
     names: Collection[str], session_dir: Path | None = None
 ) -> dict[str, str]:
     """The sessions that go on in one of ``names`` since they were joined, with what a
-    list calls each. They are deleted with it, else they would be sessions of their own.
+    list calls each, and those that were removed from it on other machines, without a
+    title. They are deleted with it, else they would be sessions of their own.
     """
     return joined_into_each([(names, session_dir or default_session_dir())])[0]
 
@@ -156,7 +157,7 @@ def describe_row(
         "pearl_ids": sorted(pearls),
         "node": ", ".join(nodes),
         "nodes": nodes,
-        "joined": list(joined.values()),
+        "joined": list(filter(None, joined.values())),
         "names": going,
         "days": days_kept(),
         "frees": frees_now(going, session_dir),

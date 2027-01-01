@@ -331,6 +331,8 @@ Route：
 
 Cluster member 清單在 `stop_session` 時被持久化到每個 member 的鏡像 meta，所以 cluster 可以從任何一個 member 的存檔自動被探索出來（route 在省略 `members` 時就會這麼做）。
 
+最後一隻生物被移除的對話不再是 member：它的檔案在 worker 上和鏡像裡都寫入 `removed_at`，並保留原有的 `cluster_members`。對話索引把它列在它指名的團隊底下，恢復時不會啟動它；這段對話再有生物時，這個 key 就清掉。沒有這個 key 的檔案，如果最後一筆團隊變更記的是移除最後一隻生物，索引第一次查看時會補上。
+
 `tests/e2e/machines/test_journey.py` 從頭到尾跑一遍這個流程。
 
 ### 執行期的拓樸變更

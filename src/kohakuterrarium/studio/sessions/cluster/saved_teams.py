@@ -19,6 +19,7 @@ from kohakuterrarium.studio.persistence.session_index import (
 from kohakuterrarium.studio.persistence.viewer.paths import listing_folder
 from kohakuterrarium.studio.sessions.cluster.known_machines import KnownMachines
 from kohakuterrarium.studio.sessions.cluster.members import saved_id, saved_member
+from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.multi_node.cluster import groups_of
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
@@ -65,6 +66,9 @@ class SavedTeams:
         self._filed: dict[Path, tuple[str, frozenset[Member]]] = {}
         # Graphs whose files may name another team.
         self._unsure: set[str] = set()
+        # Graphs that lost their last creature, or are found to have one: since when they
+        # have none, and the file of those on this computer.
+        self._removed: dict[str, tuple[float | None, Path | None]] = {}
         self._task: asyncio.Task[None] | None = None
         self._again = False
         # When what is not written yet began to change.
@@ -77,7 +81,8 @@ class SavedTeams:
         if self._closed:
             return
         due = self._machines.due_in()
-        if not (self._filed or self._unsure or self._links() or due == 0):
+        news = self._filed or self._unsure or self._removed or self._links()
+        if not (news or due == 0):
             return
         self._again = True
         self._since = self._since or time.time()
@@ -116,6 +121,16 @@ class SavedTeams:
         self._unsure |= set(graph_ids)
         self.look()
 
+    def removed(self, graph_id: str, *, is_so: bool = True) -> None:
+        """Have the file of a graph say that its last creature was removed, or that it
+        was not. It goes on naming the team it was in, and is no running session."""
+        if is_so:
+            meta_for(self._service).pop(graph_id, None)
+        filed = (member for _graph, team in self._filed.values() for member in team)
+        own = (p for node, one, p in filed if one == graph_id and node == HOST_NODE)
+        self._removed[graph_id] = (time.time() if is_so else None, next(own, None))
+        self.look()
+
     def _links(self) -> set[frozenset[Place]]:
         record = record_of(self._service)
         return {*self._service._cluster_links, *record.links}
@@ -146,7 +161,24 @@ class SavedTeams:
         except OSError as exc:
             logger.warning("the machines that are here are not saved", error=str(exc))
 
+    async def _write_removed(self) -> None:
+        """Save who was removed; what cannot be written now is tried with the next change."""
+        for graph_id, told in list(self._removed.items()):
+            at, here = told
+            try:
+                # The engine of this computer has written it into its own file.
+                if here is None:
+                    await self._service.mirror.note_removed(graph_id, at)
+                path = here or self._copy_of(graph_id)
+                await asyncio.to_thread(_show_in_lists, path)
+            except Exception as exc:  # noqa: BLE001 - it is tried after the next change
+                logger.warning("not saved as removed", graph=graph_id, error=str(exc))
+                continue
+            if self._removed.get(graph_id) is told:
+                del self._removed[graph_id]
+
     async def _write_changed(self, at: float) -> None:
+        await self._write_removed()
         links = self._links()
         places = {graph: (node, graph) for link in links for node, graph in link}
         teams = {

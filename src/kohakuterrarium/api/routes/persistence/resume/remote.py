@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.machines.holder import (
     MACHINE_KEYS,
+    REMOVED_KEY,
     TEAM_KEY,
     TOLD_KEY,
     given_to,
@@ -43,6 +44,7 @@ _MIRROR_KEYS = (
     "pwd",
     *MACHINE_KEYS,
     TEAM_KEY,
+    REMOVED_KEY,
     "conversation_open",
     "status",
     "last_active",

@@ -33,7 +33,7 @@ from kohakuterrarium.api.routes.persistence.resume.remote import (
     snapshot_mirror,
 )
 from kohakuterrarium.errors import error_text
-from kohakuterrarium.session.machines.holder import TEAM_KEY
+from kohakuterrarium.session.machines.holder import REMOVED_KEY, TEAM_KEY
 from kohakuterrarium.session.machines.unanswered import cut_short
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.models import saved_models
@@ -202,14 +202,17 @@ def without_deleted(
 
 
 def _is_member(path: Path | None, member: ClusterMember, team: set[str]) -> bool:
-    """Whether a member has a file, and it does not say that it left the ``team``."""
+    """Whether a member has a file, and it does not say that it left the ``team`` or was
+    removed from it."""
     if path is None:
         return False
     try:
-        raw = read_session_meta(path, keys=(TEAM_KEY,)).get(TEAM_KEY)
+        meta = read_session_meta(path, keys=(TEAM_KEY, REMOVED_KEY))
     except Exception:  # noqa: BLE001 - its own resume says what is wrong with it
         return True
-    if not isinstance(raw, list):
+    if meta.get(REMOVED_KEY):
+        return False
+    if not isinstance(raw := meta.get(TEAM_KEY), list):
         return True
     named = {one.get(key) for one in raw if isinstance(one, dict) for key in _NAMES}
     return bool(named & (team - {member.sid, member.file}))
@@ -218,7 +221,8 @@ def _is_member(path: Path | None, member: ClusterMember, team: set[str]) -> bool
 def read_saved_cluster_members(path: Path) -> list[ClusterMember] | None:
     """Read valid persisted cluster membership from a saved store.
 
-    An absent field returns ``None`` for a single-session resume. Present but
+    An absent field returns ``None`` for a single-session resume, and so does a session
+    that was removed from the team it names. Present but
     unreadable or malformed membership fails closed before any runtime mutation.
     The blocking store access must run through :func:`asyncio.to_thread`.
     """
@@ -233,7 +237,7 @@ def read_saved_cluster_members(path: Path) -> list[ClusterMember] | None:
     if not isinstance(meta, dict):
         raise _corrupt_cluster_members("Persisted session metadata is not an object")
     raw = meta.get(TEAM_KEY, [])
-    if raw == []:
+    if raw == [] or meta.get(REMOVED_KEY):
         return None
     if not isinstance(raw, list) or len(raw) < 2:
         raise _corrupt_cluster_members(

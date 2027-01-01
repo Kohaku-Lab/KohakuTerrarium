@@ -19,6 +19,7 @@ from kohakuterrarium.terrarium.multi_node.channels.edits import note_deleted
 from kohakuterrarium.terrarium.multi_node.channels.earlier import send_earlier
 from kohakuterrarium.terrarium.multi_node.group.node import CHANGE
 from kohakuterrarium.terrarium.multi_node.group.settle import Settled, as_known, settle
+from kohakuterrarium.terrarium.multi_node.record import part_removed
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.multi_node.soon import list_now
 from kohakuterrarium.terrarium.multi_node.team_name import one_name
@@ -116,6 +117,7 @@ class ClusterChanges:
         changed: list[str] = []
         waiting: list[dict[str, str]] = []
         copies: list[dict[str, str]] = []
+        gone: set[str] = set()
         absent = self._absent_graphs(creature_id)
         try:
             if not subtree:
@@ -133,12 +135,23 @@ class ClusterChanges:
                 self._service.forget_creature(one)
                 ids = (one, *member.former_ids)
                 self._group.kin.removed(ids, heir, absent)
+                gone.add(one)
         finally:
             team = {part["machine"] for part in self._parts}
             asked = {self._part_of(one)["machine"] for one in going}
             await list_now(self._service, team, needed=asked)
+            self._note_empty(gone)
             await self._settle(changed)
         return {"waiting": waiting, "copies": copies}
+
+    def _note_empty(self, gone: set[str]) -> None:
+        """Have each part that lost its last creature be kept as a removed one."""
+        listed = self._service._record.creatures
+        for part in self._parts:
+            own = {c["creature_id"] for c in part["creatures"] if not c["is_guest"]}
+            there = listed.get(part["machine"], ())
+            if own & gone and not any(c.graph_id == part["graph_id"] for c in there):
+                part_removed(self._service, part["graph_id"])
 
     async def _remove_there(self, creature_id: str) -> dict[str, Any] | None:
         """Have its machine remove a creature: its answer, None when it is away."""

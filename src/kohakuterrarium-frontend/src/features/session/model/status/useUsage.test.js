@@ -65,7 +65,15 @@ it("says the same amount in every place, with all sub-agents after a reload, for
 
 it("counts a creature that left once, everywhere, and opens its conversation", async () => {
   const gone = { name: "gone", tokens: { prompt: 5000 }, ...noCost(), cost_usd: 3 }
-  getSubagentUsage.mockResolvedValue({ ...saved(900, 1.5), left: [gone] })
+  // Another one of this name was removed on the machine "desk" and used nothing.
+  const there = {
+    ...noCost(),
+    name: "gone@far",
+    shown: "gone",
+    node_id: "desk",
+    tokens: { prompt: 0 },
+  }
+  getSubagentUsage.mockResolvedValue({ ...saved(900, 1.5), left: [gone, there] })
   // What this page saw of it before it left.
   chat.tokenUsage.gone = used(4000, 2.5)
   const places = PLACES.map(([place]) => mountInSession(place, { chat, instance }).wrapper)
@@ -73,6 +81,7 @@ it("counts a creature that left once, everywhere, and opens its conversation", a
   await flushPromises()
   expect(chat.sessionTokenTotals.total).toBe(6000)
   for (const place of places) expect(place.text()).toContain("$5.5000")
+  expect(wrapper.find("[data-test='status-left-gone@far']").text()).toContain("gone (2)")
   await wrapper.find("[data-test='status-left-gone']").trigger("click")
   expect(useTabsStore().byId["session:s1"].kind).toBe("session-viewer")
   expect(useChatStore("session:s1").landing.tab).toBe("gone")

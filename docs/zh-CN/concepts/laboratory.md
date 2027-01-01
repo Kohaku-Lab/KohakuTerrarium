@@ -333,6 +333,8 @@ POST /api/sessions/{primary_sid}/resume
 
 集群成员列表在 `stop_session` 时写进每个成员的镜像 meta，所以从任何一个成员的保存文件都能自动找出整个集群（省略 `members` 时路由就这么做）。
 
+最后一只生物被移除的对话不再是成员：它的文件在 worker 上和镜像里都写入 `removed_at`，并保留原有的 `cluster_members`。对话索引把它列在它指名的团队下，继续时不会启动它；这个对话再有生物时，这个键就清掉。没有这个键的文件，如果最后一条团队变更记的是移除最后一只生物，索引第一次查看时会补上。
+
 `tests/e2e/machines/test_journey.py` 把这条路径从头到尾跑一遍。
 
 ### 运行时改拓扑

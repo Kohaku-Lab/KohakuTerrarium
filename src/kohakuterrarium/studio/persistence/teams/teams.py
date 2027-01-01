@@ -2,16 +2,25 @@
 
 They are when each of them names the other: one that left a team, or was resumed
 without it, names it no more. A team is called after its smallest name, also while it
-runs.
+runs. One whose last creature was removed is no part any more and belongs to the team
+it still names, as a creature that left belongs to its session.
 """
 
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import (
+    Callable,
+    Collection,
+    Container,
+    Iterable,
+    Mapping,
+    Sequence,
+)
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.machines.holder import (
     HOST_NODE,
+    REMOVED_KEY,
     TEAM_KEY,
     TEAM_WAS_KEY,
     members_at,
@@ -29,16 +38,39 @@ Named = Mapping[str, str]
 
 @dataclass(frozen=True)
 class Part:
-    """The session that one machine has of a team; ``path`` is None when it is gone."""
+    """The session that one machine has of a team; ``path`` is None when it is gone.
+
+    One that was ``removed`` has the names of its creatures, by what each recorded under.
+    """
 
     name: str
     node: str
     path: Path | None
+    removed: bool = False
+    creatures: Mapping[str, str] = field(default_factory=dict, compare=False)
 
 
 def named_by(meta: Mapping[str, Any]) -> dict[str, str]:
-    """The team a saved session names, by file name; none when it went into another."""
-    return {} if merged_into(meta) else _by_file(meta.get(TEAM_KEY))
+    """The team a saved session is a part of, by file name; none when it went into
+    another or its last creature was removed."""
+    over = merged_into(meta) or meta.get(REMOVED_KEY)
+    return {} if over else _by_file(meta.get(TEAM_KEY))
+
+
+def removed_from(meta: Mapping[str, Any]) -> dict[str, str]:
+    """The team that the last creature of a saved session was removed from, as
+    :func:`named_by` gives one; empty for any other session."""
+    if merged_into(meta) or not meta.get(REMOVED_KEY):
+        return {}
+    return _by_file(meta.get(TEAM_KEY))
+
+
+def belongs_to(
+    name: str, team: Collection[str] | None, known: Container[str]
+) -> str | None:
+    """The one of ``known`` that stands for the ``team`` which ``name`` was removed from."""
+    others = (one for one in sorted(team or ()) if one != name)
+    return next((one for one in others if one in known), None)
 
 
 def _by_file(members: Any) -> dict[str, str]:
@@ -99,9 +131,12 @@ def parts_of(
     ]
 
 
+_NAMED = (TEAM_KEY, SUCCESSOR_KEY, REMOVED_KEY)
+
+
 def _read(path: Path) -> Named:
     try:
-        return named_by(read_session_meta(path, keys=(TEAM_KEY, SUCCESSOR_KEY)))
+        return named_by(read_session_meta(path, keys=_NAMED))
     except Exception as exc:  # noqa: BLE001 - who opens the file says what is wrong
         logger.info("the team of a session is not read", path=str(path), error=str(exc))
         return {}
@@ -110,6 +145,45 @@ def _read(path: Path) -> Named:
 def who_names(name: str, files: Iterable[Path]) -> Path | None:
     """The first of ``files`` whose session has ``name`` in its team."""
     return next((path for path in files if name in _read(path)), None)
+
+
+def key_of(creature: str, part: Part) -> str:
+    """What a creature that was removed with ``part`` is called in its team, where others
+    may have its name; also one beside it, as ``<creature>:attached:...``."""
+    own, colon, beside = creature.partition(":")
+    return f"{own}@{part.name}{colon}{beside}"
+
+
+def in_removed(key: str | None, parts: Iterable[Part]) -> tuple[Part, str] | None:
+    """The removed part that the ``key`` of :func:`key_of` is for, and the name there."""
+    for part in parts:
+        own, mark, rest = (key or "").partition(f"@{part.name}")
+        if part.removed and mark and (not rest or rest.startswith(":")):
+            return part, own + rest
+    return None
+
+
+def with_keys(answer: Any, part: Part) -> Any:
+    """``answer``, what a removed part says of itself, with its creatures by their keys."""
+    match answer:
+        case dict():
+            return {
+                key: (
+                    _keyed(value, part)
+                    if key in ("agent", "parent", "agents")
+                    else with_keys(value, part)
+                )
+                for key, value in answer.items()
+            }
+        case list():
+            return [with_keys(one, part) for one in answer]
+    return answer
+
+
+def _keyed(value: Any, part: Part) -> Any:
+    if isinstance(value, list):
+        return [_keyed(one, part) for one in value]
+    return key_of(value, part) if isinstance(value, str) and value else value
 
 
 def had_team(path: Path) -> bool:
@@ -178,10 +252,15 @@ def _names_one(
 __all__ = [
     "Named",
     "Part",
+    "belongs_to",
     "had_team",
+    "in_removed",
+    "key_of",
     "named_by",
     "parts_of",
     "parts_then",
+    "removed_from",
     "team_of",
     "who_names",
+    "with_keys",
 ]

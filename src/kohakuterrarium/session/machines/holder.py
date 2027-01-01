@@ -22,6 +22,9 @@ MACHINE_KEYS = (_NOW, _BEFORE, _ENDS, HIDDEN_PEARLS)
 TEAM_KEY = "cluster_members"
 # How that was before: rows of ``ts``, until when, and the ``members`` until then.
 TEAM_WAS_KEY = "cluster_was"
+# When its last creature was removed; None once it runs again. The team it names is then
+# the one it was a part of.
+REMOVED_KEY = "removed_at"
 # Channel -> the machines that heard it of this session and in which of theirs, also
 # while it does not run.
 HEARD_BY_KEY = "heard_by"
@@ -41,7 +44,8 @@ def given_to(
     before = [one for one in workers_of(meta) if one != node]
     known = {**(meta.get(_ENDS) or {}), meta.get(_NOW): ends}
     kept = {one: dict(known[one]) for one in before if known.get(one) is not None}
-    return {_NOW: node, _BEFORE: before, _ENDS: kept}
+    again = {REMOVED_KEY: None} if meta.get(REMOVED_KEY) else {}
+    return {_NOW: node, _BEFORE: before, _ENDS: kept, **again}
 
 
 def is_of_worker(meta: Mapping[str, Any]) -> bool:
@@ -60,8 +64,13 @@ def take_from_worker(
 def name_team(
     meta: MutableMapping[str, Any], members: list[dict[str, str]], at: float | None
 ) -> None:
-    """Write whom a session names as its team since ``at``, and whom it named before."""
+    """Write whom a session names as its team since ``at``, and whom it named before.
+
+    One whose last creature was removed goes on naming the team it was in.
+    """
     before = meta.get(TEAM_KEY)
+    if meta.get(REMOVED_KEY) and not members:
+        return
     if (before or []) != members:
         row = {"ts": time.time() if at is None else at, "members": before or []}
         meta[TEAM_WAS_KEY] = [*(meta.get(TEAM_WAS_KEY) or ()), row]
@@ -73,8 +82,15 @@ def name_team(
 
 def leave_team(meta: MutableMapping[str, Any]) -> None:
     """Have a session go on alone."""
+    runs_again(meta)
     name_team(meta, [], None)
     meta[TEAM_KEY] = []
+
+
+def runs_again(meta: MutableMapping[str, Any]) -> None:
+    """Have a session whose last creature was removed be like any other one."""
+    if meta.get(REMOVED_KEY):
+        meta[REMOVED_KEY] = None
 
 
 def members_at(meta: Mapping[str, Any], moment: float) -> list[dict[str, str]]:
@@ -120,6 +136,7 @@ __all__ = [
     "HOST_NODE",
     "MACHINE_KEYS",
     "NODE_KEY",
+    "REMOVED_KEY",
     "TEAM_KEY",
     "TEAM_WAS_KEY",
     "TOLD_KEY",
@@ -130,6 +147,7 @@ __all__ = [
     "members_at",
     "name_team",
     "recorded_by_workers",
+    "runs_again",
     "take_from_worker",
     "workers_of",
 ]

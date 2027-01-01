@@ -68,10 +68,25 @@ class Gone:
     async def recall(self) -> None:
         """Read from the record of the session who left it before ktui was there."""
         try:
-            for one in await self._recorded():
-                self._used.setdefault(one["name"], _of_record(one))
+            for one in reversed(await self._recorded()):
+                self._used.setdefault(self._name_of(one), _of_record(one))
         except Exception as e:
             logger.debug("creatures that left could not be read", error=str(e))
+
+    def _name_of(self, one: Mapping[str, Any]) -> str:
+        """What to call one of the record, the newest first: one that worked on another
+        machine is recorded apart, and others may have had its name before it."""
+        shown = one.get("shown") or one["name"]
+        if shown == one["name"]:
+            return shown
+        name, number = shown, 1
+        here = {entry.view.name for entry in self.shell.entries.values()}
+        known = self._recorded_as
+        while name in here or known.get(name, shown) not in (shown, one["name"]):
+            number += 1
+            name = f"{shown} ({number})"
+        known[name] = one["name"]
+        return name
 
     async def read(self, name: str) -> None:
         """Show the conversation of one that left over the input; esc closes it."""

@@ -11,7 +11,7 @@ from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index.folding import called
 from kohakuterrarium.studio.persistence.store import session_targets
-from kohakuterrarium.studio.persistence.teams.teams import Part
+from kohakuterrarium.studio.persistence.teams.teams import Part, in_removed, key_of
 from kohakuterrarium.terrarium.multi_node.channels.reading import join_histories
 from kohakuterrarium.terrarium.service.dto import recorded_channel_message
 from kohakuterrarium.terrarium.service.history import channel_list_page
@@ -62,11 +62,34 @@ def join_indexes(
     }
 
 
+def with_removed(index: Index, removed: Iterable[Part]) -> Index:
+    """The index of a session with the creatures that were removed from it on other
+    machines, behind its own."""
+    targets, names = list(index["targets"]), {}
+    for part in removed:
+        names |= {key_of(one, part): name for one, name in part.creatures.items()}
+    at = sum(not one.startswith(CHANNEL) for one in targets)
+    return {
+        **index,
+        "targets": [*targets[:at], *names, *targets[at:]],
+        "names": {**(index.get("names") or {}), **names},
+    }
+
+
 def places_of(target: str, parts: list[Part]) -> list[tuple[Part, str]]:
-    """The parts that may have ``target``, each with the name it has there."""
+    """The parts that may have ``target``, each with the name it has there. Who was removed
+    is found by its key, and by its name when nobody else has that."""
+    if (found := in_removed(target, parts)) is not None:
+        return [found]
     name, at, node = target.rpartition("@")
-    named = [(part, name) for part in parts if at and part.node == node]
-    return [*((part, target) for part in parts), *named]
+    there = [part for part in parts if not part.removed]
+    named = [(part, name) for part in there if at and part.node == node]
+    left = [one for one in parts if one.removed and target in one.creatures]
+    return [
+        *((part, target) for part in there),
+        *named,
+        *((p, target) for p in left[::-1]),
+    ]
 
 
 def team_channel(
@@ -161,4 +184,5 @@ __all__ = [
     "places_of",
     "team_channel_detail",
     "team_channel_page",
+    "with_removed",
 ]

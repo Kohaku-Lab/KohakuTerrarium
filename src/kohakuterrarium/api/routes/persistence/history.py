@@ -27,9 +27,9 @@ from kohakuterrarium.api.routes.persistence.lists.coming_rows import say_coming
 from kohakuterrarium.api.routes.persistence.lists.worker_rows import standing
 from kohakuterrarium.api.routes.persistence.saved_parts import (
     first_that_has,
-    parts_or_404,
     read_part,
     read_whole,
+    whole_or_404,
 )
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import (
@@ -56,6 +56,7 @@ from kohakuterrarium.studio.persistence.teams.history import (
     places_of,
     team_channel_detail,
     team_channel_page,
+    with_removed,
 )
 from kohakuterrarium.studio.persistence.teams.teams import Part
 from kohakuterrarium.studio.sessions.deleting import is_connected
@@ -134,17 +135,25 @@ async def _read_target(
     def ask(part: Part, name: str, there: str) -> Any:
         whole = {"target": there, **args}
         saved = partial(read, part.path, **whole)
+        if part.removed:
+            return partial(asyncio.to_thread, read_whole, [part.path], saved)
         return partial(read_part, service, name, operation, whole, part.path, saved)
 
     if len(parts) == 1:
         return await ask(parts[0], session_name, target)()
     here = [part for part in parts if part.path is not None]
-    if target.startswith(CHANNEL):
-        paths = [part.path for part in here]
-        channel = partial(read_channel, paths, target, here[0].name, **args)
+    now = [part for part in here if not part.removed]
+    if target.startswith(CHANNEL) and len(now) > 1:
+        paths = [part.path for part in now]
+        channel = partial(read_channel, paths, target, now[0].name, **args)
         return await asyncio.to_thread(read_whole, paths, channel)
-    places = places_of(target, here)
-    return await first_that_has([ask(one, one.name, there) for one, there in places])
+    alone = session_name if len(now) == 1 else ""
+    return await first_that_has(
+        [
+            ask(one, one.name if one.removed else alone or one.name, there)
+            for one, there in places_of(target, here)
+        ]
+    )
 
 
 @router.get("/{session_name}/history/{target}/detail")
@@ -162,7 +171,7 @@ async def get_session_history_detail(
     record = {"stream": stream, "ref": ref, "history_id": history_id}
     try:
         return await _read_target(
-            await parts_or_404(session_name, service, folders),
+            await whole_or_404(session_name, service, folders),
             session_name,
             target,
             record,
@@ -191,9 +200,12 @@ async def get_session_history_index(
     Of a team on several machines it is that of all of them, with ``parts``
     (``{name, node_id, agents, state}``): ``state`` is ``away`` when a machine that is
     not connected may know more, ``gone`` when its part is not here. ``lifecycle`` and
-    ``stop_reason`` are those of its row in the list.
+    ``stop_reason`` are those of its row in the list. Who was removed from it on another
+    machine is among the ``targets`` as ``<creature>@<session>``, with its name in ``names``.
     """
-    parts = await parts_or_404(session_name, service, folders)
+    every = await whole_or_404(session_name, service, folders)
+    parts = [part for part in every if not part.removed]
+    removed = [part for part in every if part.removed]
 
     live = {part.name for part in parts}
 
@@ -214,7 +226,8 @@ async def get_session_history_index(
 
     if len(parts) == 1:
         index = await index_of(parts[0], session_name)
-        return index | await stands([(parts[0], index.get("meta") or {})])
+        standing_now = await stands([(parts[0], index.get("meta") or {})])
+        return with_removed(index, removed) | standing_now
     here = [part for part in parts if part.path is not None]
     found = await asyncio.gather(
         *(index_of(part, part.name) for part in here), return_exceptions=True
@@ -230,7 +243,7 @@ async def get_session_history_index(
         [(part, indexes.get(part)) for part in parts],
         partial(is_connected, service),
     )
-    return joined | await stands(metas)
+    return with_removed(joined, removed) | await stands(metas)
 
 
 @router.get("/{session_name}/history/{target}")
@@ -268,7 +281,7 @@ async def get_session_history(
     try:
         require_bounded_history_page(paged=paged, limit=limit)
         return await _read_target(
-            await parts_or_404(session_name, service, folders),
+            await whole_or_404(session_name, service, folders),
             session_name,
             target,
             page,

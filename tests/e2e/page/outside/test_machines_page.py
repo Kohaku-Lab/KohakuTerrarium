@@ -284,7 +284,34 @@ def test_a_session_whose_helper_works_on_another_machine(tmp_path, browser):
         # One more of bay there, and one of river, which hears that bay is done.
         wait_until_sync(lambda: calls() == 5, what="the call there to count")
         _looks(page, "away-back")
+        small = browser.new_page(viewport={"width": 390, "height": 844}, locale="en-US")
+        _removed_and_read(page, small, server, sid)
     assert errors == []
+
+
+def _removed_and_read(page, small, server, sid: str) -> None:
+    """The user removes bay: the team stays one row, and what bay did can be read in it."""
+    [row] = server.get("/api/sessions/open")
+    bay = next(one for one in row["creatures"] if one["name"] == "bay")
+    path = f"/api/sessions/active/{sid}/creatures/{bay['creature_id']}"
+    server.http.delete(path).raise_for_status()
+    page.goto(f"{server.url}/?open=history")
+    row = page.locator("[data-test^='history-row-']:visible")
+    row.get_by_role("button", name="Open", exact=True).click(timeout=SHOWN)
+    left = page.locator("[data-test=status-left]:visible")
+    page.locator("[data-test=v2-tab-status]:visible").first.click(timeout=SHOWN)
+    left.locator("summary").click(timeout=SHOWN)
+    left.get_by_text("desk").wait_for(timeout=SHOWN)
+    _looks(page, "removed-status")
+    left.get_by_role("button", name="bay").click()
+    page.get_by_text("It is tidy.").first.wait_for(timeout=SHOWN)
+    _looks(page, "removed-read")
+    for one in (page, small):
+        one.goto(f"{server.url}/?open=history")
+        rows = one.locator("[data-test^='history-row-']:visible")
+        rows.first.wait_for(timeout=SHOWN)
+        assert rows.count() == 1
+    _looks(small, "removed-phone-history")
 
 
 def _answers_while_it_is_away(page, small, server) -> None:

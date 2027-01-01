@@ -50,6 +50,7 @@ from kohakuterrarium.session.store.identity import CACHE_KEY, new_conversation_i
 from kohakuterrarium.session.given import GIVEN_KEY
 from kohakuterrarium.session.machines.holder import (
     HEARD_BY_KEY,
+    REMOVED_KEY,
     TEAM_KEY,
     TEAM_WAS_KEY,
     TOLD_KEY,
@@ -82,7 +83,8 @@ carry_rows = deferred("kohakuterrarium.session.conversation.older.rows:carry_row
 
 # Its format, the file it was converted from, its forks, what a resume made of it, which
 # manager of the whole KT started it, whether its clock rests, who gave it, its team on other
-# machines, what its machine told of it and who hears its channels, who visits it from outside,
+# machines and whether it was removed from that, what its machine told of it and who hears its
+# channels, who visits it from outside,
 # what it asks the user, and whether it runs.
 _PARENT_ONLY_META = frozenset(
     {
@@ -96,6 +98,7 @@ _PARENT_ONLY_META = frozenset(
         "lent_name",
         TEAM_KEY,
         TEAM_WAS_KEY,
+        REMOVED_KEY,
         TOLD_KEY,
         HEARD_BY_KEY,
         GUESTS,

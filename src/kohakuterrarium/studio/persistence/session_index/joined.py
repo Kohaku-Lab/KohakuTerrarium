@@ -46,8 +46,15 @@ class JoinedIndex:
             yield from index.rows()
 
     def any_merged(self, names: Collection[str]) -> bool:
-        """Whether one of ``names`` was merged into another session."""
+        """Whether one of ``names`` was merged into another session, or removed from one."""
         return any(index.any_merged(names) for index, _ in self._parts)
+
+    def removed_under(
+        self, names: Collection[str]
+    ) -> list[tuple[Path, dict[str, Any]]]:
+        """As :meth:`SessionIndex.removed_under`; a team is in one folder."""
+        found = (index.removed_under(names) for index, _ in self._parts)
+        return next(filter(None, found), [])
 
     def matching(self, **query: Any) -> list[dict[str, Any]]:
         """Stored rows of every folder that ``query`` selects and this list shows."""

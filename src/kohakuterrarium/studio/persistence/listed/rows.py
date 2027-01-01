@@ -19,6 +19,7 @@ from kohakuterrarium.session.given import GIVEN_KEY, is_only_a_pearl
 from kohakuterrarium.session.machines.holder import (
     MACHINE_KEYS,
     MIRROR_FOLDER,
+    REMOVED_KEY,
     TEAM_KEY,
     is_of_worker,
     workers_of,
@@ -26,18 +27,25 @@ from kohakuterrarium.session.machines.holder import (
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY, merged_into
 from kohakuterrarium.session.resume.joined import home_of
-from kohakuterrarium.studio.persistence.teams.teams import Named, named_by, team_of
+from kohakuterrarium.studio.persistence.teams.teams import (
+    Named,
+    belongs_to,
+    named_by,
+    removed_from,
+    team_of,
+)
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moment import moment
 
 logger = get_logger(__name__)
 
-_KEYS = (SUCCESSOR_KEY, TEAM_KEY, GIVEN_KEY, *MACHINE_KEYS)
+_KEYS = (SUCCESSOR_KEY, TEAM_KEY, REMOVED_KEY, GIVEN_KEY, *MACHINE_KEYS)
 
 
 @dataclass(frozen=True)
 class Row:
-    """One session of a list: the files of its team, and of those merged into it."""
+    """One session of a list: the files of its team, and of those merged into it or removed
+    from it on other machines."""
 
     # A session without a team is its only part.
     parts: tuple[Path, ...]
@@ -70,8 +78,12 @@ class _Files:
         return self._metas[path]
 
     def _following(self, path: Path) -> Path | None:
-        after = merged_into(self._meta(path))
-        return self._by_name.get(normalize_session_stem(after)) if after else None
+        meta = self._meta(path)
+        if after := merged_into(meta):
+            return self._by_name.get(normalize_session_stem(after))
+        name = normalize_session_stem(path)
+        team = belongs_to(name, removed_from(meta), self._by_name)
+        return None if team is None else self._by_name[team]
 
     def _team(self, name: str) -> Named | None:
         path = self._by_name.get(name)

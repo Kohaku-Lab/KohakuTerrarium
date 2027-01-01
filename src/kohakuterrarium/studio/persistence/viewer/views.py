@@ -1,6 +1,6 @@
 """The views of a session, by name: built from an open store or from a file."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -72,4 +72,15 @@ def read_view(path: Path, name: str, args: dict[str, Any]) -> dict[str, Any]:
         store.close(update_status=False)
 
 
-__all__ = ["VIEWS", "View", "read_view", "view_named"]
+def read_views(path: Path, asked: Iterable[tuple[str, dict[str, Any]]]) -> list[dict]:
+    """Several views of a saved session, each with its arguments, from one opening of the
+    file (blocking)."""
+    store = SessionStore.open_to_read(path)
+    try:
+        stem = normalize_session_stem(path)
+        return [view_named(name).build(store, stem, **args) for name, args in asked]
+    finally:
+        store.close(update_status=False)
+
+
+__all__ = ["VIEWS", "View", "read_view", "read_views", "view_named"]

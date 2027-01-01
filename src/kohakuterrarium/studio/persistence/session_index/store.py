@@ -15,7 +15,7 @@ with what the sidecar has, until there is room.
 """
 
 import time
-from collections.abc import Collection, Iterable, Iterator, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager, suppress
 from dataclasses import asdict, dataclass, replace
@@ -61,7 +61,9 @@ from kohakuterrarium.studio.persistence.session_index.folding import (
     fold,
     fold_words,
     home_part,
+    is_inside,
     merged_under,
+    removed_under,
     nodes_of,
     places_of,
     with_forks,
@@ -239,6 +241,7 @@ class SessionIndex:
         self._pearls = self._rows("pearls")
         self._pearl_texts = self._rows("pearl_texts")
         self._use = self._rows("token_use")
+        self._views = self._rows("removed_views")
         self._said = SaidTable(self._file)
         self._mark, self._writes = _WRITER + uuid4().hex.encode(), 0
         # The marks of the other indexes when ``_known`` was read.
@@ -582,6 +585,7 @@ class SessionIndex:
             self._pearls.delete(filename)
             self._pearl_texts.delete(filename)
             self._use.delete(filename)
+            self._views.delete(filename)
             self._said.delete(filename)
             self._kept().pop(filename, None)
             existing = self._entries.get(filename, _ABSENT)
@@ -615,6 +619,7 @@ class SessionIndex:
             self._pearls.clear()
             self._pearl_texts.clear()
             self._use.clear()
+            self._views.clear()
             self._said.clear()
             self._leave_mark()
 
@@ -755,10 +760,20 @@ class SessionIndex:
             return dict(counted[only])
 
     def any_merged(self, names: Collection[str]) -> bool:
-        """Whether one of ``names`` was merged into another session."""
+        """Whether one of ``names`` was merged into another session, or removed from one."""
         with self._write_lock:
             rows = list(self._kept().values())
-        return any(row.get("merged_into") and row.get("name") in names for row in rows)
+        return any(is_inside(row) and row.get("name") in names for row in rows)
+
+    def removed_under(
+        self, names: Collection[str]
+    ) -> list[tuple[Path, dict[str, Any]]]:
+        """Those that were removed from the team ``names`` on other machines, the oldest
+        first: the file and the row of each."""
+        return [
+            (self.path_of(row["filename"]), _strip_internal(row))
+            for row in removed_under(names, self.rows())
+        ]
 
     def merged_under(self, name: str) -> list[dict[str, Any]]:
         """The sessions that were merged into ``name`` and are listed as that one."""
@@ -927,6 +942,17 @@ class SessionIndex:
             if filename in self._kept():
                 self._use.put(filename, record)
 
+    def known_views(self, filename: str) -> dict[str, Any] | None:
+        """What :meth:`keep_views` stored for a session file."""
+        return self._views.get(filename, None)
+
+    def keep_views(self, records: Mapping[str, dict[str, Any]]) -> None:
+        """Store what was made of session files that change no more, by filename."""
+        with self._if_room(), self._as_one():
+            for filename, record in records.items():
+                if filename in self._kept():
+                    self._views.put(filename, record)
+
     def known_pearls(self, filename: str) -> dict[str, Any] | None:
         """What :meth:`keep_pearls` stored for a session file."""
         return self._pearls.get(filename, None)
@@ -1086,8 +1112,10 @@ def _strip_internal(e: dict[str, Any]) -> dict[str, Any]:
     e.pop(SCORE, None)
     e.pop(SAID, None)
     e.pop(PLACES, None)
-    e.pop("team", None)
     e.pop("kin", None)
     e.pop("heard", None)
     e.pop("talk_due", None)
-    return with_stop_reasons(e)
+    row = with_stop_reasons(e)
+    row.pop("team", None)
+    row.pop("removed_from", None)
+    return row
