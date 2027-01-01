@@ -302,6 +302,8 @@ pub fn new_token() -> String {
 
 pub fn arguments(port: u16, state_path: &Path, parent_pid: u32) -> Vec<String> {
     vec![
+        // The folder where the app is started has none of its modules.
+        "-P".into(),
         "-m".into(),
         "kohakuterrarium.launcher.sidecar".into(),
         "--port".into(),
@@ -855,7 +857,7 @@ mod tests {
     #[test]
     fn arguments_name_the_sidecar_module_and_the_state_file() {
         let args = arguments(8001, Path::new("/tmp/state.json"), 42);
-        assert_eq!(&args[..2], ["-m", "kohakuterrarium.launcher.sidecar"]);
+        assert_eq!(&args[..3], ["-P", "-m", "kohakuterrarium.launcher.sidecar"]);
         let state = args.iter().position(|a| a == "--state-path").unwrap();
         assert_eq!(
             args[state + 1],

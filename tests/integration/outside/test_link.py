@@ -216,13 +216,16 @@ class TestLink:
             return code, said.out + said.err
 
         agent = Machine(tmp_path / "agent")
+        for name in ("json", "runpy", "urllib"):
+            # What the agent works on is called like modules of Python.
+            (agent.folder / f"{name}.py").write_text("raise SystemExit('read')\n")
         try:
             # The user invites; the agent runs the line it is given.
             code, text = await user("invite")
             assert code == 0
             [line] = re.findall(r"^  kt-link (join .*)$", text, re.MULTILINE)
             # Without the command it gets the program, which speaks of itself as a file.
-            [fetch] = re.findall(r"^  python (-c .*)$", text, re.MULTILINE)
+            [fetch] = re.findall(r"^  python (-I -c .*)$", text, re.MULTILINE)
             assert await (await agent.start(*shlex.split(fetch))).wait() == 0
             shown = await agent.start("kt-link.py", "skill")
             skill = (await shown.communicate())[0].decode()

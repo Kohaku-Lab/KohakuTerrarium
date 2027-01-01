@@ -10,7 +10,7 @@ It must run when the rest of KT does not. So nothing here imports from the rest 
 |--------|---------------|
 | `bootloader.py`, `pointer.py` | prepare the folders and hand over to the release that is named |
 | `sidecar.py` | the entry of the Tauri desktop app: the server for its window |
-| `terminal.py`, `interpreter_mode.py` | the entry of the one-line install; the app behaving as `python` |
+| `terminal.py`, `interpreter_mode.py` | the entry of the one-line install; the app behaving as `python`, and how KT starts a Python of its own with its own modules only (`own_code`; see `own_module` in `utils/process/interpreter.py`) |
 | `feeds.py`, `tags.py`, `downloader.py`, `urls.py`, `trust.py` | which release there is, its download, and whom to trust for it |
 | `newer.py` | whether a newer release is out, and whether the desktop app has changed since the one this KT runs in, and whether an old one brings back the version the user left |
 | `update_runner.py`, `tree_ops.py`, `versions.py`, `_lock.py` | installing, updating, going back; one at a time |

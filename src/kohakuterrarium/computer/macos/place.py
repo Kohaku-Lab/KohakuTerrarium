@@ -16,6 +16,7 @@ from kohakuterrarium.computer.behind.place import (
     PlaceBehind,
     StartHand,
 )
+from kohakuterrarium.utils.process.interpreter import own_module
 from kohakuterrarium.computer.macos.hand.scripts import HELD_BY
 from kohakuterrarium.computer.macos.permissions import (
     PANES,
@@ -63,7 +64,7 @@ TOLD_CREATURE = (
     "that: in System Settings > Privacy & Security they switch on {app} under {missing}. "
     "The buttons in Settings > Computer and browser lead there"
 )
-HAND = [sys.executable, "-m", "kohakuterrarium.computer.macos.hand"]
+HAND = "kohakuterrarium.computer.macos.hand"
 # Kept from the environment of KohakuTerrarium; the rest may hold keys.
 KEPT = ("HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "PATH", "__CF_USER_TEXT_ENCODING")
 # Where programs lie that a user installed; an app started from the Dock misses them.
@@ -76,7 +77,9 @@ EMBEDDED = {
 
 
 async def _start_hand(folder: Path, environment: dict[str, str]) -> HandConnection:
-    return await HandConnection.start(HAND, cwd=folder, env=environment)
+    return await HandConnection.start(
+        [sys.executable, *own_module(HAND)], cwd=folder, env=environment
+    )
 
 
 class MacPlace(PlaceBehind):

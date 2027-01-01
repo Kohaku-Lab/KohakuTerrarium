@@ -43,7 +43,7 @@ tell() {
     plain="$1"
     shift
     sentence="$(PYTHONPATH="$bootstrap" PYTHONNOUSERSITE=1 "$python" \
-        -m kohakuterrarium.launcher.trouble.installer "$@" </dev/null 2>&1)" || sentence="$plain"
+        -P -m kohakuterrarium.launcher.trouble.installer "$@" </dev/null 2>&1)" || sentence="$plain"
     say "$sentence"
 }
 fail() { printf 'install: %s\n' "$*" >&2; exit 1; }
@@ -227,7 +227,7 @@ add_to_path() {
 
 # What to say when new terminals start another kt than the one installed here.
 other_kt() {
-    found="$("$python" -m kohakuterrarium.launcher shims check </dev/null 2>&1)" && return
+    found="$("$python" -P -m kohakuterrarium.launcher shims check </dev/null 2>&1)" && return
     [ $? -ne 3 ] || say "$found"
 }
 
@@ -242,7 +242,7 @@ find_runtime() {
         own="${own%/}"
         [ "$(cat "$own/$RECORD" 2>/dev/null || true)" = "$1" ] || continue
         PYTHONPATH="$own/bootstrap" PYTHONNOUSERSITE=1 "$own/python/bin/python3" \
-            -c "import kohakuterrarium.launcher" </dev/null >/dev/null 2>&1 && return 0
+            -P -c "import kohakuterrarium.launcher" </dev/null >/dev/null 2>&1 && return 0
     done
     return 1
 }
@@ -369,13 +369,13 @@ main() {
 
     # stdin is not theirs: under `curl | sh` it is the rest of this script
     if [ -n "$feed_url" ]; then
-        "$python" -m kohakuterrarium.launcher --install --channel "$channel" \
+        "$python" -P -m kohakuterrarium.launcher --install --channel "$channel" \
             --feed-url "$feed_url" </dev/null || fail "the release did not install (see above)"
     else
-        "$python" -m kohakuterrarium.launcher --install --channel "$channel" \
+        "$python" -P -m kohakuterrarium.launcher --install --channel "$channel" \
             </dev/null || fail "the release did not install (see above)"
     fi
-    if ! shims="$("$python" -m kohakuterrarium.launcher shims install </dev/null)"; then
+    if ! shims="$("$python" -P -m kohakuterrarium.launcher shims install </dev/null)"; then
         say "$shims"
         fail "the kt commands were not created"
     fi

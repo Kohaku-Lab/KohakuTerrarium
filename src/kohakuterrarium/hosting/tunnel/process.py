@@ -10,7 +10,7 @@ from collections.abc import Callable
 from contextlib import suppress
 
 from kohakuterrarium.hosting.tunnel.owner import ALONE, GIVEN, OWNER
-from kohakuterrarium.utils.process.interpreter import python_command
+from kohakuterrarium.utils.process.interpreter import own_module, python_command
 
 _STOP_SECONDS = 10
 _MAX_LINE = 4000
@@ -38,7 +38,7 @@ class TunnelProcess:
         self._end_group = os.name == "posix" and not opens_browser
         options = [ALONE] if opens_browser else []
         self._process = subprocess.Popen(
-            [*python_command(), "-m", OWNER, *options, *command],
+            [*python_command(), *own_module(OWNER, *options, *command)],
             stdin=subprocess.PIPE,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,

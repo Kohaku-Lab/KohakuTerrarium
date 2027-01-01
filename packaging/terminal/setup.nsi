@@ -64,7 +64,7 @@ Var Own
   !insertmacro SET "KT_LAUNCHER_TERMINAL" "1"
   ; what it says is shown line by line, not at its end
   !insertmacro SET "PYTHONUNBUFFERED" "1"
-  nsExec::ExecToLog '"$Own\python\python.exe" -m kohakuterrarium.launcher ${WORDS}'
+  nsExec::ExecToLog '"$Own\python\python.exe" -P -m kohakuterrarium.launcher ${WORDS}'
   Pop $0
 !macroend
 

@@ -8,7 +8,7 @@ kt-link join {code} --at {at}
 Only if that command is not found, get the program with the line below, and write \
 "python kt-link.py" wherever it says kt-link (python3 where there is no python).
 
-python -c "import urllib.request as r; r.urlretrieve('{at}/api/link/kt-link.py', 'kt-link.py')"
+python -I -c "import urllib.request as r; r.urlretrieve('{at}/api/link/kt-link.py', 'kt-link.py')"
 {elsewhere}
 So that you hear me later, joining puts a hook into .claude/settings.local.json of the
 folder you were started in (Claude Code) or starts a small program beside you (Codex);

@@ -143,6 +143,7 @@ pub fn command(config: &Config, port: u16, state: &std::path::Path, token: &str)
     command
         .current_dir(&config.repository)
         .args([
+            "-P",
             "-m",
             "kohakuterrarium.serving.desktop.server",
             "--source",
@@ -270,8 +271,13 @@ mod tests {
             .map(|arg| arg.to_string_lossy())
             .collect();
         assert_eq!(
-            &args[..3],
-            &["-m", "kohakuterrarium.serving.desktop.server", "--source"]
+            &args[..4],
+            &[
+                "-P",
+                "-m",
+                "kohakuterrarium.serving.desktop.server",
+                "--source"
+            ]
         );
         assert!(!args.iter().any(|arg| arg.contains("test-secret")));
         assert_eq!(command.get_current_dir(), Some(config.repository.as_path()));

@@ -8,6 +8,13 @@ _CLIENT = Path(__file__).with_name("client")
 _ABOUT = """\
 # kt-link: take part in a KohakuTerrarium session, or manage all, from outside.
 # It needs only Python: python kt-link.py join CODE --at URL
+import os
+import sys
+
+if __name__ == "__main__":
+    # None of its modules lies beside it, where Python looks first.
+    beside = os.path.dirname(os.path.abspath(__file__))
+    sys.path[:] = [one for one in sys.path if os.path.abspath(one) != beside]
 """
 _FROM_A_PART = re.compile(
     r"^from kohakuterrarium\.link\.client\.(\w+) import (?:\([^)]*\)|.*)\n",

@@ -10,4 +10,7 @@ export "$(cat "$RUN/bus")"
 ( while kill -0 $$ && touch "$RUN/alive"; do sleep 30; done ) </dev/null >/dev/null 2>&1 &
 BEAT=$!
 trap 'kill $BEAT 2>/dev/null' EXIT
-PYTHONPATH=${KT_CODE:-/opt/kt} "${KT_PYTHON:-python3}" -m kohakuterrarium.computer.linux.hand
+PYTHONPATH=${KT_CODE:-/opt/kt} "${KT_PYTHON:-python3}" -c 'import sys
+sys.path[:] = [one for one in sys.path if one]
+import runpy
+runpy.run_module("kohakuterrarium.computer.linux.hand", run_name="__main__", alter_sys=True)'

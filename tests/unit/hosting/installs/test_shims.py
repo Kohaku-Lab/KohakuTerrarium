@@ -85,7 +85,7 @@ def test_an_app_gets_a_wrapper_for_every_command(bin_dir, system, runtime):
     shims.apply_plan(plan)
     ending = ".cmd" if system == "Windows" else ""
     assert bin_dir.names() == sorted(f"{name}{ending}" for name in NAMES)
-    program = f'"{NEW[0]}" -m kohakuterrarium.launcher' if runtime else '"/A/KT"'
+    program = f'"{NEW[0]}" -P -m kohakuterrarium.launcher' if runtime else '"/A/KT"'
     for name, word in zip(NAMES, ("", "ui ", "cli ", "tui ")):
         path = bin_dir.folder / f"{name}{ending}"
         rest = "%*" if system == "Windows" else '"$@"'
@@ -144,7 +144,7 @@ def test_paths_as_the_shell_writes_them_become_plain_ones(bin_dir):
     runtime = ("\\\\?\\C:\\Kt\\python.exe", "\\\\?\\UNC\\host\\share\\bootstrap")
     shims.apply_plan(bin_dir(runtime=runtime))
     text = (bin_dir.folder / "kt.cmd").read_text(encoding="utf-8")
-    assert '"C:\\Kt\\python.exe" -m' in text
+    assert '"C:\\Kt\\python.exe" -P -m' in text
     assert 'set "PYTHONPATH=\\\\host\\share\\bootstrap"' in text
 
 

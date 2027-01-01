@@ -24,7 +24,7 @@ def _configure_mcp_environment(argv: list[str]) -> None:
 _configure_mcp_environment(sys.argv[1:])
 
 from kohakuterrarium.doors import told_of_install
-from kohakuterrarium.hosting.ending import begin_command
+from kohakuterrarium.hosting.ending import one_command
 from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import configure_utf8_stdio
 from kohakuterrarium.utils.process.interpreter import executable_is_stub
@@ -44,9 +44,8 @@ def main() -> int:
 
     from kohakuterrarium.cli import main as cli_main
 
-    begin_command()
-
-    return cli_main()
+    with one_command():
+        return cli_main()
 
 
 if __name__ == "__main__":

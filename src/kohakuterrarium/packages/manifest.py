@@ -38,7 +38,11 @@ from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.outside.refused import refusal_by, unreached
 from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
-from kohakuterrarium.utils.process.interpreter import python_command
+from kohakuterrarium.utils.process.interpreter import (
+    own_code,
+    own_module,
+    python_command,
+)
 from kohakuterrarium.utils.secrets import hide_logins
 from kohakuterrarium.utils.wording.config_values import A_MAPPING, parsed, wrong_kind
 from kohakuterrarium.utils.wording.near_words import close_to
@@ -197,14 +201,14 @@ def _install_without_pip(python: list[str], args: list[str]) -> None:
         run_installer([uv, "pip", "install", "--python", python[0], *args], uv=True)
         return
     try:
-        run_installer([*python, "-m", "ensurepip", "--default-pip"])
+        run_installer([*python, *own_module("ensurepip", "--default-pip")])
     except subprocess.CalledProcessError as e:
         raise PackageError(
             "This Python has no pip and could not bootstrap one "
             f"({_stderr_of(e)[-200:].strip()}). Install uv or use an "
             "environment that includes pip."
         ) from e
-    run_installer([*python, "-m", "pip", "install", *args])
+    run_installer([*python, *own_module("pip", "install", *args)])
 
 
 _ENV_PROBE = """
@@ -284,7 +288,7 @@ def _probe_environment(python: list[str]) -> dict:
     """Inspect the interpreter that runs pip: its site dirs, deps dirs and release site."""
     try:
         completed = subprocess.run(
-            [*python, "-c", _ENV_PROBE, str(package_deps_prefix())],
+            [*python, *own_code(_ENV_PROBE, str(package_deps_prefix()))],
             check=True,
             capture_output=True,
             cwd=tempfile.gettempdir(),
@@ -413,7 +417,7 @@ def _dependency_conflict_error(what: str, stderr: str) -> PackageError:
 def _run_pip(python: list[str], args: list[str]) -> None:
     """Run pip for ``args``, falling back to uv or a bootstrapped pip without pip."""
     try:
-        run_installer([*python, "-m", "pip", "install", *args])
+        run_installer([*python, *own_module("pip", "install", *args)])
     except subprocess.CalledProcessError as e:
         if NO_PIP not in _stderr_of(e):
             raise
