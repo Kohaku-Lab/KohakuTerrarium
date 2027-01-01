@@ -117,6 +117,9 @@ class _Script:
         told = self._plain(answer)
         if operation == "raising.faces":
             told = re.sub(r': "[\w-]+"', ': "<figure>"', told)
+        if operation == "creatures.put_mcp_servers":
+            # The server is being connected meanwhile: how far that is differs.
+            told = re.sub(r'"(error|status)": "[^"]*"', r'"\1": "<by now>"', told)
         self.answers.append((operation, told))
         return answer
 

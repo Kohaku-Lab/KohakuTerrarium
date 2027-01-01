@@ -12,6 +12,7 @@ from kohakuterrarium.session.readonly.metadata import (
 from kohakuterrarium.session.occupancy.gate import ResourceReleaseError
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
+from kohakuterrarium.utils.file.atomic import patiently
 from kohakuterrarium.utils.file.beside import using
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
@@ -27,6 +28,10 @@ _COMPANIONS = [(None, "")] + [
 ]
 
 
+# So often one that was put in the place of a deleted file is read again.
+_TRIES = 3
+
+
 class SessionFormatError(ValueError):
     """A session format is unreadable, invalid, or unsupported for writing."""
 
@@ -34,19 +39,21 @@ class SessionFormatError(ValueError):
 def detect_format_version(path: str | Path) -> int:
     """Return a positive format version; only an absent marker means legacy v1.
 
-    A damaged marker is made up for by the tables the file has filled.
+    A damaged marker is made up for by the tables the file has filled. Raises
+    ``FileNotFoundError`` when there is no file, also when it was deleted meanwhile.
     """
     p = coerce_fs_path(path)
     p.stat()
     try:
-        meta = read_strict_session_meta(p, keys=("format_version",))
+        # Windows refuses one that is deleted while a program still has it open.
+        meta = patiently(lambda: read_strict_session_meta(p, keys=("format_version",)))
         value = meta.get("format_version", 1)
         if isinstance(value, str) and re.fullmatch(r"[0-9]+", value):
             value = int(value)
         if type(value) is not int or value < 1:
             raise ValueError(f"Invalid format_version: {value!r}")
         return value
-    except ResourceReleaseError:
+    except (ResourceReleaseError, FileNotFoundError):
         raise
     except MetaDecodeError:
         return format_of_tables(p)
@@ -86,16 +93,7 @@ def archive_family(path: str | Path) -> list[tuple[int | None, Path]]:
 def require_writable_format(path: str | Path) -> None:
     """Reject an unreadable archive and future members of its archive family."""
     source = coerce_fs_path(path).absolute()
-    try:
-        source.stat()
-        found = detect_format_version(source)
-    except (FileNotFoundError, SessionFormatError):
-        # Whoever made it may have given it up while it was read.
-        if os.path.lexists(source):
-            if not source.exists():
-                raise SessionFormatError(f"Missing session format target: {source}")
-            raise
-    else:
+    if (found := _format_now(source)) is not None:
         _require_supported(source, found)
     families = dict.fromkeys(
         member
@@ -109,6 +107,8 @@ def require_writable_format(path: str | Path) -> None:
             continue
         try:
             version = detect_format_version(candidate)
+        except FileNotFoundError:
+            continue
         except (SessionFormatError, ResourceReleaseError) as exc:
             # A damaged companion takes nothing from the file that is opened.
             logger.warning(
@@ -118,6 +118,26 @@ def require_writable_format(path: str | Path) -> None:
             )
             continue
         _require_supported(candidate, version)
+
+
+def _format_now(source: Path) -> int | None:
+    """The format of ``source``; None when no file is there.
+
+    Whoever made it may give it up while it is read, and another one may come then.
+    """
+    for left in reversed(range(_TRIES)):
+        try:
+            return detect_format_version(source)
+        except (FileNotFoundError, SessionFormatError) as error:
+            if not os.path.lexists(source):
+                return None
+            if not source.exists():
+                raise SessionFormatError(
+                    f"Missing session format target: {source}"
+                ) from error
+            if isinstance(error, SessionFormatError) or not left:
+                raise
+    return None
 
 
 def _require_supported(path: Path, version: int) -> None:

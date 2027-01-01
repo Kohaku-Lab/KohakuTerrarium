@@ -28,7 +28,8 @@ def folder_files(folder: Path, named: Iterable[str] | None) -> dict[str, FileSta
             continue
         try:
             files[name] = state(folder / name)
-        except FileNotFoundError:
+        except (FileNotFoundError, NotADirectoryError):
+            # Also below a file that has the name of a folder, which Windows calls missing.
             continue
     return files
 
