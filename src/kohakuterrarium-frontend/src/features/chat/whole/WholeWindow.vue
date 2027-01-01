@@ -5,7 +5,7 @@
         <span class="min-w-0 truncate font-semibold" :class="mono ? 'font-mono' : ''" :title="title">{{ title }}</span>
       </span>
     </template>
-    <div ref="textEl" tabindex="-1" class="outline-none" @keydown.enter.self="onEnter">
+    <div ref="textEl" tabindex="-1" class="outline-none">
       <p v-if="failed" class="m-0 py-2 kt-text-body text-coral-shadow dark:text-coral-light" role="alert">
         {{ t("chat.whole.failed") }} <button type="button" class="p-0 border-0 bg-transparent font-inherit text-iolite dark:text-iolite-light cursor-pointer hover:underline" @click="ask">{{ t("common.retry") }}</button>
       </p>
@@ -18,7 +18,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from "vue"
+import { onBeforeUnmount, onMounted, ref } from "vue"
 
 import ModalShell from "@/design/ModalShell.vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
@@ -51,8 +51,12 @@ const failed = ref(false)
 const typed = ref(false)
 const textEl = ref(null)
 
-/** The key that opened the window closes it; one that is still held down does not. */
-const onEnter = (event) => event.repeat || emit("close")
+/** The key that opened the window closes it, unless a button has the focus; one that is still held down does not. */
+function onKey(event) {
+  if (event.key === "Enter" && !event.repeat && event.target.contains(textEl.value)) emit("close")
+}
+onMounted(() => window.addEventListener("keydown", onKey))
+onBeforeUnmount(() => window.removeEventListener("keydown", onKey))
 
 async function ask() {
   if (!props.load) return
