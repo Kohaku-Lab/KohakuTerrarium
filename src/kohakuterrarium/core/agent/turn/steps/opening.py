@@ -311,10 +311,10 @@ class AgentOpeningMixin:
         drive_id = str(ctx.get("drive_id") or "")
         kind = str(ctx.get("drive_kind") or projected.get("kind") or "drive")
         reason = str(ctx.get("delivery_reason") or event.type.removeprefix("drive_"))
-        objective = str(projected.get("objective") or "")[:240]
+        objective = str(projected.get("objective") or "")
         detail = f"[drive] {kind} {drive_id} ({reason})"
         if objective:
-            detail += f": {objective}"
+            detail += f": {objective[:240]}"
         self.output_router.notify_activity(
             "drive_turn",
             detail,

@@ -202,7 +202,7 @@ function _pageMessage(data, id, timestamp) {
 
 /** Transcript marker for a turn that a Drive delivery started, called by what the Drive is for. */
 function _driveTurnMessage(data, id, timestamp) {
-  const [purpose] = (data.objective || "").trim().split("\n")
+  const purpose = (data.objective || "").trim().slice(0, 240).split("\n")[0]
   return {
     id,
     role: "trigger",

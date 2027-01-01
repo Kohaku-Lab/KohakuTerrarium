@@ -2,8 +2,11 @@
 
 from typing import Any
 
-# How much of a message the notices of earlier versions hold, before "…".
-_CUT_AFTER = 239
+from kohakuterrarium.llm.message import content_display_text
+
+# The text in the notices of earlier versions: how much of it they hold, and what follows.
+_CUT = {"content_preview": (239, "…"), "content": (2000, "")}
+
 # The trigger whose notice tells that the server restarted.
 RESTARTED = "server_restart"
 # The trigger whose notice tells that the process of the creatures ended.
@@ -44,16 +47,23 @@ def as_shown(event: dict) -> dict:
     activity = str(notice.get("activity") or "")
     kind = activity if activity == "trigger_fired" else f"activity:{activity}"
     shown = {**event, **notice, "type": kind}
-    if whole := _whole_of_cut(notice.get("content_preview"), event.get("content")):
-        shown["content_preview"] = whole
+    for name, cut in _CUT.items():
+        if whole := _whole_of_cut(notice.get(name), event.get("content"), *cut):
+            shown[name] = whole
     return shown
 
 
-def _whole_of_cut(preview: Any, read: Any) -> str:
-    """The message that an earlier version cut in its notice, out of what the model read."""
-    if not isinstance(preview, str) or not isinstance(read, str):
+def _whole_of_cut(held: Any, read: Any, most: int, mark: str) -> str:
+    """The text that an earlier version cut to ``held``, out of what the model read."""
+    if (
+        not isinstance(held, str)
+        or len(held) < most
+        or not isinstance(read, str | list)
+    ):
         return ""
-    begins, cut, _ = preview.partition("…")
-    if not cut or len(begins) != _CUT_AFTER or (at := read.find(begins)) < 0:
+    begins = held[:most]
+    if not held.startswith(mark, most) or (not mark and len(held) != most):
         return ""
-    return read[at:]
+    read = content_display_text(read)
+    at = read.find(begins)
+    return read[at:] if at >= 0 else ""

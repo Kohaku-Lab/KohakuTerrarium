@@ -335,6 +335,13 @@ def restart_line(trigger: Any) -> str:
     return texts.text(key, texts.system_language()) if key else ""
 
 
+def whole_of(data: dict) -> str:
+    """All that came with a trigger, a drive turn or a page's message; "" for a restart."""
+    if restart_line(data.get("trigger_id")):
+        return ""
+    return content_display_text(data.get("content") or data.get("objective") or "")
+
+
 def trigger_line(data: dict, name: str = "") -> str:
     """The line of a fired trigger."""
     if line := restart_line(data.get("trigger_id")):

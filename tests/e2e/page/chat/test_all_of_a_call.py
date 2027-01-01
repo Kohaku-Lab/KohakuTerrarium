@@ -7,8 +7,6 @@ stands there in the saved conversation after the server was ended, and a helper'
 which the chat has one line, opens whole.
 """
 
-import json
-
 import pytest
 from playwright.sync_api import expect
 
@@ -35,7 +33,7 @@ def bash(code: str) -> str:
 SCRIPT = [
     {
         "match": "Write to bob",
-        "response": f"[/group_send]\n@@to=bob\n@@message={json.dumps(LETTER)}\n[group_send/]\n",
+        "response": f"[/group_send]\n@@to=bob\n@@message={LETTER}\n[group_send/]\n",
     },
     {"match": "Print the list", "response": bash(f"{PRINTS}; print('LAST LINE')")},
     {"match": "Send somebody", "response": f"[/explore]\n{TASK}\n[explore/]\n"},

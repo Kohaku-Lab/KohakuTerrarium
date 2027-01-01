@@ -8,6 +8,7 @@ from kohakutui import App
 
 from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.session.history.inbound import CRASHED, RESTARTED
+from kohakuterrarium.terminal.ktui.format import trigger_line, whole_of
 from kohakuterrarium.terminal.ktui.history.replay import replay
 from kohakuterrarium.terminal.ktui.output import KtuiOutput
 from kohakuterrarium.terminal.ktui.view.inbound import WAITING_ROWS, Inbound
@@ -283,3 +284,18 @@ def test_a_message_that_was_not_sent_says_so_and_can_be_taken_back(app, monkeypa
     assert view.take_unsent()["id"] == "p1" and view.take_unsent() is None
     _until(app.screen, lambda s: "are you there" not in s)
     assert view.cancellable == 0 and view.queued_count == 2
+
+
+@pytest.mark.parametrize("kind", ["trigger", "message"])
+def test_what_is_longer_than_its_line_opens_whole(page, kind):
+    text = "\n".join(f"jar {at} in its row" for at in range(20)) + "\nQUARTZ"
+    view = CreatureView(page, "c", "coder")
+    if kind == "trigger":
+        fired = {"trigger_id": "clock", "content": text}
+        view.render("notice", trigger_line(fired), "attention", None, whole_of(fired))
+    else:
+        view.render("inbound", Inbound("clock", "", text))
+        view.render("inbound_end")
+    assert "QUARTZ" not in _until(page.screen, lambda seen: "jar 0" in seen)
+    page.inject({"key": "ctrl+o"})
+    _until(page.screen, lambda seen: "QUARTZ" in seen)
