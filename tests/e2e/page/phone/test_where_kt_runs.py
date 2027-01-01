@@ -12,6 +12,7 @@ import pytest
 
 from tests.e2e._kt import Kt
 from tests.e2e.page.outside.test_machines_page import _looks
+from tests.helpers.network.kt.home_network import at_home
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
@@ -155,7 +156,7 @@ def test_the_app_leads_to_the_computer_and_back(tmp_path, browser):
     phone = Kt(tmp_path / "phone", None)
     phone.env["KT_PROFILE"] = "mobile"
     desk = Kt(tmp_path / "desk", [{"response": "Hello."}])
-    desk.command = "tests.helpers.network.kt.home_network"
+    at_home(desk)
     with phone.serve() as here, desk.serve() as there:
 
         def outside(name: str):
@@ -350,7 +351,7 @@ def test_the_app_goes_on_at_another_address_of_the_computer(tmp_path, browser):
     creature.mkdir()
     (creature / "config.yaml").write_text("name: probe\nsystem_prompt: hi\n")
     desk = Kt(tmp_path / "desk", [{"response": "Hello."}])
-    desk.command = "tests.helpers.network.kt.home_network"
+    at_home(desk)
     ways = ("cloudflare_quick", "home")
     with desk.serve() as there:
 

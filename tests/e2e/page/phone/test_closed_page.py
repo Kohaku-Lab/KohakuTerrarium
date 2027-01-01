@@ -16,6 +16,7 @@ from PIL import Image
 
 from tests.e2e._kt import Kt, free_port
 from tests.helpers.managers.gem_life import call
+from tests.helpers.network.ports import OWN_CONNECTIONS
 from tests.helpers.network.local_server import serving
 from tests.helpers.network.push_service import PushService, Subscription, sender_of
 from tests.helpers.waiting import wait_until_sync
@@ -565,7 +566,10 @@ def test_each_account_hears_of_its_own_also_after_a_restart(tmp_path):
 
     with serving(service) as push_url:
         kt.env["KT_TEST_PUSH_SERVICE"] = push_url
-        with kt.serve(port=port) as server, httpx.Client(base_url=server.url) as bob:
+        with (
+            kt.serve(port=port) as server,
+            httpx.Client(base_url=server.url, limits=OWN_CONNECTIONS) as bob,
+        ):
             server.post("/api/auth/first-admin", accounts["ann"])
             server.post("/api/auth/users", accounts["bob"])
             assert bob.post("/api/auth/login", json=accounts["bob"]).is_success
@@ -595,7 +599,10 @@ def test_each_account_hears_of_its_own_also_after_a_restart(tmp_path):
         before.add(("ann", asked.get("do"), asked["id"]))
 
         # What the service had not accepted is told now, and the question is not news.
-        with kt.serve(port=port) as server, httpx.Client(base_url=server.url) as bob:
+        with (
+            kt.serve(port=port) as server,
+            httpx.Client(base_url=server.url, limits=OWN_CONNECTIONS) as bob,
+        ):
             server.http.cookies.update(logins[0])
             bob.cookies.update(logins[1])
 

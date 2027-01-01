@@ -22,7 +22,7 @@ from kohakuterrarium.api.auth import migrations
 from kohakuterrarium.api.auth.accounts.users import list_users
 from kohakuterrarium.api.auth.db import ensure_migrated, open_connection
 from tests.e2e._kt import Kt
-from tests.helpers.network.ports import free_port
+from tests.helpers.network.ports import OWN_CONNECTIONS, free_port
 from tests.helpers.waiting import wait_until_sync
 
 DISK = os.environ.get("KT_TEST_SMALL_DISK", "")
@@ -47,7 +47,11 @@ class Person:
 
     def at(self, server) -> "Person":
         self.http = httpx.Client(
-            base_url=server.url, timeout=90, cookies=self.cookies, trust_env=False
+            base_url=server.url,
+            timeout=90,
+            cookies=self.cookies,
+            trust_env=False,
+            limits=OWN_CONNECTIONS,
         )
         return self
 
