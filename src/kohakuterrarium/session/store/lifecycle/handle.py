@@ -305,11 +305,19 @@ class StoreHandleMixin:
         except Exception:  # pragma: no cover - checkpoint is best effort
             logger.warning("checkpoint: WAL checkpoint failed", exc_info=True)
 
-    def close(self, update_status: bool = True) -> None:
+    def discard(self) -> None:
+        """Close the store and delete the session, if this store made its file.
+
+        Any other file stays, and so does one that another store writes to.
+        One that is closed already stays as well: somebody else may have it now.
+        """
+        self.close(update_status=False, remove=self.made_file)
+
+    def close(self, update_status: bool = True, *, remove: bool = False) -> None:
         """Idempotently flush and close the store and companion resources.
 
         Writable stores optionally transition to paused; read-only stores never
-        mutate metadata.
+        mutate metadata. ``remove`` is what :meth:`discard` asks.
         """
         try:
             if not self._begin_close():
@@ -357,7 +365,7 @@ class StoreHandleMixin:
                 raise primary from cleanup
             raise
         else:
-            self._close_enrolled_resources()
+            self._close_enrolled_resources(remove=remove)
 
     def __repr__(self) -> str:
         return f"SessionStore({self._path!r})"

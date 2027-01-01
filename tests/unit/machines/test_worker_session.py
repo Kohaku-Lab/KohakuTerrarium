@@ -161,6 +161,24 @@ class TestOpeningOffTheLoop:
         assert not _attacher._engine._session_stores and not _attacher._graph_tees
         assert not list(tmp_path.glob("*.kohakutr*"))
 
+    async def test_a_session_that_another_one_made_meanwhile_stays(
+        self, _attacher, monkeypatch, tmp_path
+    ):
+        _attacher._engine._creatures["c1"] = _FakeCreature()
+        path = tmp_path / "g1.kohakutr"
+
+        def made_and_removed():
+            with contextlib.closing(SessionStore(path, writer_lock=True)) as other:
+                other.append_event("c1", "user_input", {"content": "long ago"})
+            _attacher._engine._creatures.clear()
+
+        with pytest.raises(KeyError, match="was removed"):
+            await _SlowOpen(monkeypatch).during(
+                _attacher.attach("c1"), made_and_removed
+            )
+        with contextlib.closing(SessionStore.open_readonly(path)) as left:
+            assert [e["content"] for e in left.get_events("c1")] == ["long ago"]
+
 
 def _left_in(directory):
     """Session files in ``directory``; Drive keeps its migration locks for good."""

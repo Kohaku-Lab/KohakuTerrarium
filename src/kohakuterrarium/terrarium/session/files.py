@@ -6,8 +6,6 @@ import time
 from pathlib import Path
 
 from kohakuterrarium.llm.media.stored import artifacts_folder
-from kohakuterrarium.session.drives.migration_lock import drive_migration_lock_path
-from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_family
 from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.names import names_in
@@ -32,23 +30,12 @@ def partial_path(path: Path) -> Path:
 
 
 def delete_store_files(path: Path) -> None:
-    """Remove a closed session file with its sidecars and artifacts.
+    """Remove a closed file with the name of an unfinished copy, and what is beside it.
 
     Another process may read it at this moment. Requires blocking.
     """
     _delete_data(path)
     remove_file(_lock_path(path))
-
-
-def delete_unwanted_session(path: Path) -> None:
-    """Remove a closed session that whoever made it does not want after all (blocking).
-
-    Nobody else knows its name, so the lock of its Drives goes too.
-    """
-    delete_store_files(path)
-    for sidecar in drive_sidecar_family(path):
-        remove_file(Path(sidecar))
-    remove_file(drive_migration_lock_path(path))
 
 
 def sweep_partials(directory: Path) -> None:

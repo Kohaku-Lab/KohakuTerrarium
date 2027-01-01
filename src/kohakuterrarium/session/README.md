@@ -150,6 +150,10 @@ within each creature only, so there the others are cut by time. Who left before
 `team_steps_since` is not guessed: a `file_note` of the fork names them. The parts of a team
 on several machines are kept with their times in `cluster_was` (`machines/holder.py`).
 
+Whether a store made its file (`made_file`) is decided under the writer lock, so of several
+openings at once only one can say it. `discard` deletes the file of such a store and no
+other, before the lock is given back, and not while another store writes to it.
+
 Locks are taken in this order: the occupancy of the file, its writer lock, the lock of its
 Drives; inside a running store the thread of the store, the flush lock, the lock of the
 rows that wait, the opening of the file in KohakuVault. An engine takes its topology

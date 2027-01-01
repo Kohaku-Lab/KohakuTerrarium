@@ -26,6 +26,7 @@ store/
 │   ├── affinity.py      StoreAffinityMixin      one worker thread per store
 │   ├── resources.py     StoreResourceMixin      occupancy + writer-lock enrollment
 │   ├── lock.py          writer lock, closing of the file
+│   ├── removal.py       remove_session          the end of a file that whoever made it does not want after all
 │   ├── open.py          open_owned_store        cancellation-safe off-loop open
 │   │                    copied_beside           an open store as it is now, read from a copy: a fork of a running session
 │   ├── brief.py         opened_briefly          a saved session written to for a moment, which an opening waits for

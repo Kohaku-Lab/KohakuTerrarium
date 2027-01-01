@@ -668,7 +668,7 @@ class WorkerSessionAttacher:
                 raise
             return store
 
-        return await open_minted(path, opener)
+        return await open_minted(opener)
 
     def _bind(self, creature, graph_id: str, store: SessionStore) -> None:
         """Point the creature at ``store`` and see that the graph has a tee."""

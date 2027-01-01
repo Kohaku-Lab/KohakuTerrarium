@@ -88,11 +88,15 @@ def require_writable_format(path: str | Path) -> None:
     source = coerce_fs_path(path).absolute()
     try:
         source.stat()
-    except FileNotFoundError:
-        if source.is_symlink():
-            raise SessionFormatError(f"Missing session format target: {source}")
+        found = detect_format_version(source)
+    except (FileNotFoundError, SessionFormatError):
+        # Whoever made it may have given it up while it was read.
+        if os.path.lexists(source):
+            if not source.exists():
+                raise SessionFormatError(f"Missing session format target: {source}")
+            raise
     else:
-        _require_supported(source, detect_format_version(source))
+        _require_supported(source, found)
     families = dict.fromkeys(
         member
         for path in dict.fromkeys((source, source.resolve()))

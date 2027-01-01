@@ -315,7 +315,6 @@ async def _recipe_store(
     """Create the session file of a recipe, with what the recipe says about itself."""
     path.parent.mkdir(parents=True, exist_ok=True)
     return await open_minted(
-        path,
         _open_recipe_store,
         path,
         name,
