@@ -5,6 +5,8 @@ import contextlib
 
 import pytest
 
+from kohakuterrarium.session.occupancy.gate import resource_gate
+from kohakuterrarium.session.readonly import metadata
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.removal import remove_session
 from kohakuterrarium.terrarium.session.autosession import open_minted
@@ -39,6 +41,28 @@ async def test_one_that_goes_on_while_the_maker_gives_up_keeps_what_it_writes(tm
         _write(second.store, "still here")
         await asyncio.to_thread(second.store.close)
         assert _written(path) == ["still here"]
+
+
+async def test_one_that_is_given_up_while_it_is_looked_at_is_made_anew(
+    tmp_path, monkeypatch
+):
+    path = tmp_path / "x.kohakutr"
+    first = await open_minted(_opener(path))
+    opened = metadata.KVault
+
+    def late(*args, **options):
+        # Closed and deleted between the look for the file and its opening.
+        first.store.discard()
+        assert not path.exists()
+        return opened(*args, **options)
+
+    monkeypatch.setattr(metadata, "KVault", late)
+    second = await open_minted(_opener(path))
+    assert second.created
+    _write(second.store, "still here")
+    await asyncio.to_thread(second.store.close)
+    assert _written(path) == ["still here"]
+    assert not resource_gate.snapshot(path).legacy_uncertain
 
 
 @pytest.mark.parametrize("gives_up", ["maker", "other"])

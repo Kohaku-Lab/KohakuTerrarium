@@ -27,6 +27,9 @@ copy_legacy_index_only = deferred(
 
 logger = get_logger(__name__)
 
+# What SQLite says of a file that is away or refused by the system.
+_NOT_OPENED = "unable to open database file"
+
 
 class MetaDecodeError(ValueError):
     """A strict metadata read met a value it cannot decode."""
@@ -84,6 +87,9 @@ class MetaTableRead:
             self.released = False
             try:
                 vault = self._open_strictly()
+            except (FileNotFoundError, PermissionError):
+                self.released = True
+                raise
             except Exception as exc:
                 if (
                     type(exc) is KohakuVaultError
@@ -125,6 +131,8 @@ class MetaTableRead:
                 self.released = False
 
     def _open_strictly(self) -> KVault:
+        """Raises ``FileNotFoundError`` when the file was deleted meanwhile, and
+        ``PermissionError`` while Windows is at it."""
         options = {
             "table": "meta",
             "read_only": True,
@@ -141,6 +149,8 @@ class MetaTableRead:
                 return KVault(self.source, **options)
             if still := uri_for_full_disk(exc, self.source):
                 return KVault(still, **options)
+            if _NOT_OPENED in str(exc):
+                self.source.resolve(strict=True)
             raise
 
     def _selected(self, vault: KVault, key: str) -> tuple[Any] | None:
