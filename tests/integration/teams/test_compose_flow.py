@@ -12,6 +12,7 @@ from kohakuterrarium import Terrarium, TextChunk
 from kohakuterrarium.compose import (
     FlowEnded,
     StepEvent,
+    StepRecord,
     agent,
     factory,
     first,
@@ -140,15 +141,25 @@ async def test_an_audit_of_many_files(tmp_path):
     assert trace.tokens == 7 * 110
     assert "finder" in str(trace) and "REPORT" in str(trace)
 
-    # The same, seen while it runs.
-    said: dict[str, str] = {}
+    # The same, seen while it runs: each event names its step, also of two at once.
+    heard: list[tuple[StepRecord, str]] = []
     async for event in audit.stream("src/"):
         match event:
             case StepEvent(at, TextChunk(text)):
-                said[at.name] = said.get(at.name, "") + text
+                heard.append((at, text))
             case FlowEnded(ended):
                 assert ended.value == "REPORT"
-    assert said["writer"] == "REPORT" and "c.py is fine" in said["checker"]
+    said = [
+        (step.name, "".join(text for at, text in heard if at is step))
+        for step in ended.steps
+        if step.turns
+    ]
+    assert said[1:] == [
+        ("checker", "a.py is fine"),
+        ("checker", "/clear is a command here"),
+        ("checker", "c.py is fine"),
+        ("writer", "REPORT"),
+    ]
 
     # Leaving early stops the creature at work.
     checker.think = lambda q: None
