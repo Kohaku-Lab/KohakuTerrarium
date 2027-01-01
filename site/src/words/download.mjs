@@ -58,7 +58,11 @@ export default {
     '有自己窗口的 KohakuTerrarium。生物在等你的时候，托盘图标会告诉你。完全用不到终端。',
   ],
   'file.exe': ['Only for your account', '只裝在你的帳號下', '只装在你的账号下'],
-  'file.msi': ['For everyone on the computer, needs administrator rights', '裝給電腦上的每個帳號，需要管理員權限', '装给电脑上的每个账号，需要管理员权限'],
+  'file.msi': [
+    'For everyone on the computer, needs administrator rights. On a network drive? Copy it to this computer first',
+    '安裝給這台電腦上的所有帳號，需要管理員權限。檔案在網路磁碟機上的話，先複製到這台電腦',
+    '为这台电脑上的所有账号安装，需要管理员权限。安装包在网络驱动器上的话，先复制到这台电脑',
+  ],
   'file.dmg': ['Apple silicon, M1 and later', 'Apple 晶片，M1 以後', 'Apple 芯片，M1 及以后'],
   'file.appimage-x64': ['Any distribution, x64', '任何發行版，x64', '任何发行版，x64'],
   'file.appimage-arm64': ['Any distribution, arm64', '任何發行版，arm64', '任何发行版，arm64'],

@@ -29,6 +29,9 @@ between them. Everything on this page is in the installed app; what `kt app` has
 On Windows KT is installed once: the `.exe` takes the place of an installed `.msi`, and the `.msi` that
 of an installed `.exe`. Sessions, settings, the terminal commands and the version to go back to stay.
 
+If the `.msi` is on a network drive, copy it to a disk of this computer first, or take the `.exe`: Windows installs
+an `.msi` as administrator, who does not see your network drives.
+
 ## Where to set it
 
 What only the desktop app has is set in its window, under Settings → **Desktop**:
