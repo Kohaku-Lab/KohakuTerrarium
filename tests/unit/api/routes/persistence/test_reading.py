@@ -23,11 +23,13 @@ from kohakuterrarium.errors import UnansweredError
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
 from kohakuterrarium.laboratory.config import HostConfig
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.session.readonly.live import LiveReadView
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.flush import EventFlushPipeline
 from kohakuterrarium.studio.persistence.live import Elsewhere
+from kohakuterrarium.studio.persistence.teams.teams import Part
 from kohakuterrarium.studio.persistence.viewer.views import View
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
@@ -133,7 +135,7 @@ def test_a_machine_that_cannot_say_hides_no_run_of_its_team(
         store.close()
 
     async def _members(session_name, service, folders):
-        return list(paths.items())
+        return [Part(name, HOST_NODE, path) for name, path in paths.items()]
 
     class _Silent:
         async def node_call(self, *args, **kwargs):
@@ -143,7 +145,7 @@ def test_a_machine_that_cannot_say_hides_no_run_of_its_team(
         at_desk = path == paths["at_desk"]
         return Elsewhere("desk", "graph_1", connected) if at_desk else None
 
-    monkeypatch.setattr(subagents_mod, "member_files_or_404", _members)
+    monkeypatch.setattr(subagents_mod, "whole_or_404", _members)
     monkeypatch.setattr(subagents_mod, "written_elsewhere", _elsewhere)
     app = _app(_Silent())
     answer = TestClient(app, raise_server_exceptions=False).get(
@@ -417,7 +419,10 @@ async def test_cancelled_event_page_retains_worker_store(tmp_path, monkeypatch, 
         "limit": 2,
         "cursor": None,
     }
-    folders = SimpleNamespace(find=lambda _name: path, exact=lambda _name: None)
+    nothing = SimpleNamespace(removed_under=lambda _names: [])
+    folders = SimpleNamespace(
+        find=lambda _name: path, exact=lambda _name: None, index=lambda **_k: nothing
+    )
     task = asyncio.create_task(
         viewer_mod.session_view(service, folders, "graph", "events", args)
     )

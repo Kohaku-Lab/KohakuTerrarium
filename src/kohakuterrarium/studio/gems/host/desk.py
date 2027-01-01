@@ -219,7 +219,7 @@ class Desk:
             outcome = here or await self._manage.call(
                 caller, name, args, book=self, worker=self._gem.settings.worker
             )
-        if name == "kt_look" and (readers := who_reads(self.agent)):
+        if name == "kt_look" and self.agent and (readers := who_reads(self.agent)):
             outcome = replace(outcome, text=f"{outcome.text}\n\n{readers}")
         if outcome.room:
             state, room = self._gem.state, outcome.room
