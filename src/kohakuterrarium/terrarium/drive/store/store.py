@@ -16,6 +16,7 @@ from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+from weakref import WeakKeyDictionary
 
 from kohakuterrarium.session.drives.rows import let_go_of, row_key
 from kohakuterrarium.session.drives.schema import DRIVE_SCHEMA, DRIVE_SCHEMA_VERSION
@@ -108,6 +109,7 @@ __all__ = [
     "drive_sidecar_path",
     "open_drive_repository_readonly",
     "open_session_drive_repository",
+    "open_with_new_session",
 ]
 
 
@@ -668,6 +670,20 @@ def open_running_drive_repository(sidecar_path) -> SqliteDriveRepository:
     )
 
 
+# What was opened with a new session, until the first who asks takes it.
+_opened_ahead: WeakKeyDictionary[Any, SqliteDriveRepository] = WeakKeyDictionary()
+
+
+def open_with_new_session(session_store: Any) -> None:
+    """Open the Drives of a session that has just been made, in the thread that made it;
+    :func:`open_session_drive_repository` then has them at once (blocking)."""
+    try:
+        _opened_ahead[session_store] = open_session_drive_repository(session_store)
+    except Exception as error:
+        # Whoever asks for them meets it again, and tells of it.
+        logger.debug("Drives of a new session not opened", error=str(error))
+
+
 def open_session_drive_repository(
     session_store: Any, *, read_only: bool = False
 ) -> SqliteDriveRepository:
@@ -679,6 +695,8 @@ def open_session_drive_repository(
     sidecar = drive_sidecar_path(session_store.path)
     if read_only:
         return SqliteDriveRepository(sidecar, read_only=True)
+    if (ahead := _opened_ahead.pop(session_store, None)) is not None:
+        return ahead
     _migrate_same_file_drives(str(session_store.path), sidecar)
     repo = SqliteDriveRepository(sidecar)
     session_store.register_companion_closer(repo.close_blocking)

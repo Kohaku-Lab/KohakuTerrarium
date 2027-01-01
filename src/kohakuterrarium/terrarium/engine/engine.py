@@ -1343,7 +1343,10 @@ class Terrarium:
 
         kwargs["before_start"] = open_session
         try:
-            with _checkpoint.suppress(self), under(self.limits_for_new()):
+            with (
+                _checkpoint.suppress(self, getattr(graph, "graph_id", graph)),
+                under(self.limits_for_new()),
+            ):
                 topo = await _recipe.apply_recipe(self, recipe, **kwargs)
                 if topo is not None:
                     for cid in transaction.created_creature_ids if settings else ():

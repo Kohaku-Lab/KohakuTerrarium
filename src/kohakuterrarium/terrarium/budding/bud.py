@@ -139,7 +139,7 @@ async def _bud(
     own = await _own_folder(engine, original, asked.folder, name, str(store.path))
     try:
         # It is in the record of the graph only with its own record.
-        with _checkpoint.suppress(engine):
+        with _checkpoint.suppress(engine, original):
             made = await _add(engine, original, name, own, parent, adding)
             try:
                 await _bring_up(

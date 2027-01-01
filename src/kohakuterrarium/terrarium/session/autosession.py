@@ -34,6 +34,7 @@ from kohakuterrarium.session.store.lifecycle.open import (
 )
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_family
+from kohakuterrarium.terrarium.drive.store.store import open_with_new_session
 from kohakuterrarium.terrarium.session.files import (
     delete_store_files,
     sweep_partials,
@@ -126,6 +127,8 @@ def mint_store(
                 write_name(store.meta, name, chosen=False)
         elif agents:
             register_agents_in_meta(store, agents)
+        if is_new:
+            open_drives(engine, store)
     except BaseException:
         store.close(update_status=False)
         raise
@@ -136,6 +139,13 @@ def mint_store(
         fresh=not existing.get("session_id"),
     )
     return store
+
+
+def open_drives(engine: "Terrarium", store: SessionStore) -> None:
+    """Open the Drives of a new session before ``engine`` attaches it (blocking)."""
+    runtime = getattr(engine, "_drive_runtime", None)
+    if runtime is not None and runtime.registry.is_in_sessions:
+        open_with_new_session(store)
 
 
 def _remove_if_empty(path: Path) -> None:

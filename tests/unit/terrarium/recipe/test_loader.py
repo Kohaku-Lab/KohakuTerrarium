@@ -401,7 +401,7 @@ class TestRecipeRollback:
         real_checkpoint = checkpoint_mod.checkpoint
 
         async def fail_checkpoint(engine_arg, graph_id):
-            if checkpoint_mod._suppression.get(engine_arg, 0):
+            if checkpoint_mod.is_suppressed(engine_arg, graph_id):
                 return await real_checkpoint(engine_arg, graph_id)
             raise RuntimeError("checkpoint failed")
 
@@ -441,7 +441,7 @@ class TestRecipeRollback:
         real_checkpoint = checkpoint_mod.checkpoint
 
         async def fail_checkpoint(engine_arg, graph_id):
-            if checkpoint_mod._suppression.get(engine_arg, 0):
+            if checkpoint_mod.is_suppressed(engine_arg, graph_id):
                 return await real_checkpoint(engine_arg, graph_id)
             raise RuntimeError("checkpoint failed")
 

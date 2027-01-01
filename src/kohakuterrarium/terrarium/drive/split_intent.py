@@ -1,6 +1,5 @@
 """Durable journal for completing session-backed graph splits after interruption."""
 
-import asyncio
 import json
 import os
 from collections.abc import Iterator
@@ -94,7 +93,7 @@ async def recover_split_intents(directory: str | Path) -> int:
     """
     root = Path(directory)
     recovered = 0
-    for name in await asyncio.to_thread(names_in, root):
+    for name in names_in(root):
         if not name.endswith(_SUFFIX):
             continue
         path = root / name

@@ -556,7 +556,7 @@ async def _resume_agent_into_engine(
         # without adding a duplicate SessionOutput sink. Resume OPENED this
         # store — register it as engine-owned so shutdown closes it (a
         # leaked writer lock blocks any later adopt of the same file).
-        with _checkpoint.suppress(engine):
+        with _checkpoint.suppress(engine, creature):
             await engine.attach_session(creature.graph_id, store)
         engine._owned_sessions.add(creature.graph_id)
 
@@ -770,7 +770,7 @@ async def _resume_terrarium_body(
     # Must precede the topology replay — the replay reads
     # ``runtime_topology`` off the engine-attached store. Resume OPENED
     # this store — register it as engine-owned so shutdown closes it.
-    with _checkpoint.suppress(engine):
+    with _checkpoint.suppress(engine, sid):
         await engine.attach_session(sid, store)
     engine._owned_sessions.add(sid)
 

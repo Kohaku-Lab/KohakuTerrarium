@@ -35,6 +35,7 @@ from kohakuterrarium.terrarium.session.autosession import (
     announce_opening,
     default_session_dir,
     end_failed_session,
+    open_drives,
 )
 from kohakuterrarium.terrarium.session.joined_name import write_name
 from kohakuterrarium.utils.logging import get_logger
@@ -261,6 +262,8 @@ async def _start_terrarium(
             path, cfg, config_path=config_path, pwd=pwd, name=name
         )
         try:
+            if is_new:
+                await store.run(open_drives, engine, store)
             if clock_rests:
                 await store.run(store.meta.__setitem__, CLOCK_RESTS, True)
             await engine.attach_session(sid, store)

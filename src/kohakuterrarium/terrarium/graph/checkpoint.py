@@ -4,7 +4,8 @@ import asyncio
 import time
 import weakref
 from contextlib import contextmanager, nullcontext
-from typing import TYPE_CHECKING
+from contextvars import ContextVar
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import (
     GraphManifestPersistenceError,
@@ -32,7 +33,22 @@ logger = get_logger(__name__)
 
 _locks: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 _dirty: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
-_suppression: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+# The compound mutations under way in each engine, and those that this task is part of.
+_changes: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+_own: ContextVar[tuple["_Change", ...]] = ContextVar("compound_changes", default=())
+
+
+class _Change:
+    """A compound mutation that is not complete, and the graphs that it is about.
+
+    A creature among ``about`` stands for the graph it is in at that moment.
+    """
+
+    def __init__(self, about: tuple[Any, ...]) -> None:
+        self.about: list[Any] = [one for one in about if one is not None]
+
+    def holds(self, graph_id: str) -> bool:
+        return any(getattr(one, "graph_id", one) == graph_id for one in self.about)
 
 
 def _engine_locks(engine: "Terrarium") -> dict[str, asyncio.Lock]:
@@ -45,26 +61,42 @@ def dirty_graphs(engine: "Terrarium") -> set[str]:
 
 
 @contextmanager
-def suppress(engine: "Terrarium") -> "Iterator[None]":
-    """Delay intermediate checkpoints until a compound mutation completes."""
-    _suppression[engine] = _suppression.get(engine, 0) + 1
+def suppress(engine: "Terrarium", *about: Any) -> "Iterator[None]":
+    """Delay intermediate checkpoints until a compound mutation completes.
+
+    It is ``about`` graphs, by id, or by a creature in them; one that the block itself
+    would save joins them. Nobody saves these meanwhile, and every other graph is saved
+    as ever. The block is left before its graphs are saved.
+    """
+    change = _Change(about)
+    changes = _changes.setdefault(engine, [])
+    changes.append(change)
+    token = _own.set((*_own.get(), change))
     try:
         yield
     finally:
-        remaining = _suppression.get(engine, 1) - 1
-        if remaining:
-            _suppression[engine] = remaining
-        else:
-            _suppression.pop(engine, None)
+        changes.remove(change)
+        _own.reset(token)
+
+
+def is_suppressed(engine: "Terrarium", graph_id: str | None = None) -> bool:
+    """Whether ``graph_id`` is not to be saved now; without one, whether this task is
+    inside a compound mutation."""
+    own = _own.get()
+    return any(
+        one in own or (graph_id is not None and one.holds(graph_id))
+        for one in _changes.get(engine, ())
+    )
 
 
 def note_attendance(engine: "Terrarium", ts: float) -> None:
     """Record who joined and left the channels; a compound mutation is one change."""
-    if _suppression.get(engine, 0):
+    if is_suppressed(engine):
         return
     names = {cid: creature.name for cid, creature in engine._creatures.items()}
-    for graph in engine._topology.graphs.values():
-        record_attendance(graph, names, ts)
+    for graph_id, graph in engine._topology.graphs.items():
+        if not is_suppressed(engine, graph_id):
+            record_attendance(graph, names, ts)
 
 
 async def preflight_add(
@@ -114,7 +146,10 @@ async def save_beside(engine: "Terrarium", graph_id: str) -> None:
 
 async def checkpoint(engine: "Terrarium", graph_id: str) -> bool:
     """Persist one graph manifest when the graph owns a live session."""
-    if _suppression.get(engine, 0):
+    if is_suppressed(engine, graph_id):
+        for change in _changes.get(engine, ()):
+            if change in _own.get() and not change.holds(graph_id):
+                change.about.append(graph_id)
         dirty_graphs(engine).add(graph_id)
         return False
     note_attendance(engine, time.time())
