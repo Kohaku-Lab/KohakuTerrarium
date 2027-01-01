@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { useLocaleStore } from "@/platform/i18n/locale"
-import { dateText } from "@/platform/time/dateText"
+import { dateText, dayShown } from "@/platform/time/dateText"
 
 const evening = new Date(2026, 11, 23, 17, 49)
 const clock = { hour: "2-digit", minute: "2-digit" }
@@ -40,4 +40,21 @@ it.each([
 it("a language that is given comes before the one of the page", () => {
   document.documentElement.lang = "en"
   expect(dateText(evening, { weekday: "long" }, "zh-TW")).toBe("星期三")
+})
+
+const LANGUAGES = ["en", "zh-TW", "zh-CN", "ja", "ko", "de"]
+it.each([
+  ["of last month, over the turn of the year", [2026, 11, 20], [2027, 0, 1], false],
+  ["of last February, ten months ago", [2026, 1, 20], [2027, 0, 1], false],
+  ["eleven months ago, in the year before", [2026, 1, 1], [2027, 0, 1], true],
+  ["of the same day, a year ago", [2026, 0, 1], [2027, 0, 1], true],
+  ["of the year's first days, seen in its last", [2027, 0, 2], [2027, 11, 31], false],
+  ["of a clock that is ahead, over the turn of the year", [2027, 0, 1], [2026, 11, 31], false],
+])("the day %s: with its year only where that says something", (_, day, today, hasYear) => {
+  const date = new Date(...day)
+  for (const language of LANGUAGES) {
+    const text = dateText(date, dayShown(date, new Date(...today)), language)
+    expect(text).toContain(String(day[2]))
+    expect(text.includes(String(day[0]))).toBe(hasYear)
+  }
 })
