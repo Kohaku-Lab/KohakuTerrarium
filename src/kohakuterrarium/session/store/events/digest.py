@@ -72,8 +72,8 @@ class EventDigest(LineageTree):
         self.max_id = 0
         # False once ids stop rising with the sequence or an id is missing.
         self.regular = True
-        # False once a recorded row could not be read into the digest.
-        self.complete = True
+        # Sequences of the recorded rows that could not be read into the digest.
+        self.lost: list[int] = []
         self.first: list[int] | None = None
         self.last: list[int] | None = None
         # (sequence bound, largest event id below that bound), ascending.
@@ -116,6 +116,18 @@ class EventDigest(LineageTree):
         # The recorded path met last, and its node.
         self._path: Any = []
         self._path_node = ROOT
+
+    @property
+    def complete(self) -> bool:
+        """Whether every recorded row below ``seq`` is in the digest."""
+        return not self.lost
+
+    def lose(self, seqs: list[int]) -> None:
+        """Note the rows at ``seqs``, which cannot be read, as passed."""
+        if seqs:
+            self.lost.extend(seqs)
+            self.regular = False
+            self.seq = max(self.seq, max(seqs) + 1)
 
     def _shared_path(self, node: int, known: dict[int, list]) -> list[list[int]]:
         """The path of ``node`` as lists, extending the ancestors' paths in ``known``."""
@@ -477,6 +489,7 @@ class EventDigest(LineageTree):
             "count": self.count,
             "max_id": self.max_id,
             "regular": self.regular,
+            "lost": list(self.lost),
             "first": self.first,
             "last": self.last,
             "marks": len(self.marks),
@@ -533,6 +546,7 @@ class EventDigest(LineageTree):
         digest.count = header["count"]
         digest.max_id = header["max_id"]
         digest.regular = bool(header["regular"])
+        digest.lost = list(header.get("lost") or ())
         digest.first = header["first"]
         digest.last = header["last"]
         digest.marks = [list(row) for row in marks]

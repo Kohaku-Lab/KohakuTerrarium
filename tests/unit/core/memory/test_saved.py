@@ -35,7 +35,7 @@ def source(request, monkeypatch):
 
         def incomplete(self, agent):
             digest = real(self, agent)
-            digest.complete = False
+            digest.lost = [0]
             return digest
 
         monkeypatch.setattr(SessionStore, "event_digest", incomplete)
