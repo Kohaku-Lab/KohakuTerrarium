@@ -1,6 +1,7 @@
 """Agent session surface: store attachment, session info, prompt and state views."""
 
 import asyncio
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, Callable
 
@@ -19,6 +20,7 @@ from kohakuterrarium.core.agent.observability import (
     wire_scratchpad_observer,
 )
 from kohakuterrarium.core.config.history import history_embedding
+from kohakuterrarium.core.config.secrets.given import given_at_once
 from kohakuterrarium.core.config.settings import (
     STARTED_WITH_STATE_KEY,
     keep_setting,
@@ -185,8 +187,13 @@ class AgentSessionMixin:
         """Attach a SessionStore; registers a SessionOutput sink.
 
         Wires scratchpad + plugin-hook observers so
-        ``scratchpad_write`` / ``plugin_hook_timing`` events flow.
+        ``scratchpad_write`` / ``plugin_hook_timing`` events flow. What it writes into
+        the session is one commit.
         """
+        with given_at_once(), getattr(store, "as_one", nullcontext)():
+            self._attach_store(store, capture_activity)
+
+    def _attach_store(self, store: Any, capture_activity: bool) -> None:
         comes_late = store is not None and self.session_store is None and self._running
         if self.session_store is not store:
             # The engine can attach its store after start, before the first turn.

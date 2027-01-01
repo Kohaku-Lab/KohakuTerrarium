@@ -24,6 +24,7 @@ logger = get_logger(__name__)
 
 # How long a turn waits for a server that names no connect_timeout.
 FIRST_TURN_WAIT_S = 20.0
+_NOT_YET = object()
 
 
 class McpStart:
@@ -42,7 +43,8 @@ class McpStart:
         # Those that no turn has waited for yet.
         self._awaited: set[asyncio.Task[None]] = set()
         self._seen: tuple[Any, Any] | None = None
-        self._folder = agent._mcp_manager.folder()
+        # The working folder that its servers know; looked up by the first look.
+        self._folder: Any = _NOT_YET
         self._looking = asyncio.Lock()
         # What each server was connected with, or tried with.
         self._has: dict[str, dict[str, Any]] = {}
@@ -114,8 +116,9 @@ class McpStart:
         """Bring the servers in line with the settings and the working folder."""
         async with self._looking:
             manager = self._agent._mcp_manager
-            if (folder := manager.folder()) != self._folder:
-                self._folder = folder
+            folder = await asyncio.to_thread(manager.folder)
+            before, self._folder = self._folder, folder
+            if before not in (_NOT_YET, folder):
                 await manager.folder_changed()
             await self._follow_registry()
             await self._follow_project()

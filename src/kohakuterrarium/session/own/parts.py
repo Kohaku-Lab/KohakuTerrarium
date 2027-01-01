@@ -24,7 +24,7 @@ from kohakuterrarium.core.config.judged import Judged
 from kohakuterrarium.session.own.seals import (
     is_older,
     is_sealed,
-    seal,
+    sealer,
     was_made_here,
     whose,
 )
@@ -94,10 +94,11 @@ def sealed_in(said: Any, owner: str = "", *, limited: bool = False) -> set[str]:
     """The fingerprints in ``said``, the seals of a session, that are sealed here for
     ``owner``."""
     rows = said.items() if isinstance(said, Mapping) else ()
+    by = sealer() if rows else None
     return {
         str(one)
         for one, seals in rows
-        if is_sealed(str(one), seals, owner=owner, limited=limited)
+        if is_sealed(str(one), seals, owner=owner, limited=limited, by=by)
     }
 
 
@@ -161,16 +162,22 @@ def add_seals(
     meta = getattr(store, "meta", None)
     if meta is None or getattr(store, "read_only", False):
         return
-    said, owner = meta.get(OWN_PARTS), whose(store.path)
+    said, owner = meta.get(OWN_PARTS), owner_of(store)
     if seals := seals_with(said, fingerprints, owner=owner, limited=limited):
         meta[OWN_PARTS] = seals
+
+
+def owner_of(store: Any) -> str:
+    """:func:`whose` for a session that is open, which knows it (blocking otherwise)."""
+    known = getattr(store, "account", None)
+    return known if isinstance(known, str) else whose(store.path)
 
 
 def is_from_here(store: Any) -> bool:
     """Whether a session that is open began here, or was allowed all it names."""
     limited = current_limits() is not None
     said = store.meta.get(OWN_PARTS)
-    return HERE.fingerprint in sealed_in(said, whose(store.path), limited=limited)
+    return HERE.fingerprint in sealed_in(said, owner_of(store), limited=limited)
 
 
 def comes_from_elsewhere(store: Any) -> None:
@@ -189,9 +196,10 @@ def seals_with(
     None when it has them all.
     """
     known = dict(said) if isinstance(said, Mapping) else {}
-    new = {}
+    new, by = {}, None
     for one in fingerprints:
-        own = seal(one, owner=owner, limited=limited)
+        by = by or sealer()
+        own = by(one, owner=owner, limited=limited)
         there = list(known.get(one) or ())
         if own not in there:
             new[one] = [*there, own]
@@ -216,14 +224,14 @@ def share_seals(
         joined[one] = list(dict.fromkeys([*(joined.get(one) or ()), *seals]))
     if joined != there:
         target.meta[OWN_PARTS] = joined
-    if renamed or whose(target.path) != whose(source.path):
-        _seal_again(said, target, whose(source.path), renamed)
+    if renamed or owner_of(target) != owner_of(source):
+        _seal_again(said, target, owner_of(source), renamed)
 
 
 def keep_seals(target: Any, source: str | Path) -> None:
     """Have a session that KT made of the one at ``source``, for the same user, know
     what that one knew, also when it lies in another folder."""
-    if whose(target.path) != whose(source):
+    if owner_of(target) != whose(source):
         _seal_again(target.meta.get(OWN_PARTS), target, whose(source), {})
 
 
@@ -287,6 +295,7 @@ __all__ = [
     "is_from_here",
     "keep_seals",
     "known_in",
+    "owner_of",
     "may_search_with",
     "saved_fingerprints",
     "saved_parts",

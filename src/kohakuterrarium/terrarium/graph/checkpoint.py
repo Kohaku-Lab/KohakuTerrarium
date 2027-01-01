@@ -3,7 +3,7 @@
 import asyncio
 import time
 import weakref
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.errors import (
@@ -13,6 +13,7 @@ from kohakuterrarium.errors import (
 
 import kohakuterrarium.terrarium.graph.manifest as _manifest
 import kohakuterrarium.terrarium.graph.snapshot as _topo_snap
+from kohakuterrarium.core.config.secrets.given import given_at_once
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.graph.attendance import record_attendance
 from kohakuterrarium.terrarium.session.observers import ObservingSessionStores
@@ -146,8 +147,9 @@ async def _save(engine: "Terrarium", graph_id: str) -> bool:
     lock = _engine_locks(engine).setdefault(graph_id, asyncio.Lock())
     async with lock:
         try:
-            _manifest.checkpoint_graph(engine, graph_id)
-            _topo_snap.snapshot(engine, graph_id)
+            with given_at_once(), getattr(store, "as_one", nullcontext)():
+                _manifest.checkpoint_graph(engine, graph_id)
+                _topo_snap.snapshot(engine, graph_id)
         except GraphManifestPersistenceError:
             dirty.add(graph_id)
             raise

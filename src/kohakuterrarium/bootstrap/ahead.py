@@ -44,6 +44,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+_given = deferred_module("kohakuterrarium.core.given.part")
 _browser = deferred_module("kohakuterrarium.browser.program.here")
 _choosing_keys = deferred_module("kohakuterrarium.llm.keys.choosing")
 load_settings = deferred("kohakuterrarium.computer.settings:load_settings")
@@ -86,6 +87,7 @@ def _look(
         _tried(lambda: _browser.PROGRAM.can_be_here())
         _tried(lambda: _browser.PROGRAM.uses())
         _tried(load_settings)
+        _tried(lambda: _given.converter.converts())
         _tried(read_own_docs)
         _tried(list_builtin_user_commands)
         for name in _ALWAYS:

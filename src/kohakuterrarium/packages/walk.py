@@ -1,6 +1,8 @@
 """Package enumeration helpers."""
 
-from contextlib import contextmanager
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, contextmanager
 from copy import deepcopy
 from pathlib import Path
 from threading import local
@@ -42,6 +44,14 @@ def package_snapshot(seed: list[dict] | None = None):
         yield
     finally:
         del _PACKAGE_SNAPSHOT.packages
+
+
+@asynccontextmanager
+async def packages_known() -> AsyncIterator[None]:
+    """:func:`package_snapshot` for one step of the event loop, listed in a thread."""
+    seed = await asyncio.to_thread(_list_packages_uncached)
+    with package_snapshot(seed):
+        yield
 
 
 def active_package_snapshot() -> list[dict] | None:

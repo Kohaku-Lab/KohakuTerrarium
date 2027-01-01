@@ -563,5 +563,7 @@ something.
 - **A creature is built from what is known.** Building runs on the event loop in
   one step. Its modules and files are looked up in a thread before it
   (`bootstrap/ahead.py`), because each access may be a round trip to a network share.
+  A session that is open knows whose it is; the key of its seals and the secrets that
+  the user gave are asked for at each step of it, never kept.
 
 If you change any flow, re-check these.

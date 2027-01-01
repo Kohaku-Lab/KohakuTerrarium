@@ -121,6 +121,8 @@ class OpenedAnew:
 
     def open(self) -> Vault:
         self._store._vault = open_file(self.path)
+        # Another file may lie elsewhere behind the same path.
+        self._store._owned = None
         return self._store._vault
 
     def opened(self) -> None:

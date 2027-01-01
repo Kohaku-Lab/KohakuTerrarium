@@ -20,7 +20,7 @@ from kohakuterrarium.utils.fetching.errors import FetchError
 from kohakuterrarium.utils.fetching.once import Report, SetUp
 from kohakuterrarium.utils.fetching.wheels import PYTHON, Wheel, fetched, system
 from kohakuterrarium.utils.file.atomic import move_to
-from kohakuterrarium.utils.file.look import once
+from kohakuterrarium.utils.file.look import Kept, once
 
 READY, SETTING_UP = "ready", "setting_up"
 CAN_SET_UP, NOT_HERE = "can_set_up", "not_here"
@@ -66,6 +66,7 @@ class MediaConverter:
         self._set_up = SetUp()
         self._library = LibraryConverter()
         self._program = ProgramConverter()
+        self._kept = Kept()
 
     @property
     def folder(self) -> Path:
@@ -87,6 +88,10 @@ class MediaConverter:
             if self._unpacked() is not None:
                 return FETCHED
         return PROGRAM if self._program.programs else ""
+
+    def last_used(self) -> str:
+        """:meth:`uses`, for which no event loop waits a second time."""
+        return self._kept.get((str(self.folder), self._library.broken), self.uses)
 
     def find(self) -> Converter | None:
         """The converter to use now, or None."""
@@ -138,12 +143,16 @@ class MediaConverter:
                 await asyncio.to_thread(self._put, fresh)
             await asyncio.to_thread(self._try)
 
-        await self._set_up.run(work, report)
+        try:
+            await self._set_up.run(work, report)
+        finally:
+            self._kept.forget()
 
     async def remove(self) -> None:
         """Delete what was fetched; an installed one stays."""
         self._set_up.forget()
         await asyncio.to_thread(self._delete, None)
+        self._kept.forget()
 
     # -- the fetched files ------------------------------------------------
 
@@ -248,7 +257,7 @@ CONVERTER = MediaConverter()
 
 def converts() -> bool:
     """Whether this machine opens every kind of recording, cuts it and converts it."""
-    return bool(once(("converter",), CONVERTER.uses))
+    return bool(once(("converter",), CONVERTER.last_used))
 
 
 __all__ = ["CONVERTER", "ConverterState", "converts"]

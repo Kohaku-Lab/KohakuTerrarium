@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.session.own.parts import OWN_PARTS, sealed_in, seals_with
+from kohakuterrarium.session.own.parts import OWN_PARTS, owner_of, sealed_in, seals_with
 from kohakuterrarium.session.own.seals import whose
 
 # Beside the metadata a worker sends: the fingerprints of the parts that it knows.
@@ -32,7 +32,7 @@ def sealed_here(store: Any, told: Mapping[str, Any], known: Any) -> dict[str, An
     """
     if OWN_PARTS not in told and known is None:
         return {}
-    before, owner = store.meta.get(OWN_PARTS), whose(store.path)
+    before, owner = store.meta.get(OWN_PARTS), owner_of(store)
     said = told.get(OWN_PARTS, before)
     if not isinstance(said, Mapping):
         return {}

@@ -117,7 +117,7 @@ class AgentConstructMixin:
             input_module = NoneInput()
         if output_module is None and io == "headless":
             output_module = NoneOutput()
-        if is_wanting():
+        if await asyncio.to_thread(is_wanting):
             await asyncio.to_thread(bring_back)
         config_of = partial(_config_ahead, config)
         async with looked_ahead(config_of, model=llm, pwd=pwd):
