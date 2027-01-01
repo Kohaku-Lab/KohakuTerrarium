@@ -32,6 +32,7 @@ A small release with repairs for teams, approvals and Windows after [3.0.8](http
 
 - On Windows, KT could take a setting or a login for missing at the very moment it was being saved. It waits for the file now.
 - KT starts with its own modules only.
+- On Windows, the install line shows its words correctly in Chinese, Japanese and Korean. After `kt self-update` the first `kt` renews all its commands.
 - What `/skill` or `/model` answered stays where you asked for it. On a device that was still reading the conversation it moved below each new answer.
 - In a low window, the title and buttons of every dialog stay in sight, and the middle scrolls.
 - The formatted view of a Markdown file now works without internet.
