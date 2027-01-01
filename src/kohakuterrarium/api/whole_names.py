@@ -9,11 +9,13 @@ from collections.abc import Sequence
 from urllib.parse import unquote
 
 from starlette.convertors import PathConvertor, StringConvertor, register_url_convertor
-from starlette.routing import BaseRoute, Match
+from starlette.routing import BaseRoute, Match, Mount
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-# Stands for a slash within one part while routes are matched; no text has this sign.
-_SLASH = "\ufdd0"
+_API = ("/api/", "/ws/")
+# Stands for a slash within one part while routes are matched. In an address that was sent
+# it is no slash, but a sign that nothing has in its name.
+_SLASH, _UNKNOWN = "\ufdd0", "\ufffd"
 # What leads out of a folder when a route reads it as the name of a file.
 _LEADS_OUT = re.compile(r"(?:^|[/\\])\.\.(?:[/\\]|$)|^[/\\]|^[A-Za-z]:")
 
@@ -37,8 +39,25 @@ register_url_convertor("path", _Path())
 
 
 def _whole(part: str) -> str:
-    name = unquote(part)
+    name = unquote(part).replace(_SLASH, _UNKNOWN)
     return name if _LEADS_OUT.search(name) else name.replace("/", _SLASH)
+
+
+def path_for_routes(scope: Scope, routes: Sequence[BaseRoute]) -> str:
+    """The path with which ``routes`` are asked for a request: its parts as they were sent
+    when one of ``routes`` takes it so, else its decoded path."""
+    path = scope["path"].replace(_SLASH, _UNKNOWN)
+    raw = scope.get("raw_path") or b""
+    if b"%2f" not in raw.lower() or not path.startswith(_API):
+        return path
+    sent = raw.partition(b"?")[0].decode("latin-1")
+    whole = "/".join(map(_whole, sent.split("/")))
+    if unquote(sent) != scope["path"] or not whole.startswith(_API):
+        return path
+    asked = {**scope, "path": whole}
+    taken = next((one for one in routes if one.matches(asked)[0] is Match.FULL), None)
+    # What is mounted reads the path by itself.
+    return path if taken is None or isinstance(taken, Mount) else whole
 
 
 class WholeNamesMiddleware:
@@ -52,13 +71,10 @@ class WholeNamesMiddleware:
         self._routes = routes
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        raw = scope.get("raw_path") or b""
-        if b"%2f" in raw.lower() and scope["path"].startswith(("/api/", "/ws/")):
-            parts = raw.partition(b"?")[0].decode("latin-1").split("/")
-            whole = {**scope, "path": "/".join(map(_whole, parts))}
-            if any(route.matches(whole)[0] is Match.FULL for route in self._routes):
-                scope = whole
+        if scope["type"] in ("http", "websocket"):
+            path = path_for_routes(scope, self._routes)
+            scope = scope if path == scope["path"] else {**scope, "path": path}
         await self._app(scope, receive, send)
 
 
-__all__ = ["WholeNamesMiddleware"]
+__all__ = ["WholeNamesMiddleware", "path_for_routes"]

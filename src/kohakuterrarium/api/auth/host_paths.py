@@ -15,6 +15,7 @@ from contextlib import suppress
 from functools import cached_property
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 from fastapi import Depends, HTTPException
 from starlette.concurrency import run_in_threadpool
@@ -275,9 +276,13 @@ class HostPaths:
         )
         return next((refusal for refusal in found if refusal), "")
 
-    def refuses_url(self, url_path: str) -> bool:
-        """Whether a part of a request's URL steps out of a folder or names a path."""
-        parts = url_path.split("/")
+    def refuses_url(self, url_path: str, raw_path: bytes = b"") -> bool:
+        """Whether a part of a request's URL steps out of a folder or names a path.
+
+        A part of ``raw_path``, the URL as it was sent, may hold slashes.
+        """
+        sent = raw_path.partition(b"?")[0].decode("latin-1").split("/")
+        parts = [*url_path.split("/"), *map(unquote, sent)]
         return any(".." in part.split("\\") for part in parts) or (
             bool(self.names_refused_path({"": parts}))
         )
@@ -468,7 +473,7 @@ class HostPathMiddleware:
         refusal = await run_in_threadpool(
             lambda: (
                 "private"
-                if paths.refuses_url(scope["path"])
+                if paths.refuses_url(scope["path"], scope.get("raw_path") or b"")
                 else paths.names_refused_path(values)
             )
         )

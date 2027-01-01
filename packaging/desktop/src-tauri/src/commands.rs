@@ -192,7 +192,8 @@ pub fn set_desktop_theme(window: WebviewWindow, args: Args) -> bool {
     window.set_theme(theme).is_ok()
 }
 
-/// Whether a newer shell build is published for this platform.
+/// Whether a newer shell build is published for this platform; `failed` says why it could not be
+/// installed a moment ago.
 #[tauri::command]
 pub async fn check_shell_update(app: AppHandle) -> Value {
     if crate::development::active() {
@@ -203,11 +204,16 @@ pub async fn check_shell_update(app: AppHandle) -> Value {
         Err(error) => return json!({ "available": false, "error": error.to_string() }),
     };
     match updater.check().await {
-        Ok(Some(update)) => json!({
-            "available": true,
-            "version": update.version,
-            "current": update.current_version,
-        }),
+        Ok(Some(update)) => {
+            let tried = NOT_INSTALLED.lock().unwrap().clone();
+            let why = tried.filter(|(version, _)| *version == update.version);
+            json!({
+                "available": true,
+                "version": update.version,
+                "current": update.current_version,
+                "failed": why.map(|(_, why)| why),
+            })
+        }
         Ok(None) => json!({ "available": false }),
         Err(error) if crate::updater::not_for_this_system_yet(&error) => {
             json!({ "available": false })
@@ -216,11 +222,14 @@ pub async fn check_shell_update(app: AppHandle) -> Value {
     }
 }
 
+/// The version whose installer failed while this process runs, and why.
+static NOT_INSTALLED: Mutex<Option<(String, String)>> = Mutex::new(None);
+
 /// Download `update`, stop the backend, then install it and restart.
 ///
 /// The backend runs from the install directory, so it must have exited before the
 /// installer replaces files it holds open. On Windows the installer takes over the
-/// restart and this process exits during `install`.
+/// restart and this process exits during `install`. The backend comes back when that fails.
 pub async fn apply_update(
     app: &AppHandle,
     update: &tauri_plugin_updater::Update,
@@ -236,7 +245,13 @@ pub async fn apply_update(
         .await
         .map_err(|error| error.to_string())?;
     app.state::<Backend>().stop();
-    update.install(bytes).map_err(|error| error.to_string())?;
+    if let Err(error) = update.install(bytes) {
+        // The page is loaded anew with the backend, so the reason is kept for it.
+        let why = error.to_string();
+        *NOT_INSTALLED.lock().unwrap() = Some((update.version.clone(), why.clone()));
+        crate::backend::start_again(app);
+        return Err(why);
+    }
     crate::leave::restart(app)
 }
 

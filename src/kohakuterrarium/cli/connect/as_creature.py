@@ -9,6 +9,7 @@ from kohakuterrarium.cli.setup.attempt import print_problem
 from kohakuterrarium.cli.setup.prompts import Prompts, in_terminal
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.studio.setup.texts import system_language
+from kohakuterrarium.utils.network.address import named
 
 # How ``kt link add`` calls a program, beside the name of its provider.
 NAMES = {"claude": "claude-code", "antigravity": "agy"}
@@ -32,7 +33,7 @@ def add(request: Request, session: Callable[[], str], args: argparse.Namespace) 
     if prepared is None:
         return False
     model = _model(prompts, prepared, args)
-    where = session()
+    where = named(session())
     body = {"config_path": prepared["creature"], "llm": model, "watched": True}
     if where:
         there = request("GET", f"sessions/active/{where}/creatures")

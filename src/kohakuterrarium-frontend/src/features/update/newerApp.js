@@ -37,6 +37,7 @@ async function lookAtShell({ mode, shell }, asked) {
     why = kept?.error || ""
   }
   const found = await checkShellUpdate()
+  why = why || found?.failed || ""
   const told = { own: shell.version, release: shell.release, changed: shell.changed, why }
   if (found?.available)
     return {

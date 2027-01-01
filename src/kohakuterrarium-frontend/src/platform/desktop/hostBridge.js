@@ -413,7 +413,10 @@ export function openPictureWindow(spec) {
   return callBoolean("open_picture_window", spec)
 }
 
-/** Whether a newer shell build is published: `{ available, version? }`, or ``null`` if the shell cannot check. */
+/**
+ * Whether a newer shell build is published: `{ available, version?, failed? }`, or ``null`` if the shell
+ * cannot check. `failed` is why that version could not be installed a moment ago.
+ */
 export async function checkShellUpdate() {
   if (!hostSupports("check_shell_update")) return null
   try {

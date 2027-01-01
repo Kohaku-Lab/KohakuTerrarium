@@ -6,9 +6,12 @@ parameter, so a new route that takes a path is covered as soon as it exists.
 """
 
 import ctypes
+import importlib
 import os
+import pkgutil
 import re
 import subprocess
+from itertools import product
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -18,6 +21,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, params
 from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketDenialResponse
 
+from kohakuterrarium import api
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.accounts.tokens import create_token
 from kohakuterrarium.api.auth.accounts.users import create_user
@@ -347,6 +351,44 @@ def _refused(client, method, path, headers, query=None, body=None) -> bool:
     return answer.json()["detail"].get("error") == "host_path_refused"
 
 
+def _addresses_of_gates() -> set[str]:
+    """Each address, or its beginning, by which something in front of the routes decides."""
+    found = set()
+    for _, name, _ in pkgutil.walk_packages(api.__path__, f"{api.__name__}."):
+        if ".routes" in name:
+            continue
+        for value in vars(importlib.import_module(name)).values():
+            several = isinstance(value, tuple | list | set | frozenset | dict)
+            for one in value if several else (value,):
+                if isinstance(one, re.Pattern) and isinstance(one.pattern, str):
+                    one = re.match(r"\^?([\w/.-]*)", one.pattern)[1]
+                if isinstance(one, str) and re.match(r"/(api|ws)/[^{]+$", one):
+                    found.add(one)
+    return found
+
+
+def _takes(template: str, address: str) -> bool:
+    """Whether a route can be asked for by something that begins with ``address``."""
+    *whole, last = zip(address.split("/"), template.split("/"))
+    return address.count("/") <= template.count("/") and (
+        all("{" in there or there == part for part, there in whole)
+        and ("{" in last[1] or last[1].startswith(last[0]))
+    )
+
+
+def test_gates_and_routes_read_an_address_alike():
+    """``%2F`` is a slash for a gate and may be a sign in a name for a route."""
+    templates = {path for _, path, _ in _routes(_app())}
+    addresses = _addresses_of_gates()
+    assert {"/api/files/beside/", "/api/files/upload", "/api/auth/login"} <= addresses
+    for address in addresses:
+        _, first, *parts = address.split("/")
+        for signs in product("/\ufdd0", repeat=len(parts)):
+            sent = f"/{first}" + "".join(map("".join, zip(signs, parts)))
+            if "\ufdd0" in signs and sent.startswith(("/api/", "/ws/")):
+                assert [one for one in templates if _takes(one, sent)] == [], sent
+
+
 @pytest.mark.usefixtures("stop_before_handlers")
 class TestEveryRoute:
     @pytest.mark.timeout(240)  # About 850 requests, half a minute on a free machine.
@@ -366,9 +408,9 @@ class TestEveryRoute:
                     asked.add((method, template, *(values or sent)))
                     if not _refused(client, method, path, ann, values, sent):
                         open_.append((method, template, values or sent))
-                if "{" in template:
-                    stepping = re.sub(r"\{[^}]+\}", r"..%5Cusers%5C2", template)
-                    if not _refused(client, method, stepping, ann):
+                for step in (r"..%5Cusers%5C2", r"..%2Fusers%2F2"):
+                    stepping = re.sub(r"\{[^}]+\}", step, template)
+                    if "{" in template and not _refused(client, method, stepping, ann):
                         open_.append((method, stepping))
             assert open_ == []
             # The walk must see the routes that are known to take paths.
