@@ -1,6 +1,7 @@
 /** The one-line argument summary of a tool call, with the file it names set apart. */
 
 import { parseLocalPath } from "@/features/markdown/localPaths.js"
+import { withoutTyped } from "@/features/chat/tools/given/typed"
 import { toolOf } from "@/features/chat/tools/toolDraft"
 
 const PATH_KEYS = new Set(["path", "file_path", "filename", "notebook_path"])
@@ -136,12 +137,15 @@ export function toolArgPieces(shown, { carded = false } = {}) {
   // a call that runs has its number behind its name
   const call = { ...shown, name: toolOf(shown.name) }
   if (!call.args) return []
-  const args = argsOf(call)
+  const args = withoutTyped(toolOf(call.name), argsOf(call))
   const team = TEAM_ARGS[call.name]
   let shownKeys = CARD_TOOL_ARGS[call.name]
   if (shownKeys && carded && call.status === "done")
     shownKeys = shownKeys.filter((key) => key !== "title")
-  if (!args) return shownKeys ? [] : [{ text: String(call.args).slice(0, 80), file: null }]
+  if (!args)
+    return shownKeys
+      ? []
+      : [{ text: String(withoutTyped(toolOf(call.name), call.args)).slice(0, 80), file: null }]
   if (
     !shownKeys &&
     !team &&

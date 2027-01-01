@@ -91,7 +91,7 @@ def call_inside(
     if inside:
         found = [call for call in calls if call.id == inside]
     else:
-        found = [call for call in calls if call.line == line][nth : nth + 1]
+        found = [call for call in calls if line in call.lines][nth : nth + 1]
     if not found:
         raise NotFoundError("the conversation of the sub-agent has no such call")
     [call] = found[:1]
@@ -106,12 +106,12 @@ class _Call:
     id: str = ""
 
     @property
-    def line(self) -> str:
+    def lines(self) -> tuple[str, ...]:
+        """The line of its start; in earlier versions it told what was typed, too."""
         if not isinstance(self.args, dict):
-            return ""
-        return call_line(
-            {k: v for k, v in self.args.items() if k != "run_in_background"}
-        )
+            return ()
+        given = {k: v for k, v in self.args.items() if k != "run_in_background"}
+        return call_line(self.name, given), call_line("", given)
 
 
 def _native(messages: list[dict[str, Any]]) -> Iterator[_Call]:
