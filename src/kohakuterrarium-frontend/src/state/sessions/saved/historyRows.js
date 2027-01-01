@@ -14,7 +14,7 @@ import {
 } from "@/state/sessions/names/sessionLabels"
 import { quotedAnswer } from "@/state/message/pressed"
 import { projectLabel } from "@/state/sessions/projects/projectName"
-import { dateText } from "@/platform/time/dateText"
+import { dateText, dayShown } from "@/platform/time/dateText"
 
 const HOST = "_host"
 
@@ -217,7 +217,7 @@ export function knownBy({ label, labelFrom, line }) {
 
 /**
  * When a session was last active, for a row: the time today, "yesterday",
- * "N days ago" within a week, else the date, with its year when that is another one. `t` supplies the words.
+ * "N days ago" within a week, else the date (`dayShown`). `t` supplies the words.
  */
 export function whenLabel(value, t, now = new Date()) {
   if (!value) return ""
@@ -228,8 +228,7 @@ export function whenLabel(value, t, now = new Date()) {
   if (days <= 0) return dateText(d, { hour: "2-digit", minute: "2-digit" })
   if (days === 1) return t("sessions.yesterday")
   if (days < 7) return t("sessions.daysAgo", { count: days })
-  const year = d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }
-  return dateText(d, { month: "short", day: "numeric", ...year })
+  return dateText(d, dayShown(d, now))
 }
 
 /**

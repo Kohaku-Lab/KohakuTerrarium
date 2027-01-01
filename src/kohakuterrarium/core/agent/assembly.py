@@ -220,7 +220,7 @@ class Agent(
         self._explicit_session: Session | None = session
 
         # Module loader for custom components
-        self._loader = ModuleLoader(agent_path=config.agent_path)
+        self._loader = ModuleLoader(config.agent_path, of_session=config.of_session)
 
         # Initialize termination checker
         with told_with(config.config_place):

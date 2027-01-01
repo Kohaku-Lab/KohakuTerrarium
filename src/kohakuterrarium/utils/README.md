@@ -34,12 +34,14 @@ tasks and blocking calls.
 | `platform/over_open.py` | `rename_over_open`: a rename over a file that another program has open, on Windows |
 | `platform/webp.py` | `has_webp`: whether Pillow reads and writes WebP here; on Android it does neither |
 | `media_types.py` | `media_type`: the media type of a file by its name, the same on every machine; the only module that uses `mimetypes` |
+| `deleted.py` | Where a file lies that Studio deleted and that can still come back: `studio_shelf` of an account, `lies_at` for the sessions that ran with it |
 | `former/` | Where a module or name of an older KohakuTerrarium is now: the one table `places.json`, asked only for a part that is not found; what is there works under its former path, with one line in the log, and a message about what is gone names what took its place |
 | `file/ignore.py` | Per-search directory-scoped `.gitignore` rules, ancestor inheritance and excluded-parent caching |
 | `file/walk.py` | File/directory iteration that enters each real folder once, `Watch` that ends it early, and glob filtering, for the search tools |
 | `file/text/toml.py` | `tomllib`, also on Python 3.10, which has none of its own |
 | `tool_names.py` | `RENAMED_TOOLS`, `IMPLIED_ARGUMENTS`, `current_tool_name(s)`, `whole_tool_names`: former names of renamed and merged tools |
 | `steps/words.py`, `steps/conditions.py` | The words of `browser_act` and `computer_do` in one table, each read by the other, and conditions read as they are meant |
+| `steps/typed.py` | The arguments of those two without the text they type, for every line that tells of a call |
 | `gitview/` | What changed in a working tree since its last commit, read without running anything the repository names (see `gitview/README.md`) |
 | `file/hold.py` | `FileHold`: keeps an open SQLite file with a write-ahead log locked for its readers, whatever else this process closes (Linux only) |
 | `network/lan_address.py`, `network/cards/` | `lan_address`: where other devices of the network reach this computer; a VPN or a proxy that takes the way to the internet does not change it. `cards/` lists the network cards of Windows, Linux and macOS and chooses the real one |

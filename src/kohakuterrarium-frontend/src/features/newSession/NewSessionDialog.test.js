@@ -40,6 +40,8 @@ import { configAPI, projectsAPI } from "@/platform/api/api"
 import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 import { useClusterStore } from "@/state/machines/cluster"
 import { rememberWorkdir } from "@/state/newSession/lastWorkdir"
+import GoneLine from "@/features/newSession/GoneLine.vue"
+import { rememberConfig } from "@/state/newSession/lastConfig"
 import NewSessionDialog from "./NewSessionDialog.vue"
 
 const row = (name, kind = "creatures") => ({ name, path: `@pkg/${kind}/${name}` })
@@ -91,6 +93,26 @@ describe("NewSessionDialog: creature", () => {
     const w = mount(NewSessionDialog, { attachTo: document.body })
     await flushPromises()
     expect(pwdInput(w).element.value).toBe("/data/users/1/work")
+    w.unmount()
+  })
+
+  it("begins with another creature when the one last started was deleted, and says so", async () => {
+    const path = "/p/creatures/clerk"
+    rememberConfig("_host", { kind: "creature", configPath: path })
+    configAPI.beforeStart.mockRejectedValue({ response: { status: 404 } })
+    let w = mount(NewSessionDialog, { attachTo: document.body })
+    await flushPromises()
+    expect(configInput(w).element.value).toBe(row("general").path)
+    expect(w.getComponent(GoneLine).props()).toEqual({ path, now: row("general").path })
+    w.unmount()
+    // One that was given is not exchanged for another.
+    w = mount(NewSessionDialog, {
+      attachTo: document.body,
+      props: { initialConfig: path },
+    })
+    await flushPromises()
+    expect(w.getComponent(GoneLine).props()).toEqual({ path, now: path })
+    expect(w.get("[data-test=new-submit]").element.disabled).toBe(true)
     w.unmount()
   })
 

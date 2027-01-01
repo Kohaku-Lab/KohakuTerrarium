@@ -65,10 +65,11 @@ function join(turns, entries) {
  * - "wake" `{turn, entry}`: `entry` is null while it runs, `turn` for one the conversation lacks
  * - "quiet" `{turns, quiet, days}`: all wakes of a day that found nothing (`quiet`, newest
  *   first), where the last of them was; with `days`, of several days without anything else
- * - "aside" `{turns}`: what other creatures wrote to it, and its answers to them
+ * - "aside" `{turns}`: what other creatures wrote to it; those to which it said nothing to the
+ *   user are one, while no other thing lies between them
  *
- * `rows` are `{key, role, at, why, wake, midTurn, inbound}`, `entries` those of the diary,
- * oldest first; `whole` tells whether the conversation is loaded from its beginning.
+ * `rows` are `{key, role, at, why, wake, midTurn, inbound, says, asks, made}`, `entries` those
+ * of the diary, oldest first; `whole` tells whether the conversation is loaded from its beginning.
  */
 export function streamOf(rows, entries, { whole = true } = {}) {
   const turns = turnsOf(rows)
@@ -108,14 +109,21 @@ function quietByDay(items) {
   return kept.reverse()
 }
 
+/** Whether a row is for the user: words of its own, a question or a thing it made. */
+export const isForUser = (row) => !row.inbound && !!(row.says || row.asks || row.made)
+
 function joinAsides(items) {
   const joined = []
   for (const item of items) {
     const before = joined.at(-1)
-    if (item.kind !== "aside") joined.push(item)
-    else if (before?.kind === "aside" && dayOf(before.at) === dayOf(item.at))
+    if (item.kind !== "aside") {
+      joined.push(item)
+      continue
+    }
+    const tells = item.turn.rows.some(isForUser)
+    if (!tells && before?.kind === "aside" && !before.tells && dayOf(before.at) === dayOf(item.at))
       before.turns.push(item.turn)
-    else joined.push({ kind: "aside", at: item.at, turns: [item.turn] })
+    else joined.push({ kind: "aside", at: item.at, turns: [item.turn], tells })
   }
   return joined
 }

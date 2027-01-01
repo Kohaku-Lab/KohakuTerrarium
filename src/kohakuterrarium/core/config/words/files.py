@@ -78,6 +78,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "base_config {ref}을(를) 찾을 수 없습니다({path}에서). 빠진 패키지를 설치하거나 경로를 고치세요.",
         "base_config {ref} ist nicht zu finden (genannt in {path}). Installiere das fehlende Paket oder berichtige den Pfad.",
     ),
+    'The team "{heir}" lacks "{name}", which was deleted in Studio. Press Restore under Recently deleted in Studio, or take it out of the team.': (
+        "「{heir}」少了「{name}」，它在 Studio 裡被刪掉了。到 Studio 的「最近刪除」按「復原」，或從團隊裡拿掉它。",
+        "“{heir}”缺少“{name}”，它在 Studio 里被删除了。到 Studio 的“最近删除”里点“恢复”，或者把它从团队里去掉。",
+        "チーム「{heir}」の「{name}」は Studio で削除されています。Studio の「最近削除したもの」で「元に戻す」を押すか、チームから外してください。",
+        "팀 '{heir}'에 있던 '{name}'은(는) Studio에서 삭제되었습니다. Studio의 '최근 삭제한 항목'에서 '복원'을 누르거나 팀에서 빼세요.",
+        "Dem Team „{heir}“ fehlt „{name}“: In Studio wurde es gelöscht. Hole es in Studio unter „Zuletzt gelöscht“ zurück oder nimm es aus dem Team.",
+    ),
+    '"{heir}" is built on "{name}", which was deleted in Studio. Press Restore under Recently deleted in Studio, or build it on another creature.': (
+        "「{heir}」是以「{name}」為基礎做的，而「{name}」在 Studio 裡被刪掉了。到 Studio 的「最近刪除」按「復原」，或讓它改用別的生物當基礎。",
+        "“{heir}”是以“{name}”为基础做的，而“{name}”在 Studio 里被删除了。到 Studio 的“最近删除”里点“恢复”，或者让它改用别的生物作基础。",
+        "「{heir}」の土台の「{name}」は Studio で削除されています。Studio の「最近削除したもの」で「元に戻す」を押すか、別のクリーチャーを土台にしてください。",
+        "'{heir}'의 바탕인 '{name}'은(는) Studio에서 삭제되었습니다. Studio의 '최근 삭제한 항목'에서 '복원'을 누르거나 다른 크리처를 바탕으로 삼으세요.",
+        "„{heir}“ baut auf „{name}“ auf, und das wurde in Studio gelöscht. Hole es in Studio unter „Zuletzt gelöscht“ zurück oder baue auf einer anderen Kreatur auf.",
+    ),
     "`{key}` names a folder, not a file: {path}": (
         "`{key}` 寫的是資料夾，不是檔案：{path}",
         "`{key}` 写的是文件夹，不是文件：{path}",

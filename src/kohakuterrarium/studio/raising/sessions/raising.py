@@ -69,15 +69,24 @@ class Raising(Growing):
             if old in record.heard_by:
                 record.heard_by[new] = record.heard_by.pop(old)
 
-    async def forget(self) -> None:
-        """The creature was deleted: its conversations end, and History keeps them."""
+    async def forget(self) -> dict[str, Any] | None:
+        """It was deleted: its conversations end, and their files stay. What Studio knew
+        of it, for :meth:`remember`."""
         place, record = await self.place(), await self.record()
         async with place.lock:
             await self._end_pair(place)
             for path in (record.trial, record.keeper):
                 await self.end(path)
-            place.records.forget(self.folder)
+            known = place.records.forget(self.folder)
             place.looked.pop(str(self.folder), None)
+            await asyncio.to_thread(place.records.save)
+            return known
+
+    async def remember(self, known: dict[str, Any]) -> None:
+        """It is back: its picture and its conversations are its own again."""
+        place = await self.place()
+        async with place.lock:
+            place.records.remember(self.folder, known)
             await asyncio.to_thread(place.records.save)
 
     def _looked_at(self, place: Place) -> None:

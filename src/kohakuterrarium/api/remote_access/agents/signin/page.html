@@ -9,6 +9,8 @@
 :root{color-scheme:light dark;--canvas:light-dark(#fbfaf8,#221f1d);--text:light-dark(#24211d,#f3efe9);--muted:light-dark(#655e57,#a8a29a);--amber:light-dark(#7c5300,#f0cf8c);--coral:light-dark(#a94646,#eba9a9);--kohaku:light-dark(#c78503,#e0a42a);--terrarium:light-dark(#5a4fcf,#a9a0f2)}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;min-height:100dvh;display:grid;grid-template-rows:auto 1fr;background:var(--canvas);color:var(--text);font:1rem/1.6 "Inter","PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;padding:max(1.25rem,env(safe-area-inset-top)) max(1.25rem,env(safe-area-inset-right)) max(1.25rem,env(safe-area-inset-bottom)) max(1.25rem,env(safe-area-inset-left))}
+/* The colour of the clock's line on an iPhone; it paints nothing. */
+.edge{position:fixed;inset:0 0 auto;height:16px;pointer-events:none;background-color:var(--canvas);-webkit-background-clip:text;background-clip:text}
 header{font-weight:600}
 .k{color:var(--kohaku)}.t{color:var(--terrarium)}
 main{align-self:center;justify-self:center;width:100%;max-width:22rem;padding-bottom:4rem;text-align:center}
@@ -21,6 +23,7 @@ h1{font-size:1.25rem;line-height:1.4;font-weight:600;margin:0}
 </head>
 <body>
 <header><span class="k">Kohaku</span><span class="t">Terrarium</span></header>
+<div class="edge" aria-hidden="true"></div>
 <main id="box" aria-live="polite">
 <h1 id="title">Connecting</h1>
 <p id="number" hidden></p>

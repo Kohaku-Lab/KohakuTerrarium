@@ -32,7 +32,9 @@ def saved_agent_config(packed: dict[str, Any]) -> AgentConfig:
                 one if one in known else without_env_vars(one) for one in servers
             ]
             packed["mcp_servers"] = servers
-    return unpack_agent_config(packed)
+    config = unpack_agent_config(packed)
+    config.of_session = True
+    return config
 
 
 def _route(block: dict[str, Any]) -> _Route:

@@ -7,6 +7,7 @@
  * or "notStarted", `part` is the call in its conversation, when that is loaded.
  */
 
+import { argumentRows } from "@/features/chat/tools/given/argumentRows"
 import { callText } from "@/state/waiting/approval"
 
 const MAX_FINISHED = 40
@@ -114,15 +115,11 @@ export function findJob(chat, id) {
 
 /** What a call was given, as text: a value alone, several by name. */
 export function jobText(part) {
-  const args = part?.args
-  if (!args || typeof args !== "object") return String(args || "")
+  const rows = argumentRows(part || {})
   return callText(
-    Object.entries(args)
-      .filter(([, value]) => value != null && value !== "")
-      .map(([name, value]) => ({
-        name,
-        value: typeof value === "string" ? value : JSON.stringify(value),
-      })),
+    rows
+      .filter(({ text }) => text && text !== "null")
+      .map(({ name, text }) => ({ name, value: text })),
   )
 }
 

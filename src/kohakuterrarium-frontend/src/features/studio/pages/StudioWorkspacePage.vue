@@ -58,7 +58,7 @@
               <!-- Delete button: hover-only-action keeps the desktop
                    "appears on hover" UX while staying always-visible
                    on touch (where there is no hover state). -->
-              <button class="w-9 h-9 sm:w-6 sm:h-6 inline-flex items-center justify-center rounded text-warm-400 hover:bg-coral/20 hover:text-coral hover-only-action shrink-0" :title="t('studio.dashboard.deleteCreature')" @click.stop="confirmDelete(c)">
+              <button class="w-9 h-9 sm:w-6 sm:h-6 inline-flex items-center justify-center rounded text-warm-400 hover:bg-coral/20 hover:text-coral hover-only-action shrink-0" :title="t('studio.dashboard.deleteCreature')" @click.stop="deleteThing(t, creatureThing(c))">
                 <div class="i-carbon-trash-can kt-text-emphasis sm:kt-text-body" />
               </button>
             </div>
@@ -122,13 +122,15 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from "vue"
-import { ElMessage, ElMessageBox } from "element-plus"
+import { ElMessage } from "element-plus"
 
 import KButton from "@/features/studio/common/KButton.vue"
+import { deleteThing } from "@/features/studio/deleting/deleteThing"
+import { creatureThing } from "@/features/studio/deleting/useThingMenu"
 import NewCreatureDialog from "@/features/studio/dashboard/NewCreatureDialog.vue"
 import NewModuleDialog from "@/features/studio/dashboard/NewModuleDialog.vue"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
-import { creatureAPI, manifestAPI } from "@/features/studio/store/api"
+import { manifestAPI } from "@/features/studio/store/api"
 import { useStudioNav } from "@/features/studio/store/useStudioNav"
 import { inPageLanguage } from "@/platform/api/said"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -228,25 +230,6 @@ async function listInManifest(kind, name) {
       ElMessage.info(t("studio.newModule.manifestSyncAlready", { name }))
     }
     await ws.refresh().catch(() => {})
-  } catch (err) {
-    ElMessage.error(err?.message || String(err))
-  }
-}
-
-async function confirmDelete(c) {
-  try {
-    await ElMessageBox.confirm(t("studio.dashboard.deleteConfirmBody", { name: c.name }), t("studio.dashboard.deleteConfirmTitle"), {
-      confirmButtonText: t("studio.common.delete"),
-      cancelButtonText: t("studio.common.cancel"),
-      type: "warning",
-    })
-  } catch {
-    return // user cancelled
-  }
-  try {
-    await creatureAPI.del(c.name)
-    ElMessage.success(t("studio.dashboard.deletedMessage", { name: c.name }))
-    await ws.refresh()
   } catch (err) {
     ElMessage.error(err?.message || String(err))
   }

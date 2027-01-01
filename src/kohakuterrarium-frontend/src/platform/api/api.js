@@ -707,6 +707,13 @@ export const terrariumAPI = {
     return (await api.post(at, { question })).data
   },
 
+  /** One call with everything it was given and gave back; `which`: the query of `asked_call.py`. */
+  async getCall(id, creature, jobId, which = {}) {
+    const url = `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(creature)}/calls/${encodeTarget(jobId)}`
+    const { data } = await api.get(url, { params: which })
+    return data
+  },
+
   /**
    * Read a creature sub-agent's inner conversation. Identify by live
    * ``job_id``, live-interactive ``name``, or persisted ``name`` + ``run``.
@@ -1244,6 +1251,13 @@ export const filesAPI = {
  *  are kept for the per-creature URL methods.
  */
 export const sessionAPI = {
+  /** The same for a saved session, of its creature `agent`. */
+  async getCall(session, agent, jobId, which = {}) {
+    const url = `/sessions/${encodeTarget(session)}/calls/${encodeTarget(jobId)}`
+    const { data } = await api.get(url, { params: { agent, ...which } })
+    return data
+  },
+
   async getSubagentConversation(session, { parent, jobId, name, run } = {}) {
     const params = { parent }
     if (jobId) params.job_id = jobId

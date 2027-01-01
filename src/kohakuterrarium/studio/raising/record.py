@@ -293,8 +293,15 @@ class Records:
             if folder_key(Path(one.folder).parent) == home
         ]
 
-    def forget(self, folder: str | Path) -> None:
-        self._known.pop(folder_key(folder), None)
+    def forget(self, folder: str | Path) -> Row | None:
+        """Know nothing of it any more; what was known, None when that was nothing."""
+        return _row(self._known.pop(folder_key(folder), None))
+
+    def remember(self, folder: str | Path, row: Row) -> None:
+        """Know again what :meth:`forget` gave, of what is in ``folder`` now."""
+        known = {one.name for one in fields(Raised)}
+        row = {key: value for key, value in row.items() if key in known}
+        self._known[folder_key(folder)] = Raised(**{**row, "folder": str(folder)})
 
     def keys(self) -> list[str]:
         """What tells the creatures apart."""

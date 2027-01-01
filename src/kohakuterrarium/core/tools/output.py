@@ -45,6 +45,11 @@ RECORDED_TOOLS = ("bash", "python")
 # In the metadata of a result that was cut where the tool ran: how, as ``_cut_facts``.
 CUT_THERE = "cut_there"
 
+_CUT_NOTE = re.compile(
+    r"\n\.\.\. \[output truncated: (\d+) of \d+ bytes left out here\. "
+    r"(?:All of it is in (.+?): search it with grep)?"
+)
+
 # The fields of a file part that hold its content.
 _HELD = ("content", "data_base64", "encoding", "is_inline")
 
@@ -249,6 +254,20 @@ def _truncation_note(omitted: int, size: int, line: int, saved_to: str) -> str:
             f"from offset={line} on."
         )
     return f"\n... [output truncated: {omitted} of {size} bytes left out here. {how}]"
+
+
+@dataclass(frozen=True, slots=True)
+class CutNoted:
+    """What the note in a cut output says: the bytes left out, and the file with all of it."""
+
+    left_out: int
+    path: str = ""
+
+
+def cut_noted(text: str) -> CutNoted | None:
+    """What :func:`_truncation_note` wrote into ``text``, or ``None`` for a whole output."""
+    found = _CUT_NOTE.search(text)
+    return CutNoted(int(found[1]), found[2] or "") if found else None
 
 
 def output_stats(

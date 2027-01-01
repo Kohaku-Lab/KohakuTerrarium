@@ -398,6 +398,13 @@ test('every page of the site links its own styles, after those it shares', async
   }
 })
 
+test('the privacy page is where the winget manifests say, in every language, and each page of the site leads to it', async () => {
+  const script = await fs.readFile(path.join(site, '../packaging/winget/write_manifests.py'), 'utf8')
+  assert.ok(files.has(`${pick(script, /"PrivacyUrl": f"\{SITE\}\/([^"]+)"/)}.html`))
+  assert.ok((await read('_redirects')).split('\n').includes('/privacy /en/privacy 302'))
+  for (const code of LANGUAGES) for (const name of ['', '/examples', '/download', '/privacy', '/404']) assert.match(await read(`${code}${name}.html`), new RegExp(`<footer.*href="/${code}/privacy"`, 's'), `${code}${name}`)
+})
+
 test('the site and the docs have one header', async () => {
   for (const code of LANGUAGES) {
     const [own, docs] = await Promise.all([read(`${code}/download.html`), read(`${code}/docs.html`)])

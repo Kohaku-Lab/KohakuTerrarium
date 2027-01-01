@@ -298,6 +298,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("files.read", path=note, **closed)
     child = {"creature_id": alice, "name": "explore", "job_id": None}
     await ask("creatures.read_subagent", **child, run=None)
+    await ask("creatures.call", creature_id=alice, job_id="bash_nobody")
     await ask("creatures.message_subagent", **child, content="go on")
     caller = asdict(UICallContext(7, "", "plugin:counter", alice, True, False))
     await ask("owners.call", context=caller, action="add", args={"n": 3})
@@ -776,6 +777,10 @@ async def _raise_creatures(
     assert await ask("raising.look", at=at) == {"moved_to": "wren"}
     at["folder"] = str(folder.with_name("wren"))
     assert (await ask("raising.look", at=at))["keeper"]["session_id"]
+    looks = (await ask("raising.look", at=at))["looks"]
+    known = await ask("raising.forget", at=at)
+    await ask("raising.remember", at=at, known=known)
+    assert (await ask("raising.look", at=at))["looks"] == looks
     await ask("raising.forget", at=at)
     assert set(engine._session_stores) == running
 

@@ -18,7 +18,10 @@ from kohakuterrarium.parsing import (
     ToolCallEvent,
 )
 from kohakuterrarium.session.history.told import OWED
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+without_typed = deferred("kohakuterrarium.utils.steps.typed:without_typed")
 
 logger = get_logger(__name__)
 
@@ -65,11 +68,12 @@ class AgentRuntimeToolsMixin:
         """Notify output of a tool start with a human-readable preview."""
         _, label = make_job_label(job_id)
         full_args, arg_parts = {}, []
+        shown = without_typed(parse_event.name, parse_event.args or {})
         for k, v in (parse_event.args or {}).items():
             if k.startswith("_"):
                 continue
             full_args[k] = v
-            arg_parts.append(f"{k}={str(v)[:40]}")
+            arg_parts.append(f"{k}={str(shown[k])[:40]}")
         bg_tag = " (bg)" if not is_direct else ""
         metadata = {
             "job_id": job_id,

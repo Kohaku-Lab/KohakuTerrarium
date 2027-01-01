@@ -33,7 +33,8 @@ own typed as YAML, or [Claude Code, Codex and others](connect-agents.md). The di
 
 - **Tool calls and thinking** stand between the text as one folded line, however many they are. It says what runs now and
   what went wrong, and opens to all of them, each with what went in and what came out. While a command runs, it can be
-  moved to the background or stopped.
+  moved to the background or stopped. Where something is too long for the line, **Show all** opens all of it, with a
+  button to copy each part; messages between creatures have it too.
 - **A sub-agent** is a line too, with its tokens and time; its own conversation opens beside the chat.
 - **A file named in the answer** is a link: it opens beside the chat at its line.
 - **Pictures and diagrams** open large: wheel or two fingers to zoom, drag to move, copy, save.

@@ -96,6 +96,8 @@ src/kohakuterrarium-frontend/src/
 
 `features/chat/transcript/` 決定掛載哪些列、怎麼跟著結尾、讀到哪裡，以及怎麼載入較早的訊息。某一處的列需要不同的樣子時，傳入 `draw(row, message, context)`，不加開關。對話的輸入框是 `features/chat/composer/ChatComposer.vue`。
 
+一列裡放不下的文字只顯示開頭（`beginningOf`），下面放一個 `WholeButton`；`useWhole` 打開有全文的視窗。兩者都在 `features/chat/whole/`。一次呼叫傳進去和回來的全部內容經過 `useWholeCall`（`features/chat/tools/`），頁面缺的部分由它向伺服器要。生物打進螢幕的文字顯示成圓點，有人要看才顯示（`argumentRows`）。
+
 對話持續幾個小時時，頁面只留最新的一段（`features/chat/store/history/held.js`），往上捲動時再把前面的讀回來。讀者停在結尾上方，或離開時停在那裡，就什麼都不會放掉。所以 `messagesByTab` 不一定是整段對話，要整段就問伺服器。
 
 對話還在進行時去讀的歷史，可能比較晚才回來。先後順序以紀錄裡的為準，不是看哪個回應最後到：即時的 frame 帶著自己在紀錄裡的位置（`log_position`），每次讀取會說自己讀到哪個位置（`live.position`）；讀到的位置還不到最後顯示的那個 frame，這份歷史就不放上畫面，而是重新要一次（`features/chat/store/history/upToDate.js`）。頁面自己做的、在紀錄裡沒有位置的改動，用 `_changedHere(tab)` 記下來。這裡做了、但紀錄裡還沒有的東西（回答、訊息、widget 的狀態），不管放上哪一份歷史，都蓋在它上面，直到伺服器有了為止。所以新增一種 frame 時，它的處理函式不用另外處理這件事；頁面上新增會改到列的動作，就要呼叫 `_changedHere`。
@@ -126,6 +128,18 @@ src/kohakuterrarium-frontend/src/
 ## 太舊的瀏覽器
 
 `index.html` 裡有一小段 script，檢查頁面少不了、舊瀏覽器卻沒有的東西：`Array.findLast`（Chrome 97、Firefox 104）和正規表示式的 lookbehind（Safari 16.4）。缺了其中一樣，或頁面自己的程式碼讀不懂時，它會載入 `public/old-browser.js`，告訴使用者瀏覽器太舊。這兩段都是 2009 年的 JavaScript，不用頁面上的任何東西。第一個畫面或對話如果開始用更新的功能，就把它加進這個檢查，也要提高 Android App 裡 `BrowserPart.java` 的 `OLDEST`。
+
+## iPhone 網頁的最上緣
+
+在 iOS 27 上，從主畫面打開的網頁，系統會把最上面模糊掉，連第一行也一起；除非在那裡找到一個元素，能拿它的顏色當時鐘那一行的底色。
+這個元素就是 `index.html` 裡的 `.kt-top-edge`。它什麼都不畫，Safari 直接讀樣式裡的 `background-color`。
+
+- Safari 看的是最上緣往下 4 px、左右正中間的位置，要找 `position: fixed` 或 `sticky`、和螢幕一樣寬、高度超過 10 px、
+  而且不透明的元素。疊在上面的先算，所以它疊在所有東西上面。
+- 從主畫面打開時 `env(safe-area-inset-top)` 是 0，所以這裡的高度都不靠它。
+- 換顏色時，`paintTopEdge()`（`platform/device/topEdge.js`）會把它重新放進網頁：固定位置的元素出現或消失，
+  Safari 就會再看一次。最上面的橫條用 `useTopBar` 就會做到，自己有底色的整頁則用 `useTopEdge`。
+- 不用 Vue 的頁面（配對、agent 登入、登入完成）各有自己的 `.edge`。
 
 ## 手指和 `hover:`
 

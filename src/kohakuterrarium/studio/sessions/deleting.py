@@ -32,7 +32,6 @@ from kohakuterrarium.studio.persistence.recently_deleted.putting import (
 )
 from kohakuterrarium.studio.persistence.store import session_targets_of
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
-from kohakuterrarium.studio.sessions.deletion import older_worker
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.studio.sessions.stop.remote import stop_absent
 from kohakuterrarium.terrarium.multi_node.away.stopped_sessions import absent_sessions
@@ -40,7 +39,7 @@ from kohakuterrarium.terrarium.multi_node.channels.replication import forget_gra
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
-from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.logging import get_logger
 
@@ -51,6 +50,7 @@ if TYPE_CHECKING:
 
 delete_desks_of = deferred("kohakuterrarium.computer.desks:delete_desks_of")
 desks_of = deferred("kohakuterrarium.computer.desks:desks_of")
+older_worker = deferred_module("kohakuterrarium.studio.sessions.deletion.older_worker")
 
 logger = get_logger(__name__)
 

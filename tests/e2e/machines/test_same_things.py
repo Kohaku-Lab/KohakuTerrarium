@@ -8,6 +8,10 @@ the desk is told of its channel like one here. Then the worker is ended: its ses
 in the list as one that is away, with the question it asked, and runs again once the
 worker does, with its open question.
 
+A team that began on the desk is listed in the project it works in, and counted there,
+from its start on, after both were started again, and where an older KT had named another
+folder. It can be taken to another project.
+
 A plugin that remembers its sessions hears the same of them on both machines: the user
 put one away, then deleted it.
 
@@ -18,13 +22,18 @@ start, and whether they ask before changes, wherever the user says so.
 """
 
 import json
+from contextlib import closing
 from copy import copy
 from pathlib import Path
 
 import pytest
+from kohakuvault import KVault
 from websockets.sync.client import connect
 
-from tests.e2e._kt import Kt, Server, free_port
+from kohakuterrarium.studio.persistence.session_index import sidecar_path_for
+from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
+from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
+from tests.e2e._kt import Kt, Server, free_port, wait_until_free
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(300)
@@ -256,6 +265,104 @@ def test_a_session_elsewhere_does_what_one_here_does(tmp_path):
         wait_until_sync(lambda: not answerable(), what="nothing to answer there")
         with desk.start("lab-client", *join):
             wait_until_sync(answerable, what="the question again", timeout=60)
+
+
+def _as_an_older_kt_left(host: Kt, desk: Kt) -> None:
+    """Every file names the folder in which the desk was started, and the index too."""
+    for kt in (host, desk):
+        for path in kt.sessions(".kohakutr"):
+            wait_until_free(path)
+            with closing(KVault(str(path), table="meta")) as meta:
+                meta.enable_auto_pack()
+                meta["pwd"] = str(desk.work)
+    with closing(SessionIndex(sidecar_path_for(host.home / "sessions"))) as index:
+        for row in index.stored():
+            kept = {name: row[name] for name in row if not name.startswith("_")}
+            index.upsert(SessionIndexEntry.from_dict({**kept, "pwd": str(desk.work)}))
+    with closing(KVault(str(index.path), table="meta")) as meta:
+        meta.delete("teams_placed")
+
+
+def test_a_team_elsewhere_is_listed_where_it_works(tmp_path):
+    host, desk = (Kt(tmp_path / name, SCRIPT) for name in ("host", "desk"))
+    for name in ("ann", "bob"):
+        (host.home / "team" / name).mkdir(parents=True)
+        (host.home / "team" / name / "config.yaml").write_text(
+            f"name: {name}\nsystem_prompt: You help.\ntool_format: bracket\n"
+        )
+    recipe = host.home / "team" / "terrarium.yaml"
+    recipe.write_text(
+        "terrarium: {name: crew, creatures: ["
+        "{name: ann, base_config: ./ann}, {name: bob, base_config: ./bob}]}\n"
+    )
+    door, port = f"127.0.0.1:{free_port()}", free_port()
+    lab = ("--mode", "lab-host", "--lab-token", TOKEN, "--lab-bind", door)
+    join = ("--host", f"ws://{door}", "--token", TOKEN, "--name", DESK)
+
+    def team(server: Server) -> dict | None:
+        rows = server.get("/api/sessions/open")
+        return next((one for one in rows if one["config_name"] == "crew"), None)
+
+    def places(server: Server) -> tuple[list, dict]:
+        """Where the lists have the team, and how many sessions each project counts."""
+        listed = [
+            server.get("/api/sessions/open", **how) for how in ({}, {"running": True})
+        ]
+        projects = server.get("/api/projects")["projects"]
+        counts = {Path(one["path"]).name: one["session_count"] for one in projects}
+        rows = [one for rows in listed for one in rows if one["is_live"]]
+        return [(one["project"] or {}).get("name") for one in rows], counts
+
+    def is_in(server: Server, name: str) -> None:
+        def says_so() -> bool:
+            rows, counts = places(server)
+            return rows == [name, name] and {k for k, n in counts.items() if n} == {
+                name
+            }
+
+        wait_until_sync(says_so, what=f"every list to have it in {name}", timeout=60)
+
+    def saved(server: Server) -> dict | None:
+        rows = server.get("/api/sessions")["sessions"]
+        return next((one for one in rows if one["pwd"] and one["node_id"]), None)
+
+    def began(server: Server, name: str) -> dict:
+        (desk.work / name).mkdir()
+        return server.post(
+            "/api/projects", {"path": str(desk.work / name), "node": DESK}
+        )
+
+    with host.serve(*lab, port=port) as server, desk.start("lab-client", *join):
+        wait_until_sync(
+            lambda: server.get("/api/lab/status")["clients"], what="the worker"
+        )
+        began(server, "shop")
+        body = {"config_path": str(recipe), "pwd": str(desk.work / "shop")}
+        made = server.post("/api/sessions/active/terrarium", {**body, "on_node": DESK})
+        is_in(server, "shop")
+        for one in made["creatures"]:
+            at = f"/api/sessions/{made['session_id']}/creatures/{one['creature_id']}"
+            server.post(f"{at}/chat", {"message": "hello"})
+        wait_until_sync(lambda: saved(server), what="the copy of the host")
+        assert Path(saved(server)["pwd"]).name == "shop"
+        is_in(server, "shop")
+
+    _as_an_older_kt_left(host, desk)
+    with host.serve(*lab, port=port) as server:
+        wait_until_sync(lambda: saved(server), what="the saved team")
+        assert Path(saved(server)["pwd"]).name == "shop"
+        with desk.start("lab-client", *join):
+            wait_until_sync(
+                lambda: (team(server) or {}).get("is_live"), what="it to come back"
+            )
+            is_in(server, "shop")
+            blog = began(server, "blog")
+            name = team(server)["saved_name"] or team(server)["runtime_id"]
+            answer = server.http.put(
+                f"/api/sessions/{name}/project", json={"project_id": blog["id"]}
+            )
+            assert answer.status_code < 300, answer.text
+            is_in(server, "blog")
 
 
 RECALL = """

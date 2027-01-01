@@ -8,6 +8,7 @@ in this package.
 
 from kohakuterrarium.api.routes.catalog import builtins as catalog_builtins
 from kohakuterrarium.api.routes.catalog.creatures import creatures as catalog_creatures
+from kohakuterrarium.api.routes.catalog.creatures import deleted as catalog_deleted
 from kohakuterrarium.api.routes.catalog import manifest as catalog_manifest
 from kohakuterrarium.api.routes.catalog import modules as catalog_modules
 from kohakuterrarium.api.routes.catalog import schema as catalog_schema
@@ -39,6 +40,7 @@ def build_studio_router() -> Router:
         prefix="/workspace/manifest",
         tags=["studio.manifest"],
     )
+    r.include_router(catalog_deleted.router, tags=["studio.deleted"])
     r.include_router(
         catalog_creatures.router,
         prefix="/creatures",

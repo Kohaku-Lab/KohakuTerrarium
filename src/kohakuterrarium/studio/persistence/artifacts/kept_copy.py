@@ -35,6 +35,7 @@ from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.terrarium.multi_node.away.absent import missed_creature
 from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.studio.persistence.viewer.calls import build_call_payload
 from kohakuterrarium.studio.persistence.viewer.subagents import (
     build_subagent_conversation_payload,
 )
@@ -110,6 +111,14 @@ class KeptCopy:
         if event is None:
             raise KeyError(f"event {event_id} not found")
         return {"event": event, "creature_id": self.creature_id}
+
+    async def call(self, job_id: str, **which: Any) -> dict[str, Any]:
+        """One call with everything it was given and gave back."""
+        return await self._read(
+            lambda store: build_call_payload(
+                store, self.graph_id, agent=self.record_key, job_id=job_id, **which
+            )
+        )
 
     async def list_pearls(self, branch_view: dict | None = None) -> dict[str, Any]:
         """Its pearls, on the branch it shows unless another one is given."""

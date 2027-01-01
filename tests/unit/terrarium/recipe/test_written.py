@@ -123,7 +123,7 @@ _OTHER = {
     "output_wiring": [OutputWiringEntry(to="bob", prompt="p", allow_self_trigger=True)],
 }
 _PLACES = "name agent_path package_config_refs config_place notes llm_is_picked fallback_settings"
-_TOLD_ELSEWHERE = "spawn system_prompt_file prompt_context_files"
+_TOLD_ELSEWHERE = "of_session spawn system_prompt_file prompt_context_files"
 
 
 @pytest.mark.parametrize(

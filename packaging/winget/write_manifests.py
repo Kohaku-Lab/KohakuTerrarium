@@ -20,7 +20,7 @@ import re
 import sys
 from pathlib import Path
 
-SCHEMA = "1.10.0"
+SCHEMA = "1.28.0"
 SITE = "https://terrarium.kohaku-lab.org"
 REPOSITORY = "https://github.com/Kohaku-Lab/KohakuTerrarium"
 
@@ -29,10 +29,18 @@ LOCALE = {
     "Publisher": "Kohaku-Lab",
     "PublisherUrl": "https://github.com/Kohaku-Lab",
     "PublisherSupportUrl": f"{REPOSITORY}/issues",
+    "PrivacyUrl": f"{SITE}/en/privacy",
     "License": "KohakuTerrarium License 1.0",
     "LicenseUrl": f"{REPOSITORY}/blob/main/LICENSE",
     "Tags": ["agent", "ai", "llm", "multi-agent"],
 }
+
+
+def listed(name: str, shown: str, version: str) -> list[dict]:
+    """The entry in the list of apps; its version only where winget has another one."""
+    return [
+        {"DisplayName": name} | ({} if shown == version else {"DisplayVersion": shown})
+    ]
 
 
 def desktop(version: str) -> tuple[str, dict, dict]:
@@ -43,9 +51,7 @@ def desktop(version: str) -> tuple[str, dict, dict]:
         "Scope": "user",
         "UpgradeBehavior": "install",
         "ProductCode": "KohakuTerrarium",
-        "AppsAndFeaturesEntries": [
-            {"DisplayName": "KohakuTerrarium", "DisplayVersion": core}
-        ],
+        "AppsAndFeaturesEntries": listed("KohakuTerrarium", core, version),
     }
     words = {
         "PackageName": "KohakuTerrarium",
@@ -63,7 +69,7 @@ def terminal(version: str) -> tuple[str, dict, dict]:
         # KEY in src/kohakuterrarium/launcher/listing.py
         "ProductCode": "KohakuTerrarium-terminal",
         "Commands": ["kt", "kt-ui", "kt-cli", "kt-tui", "kt-link"],
-        "AppsAndFeaturesEntries": [{"DisplayName": name, "DisplayVersion": version}],
+        "AppsAndFeaturesEntries": listed(name, version, version),
     }
     words = {
         "PackageName": name,

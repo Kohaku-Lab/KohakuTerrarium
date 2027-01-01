@@ -95,6 +95,20 @@ export const manifestAPI = {
   sync: (kind, name) => run(() => http.post("/workspace/manifest/sync", { kind, name })),
 }
 
+const placeOf = ({ kind, name }) =>
+  ["creatures", "teams"].includes(kind)
+    ? `/${kind}/${encodeURIComponent(name)}`
+    : `/modules/${kind}/${encodeURIComponent(name)}`
+
+/** Deleting a creature, a team or a part, `{kind, name}` with the name of its folder or file. */
+export const deletedAPI = {
+  /**
+   * `{name, aside, days, users: {creatures, teams, gems}, together}`: `together` was in the same file, and
+   * `aside` brings it back (`state/studio/deletedThings`), "" when it is gone for good.
+   */
+  put: (thing) => run(() => http.delete(placeOf(thing), { timeout: SLOW_READ_TIMEOUT_MS })),
+}
+
 const promptAt = (name, rel) =>
   `/creatures/${encodeURIComponent(name)}/prompts/${rel.split("/").map(encodeURIComponent).join("/")}`
 
@@ -105,7 +119,6 @@ export const creatureAPI = {
   save: (name, body) => run(() => http.put(`/creatures/${encodeURIComponent(name)}`, body)),
   /** Copy it into the caller's own project: the copy, and the `root` it is in. */
   copy: (name) => run(() => http.post(`/creatures/${encodeURIComponent(name)}/copy`)),
-  del: (name) => run(() => http.delete(`/creatures/${encodeURIComponent(name)}?confirm=true`)),
   readPrompt: (name, rel) => run(() => http.get(promptAt(name, rel))),
   writePrompt: (name, rel, content) => run(() => http.put(promptAt(name, rel), { content })),
 }

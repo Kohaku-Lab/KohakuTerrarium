@@ -73,6 +73,7 @@ ROUTES: dict[tuple[str, str], dict] = {
         "json": {"action": "submit", "values": {}, "ts": 1.0},
     },
     ("GET", "/drives"): {},
+    ("GET", "/calls/{job_id}"): {"path": "/calls/j1", "params": {"agent": "alice"}},
     ("GET", "/subagents"): {},
     ("GET", "/subagents/conversation"): {
         "params": {"parent": "alice", "name": "x", "run": 0}
@@ -121,6 +122,7 @@ ROUTES: dict[tuple[str, str], dict] = {
 # The sessions of this test lack what these need, so their own answer is an error.
 INCOMPLETE = {
     "/history/{target}/detail",
+    "/calls/{job_id}",
     "/subagents/conversation",
     "/project",
     "/questions/{question}/decline",

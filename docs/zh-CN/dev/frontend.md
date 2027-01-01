@@ -99,6 +99,8 @@ src/kohakuterrarium-frontend/src/
 
 挂载哪些行、跟随末尾、读者看到了哪里、分页，都在 `features/chat/transcript/` 里。某个地方需要不一样的行，就传一个 `draw(row, message, context)`，不要加开关。对话的输入框是 `features/chat/composer/ChatComposer.vue`。
 
+一行里放不下的文字只显示开头（`beginningOf`），下面放一个 `WholeButton`；`useWhole` 打开显示全文的窗口。两者都在 `features/chat/whole/` 里。一次调用传入和返回的全部内容走 `useWholeCall`（`features/chat/tools/`），页面缺的部分由它向服务器要。生物输入到屏幕里的文字显示成圆点，有人要看时才显示（`argumentRows`）。
+
 一个对话连续跑了几个小时后，页面只留最新的一段（`features/chat/store/history/held.js`）；更早的内容等有人往上滚时再读回来。读者停在末尾上方时，或者离开时停在那里，什么都不会被丢掉。所以 `messagesByTab` 从来不保证是完整的聊天记录：要完整的就问服务器。
 
 对话还在进行时读历史，读到的可能是旧的。以什么为准，看的是日志里的顺序，而不是哪个响应最后到：实时帧带着自己在日志里的位置（`log_position`），一次读取会说明它读到了哪个位置（`live.position`）；没读到页面上最后显示的那一帧的，不采用，重新请求一次（`features/chat/store/history/upToDate.js`）。页面自己做的、日志里没有位置的改动，用 `_changedHere(tab)` 记下来。在这里做过、日志里还没有的东西（一个回答、一条消息、某个小组件的状态），在服务器拿到之前一直盖在每一份历史上面。所以新增一种帧的处理函数不用自己操心；页面上新增一个会改动行的操作，要调用 `_changedHere`。
@@ -133,6 +135,18 @@ src/kohakuterrarium-frontend/src/
 ## 太旧的浏览器
 
 `index.html` 里有一小段 script，检查页面少不了、旧浏览器却没有的东西：`Array.findLast`（Chrome 97、Firefox 104）和正则表达式的 lookbehind（Safari 16.4）。缺了其中一样，或者页面自己的代码读不懂时，它会加载 `public/old-browser.js`，告诉用户浏览器太旧。这两段都是 2009 年的 JavaScript，不用页面上的任何东西。第一个画面或对话如果开始用更新的功能，就把它加进这个检查，也要提高 Android 应用里 `BrowserPart.java` 的 `OLDEST`。
+
+## iPhone 页面的最上缘
+
+在 iOS 27 上，从主屏幕打开的页面，系统会把最上面模糊掉，连第一行也一起；除非在那里找到一个元素，能用它的颜色作时钟那一行的底色。
+这个元素就是 `index.html` 里的 `.kt-top-edge`。它什么都不画，Safari 直接读取样式里的 `background-color`。
+
+- Safari 看的是最上缘往下 4 px、左右正中间的位置，要找 `position: fixed` 或 `sticky`、和屏幕一样宽、高度超过 10 px、
+  而且不透明的元素。叠在上面的先算，所以它叠在所有东西上面。
+- 从主屏幕打开时 `env(safe-area-inset-top)` 是 0，所以这里的高度都不靠它。
+- 换颜色时，`paintTopEdge()`（`platform/device/topEdge.js`）会把它重新放进页面：固定位置的元素出现或消失，
+  Safari 就会再看一次。最上面的横条用 `useTopBar` 就会做到，自己有底色的整页则用 `useTopEdge`。
+- 不用 Vue 的页面（配对、agent 登录、登录完成）各有自己的 `.edge`。
 
 ## 手指和 `hover:`
 

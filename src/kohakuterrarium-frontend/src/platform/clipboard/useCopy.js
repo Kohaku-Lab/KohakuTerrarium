@@ -15,13 +15,15 @@ export function useCopy({ write = copyText } = {}) {
   const copied = ref("")
   let timer = 0
 
-  /** Copy `text`; resolves to whether it is in the clipboard. */
+  /** Copy `text`, or what a promise of it gives; resolves to whether it is in the clipboard. */
   async function copy(text) {
-    const value = String(text ?? "")
+    const later = typeof text?.then === "function"
+    let value = later ? text : String(text ?? "")
     clearTimeout(timer)
     copied.value = ""
     try {
       await write(value)
+      value = await value
     } catch {
       ElMessage.error(t("chat.copyFailed"))
       return false

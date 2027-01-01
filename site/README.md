@@ -74,6 +74,9 @@ package needs a deploy. It hands on only what `src/get/places.mjs` and the marke
 - `/{lang}/examples/session` is one session from start to end: a timeline of the same story, then seven
   recorded moments, each told in words beside the place in KT where it happens.
 - `/{lang}/download` has every file.
+- `/{lang}/privacy` says what KT sends, to whom and when, and what this site and GitHub get. `/en/privacy` is the
+  address the winget manifests name (`packaging/winget/write_manifests.py`): it stays. What KT sends changed? Then the
+  page changes in the same commit, with its date.
 - `/{lang}/whats-new/3.0` is the story of 3.0 and, at `#all`, every change since 2.2.7. `NEWS` in `src/menu.mjs`
   names the languages it is written in. The menu of the others leads to the first of these and says so, and
   their own address redirects there.

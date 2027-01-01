@@ -91,6 +91,7 @@ import AssistantText from "@/features/chat/message/row/AssistantText.vue"
 import ConversationMessage from "@/features/chat/message/row/ConversationMessage.js"
 import { runWriters } from "@/features/chat/subagent/runWriters"
 import { provideToldBy } from "@/features/chat/subagent/toldBy"
+import { provideCallsOf } from "@/features/chat/tools/useWholeCall"
 import "@/features/chat/message/row/chat-transcript-section.css"
 
 const props = defineProps({
@@ -116,6 +117,7 @@ const emit = defineEmits(["back", "metadata"])
 const { t } = useI18n()
 const markdownOrigin = pageOrigin()
 provideToldBy(() => props.name)
+provideCallsOf(() => ({ live: props.live, session: props.sessionId, agent: props.parent, job: props.jobId }))
 
 function renderText(content, breaks = false, options = null) {
   if (options?.assistant) {

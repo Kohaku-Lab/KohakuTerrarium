@@ -1,7 +1,7 @@
 <template>
   <div class="overflow-hidden min-w-0" :data-calls="tc.id" :class="bare ? '' : tc.kind === 'subagent' ? 'rounded-lg border border-taaffeite/25 dark:border-taaffeite/30' : 'rounded-lg border border-sapphire/20 dark:border-sapphire/25'">
     <template v-if="!bare">
-      <LineHead :kind="tc.kind" :expanded="expanded" :heard="heardAs" :opens="Boolean(tc.result || tc.tools_used?.length || tc.children?.length || tc.status === 'running')" @press="press">
+      <LineHead :kind="tc.kind" :expanded="expanded" :heard="heardAs" :opens="Boolean(tc.result || tc.tools_used?.length || tc.children?.length || tc.status === 'running' || hasArgs)" @press="press">
         <CallWords :tc="tc" :expanded="expanded" />
       </LineHead>
       <CallNotes :tc="tc" />
@@ -19,6 +19,7 @@
     <!-- Expanded content -->
     <div v-if="expanded" class="border-t min-w-0" :class="tc.kind === 'subagent' ? 'border-taaffeite/15 dark:border-taaffeite/20' : 'border-sapphire/15 dark:border-sapphire/20'">
       <p v-if="said" class="m-0 px-3 pt-2 kt-text-caption break-words text-warm-700 dark:text-warm-200 bg-sapphire/4 dark:bg-sapphire/6" data-testid="tool-said">{{ said }}</p>
+      <CallArguments v-if="showsGiven" v-model:typed="typed" :rows="rows" :class="tc.kind === 'subagent' ? 'border-b border-taaffeite/15 dark:border-taaffeite/20 bg-taaffeite/4 dark:bg-taaffeite/6' : 'border-b border-sapphire/15 dark:border-sapphire/20 bg-sapphire/4 dark:bg-sapphire/6'" />
       <template v-if="tc.kind === 'subagent'">
         <!-- Sub-agent nested tool calls (warm recessed bg — sapphire tool items pop against it) -->
         <div v-if="tc.children?.length" ref="childrenEl" class="px-2 py-1.5 space-y-1 bg-warm-100 dark:bg-warm-800/80 border-b border-taaffeite/15 dark:border-taaffeite/20 max-h-48 overflow-y-auto overflow-x-hidden min-w-0" @scroll="onChildrenScroll">
@@ -41,6 +42,8 @@
         </div>
         <div v-else-if="tc.status === 'interrupted'" class="px-3 py-2 kt-text-caption text-amber dark:text-amber-light bg-amber/6 dark:bg-amber/10">{{ t("chat.call.interrupted") }}</div>
         <div v-else-if="tc.status === 'running'" class="px-3 py-2 kt-text-caption text-warm-400 bg-taaffeite/4 dark:bg-taaffeite/6">{{ away ? t("machine.callAway", { machine: awayAt }) : t("chat.call.running") }}</div>
+        <p v-if="isLost" class="m-0 px-3 py-1 kt-text-caption text-warm-500" data-test="call-lost">{{ t("chat.whole.only") }}</p>
+        <WholeButton v-if="isCut" class="px-3 bg-taaffeite/8 dark:bg-taaffeite/12 w-full" @open="openWhole" />
         <!-- Sub-agent stats bar (solid dark strip) -->
         <div v-if="tc.turns || tc.total_tokens || tc.duration || tc.status === 'running'" class="px-3 py-1 kt-text-micro text-taaffeite-shadow dark:text-taaffeite-light font-mono border-t border-taaffeite/20 dark:border-taaffeite/25 bg-taaffeite/15 dark:bg-taaffeite/20 flex flex-wrap gap-x-3">
           <span v-if="tc.status !== 'running' && tc.turns">{{ t("chat.call.turns", { count: tc.turns }) }}</span>
@@ -83,7 +86,7 @@
             </div>
           </template>
           <template v-else>
-            {{ ended || tc.result || (away ? t("machine.callAway", { machine: awayAt }) : t("chat.call.noOutput")) }}
+            {{ ended || resultShown.text || (away ? t("machine.callAway", { machine: awayAt }) : t("chat.call.noOutput")) }}
           </template>
         </div>
         <div v-if="tc.resultMeta?.truncated" class="px-3 py-1 kt-text-micro border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/8 dark:bg-sapphire/10 text-amber-shadow dark:text-amber-light font-mono">
@@ -96,12 +99,14 @@
           </a>
         </div>
       </template>
+      <p v-if="isLost && tc.kind !== 'subagent'" class="m-0 px-3 py-1 kt-text-caption text-warm-500 bg-sapphire/4 dark:bg-sapphire/6" data-test="call-lost">{{ t("chat.whole.only") }}</p>
+      <WholeButton v-if="isCut && tc.kind !== 'subagent'" class="px-3 w-full border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/4 dark:bg-sapphire/6" @open="openWhole" />
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, inject } from "vue"
+import { computed, inject, unref } from "vue"
 
 import { signsShown } from "@/design/format/signs"
 
@@ -119,11 +124,18 @@ import { useI18n } from "@/platform/i18n/i18n"
 import { SubagentConversationPanel } from "@/features/chat/subagent/lazyPanel"
 import SubagentUsage from "./SubagentUsage.vue"
 import { builtinToolBody } from "./bodies/builtinToolBodies.js"
+import CallArguments from "./given/CallArguments.vue"
+import { placeInChat, provideCallsOf, useWholeCall } from "./useWholeCall.js"
+import { useOverflows } from "@/design/dom/useOverflows"
+import { beginningOf } from "@/features/chat/whole/beginning"
+import { useWhole } from "@/features/chat/whole/useWhole"
+import WholeButton from "@/features/chat/whole/WholeButton.vue"
 import { isMediaPinned } from "./pinnedMedia.js"
 import RefusedRow from "@/features/chat/message/refused/RefusedRow.vue"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import { MediaImage } from "@/features/markdown/media/MediaPreview.js"
 import GivenFile from "@/features/chat/message/given/GivenFile.vue"
+import { extractTextContent } from "./callResult.js"
 import { useCallState } from "./line/callState.js"
 import CallNotes from "./line/CallNotes.vue"
 import CallWords from "./line/CallWords.vue"
@@ -164,8 +176,9 @@ const artifactLinks = computed(() =>
 )
 
 const convOpen = ref(false)
-const conversationLive = computed(() => !String(chat._instanceId || "").startsWith("session:"))
-const conversationSessionId = computed(() => (conversationLive.value ? chat._instanceGraphId || "" : String(chat._instanceId || "").slice("session:".length)))
+const ownPlace = computed(() => placeInChat(chat, unref(messageTab)))
+const conversationLive = computed(() => ownPlace.value.live)
+const conversationSessionId = computed(() => ownPlace.value.session)
 function toggleConversation() {
   convOpen.value = !convOpen.value
 }
@@ -184,6 +197,35 @@ function toggleChild(index) {
 const NEAR_BOTTOM_PX = 32
 const childrenEl = ref(null)
 const resultEl = ref(null)
+
+// ── What the call was given, and the way to all of it ──
+// The most of a result that is drawn in the row, which scrolls in its box.
+const RESULT = { lines: 300, chars: 20000 }
+const whole = useWholeCall(() => props.tc)
+const openWindow = useWhole()
+provideCallsOf(() => ({ ...ownPlace.value, job: props.tc.jobId, calls: props.tc.children }))
+const typed = ref(false)
+const hasArgs = computed(() => Object.keys(props.tc.args || {}).length > 0)
+const rows = computed(() => whole.rows(typed.value))
+/** A body of its own shows what the call was about in its own way. */
+const hasBody = computed(() => props.tc.kind !== "subagent" && !refusedCall.value && Boolean(toolRenderer.value))
+const showsGiven = computed(() => rows.value.length > 0 && !hasBody.value)
+const resultShown = computed(() => beginningOf(whole.came.value ? whole.text.value : extractTextContent(props.tc.result), RESULT))
+const overflows = useOverflows(resultEl)
+/** What is cut and kept nowhere. */
+const isLost = computed(() => whole.lost.value && props.tc.status !== "running")
+const isCut = computed(() => {
+  if (whole.lost.value) return false
+  return whole.lacks.value || (hasBody.value && rows.value.length > 0) || overflows.value || resultShown.value.cut || Boolean(whole.cut.value) || rows.value.some((row) => beginningOf(row.text).cut)
+})
+const openWhole = () => openWindow(whole.windowProps())
+
+// The line of a call inside a sub-agent is the beginning of it; the rest comes when it is opened.
+watch(
+  () => props.expanded && props.tc.kind !== "subagent" && Boolean(props.tc.args?.info) && props.tc.status,
+  (asks) => asks && whole.lacks.value && whole.load().catch(() => {}),
+  { immediate: true },
+)
 const childrenFollow = ref(true)
 const resultFollow = ref(true)
 

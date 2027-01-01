@@ -1,5 +1,7 @@
 """Move the files of sessions into a folder of their own and back, all or none (blocking).
 
+What Studio deletes goes the same way, with a shelf that tells where it came from.
+
 A *shelf* is a folder in the session folder, and each *entry* of it one folder with
 sessions that went together. Their files have the places in it that they had in the
 session folder, so that by hand they come back by moving them one shelf up. A move that
@@ -24,14 +26,15 @@ from kohakuterrarium.session.files import is_session_file_name, stem_of_name
 from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.utils.file.atomic import read_json, write_json
 from kohakuterrarium.utils.file.beside import read_beside
+from kohakuterrarium.utils.deleted import ABOUT, DELETED
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-ABOUT = "about.json"
-# The shelf of the sessions that a user deleted.
-DELETED = "Recently deleted"
+# In ``about.json``: where files came from that are no sessions. Only a shelf of KT's own
+# may say so, see :func:`entries`.
+ROOT = "root"
 
 _LOCK = ".lock"
 _GOING = ".going-"
@@ -92,8 +95,9 @@ class Entry:
 
     @property
     def root(self) -> Path:
-        """The session folder that the files came from."""
-        return self.folder.parent.parent
+        """The folder that the files came from: that of the sessions, unless told."""
+        told = self.about.get(ROOT)
+        return Path(told) if told else self.folder.parent.parent
 
     @property
     def is_whole(self) -> bool:
@@ -156,7 +160,7 @@ def bring_back(entry: Entry) -> dict[str, Path]:
     is held, then all stay here, and ``NotFoundError`` when nothing is here any more.
     """
     with _alone(entry.folder.parent):
-        found = _read(entry.folder)
+        found = _read(entry.folder, ROOT in entry.about)
         if found is None or (entry := _settled(found)) is None:
             raise NotFoundError("This conversation is not among the deleted ones")
         names = _free_names(entry)
@@ -188,15 +192,18 @@ def drop(entry: Entry) -> None:
             _remove(entry.folder)
 
 
-def entries(shelf: Path) -> list[Entry]:
-    """What lies in ``shelf``, the oldest first; a move that was cut off is finished."""
-    found = [one for folder in _folders(shelf) if (one := _read(folder))]
+def entries(shelf: Path, *, rooted: bool = False) -> list[Entry]:
+    """What lies in ``shelf``, the oldest first; a move that was cut off is finished.
+
+    ``rooted`` is a shelf whose entries tell their :data:`ROOT`; any other has none of these.
+    """
+    found = [one for folder in _folders(shelf) if (one := _read(folder, rooted))]
     if any(_is_cut(one) for one in found):
         with _alone(shelf):
             found = [
                 one
                 for folder in _folders(shelf)
-                if (read := _read(folder)) and (one := _settled(read))
+                if (read := _read(folder, rooted)) and (one := _settled(read))
             ]
     return sorted(found, key=lambda one: one.about.get("at") or 0)
 
@@ -278,9 +285,11 @@ def _folders(shelf: Path) -> list[Path]:
         return []
 
 
-def _read(folder: Path) -> Entry | None:
+def _read(folder: Path, rooted: bool = False) -> Entry | None:
     """The entry in ``folder``; None for a folder that is none."""
     if (about := read_json(folder / ABOUT)) is None:
+        return None
+    if isinstance(about, dict) and (ROOT in about) is not rooted:
         return None
     try:
         entry = Entry(folder, about)
@@ -377,6 +386,8 @@ def _free_names(entry: Entry) -> dict[str, str]:
     """The new names of those sessions whose own is in use again."""
     names: dict[str, str] = {}
     folders = (entry.root, entry.root / MIRROR_FOLDER)
+    if ROOT in entry.about:
+        folders = ()
     for one in entry.families:
         for number in count(1):
             name = one.name if number == 1 else f"{one.name}-{number}"
@@ -491,6 +502,7 @@ def _alone(shelf: Path) -> Iterator[None]:
 __all__ = [
     "ABOUT",
     "DELETED",
+    "ROOT",
     "Entry",
     "Family",
     "bring_back",

@@ -114,6 +114,7 @@ from kohakuterrarium.api.routes.attach import policies as attach_policies
 from kohakuterrarium.api.routes.catalog import builtins as catalog_builtins
 from kohakuterrarium.api.routes.catalog import commands as catalog_commands
 from kohakuterrarium.api.routes.catalog.creatures import creatures as catalog_creatures
+from kohakuterrarium.api.routes.catalog.creatures import deleted as catalog_deleted
 from kohakuterrarium.api.routes.catalog.creatures import scan as catalog_creatures_scan
 from kohakuterrarium.api.routes.catalog import extensions as catalog_extensions
 from kohakuterrarium.api.routes.catalog import manifest as catalog_manifest
@@ -735,6 +736,7 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     app.include_router(
         catalog_creatures.router, prefix="/api/catalog/creatures", tags=["catalog"]
     )
+    app.include_router(catalog_deleted.router, prefix="/api/catalog", tags=["catalog"])
     app.include_router(
         catalog_modules.router, prefix="/api/catalog/modules", tags=["catalog"]
     )

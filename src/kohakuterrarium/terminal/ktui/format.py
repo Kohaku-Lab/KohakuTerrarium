@@ -11,6 +11,10 @@ from rich.cells import cell_len, set_cell_size
 import kohakuterrarium.studio.setup.texts as texts
 from kohakuterrarium.builtins.command_words.trigger import trigger_name
 from kohakuterrarium.builtins.command_words.turn_error import said_in_short
+from kohakuterrarium.builtins.plugins.permgate.arguments import (
+    describe_args,
+    shown_args,
+)
 from kohakuterrarium.terminal.ktui.words import many, say
 from kohakuterrarium.core.constants import NO_MODEL
 from kohakuterrarium.core.compact.aim import IDLE
@@ -24,6 +28,7 @@ from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.inbound import CRASHED, RESTARTED
 from kohakuterrarium.studio.gems.talk.kinds import reason
+from kohakuterrarium.utils.steps.typed import without_typed
 from kohakuterrarium.utils.wording.answered import answered_line
 from kohakuterrarium.utils.wording.plain import plain_text
 from kohakuterrarium.utils.wording.signs import signs_shown
@@ -107,11 +112,13 @@ def said_line(text: Any, limit: int = 80) -> str:
 def args_preview(tool: str, args: Any, limit: int = 72) -> str:
     """The identifying argument of a tool call, or a compact ``k=v`` list."""
     if not isinstance(args, dict) or not args:
+        args = without_typed(tool, args)
         return _arg_line(args, limit) if isinstance(args, str) else ""
     if tool in _STEPS:
         listed, does = _STEPS[tool]
         if text := _steps_text(args.get(listed), does):
             return _arg_line(text, limit)
+    args = without_typed(tool, args)
     for key in _KEY_ARGS.get(tool, ()):
         if args.get(key):
             return _arg_line(args[key], limit)
@@ -124,6 +131,22 @@ def args_preview(tool: str, args: Any, limit: int = 72) -> str:
         if not key.startswith("_")
     ]
     return _arg_line(" ".join(shown), limit)
+
+
+def args_listed(tool: str, args: Any, limit: int = 72) -> str:
+    """Every argument of a call by name, whole; empty when the line of the call says it all.
+
+    Dots stand for what was typed into the screen: it may be a login.
+    """
+    args = without_typed(tool, args)
+    if isinstance(args, str):
+        return args if one_line(args, limit) != args.strip() else ""
+    given = {k: v for k, v in (args or {}).items() if not k.startswith("_")}
+    if len(given) == 1:
+        [value] = given.values()
+        if isinstance(value, str) and args_preview(tool, given, limit) == value.strip():
+            return ""
+    return describe_args(shown_args(given), say) if given else ""
 
 
 def _arg_line(text: Any, limit: int) -> str:
@@ -288,6 +311,13 @@ def restart_line(trigger: Any) -> str:
     process of the creatures; "" for any other ``trigger``."""
     key = _RESTARTS.get(trigger)
     return texts.text(key, texts.system_language()) if key else ""
+
+
+def whole_of(data: dict) -> str:
+    """All that came with a trigger, a drive turn or a page's message; "" for a restart."""
+    if restart_line(data.get("trigger_id")):
+        return ""
+    return content_display_text(data.get("content") or data.get("objective") or "")
 
 
 def trigger_line(data: dict, name: str = "") -> str:

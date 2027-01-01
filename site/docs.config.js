@@ -325,6 +325,7 @@ export default {
     ["/install.ps1", `${installers}/install.ps1`],
     ["/download", "/en/download"],
     ["/examples", "/en/examples"],
+    ["/privacy", "/en/privacy"],
     ["/whats-new", `/en${NEWS.page}`],
     [NEWS.page, `/en${NEWS.page}`],
     ...Object.keys(docs.locales).map((locale) => [`/${locale}/whats-new`, news(locale).href]),

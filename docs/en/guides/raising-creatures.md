@@ -44,6 +44,7 @@ A first one step by step, with a tool of your own and a package: [First package 
 | Make it a team, or one creature again | Say it to the keeper; **Back to one** beside **Who is in it** |
 | Work with it | **Start a conversation** at the top right |
 | Change how it compacts, searches or calls tools | **More settings** at the end of its page |
+| Delete one, or bring it back | **⋯** on its card, or a right click → **Delete**; **Recently deleted** on the first page |
 | Make one from a session you have | Right-click the session in the left column → **Make a creature of this** |
 | Keep a team from a session you have | The same menu → **Save this team…** |
 
@@ -236,6 +237,28 @@ What they cost is counted, as one line **Studio** (see [Cost](cost.md)).
   documentation, options, **Check**, and which creatures use it.
 - **Open any folder** as a workspace, or an installed package. From a package you copy a part to change it.
 - **Make a package…** puts what you made into one for another computer. [Packages](packages.md)
+
+## Delete one
+
+**⋯** on a card of the first page, in the left column or at the top of the page of a creature, a team or a part has
+**Delete**; a right click opens the same menu. It is gone from every list at once, with all that is in its folder, also what
+you put there yourself.
+
+It can be brought back for 30 days: with **Restore** in the notice right after, or later under **Recently deleted** on the
+first page of Studio. It comes back to its folder as it was, with its picture and the talks with it in Studio. When something
+else has its name by then, it gets a number behind it. The number of days is the same as for sessions
+([Settings](settings.md) → **Files** → **Recently deleted**), and the room can be emptied there. With 0 days you are asked first, and it is gone at once.
+
+What else used it:
+
+- **Conversations** with it stay and go on, also those that sleep. They have a copy of its settings and its prompt. Its own tools
+  work in them for as long as it can be brought back; after that such a conversation goes on without them.
+- **Creatures, teams and Gems built on it** are named in the notice. Their cards say what is missing until it is back or
+  you build them on something else.
+- **A new conversation** that would begin with it begins with another one, and says so.
+
+What an installed package brought belongs to the package: there the menu leads to the **Library**, where you remove the
+package. In a package that is a link to a folder of yours you delete like anywhere else.
 
 ## Its files
 

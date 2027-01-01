@@ -192,6 +192,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | 方法 + 路徑 | 用途 |
 |---|---|
 | `GET {creature}/history` | 歷史的一頁。`{creature_id}` 可以是 `ch:<channel>`。查詢參數：`limit`、`before`、`after`、`stream`、`history_id`、`since_event_id`；`shared_paths=true` 讓每條分支路徑只送一次。紀錄檔無法寫入時 `saving` 為 false。一次要求整份記錄會被拒絕。 |
+| `GET {creature}/calls/{job_id}` | 一次呼叫的全部內容：`{name, args, output, error, cut}`。工具省略了內容時，`cut` 是 `{left_out, path, here}`；`here` 為真時，用 `?at=0` 分段讀完整輸出的檔案，每段是 `{text, next, size}`。`inside`（呼叫的 id）指的是這個 job 的 sub-agent 裡的呼叫。存下來的對話用 `/api/sessions/{session_name}/calls/{job_id}?agent=`。 |
 | `GET {creature}/history/detail` | 頁面裡只有預覽的值：`stream`、`ref`、`history_id`。 |
 | `GET {creature}/events/{event_id}` | 一個事件的完整內容，例如工具的全部輸出。 |
 | `GET {creature}/branches` | 每一輪的分支：`{"turns": [{"turn_index", "branches", "latest_branch"}]}`。 |
@@ -1222,7 +1223,7 @@ Response：`{"status": "removed", "name"}`。
 | `/api/configs/…` | `/api/catalog/…`，用於 `models`、`commands` 與 `server-info` |
 | `/api/registry/…` | `/api/catalog/packages/…` |
 | `/api/studio/catalog/…` | `/api/catalog/builtins/…` |
-| `/api/studio/…` | `/api/catalog/…`，用於 `creatures`、`modules`、`skills`、`templates`、`validate` 與 `workspace` |
+| `/api/studio/…` | `/api/catalog/…`，用於 `creatures`、`deleted`、`modules`、`skills`、`teams`、`templates`、`validate` 與 `workspace` |
 | `/api/studio/module_schema`、`/api/studio/workspace/manifest/sync` | `/api/catalog/schema`、`/api/catalog/manifest/sync` |
 | `/api/persistence/saved/…` | `/api/sessions/…`，用於列表、`stats`、`disk-usage` 與刪除 |
 | `/api/persistence/{family}/{session_name}/…` | `/api/sessions/{session_name}/…`，family 是 `artifacts`、`fork`、`history`、`resume` 或 `viewer` |

@@ -2,6 +2,9 @@
 
 import pytest
 
+from kohakuterrarium.api.routes.catalog import _deps
+from kohakuterrarium.studio.editors.deleted.shelf import put_aside
+
 BAD = "%2e%2e%2fescape.md"
 
 
@@ -20,9 +23,6 @@ BAD = "%2e%2e%2fescape.md"
         ("POST creatures name=.dotted", 400, "invalid_name"),
         ("POST creatures name=x starter=nope", 400, "unknown_starter"),
         ("POST creatures name=x fork_from=@ghost/x", 404, "source_not_found"),
-        ("DELETE creatures/there", 428, "confirm_required"),
-        ("DELETE creatures/ghost?confirm=true", 404, "not_found"),
-        ("DELETE creatures/.dotted?confirm=true", 400, "invalid_name"),
         ("GET modules/no-kind", 400, "unknown_kind"),
         ("GET modules/no-kind/x/wiring", 400, "unknown_kind"),
         ("POST modules/no-kind name=x", 400, "unknown_kind"),
@@ -44,9 +44,6 @@ BAD = "%2e%2e%2fescape.md"
         ("POST modules/tools name=t plug_into=['ghost']", 404, "creature_not_found"),
         ("PUT modules/tools/tool mode=raw", 400, "invalid_input"),
         ("PUT modules/tools/tool mode=nonsense", 400, "invalid_input"),
-        ("DELETE modules/tools/tool", 428, "confirm_required"),
-        ("DELETE modules/tools/ghost?confirm=true", 404, "not_found"),
-        ("DELETE modules/tools/.bad?confirm=true", 400, "invalid_name"),
         ("POST manifest/sync kind=no-kind name=x", 400, "unknown_kind"),
         ("POST manifest/sync kind=tools name=ghost", 404, "not_found"),
         ("POST manifest/sync kind=tools name=.bad", 400, "invalid_name"),
@@ -70,7 +67,7 @@ async def test_what_is_refused_says_why_and_changes_nothing(shelf, asked, status
     assert after == before
 
 
-async def test_a_creature_from_its_starter_to_its_removal(shelf):
+async def test_a_creature_is_made_from_its_starter(shelf):
     ask, how = shelf.ask, {"starter": "researcher", "purpose": "Tracks papers."}
     made = await ask("POST", "/creatures", 201, name="dev", model="m1", **how)
     assert made["config"]["controller"]["llm"] == "m1"
@@ -78,11 +75,10 @@ async def test_a_creature_from_its_starter_to_its_removal(shelf):
     assert "Tracks papers." in made["prompts"]["prompts/system.md"]
     # What is saved under a new name is made.
     await ask("PUT", "/creatures/new", config={"name": "new"}, prompts={})
-    await ask("DELETE", "/creatures/dev?confirm=true")
-    assert [row["name"] for row in await ask("GET", "/creatures")] == ["new"]
+    assert [row["name"] for row in await ask("GET", "/creatures")] == ["dev", "new"]
 
 
-async def test_a_module_from_its_starter_to_its_removal(shelf):
+async def test_a_module_is_made_plugged_in_and_taken_out(shelf):
     ask, url = shelf.ask, "/modules/plugins/guard"
     for name in ("a", "b"):
         shelf.ws.scaffold_creature(name, None)
@@ -107,8 +103,6 @@ async def test_a_module_from_its_starter_to_its_removal(shelf):
     first = await ask("POST", "/manifest/sync", kind="plugins", name="guard")
     again = await ask("POST", "/manifest/sync", kind="plugins", name="guard")
     assert (first["added"], again["added"]) == (True, False)
-    await ask("DELETE", f"{url}?confirm=true")
-    assert await ask("GET", "/modules/plugins") == []
 
 
 async def test_a_module_is_checked_and_tried(shelf):
@@ -169,7 +163,8 @@ async def test_what_is_opened_says_how_its_parts_are_named(shelf):
     # Where a session starts it is found at once, and gone at once.
     found = [row["path"] for row in await ask("GET", "/found")]
     assert "@/creatures/helper" in found
-    await ask("DELETE", "/creatures/helper?confirm=true")
+    sessions = shelf.home / "data" / "sessions"
+    put_aside(_deps.open_workspace_of(), "creatures", "helper", sessions)
     assert "@/creatures/helper" not in [r["path"] for r in await ask("GET", "/found")]
 
     kit = await ask("POST", "/workspace/open", path="@kit")

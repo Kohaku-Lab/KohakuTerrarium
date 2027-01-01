@@ -14,6 +14,12 @@ Many thanks to @cyber-meow, who repaired three faults (#893, #894, #908), to @17
 - **Settings** → **Files** shows how much room the deleted ones take, empties them, and sets the number of days. With 0, a conversation is gone at once. With accounts on, the administrator sets the days for everybody.
 - When the disk is nearly full, KT offers to delete for good at once and says how much room that frees.
 - **Hide** is now called **Archive**, for conversations and for projects.
+- In Studio you can delete a creature, a team or a part such as a tool: right-click it, or press **⋯**. It stays for 30 days under **Recently deleted** in Studio, conversations that use it go on, and **Restore** puts it back where it was.
+
+### Calls and messages
+
+- Press a tool call to see what it was given and what it gave back. Where something is cut, **Show all** opens everything, to read and to copy. In ktui, press `ctrl+o`.
+- Messages from other creatures, channel messages and triggers can be read whole in the creature that received them, in older conversations too. Before, they were cut without a sign.
 
 ### A new conversation
 
@@ -21,22 +27,31 @@ Many thanks to @cyber-meow, who repaired three faults (#893, #894, #908), to @17
 
 ## Fixes
 
+- Security: a conversation file you got from somebody else can no longer get around the limits KT sets for it. Update before you open files from people you do not know.
+
 ### Phones and other devices
 
 - A paired phone stays paired. It could lose its pairing when its page or app was open while KT started, when two KTs ran on one computer on your home network, or when it changed addresses and an answer got lost. For two KTs on one computer, update the Android app too.
 - KT keeps its port on the home network, so the address your phone saved still works after a restart. A pairing whose answer got lost goes on by itself.
 - With accounts on, a browser you use stays signed in. Before, it asked for the password again after 90 days.
+- Opened from the home screen of an iPhone or iPad with iOS 27, the top of the page is sharp now. Before, the system blurred it.
 - You still pair anew when the computer gets another address at home, or a temporary Cloudflare address after a restart.
 
 ### Conversations
 
 - A large conversation with messages from before 3.0 could stop KT from answering for more than 40 seconds after each start. It opens at once now, and the old messages that were missing are shown again.
+- An answer you type to a creature's question is no longer lost when you press **Stop** right after it.
+- A queued message that you change and send at once goes out with its new words and pictures.
+- A timer that goes off just as KT closes keeps its time. After KT was ended by force, it no longer wakes the creature twice for the same thing.
 - A conversation opens when a name in it holds `#`, `?` or `/`, on the page, in the terminal interface and in `kt`.
 - A picture that is gone from the disk no longer stops a creature that has answered it already. The creature gets the file name in its place, and the picture is back when the file is.
 - A saved conversation that points into a folder your account may not open, such as one of another account of the computer, opens, and the creature goes on.
 - A project keeps its notes when you moved its folder and also the folder around its new place.
 - A Pearl made just after you open a conversation opens by itself.
-- The list shows at once that a conversation on another computer has ended.
+- The list shows at once that a conversation on another computer has ended, and the last words of a conversation, also on a slow computer.
+- A team you start on another computer is listed under the folder it works in. Before, it stood under the folder in which KT was started there, and its own project said that it had no conversation yet. Teams that stand in the wrong place move to the right one after you update KT on this computer.
+- Conversations of the last months are listed without the year, so that their names have room again after New Year.
+- When another creature writes to your Gems and it then tells you something, you see its answer right away. Before, all of it was folded into "It and other creatures wrote to each other".
 - The message box of a Gems no longer shows whether it asks first: a Gems never asks.
 
 ### The desktop app and `kt app`
@@ -50,5 +65,5 @@ Many thanks to @cyber-meow, who repaired three faults (#893, #894, #908), to @17
 
 - Through a tunnel or a proxy, a request no longer gets lost after the page was idle for a while.
 - A computer that KT reaches over SSH ends by itself after some hours without work. Connecting at just that moment works now, and what it could not send is sent again.
-- In the terminal, what you type right after you close a question with Esc is no longer lost.
+- In the terminal, what you type right after you close a question with Esc is no longer lost, and a panel or command you open right after Esc opens.
 - In Chinese, the button that turns a question down is worded more clearly.

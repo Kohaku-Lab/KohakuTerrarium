@@ -2,11 +2,10 @@
 
 import asyncio
 from collections.abc import Callable
-from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, HTTPException, Query
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
@@ -20,7 +19,7 @@ from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import ConflictError, PackageError
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.editors.starters import UnknownStarterError
-from kohakuterrarium.studio.editors.utils_paths import UnsafePath, sanitize_name
+from kohakuterrarium.studio.editors.utils_paths import UnsafePath
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
 from kohakuterrarium.studio.editors.yaml.creature import InvalidConfig
 from kohakuterrarium.studio.node.sessions.here import ask_here, runs_here
@@ -204,40 +203,6 @@ async def save_creature(
         raise HTTPException(400, detail={"code": "invalid_config", "message": str(e)})
     except (UnsafePath, ValueError) as e:
         raise HTTPException(400, detail={"code": "unsafe_path", "message": str(e)})
-
-
-@router.delete("/{name}")
-async def delete_creature(
-    name: str,
-    confirm: bool = Query(False),
-    ws: Workspace = Depends(get_workspace),
-    service: Callable[[], Any] = Depends(get_service_factory),
-):
-    if not confirm:
-        raise HTTPException(
-            428,
-            detail={
-                "code": "confirm_required",
-                "message": "pass ?confirm=true to delete",
-            },
-        )
-    try:
-        await asyncio.to_thread(ws.delete_creature, name)
-    except FileNotFoundError:
-        raise HTTPException(
-            404,
-            detail={
-                "code": "not_found",
-                "message": f"creature {name!r} not found",
-            },
-        )
-    except ValueError as e:
-        raise HTTPException(400, detail={"code": "invalid_name", "message": str(e)})
-    at = {"folder": str(ws.creatures_dir / sanitize_name(name)), "workspace": ws.root}
-    # A server without an engine here has loaded nothing of it.
-    with suppress(KeyError):
-        await ask_here(service(), "raising.forget", at=at)
-    return {"ok": True}
 
 
 @router.get("/{name}/prompts/{rel:path}")

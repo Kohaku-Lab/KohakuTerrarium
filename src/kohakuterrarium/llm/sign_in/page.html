@@ -9,6 +9,8 @@
 :root{color-scheme:light dark;--canvas:light-dark(#fbfaf8,#221f1d);--card:light-dark(#ffffff,#2a2724);--code:light-dark(#f1ede7,#1a1816);--line:light-dark(#cdc5ba,#4a4540);--text:light-dark(#24211d,#f3efe9);--muted:light-dark(#655e57,#a8a29a);--sage:light-dark(#3a6b48,#a8d5b5);--sage-wash:light-dark(rgba(90,158,111,.16),rgba(90,158,111,.2));--coral:light-dark(#a94646,#eba9a9);--coral-wash:light-dark(rgba(212,107,107,.1),rgba(212,107,107,.15));--amber:light-dark(#7c5300,#f0cf8c);--amber-wash:rgba(212,146,10,.1);--kohaku:light-dark(#c78503,#e0a42a);--terrarium:light-dark(#5a4fcf,#a9a0f2)}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;min-height:100dvh;display:grid;grid-template-rows:auto 1fr;background:var(--canvas);color:var(--text);font:1rem/1.6 "Inter",$fonts,system-ui,sans-serif;padding:max(1.25rem,env(safe-area-inset-top)) max(1.25rem,env(safe-area-inset-right)) max(1.25rem,env(safe-area-inset-bottom)) max(1.25rem,env(safe-area-inset-left))}
+/* The colour of the clock's line on an iPhone; it paints nothing. */
+.edge{position:fixed;inset:0 0 auto;height:16px;pointer-events:none;background-color:var(--canvas);-webkit-background-clip:text;background-clip:text}
 header{font-weight:700;letter-spacing:-.02em;color:var(--kohaku)}
 header span{font-weight:300;color:var(--terrarium)}
 main{align-self:center;justify-self:center;width:100%;max-width:27rem;padding-bottom:4rem;text-align:center}
@@ -28,6 +30,7 @@ code{display:block;margin-top:1rem;padding:.6rem .8rem;border-radius:.5rem;backg
 </head>
 <body>
 <header>Kohaku<span>Terrarium</span></header>
+<div class="edge" aria-hidden="true"></div>
 <main class="$state">
 <div class="jar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="$mark"/></svg></div>
 <h1>$title</h1>

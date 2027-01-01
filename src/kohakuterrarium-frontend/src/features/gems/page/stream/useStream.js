@@ -1,7 +1,8 @@
 /**
  * The form of the conversation on the page of a Gems (`transcriptForm.js`): the rows of a wake
- * are folded under what its diary says of it, those of other creatures under one line, days and
- * what is new are marked. While a wake runs its words stand as they come.
+ * are folded under what its diary says of it, those of other creatures under one line, but for
+ * what it says to the user then. Days and what is new are marked. While a wake runs its words
+ * stand as they come.
  */
 
 import { computed, h, ref, shallowRef, toRaw, watch } from "vue"
@@ -12,8 +13,8 @@ import AsideRow from "@/features/gems/diary/AsideRow.vue"
 import DiaryRow from "@/features/gems/diary/DiaryRow.vue"
 import QuietRow from "@/features/gems/diary/QuietRow.vue"
 import StreamMark from "@/features/gems/diary/StreamMark.vue"
-import { firstWords, lastWords } from "@/features/gems/model/steps"
-import { dayHeading, streamOf } from "@/features/gems/model/stream"
+import { firstWords, hasWords, lastWords } from "@/features/gems/model/steps"
+import { dayHeading, isForUser, streamOf } from "@/features/gems/model/stream"
 
 const HIDDEN = { hidden: true, heads: [], sign: "hidden" }
 const HEADS = {
@@ -23,6 +24,9 @@ const HEADS = {
   quiet: QuietRow,
   aside: AsideRow,
 }
+
+// Told only when a message gets its first words, not at each of them.
+const saysOf = perMessage(hasWords)
 
 /** What the stream asks of a message; its text and its calls are none of it. */
 const factsOf = (message) => ({
@@ -37,6 +41,9 @@ const factsOf = (message) => ({
   asks: !!message.uiEventType,
   // What it made for the user.
   made: ["pearl", "widget"].includes(message.role),
+  get says() {
+    return saysOf(message)
+  },
   message: toRaw(message),
 })
 
@@ -79,7 +86,10 @@ export function useStream({ entries, loaded, fresh, End, on, t, locale }) {
     const head = { is: item.kind, key, of: [item.entry, open], on: { onToggle: () => toggle(key) } }
     if (item.kind === "aside") {
       head.of.push(item.turns.length)
-      return [[{ ...head, props: { at: item.at, count: item.turns.length, open } }], () => !open]
+      return [
+        [{ ...head, props: { at: item.at, count: item.turns.length, open } }],
+        (row) => !open && !isForUser(row),
+      ]
     }
     const own = item.turn?.rows || []
     const runs = isLast && !item.entry

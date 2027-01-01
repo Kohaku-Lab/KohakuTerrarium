@@ -1,3 +1,5 @@
+import { extractTextPreview } from "@/state/message/multimodal"
+
 /** The trigger whose notice tells that the server restarted. */
 export const RESTARTED = "server_restart"
 
@@ -28,5 +30,29 @@ export function asShown(event) {
   const notice = event.notice
   if (event.type !== "inbound_message" || !notice) return event
   const type = notice.activity === "trigger_fired" ? notice.activity : `activity:${notice.activity}`
-  return { ...event, ...notice, type }
+  const shown = { ...event, ...notice, type }
+  for (const [name, cut] of CUT) {
+    const whole = wholeOfCut(notice[name], event.content, ...cut)
+    if (whole) shown[name] = whole
+  }
+  return shown
+}
+
+/** The text in the notices of earlier versions: how much of it they hold, and what follows. */
+const CUT = [
+  ["content_preview", [239, "…"]],
+  ["content", [2000, ""]],
+]
+
+/** The text that an earlier version cut to `held`, out of what the model read; else "". */
+function wholeOfCut(held, read, most, mark) {
+  if (typeof held !== "string" || held.length < most) return ""
+  // They counted whole signs, of which some take two places here.
+  const signs = [...held]
+  const begins = signs.slice(0, most).join("")
+  const isCut = mark ? signs[most] === mark : signs.length === most
+  if (!isCut) return ""
+  const words = extractTextPreview(read, Infinity)
+  const at = words.indexOf(begins)
+  return at < 0 ? "" : words.slice(at)
 }

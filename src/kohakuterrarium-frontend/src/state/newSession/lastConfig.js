@@ -8,6 +8,11 @@ export function lastConfig(node) {
   return saved && typeof saved.configPath === "string" && saved.configPath ? saved : null
 }
 
+/** What was last started on `node` is gone. */
+export function forgetConfig(node) {
+  rememberChoice("config", node, {})
+}
+
 export function rememberConfig(node, { kind, configPath }) {
   rememberChoice("config", node, { kind, configPath })
 }

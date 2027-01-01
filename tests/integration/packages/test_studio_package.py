@@ -193,7 +193,5 @@ def test_the_creature_list_of_a_manifest_stays_true(client, tmp_path):
 
     client.post("/api/studio/creatures", json={"name": "new"}).raise_for_status()
     assert listed() == ["old", "new"]
-    client.delete(
-        "/api/studio/creatures/old", params={"confirm": True}
-    ).raise_for_status()
+    client.delete("/api/studio/creatures/old").raise_for_status()
     assert listed() == ["new"]

@@ -47,6 +47,7 @@ from kohakuterrarium.modules.subagent.side import ROLE, Side, SideConversationMi
 from kohakuterrarium.modules.tool.base import DEFAULT_MAX_OUTPUT
 from kohakuterrarium.modules.tool.origin import ToolOrigin
 from kohakuterrarium.parsing.events import SubAgentCallEvent
+from kohakuterrarium.utils.deleted import lies_at
 from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.wording.carried import fault_text, says_yes
@@ -112,7 +113,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         self._strict = strict
         self._tool_format: str | None = tool_format
         self._default_plugin_specs = default_plugin_specs or []
-        self._loader = ModuleLoader(agent_path=agent_path)
+        self._loader = ModuleLoader(agent_path, of_session=True)
         self._limits = current_limits()
 
         self._on_tool_activity: Callable[..., None] | None = None
@@ -345,7 +346,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
                 config=config,
                 parent_registry=self.parent_registry,
                 llm=llm,
-                agent_path=self.agent_path,
+                agent_path=lies_at(Path(self.agent_path)) if self.agent_path else None,
                 tool_format=config.tool_format or self._tool_format,
                 plugin_manager=plugins,
                 compact_manager=build_compact_manager(config, llm),

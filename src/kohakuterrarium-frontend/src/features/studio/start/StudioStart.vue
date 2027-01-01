@@ -18,6 +18,7 @@
       <div class="flex flex-col gap-6">
         <MakePart />
         <ElsewhereSection />
+        <DeletedThings />
         <div class="flex items-center gap-1 min-w-0 kt-text-caption text-warm-500">
           <button type="button" class="h-8 px-1.5 -ml-1.5 min-w-0 rounded-lg flex items-center gap-1.5 font-mono hover:bg-iolite/10" :title="`${ws.root}\n${t('studioApp.away.copyPath')}`" data-test="studio-root" @click="copyRoot"><span class="i-carbon-folder shrink-0" /><PathText :path="ws.root" /></button>
           <button type="button" class="shrink-0 h-8 w-8 rounded-lg flex items-center justify-center hover:bg-iolite/10" :title="t('studioApp.overview.refresh')" :aria-label="t('studioApp.overview.refresh')" data-test="studio-refresh" @click="ws.refresh()"><span class="i-carbon-renew" /></button>
@@ -40,6 +41,7 @@ import { isInstalled, toOwnProject } from "@/features/studio/app/ownProject"
 import { folderOf, teamFolderOf, workspaceModules } from "@/features/studio/app/studioKinds"
 import { goStudio } from "@/state/tabs/useStudioRoute"
 import { beginWith } from "@/features/studio/raise/beginWith"
+import DeletedThings from "@/features/studio/deleting/DeletedThings.vue"
 import MakePart from "@/features/studio/start/MakePart.vue"
 import OwnThings from "@/features/studio/start/OwnThings.vue"
 import SentenceBox from "@/features/studio/start/SentenceBox.vue"

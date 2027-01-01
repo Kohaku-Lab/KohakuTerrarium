@@ -21,6 +21,9 @@ from kohakuterrarium.core.tools.results import call_end
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.parsing import ToolCallEvent
+from kohakuterrarium.utils.deferred import deferred
+
+without_typed = deferred("kohakuterrarium.utils.steps.typed:without_typed")
 
 _PREVIEW_CHARS = 100
 
@@ -61,8 +64,8 @@ class ChildCalls:
         self.used.append(event.name)
         if (notes := notes_of(self._executor._agent)) is not None:
             notes.tool_used(event.name)
-        about = " ".join(f"{k}={str(v)[:80]}" for k, v in _given(event).items())
-        self._tell("tool_start", event.name, about[:120], {"call": job_id})
+        said = {"call": job_id, **({"tool_call_id": call_id} if call_id else {})}
+        self._tell("tool_start", event.name, call_line(event.name, event.args), said)
         call = ModelCall(job_id, "tool", event.name, task, call_id, dict(event.args))
         task.add_done_callback(partial(self._has_ended, call))
         return call
@@ -120,9 +123,11 @@ class ChildCalls:
         return stop
 
 
-def _given(event: ToolCallEvent) -> dict[str, Any]:
-    """The arguments that the model gave."""
-    return {k: v for k, v in event.args.items() if not k.startswith("_")}
+def call_line(name: str, args: dict[str, Any]) -> str:
+    """The line that tells with what a call was made, without what it types."""
+    shown = without_typed(name, args)
+    given = {k: v for k, v in shown.items() if not k.startswith("_")}
+    return " ".join(f"{k}={str(v)[:80]}" for k, v in given.items())[:120]
 
 
-__all__ = ["ChildCalls"]
+__all__ = ["ChildCalls", "call_line"]

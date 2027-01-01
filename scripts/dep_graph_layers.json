@@ -184,7 +184,7 @@
       "reason": "Shells already installed start these modules by name."
     },
     "utils": {
-      "files": 31,
+      "files": 32,
       "reason": "Independent tools, each with callers of its own."
     }
   }

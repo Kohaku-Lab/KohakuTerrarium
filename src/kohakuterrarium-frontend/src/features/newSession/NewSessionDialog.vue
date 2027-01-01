@@ -33,6 +33,7 @@
 
           <WakesNext v-if="told.wakes_at" :at="told.wakes_at" />
 
+          <GoneLine v-if="gone" :path="gone" :now="configPath" />
           <div v-if="!given" class="flex flex-col gap-1 h-64 shrink-0">
             <span class="kt-text-body font-medium text-warm-600 dark:text-warm-300">{{ t(kind === "creature" ? "lab.new.config" : "lab.new.recipe") }}</span>
             <ConfigPicker v-model="configPath" :kind="kind" :on-node="onNode" site-required class="flex-1" @left="$emit('close')" />
@@ -69,6 +70,7 @@ import { computed, onMounted, ref } from "vue"
 import { useLayer } from "@/design/dom/useLayer"
 import BeginFolder from "@/features/newSession/BeginFolder.vue"
 import ConfigPicker from "@/features/newSession/ConfigPicker.vue"
+import GoneLine from "@/features/newSession/GoneLine.vue"
 import LocalPathField from "@/features/newSession/LocalPathField.vue"
 import WakesNext from "@/features/newSession/WakesNext.vue"
 import { useNewSession } from "@/features/newSession/useNewSession"
@@ -117,13 +119,13 @@ const given = props.initialConfig
 const title = given ? t("lab.new.run", { name: given.split(/[\\/]/).filter(Boolean).pop() }) : t("lab.new.title")
 const attachMode = ref(OPEN_MODES.includes(props.initialAttachMode) ? props.initialAttachMode : "chat")
 const session = useNewSession({ mode: props.mode, config: props.initialConfig, pwd: props.initialPwd, node: props.initialNode, name: props.initialName, fixed: true, begin: props.begin })
-const { mode: kind, name, namePlaceholder, onNode, place, filesNode, workAt, packageNames, packageTools, pwd, nodeProjects, configPath, starting, error, canSubmit, system, setMode, setPwd, rerollName } = session
+const { mode: kind, name, namePlaceholder, onNode, place, filesNode, workAt, packageNames, packageTools, pwd, nodeProjects, configPath, starting, error, gone, canSubmit, system, setMode, setPwd, rerollName } = session
 
 // The creature comes with a package that KT is still fetching.
 const waits = ref(Boolean(props.begin?.waits))
 /** Why it cannot start yet. */
 const missing = computed(() => {
-  if (canSubmit.value || starting.value) return ""
+  if (canSubmit.value || starting.value || configPath.value === gone.value) return ""
   return t(given && !pwd.value.trim() ? "lab.new.pickFolder" : "lab.new.missing")
 })
 

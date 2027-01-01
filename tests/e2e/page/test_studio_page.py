@@ -20,6 +20,10 @@ that is open as it is.
 A fourth asks the keeper for somebody else beside the creature. The page shows the team, one
 of it is opened and changed, on a phone too. When that one leaves, it is one creature again.
 
+A fifth deletes: a creature from its card, and brings it back at once; the same one on its page,
+and brings it back from the list later; a team in the rail. What was built on the creature says
+what it lacks meanwhile.
+
 Somebody new is asked in Studio whether they want to be led through it, and is: on a computer
 and on a phone every step frames what is there, from the sentence to the button that starts a conversation.
 
@@ -649,6 +653,146 @@ def test_a_creature_grows_into_a_team(tmp_path, browser):
         assert not recipe.exists()
         assert _read(one / "config.yaml") == CONFIG
         assert "You are polite." in _read(project / prompt)
+        assert not errors
+
+
+def test_what_is_deleted_can_come_back(tmp_path, browser):
+    kt = Kt(tmp_path / "home", [])
+    project = tmp_path / "home" / "kt" / "project"
+    team = "terrarium:\n  name: crew\n  creatures:\n    - {name: one, base_config: ../../creatures/clerk}\n"
+    files = {
+        "kohaku.yaml": "name: project\n",
+        "creatures/clerk/config.yaml": "name: clerk\nsystem_prompt: You sell.\n",
+        "creatures/clerk/mine.txt": "a note of mine",
+        "creatures/twin/config.yaml": "name: twin\nbase_config: ../clerk\n",
+        "terrariums/crew/terrarium.yaml": team,
+    }
+    for name, text in files.items():
+        (project / name).parent.mkdir(parents=True, exist_ok=True)
+        (project / name).write_text(text, "utf-8")
+    clerk = project / "creatures" / "clerk"
+    errors = []
+    with kt.serve() as server:
+        page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
+        page.on("pageerror", lambda error: errors.append(str(error)))
+
+        def at(name: str):
+            return page.locator(f"[data-test={name}]")
+
+        def delete() -> None:
+            page.get_by_role("menuitem", name="Delete", exact=True).click(timeout=SHOWN)
+
+        page.goto(f"{server.url}/?open=studio")
+        twin = at("studio-creature-twin")
+        twin.wait_for(timeout=SHOWN)
+        # It is there for who does not hover.
+        more = at("studio-more-clerk")
+        assert more.evaluate("one => getComputedStyle(one).opacity") == "1"
+        more.click()
+        delete()
+        at("studio-creature-clerk").wait_for(state="hidden", timeout=SHOWN)
+        assert not clerk.exists()
+        for card in (twin, at("studio-terrarium-crew")):
+            card.get_by_text("Missing: clerk").wait_for(timeout=SHOWN)
+        page.get_by_text("twin, crew used it").wait_for(timeout=SHOWN)
+        page.get_by_role("button", name="Restore", exact=True).first.click()
+        at("studio-creature-clerk").click(timeout=SHOWN)
+        assert (clerk / "mine.txt").read_text("utf-8") == "a note of mine"
+        page.get_by_text("Missing:").wait_for(state="hidden", timeout=SHOWN)
+
+        # On its own page, with what was typed a moment ago.
+        at("design-about").click(timeout=SHOWN)
+        at("design-about-text").fill("Sells tea.")
+        page.keyboard.press("Enter")
+        at("creature-more").click()
+        delete()
+        at("studio-overview").wait_for(timeout=SHOWN)
+        wait_until_sync(lambda: not clerk.exists(), what="the folder", timeout=20)
+
+        page.reload()
+        at("studio-deleted-open").click(timeout=SHOWN)
+        at("studio-deleted-clerk").locator("[data-test=studio-restore]").click()
+        at("studio-creature-clerk").get_by_text("Sells tea.").wait_for(timeout=SHOWN)
+        at("studio-deleted").wait_for(state="hidden", timeout=SHOWN)
+
+        at("studio-rail-terrarium-crew").click(button="right")
+        delete()
+        at("studio-rail-terrarium-crew").wait_for(state="hidden", timeout=SHOWN)
+        assert not (project / "terrariums" / "crew").exists()
+
+        tablet = browser.new_context(**TABLET, locale="en-US").new_page()
+        tablet.on("pageerror", lambda error: errors.append(str(error)))
+        tablet.goto(f"{server.url}/?open=studio")
+        tablet.locator("[data-test=studio-more-clerk]").wait_for(timeout=SHOWN)
+        assert tablet.evaluate(TOO_SMALL) == []
+        assert not errors
+
+
+def test_of_five_creatures_two_go_by_a_right_click(tmp_path, browser):
+    """Four of them are a team; the one that no team uses goes first, then one of the four."""
+    kt = Kt(tmp_path / "home", [])
+    project = tmp_path / "home" / "kt" / "project"
+    four = ["buyer", "clerk", "cook", "driver"]
+    for name in (*four, "spare"):
+        folder = project / "creatures" / name
+        folder.mkdir(parents=True)
+        (folder / "config.yaml").write_text(
+            f"name: {name}\nsystem_prompt: You are the {name}.\n", "utf-8"
+        )
+    recipe = project / "terrariums" / "shop" / "terrarium.yaml"
+    recipe.parent.mkdir(parents=True)
+    rows = [f"    - {{name: {n}, base_config: ../../creatures/{n}}}" for n in four]
+    head = ["terrarium:", "  name: shop", "  creatures:"]
+    recipe.write_text("\n".join([*head, *rows, ""]), "utf-8")
+    written = recipe.read_bytes()
+    left = project / "creatures"
+    errors = []
+    with kt.serve() as server:
+        # The team works, and the spare one was stopped, which leaves it in Studio.
+        works = {"config_path": str(recipe.parent), "pwd": str(kt.work)}
+        team = server.post("/api/sessions/active/terrarium", works)
+        alone = {"config_path": str(left / "spare"), "pwd": str(kt.work)}
+        stopped = server.post("/api/sessions/active/creature", alone)["session_id"]
+        server.http.delete(f"/api/sessions/active/{stopped}").raise_for_status()
+
+        page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="en-US")
+        page.on("pageerror", lambda error: errors.append(str(error)))
+
+        def at(name: str):
+            return page.locator(f"[data-test={name}]")
+
+        def delete(row: str, name: str) -> None:
+            at(f"{row}-{name}").click(button="right", timeout=SHOWN)
+            page.get_by_role("menuitem", name="Delete", exact=True).click(timeout=SHOWN)
+            for place in ("studio-creature", "studio-rail-creature"):
+                at(f"{place}-{name}").wait_for(state="hidden", timeout=SHOWN)
+            assert not (left / name).exists()
+
+        page.goto(f"{server.url}/?open=studio")
+        delete("studio-creature", "spare")
+        page.get_by_text('"spare" is deleted').wait_for(timeout=SHOWN)
+        assert page.get_by_text("used it").count() == 0
+        assert at("studio-terrarium-shop").get_by_text("Missing:").count() == 0
+
+        delete("studio-rail-creature", "cook")
+        page.get_by_text("shop used it").wait_for(timeout=SHOWN)
+        card = at("studio-terrarium-shop")
+        card.get_by_text("Missing: cook").wait_for(timeout=SHOWN)
+        # The team that works is whole, and its file is as it was written.
+        running = server.get(f"/api/sessions/active/{team['session_id']}")
+        assert sorted(one["name"] for one in running["creatures"]) == four
+        assert recipe.read_bytes() == written
+        # Opened, it still shows the three that are there.
+        card.click()
+        at("raise").wait_for(timeout=SHOWN)
+        page.get_by_text("driver").first.wait_for(timeout=SHOWN)
+        at("creature-back").click()
+
+        at("studio-deleted-open").click(timeout=SHOWN)
+        at("studio-deleted-cook").locator("[data-test=studio-restore]").click()
+        card.get_by_text("Missing:").wait_for(state="hidden", timeout=SHOWN)
+        assert sorted(one.name for one in left.iterdir()) == four
+        assert at("studio-deleted-spare").is_visible()
         assert not errors
 
 

@@ -23,6 +23,7 @@ from fastapi.responses import Response
 
 import kohakuterrarium.studio.persistence.viewer.diff as _diff
 from kohakuterrarium.api.answers.file_answer import attachment, raw_file_answer
+from kohakuterrarium.api.caller.asked_call import asked_call
 from kohakuterrarium.api.caller.session_folders import (
     SessionFolders,
     get_session_folders,
@@ -44,6 +45,7 @@ from kohakuterrarium.api.routes.persistence.viewer.cluster_merge import (
     merge_turns,
 )
 from kohakuterrarium.api.routing import Router
+from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
@@ -130,6 +132,23 @@ async def get_session_tree(
         "nodes": [*tree["nodes"], *merged],
         "edges": [*tree["edges"], *edges],
     }
+
+
+@router.get("/{session_name}/calls/{job_id}")
+async def get_session_call(
+    session_name: str,
+    job_id: str,
+    agent: str,
+    which: dict[str, Any] = Depends(asked_call),
+    service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
+) -> dict[str, Any]:
+    """One call with all of its arguments and its result, or a piece of its whole output."""
+    asked = {"agent": agent, "job_id": job_id, **which}
+    try:
+        return await session_view(service, folders, session_name, "call", asked)
+    except NotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
 def _say_titles(folders: SessionFolders, nodes: list[dict[str, Any]]) -> None:

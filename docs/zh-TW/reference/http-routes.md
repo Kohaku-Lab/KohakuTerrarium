@@ -84,6 +84,7 @@ tags:
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/branches` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/bud` | What to know before a creature becomes two. |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/bud` | Let a creature become two: the new one, its bud, has the same conversation, settings and notes, and goes its own way in the same team. | `{name, turn, branch, folder, task, word}` |
+| `GET /api/sessions/{session_id}/creatures/{creature_id}/calls/{job_id}` | One call with all of its arguments and its result, or a piece of its whole output. | `?inside, line, nth, at` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/changes` | List the files that differ from the last commit where the creature works. | `?root` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/chat` | Non-streaming HTTP chat fallback — collects the streaming chunks. | `{message, content}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/command` | Execute a user command against a creature. | `?wait, operation` `{command*, args, language, typed}` |
@@ -237,6 +238,7 @@ tags:
 | `DELETE /api/sessions/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, for_good, wait, operation` |
 | `GET /api/sessions/{session_name}/artifact-path/{filepath}` | Report the absolute local path of a session artifact. |  |
 | `GET /api/sessions/{session_name}/artifacts/{filepath}` | Serve a session artifact while enforcing directory containment. | `?small` |
+| `GET /api/sessions/{session_name}/calls/{job_id}` | One call with all of its arguments and its result, or a piece of its whole output. | `?agent*, inside, line, nth, at` |
 | `GET /api/sessions/{session_name}/deletion` | What deleting a session concerns: its other files, its pearls, its machine. | `?team` |
 | `GET /api/sessions/{session_name}/diff` | Return a structured diff of one conversation against another session. | `?other*, agent` |
 | `GET /api/sessions/{session_name}/events` |  | `?agent, turn_index, types, from_ts, to_ts, limit, cursor` |
@@ -420,12 +422,15 @@ tags:
 | `POST /api/catalog/creatures` |  | `{name*, base_config, description, starter, purpose, model, fork_from}` |
 | `GET /api/catalog/creatures-scan` | Discover configurations for the selected execution node. | `?on_node` |
 | `GET /api/catalog/creatures-scan/before-start` | The description of a creature or recipe, and when it would first wake by itself. | `?path*` |
-| `DELETE /api/catalog/creatures/{name}` |  | `?confirm` |
+| `DELETE /api/catalog/creatures/{name}` | Delete a creature with all that is in its folder; its conversations go on. | `?for_good` |
 | `GET /api/catalog/creatures/{name}` |  |  |
 | `PUT /api/catalog/creatures/{name}` |  | `{config, prompts, removed, seen}` |
 | `POST /api/catalog/creatures/{name}/copy` | Copy a creature of the open workspace into the caller's own project. |  |
 | `GET /api/catalog/creatures/{name}/prompts/{rel}` |  |  |
 | `PUT /api/catalog/creatures/{name}/prompts/{rel}` |  | `{content*}` |
+| `GET /api/catalog/deleted` | What can still come back, the last one first: `{items, bytes, days}`. |  |
+| `POST /api/catalog/deleted/delete` | Delete them for good; the list that is left, and `failed`. | `{ids}` |
+| `POST /api/catalog/deleted/restore` | Bring them back to where they were. | `{ids}` |
 | `POST /api/catalog/manifest/sync` |  | `{kind*, name*}` |
 | `POST /api/catalog/marketplace/install` | Resolve and install a package spec, blocking until completion. | `{spec*, name, editable, on_node}` |
 | `POST /api/catalog/marketplace/install-file` | Install the package in a zip file, which is the body of the request, on this machine or `on_node`. | `?filename*, on_node` |
@@ -440,7 +445,7 @@ tags:
 | `POST /api/catalog/modules/tools/{name}/try` | Call the saved tool once; `{ok, output, error, line, seconds}`. | `{args, pwd}` |
 | `GET /api/catalog/modules/{kind}` |  |  |
 | `POST /api/catalog/modules/{kind}` |  | `{name*, template, description, plug_into}` |
-| `DELETE /api/catalog/modules/{kind}/{name}` |  | `?confirm` |
+| `DELETE /api/catalog/modules/{kind}/{name}` | Delete a part with the files beside it; `users` are who names it. | `?for_good` |
 | `GET /api/catalog/modules/{kind}/{name}` |  |  |
 | `PUT /api/catalog/modules/{kind}/{name}` |  | `{mode, form, execute_body, raw_source}` |
 | `POST /api/catalog/modules/{kind}/{name}/check` | Compile and load the saved module as a creature would; `{ok, errors, loaded}`. |  |
@@ -468,6 +473,7 @@ tags:
 | `GET /api/catalog/server-info/diagnostics` | Return a paste-ready snapshot of runtime, paths, and daemon state. |  |
 | `GET /api/catalog/skills` | List skills discoverable from the workspace context with persisted state. |  |
 | `POST /api/catalog/skills/{name}/toggle` | Flip and persist the enabled state of a discoverable skill. |  |
+| `DELETE /api/catalog/teams/{name}` | Delete a team, by the name of its folder. | `?for_good` |
 | `GET /api/catalog/templates` |  |  |
 | `POST /api/catalog/templates/render` |  | `{id*, context}` |
 | `GET /api/catalog/terrariums-scan` | Scan configured roots without blocking the event loop on filesystem I/O. |  |
@@ -860,6 +866,7 @@ tags:
 | `GET /api/persistence/saved/stats` | Return aggregations over the sessions of the caller's list. |  |
 | `DELETE /api/persistence/saved/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, for_good, wait, operation` |
 | `GET /api/persistence/saved/{session_name}/deletion` | What deleting a session concerns: its other files, its pearls, its machine. | `?team` |
+| `GET /api/persistence/viewer/{session_name}/calls/{job_id}` | One call with all of its arguments and its result, or a piece of its whole output. | `?agent*, inside, line, nth, at` |
 | `GET /api/persistence/viewer/{session_name}/diff` | Return a structured diff of one conversation against another session. | `?other*, agent` |
 | `GET /api/persistence/viewer/{session_name}/drives` | Return persisted Drive records for a saved or live session. |  |
 | `GET /api/persistence/viewer/{session_name}/events` |  | `?agent, turn_index, types, from_ts, to_ts, limit, cursor` |
@@ -896,17 +903,20 @@ tags:
 | `GET /api/studio/catalog/triggers` | Universal setup-tool triggers + workspace + package triggers. |  |
 | `GET /api/studio/creatures` |  |  |
 | `POST /api/studio/creatures` |  | `{name*, base_config, description, starter, purpose, model, fork_from}` |
-| `DELETE /api/studio/creatures/{name}` |  | `?confirm` |
+| `DELETE /api/studio/creatures/{name}` | Delete a creature with all that is in its folder; its conversations go on. | `?for_good` |
 | `GET /api/studio/creatures/{name}` |  |  |
 | `PUT /api/studio/creatures/{name}` |  | `{config, prompts, removed, seen}` |
 | `POST /api/studio/creatures/{name}/copy` | Copy a creature of the open workspace into the caller's own project. |  |
 | `GET /api/studio/creatures/{name}/prompts/{rel}` |  |  |
 | `PUT /api/studio/creatures/{name}/prompts/{rel}` |  | `{content*}` |
+| `GET /api/studio/deleted` | What can still come back, the last one first: `{items, bytes, days}`. |  |
+| `POST /api/studio/deleted/delete` | Delete them for good; the list that is left, and `failed`. | `{ids}` |
+| `POST /api/studio/deleted/restore` | Bring them back to where they were. | `{ids}` |
 | `POST /api/studio/module_schema` |  | `{kind*, name, type, module, class_name}` |
 | `POST /api/studio/modules/tools/{name}/try` | Call the saved tool once; `{ok, output, error, line, seconds}`. | `{args, pwd}` |
 | `GET /api/studio/modules/{kind}` |  |  |
 | `POST /api/studio/modules/{kind}` |  | `{name*, template, description, plug_into}` |
-| `DELETE /api/studio/modules/{kind}/{name}` |  | `?confirm` |
+| `DELETE /api/studio/modules/{kind}/{name}` | Delete a part with the files beside it; `users` are who names it. | `?for_good` |
 | `GET /api/studio/modules/{kind}/{name}` |  |  |
 | `PUT /api/studio/modules/{kind}/{name}` |  | `{mode, form, execute_body, raw_source}` |
 | `POST /api/studio/modules/{kind}/{name}/check` | Compile and load the saved module as a creature would; `{ok, errors, loaded}`. |  |
@@ -953,6 +963,7 @@ tags:
 | `POST /api/studio/raise/{of}/{name}/works-in` | Have the trial work in another folder. | `{folder*}` |
 | `GET /api/studio/skills` | List skills discoverable from the workspace context with persisted state. |  |
 | `POST /api/studio/skills/{name}/toggle` | Flip and persist the enabled state of a discoverable skill. |  |
+| `DELETE /api/studio/teams/{name}` | Delete a team, by the name of its folder. | `?for_good` |
 | `GET /api/studio/templates` |  |  |
 | `POST /api/studio/templates/render` |  | `{id*, context}` |
 | `POST /api/studio/validate/creature` | Run pydantic + reference validation over a creature config. | `{config}` |
