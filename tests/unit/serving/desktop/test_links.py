@@ -120,3 +120,33 @@ def test_a_window_that_left_the_app_comes_back(
     assert browser == opened
     assert ["history.back" in script for script in window.scripts] == [True] * returns
     assert window.loaded_urls == [HOME] * (returns and not history)
+
+
+class _WindowsWindow:
+    """A window as on Windows: setting the address it shows already loads nothing."""
+
+    def __init__(self, shown):
+        self.shown, self.loads = shown, 0
+
+    def run_js(self, script):
+        if self.shown is None:
+            raise RuntimeError("the page does not answer")
+        self.loads += script == "location.reload()"
+        return self.shown
+
+    def load_url(self, url):
+        self.loads += url != (self.shown or "").partition("#")[0]
+
+
+@pytest.mark.parametrize(
+    "shown", [HOME, f"{HOME}#top", f"{HOME}sessions/abc", "about:blank", None]
+)
+@pytest.mark.parametrize("page", [HOME, f"{HOME}?kt_launch=x"])
+def test_the_page_is_loaded_again_whatever_the_window_shows(monkeypatch, shown, page):
+    """Fault: no button of the window answers once its page was asked to open again."""
+    monkeypatch.setattr(links, "page_address", lambda _port: page)
+    window = _WindowsWindow(shown)
+    app = links.AppLinks(window)
+    app.set_home(HOME)
+    assert app.open_page_again()
+    assert window.loads == 1

@@ -595,7 +595,7 @@ fn start_child(app: &AppHandle, token: &str, port: u16) -> Result<u16, String> {
     *backend.child.lock().unwrap() = Some(child);
 
     let ready = wait_ready(&backend, &state_path, &activity, clock)?;
-    rights::give(app, &app.state::<rights::Rights>(), ready)?;
+    rights::give(app, ready)?;
     backend.port.store(ready, Ordering::SeqCst);
     *backend.started_at.lock().unwrap() = Some(Instant::now());
     backend.set_phase(Phase::Running);

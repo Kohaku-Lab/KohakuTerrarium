@@ -137,7 +137,7 @@ pub fn run() {
             )
         })
         .manage(os::keep_awake::KeepAwakeState::default())
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(rights::only_now(tauri::generate_handler![
             development::source_page_ready,
             commands::get_desktop_capabilities,
             commands::request_desktop_attention,
@@ -205,7 +205,7 @@ pub fn run() {
             pictures::open_picture_window,
             settings::get_shell_settings,
             settings::patch_shell_settings,
-        ])
+        ]))
         .on_menu_event(
             |app, event| match context_menu::choice_of(event.id().as_ref()) {
                 Some(id) => context_menu::deliver(app, id),
