@@ -24,6 +24,7 @@ from kohakuterrarium.cli.setup.prompts import Left, Prompts, in_terminal
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.studio.setup.texts import system_language
 from kohakuterrarium.utils.config_dir import with_home
+from kohakuterrarium.utils.network.address import named
 
 
 class _Failed(Exception):
@@ -89,7 +90,7 @@ def _invite(url: str, args: argparse.Namespace) -> None:
         made = _request(url, "POST", "symbionts/invitations", json=at)
         _give(made, say("manages the whole KT"), args)
         return
-    path = f"sessions/{_session(url, args.session)}/guests/invitations"
+    path = f"sessions/{named(_session(url, args.session))}/guests/invitations"
     body = {"privileged": args.privileged, **at}
     made = _request(url, "POST", path, json=body)
     _give(made, say("privileged") if made["privileged"] else say("normal"), args)
@@ -118,12 +119,12 @@ def _seats(url: str, args: argparse.Namespace) -> tuple[list[dict[str, Any]], in
             only = _session(url, args.session)
             rows = [row for row in rows if row["session_id"] == only]
         for row in rows:
-            base = f"sessions/{row['session_id']}/guests"
+            base = f"sessions/{named(row['session_id'])}/guests"
             found = _request(url, "GET", base)
             unused += len(found["invitations"])
             for guest in found["guests"]:
                 kind = say("privileged") if guest["privileged"] else say("normal")
-                path = f"{base}/{guest['guest_id']}"
+                path = f"{base}/{named(guest['guest_id'])}"
                 seats.append(
                     {"who": guest, "kind": kind, "at": row["name"], "path": path}
                 )

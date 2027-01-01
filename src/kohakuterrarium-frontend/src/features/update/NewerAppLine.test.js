@@ -94,6 +94,11 @@ it("tells that the app of 2.2.7 is older than its release, and updates it", asyn
   // it did not work: from now on the way by hand
   await press("-act")
   expect(asked("open_external")[0][1].args[0]).toContain("/releases")
+  // the page was loaded anew with the backend, and still says why
+  shell.check_shell_update = { available: true, version: "3.0.0", failed: "the disk is full" }
+  await useNewerAppStore().load()
+  await flushPromises()
+  expect(text()).toContain("the disk is full")
   shell.check_shell_update = { available: false }
   await useNewerAppStore().load()
   await flushPromises()

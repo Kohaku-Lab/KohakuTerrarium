@@ -2177,6 +2177,8 @@ class TestApiIntegration:
         # A name that leads out of a folder is never one.
         resp = client.get(f"/api/sessions/{quote('../x', safe='')}/history")
         assert resp.headers["X-KT-Unknown-Route"]
+        resp = client.get(f"/api/sessions/{quote('..' + chr(0xFDD0) + 'x')}/history")
+        assert resp.status_code == 404 and "../x" not in resp.text
         # Renaming an unknown creature → 404.
         resp = client.post(
             f"/api/sessions/active/{session_id}/creatures/ghost/rename",

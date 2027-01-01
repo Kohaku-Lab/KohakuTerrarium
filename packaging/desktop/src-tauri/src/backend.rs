@@ -694,6 +694,17 @@ pub fn restart(app: &AppHandle) -> Result<(), String> {
     cycle(app, |_| Ok(()))
 }
 
+/// Start the backend again that was stopped for good, since this process stays after all.
+pub fn start_again(app: &AppHandle) {
+    let app = app.clone();
+    thread::spawn(move || {
+        app.state::<Backend>()
+            .stopping
+            .store(false, Ordering::SeqCst);
+        let _ = restart(&app);
+    });
+}
+
 /// Reinstall the release shipped with the shell while the backend is stopped, then start it again.
 pub fn repair(app: &AppHandle) -> Result<(), String> {
     if crate::development::active() {
