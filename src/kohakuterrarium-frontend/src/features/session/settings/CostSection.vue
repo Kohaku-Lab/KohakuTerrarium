@@ -70,7 +70,7 @@ const conversations = computed(() =>
 
 const tokenWords = useTokenWords()
 const { totals, left, helpers } = useUsage(session)
-const gone = computed(() => left.value.filter((one) => one.total).map((one) => ({ ...one, key: `left:${one.name}`, label: t("widget.usage.left", { name: one.name }), model: "" })))
+const gone = computed(() => left.value.filter((one) => one.total).map((one) => ({ ...one, key: `left:${one.name}`, label: t("widget.usage.left", { name: one.shown }), model: "" })))
 const beside = computed(() => helpers.value.map((one) => ({ ...one, key: `helpers:${one.key}`, label: t(`set.cost.${one.key}`), model: "" })))
 const rows = computed(() => [...conversations.value, ...gone.value, ...beside.value])
 

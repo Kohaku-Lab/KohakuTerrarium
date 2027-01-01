@@ -365,6 +365,7 @@ class TestMultinodeJourney:
                     for _ in range(3)
                 ),
                 # Generic filler responses for the many unscripted turns.
+                ScriptEntry(response="all in sync", match="look whether all"),
                 ScriptEntry(response="", match="is it awake", breaks=True),
                 ScriptEntry(response="awake on w1", match="is it awake"),
                 ScriptEntry(response="a1"),
@@ -3596,6 +3597,10 @@ async def _drive_journey(
     async with bugs.step("33 a spawned team resumes as it was"):
         await _drive_spawned_team(host, w1, cfg_alpha, tmp_path, bugs)
 
+    # === 34. Helpers on other machines are removed once they are done ===
+    async with bugs.step("34 a removed helper stays in the session of its team"):
+        await _drive_removed_helpers(host, w1, cfg_alpha, tmp_path, bugs)
+
 
 async def _use_tool(creature, tool: str, /, **args):
     """Have a live creature use a tool; its output, or raise with the error."""
@@ -3740,3 +3745,110 @@ async def _drive_spawned_team(host, w1, cfg, tmp_path, bugs: _BugLog):
                 "33 it comes back when it is asked for",
                 [one.graph_id for one in w3.engine.list_creatures()] == [far],
             )
+
+
+async def _drive_removed_helpers(host, w1, cfg, tmp_path, bugs: _BugLog):
+    """A lead on w1 has helpers on w4 and removes each when it is done, one of them while
+    w4 is away; then the team is stopped, resumed, deleted and restored."""
+    record, ours = get_service()._record, set()
+
+    async def ask(method: str, path: str, **args):
+        answer = await host.http.request(method, path, timeout=60, **args)
+        assert answer.status_code == 200, f"{path}: {answer.text[:400]}"
+        return answer.json()
+
+    async def joined(worker):
+        while worker.node_id not in record.listed or record.awaited:
+            await asyncio.sleep(0.05)
+
+    def names(*workers) -> list[str]:
+        return [one.name for w in workers for one in w.engine.list_creatures()]
+
+    async def one_row(when: str, running: bool, count: int, search: str = "") -> None:
+        """The team is one row in every list, with ``count`` helpers that left."""
+        query = {"limit": 200, "refresh": "true", "search": search}
+        rows = (await ask("GET", "/api/sessions", params=query))["sessions"]
+        rows = [one for one in rows if one["name"] not in before]
+        told = [(one["name"], one["status"]) for one in rows]
+        ok = len(told) == 1 and told[0][0] == sid and "helper" in rows[0]["agents"]
+        bugs.check(f"34 {when}: one row in the history", ok, f"{told}")
+        if running:
+            shown = (await ask("GET", "/api/sidebar"))["open"]["rows"]
+            shown = [one["runtime_id"] for one in shown if one["runtime_id"] in ours]
+            bugs.check(f"34 {when}: one row at the left", shown == [sid], f"{shown}")
+        history = await ask("GET", f"/api/sessions/{sid}/history")
+        left = [one for one in history["targets"] if one.startswith("helper@")]
+        called = {history["names"].get(one) for one in left}
+        ok = len(left) == count and called == {"helper"}
+        bugs.check(f"34 {when}: who left is in it", ok, f"{history['targets']}")
+        for one in left:
+            said = await ask("GET", f"/api/sessions/{sid}/history/{one}")
+            bugs.check(f"34 {when}: {one} can be read", "all in sync" in str(said))
+
+    async def helper(number: int) -> None:
+        await _use_tool(
+            chief,
+            "group_add_node",
+            config_path=str(cfg),
+            name="helper",
+            machine="w4",
+            task=f"look whether all is in sync, {number}",
+        )
+        made = next(c for c in w4.engine.list_creatures() if c.name == "helper")
+        bugs.check("34 a helper answers", await _was_read(made, "all in sync"))
+        ours.add(made.graph_id)
+
+    query = {"limit": 200, "refresh": "true"}
+    listed = (await ask("GET", "/api/sessions", params=query))["sessions"]
+    before = {one["name"] for one in listed}
+    async with RealLabWorker("w4", host.lab_ws_url, tmp_path / "w4") as w4:
+        await joined(w4)
+        how = {"config_path": str(cfg), "on_node": "w1", "name": "chief"}
+        made = await ask("POST", "/api/sessions/active/creature", json=how)
+        sid = made["session_id"]
+        ours.add(sid)
+        chief = next(c for c in w1.engine.list_creatures() if c.graph_id == sid)
+        for number in (1, 2):
+            await helper(number)
+            await _use_tool(chief, "group_remove_node", creature_id="helper")
+            await one_row(f"round {number}", True, number)
+        await helper(3)
+    await host._wait_for(lambda: "w4" in record.left, "w4 counts as away")
+    await _use_tool(chief, "group_remove_node", creature_id="helper")
+    await one_row("removed while its machine is away", True, 3)
+
+    async with RealLabWorker("w4", host.lab_ws_url, tmp_path / "w4") as w4:
+        await joined(w4)
+        await host._wait_for(lambda: not names(w4), "w4 removes it too")
+        await one_row("its machine is back", True, 3)
+        await ask("DELETE", f"/api/sessions/active/{sid}")
+        await one_row("stopped", False, 3)
+        await one_row("searched", False, 3, search="sync")
+        how = {"on_node": "w1"}
+        await ask("POST", f"/api/sessions/{sid}/resume", json=how)
+        running = [one.graph_id for one in w1.engine.list_creatures()]
+        ok = sid in running and not names(w4)
+        bugs.check("34 a resume starts nobody who was removed", ok, f"{names(w4)}")
+        await one_row("resumed", True, 3)
+
+        def files(folder: str) -> set[str]:
+            """Which of the sessions of the team have a file in ``folder``."""
+            there = {one.stem for one in (tmp_path / folder).glob("*.kohakutr")}
+            return there & ours
+
+        async def delete() -> dict:
+            await ask("DELETE", f"/api/sessions/{sid}")
+            bugs.check("34 deleted with its team", not files("host-sessions/mirror"))
+            rows = (await ask("GET", "/api/sessions", params=query))["sessions"]
+            rows = [one["name"] for one in rows if one["name"] not in before]
+            bugs.check("34 no row is left of a deleted team", not rows, f"{rows}")
+            deleted = (await ask("GET", "/api/sessions/deleted"))["items"]
+            return {"ids": [deleted[0]["id"]]}
+
+        await ask("DELETE", f"/api/sessions/active/{sid}")
+        back = await ask("POST", "/api/sessions/deleted/restore", json=await delete())
+        bugs.check("34 restored", back["restored"][0]["name"] == sid, f"{back}")
+        await one_row("restored", False, 3)
+        bugs.check("34 w4 kept what can come back", files("w4") == ours - {sid})
+        await ask("POST", "/api/sessions/deleted/delete", json=await delete())
+        bugs.check("34 deleted for good on w4 too", not files("w4"), f"{files('w4')}")

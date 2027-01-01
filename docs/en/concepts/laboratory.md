@@ -580,6 +580,13 @@ each member's mirror meta, so a cluster can be auto-discovered from
 any member's saved file (the route does this when `members` is
 omitted).
 
+A session whose last creature was removed is no member any more: its
+file gets `removed_at`, on its worker and in the mirror, and keeps the
+`cluster_members` it had. The session index lists it as the team it
+names, no resume starts it, and the key goes once the session has a
+creature again. A file without the key, whose last recorded change of
+the team took its last creature, gets it at the first look of the index.
+
 `tests/e2e/machines/test_journey.py` drives this from end to end.
 
 ### Runtime topology changes

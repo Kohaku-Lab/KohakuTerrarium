@@ -1,13 +1,13 @@
 """Put the sessions of one row of the list aside, and bring them back (blocking)."""
 
 import time
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.llm.media.stored import artifacts_folder
-from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER, REMOVED_KEY
 from kohakuterrarium.session.mirror.files import SAVED_PATHS_FILE
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.put_aside.files import (
@@ -87,6 +87,9 @@ def put_row(
             "at": now,
             **said,
             "joined": [name for name in targets if name in joined],
+            "removed": [
+                name for name in targets if name in joined and _left(name, targets)
+            ],
             "files": 0 if shared else count,
             "bytes": size,
             "pictures_stay": shared,
@@ -106,6 +109,16 @@ def put_row(
     for path in every:
         _live.forget(path)
     return entry, every
+
+
+def _left(name: str, targets: Mapping[str, Sequence[Path]]) -> bool:
+    """Whether a session is there because it was removed from a team, and not joined."""
+    try:
+        file = current_file(targets[name][0])
+        return bool(read_session_meta(file, keys=(REMOVED_KEY,)).get(REMOVED_KEY))
+    except Exception as error:  # noqa: BLE001 - a damaged one is deleted too
+        logger.info("Deleted without what it was", session=name, error=str(error))
+        return False
 
 
 def frees_now(names: Sequence[str], session_dir: Path) -> int:
@@ -216,7 +229,7 @@ def row_of(entry: Entry, days: int) -> dict[str, Any]:
         "last_active": about.get("last_active") or "",
         "deleted_at": about["at"],
         "until": about["at"] + days * _DAY,
-        "joined": len(joined),
+        "joined": len(joined) - len(about.get("removed") or ()),
         "files": about.get("files") or 0,
         "bytes": about.get("bytes") or 0,
         "nodes": [one["node"] for one in about.get("copies") or ()],

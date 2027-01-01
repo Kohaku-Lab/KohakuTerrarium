@@ -14,7 +14,7 @@ from kohakuterrarium.api.caller.session_folders import (
 )
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence.saved_parts import (
-    member_files_or_404,
+    whole_or_404,
     read_part,
     read_whole,
 )
@@ -22,6 +22,7 @@ from kohakuterrarium.api.routes.persistence.viewer.viewer import session_view
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundError
 from kohakuterrarium.studio.persistence.live import Elsewhere, written_elsewhere
+from kohakuterrarium.studio.persistence.teams.teams import in_removed
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 
@@ -108,7 +109,19 @@ async def get_session_subagent_conversation(
     """Read an exact persisted conversation with safe legacy fallback."""
     view = "subagent_conversation"
     args = {"parent": parent, "job_id": job_id, "name": name, "run": run}
-    members = await member_files_or_404(session_name, service, folders)
+    parts = await whole_or_404(session_name, service, folders)
+    own = parent.partition(":")[0]
+    parts = [
+        part
+        for part in parts
+        if part.path is not None
+        and (not part.removed or own in part.creatures or "@" in own)
+    ]
+    if (one := in_removed(parent, parts)) is not None:
+        part, own = one
+        parts, args = [part], {**args, "parent": own}
+        session_name = part.name
+    members = [(part.name, part.path) for part in parts]
 
     async def ask(name: str, path: Path) -> dict[str, Any]:
         read = partial(read_view, path, view, args)

@@ -193,7 +193,7 @@ async def describe_team(
     machine is away, ``nodes_now`` names those whose part is deleted now.
     """
     joined = await run(joined_into, names, session_dir)
-    names, titles = [*names, *joined], list(joined.values())
+    names, titles = [*names, *joined], list(filter(None, joined.values()))
     if len(names) == 1:
         about = await describe(service, names[0], session_dir, run=run)
         return about and about | {"joined": titles}
@@ -257,7 +257,7 @@ async def describe_several(
         rows.setdefault(one["team"], []).append(one)
     return {
         "sessions": len(rows),
-        "joined": [title for one in joined for title in one.values()],
+        "joined": [title for one in joined for title in one.values() if title],
         "files": sum(one.get("files", 0) for one in going),
         "bytes": sum(one.get("bytes", 0) for one in going),
         "shown_elsewhere": any(one["files"] and one["shown_elsewhere"] for one in each),

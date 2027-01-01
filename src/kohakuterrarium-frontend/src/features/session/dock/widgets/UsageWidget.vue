@@ -57,7 +57,7 @@ const shares = computed(() => {
     total: r.total,
     sub: false,
   }))
-  for (const one of left.value.filter((r) => r.total)) out.push({ key: `left:${one.name}`, label: t("widget.usage.left", { name: one.name }), total: one.total, sub: false })
+  for (const one of left.value.filter((r) => r.total)) out.push({ key: `left:${one.name}`, label: t("widget.usage.left", { name: one.shown }), total: one.total, sub: false })
   for (const one of helpers.value.filter((r) => r.total)) out.push({ key: `helpers:${one.key}`, label: t(`widget.usage.${one.key}`), total: one.total, sub: true })
   return out.map((r) => ({ ...r, pct: percentOf(r.total, totalTokens.value) }))
 })

@@ -30,6 +30,8 @@ from kohakuterrarium.studio.persistence.session_index.reconcile import (
     reconcile as _run_reconcile,
 )
 
+from kohakuterrarium.studio.persistence.session_index.removed import mark_removed
+
 # Re-exporting a function named ``reconcile`` would shadow the submodule on the
 # package object. Callers import that function from its submodule directly.
 from kohakuterrarium.studio.persistence.session_index.sidecar import has_index
@@ -160,6 +162,7 @@ def _first_look(instance: SessionIndex, *, full: bool, behind: bool = False) -> 
             instance._ending.wait(pause)
             report = _run_reconcile(instance, instance.session_dir)
         if not report.aborted:
+            mark_removed(instance)
             instance.meta_put(_BOOTSTRAP_FLAG, "1")
             instance.all_read()
             instance._startup_reconciled = True

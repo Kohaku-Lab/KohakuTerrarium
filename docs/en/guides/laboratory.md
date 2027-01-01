@@ -271,6 +271,12 @@ rename, pin, search, export, move to another project of that machine, or go on f
 which starts there too. A team over several machines has one name on all of them and stands under the project of
 its part on this computer. Such a team cannot be moved to another project or continued from its middle.
 
+A creature that is removed from such a team stays in its session, as on one computer: the session is one row in
+every list and in the search, and what the creature did can be read under the creatures that left. Deleting the
+session deletes its record on every machine too, and **Restore** brings it back. It is never started again with the
+team. Each such creature has a file of its own on its machine and a copy on the host, about 60 KB each for a short
+task, for as long as the session is kept.
+
 ## Per-worker provider credentials
 
 `Settings → Providers` has a **Manage on:** dropdown that picks the

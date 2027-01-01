@@ -20,6 +20,7 @@ from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.session.machines.holder import REMOVED_KEY, runs_again
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -330,6 +331,8 @@ def read_lifecycle(store_or_meta: Any) -> dict:
 
 def set_lifecycle(store: Any, *, live: bool, stop_reason: str | None = None) -> dict:
     """Write the lifecycle record; ``hosted_at`` is when this boot began hosting."""
+    if live:
+        runs_again(store.meta)
     now = time.time()
     prev = read_lifecycle(store)
     same_boot = prev.get("boot_id") == BOOT_ID and prev.get("hosted_at")
@@ -382,13 +385,18 @@ def stop_reason(lifecycle: dict, boot_id: str | None = None) -> str | None:
     return None
 
 
+# What tells of a row, or in the metadata of a session, that it does not run any more.
+_OVER = ("merged_into", "resume_successor", "removed_from", REMOVED_KEY)
+
+
 def saved_stop_reason(row: Mapping[str, Any]) -> str | None:
     """:func:`stop_reason` for a listed session (``lifecycle``, ``status``, ``node_id``).
 
     One last known to run on another machine is ``away``: only that machine can
-    tell what became of it. One that went into another session ended there.
+    tell what became of it. One that went into another session ended there, and one
+    whose last creature was removed is over, whatever its machine tells.
     """
-    if row.get("merged_into") or row.get("resume_successor"):
+    if any(row.get(key) for key in _OVER):
         return STOP_USER
     lifecycle = row.get("lifecycle") or {}
     reason = stop_reason(lifecycle)

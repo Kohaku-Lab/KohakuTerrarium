@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.given import is_only_a_pearl
+from kohakuterrarium.session.machines.holder import REMOVED_KEY
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY, merged_into
 from kohakuterrarium.studio.persistence.listed.rows import last_active_in
@@ -16,7 +17,10 @@ from kohakuterrarium.studio.persistence.session_index import (
     open_session_index,
 )
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
-from kohakuterrarium.studio.persistence.session_index.folding import went_into
+from kohakuterrarium.studio.persistence.session_index.folding import (
+    is_inside,
+    went_into,
+)
 from kohakuterrarium.studio.persistence.session_index.only import is_studios
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     is_unchanged,
@@ -31,7 +35,7 @@ logger = get_logger(__name__)
 
 # So many files are read sooner than the index is opened.
 _FEW = 8
-_WITH_OTHERS = ("merged_into", "team", "workers", "damage", "given")
+_WITH_OTHERS = ("merged_into", "team", "removed_from", "workers", "damage", "given")
 
 
 def current_index(folder: Path) -> SessionIndex:
@@ -67,24 +71,30 @@ class CurrentEntries:
         return list(self._rows.values())
 
     def any_merged(self, names: Collection[str]) -> bool:
-        """Whether one of ``names`` was merged into another session."""
+        """Whether one of ``names`` was merged into another session, or removed from one."""
         rows = self._rows.values()
-        return any(row.get("merged_into") and row.get("name") in names for row in rows)
+        return any(is_inside(row) and row.get("name") in names for row in rows)
 
     def joined_into(self, names: Collection[str]) -> dict[str, str]:
         """The sessions that were joined into one of ``names``, with what a list calls
-        each. It does not wait for the first look at all files."""
+        each: nothing for one that was removed from it, which is no session of its own.
+        It does not wait for the first look at all files."""
         rows = self._rows_so_far()
         if rows is None:
             rows = self._rows.values()
         return {
-            row["name"]: SessionIndexEntry.from_dict(row).shown or row["name"]
+            row["name"]: (
+                ""
+                if row.get("removed_from")
+                else SessionIndexEntry.from_dict(row).shown or row["name"]
+            )
             for row in went_into(names, rows)
         }
 
     def _rows_so_far(self) -> list[dict[str, Any]] | None:
         """The rows there are while the first look at the files is not over, else None;
-        of the files that it has not reached only those of merged sessions."""
+        of the files that it has not reached only those of merged and removed sessions.
+        """
         known: set[str] = set()
         rows = []
         try:
@@ -100,8 +110,9 @@ class CurrentEntries:
             if found.name in known:
                 continue
             try:
-                meta = read_session_meta(found.path, keys=(SUCCESSOR_KEY,))
-                entry = read_entry_from_disk(found.path) if merged_into(meta) else None
+                meta = read_session_meta(found.path, keys=(SUCCESSOR_KEY, REMOVED_KEY))
+                inside = merged_into(meta) or meta.get(REMOVED_KEY)
+                entry = read_entry_from_disk(found.path) if inside else None
             except Exception as error:  # noqa: BLE001 - one file holds up no deletion
                 logger.info("A session was not asked", error=str(error))
                 continue

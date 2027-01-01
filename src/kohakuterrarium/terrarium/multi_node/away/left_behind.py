@@ -12,6 +12,7 @@ from kohakuterrarium.terrarium.multi_node.group.node import CHANGE
 from kohakuterrarium.terrarium.multi_node.record import (
     HostRecord,
     is_being_resumed,
+    part_removed,
     record_of,
 )
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
@@ -173,7 +174,10 @@ async def _remove(
 ) -> bool:
     info = await service.get_creature_info(creature_id)
     # Somebody made it privileged since: only the user removes such a one.
-    if info is None or info.is_privileged and not note.by_user:
+    if info is None:
+        return False
+    if info.is_privileged and not note.by_user:
+        part_removed(service, info.graph_id, is_so=False)
         return False
     below = _below(service, creature_id) if note.subtree else []
     going, subtree = [creature_id], note.subtree

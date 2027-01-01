@@ -149,7 +149,9 @@ that was merged or split since. A step names the last event before it (`event`),
 where both have the same time, as on a clock that moves in steps of 16 ms. In a file that was merged or split the ids of events rise
 within each creature only, so there the others are cut by time. Who left before
 `team_steps_since` is not guessed: a `file_note` of the fork names them. The parts of a team
-on several machines are kept with their times in `cluster_was` (`machines/holder.py`).
+on several machines are kept with their times in `cluster_was` (`machines/holder.py`). A part
+whose last creature was removed has `removed_at` and goes on naming that team in
+`cluster_members`: it is listed inside the team and starts no more with it.
 
 Whether a store made its file (`made_file`) is decided under the writer lock, so of several
 openings at once only one can say it. `discard` deletes the file of such a store and no

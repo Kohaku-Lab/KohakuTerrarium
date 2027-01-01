@@ -24,7 +24,7 @@ from kohakuterrarium.api.routes.persistence.resume.missed import (
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.machines.passing import may_pass
 from kohakuterrarium.session.files import same_session
-from kohakuterrarium.session.machines.holder import TEAM_KEY
+from kohakuterrarium.session.machines.holder import REMOVED_KEY, TEAM_KEY
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.repair.check import is_damaged
 from kohakuterrarium.session.repair.damage import damaged_error
@@ -360,12 +360,20 @@ async def bring_members_back(service: Any, node: str) -> None:
                 path = service.mirror.path_of(place[1])
                 if await may_return(service, path, node):
                     await _bring_one_back(service, place)
+                elif await asyncio.to_thread(_is_removed, path):
+                    record.forget([place[1]])
+                    teams_changed(service)
             rejoining.discard(place)
     finally:
         rejoining.difference_update(due)
     # What the first of them hear waited for the others.
     if record.unheard:
         await hear_again(service)
+
+
+def _is_removed(path: Path) -> bool:
+    """Whether the last creature of a session was removed (requires blocking)."""
+    return bool(read_session_meta(path, keys=(REMOVED_KEY,)).get(REMOVED_KEY))
 
 
 def _has_leader_here(path: Path, folder: Path) -> bool:

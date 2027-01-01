@@ -17,6 +17,7 @@ there that snapshots ``load_meta()`` synchronously on assignment.
 
 import asyncio
 import os
+import time
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from functools import partial
@@ -26,6 +27,7 @@ from typing import TYPE_CHECKING, Any
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.config.serde import pack_agent_config
+from kohakuterrarium.session.machines.holder import REMOVED_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import (
     finish_owned,
@@ -255,7 +257,8 @@ async def mint_off_loop(
 async def pause_emptied_session(
     engine: "Terrarium", graph_id: str, last: str | None
 ) -> None:
-    """Write into the session of a graph without creatures that it does not run.
+    """Write into the session of a graph without creatures that it does not run, and that
+    its last creature was removed.
 
     ``last`` is the record key of a creature that ran until it was removed; it
     runs again when the session is opened again.
@@ -267,6 +270,7 @@ async def pause_emptied_session(
         if last is not None:
             await store.run(run_state.clear_stopped, store, last)
         store.update_status("paused")
+        store.meta[REMOVED_KEY] = time.time()
     except Exception:
         logger.warning(
             "An emptied session is not marked as paused",

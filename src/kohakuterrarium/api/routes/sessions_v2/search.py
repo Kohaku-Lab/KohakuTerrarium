@@ -1,7 +1,7 @@
 """Search the history of a live or saved session by keywords, meaning, or both."""
 
 import asyncio
-from pathlib import Path
+from dataclasses import replace
 from typing import Any
 
 from fastapi import Depends, Query
@@ -11,11 +11,13 @@ from kohakuterrarium.api.caller.session_folders import (
     get_session_folders,
 )
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.routes.persistence.saved_parts import member_files_or_404
+from kohakuterrarium.api.routes.persistence.saved_parts import whole_or_404
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, read_live
+from kohakuterrarium.studio.persistence.teams.teams import Part, in_removed, with_keys
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.logging import get_logger
 
 search_session_history = deferred(
     "kohakuterrarium.studio.sessions.search.search:search_session_history"
@@ -23,6 +25,15 @@ search_session_history = deferred(
 prepare_search = deferred(
     "kohakuterrarium.studio.sessions.search.search:prepare_search"
 )
+
+search_order = deferred("kohakuterrarium.studio.persistence.teams.left:search_order")
+until_searched = deferred(
+    "kohakuterrarium.studio.persistence.teams.left:until_searched"
+)
+
+logger = get_logger(__name__)
+
+LEFT_OUT = "{n} creatures that left earlier were not searched."
 
 # The longest a client may ask a search to wait for the index.
 _LONGEST_WAIT = 30.0
@@ -59,6 +70,39 @@ def _joined_reading(parts: list[dict[str, int]]) -> dict[str, int]:
     }
 
 
+async def _members(
+    session_name: str, service: TerrariumService, folders: SessionFolders
+) -> list[Part]:
+    """The parts to search; a session without a team goes by the name it was asked by."""
+    parts = await whole_or_404(session_name, service, folders)
+    members = [part for part in parts if part.path is not None]
+    alone = sum(not part.removed for part in members) == 1
+    return [
+        replace(part, name=session_name) if alone and not part.removed else part
+        for part in members
+    ]
+
+
+async def _search_removed(
+    removed: list[Part], query: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """The results in those removed from a team, one after the other as long as there is
+    time; a ``warning`` tells how many are left."""
+    ordered = await asyncio.to_thread(search_order, removed, query["q"])
+    found, over = [], until_searched()
+    for at, part in enumerate(ordered):
+        if over():
+            found.append({"warning": LEFT_OUT.format(n=len(ordered) - at)})
+            break
+        try:
+            answer = await search_session_history(part.path, **query)
+        except Exception as exc:  # noqa: BLE001 - one part never hides the others
+            logger.info("A part is not searched", path=str(part.path), error=str(exc))
+            continue
+        found.append(with_keys(answer, part))
+    return found
+
+
 @router.post("/{session_name}/search/prepare")
 async def prepare_search_route(
     session_name: str,
@@ -72,20 +116,18 @@ async def prepare_search_route(
     empty when the whole history can be searched. A saved session comes on only
     during the call; ask again until it is complete.
     """
-    members = await member_files_or_404(session_name, service, folders)
-    alone = len(members) == 1
+    members = await _members(session_name, service, folders)
 
-    async def prepare(name: str, path: Path) -> dict[str, int]:
+    async def prepare(part: Part) -> dict[str, int]:
+        name, path = part.name, part.path
         try:
             return await read_live(service, "sessions.prepare_search", name, wait=wait)
         except SessionNotLiveError:
             return await prepare_search(path, wait=wait)
 
-    return _joined_reading(
-        await asyncio.gather(
-            *(prepare(session_name if alone else name, path) for name, path in members)
-        )
-    )
+    # Who was removed is read by the search itself.
+    now = [part for part in members if not part.removed]
+    return _joined_reading(await asyncio.gather(*map(prepare, now)))
 
 
 @router.get("/{session_name}/search")
@@ -116,18 +158,26 @@ async def search_session_route(
     query = {"q": q, "mode": mode, "k": k, "agent": agent, "types": types, "tool": tool}
     if wait is not None:
         query["wait"] = wait
-    members = await member_files_or_404(session_name, service, folders)
+    members = await _members(session_name, service, folders)
+    if (one := in_removed(agent, members)) is not None:
+        part, query["agent"] = one
+        return with_keys(await search_session_history(part.path, **query), part)
+    removed = [part for part in members if part.removed]
+    members = [part for part in members if not part.removed]
 
-    async def search(name: str, path: Path) -> dict[str, Any]:
+    async def search(part: Part) -> dict[str, Any]:
         try:
-            return await read_live(service, "sessions.search_history", name, **query)
+            return await read_live(
+                service, "sessions.search_history", part.name, **query
+            )
         except SessionNotLiveError:
-            return await search_session_history(path, **query)
+            return await search_session_history(part.path, **query)
 
-    if len(members) == 1:
-        return await search(session_name, members[0][1])
+    if len(members) == 1 and not removed:
+        return await search(members[0])
     # Each member contributes up to k candidates before the global trim.
-    per_member = await asyncio.gather(*(search(*member) for member in members))
+    per_member = await asyncio.gather(*map(search, members))
+    per_member += await _search_removed(removed, query)
 
     merged = _merge_member_results(list(per_member), k)
     behind = {

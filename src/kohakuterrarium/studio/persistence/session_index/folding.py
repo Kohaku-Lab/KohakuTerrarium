@@ -1,4 +1,5 @@
-"""List several saved sessions as one: those merged into it, and those of its team."""
+"""List several saved sessions as one: those merged into it, those of its team, and those
+that were removed from it on other machines."""
 
 from collections.abc import Collection, Iterable, Mapping
 from typing import Any
@@ -7,7 +8,7 @@ from kohakuterrarium.hypha.place import files_node
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.resume.joined import home_of
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
-from kohakuterrarium.studio.persistence.teams.teams import team_of
+from kohakuterrarium.studio.persistence.teams.teams import belongs_to, team_of
 
 Row = dict[str, Any]
 Place = tuple[str, str]
@@ -40,14 +41,18 @@ def fold(rows: Iterable[Row], every: Iterable[Row]) -> list[Row]:
     """``rows`` with each session replaced by the one it is listed as, once.
 
     A session that was merged is listed as the one it went into, when that is there;
-    a team as one row. ``every`` is all rows of the index. The first row of several
-    for one session gives the score.
+    a team as one row, in which those that were removed from it are found too. ``every``
+    is all rows of the index. The first row of several for one session gives the score.
     """
     by_name = _named(every)
     teams = _teams(by_name)
     homes = {name: _listed_as(name, by_name, teams) for name in by_name}
     places: dict[str, list[Place]] = {}
+    removed: dict[str, list[Row]] = {}
     for name, row in by_name.items():
+        if _is_removed(name, row, homes):
+            removed.setdefault(homes[name], []).append(row)
+            continue
         if _gives_place(name, by_name, teams):
             places.setdefault(homes[name], []).append(place_of_row(row))
     listed: dict[str, Row] = {}
@@ -58,10 +63,27 @@ def fold(rows: Iterable[Row], every: Iterable[Row]) -> list[Row]:
             shown = row if home == name else by_name[home]
             if len(team := teams.get(home, ())) > 1:
                 shown = _one_row([by_name[one] for one in team])
+            if home in removed:
+                shown = _with_removed(shown, removed[home])
             score = {key: row[key] for key in (SCORE, SAID) if key in row}
             where = places.get(home) or [place_of_row(row)]
             listed[home] = {**shown, **score, PLACES: where}
     return list(listed.values())
+
+
+def _is_removed(name: str, row: Row, homes: Mapping[str, str]) -> bool:
+    """Whether a session is listed as the team it was removed from."""
+    return bool(row.get("removed_from")) and homes[name] != name
+
+
+def _with_removed(shown: Row, removed: list[Row]) -> Row:
+    """The row of a team with who was removed from it, as one machine alone has it."""
+    every = [shown, *removed]
+    return {
+        **shown,
+        "agents": _union(every, "agents"),
+        "last_active": max(str(one.get("last_active") or "") for one in every),
+    }
 
 
 def with_forks(rows: list[Row]) -> list[Row]:
@@ -120,21 +142,41 @@ def merged_under(name: str, every: Iterable[Row]) -> list[Row]:
     found = [
         row
         for other, row in by_name.items()
-        if other not in parts and _listed_as(other, by_name, teams) == home
+        if other not in parts
+        and not row.get("removed_from")
+        and _listed_as(other, by_name, teams) == home
     ]
     return _last_first(found)
 
 
+def removed_under(names: Collection[str], every: Iterable[Row]) -> list[Row]:
+    """The sessions that were removed from ``names``, one team, the oldest first."""
+    by_name = _named(every)
+    teams = _teams(by_name)
+    own = [one for one in names if one in by_name and not is_inside(by_name[one])]
+    homes = {_listed_as(name, by_name, teams) for name in own}
+    return sorted(
+        (
+            row
+            for name, row in by_name.items()
+            if row.get("removed_from")
+            and name not in names
+            and _listed_as(name, by_name, teams) in homes
+        ),
+        key=lambda row: (_began(row), row["name"]),
+    )
+
+
 def went_into(names: Collection[str], every: Iterable[Row]) -> list[Row]:
-    """The sessions that go on in one of ``names`` since they were merged, also through
-    others; those active last first."""
+    """The sessions that go on in one of ``names`` since they were merged, or belong to it
+    since they were removed, also through others; those active last first."""
     by_name = _named(every)
 
     def goes_on_there(name: str) -> bool:
         seen: set[str] = set()
         while name in by_name and name not in seen:
             seen.add(name)
-            name = by_name[name].get("merged_into") or ""
+            name = _goes_on_in(name, by_name) or ""
             if name in names:
                 return True
         return False
@@ -153,9 +195,10 @@ def _last_first(rows: Iterable[Row]) -> list[Row]:
 def merged_homes(
     names: Iterable[str], every: Iterable[Row]
 ) -> dict[str, tuple[str, ...]]:
-    """For each of ``names`` that was merged, the sessions of the row it is listed in."""
+    """For each of ``names`` that was merged, or removed from its team, the sessions of the
+    row it is listed in."""
     by_name = _named(every)
-    merged = [one for one in names if by_name.get(one, {}).get("merged_into")]
+    merged = [one for one in names if is_inside(by_name.get(one, {}))]
     teams = _teams(by_name) if merged else {}
     found = {}
     for name in merged:
@@ -324,14 +367,23 @@ def _began(row: Row) -> str:
     return str(row.get("created_at") or "~")
 
 
+def is_inside(row: Mapping[str, Any]) -> bool:
+    """Whether a session may be listed as another one: merged, or removed from a team."""
+    return bool(row.get("merged_into") or row.get("removed_from"))
+
+
+def _goes_on_in(name: str, by_name: Mapping[str, Row]) -> str | None:
+    """The session that stands for ``name`` since it was merged or removed, if it is there."""
+    row = by_name.get(name) or {}
+    if (after := row.get("merged_into")) in by_name:
+        return after
+    return belongs_to(name, row.get("removed_from"), by_name)
+
+
 def _listed_as(
     name: str, by_name: Mapping[str, Row], teams: Mapping[str, tuple[str, ...]]
 ) -> str:
-    def following(one: str) -> str | None:
-        after = by_name[one].get("merged_into") if one in by_name else None
-        return after if after in by_name else None
-
-    home = home_of(name, following)
+    home = home_of(name, lambda one: _goes_on_in(one, by_name))
     return teams.get(home, (home,))[0]
 
 
@@ -343,6 +395,7 @@ __all__ = [
     "fold",
     "fold_words",
     "home_part",
+    "is_inside",
     "is_old_row",
     "judge",
     "merged_homes",
@@ -351,6 +404,7 @@ __all__ = [
     "nodes_of",
     "place_of_row",
     "places_of",
+    "removed_under",
     "went_into",
     "with_forks",
     "with_stop_reasons",

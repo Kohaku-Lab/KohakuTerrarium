@@ -112,23 +112,26 @@ def _namespace_summary_stats(
     return rows, usage, _diagnostics(used.tally)
 
 
-def build_subagent_usage(store: SessionStore, session_name: str) -> dict[str, Any]:
+def build_subagent_usage(
+    store: SessionStore, session_name: str, *, gone: bool = False
+) -> dict[str, Any]:
     """What the sub-agents used, and what each creature that left did, without the log.
 
     ``left`` holds the creatures that are in the record and not among the ``present``
-    ones of its graph. A record without a graph says neither. ``side_conversations`` is
+    ones of its graph, all of them when they are ``gone``. A record without a graph says
+    neither. ``side_conversations`` is
     the part of ``subagents`` that the user's own questions beside the chat used.
     """
     used, sides = no_usage(), no_usage()
     creatures = (store.load_meta().get(MANIFEST_KEY) or {}).get("creatures") or ()
-    present = {creature["name"] for creature in creatures}
+    present = set() if gone else {creature["name"] for creature in creatures}
     left = []
     for name, kind in list_agent_namespaces(store):
         events = with_costs(store.subagent_events(name))
         children = subagent_total_usage(events)
         _add_usage(used, children)
         _add_usage(sides, side_total_usage(events))
-        if present and kind == "main" and name not in present:
+        if (present or gone) and kind == "main" and name not in present:
             own = usage_totals(own_usage(store, name))
             left.append({"name": name, **own, "subagents": usage_totals(children)})
     return {

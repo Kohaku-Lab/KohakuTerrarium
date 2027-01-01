@@ -2,8 +2,14 @@
 
 import pytest
 
+import kohakuterrarium.session.run_state as run_state
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
+from kohakuterrarium.session.store.team.steps import note_step
 from kohakuterrarium.studio.persistence.session_index import SessionIndex
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
+from kohakuterrarium.studio.persistence.session_index.reconcile import reconcile
+from kohakuterrarium.studio.persistence.session_index.removed import mark_removed
 
 
 def _entry(name: str, into: str, day: int, **more) -> SessionIndexEntry:
@@ -232,3 +238,42 @@ def test_a_team_stays_in_the_folder_it_was_begun_in(index, first):
     counts = index.location_counts()
     assert {at: n for at, (n, _) in counts.items()} == {("", "/home"): 1, **far}
     assert index.list(locations={("w1", "/far")}).total == len(far)
+
+
+_TEAM = [{"on_node": "_host", "sid": "lead"}, {"on_node": "w1", "sid": "part"}]
+_GONE = [{"on_node": "w2", "sid": "gone"}, {"on_node": "w1", "sid": "part"}]
+
+
+@pytest.mark.parametrize(
+    ("people", "left", "again", "team", "is_removed"),
+    [
+        ("a", "a", False, _TEAM, True),
+        ("a", "", False, _TEAM, False),
+        ("ab", "b", False, _TEAM, False),
+        ("a", "a", True, _TEAM, False),
+        ("a", "a", False, [], False),
+        ("a", "a", False, _GONE, False),
+    ],
+    ids=["removed", "stopped", "one is left", "runs again", "split off", "team gone"],
+)
+def test_a_file_that_only_its_record_tells_as_removed(
+    index, tmp_path, people, left, again, team, is_removed
+):
+    """A file without the mark is put into its team, and only when it is sure."""
+    for name, members in (("lead", []), ("part", team)):
+        store = SessionStore(tmp_path / f"{name}.kohakutr")
+        store.init_meta(name, "agent", "", str(tmp_path), list(people))
+        store.meta["cluster_members"] = members
+        if name == "part":
+            creatures = [{"name": one, "creature_id": one} for one in people]
+            graph = {"graph_id": name, "creatures": creatures}
+            stay = [one for one in creatures if one["name"] not in left]
+            # The copy of it keeps the last graph that had somebody.
+            store.meta[MANIFEST_KEY] = {**graph, "creatures": stay or creatures}
+            note_step(store, name, {**graph, "creatures": stay}, graph)
+        run_state.set_lifecycle(store, live=again)
+        store.close(update_status=False)
+    reconcile(index, tmp_path)
+    assert mark_removed(index) == is_removed
+    names = [row["name"] for row in index.list(sort="name", order="asc").rows]
+    assert names == ["lead", "part"][: 1 if is_removed else 2]

@@ -15,6 +15,7 @@ from kohakuterrarium.session.conversation.chosen import (
 )
 from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.history.records import history_page
+from kohakuterrarium.session.machines.holder import TEAM_WAS_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.member_names import member_names
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
@@ -36,7 +37,8 @@ def history_index_from_store(store: SessionStore, session_name: str) -> dict[str
         title, summary = title_in_meta(meta), saved_summary(meta)["text"]
         return {
             "session_name": session_name,
-            "meta": meta,
+            # How the team was before tells nothing here, and it may be long.
+            "meta": {key: one for key, one in meta.items() if key != TEAM_WAS_KEY},
             "converts": is_old_row(meta),
             "title": title,
             "summary": summary,

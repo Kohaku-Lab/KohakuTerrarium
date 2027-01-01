@@ -36,6 +36,21 @@ export function splitSubagentUsage(chat) {
   return { sides, others: usageWithout(whole, sides) }
 }
 
+/**
+ * The creatures that left, each with what it used, `shown`, the name to read, numbered when
+ * several had it, and the machine `node` of one that was removed there.
+ */
+function leftFrom(creatures) {
+  const times = new Map()
+  return creatures.map((one) => {
+    const own = one.shown || one.name
+    const time = (times.get(own) || 0) + 1
+    times.set(own, time)
+    const shown = time > 1 ? `${own} (${time})` : own
+    return { name: one.name, shown, node: one.node_id || "", ...fromServer(one) }
+  })
+}
+
 async function ask(chat, name) {
   const generation = chat._instanceGeneration
   const last = asked.get(chat)
@@ -48,7 +63,7 @@ async function ask(chat, name) {
     if (asked.get(chat) !== question || chat._instanceGeneration !== generation) return
     const saved = fromServer(totals?.subagents)
     chat.savedSubagentUsage = saved && { ...saved, sides: fromServer(totals.side_conversations) }
-    chat.leftUsage = left.map((one) => ({ name: one.name, ...fromServer(one) }))
+    chat.leftUsage = leftFrom(left)
   } catch {
     // The jobs seen here stand in until the next time.
   }

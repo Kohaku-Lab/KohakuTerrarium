@@ -102,10 +102,12 @@ def _stays_closed(row: dict[str, Any]) -> bool:
 
 
 def is_open(entry: dict[str, Any]) -> bool:
-    """Whether the user has not ended the session of an index row."""
+    """Whether the user has not ended the session of an index row, and it is no one that
+    was removed from its team."""
     return (
         entry.get("conversation_open") is True
         and entry.get("status") != "completed"
+        and not entry.get("removed_from")
         and bool(entry.get("name") and entry.get("conversation_id"))
     )
 

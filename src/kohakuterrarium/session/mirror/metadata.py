@@ -1,12 +1,12 @@
 """Write the metadata a machine sends into the mirror of its session."""
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, MutableMapping
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.config.settings import keep_settings
 from kohakuterrarium.session.conversation.chosen import keep_branch_views
-from kohakuterrarium.session.machines.holder import HOST_KEYS, name_team
+from kohakuterrarium.session.machines.holder import HOST_KEYS, REMOVED_KEY, name_team
 from kohakuterrarium.session.machines.parts import COMPLETE_KEY, PART_KEY
 from kohakuterrarium.session.machines.told import (
     note_choices,
@@ -33,6 +33,11 @@ _OWN_META = frozenset(
 )
 # The times in the metadata by which the lists sort.
 _TIMES = ("last_active", "created_at")
+
+
+def _write_removed(meta: MutableMapping[str, Any], at: float | None) -> None:
+    if bool(meta.get(REMOVED_KEY)) != bool(at):
+        meta[REMOVED_KEY] = at
 
 
 class MirrorMetadataMixin:
@@ -62,21 +67,36 @@ class MirrorMetadataMixin:
         A file that is not open is closed again, and one that is missing is not made:
         it gets its team with the first message of its worker.
         """
+        if await self._note(session_id, name_team, members, at):
+            self._teams.pop(session_id, None)
+        else:
+            self._teams[session_id] = members, at
+
+    async def note_removed(self, session_id: str, at: float | None) -> None:
+        """Save since when a session has no creature any more, None for one that has.
+
+        Its worker writes the same into its own file, and may not get to send it.
+        """
+        await self._note(session_id, _write_removed, at)
+
+    async def _note(
+        self, session_id: str, write: Callable[..., None], *args: Any
+    ) -> bool:
+        """``write(meta, *args)`` into the file of a session; False when it has none yet."""
         await self._until_mended(session_id)
         is_open = session_id in self._stores
         if not is_open and not self.path_of(session_id).exists():
-            self._teams[session_id] = members, at
-            return
-        self._teams.pop(session_id, None)
+            return False
         store = self.store_for(session_id)
         if is_open:
-            await store.run(name_team, store.meta, members, at)
-            return
+            await store.run(write, store.meta, *args)
+            return True
         # Without a pause, in which a message of the worker could begin to use it.
         try:
-            name_team(store.meta, members, at)
+            write(store.meta, *args)
         finally:
             self.release(session_id)
+        return True
 
     def _apply_meta(self, session_id: str, body: dict[str, Any], sender: str) -> None:
         """Initialise the mirror store's meta from the worker's snapshot.
