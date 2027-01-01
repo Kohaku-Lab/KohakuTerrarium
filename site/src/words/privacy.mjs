@@ -202,9 +202,9 @@ export default {
     '**本网站**托管在 Cloudflare。Cloudflare 拿到的是任何网站都会拿到的信息：你的 IP 地址、你访问的页面和你浏览器的名称。网站上没有广告。你选的语言和浅色、深色模式只保存在你的浏览器里。',
   ],
   'privacy.we.2': [
-    '**Visits to this website are counted** by two scripts that Cloudflare puts into every page. **Web Analytics** sends Cloudflare the address of the page, the page you came from and how long loading took; it sets no cookie. **Zaraz** sends Cloudflare the address and title of the page, the page you came from, the size of your screen and window and your time zone, and sets the cookie `cf_zaraz_client`, which stays for a year. We can see the numbers that come of it, such as visits for each page and country. A browser that blocks both scripts shows this website as usual.',
-    '**本網站會統計瀏覽次數**，用的是 Cloudflare 加進每一頁的兩支程式。**Web Analytics** 會把頁面網址、你從哪個頁面過來、載入花了多久傳給 Cloudflare，不用 cookie。**Zaraz** 會把頁面的網址和標題、你從哪個頁面過來、螢幕和視窗大小、你的時區傳給 Cloudflare，並存下名為 `cf_zaraz_client` 的 cookie，保留一年。我們看得到統計出來的數字，例如每一頁、每個國家有多少次瀏覽。瀏覽器就算擋掉這兩支程式，網站照常能看。',
-    '**本网站会统计访问量**，用的是 Cloudflare 加进每个页面的两个脚本。**Web Analytics** 会把页面地址、你从哪个页面过来、加载用了多久发给 Cloudflare，不用 cookie。**Zaraz** 会把页面的地址和标题、你从哪个页面过来、屏幕和窗口大小、你的时区发给 Cloudflare，并写入名为 `cf_zaraz_client` 的 cookie，保留一年。我们能看到统计出来的数字，例如每个页面、每个国家有多少次访问。在浏览器里拦截这两个脚本，网站照常显示。',
+    '**Visits to this website are counted** by **Cloudflare Web Analytics**, a script that Cloudflare puts into every page. It sends Cloudflare the address of the page, the page you came from and how long loading took. It sets no cookie. We see the numbers that come of it, such as visits for each page and country. A browser that blocks the script shows this website as usual.',
+    '**本網站會統計瀏覽次數**，用的是 **Cloudflare Web Analytics**，由 Cloudflare 加進每一頁的一支程式。它會把頁面網址、你從哪個頁面過來、載入花了多久傳給 Cloudflare，不用 cookie。我們看得到統計出來的數字，例如每一頁、每個國家有多少次瀏覽。瀏覽器就算擋掉這支程式，網站照常能看。',
+    '**本网站会统计访问量**，用的是 **Cloudflare Web Analytics**，由 Cloudflare 加进每个页面的一个脚本。它会把页面地址、你从哪个页面过来、加载用了多久发给 Cloudflare，不用 cookie。我们能看到统计出来的数字，例如每个页面、每个国家有多少次访问。在浏览器里拦截这个脚本，网站照常显示。',
   ],
   'privacy.we.3': [
     '**Downloads through this website**: when GitHub or another source is slow or does not answer, KT can get lists and files here. Cloudflare then sees the IP address of your computer and the name of the file.',
