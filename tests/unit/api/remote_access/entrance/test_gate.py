@@ -81,6 +81,31 @@ class TestPairing:
         assert "set-cookie" not in again.headers
         assert len(entrance.devices.all()) == 1
 
+    def test_an_answer_that_is_lost_is_given_again_to_the_same_device(
+        self, client, entrance
+    ):
+        ticket = {"ticket": _start(client, entrance).json()["ticket"]}
+        entrance.desk.answer(entrance.desk.request.id, True)
+        wait = {"json": ticket, "headers": {"Cookie": ""}}
+        given = [client.post("/pair/wait", **wait).cookies for _ in range(3)]
+        assert len(entrance.devices.all()) == 1
+        (name, second), (_, last) = (next(iter(c.items())) for c in given[1:])
+        # An earlier answer may come after all.
+        for value in (second, last):
+            sent = {"Cookie": f"{name}={value}"}
+            assert client.get("/api/x", headers=sent).status_code == 200
+            assert client.post("/pair/wait", **wait).json() == {"state": "gone"}
+
+    def test_a_device_removed_before_its_answer_came_stays_removed(
+        self, client, entrance
+    ):
+        ticket = {"ticket": _start(client, entrance).json()["ticket"]}
+        entrance.desk.answer(entrance.desk.request.id, True)
+        client.post("/pair/wait", json=ticket, headers={"Cookie": ""})
+        entrance.devices.remove(entrance.devices.all()[0].id)
+        again = client.post("/pair/wait", json=ticket, headers={"Cookie": ""})
+        assert again.json() == {"state": "gone"} and entrance.devices.all() == []
+
     def test_a_refused_device_stays_outside(self, client, entrance):
         ticket = {"ticket": _start(client, entrance).json()["ticket"]}
         entrance.desk.answer(entrance.desk.request.id, False)

@@ -16,6 +16,7 @@ from kohakuterrarium.utils.network.host_api import announce, withdraw
 
 _START_SECONDS = 10
 _DRAIN_SECONDS = 2
+_LOOK_SECONDS = 0.1
 
 
 class _Server(QuietServer):
@@ -26,10 +27,23 @@ class _Server(QuietServer):
         yield
 
 
-def _bind(host: str, port: int) -> socket.socket:
-    """A listening socket on ``port``, or on any free one when it is taken."""
+async def until_free(host: str, port: int, seconds: float) -> None:
+    """Give a program that is about to end up to ``seconds`` to leave ``port``."""
+    until = asyncio.get_running_loop().time() + seconds
+    while asyncio.get_running_loop().time() < until:
+        try:
+            _bind(host, port, or_any=False).close()
+        except OSError:
+            await asyncio.sleep(_LOOK_SECONDS)
+        else:
+            return
+
+
+def _bind(host: str, *ports: int, or_any: bool = True) -> socket.socket:
+    """A listening socket on the first of ``ports`` that is free, or else on any one."""
     family = socket.AF_INET6 if ":" in host else socket.AF_INET
-    for candidate in dict.fromkeys((port, 0)):
+    candidates = list(dict.fromkeys((*ports, 0) if or_any else ports))
+    for candidate in candidates:
         sock = socket.socket(family, socket.SOCK_STREAM)
         if os.name == "nt":
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
@@ -41,7 +55,7 @@ def _bind(host: str, port: int) -> socket.socket:
             sock.listen()
         except OSError:
             sock.close()
-            if candidate == 0:
+            if candidate == candidates[-1]:
                 raise
         else:
             return sock
@@ -55,10 +69,10 @@ class Listener:
     """
 
     def __init__(
-        self, app: ASGIApp, host: str, port: int, beside: bool = False
+        self, app: ASGIApp, host: str, *ports: int, beside: bool = False
     ) -> None:
         self.beside = beside
-        self._socket = _bind(host, port)
+        self._socket = _bind(host, *ports)
         self.host = host
         self.port: int = self._socket.getsockname()[1]
         self._server = _Server(

@@ -72,8 +72,8 @@ class Way(Protocol):
     def guest(self) -> tuple[str, str] | None:
         """Name and secret of the only agent that can come in, when there is just one."""
 
-    def listen_at(self) -> tuple[str, int]:
-        """Host and port the entrance binds for this way."""
+    def listen_at(self) -> tuple[str, int] | tuple[str, int, int]:
+        """Host and port the entrance binds for this way, and a port to try after that."""
 
     async def connect(self, listener: "Listener") -> Line:
         """Lead an address to a running entrance; raises :class:`WayError`."""

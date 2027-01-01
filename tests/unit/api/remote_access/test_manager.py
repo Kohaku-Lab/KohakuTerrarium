@@ -5,6 +5,7 @@ import dataclasses
 import hashlib
 import hmac
 import json
+import socket
 from contextlib import suppress
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -256,7 +257,8 @@ async def test_one_phone_uses_two_addresses_and_is_one_device(app, remote_of):
     async def bring(address, ticket):
         async with httpx.AsyncClient(base_url=address, trust_env=False) as phone:
             answer = await phone.post("/pair/elsewhere", json={"ticket": ticket})
-            return [{"Cookie": f"{n}={v}"} for n, v in answer.cookies.items()]
+            given = "; ".join(f"{n}={v}" for n, v in answer.cookies.items())
+            return [{"Cookie": given}] if given else []
 
     async def gets_in(address, headers):
         async with httpx.AsyncClient(base_url=address, trust_env=False) as phone:
@@ -510,6 +512,24 @@ async def test_the_home_network_opens_again_until_somebody_closes_it(
     remote = server()
     await remote.reopen()
     assert (await _until(remote, "open"))["address"] == address
+
+    # Another program has the port at two starts; then the address is the one of before.
+    await remote.shut_down()
+    own, spares = int(address.rpartition(":")[2]), []
+    with socket.create_server(("127.0.0.1", own)):
+        for _ in range(2):
+            remote = server(Timing(again=0.02, port=0))
+            await remote.reopen()
+            spares.append((await _until(remote, "open"))["address"])
+            await remote.shut_down()
+    assert spares[0] == spares[1] != address
+    # Who holds it may be about to end: the port is waited for.
+    leaving = socket.create_server(("127.0.0.1", own))
+    remote = server(Timing(again=0.02, port=600))
+    await remote.reopen()
+    asyncio.get_running_loop().call_later(0.05, leaving.close)
+    assert (await _until(remote, "open", seconds=60))["address"] == address
+    assert await comes_in()
 
     # Closed is closed: for a server that waits for the address, and for every start.
     beside = server(Timing(again=0.5))

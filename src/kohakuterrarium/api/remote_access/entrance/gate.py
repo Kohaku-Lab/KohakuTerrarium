@@ -7,6 +7,7 @@ computer and makes everybody look local. A caller without a device gets the pair
 page or a refusal, always with status 401, and the app is not called.
 """
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -26,6 +27,7 @@ from kohakuterrarium.api.remote_access.entrance.address import Address
 from kohakuterrarium.api.remote_access.entrance.connections import Connections
 from kohakuterrarium.api.places.door import DOOR
 from kohakuterrarium.api.remote_access.pairing.agent import device_name
+from kohakuterrarium.api.remote_access.pairing.desk import PairingRequest
 from kohakuterrarium.api.remote_access.pairing.desks import PairingDesks
 from kohakuterrarium.api.remote_access.pairing.devices import (
     Device,
@@ -83,6 +85,8 @@ class EntranceGate:
         self._desks = desks
         self._devices = devices
         self._connections = connections
+        # One answer at a time: a device that asks twice at once is still one.
+        self._pairing = asyncio.Lock()
         # Unset until the way is known: then nobody is let in, and nobody is a stranger.
         self.address: Address | None = None
         # Unset while the address is open for agents only: a device is then a stranger.
@@ -122,6 +126,8 @@ class EntranceGate:
         if refusal is not None and by_key is None:
             await refusal(scope, receive, send)
             return
+        if cookie:
+            self._desks.came_in(device.id)
         place, is_due = self.address.place, self._devices.needs_touch(device)
         if is_due or device.has_replaced(place, cookie):
             note_use(self._devices, device, place, cookie)
@@ -244,13 +250,26 @@ class EntranceGate:
             return JSONResponse({"state": "gone"}, 401)
         answer = JSONResponse({"state": request.answer})
         if request.answer == "allowed":
-            address = self.address
-            device, cookie = await run_in_io_executor(
-                self._devices.add, request.device, address.place, owner
-            )
-            logger.info("Device paired", device_name=device.name)
+            async with self._pairing:
+                cookie = await self._cookie_for(request, owner)
+            if cookie is None:
+                return JSONResponse({"state": "gone"}, 401)
             self._set_cookie(answer, cookie)
         return answer
+
+    async def _cookie_for(self, request: PairingRequest, owner: str) -> str | None:
+        """What an allowed device proves itself with; another one each time it asks. None
+        when it was removed meanwhile."""
+        place = self.address.place
+        if request.device_id:
+            again = (self._devices.take_along, request.device_id, place)
+            return await run_in_io_executor(*again)
+        device, cookie = await run_in_io_executor(
+            self._devices.add, request.device, place, owner
+        )
+        request.device_id = device.id
+        logger.info("Device paired", device_name=device.name)
+        return cookie
 
     async def _bring_ticket(self, body: dict[str, Any], headers: Headers) -> Response:
         """Let a device in here that is paired at another address of this KT."""

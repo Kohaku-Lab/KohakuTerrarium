@@ -62,21 +62,37 @@ class HomeWay:
     def guest(self) -> None:
         return None
 
-    def listen_at(self) -> tuple[str, int]:
+    def listen_at(self) -> tuple[str, int] | tuple[str, int, int]:
         address = self._find_address()
         if address is None:
             raise WayError("no_network")
         try:
-            port = int(read_json(self._port_file)["port"])
-        except (OSError, ValueError, KeyError, TypeError):
-            port = FIRST_PORT
-        return address, port
+            ports = self._known_ports()
+        except OSError:
+            ports = []
+        return address, *(ports or [FIRST_PORT])
+
+    def _known_ports(self) -> list[int]:
+        """The port of this KT, then the one it took while another program had that."""
+        try:
+            kept = read_json(self._port_file)
+            ports = [int(kept["port"]), int(kept.get("spare", 0))]
+        except (FileNotFoundError, ValueError, KeyError, TypeError, AttributeError):
+            return []
+        return ports if ports[1] else ports[:1]
+
+    def _keep_port(self, port: int) -> None:
+        """Have the next start use the same address, which the devices know."""
+        with suppress(OSError):
+            known = self._known_ports()
+            if port not in known:
+                own = known[0] if known else 0
+                kept = {"port": own, "spare": port} if own else {"port": port}
+                write_json(self._port_file, kept)
 
     async def connect(self, listener: "Listener") -> Line:
-        # The same port next time keeps the address, and with it the paired devices.
         if not listener.beside:
-            port = {"port": listener.port}
-            await asyncio.to_thread(write_json, self._port_file, port)
+            await asyncio.to_thread(self._keep_port, listener.port)
         host = f"[{listener.host}]" if ":" in listener.host else listener.host
         return _HomeLine(
             f"http://{host}:{listener.port}",

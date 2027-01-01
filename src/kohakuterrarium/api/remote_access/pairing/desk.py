@@ -44,6 +44,8 @@ class PairingRequest:
     # The address it came to, the only one where it can hear the answer.
     at: str = ""
     answer: Answer = "waiting"
+    # The device it became, until that came in with what it was given.
+    device_id: str = ""
 
 
 def shown(code: str) -> str:
@@ -165,6 +167,20 @@ class PairingDesk:
         """The request behind a ticket, for a device that asks at the address ``at``."""
         here = self._request is not None and self._request.at == at
         return self.look(ticket) if here else None
+
+    def look_again(self, ticket: str, at: str) -> PairingRequest | None:
+        """The same for a device that may ask again once it is allowed, until it
+        :meth:`came_in`: the answer may be lost."""
+        request = self.request
+        if request is None or request.answer != "allowed" or request.at != at:
+            return self.look_at(ticket, at)
+        return request if _same(ticket, request.ticket) else None
+
+    def came_in(self, device_id: str) -> None:
+        """The device that was allowed has its secret: its ticket is over."""
+        if self._request is not None and self._request.device_id == device_id:
+            self._request = None
+            self._changed()
 
     def look(self, ticket: str, page: str = "") -> PairingRequest | None:
         """The request behind a device's ticket; an answered one is handed out once."""
