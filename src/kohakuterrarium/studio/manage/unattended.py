@@ -18,6 +18,8 @@ GATE = "permgate"
 
 def started_by(store: Any) -> dict[str, Any]:
     """Who started the session of ``store``: kind, id, name and call; empty for a user's."""
+    if store is None:
+        return {}
     try:
         mark = store.meta.get(STARTED_BY)
     except Exception:  # noqa: BLE001 - a closed store names nobody
@@ -26,11 +28,20 @@ def started_by(store: Any) -> dict[str, Any]:
 
 
 def asks_first(creature: Any) -> bool | None:
-    """Whether the approval gate of a creature is on; ``None`` for one without a gate."""
+    """Whether the approval gate of a creature is on; ``None`` for one without a gate, and
+    for a Gems, which never asks."""
+    if _is_gem(creature):
+        return None
     plugins = getattr(creature.agent, "plugins", None)
     if is_guest(creature) or plugins is None or plugins.get_plugin(GATE) is None:
         return None
     return bool(plugins.is_enabled(GATE))
+
+
+def _is_gem(creature: Any) -> bool:
+    """Whether its session is the one a Gems lives in; those a Gems started name a call."""
+    mark = started_by(getattr(creature.agent, "session_store", None))
+    return mark.get("kind") == "gem" and not mark.get("call")
 
 
 def mark_of(kind: str, manager: str, call: str, *, name: str = "") -> dict[str, Any]:

@@ -58,6 +58,7 @@ from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.studio.sessions.creature.asking import asking_of
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.usage.spent import spent
@@ -169,6 +170,8 @@ class TestGemsIntegration:
         wakes = ruby.session.creature.agent.idle_compaction.wakes["gems"]()
         assert clock.now() < wakes <= MONDAY + 9.5 * HOUR
         assert not ruby.session.creature.agent.plugins.is_enabled("permgate")
+        told = await asking_of(life.service, ruby.session.creature.creature_id)
+        assert told["asks"] is None
         own_file = ruby.gem.state.session_path
         assert own_file not in [row["path"] for row in live_sessions().rows()]
         # It has a picture of its own, which is kept with it and shown in its session.
