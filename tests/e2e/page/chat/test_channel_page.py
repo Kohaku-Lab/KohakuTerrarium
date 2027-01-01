@@ -70,6 +70,15 @@ PLACES = """() => {
 FORMER_BUTTONS = "@layer browser { button { align-items: flex-start } }"
 
 
+# What lies around a message and hides what does not fit, and was scrolled all the same.
+MOVED_FRAMES = """(row) => {
+  const moved = []
+  for (let at = row.parentElement; at; at = at.parentElement)
+    if (at.scrollTop && getComputedStyle(at).overflowY !== "auto") moved.push(at.className)
+  return moved
+}"""
+
+
 def test_the_dock_stands_beside_the_members_of_a_channel(tmp_path, browser):
     for name, file, text in (
         ("creature", "config.yaml", WRITER),
@@ -157,6 +166,11 @@ def test_the_dock_stands_beside_the_members_of_a_channel(tmp_path, browser):
         page.set_viewport_size({"width": 1240, "height": 420})
         rests = edges()
         assert rests["last"]["y"] + rests["last"]["height"] <= rests["dock"]["y"]
+        # The list of creatures is longer than the window: going to a message moves only the messages.
+        page.set_viewport_size({"width": 1240, "height": 260})
+        last = page.locator(".room-row:visible").last
+        last.evaluate("(row) => row.scrollIntoView({ block: 'start' })")
+        assert last.evaluate(MOVED_FRAMES) == []
         page.set_viewport_size({"width": 1900, "height": 860})
         members = f"/api/sessions/{session['session_id']}/creatures"
         [team] = server.get("/api/runtime/graph")["graphs"]

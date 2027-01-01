@@ -47,6 +47,7 @@ Many thanks to @cyber-meow, who repaired three faults (#893, #894, #908), to @17
 - A picture that is gone from the disk no longer stops a creature that has answered it already. The creature gets the file name in its place, and the picture is back when the file is.
 - A saved conversation that points into a folder your account may not open, such as one of another account of the computer, opens, and the creature goes on.
 - A project keeps its notes when you moved its folder and also the folder around its new place.
+- Opening a channel with new messages no longer pushes the whole conversation up, with its top cut off and an empty strip at the bottom.
 - A Pearl made just after you open a conversation opens by itself.
 - The list shows at once that a conversation on another computer has ended, and the last words of a conversation, also on a slow computer.
 - A team you start on another computer is listed under the folder it works in. Before, it stood under the folder in which KT was started there, and its own project said that it had no conversation yet. Teams that stand in the wrong place move to the right one after you update KT on this computer.

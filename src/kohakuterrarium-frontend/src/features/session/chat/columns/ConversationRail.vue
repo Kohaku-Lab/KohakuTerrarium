@@ -5,7 +5,7 @@
         <span :class="collapsed ? 'i-carbon-side-panel-open' : 'i-carbon-side-panel-close'" />
       </button>
     </header>
-    <div class="flex-1 min-h-0 overflow-y-auto pb-3" :class="collapsed ? 'px-1.5 [@media(pointer:coarse)]:px-0.5' : 'px-2'">
+    <div class="relative flex-1 min-h-0 overflow-y-auto pb-3" :class="collapsed ? 'px-1.5 [@media(pointer:coarse)]:px-0.5' : 'px-2'">
       <section v-for="group in groups" :key="group.id" class="mb-3">
         <div v-if="!collapsed" class="group flex items-center gap-1 pl-2 pr-1 [@media(pointer:coarse)]:pr-0 pb-1 [@media(pointer:coarse)]:pb-0 kt-text-micro font-semibold text-warm-400">
           <h2 class="m-0 flex items-center gap-1 text-[length:inherit] font-[inherit]">

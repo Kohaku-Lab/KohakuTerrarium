@@ -1,5 +1,5 @@
 <template>
-  <div ref="rootEl" class="h-full min-h-0 flex overflow-hidden">
+  <div ref="rootEl" class="h-full min-h-0 flex overflow-hidden supports-[overflow:clip]:overflow-clip">
     <div ref="areaEl" class="relative flex-1 min-w-0 min-h-0 flex" :style="{ '--chat-text': textSize('chat') }" data-test="v2-chat-area">
       <ConversationRail v-if="showRail" ref="railRef" :beside="second.shown.value" :can-open-beside="second.offered.value" @open-beside="second.open" @close-beside="second.close" />
       <div ref="columnsEl" class="flex-1 min-w-0 min-h-0 flex" data-test="v2-columns">
