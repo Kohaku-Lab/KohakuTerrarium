@@ -21,11 +21,24 @@ from kohakuterrarium.launcher.paths import (
 )
 from kohakuterrarium.launcher.pointer import read_active_pointer
 
+# The first lines of what KT runs with ``-c`` in a Python of its own: ``sys`` is part of
+# Python and no file, and the folder where it starts has none of its modules.
+OWN_MODULES = "import sys\nsys.path[:] = [one for one in sys.path if one]\n"
+
 FLAG = "--kt-python"
 STUB_ENV = "KT_STUB_EXECUTABLE"
 
 _SWITCHES = frozenset({"-u", "-B", "-E", "-s", "-S", "-I", "-O", "-OO", "-q", "-b"})
 _VALUED_SWITCHES = frozenset({"-X", "-W"})
+
+
+def own_code(code: str, *words: str) -> list[str]:
+    """What follows the name of any Python, 3.10 and the stub included, for it to run ``code``
+    with ``words`` and with the modules of KT only.
+
+    What ``PYTHONPATH`` names stays, and it works in the folder where it starts.
+    """
+    return ["-c", OWN_MODULES + code, *words]
 
 
 def requested(argv: list[str]) -> bool:

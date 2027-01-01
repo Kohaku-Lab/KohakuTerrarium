@@ -44,7 +44,7 @@ def main() -> int:
     leaving = ["serve", "stop"] if is_replaced() else ["self-uninstall", "--yes"]
     words = sys.argv[1:] or leaving
     return subprocess.call(
-        [python, "-m", "kohakuterrarium.launcher", *words],
+        [python, "-P", "-m", "kohakuterrarium.launcher", *words],
         env={**os.environ, **app},
         cwd=os.environ.get("KT_START_IN") or Path.home(),
         stdin=subprocess.DEVNULL,

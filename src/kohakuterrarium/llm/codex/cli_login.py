@@ -16,8 +16,9 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.file.atomic import write_atomic
+from kohakuterrarium.utils.file.atomic import read_all, write_atomic
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
+from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -34,10 +35,10 @@ def read_document(path: Path) -> dict[str, Any] | None:
     """The CLI's login file, or None when it is missing or not a login file."""
     for _ in range(3):
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except FileNotFoundError:
+            data = json.loads(read_all(path, encoding="utf-8"))
+        except OSError:
             return None
-        except (OSError, ValueError):
+        except ValueError:
             # An older CLI writes the file in place.
             time.sleep(_POLL_SECONDS)
             continue
@@ -59,7 +60,7 @@ def renewal() -> Iterator[None]:
 
 def check_writable(path: Path) -> None:
     """Raise :class:`OSError` when a renewed login could not be written back."""
-    target = Path(os.path.realpath(path))
+    target = real_path(path)
     if not os.access(target, os.W_OK):
         raise PermissionError(errno.EACCES, "the file is read-only", str(target))
     if os.name == "posix" and target.stat().st_nlink > 1:
@@ -122,7 +123,7 @@ def _login_with(
 
 
 def _write(path: Path, text: str) -> None:
-    target = Path(os.path.realpath(path))
+    target = real_path(path)
     data = text.encode("utf-8")
     deadline = time.monotonic() + WRITE_SECONDS
     while True:

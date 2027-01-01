@@ -5,7 +5,6 @@ require an authenticated account, and administrative routes require the admin ro
 Generated bearer and invitation plaintexts are returned only at creation time.
 """
 
-import dataclasses
 import platform
 import secrets
 from datetime import datetime
@@ -23,7 +22,7 @@ from kohakuterrarium.api.auth.accounts.changes import account_changes
 from kohakuterrarium.api.auth.account_space import account_space
 from kohakuterrarium.api.auth.gates.caller import is_at_the_computer
 from kohakuterrarium.api.auth.carry_over import carry_over
-from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.config import AuthConfig, changed
 from kohakuterrarium.api.auth.config_write import write_auth_section
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.dependencies import (
@@ -846,7 +845,7 @@ def change_auth(request_app, **changes: object) -> None:
         ) from e
     cached = getattr(request_app.state, "auth_config", None)
     if isinstance(cached, AuthConfig):
-        request_app.state.auth_config = dataclasses.replace(cached, **changes)
+        request_app.state.auth_config = changed(cached, **changes)
 
 
 def _rotate_token_in_config(field: str, request_app) -> str:

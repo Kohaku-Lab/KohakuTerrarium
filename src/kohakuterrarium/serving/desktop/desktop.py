@@ -44,7 +44,7 @@ from kohakuterrarium.utils.logging import configure_utf8_stdio, get_logger
 from kohakuterrarium.utils.process.interpreter import (
     is_briefcase_runtime as _is_briefcase_runtime,
 )
-from kohakuterrarium.utils.process.interpreter import python_command
+from kohakuterrarium.utils.process.interpreter import own_module, python_command
 from kohakuterrarium.utils.process.limits import lift_process_limits
 from kohakuterrarium.utils.process.startup_trace import mark as mark_startup
 
@@ -198,8 +198,7 @@ def launch_desktop_app(port: int = 8001, log_level: str = "INFO", terminal: Any 
         return None
     cmd = [
         *python_command(),
-        "-m",
-        "kohakuterrarium.serving.desktop.desktop",
+        *own_module("kohakuterrarium.serving.desktop.desktop"),
         "--port",
         str(port),
         "--log-level",
@@ -232,8 +231,7 @@ def _start_subprocess_server(
 ):
     cmd = [
         *python_command(),
-        "-m",
-        "kohakuterrarium.serving.desktop.server",
+        *own_module("kohakuterrarium.serving.desktop.server"),
         "--port",
         str(port),
         "--log-level",

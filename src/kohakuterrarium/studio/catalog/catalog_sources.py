@@ -11,6 +11,7 @@ import yaml
 
 from kohakuterrarium.modules.plugin.listing import SAID, place_in_lists
 from kohakuterrarium.packages.walk import is_gone, list_packages
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.wording.language import other_languages
 
 # Inputs and outputs share the manifest's ``io`` slot and are separated by
@@ -36,7 +37,7 @@ def load_workspace_manifest(ws: Any) -> dict:
         manifest = Path(root) / name
         if manifest.is_file():
             try:
-                return yaml.safe_load(manifest.read_text(encoding="utf-8")) or {}
+                return yaml.safe_load(read_all(manifest, encoding="utf-8")) or {}
             except Exception:
                 return {}
     return {}

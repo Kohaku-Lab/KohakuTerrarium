@@ -45,15 +45,25 @@ def start_and_wait(order: dict, log_path: Path) -> int:
         )
 
 
+def module_at(command: list[str]) -> int:
+    """Where ``command`` names the module that it runs; 0 when it runs none."""
+    flags = ("-m", "-c")
+    at = next((i for i, one in enumerate(command) if one in flags), len(command))
+    # The code that stands after ``-c`` runs the module that comes next.
+    at += 1 if command[at:][:1] == ["-m"] else 2
+    return at if at < len(command) else 0
+
+
 def is_gone(order: dict) -> bool:
     """Whether what the order starts is not installed any more."""
     command = order["command"]
-    if "-m" not in command:
+    if not (at := module_at(command)):
         return not os.path.exists(command[0])
-    module = command[command.index("-m") + 1].partition(".")[0]
+    module = command[at].partition(".")[0]
     # an uninstall may leave empty folders, which Python also takes for a module
     look = (
-        "import importlib.util as u, sys; found = u.find_spec(sys.argv[1]); "
+        "import sys; sys.path[:] = [one for one in sys.path if one]; "
+        "import importlib.util as u; found = u.find_spec(sys.argv[1]); "
         "sys.exit(0 if found and found.origin else 3)"
     )
     try:

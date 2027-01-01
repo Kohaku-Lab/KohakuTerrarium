@@ -1,10 +1,26 @@
 """Public API for building and running agent systems with KohakuTerrarium."""
 
+import sys
+
+
+def _with_own_modules_only() -> None:
+    """Leave the folder where ``python -m kohakuterrarium…`` was typed out of the places for
+    modules, where Python puts it first."""
+    if getattr(sys.flags, "safe_path", False) or sys.flags.isolated:
+        return
+    # Python looks for the module now: the words after it are known already, its name is not.
+    if sys.argv[:1] == ["-m"]:
+        named = "".join(getattr(sys, "orig_argv", [])[-len(sys.argv) :][:1])
+        if named.removeprefix("-m").partition(".")[0] == __name__:
+            del sys.path[0]
+
+
+_with_own_modules_only()
+
 import functools
 import importlib
 import os
 import platform
-import sys
 import warnings
 from importlib.machinery import PathFinder
 

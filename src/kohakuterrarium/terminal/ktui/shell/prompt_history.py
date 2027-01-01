@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.file.atomic import replace_file
+from kohakuterrarium.utils.file.atomic import read_all, replace_file
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -33,7 +33,7 @@ class PromptHistory:
     def load(self) -> list[str]:
         """The newest entries, oldest first."""
         try:
-            lines = self.path.read_text(encoding="utf-8").splitlines()
+            lines = read_all(self.path, encoding="utf-8").splitlines()
         except FileNotFoundError:
             return []
         except (OSError, ValueError) as exc:

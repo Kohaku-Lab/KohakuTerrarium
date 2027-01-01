@@ -36,6 +36,7 @@ from kohakuterrarium.hosting.page_socket import PageSocket
 from kohakuterrarium.hosting.quiet_server import QuietServer
 from kohakuterrarium.hosting.running_server import RunningServer, start_options
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.file.private import restrict_to_owner
 from kohakuterrarium.utils.network.lan_address import lan_address as _lan_address
 from kohakuterrarium.utils.logging import (
@@ -221,8 +222,7 @@ def _update_state(state_path: str | None, **fields: Any) -> None:
     if not path.exists():
         return
     try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
+        data = json.loads(read_all(path, encoding="utf-8"))
         if not isinstance(data, dict):
             return
         data.update(fields)

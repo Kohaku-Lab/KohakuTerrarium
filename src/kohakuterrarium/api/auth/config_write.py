@@ -12,6 +12,7 @@ from kohakuterrarium.utils.file.atomic import keep_damaged, read_all
 from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
 from kohakuterrarium.utils.file.text.toml import tomllib
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.api.auth.config_read import keep_section, kept_section
 
 logger = get_logger(__name__)
 
@@ -27,7 +28,7 @@ def read_config_toml() -> dict:
         return {}
     restrict_to_owner(path)
     try:
-        return tomllib.loads(path.read_text(encoding="utf-8"))
+        return tomllib.loads(read_all(path, encoding="utf-8"))
     except (OSError, ValueError) as e:
         logger.warning(
             "config.toml unreadable; treating as empty",
@@ -38,7 +39,8 @@ def read_config_toml() -> dict:
 
 
 def _read_to_change(path: Path) -> dict:
-    """``path`` for who writes it back; what a broken one holds is kept beside it."""
+    """``path`` for who writes it back. What a broken one holds is kept beside it, and the
+    login settings go on as they were read last."""
     if not path.is_file():
         return {}
     restrict_to_owner(path)
@@ -47,7 +49,7 @@ def _read_to_change(path: Path) -> dict:
         return tomllib.loads(content.decode("utf-8"))
     except ValueError:
         keep_damaged(path, content)
-        return {}
+        return {"auth": kept_section() or {}}
 
 
 def write_auth_section(updates: dict[str, object]) -> None:
@@ -61,6 +63,7 @@ def write_auth_section(updates: dict[str, object]) -> None:
     auth.update(updates)
     data["auth"] = auth
     write_private_text(path, _dump_toml_like(data))
+    keep_section(auth)
 
 
 def _dump_toml_like(data: dict) -> str:

@@ -11,6 +11,7 @@ from typing import Any
 import yaml
 
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -32,7 +33,7 @@ def _configs(root: Path, kind: str) -> Iterator[tuple[Path, dict[str, Any]]]:
         if path is None:
             continue
         try:
-            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            data = yaml.safe_load(read_all(path, encoding="utf-8"))
         except (OSError, ValueError, yaml.YAMLError) as e:
             logger.warning("mcp_usage: scan parse failed", path=str(path), error=str(e))
             continue

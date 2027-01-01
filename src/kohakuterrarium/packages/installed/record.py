@@ -16,7 +16,7 @@ from kohakuterrarium.packages.locations import (
 from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.packages.sources import GIT, kind_of
-from kohakuterrarium.utils.file.atomic import write_json
+from kohakuterrarium.utils.file.atomic import read_all, write_json
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.secrets import hide_logins
 
@@ -69,7 +69,7 @@ def read_record(root: Path) -> dict | None:
     That of an older KT may hold the login of its address; it is left out.
     """
     try:
-        record = json.loads((root / INFO_NAME).read_text(encoding="utf-8"))
+        record = json.loads(read_all(root / INFO_NAME, encoding="utf-8"))
     except (OSError, ValueError):
         return None
     if not isinstance(record, dict):
@@ -99,7 +99,7 @@ def can_update(root: Path) -> bool:
 def _has_remote(git: Path) -> bool:
     """Whether a repository was cloned from somewhere; true when that cannot be told."""
     try:
-        return '[remote "' in (git / "config").read_text(encoding="utf-8")
+        return '[remote "' in read_all(git / "config", encoding="utf-8")
     except (OSError, UnicodeError):
         return True
 

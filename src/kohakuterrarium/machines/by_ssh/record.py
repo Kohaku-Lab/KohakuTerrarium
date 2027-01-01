@@ -1,11 +1,10 @@
 """The servers that are machines by SSH, kept in ``<config>/ssh-machines.json``."""
 
-import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.file.atomic import write_json
+from kohakuterrarium.utils.file.atomic import read_json_to_change, write_json
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -35,13 +34,17 @@ class ServerFile:
         self.path = path or config_dir() / "ssh-machines.json"
 
     def read(self) -> tuple[list[Server], list[Server]]:
+        """Both lists; what a broken file holds is kept beside it.
+
+        Raises ``OSError`` when it cannot be read, so that it is not written over then.
+        """
+        said = read_json_to_change(self.path)
+        if said is None:
+            return [], []
         try:
-            said = json.loads(self.path.read_text(encoding="utf-8"))
             servers = [Server(**row) for row in said["servers"]]
             return servers, [Server(**row) for row in said.get("removed", ())]
-        except FileNotFoundError:
-            return [], []
-        except (OSError, ValueError, KeyError, TypeError) as exc:
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
             logger.warning("the list of servers cannot be read", error=str(exc))
             return [], []
 

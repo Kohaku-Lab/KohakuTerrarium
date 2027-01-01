@@ -1,13 +1,13 @@
 """What KT remembers of the Python libraries of packages, in ``package-deps/state.json``:
 where they lay when all were there, and the packages whose user wants none."""
 
-import json
 from pathlib import Path
 
 from kohakuterrarium import __version__
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.paths import package_deps_prefix, scheme_site_dirs
+from kohakuterrarium.utils.file.atomic import read_json, write_json
 from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
 
 
@@ -68,19 +68,12 @@ def _changed_at(folder: Path) -> int:
 
 
 def _read() -> dict:
-    try:
-        said = json.loads(state_file().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    said = read_json(state_file())
     return said if isinstance(said, dict) else {}
 
 
 def _write(state: dict) -> None:
-    path = state_file()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fresh = path.with_suffix(".new")
-    fresh.write_text(json.dumps(state, indent=1), encoding="utf-8")
-    fresh.replace(path)
+    write_json(state_file(), state)
 
 
 __all__ = [

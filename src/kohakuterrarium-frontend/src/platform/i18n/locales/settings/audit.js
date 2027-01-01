@@ -65,6 +65,14 @@ export default {
     "audit.settings.unread.title": "Settings with a value that KohakuTerrarium does not know",
     "audit.settings.unread.meaning":
       "They are ignored. After each one you see the values it accepts: correct it where KohakuTerrarium is started, or in config.toml, and start it again.",
+    "audit.settings.login_kept.title":
+      "config.toml cannot be read: the login settings it had before go on",
+    "audit.settings.login_kept.meaning":
+      "{fault}. Correct the file and start KohakuTerrarium again.",
+    "audit.settings.login_unknown.title":
+      "config.toml cannot be read: KohakuTerrarium answers only this computer",
+    "audit.settings.login_unknown.meaning":
+      "{fault}. The file says who may come in. Once it is correct, other devices get in again by themselves.",
     "audit.settings.damaged.title": "Settings files that KohakuTerrarium could not fully read",
     "audit.settings.damaged.meaning":
       "A changed setting starts a new file. What was in the old one is kept under these names: copy back what you need, then delete the kept file and it is no longer listed here.",
@@ -160,6 +168,11 @@ export default {
     "audit.settings.unread.title": "有些設定的值 KohakuTerrarium 看不懂",
     "audit.settings.unread.meaning":
       "這些設定會被當作沒有設定。後面是可以用的值：到啟動 KohakuTerrarium 的地方或 config.toml 改好，再重新啟動。",
+    "audit.settings.login_kept.title": "讀不到 config.toml：登入設定照先前的繼續用",
+    "audit.settings.login_kept.meaning": "{fault}。請把檔案改好，再重新啟動 KohakuTerrarium。",
+    "audit.settings.login_unknown.title": "讀不到 config.toml：KohakuTerrarium 現在只回應這台電腦",
+    "audit.settings.login_unknown.meaning":
+      "{fault}。誰可以進來寫在這個檔案裡。改好之後，其他裝置就能自動再連進來。",
     "audit.settings.damaged.title": "KohakuTerrarium 沒能完整讀懂的設定檔",
     "audit.settings.damaged.meaning":
       "改設定時會寫一份新的檔案。原本的內容還在，用下面的名稱保存著：需要的部分複製回去，再把保存的檔案刪掉，這裡就不會再列出。",
@@ -254,6 +267,11 @@ export default {
     "audit.settings.unread.title": "有些设置的值 KohakuTerrarium 看不懂",
     "audit.settings.unread.meaning":
       "这些设置会被当作没有设置。后面是可以用的值：到启动 KohakuTerrarium 的地方或 config.toml 改好，再重启。",
+    "audit.settings.login_kept.title": "读不到 config.toml：登录设置按先前的继续用",
+    "audit.settings.login_kept.meaning": "{fault}。请把文件改好，再重启 KohakuTerrarium。",
+    "audit.settings.login_unknown.title": "读不到 config.toml：KohakuTerrarium 现在只响应这台电脑",
+    "audit.settings.login_unknown.meaning":
+      "{fault}。谁可以进来写在这个文件里。改好之后，其他设备就能自动再连进来。",
     "audit.settings.damaged.title": "KohakuTerrarium 未能完整解析的配置文件",
     "audit.settings.damaged.meaning":
       "更改设置时会写一份新的文件。原来的内容还在，用下面的名称保存着：把需要的部分复制回去，再删掉保存的文件，这里就不会再列出。",
@@ -355,6 +373,14 @@ export default {
     "audit.settings.unread.title": "KohakuTerrarium が理解できない値の設定があります",
     "audit.settings.unread.meaning":
       "設定されていないものとして扱います。それぞれの後ろに、使える値を表示しています。KohakuTerrarium を起動する場所か config.toml で直して、もう一度起動してください。",
+    "audit.settings.login_kept.title":
+      "config.toml を読めません：ログインの設定は以前のものを使い続けます",
+    "audit.settings.login_kept.meaning":
+      "{fault}。ファイルを直してから、KohakuTerrarium をもう一度起動してください。",
+    "audit.settings.login_unknown.title":
+      "config.toml を読めません：KohakuTerrarium はこのコンピューターにだけ応答します",
+    "audit.settings.login_unknown.meaning":
+      "{fault}。誰が入れるかはこのファイルに書かれています。直すと、ほかのデバイスは自動的にまた入れるようになります。",
     "audit.settings.damaged.title": "KohakuTerrarium が完全には読めなかった設定ファイル",
     "audit.settings.damaged.meaning":
       "設定を変更すると新しいファイルになります。元の内容は次の名前で残っています。必要な部分を戻してから残っているファイルを削除すると、ここには表示されなくなります。",
@@ -457,6 +483,14 @@ export default {
     "audit.settings.unread.title": "KohakuTerrarium이 알 수 없는 값의 설정이 있습니다",
     "audit.settings.unread.meaning":
       "설정하지 않은 것으로 봅니다. 뒤에 있는 것이 쓸 수 있는 값입니다. KohakuTerrarium을 시작하는 곳이나 config.toml에서 고친 뒤 다시 시작하세요.",
+    "audit.settings.login_kept.title":
+      "config.toml을 읽을 수 없습니다: 로그인 설정은 이전 것을 계속 씁니다",
+    "audit.settings.login_kept.meaning":
+      "{fault}. 파일을 고친 뒤 KohakuTerrarium을 다시 시작하세요.",
+    "audit.settings.login_unknown.title":
+      "config.toml을 읽을 수 없습니다: KohakuTerrarium이 이 컴퓨터에만 응답합니다",
+    "audit.settings.login_unknown.meaning":
+      "{fault}. 누가 들어올 수 있는지는 이 파일에 적혀 있습니다. 고치면 다른 기기도 자동으로 다시 들어올 수 있습니다.",
     "audit.settings.damaged.title": "KohakuTerrarium이 다 읽지 못한 설정 파일",
     "audit.settings.damaged.meaning":
       "설정을 바꾸면 새 파일을 씁니다. 원래 내용은 아래 이름으로 남아 있습니다. 필요한 부분을 옮긴 뒤 남은 파일을 지우면 여기에 더 이상 나오지 않습니다.",
@@ -560,6 +594,14 @@ export default {
     "audit.settings.unread.title": "Einstellungen mit einem Wert, den KohakuTerrarium nicht kennt",
     "audit.settings.unread.meaning":
       "Sie gelten als nicht gesetzt. Dahinter steht, was möglich ist: Berichtige sie dort, wo KohakuTerrarium gestartet wird, oder in config.toml, und starte es neu.",
+    "audit.settings.login_kept.title":
+      "config.toml ist nicht lesbar: Die bisherigen Login-Einstellungen gelten weiter",
+    "audit.settings.login_kept.meaning":
+      "{fault}. Berichtige die Datei und starte KohakuTerrarium neu.",
+    "audit.settings.login_unknown.title":
+      "config.toml ist nicht lesbar: KohakuTerrarium antwortet nur diesem Computer",
+    "audit.settings.login_unknown.meaning":
+      "{fault}. In der Datei steht, wer hereindarf. Sobald sie stimmt, kommen andere Geräte von selbst wieder hinein.",
     "audit.settings.damaged.title":
       "Einstellungsdateien, die KohakuTerrarium nicht ganz lesen konnte",
     "audit.settings.damaged.meaning":

@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO, TypeVar
 
+from kohakuterrarium.utils.file.atomic import open_to_read, read_all
+
 T = TypeVar("T")
 
 _CHUNK = 1024 * 1024
@@ -107,7 +109,7 @@ def _reads(raw: bytes, name: str) -> bool:
 
 def encoding_of(path: str | Path) -> Encoding:
     """The encoding of the text file at ``path`` (blocking)."""
-    with open(path, "rb") as file:
+    with open_to_read(path) as file:
         head = file.read(_HEAD)
         if found := utf16_of(head):
             return found
@@ -127,16 +129,16 @@ def read_with(path: str | Path, use: Callable[[TextIO], T]) -> tuple[T, Encoding
 
     ``use`` is called once more when the file is not in the encoding it began as.
     """
-    with open(path, "rb") as file:
+    with open_to_read(path) as file:
         head = file.read(_HEAD)
     bom = codecs.BOM_UTF8 if head.startswith(codecs.BOM_UTF8) else b""
     likely = utf16_of(head) or Encoding(bom=bom)
     try:
-        with open(path, encoding=likely.codec) as file:
+        with open_to_read(path, encoding=likely.codec) as file:
             return use(file), likely
     except UnicodeDecodeError:
         found = encoding_of(path)
-        with open(path, encoding=found.codec, errors="surrogateescape") as file:
+        with open_to_read(path, encoding=found.codec, errors="surrogateescape") as file:
             return use(file), found
 
 
@@ -145,7 +147,7 @@ def load_text(path: str | Path) -> tuple[str, Encoding]:
 
     Writing the text back in that encoding gives the same bytes.
     """
-    encoding, raw = encoding_of(path), Path(path).read_bytes()
+    encoding, raw = encoding_of(path), read_all(path)
     text = encoding.decode(raw)
     if encoding.encode(text) != raw:
         encoding = Encoding("latin-1", guessed=True)

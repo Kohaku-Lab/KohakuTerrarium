@@ -19,7 +19,7 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveSettingsConflictError,
     DriveValidationError,
 )
-from kohakuterrarium.utils.file.atomic import replace_file
+from kohakuterrarium.utils.file.atomic import read_all, replace_file
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
 
@@ -114,7 +114,7 @@ def _check_expected_revision(
         )
     actual_exists = path.is_file()
     actual_revision = (
-        hashlib.sha256(path.read_bytes()).hexdigest() if actual_exists else None
+        hashlib.sha256(read_all(path)).hexdigest() if actual_exists else None
     )
     mismatch = (
         expected_exists is not None and actual_exists is not expected_exists

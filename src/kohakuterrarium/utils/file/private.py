@@ -8,7 +8,8 @@ import os
 import stat
 from pathlib import Path
 
-from kohakuterrarium.utils.file.atomic import write_atomic
+from kohakuterrarium.utils.file.atomic import read_all, write_atomic
+from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -18,6 +19,7 @@ PRIVATE_MODE = 0o600
 SECRET_PLACES = (
     "api_keys.yaml",
     "at-login/start.json",
+    "auth-kept.json",
     "auth.db",
     "browser",
     "client.yaml",
@@ -75,4 +77,16 @@ def write_private_text(path: Path, text: str) -> None:
 
     A link stays one: the file that it names is replaced.
     """
-    write_atomic(path.resolve(), text.encode("utf-8"))
+    write_atomic(real_path(path), text.encode("utf-8"))
+
+
+def read_private_text(path: Path) -> str:
+    """What a secret file holds, without the space around it; empty when there is none.
+
+    Raises ``OSError`` for one that is there and cannot be read: whoever makes a secret
+    that is missing must not put a new one in its place.
+    """
+    try:
+        return read_all(path, encoding="utf-8").strip()
+    except FileNotFoundError:
+        return ""

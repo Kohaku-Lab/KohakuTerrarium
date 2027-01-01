@@ -13,7 +13,11 @@ import time
 from contextlib import suppress
 from pathlib import Path
 
-from kohakuterrarium.utils.file.private import PRIVATE_MODE, restrict_to_owner
+from kohakuterrarium.utils.file.private import (
+    PRIVATE_MODE,
+    read_private_text,
+    restrict_to_owner,
+)
 
 CONTROL_HEADER = "x-kt-control"
 _MIN_CHARS = 32
@@ -27,17 +31,28 @@ def _key_path(folder: Path) -> Path:
 def read_key(folder: Path) -> str | None:
     """The key in ``folder``, or None when nobody has made one."""
     try:
-        key = _key_path(folder).read_text(encoding="ascii").strip()
-    except (OSError, UnicodeDecodeError):
+        return _kept_key(folder)
+    except OSError:
+        return None
+
+
+def _kept_key(folder: Path) -> str | None:
+    """:func:`read_key`, but raises ``OSError`` for a key that cannot be read."""
+    try:
+        key = read_private_text(_key_path(folder))
+    except UnicodeDecodeError:
         return None
     return key if len(key) >= _MIN_CHARS else None
 
 
 def make_key(folder: Path) -> str:
-    """The key in ``folder``, made on first use and readable by its owner only."""
+    """The key in ``folder``, made on first use and readable by its owner only.
+
+    Raises ``OSError`` when there is one that cannot be read, or none can be made.
+    """
     path = _key_path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    if read_key(folder) is None:
+    if _kept_key(folder) is None:
         with suppress(FileNotFoundError):
             path.unlink()
         with suppress(FileExistsError):

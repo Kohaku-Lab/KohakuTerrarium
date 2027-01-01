@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from kohakuterrarium.utils.file.atomic import write_json
+from kohakuterrarium.utils.file.atomic import read_all, write_json
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -18,6 +18,8 @@ class PathList:
 
     def __init__(self, target: Path | None) -> None:
         self._target = target
+        # A list that could not be read is not written over.
+        self._unread = False
         self._paths = self._load()
 
     def __contains__(self, session_id: str) -> bool:
@@ -44,14 +46,16 @@ class PathList:
             self._write()
 
     def _load(self) -> dict[str, Path]:
+        self._unread = False
         if self._target is None:
             return {}
         try:
-            raw = json.loads(self._target.read_text(encoding="utf-8"))
+            raw = json.loads(read_all(self._target, encoding="utf-8"))
             paths = {str(sid): Path(path) for sid, path in raw.items()}
         except FileNotFoundError:
             return {}
-        except (OSError, ValueError, TypeError, AttributeError):
+        except (OSError, ValueError, TypeError, AttributeError) as exc:
+            self._unread = isinstance(exc, OSError)
             logger.warning("session list %s unread", self._target, exc_info=True)
             return {}
         return {
@@ -63,6 +67,10 @@ class PathList:
     def _write(self) -> None:
         if self._target is None:
             return
+        if self._unread:
+            self._paths = {**self._load(), **self._paths}
+            if self._unread:
+                return
         try:
             write_json(
                 self._target, {sid: str(path) for sid, path in self._paths.items()}

@@ -186,19 +186,28 @@ def _copy_access(source: Path, target: str) -> None:
         os.chmod(target, stat.S_IMODE(old.st_mode))
 
 
-def open_to_read(path: Path, *, encoding: str | None = None) -> IO[Any]:
+def open_to_read(
+    path: str | Path,
+    *,
+    encoding: str | None = None,
+    errors: str | None = None,
+    newline: str | None = None,
+) -> IO[Any]:
     """Open ``path`` for its bytes, or its text in ``encoding`` (requires blocking).
 
     Windows refuses for a moment after the file was renamed to ``path``. One that stays
     refused is told with :func:`refused`.
     """
-    mode = "r" if encoding else "rb"
-    return _unless_refused(path, lambda: path.open(mode, encoding=encoding))
+    path, mode = Path(path), "r" if encoding else "rb"
+    how = {"encoding": encoding, "errors": errors, "newline": newline}
+    return _unless_refused(path, lambda: path.open(mode, **how))
 
 
-def read_all(path: Path, *, encoding: str | None = None) -> Any:
+def read_all(path: str | Path, *, encoding: str | None = None) -> Any:
     """The bytes of ``path``, or its text in ``encoding``, as :func:`open_to_read` opens
     it; also a file whose bytes another program has locked is waited for."""
+
+    path = Path(path)
 
     def read() -> Any:
         with path.open("r" if encoding else "rb", encoding=encoding) as file:

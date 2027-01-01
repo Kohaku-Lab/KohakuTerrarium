@@ -60,7 +60,13 @@ def login_findings(
     config: AuthConfig, bound_host: str, is_app: bool = False
 ) -> list[Finding]:
     """What a server bound to ``bound_host`` leaves open to other people."""
-    found = []
+    if config.unread:
+        known = "unknown" if config.only_here else "kept"
+        found = [Finding(f"settings.login_{known}", OWNER, {"fault": config.unread})]
+    else:
+        found = []
+    if config.only_here:
+        return found
     if not is_loopback(bound_host) and not config.guards_every_request:
         values = {"address": bound_host or "0.0.0.0"}
         found.append(Finding("reach.no_login", OTHERS, values, fix="login"))
@@ -179,6 +185,9 @@ async def read_audit(
     service: TerrariumService = Depends(get_service),
 ) -> dict[str, Any]:
     """Every finding, those that other people can use first."""
+    if config.only_here:
+        await request.app.state.only_here.holds()
+        config = request.app.state.auth_config
     return await audit_of(request.app.state, config, service)
 
 

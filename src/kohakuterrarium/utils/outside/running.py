@@ -12,7 +12,7 @@ from kohakuterrarium.launcher.outside.programs import program_environment
 from kohakuterrarium.launcher.outside.told import Way, way_of
 from kohakuterrarium.launcher.outside.waiting import CONNECT_S
 from kohakuterrarium.utils.outside.clients import client
-from kohakuterrarium.utils.process.interpreter import python_command
+from kohakuterrarium.utils.process.interpreter import own_module, python_command
 from kohakuterrarium.utils.process.job import (
     CREATE_SUSPENDED,
     ProcessJob,
@@ -116,7 +116,7 @@ def _end(
 def run_pip(*args: str) -> subprocess.CompletedProcess[str]:
     """Run pip and return what it said; blocks."""
     return subprocess.run(
-        [*python_command(), "-m", "pip", *args],
+        [*python_command(), *own_module("pip", *args)],
         env={**program_environment(hurried=True), "PYTHONIOENCODING": "utf-8"},
         capture_output=True,
         encoding="utf-8",

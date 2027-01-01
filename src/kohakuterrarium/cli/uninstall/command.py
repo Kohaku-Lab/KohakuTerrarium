@@ -9,7 +9,6 @@ line names the command. What another KT on this computer uses stays with that on
 
 import argparse
 import asyncio
-import json
 import os
 import shutil
 import sys
@@ -52,6 +51,7 @@ from kohakuterrarium.launcher.paths import config_home, runtime_dir, terminal_di
 from kohakuterrarium.launcher.trouble.managed import remove_there
 from kohakuterrarium.link.client.files import home as link_home
 from kohakuterrarium.machines.joined.places import places
+from kohakuterrarium.utils.file.atomic import read_json
 from kohakuterrarium.utils.install.kind import python_install
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.path import real_path
@@ -108,11 +108,8 @@ def _all_but(kept: list[Path], folder: Path) -> list[Path]:
 
 def _runs_from(folders: list[Path]) -> bool:
     """Whether the background server starts from one of ``folders``."""
-    try:
-        state = json.loads(state_path().read_text(encoding="utf-8"))
-        python = str(state.get("python") or "")
-    except (OSError, ValueError):
-        return False
+    state = read_json(state_path())
+    python = str(state.get("python") or "") if isinstance(state, dict) else ""
     return bool(python) and is_inside(Path(python), folders)
 
 

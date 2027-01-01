@@ -18,6 +18,7 @@ from kohakuterrarium.launcher import migration as _migration
 from kohakuterrarium.launcher import settings as _settings
 from kohakuterrarium.launcher.listing import list_version
 from kohakuterrarium.launcher.log import get_logger
+from kohakuterrarium.launcher.interpreter_mode import own_code
 from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
 from kohakuterrarium.launcher.package_install import PackageInstall, package_install
 from kohakuterrarium.launcher.trouble.managed import repair_there, update_there
@@ -385,7 +386,7 @@ def main(argv: list[str] | None = None) -> int:
     os.environ.update(_release_environment(result.version_root))
     # Only the command: what follows it may be a token or a key.
     log.info(
-        "launcher: exec %s -m kohakuterrarium.cli %s",
+        "launcher: exec %s with kohakuterrarium.cli %s",
         python_for(result.version_root),
         *forward[:1] or [""],
     )
@@ -410,7 +411,7 @@ def _release_command(version_root: Path, words_given: list[str]) -> list[str]:
     # PYTHONPATH alone does not process the active release's .pth files.
     # An older release has no ``doors``.
     bootstrap = (
-        "import importlib.util, runpy, sys; "
+        "import importlib.util, runpy; "
         "from kohakuterrarium.launcher.interpreter_mode import activate_release; "
         "activate_release(sys.argv.pop(1)); "
         "doors = importlib.util.find_spec('kohakuterrarium.doors'); "
@@ -418,7 +419,7 @@ def _release_command(version_root: Path, words_given: list[str]) -> list[str]:
         "run_name='__main__', alter_sys=True)"
     )
     site = str(site_packages_dir(version_root))
-    return [str(python_for(version_root)), "-c", bootstrap, site, *words_given]
+    return [str(python_for(version_root)), *own_code(bootstrap, site, *words_given)]
 
 
 def _install(args: argparse.Namespace, cfg, log) -> PrepareResult:

@@ -7,7 +7,7 @@ from typing import Any
 
 from kohakuterrarium.core.memory.kept.form import hashed_file
 from kohakuterrarium.core.memory.model import KEPT, NoteChange
-from kohakuterrarium.utils.file.atomic import write_atomic
+from kohakuterrarium.utils.file.atomic import read_all, write_atomic
 from kohakuterrarium.utils.file.look import state_of
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.secrets import find_secret
@@ -52,7 +52,7 @@ class EarlierTexts:
         }  # fmt: skip
         try:
             self._path.mkdir(exist_ok=True)
-            lines = path.read_bytes().splitlines() if path.exists() else []
+            lines = read_all(path).splitlines() if path.exists() else []
             new = json.dumps(row, ensure_ascii=False).encode("utf-8", "replace")
             lines = [*lines[1 - MAX_TEXTS :], new]
             while len(lines) > 1 and sum(map(len, lines)) > MAX_BYTES:
@@ -86,7 +86,7 @@ class EarlierTexts:
 
 
 def _parsed(path: Path) -> tuple[str, Past]:
-    lines = path.read_text(encoding="utf-8").splitlines()
+    lines = read_all(path, encoding="utf-8").splitlines()
     rows: list[dict[str, Any]] = [json.loads(line) for line in lines]
     if not rows:
         raise ValueError("empty")

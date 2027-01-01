@@ -37,6 +37,7 @@ from kohakuterrarium.packages.marketplace.types import (
 )
 from kohakuterrarium.utils.config_dir import config_dir, config_subdir
 from kohakuterrarium.utils.deferred import deferred, deferred_module
+from kohakuterrarium.utils.file.atomic import read_all, write_json
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.outside.clients import async_client
 from kohakuterrarium.utils.outside.refused import unreached
@@ -159,7 +160,7 @@ def list_sources() -> list[MarketplaceSource]:
     if not path.exists():
         return [_builtin_default_source()]
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(read_all(path, encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         logger.warning(
             "Failed to read marketplace-sources.json; using built-in default",
@@ -188,7 +189,7 @@ def _save_sources(sources: list[MarketplaceSource]) -> None:
     path = sources_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {"sources": [s.to_dict() for s in sources]}
-    path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    write_json(path, payload)
 
 
 def add_source(url: str, *, alias: str | None = None) -> MarketplaceSource:
@@ -261,7 +262,7 @@ def _load_disk_cache() -> dict[str, _CacheEntry]:
     if not path.exists():
         return {}
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = json.loads(read_all(path, encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         logger.warning("Marketplace cache corrupted; resetting", error=str(exc))
         return {}
@@ -293,7 +294,7 @@ def _save_disk_cache(cache: dict[str, _CacheEntry]) -> None:
             for url, entry in cache.items()
         },
     }
-    path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    write_json(path, payload)
 
 
 def invalidate_cache() -> None:

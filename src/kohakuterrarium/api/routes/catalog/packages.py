@@ -51,7 +51,8 @@ from kohakuterrarium.studio.catalog.packages.packages import (
 )
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.file.atomic import write_user_file
+from kohakuterrarium.utils.file.atomic import read_all, write_user_file
+from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.logging import get_logger
 
 _open_workspace = deferred(
@@ -260,8 +261,8 @@ def _resolve_pkg_file(name: str, rel_path: str, paths: HostPaths) -> Path:
     root = _resolve_pkg_root(name, paths)
     if not rel_path:
         raise HTTPException(400, "path is required")
-    root_resolved = root.resolve()
-    candidate = (root / rel_path).resolve()
+    root_resolved = real_path(root)
+    candidate = real_path(root / rel_path)
     try:
         candidate.relative_to(root_resolved)
     except ValueError as e:
@@ -297,7 +298,7 @@ def _read_file_sync(name: str, rel_path: str, paths: HostPaths) -> FileContent:
     target = _resolve_pkg_file(name, rel_path, paths)
     if not target.is_file():
         raise HTTPException(404, f"File not found: {rel_path}")
-    blob = target.read_bytes()
+    blob = read_all(target)
     sha = hashlib.sha256(blob).hexdigest()
     if target.suffix.lower() in _TEXT_SUFFIXES:
         try:
@@ -318,7 +319,7 @@ def _write_file_sync(
         raise HTTPException(400, "target is a directory")
     new_bytes = body.content.encode("utf-8")
     if body.sha256_expected is not None and target.exists():
-        actual = hashlib.sha256(target.read_bytes()).hexdigest()
+        actual = hashlib.sha256(read_all(target)).hexdigest()
         if actual != body.sha256_expected:
             raise HTTPException(409, "file changed externally since you opened it")
     write_user_file(target, new_bytes)

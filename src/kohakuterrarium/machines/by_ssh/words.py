@@ -32,6 +32,8 @@ REASONS = {
     "not_written": "KT may not write into its folder at the server",
     "on_other_node": "This machine works at {node}, another computer behind the same login, "
     "and KT does not get there",
+    "list_unread": "The list of servers on this computer cannot be read right now, so "
+    "nothing was added. Try again in a moment",
     "failed": "Something went wrong at the server",
 }
 # By the name of a step.
@@ -154,6 +156,13 @@ WORDS = {
         "このマシンは、同じログイン先の奥にある別のコンピューター {node} で動いていて、KT はそこに届きません",
         "이 컴퓨터는 같은 로그인 뒤의 다른 컴퓨터 {node}에서 작업 중이며 KT가 그곳에 닿지 못합니다",
         "Diese Maschine arbeitet auf {node}, einem anderen Computer hinter demselben Login, und KT kommt dort nicht hin",
+    ),
+    REASONS["list_unread"]: (
+        "現在讀不到這台電腦上的伺服器清單，所以沒有加入。請稍後再試一次",
+        "现在读不到这台电脑上的服务器列表，所以没有添加。请稍后再试一次",
+        "このコンピューターにあるサーバーの一覧を今は読めないため、追加していません。少し待ってからもう一度試してください",
+        "지금 이 컴퓨터의 서버 목록을 읽을 수 없어 추가하지 않았습니다. 잠시 후 다시 시도하세요",
+        "Die Liste der Server auf diesem Computer lässt sich gerade nicht lesen, deshalb wurde nichts hinzugefügt. Versuche es gleich noch einmal",
     ),
     REASONS["failed"]: (
         "伺服器那邊出了問題",

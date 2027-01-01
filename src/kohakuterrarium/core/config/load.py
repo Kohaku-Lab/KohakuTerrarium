@@ -19,6 +19,7 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.core.config.attention import by_name
 from kohakuterrarium.core.config.check.creature import check_creature, check_paths
 from kohakuterrarium.core.config.check.notes import creature_notes
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.wording.config_values import (
     A_MAPPING,
     A_NUMBER,
@@ -86,20 +87,17 @@ logger = get_logger(__name__)
 
 def _load_yaml(path: Path) -> dict[str, Any]:
     """Load YAML file."""
-    with open(path, encoding="utf-8") as f:
-        return yaml.safe_load(f) or {}
+    return yaml.safe_load(read_all(path, encoding="utf-8")) or {}
 
 
 def _load_json(path: Path) -> dict[str, Any]:
     """Load JSON file."""
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
+    return json.loads(read_all(path, encoding="utf-8"))
 
 
 def _load_toml(path: Path) -> dict[str, Any]:
     """Load TOML file."""
-    with open(path, "rb") as f:
-        return tomllib.load(f)
+    return tomllib.loads(read_all(path, encoding="utf-8"))
 
 
 def find_config_file(agent_path: Path) -> Path | None:
@@ -754,7 +752,7 @@ def _text_of(path: Path, key: str) -> str:
     if path.is_dir():
         raise ConfigError(f"`{key}` names a folder, not a file: {path}")
     try:
-        return path.read_text(encoding="utf-8")
+        return read_all(path, encoding="utf-8")
     except UnicodeDecodeError as exc:
         raise ConfigError(
             f"`{key}` names a file that is not saved as UTF-8: {path}"

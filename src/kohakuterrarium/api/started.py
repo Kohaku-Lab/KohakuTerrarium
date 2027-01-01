@@ -86,12 +86,25 @@ def _address_lines(host: str, port: int, protected: bool) -> list[str]:
 def server_address_lines(app, host: str, port: int) -> list[str]:
     """Return the URL of ``app`` bound to ``host``, then notes on who can reach it, on
     settings that nobody can read and on a missing administrator."""
-    protected = app.state.auth_config.guards_every_request
+    config = app.state.auth_config
     return [
-        *_address_lines(host, port, protected),
+        *_address_lines(host, port, config.guards_every_request or config.only_here),
+        *_fault_lines(config),
         *_unread_lines(app),
         *_admin_lines(app),
     ]
+
+
+def _fault_lines(config) -> list[str]:
+    if not config.unread:
+        return []
+    found = f"WARNING: config.toml cannot be read: {config.unread}. "
+    if config.only_here:
+        return [
+            f"{found}It says who may come in, so only this computer is answered until "
+            "the file is correct."
+        ]
+    return [f"{found}The login settings that it had before go on."]
 
 
 def _admin_lines(app) -> list[str]:

@@ -4,7 +4,6 @@ import argparse
 import json
 import os
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -21,6 +20,7 @@ from kohakuterrarium.serving.web import (
     start_uvicorn_with_port_fallback,
 )
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.atomic import read_all, write_json
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
     enable_file_logging,
@@ -43,19 +43,7 @@ refresh_starts = deferred("kohakuterrarium.hosting.at_login.moved:refresh_starts
 
 
 def _publish_state(path: Path, **fields) -> None:
-    descriptor, temporary = tempfile.mkstemp(
-        prefix=f".{path.name}.", suffix=".tmp", dir=path.parent
-    )
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-            json.dump(fields, stream, ensure_ascii=False)
-        os.replace(temporary, path)
-    except Exception:
-        try:
-            os.unlink(temporary)
-        except OSError:
-            pass
-        raise
+    write_json(path, fields)
 
 
 class _WrittenState:
@@ -71,7 +59,7 @@ class _WrittenState:
             stat = self._path.stat()
             stamp = (stat.st_mtime_ns, stat.st_size, stat.st_ino)
             if stamp != self._stamp:
-                self._state = json.loads(self._path.read_text(encoding="utf-8"))
+                self._state = json.loads(read_all(self._path, encoding="utf-8"))
                 self._stamp = stamp
         except (json.JSONDecodeError, OSError):
             self._stamp, self._state = None, {}

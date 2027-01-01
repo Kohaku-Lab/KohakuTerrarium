@@ -48,14 +48,19 @@ class SshServers:
         self._kept: dict[str, "KeptServer"] = {}
         # Those that were removed here, each login once.
         self._removed: list[Server] = []
+        # Whether the file is still to be read, and is not written until then.
+        self._unread = False
         self._ending: set[asyncio.Task] = set()
         # Rises with every change of what :meth:`overview` tells.
         self.version = 0
 
     async def start(self) -> None:
         """Reach the servers that are known."""
-        servers, _ = await asyncio.to_thread(self._file.read)
-        if servers:
+        try:
+            any_there = bool((await asyncio.to_thread(self._file.read))[0])
+        except OSError:
+            any_there = True
+        if any_there:
             self._holding.begin()
 
     async def stop(self) -> None:
@@ -64,9 +69,21 @@ class SshServers:
         await self._let_go()
 
     async def _take_up(self) -> None:
+        self._unread = True
+        try:
+            await self._read()
+        except OSError as error:
+            logger.warning("the list of servers cannot be read", error=str(error))
+
+    async def _read(self) -> None:
+        """Keep the servers of the file, unless that was done; raises ``OSError``."""
+        if not self._unread:
+            return
         servers, self._removed = await asyncio.to_thread(self._file.read)
+        self._unread = False
         for server in servers:
-            self._keep(server)
+            if server.id not in self._kept:
+                self._keep(server)
         self._any_known(bool(self._kept))
 
     async def _let_go(self) -> None:
@@ -95,6 +112,10 @@ class SshServers:
                 folder = f"{folder.rstrip('/')}/{_OWN_FOLDER}"
         if not await self._holding.asked():
             raise ServerError("kept_elsewhere")
+        try:
+            await self._read()
+        except OSError as error:
+            raise ServerError("list_unread", str(error)) from error
         login = place.base
         for one in self._kept.values():
             if _same(one.server, login, account):
@@ -172,6 +193,7 @@ class SshServers:
         self.told()
 
     async def _save(self) -> None:
+        await self._read()
         rows = [one.server for one in self._kept.values()]
         await asyncio.to_thread(self._file.write, rows, list(self._removed))
 

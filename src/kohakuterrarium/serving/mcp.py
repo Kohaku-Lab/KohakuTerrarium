@@ -41,7 +41,7 @@ from kohakuterrarium.utils.config_dir import speaks_from
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.lock import FileLockBusy
 from kohakuterrarium.utils.network import host_api
-from kohakuterrarium.utils.process.interpreter import python_command
+from kohakuterrarium.utils.process.interpreter import own_module, python_command
 
 misfit = deferred("kohakuterrarium.utils.install.trouble:misfit")
 
@@ -217,8 +217,7 @@ def _start_tunnel(store: EndpointStore, run_id: str):
         return subprocess.Popen(
             [
                 *python_command(),
-                "-m",
-                "kohakuterrarium.mcp_server.tunnel",
+                *own_module("kohakuterrarium.mcp_server.tunnel"),
                 *store.server_arguments,
                 "--run-id",
                 run_id,

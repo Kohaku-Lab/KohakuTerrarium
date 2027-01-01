@@ -40,7 +40,8 @@ class FakeSwitches:
         if command[0].endswith("/open"):
             self.opened.append(command[1].rpartition("Privacy_")[2])
             return b""
-        self.asked += command[3:]
+        module = next(i for i, one in enumerate(command) if one.endswith(".asking"))
+        self.asked += command[module + 1 :]
         said = {"app": "KohakuTerrarium", **self.on, "desktop": self.desktop}
         return json.dumps(said).encode()
 

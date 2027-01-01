@@ -63,6 +63,15 @@ TEXTS: dict[str, tuple[str, str]] = {
         "They count as not set. Behind each is what it takes: correct it where "
         "KohakuTerrarium is started, or in config.toml, and start it again.",
     ),
+    "settings.login_kept": (
+        "config.toml cannot be read: the login settings it had before go on",
+        "{fault}. Correct the file and start KohakuTerrarium again.",
+    ),
+    "settings.login_unknown": (
+        "config.toml cannot be read: KohakuTerrarium answers only this computer",
+        "{fault}. The file says who may come in. Once it is correct, other devices "
+        "get in again by themselves.",
+    ),
     "settings.damaged": (
         "Settings files that KohakuTerrarium could not fully read",
         "A changed setting starts a new file. What was in the old one is kept under "

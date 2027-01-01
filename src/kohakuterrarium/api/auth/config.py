@@ -7,13 +7,12 @@ not given.
 """
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
+from kohakuterrarium.api.auth.config_read import read_auth_section
 from kohakuterrarium.utils import switches
-from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.file.private import restrict_to_owner
-from kohakuterrarium.utils.file.text.toml import tomllib
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.switches import Unread, unread
 
@@ -88,6 +87,12 @@ class AuthConfig:
     bcrypt_rounds: int = 12
     """Password hash work factor.  12 is bcrypt's modern recommendation."""
 
+    unread: str = ""
+    """Why ``config.toml`` could not be read; what it said before counts then."""
+
+    only_here: bool = False
+    """Nobody knows what ``config.toml`` says, so only this computer is answered."""
+
     @property
     def host_token_enabled(self) -> bool:
         return bool(self.host_token)
@@ -134,7 +139,7 @@ def _read_secret_file(path_str: str) -> str:
     if not path_str:
         return ""
     try:
-        text = Path(path_str).read_text(encoding="utf-8")
+        text = read_all(Path(path_str), encoding="utf-8")
     except OSError as e:
         logger.warning(
             "auth: secret file unreadable, treating as unset",
@@ -148,27 +153,6 @@ def _read_secret_file(path_str: str) -> str:
         if stripped:
             return stripped
     return ""
-
-
-def _read_toml_auth_section() -> dict[str, object]:
-    """Read the ``[auth]`` table from ``<config_dir>/config.toml``."""
-    path = config_dir() / "config.toml"
-    if not path.is_file():
-        return {}
-    restrict_to_owner(path)
-    try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as e:
-        logger.warning(
-            "auth: config.toml unreadable / malformed; ignoring",
-            path=str(path),
-            error=str(e),
-        )
-        return {}
-    section = data.get("auth")
-    if not isinstance(section, dict):
-        return {}
-    return section
 
 
 def _resolve_secret(*, env_var: str, env_file_var: str, toml_value: object) -> str:
@@ -185,9 +169,15 @@ def _resolve_secret(*, env_var: str, env_file_var: str, toml_value: object) -> s
     return str(toml_value or "").strip()
 
 
+def changed(config: AuthConfig, **values: object) -> AuthConfig:
+    """``config`` with ``values``, which stand in ``config.toml`` by now: it is whole."""
+    return replace(config, unread="", only_here=False, **values)
+
+
 def load_auth_config() -> AuthConfig:
     """Load and validate an immutable authentication configuration snapshot."""
-    toml_section = _read_toml_auth_section()
+    section = read_auth_section()
+    toml_section = section.values
     defaults = AuthConfig()
 
     # Token precedence is environment presence, secret file, TOML, then disabled.
@@ -217,6 +207,8 @@ def load_auth_config() -> AuthConfig:
         admin_token=admin_token,
         contact=contact,
         app_names=app_names,
+        unread=section.fault,
+        only_here=not section.known,
         **chosen,
     )
 
@@ -238,10 +230,10 @@ def _unread_secret_files() -> list[Unread]:
 
 def unread_settings() -> list[Unread]:
     """What the environment and ``config.toml`` say that nobody knows or can read."""
-    section = _read_toml_auth_section()
+    section = read_auth_section().values
     stored = {f"config.toml: {field}": value for field, value in section.items()}
     named = [(f"config.toml: {field}", one) for field, one in _SWITCHES.items()]
     return [*_unread_secret_files(), *unread(), *unread(stored, named)]
 
 
-__all__ = ["AuthConfig", "load_auth_config", "unread_settings"]
+__all__ = ["AuthConfig", "changed", "load_auth_config", "unread_settings"]

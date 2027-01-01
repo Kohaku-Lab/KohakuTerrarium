@@ -16,7 +16,7 @@ import yaml
 
 from kohakuterrarium.packages.fingerprint import INFO_NAME
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.file.atomic import patiently, write_atomic
+from kohakuterrarium.utils.file.atomic import patiently, read_all, write_atomic
 from kohakuterrarium.utils.file.look import once
 from kohakuterrarium.utils.file.path import is_link
 from kohakuterrarium.utils.logging import get_logger
@@ -76,7 +76,7 @@ _packages_dir = packages_dir
 def bundled_pins() -> dict[str, dict[str, str]]:
     """Version and origin of each package inside this build, by its name (blocking)."""
     try:
-        pins = json.loads((BUNDLE / "index.json").read_text(encoding="utf-8"))
+        pins = json.loads(read_all(BUNDLE / "index.json", encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     return pins if isinstance(pins, dict) else {}
@@ -99,7 +99,7 @@ def differs_from_build() -> bool:
         if away_mark(name).exists():
             return True
         try:
-            text = (packages_dir() / name / INFO_NAME).read_text(encoding="utf-8")
+            text = read_all(packages_dir() / name / INFO_NAME, encoding="utf-8")
             record = json.loads(text)
         except (OSError, ValueError):
             continue
@@ -148,7 +148,7 @@ def _link_target(name: str) -> str | None:
     link_file = _packages_dir() / f"{name}{LINK_SUFFIX}"
     if not link_file.exists():
         return None
-    return link_file.read_text(encoding="utf-8").strip() or None
+    return read_all(link_file, encoding="utf-8").strip() or None
 
 
 def read_link(name: str) -> Path | None:
@@ -251,7 +251,7 @@ def is_leftover(entry: str) -> bool:
 @lru_cache(maxsize=256)
 def _named_by(manifest: Path, _changed: int) -> str:
     try:
-        said = yaml.safe_load(manifest.read_text(encoding="utf-8"))
+        said = yaml.safe_load(read_all(manifest, encoding="utf-8"))
     except (OSError, ValueError, yaml.YAMLError):
         return ""
     return str(said.get("name") or "") if isinstance(said, dict) else ""

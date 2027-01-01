@@ -14,10 +14,15 @@ import sys
 from pathlib import Path
 
 from kohakuterrarium.launcher.interpreter_mode import FLAG as STUB_FLAG
-from kohakuterrarium.launcher.interpreter_mode import STUB_ENV
+from kohakuterrarium.launcher.interpreter_mode import STUB_ENV, own_code
 from kohakuterrarium.launcher.runtimes import next_runtime
 
 PYTHON_ENV = "KT_PYTHON"
+# Runs the module that the first word names, as ``-m`` does.
+_RUN_MODULE = (
+    "import runpy\ndel sys.argv[0]\n"
+    "runpy.run_module(sys.argv[0], run_name='__main__', alter_sys=True)"
+)
 
 
 def executable_is_stub() -> bool:
@@ -51,6 +56,18 @@ def python_command() -> list[str]:
     if executable_is_stub():
         return [sys.executable, STUB_FLAG]
     return [sys.executable]
+
+
+def own_module(module: str, *words: str) -> list[str]:
+    """What follows the name of a Python for it to run ``module`` as a program with ``words``.
+
+    The folder where it starts is none of its places for modules. Only this is for KT's own
+    programs: what a creature or the user runs finds the files beside it.
+    """
+    # The stub of an older app knows no ``-P``, and neither does Python 3.10.
+    if sys.version_info < (3, 11) or executable_is_stub():
+        return own_code(_RUN_MODULE, module, *words)
+    return ["-P", "-m", module, *words]
 
 
 def bundled_runtime() -> tuple[str, str] | None:

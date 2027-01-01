@@ -18,7 +18,8 @@ from kohakuterrarium.hypha.there.project import (
     MOST_TOGETHER,
     skill_mark,
 )
-from kohakuterrarium.utils.file.atomic import replace_file
+from kohakuterrarium.utils.file.atomic import read_all, replace_file
+from kohakuterrarium.utils.file.path import real_path
 
 # Of a skill that is brought there.
 MOST_SKILL_BYTES = 32 * 1024 * 1024
@@ -98,13 +99,13 @@ class ProjectCopy:
         """The place of a file here; None for a name that leads out of the folder."""
         if not is_readable(name):
             return None
-        path = (self.folder / name).resolve()
-        return path if path.is_relative_to(self.folder.resolve()) else None
+        path = real_path(self.folder / name)
+        return path if path.is_relative_to(real_path(self.folder)) else None
 
     def there(self, path: Path, folder: str) -> str:
         """What a path of the copy is there; empty for one that is not of the copy."""
         try:
-            inside = path.resolve().relative_to(self.folder.resolve())
+            inside = real_path(path).relative_to(real_path(self.folder))
         except ValueError:
             return ""
         return f"{folder.rstrip('/')}/{inside.as_posix()}".rstrip("/.")
@@ -152,7 +153,7 @@ def folder_files(folder: Path) -> tuple[str, dict[str, bytes]]:
             continue
         if not path.is_file():
             continue
-        data = path.read_bytes()
+        data = read_all(path)
         room -= len(data)
         if room < 0:
             raise ValueError(f"The skill in {folder} is too large to bring there")

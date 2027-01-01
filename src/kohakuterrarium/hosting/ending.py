@@ -6,6 +6,7 @@ import os
 import sys
 import threading
 import time
+from collections.abc import Iterator
 from typing import Any
 
 from kohakuterrarium.utils.logging import get_logger
@@ -51,10 +52,15 @@ def end_process_soon(code: int = 0, seconds: float = THREADS_SECONDS) -> None:
     last.start()
 
 
-def begin_command() -> None:
-    """Say that this process runs one command and ends with it."""
+@contextlib.contextmanager
+def one_command() -> Iterator[None]:
+    """While it holds, this process runs one command and ends with it."""
     global _one_command
-    _one_command = True
+    before, _one_command = _one_command, True
+    try:
+        yield
+    finally:
+        _one_command = before
 
 
 def end_command_soon(code: int) -> None:
@@ -88,8 +94,8 @@ __all__ = [
     "PHONE_REQUESTS_SECONDS",
     "REQUESTS_SECONDS",
     "THREADS_SECONDS",
-    "begin_command",
     "end_command_soon",
     "end_process_soon",
+    "one_command",
     "wait_ended",
 ]

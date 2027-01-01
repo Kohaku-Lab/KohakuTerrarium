@@ -16,7 +16,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.utils.file.atomic import write_json
+from kohakuterrarium.utils.file.atomic import read_all, write_json
 from kohakuterrarium.utils.process.identity import Match, identity, match
 
 # How often the holder counts, and after how long without a count it is gone.
@@ -37,7 +37,7 @@ class Held(Enum):
 def read_claim(path: Path) -> dict[str, Any]:
     """What the holder wrote; empty without one (blocking)."""
     with suppress(OSError, ValueError):
-        found = json.loads(Path(path).read_text(encoding="utf-8"))
+        found = json.loads(read_all(Path(path), encoding="utf-8"))
         if isinstance(found, dict):
             return found
     return {}
@@ -59,7 +59,7 @@ def _here() -> dict[str, str]:
     machine = ""
     for file in _MACHINE_IDS:
         with suppress(OSError):
-            machine = machine or file.read_text(encoding="ascii").strip()
+            machine = machine or read_all(file, encoding="ascii").strip()
     return {"host": platform.node(), "machine": machine}
 
 
@@ -95,7 +95,7 @@ class Claim:
         with self._lock:
             if not self._mine:
                 return False
-            now = json.loads(self.path.read_text(encoding="utf-8"))
+            now = json.loads(read_all(self.path, encoding="utf-8"))
             if not self._is_mine(now) and now["turn"] >= self._turn:
                 self._mine = {}
                 return False

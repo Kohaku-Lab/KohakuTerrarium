@@ -35,6 +35,8 @@ export default {
     "bySsh.why.disk_full":
       "There is not enough room at the server: {folder} has {free} MB free, KT needs {needed} MB. Make room there, or add the server again with another folder.",
     "bySsh.why.failed": "Something went wrong at the server.",
+    "bySsh.why.list_unread":
+      "The list of servers on this computer cannot be read right now, so nothing was added. Try again in a moment.",
     "bySsh.why.kept_elsewhere":
       "Another KohakuTerrarium with the same settings folder keeps the servers. Add this one there, or end that KohakuTerrarium.",
     "bySsh.why.key_wanted":
@@ -99,6 +101,7 @@ export default {
     "bySsh.why.disk_full":
       "伺服器的空間不夠：{folder} 只剩 {free} MB，KT 需要 {needed} MB。請在那裡清出空間，或指定別的資料夾再加入一次。",
     "bySsh.why.failed": "伺服器那邊出了問題。",
+    "bySsh.why.list_unread": "現在讀不到這台電腦上的伺服器清單，所以沒有加入。請稍後再試一次。",
     "bySsh.why.kept_elsewhere":
       "另一個使用同一個設定資料夾的 KohakuTerrarium 正在管理這些伺服器。請在那邊加入，或先結束它。",
     "bySsh.why.key_wanted":
@@ -160,6 +163,7 @@ export default {
     "bySsh.why.disk_full":
       "服务器空间不够：{folder} 只剩 {free} MB，KT 需要 {needed} MB。请在那里腾出空间，或指定别的文件夹再添加一次。",
     "bySsh.why.failed": "服务器那边出了问题。",
+    "bySsh.why.list_unread": "现在读不到这台电脑上的服务器列表，所以没有添加。请稍后再试一次。",
     "bySsh.why.kept_elsewhere":
       "另一个使用同一个配置文件夹的 KohakuTerrarium 正在管理这些服务器。请在那边添加，或先结束它。",
     "bySsh.why.key_wanted":
@@ -222,6 +226,8 @@ export default {
     "bySsh.why.disk_full":
       "サーバーの空きが足りません：{folder} の空きは {free} MB、KT には {needed} MB 必要です。空きを作るか、別のフォルダーでもう一度追加してください。",
     "bySsh.why.failed": "サーバー側で問題が起きました。",
+    "bySsh.why.list_unread":
+      "このコンピューターにあるサーバーの一覧を今は読めないため、追加していません。少し待ってからもう一度試してください。",
     "bySsh.why.kept_elsewhere":
       "同じ設定フォルダーを使う別の KohakuTerrarium がサーバーを受け持っています。そちらで追加するか、それを終了してください。",
     "bySsh.why.key_wanted":
@@ -286,6 +292,8 @@ export default {
     "bySsh.why.disk_full":
       "서버에 공간이 부족합니다: {folder}에 {free} MB가 남아 있고 KT는 {needed} MB가 필요합니다. 공간을 비우거나 다른 폴더로 다시 추가하세요.",
     "bySsh.why.failed": "서버 쪽에서 문제가 생겼습니다.",
+    "bySsh.why.list_unread":
+      "지금 이 컴퓨터의 서버 목록을 읽을 수 없어 추가하지 않았습니다. 잠시 후 다시 시도하세요.",
     "bySsh.why.kept_elsewhere":
       "같은 설정 폴더를 쓰는 다른 KohakuTerrarium이 서버를 맡고 있습니다. 그쪽에서 추가하거나 그것을 종료하세요.",
     "bySsh.why.key_wanted":
@@ -351,6 +359,8 @@ export default {
     "bySsh.why.disk_full":
       "Auf dem Server ist zu wenig Platz: {folder} hat {free} MB frei, KT braucht {needed} MB. Schaffe dort Platz, oder füge den Server mit einem anderen Ordner noch einmal hinzu.",
     "bySsh.why.failed": "Auf dem Server ist etwas schiefgegangen.",
+    "bySsh.why.list_unread":
+      "Die Liste der Server auf diesem Computer lässt sich gerade nicht lesen, deshalb wurde nichts hinzugefügt. Versuche es gleich noch einmal.",
     "bySsh.why.kept_elsewhere":
       "Ein anderes KohakuTerrarium mit demselben Einstellungsordner kümmert sich um die Server. Füge ihn dort hinzu oder beende jenes.",
     "bySsh.why.key_wanted":

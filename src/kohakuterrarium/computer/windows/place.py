@@ -25,6 +25,7 @@ from kohakuterrarium.computer.shared.connection import HandConnection
 from kohakuterrarium.computer.shared.reader_package import runtime_for_here
 from kohakuterrarium.computer.windows.environment import KEPT, of_a_shell_undone
 from kohakuterrarium.computer.windows.runtime import runtime_link, runtime_there
+from kohakuterrarium.utils.process.interpreter import own_module
 
 SIZE_MB, READER_MB = 170, 90
 ABOUT = (
@@ -49,11 +50,13 @@ NO_RUNTIME = (
 # ends itself; the real one, told for whom it runs, does not.
 PYTHON = getattr(sys, "_base_executable", sys.executable)
 FOR_WHOM = "__PYVENV_LAUNCHER__"
-HAND = [PYTHON, "-m", "kohakuterrarium.computer.windows.hand"]
+HAND = "kohakuterrarium.computer.windows.hand"
 
 
 async def _start_hand(folder: Path, environment: dict[str, str]) -> HandConnection:
-    return await HandConnection.start(HAND, cwd=folder, env=environment)
+    return await HandConnection.start(
+        [PYTHON, *own_module(HAND)], cwd=folder, env=environment
+    )
 
 
 class WindowsPlace(PlaceBehind):

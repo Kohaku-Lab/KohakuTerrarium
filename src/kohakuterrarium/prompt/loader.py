@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -13,8 +14,7 @@ def load_prompt(path: str | Path) -> str:
     if not path.exists():
         raise FileNotFoundError(f"Prompt file not found: {path}")
 
-    with open(path, encoding="utf-8") as f:
-        content = f.read()
+    content = read_all(path, encoding="utf-8")
 
     logger.debug("Loaded prompt", path=str(path), length=len(content))
     return content

@@ -41,7 +41,7 @@ from kohakuterrarium.computer.windows.seat.screen import SeatConnection, SeatScr
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.fetching.once import SetUp
-from kohakuterrarium.utils.file.atomic import write_json
+from kohakuterrarium.utils.file.atomic import read_all, write_json
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -323,6 +323,6 @@ def _own_paths() -> list[str]:
 
 def _last_line(fault: Path) -> str:
     try:
-        return fault.read_text("utf-8").strip().splitlines()[-1]
+        return read_all(fault, encoding="utf-8").strip().splitlines()[-1]
     except (OSError, IndexError):
         return ""

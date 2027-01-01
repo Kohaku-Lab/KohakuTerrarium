@@ -21,6 +21,7 @@ from kohakuterrarium.packages.manifest import _load_manifest, manifest_notes
 from kohakuterrarium.packages.resolve import resolve_any_path, resolve_package_path
 from kohakuterrarium.packages.walk import list_packages, missing_packages
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.secrets import hide_logins
 
 told_apart = deferred("kohakuterrarium.utils.refusal:told_apart")
@@ -358,8 +359,7 @@ def load_agent_info(agent_path: str) -> tuple[int, dict | str]:
             return 1, f"No config.yaml found in {agent_path}"
 
     try:
-        with open(config_file, encoding="utf-8") as f:
-            config = yaml.safe_load(f)
+        config = yaml.safe_load(read_all(config_file, encoding="utf-8"))
     except Exception as e:
         return 1, f"Error reading config: {e}"
 
