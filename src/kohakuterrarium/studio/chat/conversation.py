@@ -7,6 +7,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.kt_ui.markup import may_open_block, split_message
 from kohakuterrarium.core.budget import COST_REACHED
+from kohakuterrarium.core.controller.messages import STOPPED
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.session.history.inbound import MORE_ALLOWED, as_shown
 from kohakuterrarium.session.store.events.carried import is_carried
@@ -61,6 +62,12 @@ class HasRead:
 
 # What a creature does itself.
 GOES_ON = ("assistant_round_start", "text_chunk", "tool_call", "subagent_call")
+
+
+def _is_cut(event: dict) -> bool:
+    """Whether somebody stopped the answer that ``event`` ends."""
+    message = event.get("message") or {}
+    return bool((message.get("metadata") or {}).get(STOPPED))
 
 
 class Conversation:
@@ -149,7 +156,7 @@ class Conversation:
                     self._made += made_by(event)
                 case "assistant_image" if not carried:
                     self._made.append(str(event.get("url") or ""))
-                case "assistant_message":
+                case "assistant_message" if not _is_cut(event):
                     text, files = pictures_of(shown_text(self._words.text))
                     self._words = SpokenText()
                     self._answered = not self._calls

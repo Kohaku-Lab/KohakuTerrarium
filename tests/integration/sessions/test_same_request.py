@@ -9,13 +9,14 @@ import base64
 import io
 import json
 from collections.abc import Awaitable, Callable
+from contextlib import aclosing
 from pathlib import Path
 from typing import Any
 
 import pytest
 from PIL import Image
 
-from kohakuterrarium import Terrarium
+from kohakuterrarium import Terrarium, TextChunk
 from kohakuterrarium.llm.anthropic.provider import AnthropicProvider
 from kohakuterrarium.llm.codex import provider as codex
 from kohakuterrarium.llm.codex.auth import CodexTokens
@@ -97,7 +98,7 @@ WITH_GATE = CONFIG.replace(
     "input:",
     "  - {name: opener, type: custom, module: ./gate.py, class: Opener}\ninput:",
 )
-NEVER_TOLD = {"one", "two", "stopped"}
+NEVER_TOLD = {"one", "two", "cut", "stopped"}
 APIS = ["chat", "messages", "responses", "socket"]
 
 
@@ -362,6 +363,19 @@ async def _work(creature: Any, rerun: bool) -> None:
         else:
             at = agent.controller.conversation.find_last_user_index()
             await agent.edit_and_rerun(at, "Something else.")
+        await agent.wait_until_settled()
+
+    # Stopped in the middle of an answer, and of one whose call in the text runs already.
+    async with aclosing(agent.run_stream("TAKE YOUR TIME")) as told:
+        async for event in told:
+            if isinstance(event, TextChunk):
+                agent.interrupt()
+    await agent.wait_until_settled()
+    if not rerun:
+        cut = asyncio.create_task(agent.run(f"TAKE YOUR TIME\n{call(name='cut')}"))
+        await opened("cut")
+        agent.interrupt()
+        await cut
         await agent.wait_until_settled()
 
     # Stopped by the user.

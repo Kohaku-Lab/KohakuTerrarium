@@ -15,6 +15,9 @@ from kohakuterrarium.modules.output.event import OutputEvent
 
 # The outcome of an answer that nobody has confirmed as whole.
 _UNCONFIRMED = ResponseStreamError().response_outcome
+# What the metadata of an answer say that somebody stopped in the middle.
+STOPPED = "stopped"
+_TOLD = ("response_outcome", STOPPED)
 
 
 def _merge_text_and_parts(
@@ -79,10 +82,9 @@ async def end_assistant(controller: Any) -> None:
     if captured is None or router is None:
         return
     message = deepcopy(captured.to_dict())
-    if "response_outcome" in captured.metadata:
-        message["metadata"] = {
-            "response_outcome": deepcopy(captured.metadata["response_outcome"])
-        }
+    told = {k: v for k, v in captured.metadata.items() if k in _TOLD}
+    if told:
+        message["metadata"] = deepcopy(told)
     await router.emit(
         OutputEvent(type="assistant_message", payload={"message": message})
     )
