@@ -14,6 +14,7 @@ from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.terminal.ktui.format import args_preview, one_line, tokens
 from kohakuterrarium.terminal.ktui.frame.look import colourless
 from kohakuterrarium.terminal.ktui.words import many, say
+from kohakuterrarium.utils.steps.typed import line_without_typed
 
 # events that say little alone: consecutive ones are one row
 SMALL = {
@@ -274,12 +275,13 @@ def _call(call: dict, result: dict | None) -> Record:
 def _inner_call(call: dict, result: dict | None) -> Record:
     """A tool call of a sub-agent, with what it returned once it did."""
     last = result or call
-    text = f"{call.get('subagent')} · {call.get('tool_name')}  "
+    tool = call.get("tool_name")
+    text = f"{call.get('subagent')} · {tool}  "
     made = Record(
         id=_id(call),
         time=stamp(call),
         kind=say("agent"),
-        text=text + _short(call.get("detail")),
+        text=text + _short(line_without_typed(tool, call.get("detail"))),
         raw=call if result is None else [call, result],
         **_said(last, "detail"),
     )

@@ -70,6 +70,7 @@ from kohakuterrarium.modules.output.widgets.legacy import (
 from kohakuterrarium.session.pearls.record import PAGE_RENDERER
 from kohakuterrarium.core.conversation.file_note import NEEDS_CONVERTER
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.steps.typed import line_without_typed
 from kohakuterrarium.utils.wording.answered import split_answered
 
 if TYPE_CHECKING:
@@ -531,8 +532,11 @@ class KtuiOutput(BaseOutputModule):
                 activity = s.removeprefix("subagent_tool_")
                 tool = str(md.get("tool", ""))
                 room = view.room(f"  {tool}")
+                told = md.get("detail", rest)
+                if activity == "start":
+                    told = line_without_typed(tool, told)
                 sub_detail = args_preview(tool, md.get("args"), room) or one_line(
-                    md.get("detail", rest), room
+                    told, room
                 )
                 step = (job_id, activity, tool, sub_detail, str(md.get("call") or ""))
                 view.traces.tool(*step)
