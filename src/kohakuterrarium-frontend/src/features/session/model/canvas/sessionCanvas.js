@@ -337,6 +337,9 @@ function showWanted(ctx, canvas) {
 function showNew(ctx, { pearls, settled, show }, phone, creatureOf) {
   // Creature name -> the keys of all pearls it had so far.
   const known = new Map()
+  // One made while the lists are read the first time is new although they have it.
+  const wasHeard = ({ versions }) =>
+    versions[0]?.ids.some((id) => ctx.chat.pearlVersionsHeard?.[id])
   const mayCover = () => {
     const kind = ctx.side.value?.kind
     // What a creature is writing becomes its pearl by itself.
@@ -347,12 +350,13 @@ function showNew(ctx, { pearls, settled, show }, phone, creatureOf) {
   watch(
     () => [settled.value, Object.keys(pearls.lists), pearls.pearls],
     ([isSettled, names, all]) => {
-      const fresh = all.filter(({ creature, key }) => {
-        const had = known.get(creature)
-        return had && !had.has(key)
+      const fresh = all.filter((pearl) => {
+        const had = known.get(pearl.creature)
+        return had ? !had.has(pearl.key) : wasHeard(pearl)
       })
       for (const name of names) if (!known.has(name)) known.set(name, new Set())
-      for (const { creature, key } of all) known.get(creature)?.add(key)
+      for (const pearl of all)
+        if (isSettled || !fresh.includes(pearl)) known.get(pearl.creature)?.add(pearl.key)
       const { secondTab, activeTab, _browsedBranchByTab: browsed } = ctx.chat
       const onView = [creatureOf(), secondTab && creatureOf(secondTab)]
       const inChannel = [activeTab, secondTab].some((tab) => tab?.startsWith("ch:"))

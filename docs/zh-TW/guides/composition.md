@@ -270,6 +270,8 @@ async for event in audit.stream("src/"):
             print(trace.value)
 ```
 
+好幾隻生物同時在跑時，文字會交錯著送來，而同一隻生物跑兩次，`at.name` 又一模一樣。要分辨是哪一次，就用 `is` 比對 `at`：同一次執行的所有事件帶的都是同一個 `at` 物件，`trace.steps` 裡放的也是它。那一次拿到的輸入看 `at.input`。
+
 想提早離開迴圈就用 `contextlib.aclosing` 包起來，生物會馬上停。
 
 ## 下一隻生物讀到什麼

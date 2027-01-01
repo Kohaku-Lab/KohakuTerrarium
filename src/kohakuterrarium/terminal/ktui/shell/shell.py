@@ -731,20 +731,11 @@ class KtuiShell(ShellInput):
     @asynccontextmanager
     async def keys_held(self, title: str) -> AsyncIterator[None]:
         """Keeps what is typed between two panels of one way out of the message below."""
-        released = False
-
-        async def hold() -> None:
-            while self.app.running and not released:
-                await self.app.run_dialog_async(Card(title=title, dock="input"))
-
-        holding = asyncio.create_task(hold())
-        await asyncio.sleep(0)
+        held = self.app.overlays.add(Card(title=title, dock="input"))
         try:
             yield
         finally:
-            released = True
-            holding.cancel()
-            await asyncio.gather(holding, return_exceptions=True)
+            held.remove()
 
     async def dialog(
         self,

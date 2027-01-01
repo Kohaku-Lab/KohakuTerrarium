@@ -1,8 +1,15 @@
-"""Ports for servers that a test starts, also again after it ended them."""
+"""Ports for servers that a test starts, also again after it ended them, and how a test
+connects to those."""
 
 import random
 import socket
 import sys
+
+import httpx
+
+# Each request has a connection of its own: a server ends one that is not used for a few
+# seconds, and a request sent on it at that moment gets no answer.
+OWN_CONNECTIONS = httpx.Limits(max_keepalive_connections=0)
 
 # Below what Linux, macOS and Windows give to outgoing connections.
 _PORTS = range(22_000, 27_000)

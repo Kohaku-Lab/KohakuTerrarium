@@ -63,6 +63,7 @@ async function open({
     messagesByTab: {},
     _historyLoaded: loaded,
     pearlRevisionByTab: {},
+    pearlVersionsHeard: {},
     branchViewByTab: {},
     _browsedBranchByTab: {},
     toolDraftByTab: {},
@@ -191,6 +192,20 @@ describe("session canvas", () => {
     listed.c1 = [...listed.c1, pearl("w5", 5)]
     await made()
     expect(ctx.side.value.kind).toBe("question")
+  })
+
+  it("shows the one made while the lists are read the first time, and none that was there", async () => {
+    let answer
+    listed.c1 = [pearl("old"), pearl("w1")]
+    pearlsAPI.list.mockImplementation(
+      () => new Promise((done) => (answer = () => done({ recorded: true, pearls: listed.c1 }))),
+    )
+    const { ctx, canvas, chat } = await open()
+    chat.pearlVersionsHeard["w1-v1"] = true
+    answer()
+    await flushPromises()
+    expect(ctx.side.value.kind).toBe("canvas")
+    expect(canvas.active.value.key).toBe("pearl:lead:w1")
   })
 
   it("shows what any member makes while a channel is open, else only what the creature on view makes", async () => {

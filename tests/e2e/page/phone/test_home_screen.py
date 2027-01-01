@@ -11,6 +11,7 @@ import pytest
 
 from tests.e2e._kt import Kt
 from tests.e2e.page.outside.test_machines_page import _looks
+from tests.helpers.network.kt.home_network import at_home
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(180)
@@ -41,7 +42,7 @@ ON_HOME_SCREEN = "Object.defineProperty(navigator, 'standalone', { value: true }
 
 def test_kt_is_opened_from_the_home_screen(tmp_path, browser):
     kt = Kt(tmp_path / "home", [{"response": "Hello."}])
-    kt.command = "tests.helpers.network.kt.home_network"
+    at_home(kt)
     package = kt.home / "kt" / "packages" / PACKAGE / "ui"
     package.mkdir(parents=True)
     (package.parent / "kohaku.yaml").write_text(MANIFEST)

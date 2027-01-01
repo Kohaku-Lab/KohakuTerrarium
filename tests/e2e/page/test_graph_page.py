@@ -312,11 +312,18 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         assert look.evaluate("location.href").rstrip("/") == server.url.rstrip("/")
 
         # What lies over the conversation goes first, and a message not sent yet stays.
+        # A pearl opens by itself, also one made before the page has read which there are.
+        held = []
+        look.route(re.compile(r"/pearls(\?|$)"), held.append)
         look.go_forward()
         talk.wait_for(timeout=SHOWN)
         box = look.locator(".kt-chat-composer textarea:visible")
         box.fill("Draw us a map")
         box.press("Enter")
+        look.get_by_text("Blue it is.").first.wait_for(timeout=SHOWN)
+        for asked in held:
+            asked.continue_()
+        look.unroute_all()
         look.locator("[data-test=pearl-viewer]:visible").wait_for(timeout=SHOWN)
         box.fill("not sent yet")
         look.locator("[data-test=canvas-more]:visible").click()

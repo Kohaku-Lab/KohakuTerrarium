@@ -61,6 +61,7 @@ from kohakuterrarium.terrarium.drive.config import (
 )
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.e2e._words import ask, started, telling
+from tests.helpers.network.ports import OWN_CONNECTIONS
 
 # Generous-but-finite: a healthy multi-node op (spawn / chat turn / stop)
 # completes in well under a second over loopback. A deadlock blows past
@@ -173,7 +174,9 @@ class RealLabHost:
         await self._wait_for(lambda: self._server.started, "uvicorn startup")
         self.http_port = self._server.servers[0].sockets[0].getsockname()[1]
         self.http_base = f"http://127.0.0.1:{self.http_port}"
-        self.http = httpx.AsyncClient(base_url=self.http_base, timeout=OP_TIMEOUT)
+        self.http = httpx.AsyncClient(
+            base_url=self.http_base, timeout=OP_TIMEOUT, limits=OWN_CONNECTIONS
+        )
 
         # The real bound port of the door is what workers dial.
         await self._wait_for(
