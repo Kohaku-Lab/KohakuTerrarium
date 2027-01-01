@@ -1046,6 +1046,18 @@ async def test_the_first_start_without_a_model(monkeypatch, tmp_path) -> None:
                 lambda: ("What can you do?" in str(server.chats[-1]["messages"][-1])),
                 "the suggestion as it was",
             )
+
+            # A key pasted before KT has heard which provider it is for.
+            sent = len(server.chats)
+            await _type(app, "/login")
+            await _until(lambda: "which provider?" in screen(), "the providers")
+            app.inject({"text": "openrouter"}, {"key": "enter"}, {"paste": "sk-secret"})
+            app.inject({"key": "enter"})
+            await _until(lambda: "API key for openrouter" in screen(), "the key")
+            assert "sk-secret" not in _seen(app) + screen() + shell.composing.draft
+            app.inject({"key": "esc"})
+            await _until(lambda: shell.dialogs == 0, "the end of it")
+            assert len(server.chats) == sent
             shell.exit()
             await asyncio.wait_for(run, 30)
 
