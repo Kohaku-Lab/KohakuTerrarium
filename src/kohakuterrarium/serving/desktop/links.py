@@ -8,7 +8,7 @@ the system browser first. A page that the server lets in no more, because KT was
 again, asks for :meth:`AppLinks.open_page_again`.
 """
 
-from urllib.parse import urlsplit
+from urllib.parse import urldefrag, urlsplit
 
 from kohakuterrarium.serving.running_page import page_address
 from kohakuterrarium.utils.browser_page import shown_in_browser
@@ -82,8 +82,23 @@ class AppLinks:
         page = page_address(port) if port else ""
         if not page:
             return False
-        self._window.load_url(page)
+        self._show(page)
         return True
+
+    def _show(self, page: str) -> None:
+        """Load ``page``, anew where the window shows it already.
+
+        Windows takes an address it shows for loaded, and the page then waits without end.
+        """
+        try:
+            shown = urldefrag(self._window.run_js("location.href") or "").url
+        except Exception as exc:
+            logger.debug("The window does not say what it shows", error=repr(exc))
+            shown = ""
+        if shown == page:
+            self._window.run_js("location.reload()")
+        else:
+            self._window.load_url(page)
 
     def _on_loaded(self) -> None:
         try:
