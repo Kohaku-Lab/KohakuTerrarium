@@ -16,6 +16,7 @@ from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.stickers import shelf, without_marks
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.modules.plugin.creature import ELSEWHERE, MemoryNote
+from kohakuterrarium.studio.chat.record import MINE
 from kohakuterrarium.studio.gems.book.hand import BookHand
 from kohakuterrarium.studio.gems.book.store import UserBook
 from kohakuterrarium.studio.gems.host.screens import has_browser, has_computer
@@ -196,6 +197,11 @@ class Desk:
         if reach.folder and reach.protects(own):
             return str(Path(reach.folder) / ".gems" / self._gem.id)
         return own
+
+    def open_places(self) -> list[str]:
+        """The chat places where others read what it writes."""
+        places = self.places.door.record.places
+        return [one.address for one in places if one.kind != MINE]
 
     def _is_chat(self, address: str) -> bool:
         return self.places.door.find(address) is not None
