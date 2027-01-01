@@ -33,7 +33,8 @@ Briefcase-generated tree between ``briefcase create android`` and
   paired at; the page brings a ticket for each other one, for which that
   address gives the app a login.  ``Reach`` looks which of them answers, the
   home network first.  By ``Proof.java`` an address proves that it is
-  the computer before the app uses its login there; ``KeptProof.java``
+  the computer before the app uses its login there, any of those that
+  the cookies of the host have; ``KeptProof.java``
   keeps that for some seconds for the page on the screen.
   ``Computers.java`` keeps what is known of an address in step where
   it stands under two computers.  ``ByCode.java`` is what is different

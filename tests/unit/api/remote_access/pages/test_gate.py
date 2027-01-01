@@ -159,7 +159,7 @@ def test_a_key_is_good_for_its_website_only_and_until_it_is_removed(make):
             assert _refused(client.get("/api/settings/keys", headers=headers))
         remote = client.app.state.remote_access
         (device,) = remote.devices.all()
-        assert key.partition(".")[2] not in remote.devices._path.read_text()
+        assert key.partition(".")[2] not in (remote.folder / "devices.json").read_text()
         # A page's key opens no entrance, and a device's cookie no page.
         assert remote.devices.find(key, SITE) is None
         _, cookie = remote.devices.add("phone", SITE)

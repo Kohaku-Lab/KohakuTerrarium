@@ -7,10 +7,7 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.api.remote_access.shared_file import SharedFile
-from kohakuterrarium.utils.logging import get_logger
-
-logger = get_logger(__name__)
+from kohakuterrarium.api.remote_access.shared_file import SharedList, known_part
 
 # Of one account; the one that was renewed longest ago makes room.
 MOST_DEVICES = 50
@@ -49,17 +46,20 @@ def device_id(endpoint: str) -> str:
     return hashlib.sha256(endpoint.encode()).hexdigest()[:16]
 
 
+def _devices_in(content: dict[str, Any]) -> dict[str, PushDevice]:
+    rows = content["devices"] if content else []
+    return {row["id"]: PushDevice(**known_part(PushDevice, row)) for row in rows}
+
+
 class PushDevices:
     """The file with all of them. Methods read and write it and block."""
 
     def __init__(self, path: Path, clock: Callable[[], float] = time.time) -> None:
-        self._file = SharedFile(path)
+        self._list = SharedList(path, _devices_in)
         self._clock = clock
-        self._devices: dict[str, PushDevice] = {}
 
     def all(self) -> list[PushDevice]:
-        self._load()
-        return list(self._devices.values())
+        return list(self._list.value().values())
 
     def of(self, user: int | None) -> list[PushDevice]:
         """Those of an account, or of a KT without accounts, the first one first."""
@@ -72,8 +72,7 @@ class PushDevices:
 
     def get(self, id: str) -> PushDevice | None:
         """One that is switched on."""
-        self._load()
-        known = self._devices.get(id)
+        known = self._list.value().get(id)
         return None if known is None or known.off else known
 
     def put(self, was: str = "", **given: Any) -> PushDevice | None:
@@ -128,22 +127,11 @@ class PushDevices:
 
         self._change(note)
 
-    def _load(self) -> None:
-        try:
-            content = self._file.news()
-            if content is not None:
-                rows = content["devices"] if content else []
-                self._devices = {row["id"]: PushDevice(**row) for row in rows}
-        except (ValueError, KeyError, TypeError) as exc:
-            logger.warning("The list of push devices is damaged", error=str(exc))
-            self._devices = {}
-
     def _change(self, edit: Callable[[dict[str, PushDevice]], Any]) -> Any:
-        with self._file.changing():
-            devices = {device.id: device for device in self.all()}
+        with self._list.changing() as known:
+            devices = dict(known)
             answer = edit(devices)
-            self._file.write({"devices": [asdict(one) for one in devices.values()]})
-            self._load()
+            self._list.write({"devices": [asdict(one) for one in devices.values()]})
         return answer
 
 

@@ -67,12 +67,39 @@ def test_a_device_has_a_secret_of_its_own_for_every_address(store, tmp_path):
     (left,) = beside.all()
     assert (left.id, left.places) == (device.id, [own, "home"])
     assert beside.find(cookie, quick) is None and beside.find(at_own, own)
-    # A new ticket for the same address takes the place of the secret of before.
+    # A new ticket for the same address takes the place of the secret of before, once
+    # its secret is used.
     again = store.take_along(device.id, own)
+    store.touch(device.id, own, again)
     assert store.find(again, own) and store.find(at_own, own) is None
     for place in (own, "home"):
         store.remove_place(place)
     assert store.all() == []
+
+
+@pytest.mark.parametrize("place", ["https://kt.example", "home"])
+@pytest.mark.parametrize("kept", range(6))
+def test_whatever_answer_of_its_tickets_a_device_kept_lets_it_in(
+    store, tmp_path, place, kept
+):
+    """Answers are lost, or overtake each other: the device has any one of the last ones,
+    or still the secret it used all the time."""
+    device, paired = store.add("iPhone, Safari", "home")
+    in_use = paired if place == "home" else store.take_along(device.id, place)
+    store.touch(device.id, place, in_use)
+    given = [in_use, *(store.take_along(device.id, place) for _ in range(5))]
+    good = [in_use, *given[-3:]]
+    # Another server of the folder reads the same.
+    beside = DeviceStore(tmp_path / "remote" / "devices.json")
+    assert [c for c in given if beside.find(c, place)] == good
+    if given[kept] not in good:
+        return
+    beside.touch(device.id, place, given[kept])
+    later = good[good.index(given[kept]) :]
+    assert [c for c in given if store.find(c, place)] == later
+    beside.touch(device.id, place, given[-1])
+    assert [c for c in given if store.find(c, place)] == [given[-1]]
+    assert store.find(paired, "home") or place == "home"
 
 
 def test_temporary_addresses_never_push_out_one_that_stays(store, tmp_path):
@@ -143,11 +170,54 @@ def test_the_devices_of_an_address_that_is_gone_go_with_it(store):
     assert store.all() == [kept]
 
 
-@pytest.mark.parametrize("text", ["", "{", "[]", '{"devices": [{"id": "x"}]}'])
-def test_a_damaged_list_lets_nobody_in_and_can_be_used_again(store, tmp_path, text):
-    _, cookie = store.add("iPhone, Safari", "home")
+DAMAGED = [
+    "",
+    "{",
+    "[]",
+    '{"devices": [{"id": "x"}]}',
+    '{"devices": {"id": "x"}}',
+]
+
+
+@pytest.mark.parametrize("text", DAMAGED)
+def test_a_damaged_list_forgets_nobody_while_kt_runs(store, tmp_path, text):
+    phone, cookie = store.add("iPhone, Safari", "home")
     path = tmp_path / "remote" / "devices.json"
     path.write_text(text, encoding="utf-8")
-    assert store.find(cookie, "home") is None
+    assert store.find(cookie, "home") == phone
+    path.write_text(text + " ", encoding="utf-8")
+    tablet, _ = store.add("iPad, Safari", "home")
+    assert DeviceStore(path).ids() == [phone.id, tablet.id]
+
+
+@pytest.mark.parametrize("text", DAMAGED)
+def test_a_list_that_is_damaged_at_a_start_lets_nobody_in_and_is_kept(tmp_path, text):
+    path = tmp_path / "devices.json"
+    path.write_text(text, encoding="utf-8")
+    store = DeviceStore(path)
+    assert store.all() == []
     device, _ = store.add("iPhone, Safari", "home")
     assert [d["id"] for d in json.loads(path.read_text())["devices"]] == [device.id]
+    aside = [p.read_text(encoding="utf-8") for p in tmp_path.glob("*.damaged-*")]
+    assert aside == ([text] if text else [])
+
+
+def test_what_a_later_kt_writes_beside_what_is_known_forgets_nobody(store, tmp_path):
+    phone, cookie = store.add("iPhone, Safari", "home")
+    path = tmp_path / "remote" / "devices.json"
+    content = json.loads(path.read_text(encoding="utf-8"))
+    content["devices"][0]["passkey"] = "new"
+    path.write_text(json.dumps(content), encoding="utf-8")
+    assert DeviceStore(path).find(cookie, "home") == phone
+
+
+def test_a_config_folder_that_is_away_forgets_nobody(store, tmp_path):
+    """As on a network share; a list that somebody deleted is empty."""
+    phone, cookie = store.add("iPhone, Safari", "home")
+    away = tmp_path.with_name(tmp_path.name + "-away")
+    tmp_path.rename(away)
+    assert store.find(cookie, "home") == phone
+    away.rename(tmp_path)
+    assert store.find(cookie, "home") == phone
+    (tmp_path / "remote" / "devices.json").unlink()
+    assert store.find(cookie, "home") is None

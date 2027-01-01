@@ -15,10 +15,7 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.api.remote_access.shared_file import SharedFile
-from kohakuterrarium.utils.logging import get_logger
-
-logger = get_logger(__name__)
+from kohakuterrarium.api.remote_access.shared_file import SharedList, known_part
 
 ACCESS_SECONDS = 3600
 # How stale the stored time of last use may be.
@@ -72,11 +69,22 @@ def _same(secret: str, expected: str) -> bool:
     return bool(expected) and secrets.compare_digest(_hash(secret), expected)
 
 
+def _lists_in(
+    content: dict[str, Any],
+) -> tuple[dict[str, Agent], dict[str, dict[str, Any]]]:
+    agents = content["agents"] if content else []
+    clients = content["clients"] if content else []
+    return (
+        {row["id"]: Agent(**known_part(Agent, row)) for row in agents},
+        {row["client_id"]: row for row in clients},
+    )
+
+
 class AgentStore:
     """Every allowed agent of one config folder, and the programs that registered."""
 
     def __init__(self, path: Path, clock: Callable[[], float] = time.time) -> None:
-        self._file = SharedFile(path)
+        self._list = SharedList(path, _lists_in)
         self._clock = clock
         self._lock = threading.RLock()
         self._agents: dict[str, Agent] = {}
@@ -222,8 +230,8 @@ class AgentStore:
 
     @contextmanager
     def _changing(self) -> Iterator[None]:
-        with self._lock, self._file.changing():
-            self._load()
+        with self._lock, self._list.changing() as (agents, clients):
+            self._agents, self._clients = dict(agents), dict(clients)
             yield
             self._save()
 
@@ -248,17 +256,8 @@ class AgentStore:
         return agent, tokens
 
     def _load(self) -> None:
-        try:
-            content = self._file.news()
-            if content is not None:
-                agents = content["agents"] if content else []
-                clients = content["clients"] if content else []
-                self._agents = {row["id"]: Agent(**row) for row in agents}
-                self._clients = {row["client_id"]: row for row in clients}
-        except (ValueError, KeyError, TypeError) as exc:
-            # Nobody gets in with a list that makes no sense.
-            logger.warning("The list of allowed agents is damaged", error=str(exc))
-            self._agents, self._clients = {}, {}
+        agents, clients = self._list.value()
+        self._agents, self._clients = dict(agents), dict(clients)
 
     def _save(self) -> None:
         in_use = {agent.client_id for agent in self._agents.values()}
@@ -267,7 +266,7 @@ class AgentStore:
             del self._clients[client_id]
         rows = [asdict(agent) for agent in self._agents.values()]
         clients = list(self._clients.values())
-        self._file.write({"agents": rows, "clients": clients})
+        self._list.write({"agents": rows, "clients": clients})
 
 
 __all__ = ["ACCESS_SECONDS", "Agent", "AgentStore", "Tokens"]

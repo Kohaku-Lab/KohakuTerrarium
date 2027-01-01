@@ -10,7 +10,7 @@ from kohakuterrarium.api.remote_access.entrance.address import Address
 from kohakuterrarium.api.remote_access.entrance.gate import COOKIE_SECONDS
 from kohakuterrarium.api.remote_access.pairing.devices import TOUCH_SECONDS
 
-from tests.helpers.network.entrance import Entrance
+from tests.helpers.network.entrance import HERE, Entrance
 
 PUBLIC = Address("https://kt.example", "https://kt.example")
 # The test client asks another host for sockets.
@@ -156,16 +156,19 @@ class TestStrangers:
     def test_nobody_gets_in_before_the_address_is_known(self, client, entrance):
         paired = entrance.pair()
         entrance.gate.address = None
-        assert client.get("/api/x", headers=paired).status_code == 401
         code = entrance.desk.new_code()
-        answer = client.post("/pair/start", json={"code": code})
-        assert answer.json()["detail"]["error"] == "pairing_required"
+        begun = client.post("/pair/start", json={"code": code})
+        # A page that hears 401 takes its device for a stranger.
+        for answer in (client.get("/api/x", headers=paired), begun):
+            assert (answer.status_code, answer.text) == (503, "")
+            assert answer.headers["refresh"] == "1"
+        assert entrance.desk.code == code
 
 
 class TestPairedDevices:
     def test_kt_sees_a_paired_device_and_never_a_local_caller(self, client, entrance):
         paired = entrance.pair()
-        paired["Cookie"] += "; kt_session=mine; kt_device=old"
+        paired["Cookie"] += "; kt_session=mine; kt_device=old; kt_device_1f=1f.old"
         spoofed = {
             "X-Forwarded-For": "127.0.0.1",
             "Forwarded": "for=127.0.0.1",
@@ -212,3 +215,53 @@ class TestPairedDevices:
         renewed = client.get("/api/x", headers=paired).headers["set-cookie"]
         assert renewed.startswith(paired["Cookie"] + ";")
         assert f"Max-Age={COOKIE_SECONDS}" in renewed and "HttpOnly" in renewed
+        with client.websocket_connect("/ws/x", headers={**paired, **SOCKET}) as socket:
+            sent = dict(socket.extra_headers)
+            assert sent[b"set-cookie"].decode() == renewed
+
+    def test_every_page_brings_the_cookie_again(self, client, entrance):
+        """Safari keeps the one that came with the answer to a pairing for a week only,
+        when the tunnel answered from another address than for the page."""
+        paired = entrance.pair()
+        page = client.get("/", headers={**paired, **PAGE_REQUEST})
+        assert page.headers["set-cookie"].startswith(paired["Cookie"] + ";")
+
+    def test_a_late_answer_does_not_bring_back_a_secret_that_is_over(self, tmp_path):
+        later = []
+
+        async def slow(scope, receive, send):
+            # Another request used the later secret meanwhile.
+            entrance.devices.touch(device.id, PUBLIC.place, later[0])
+            await _echo(scope, receive, send)
+
+        entrance = Entrance(slow, tmp_path, PUBLIC)
+        paired, (device,) = entrance.pair(), entrance.devices.all()
+        later.append(entrance.devices.take_along(device.id, PUBLIC.place))
+        with entrance.client() as client:
+            late = client.get("/", headers={**paired, **PAGE_REQUEST})
+            assert late.status_code == 200 and "set-cookie" not in late.headers
+            now = {"Cookie": f"{PUBLIC.cookie_name}={later[0]}"}
+            assert client.get("/api/x", headers=now).status_code == 200
+
+    def test_two_kts_of_one_computer_leave_each_other_in(self, tmp_path):
+        """Their addresses differ by the port, which cookies do not know."""
+        kts = [Entrance(_echo, tmp_path / name, HERE) for name in ("one", "two")]
+        jar: dict[str, str] = {}
+
+        def ask(kt, path="/api/x", **more):
+            sent = "; ".join(f"{name}={value}" for name, value in jar.items())
+            with kt.client() as client:
+                headers = {"Cookie": sent, **more.pop("headers", {})}
+                answer = client.request("GET", path, headers=headers, **more)
+                jar.update(answer.cookies)
+            return answer.status_code
+
+        # The first one was paired with a KT that gave one cookie only.
+        jar["kt_device"] = kts[0].devices.add("iPhone, Safari", "home")[1]
+        assert ask(kts[0], "/", headers=PAGE_REQUEST) == 200
+        with kts[1].client() as client:
+            ticket = {"ticket": _start(client, kts[1]).json()["ticket"]}
+            kts[1].desk.answer(kts[1].desk.request.id, True)
+            jar.update(client.post("/pair/wait", json=ticket).cookies)
+        for _ in range(2):
+            assert [ask(kt, "/", headers=PAGE_REQUEST) for kt in kts] == [200, 200]

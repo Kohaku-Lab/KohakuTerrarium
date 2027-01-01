@@ -34,7 +34,8 @@ public class Asked {
         String kept = one[3].equals("known") ? "proves " + one[0] : "";
         Addresses all = new Addresses(one[0], kept);
         Iterator<String> cookies = List.of("kt_device=" + one[1] + ".of-before",
-            "a=b; kt_device=" + one[1] + "." + one[2]).iterator();
+            "a=b; kt_device=00ff.of-another-port; kt_device_" + one[1] + "=" + one[1] + "."
+                + one[2]).iterator();
         Proof.Result answer = one[3].equals("paired")
             ? Proof.ask(one[0], cookies::next, 60_000)
             : Proof.ask(one[0], one[1], one[2], 60_000);
