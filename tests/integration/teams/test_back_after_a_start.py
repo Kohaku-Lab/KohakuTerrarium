@@ -54,26 +54,18 @@ async def test_a_team_does_not_wait_for_one_that_loads_longer(tmp_path, monkeypa
 
         monkeypatch.setattr(restore, "resume_session", one_takes_long)
 
-        def sizes():
-            return [o.creatures for o in lifecycle.list_sessions(one.service)]
-
         seen = []
 
-        async def look():
-            while True:
-                seen.append(sizes())
-                await asyncio.sleep(0)
+        def sizes():
+            seen.append([o.creatures for o in lifecycle.list_sessions(one.service)])
+            return seen[-1]
 
-        looking = asyncio.create_task(look())
         coming = asyncio.create_task(restore_on_boot(app))
-        try:
-            await wait_until(lambda: sizes() == [2], what="the first team")
-            assert len(loaded) == 1 and not coming.done()
-            may_go_on.set()
-            came = await asyncio.wait_for(coming, 30)
-        finally:
-            looking.cancel()
-        assert [one["status"] for one in came] == ["restored", "restored"]
+        await wait_until(lambda: sizes() == [2], what="the first team")
+        assert len(loaded) == 1 and not coming.done()
+        may_go_on.set()
+        await wait_until(lambda: sizes() and coming.done(), what="the other team")
+        assert [one["status"] for one in coming.result()] == ["restored", "restored"]
         assert sizes() == [2, 2]
         # None was listed before it was known who belongs to it.
         assert {size for sizes in seen for size in sizes} == {2}
