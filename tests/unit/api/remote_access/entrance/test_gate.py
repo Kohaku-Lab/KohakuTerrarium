@@ -240,6 +240,8 @@ class TestPairedDevices:
         renewed = client.get("/api/x", headers=paired).headers["set-cookie"]
         assert renewed.startswith(paired["Cookie"] + ";")
         assert f"Max-Age={COOKIE_SECONDS}" in renewed and "HttpOnly" in renewed
+        # Whether the use just now is stored already or not: it is due again.
+        entrance.devices._clock = lambda: clock() + 2 * TOUCH_SECONDS
         with client.websocket_connect("/ws/x", headers={**paired, **SOCKET}) as socket:
             sent = dict(socket.extra_headers)
             assert sent[b"set-cookie"].decode() == renewed
