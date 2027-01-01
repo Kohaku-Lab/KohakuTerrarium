@@ -11,7 +11,12 @@ const cluster = vi.hoisted(() => ({
   workerSites: [],
 }))
 vi.mock("@/platform/api/api", () => ({
-  configAPI: { getServerInfo: vi.fn(), listCreatures: vi.fn(), listTerrariums: vi.fn() },
+  configAPI: {
+    beforeStart: vi.fn(async () => ({})),
+    getServerInfo: vi.fn(),
+    listCreatures: vi.fn(),
+    listTerrariums: vi.fn(),
+  },
   filesAPI: { browseDirectories: vi.fn(), makeFolder: vi.fn() },
   projectsAPI: { list: vi.fn() },
   sessionAPI: { list: vi.fn() },

@@ -228,6 +228,9 @@ class AgentConfig:
     tool_format: str | dict = "native"
 
     agent_path: Path | None = None
+    # Whether a session file said all this; such a creature also finds its code where
+    # that lies since it was deleted. Never packed.
+    of_session: bool = False
 
     # ``@pkg/...`` identity of this creature, then each packaged ancestor.
     package_config_refs: list[str] = field(default_factory=list)

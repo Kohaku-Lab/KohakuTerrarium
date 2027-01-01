@@ -180,6 +180,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "raising.marks",
             "raising.open",
             "raising.picked_there",
+            "raising.remember",
             "raising.remove_creature",
             "raising.rename",
             "raising.restore",

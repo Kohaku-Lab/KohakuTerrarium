@@ -1222,7 +1222,7 @@ Response：`{"status": "removed", "name"}`。
 | `/api/configs/…` | `/api/catalog/…`，用於 `models`、`commands` 與 `server-info` |
 | `/api/registry/…` | `/api/catalog/packages/…` |
 | `/api/studio/catalog/…` | `/api/catalog/builtins/…` |
-| `/api/studio/…` | `/api/catalog/…`，用於 `creatures`、`modules`、`skills`、`templates`、`validate` 與 `workspace` |
+| `/api/studio/…` | `/api/catalog/…`，用於 `creatures`、`deleted`、`modules`、`skills`、`teams`、`templates`、`validate` 與 `workspace` |
 | `/api/studio/module_schema`、`/api/studio/workspace/manifest/sync` | `/api/catalog/schema`、`/api/catalog/manifest/sync` |
 | `/api/persistence/saved/…` | `/api/sessions/…`，用於列表、`stats`、`disk-usage` 與刪除 |
 | `/api/persistence/{family}/{session_name}/…` | `/api/sessions/{session_name}/…`，family 是 `artifacts`、`fork`、`history`、`resume` 或 `viewer` |

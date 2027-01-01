@@ -24,7 +24,7 @@ account, or in the one node of a server without accounts.
 | `routing.py` | `Router` and `Api`: every module of `routes/` declares a `Router`, whose routes FastAPI analyses at their first request, not at the start |
 | `whole_names.py` | Matches a request part by part when a name in its address holds a slash (`%2F`); a name that leads out of a folder stays split |
 | `account_mode.py` | What depends on accounts, and turning them on or off while the server runs |
-| `upkeep/` | What a server does for its data by itself: `old_deleted.py` has the deleted sessions whose days are over deleted for good, at a quiet moment |
+| `upkeep/` | What a server does for its data by itself: `old_deleted.py` has the deleted sessions, and what Studio deleted, whose days are over deleted for good, at a quiet moment |
 | `new_code.py` | Finds nodes that run the former code of updated packages, and starts their creatures again once nothing would be lost |
 | `auth/` | Host token, admin token, accounts and their nodes; see `auth/README.md` |
 | `push/` | Notifications for devices on which no page is open (Web Push); see `push/README.md` |

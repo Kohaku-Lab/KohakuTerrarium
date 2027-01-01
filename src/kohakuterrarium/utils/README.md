@@ -34,6 +34,7 @@ tasks and blocking calls.
 | `platform/over_open.py` | `rename_over_open`: a rename over a file that another program has open, on Windows |
 | `platform/webp.py` | `has_webp`: whether Pillow reads and writes WebP here; on Android it does neither |
 | `media_types.py` | `media_type`: the media type of a file by its name, the same on every machine; the only module that uses `mimetypes` |
+| `deleted.py` | Where a file lies that Studio deleted and that can still come back: `studio_shelf` of an account, `lies_at` for the sessions that ran with it |
 | `former/` | Where a module or name of an older KohakuTerrarium is now: the one table `places.json`, asked only for a part that is not found; what is there works under its former path, with one line in the log, and a message about what is gone names what took its place |
 | `file/ignore.py` | Per-search directory-scoped `.gitignore` rules, ancestor inheritance and excluded-parent caching |
 | `file/walk.py` | File/directory iteration that enters each real folder once, `Watch` that ends it early, and glob filtering, for the search tools |

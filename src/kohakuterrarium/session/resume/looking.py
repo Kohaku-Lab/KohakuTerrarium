@@ -111,7 +111,7 @@ def _guards_of(
     folder = str(config.agent_path or "")
     plugins = init_plugins(
         config.plugins or [],
-        ModuleLoader(Path(folder) if folder else None),
+        ModuleLoader(Path(folder) if folder else None, of_session=True),
         default_plugins=config.default_plugins or [],
     )
     left = LeftOut()

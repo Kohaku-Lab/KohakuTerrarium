@@ -10,7 +10,7 @@
 
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
-import { lastConfig, rememberConfig } from "@/state/newSession/lastConfig"
+import { forgetConfig, lastConfig, rememberConfig } from "@/state/newSession/lastConfig"
 import { lastWorkdir, rememberWorkdir } from "@/state/newSession/lastWorkdir"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { configAPI, projectsAPI } from "@/platform/api/api"
@@ -57,6 +57,8 @@ export function useNewSession(initial = {}) {
   /** The system of the machine whose folders are asked for, as its server names it. */
   const system = ref("")
   const error = ref("")
+  /** The path of what is not there any more: the one given, or the one last started, which another one stands in for. */
+  const gone = ref("")
   let pwdRequest = 0
   const { names: packageNames, allowed: packageTools } = usePackageTools({
     config: () => configPath.value,
@@ -70,7 +72,8 @@ export function useNewSession(initial = {}) {
       !starting.value &&
       !!onNode.value &&
       !!(pwd.value.trim() || place.value) &&
-      !!configPath.value.trim(),
+      !!configPath.value.trim() &&
+      configPath.value !== gone.value,
   )
 
   /** The creature or recipe last started on this machine, when `mode` is its kind. */
@@ -84,7 +87,32 @@ export function useNewSession(initial = {}) {
     mode.value = next
     configPath.value = lastOf()
     error.value = ""
+    void findGone()
     if (!name.value.trim()) namePlaceholder.value = randomNameFor(next)
+  }
+
+  const listed = (node) =>
+    mode.value === "terrarium"
+      ? configAPI.listTerrariums()
+      : configAPI.listCreatures({ onNode: node })
+
+  /** What was deleted since it was last started gives its place to the first of the list. */
+  async function findGone() {
+    const path = configPath.value
+    const node = onNode.value
+    // Another machine has files of its own, and a package may be on its way.
+    if (!path || node !== "_host" || initial.begin?.waits) return
+    const isGone = await configAPI.beforeStart(path).then(
+      () => false,
+      (err) => err?.response?.status === 404,
+    )
+    if (!isGone || configPath.value !== path) return
+    gone.value = path
+    if (path === initial.config) return
+    forgetConfig(node)
+    const rows = await listed(node).catch(() => [])
+    if (configPath.value === path && onNode.value === node)
+      configPath.value = rows?.find((row) => row.path !== path)?.path || ""
   }
 
   function rerollName() {
@@ -142,6 +170,7 @@ export function useNewSession(initial = {}) {
     () => {
       configPath.value = given || lastOf()
       error.value = ""
+      void findGone()
       refreshPwd()
     },
     { flush: "sync" },
@@ -193,6 +222,7 @@ export function useNewSession(initial = {}) {
 
   onMounted(() => {
     refreshPwd()
+    void findGone()
     projectsAPI
       .list()
       .then(({ projects: rows }) => {
@@ -219,6 +249,7 @@ export function useNewSession(initial = {}) {
     configPath,
     starting,
     error,
+    gone,
     canSubmit,
     system,
     setMode,

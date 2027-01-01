@@ -3,7 +3,7 @@
 import asyncio
 from pathlib import Path
 
-from fastapi import Depends, HTTPException, Query
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth.host_paths import (
@@ -345,34 +345,3 @@ async def save_module_doc(
         raise not_written(e)
     except ValueError as e:
         raise HTTPException(400, detail={"code": "invalid_name", "message": str(e)})
-
-
-@router.delete("/{kind}/{name}")
-async def delete_module(
-    kind: str,
-    name: str,
-    confirm: bool = Query(False),
-    ws: Workspace = Depends(get_workspace),
-):
-    _check_kind(kind)
-    if not confirm:
-        raise HTTPException(
-            428,
-            detail={
-                "code": "confirm_required",
-                "message": "pass ?confirm=true to delete",
-            },
-        )
-    try:
-        ws.delete_module(kind, name)
-    except FileNotFoundError:
-        raise HTTPException(
-            404,
-            detail={
-                "code": "not_found",
-                "message": f"{kind}/{name} not found",
-            },
-        )
-    except ValueError as e:
-        raise HTTPException(400, detail={"code": "invalid_name", "message": str(e)})
-    return {"ok": True}

@@ -22,6 +22,7 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 delete_desks_of = deferred("kohakuterrarium.computer.desks:delete_desks_of")
+end_old_of_studio = deferred("kohakuterrarium.studio.editors.deleted.shelf:end_old")
 
 logger = get_logger(__name__)
 
@@ -88,10 +89,11 @@ async def end_old(
 
 
 def end_old_here() -> None:
-    """:func:`end_old` for the sessions of this computer, for a program that is no server
+    """:func:`end_old` for this computer, also of Studio, for a program that is no server
     (requires blocking)."""
     try:
         asyncio.run(end_old(None, saved_sessions_dir()))
+        end_old_of_studio(saved_sessions_dir())
     except Exception as error:  # noqa: BLE001 - the next program does it
         logger.warning("Deleted conversations stay a while", error=str(error))
 

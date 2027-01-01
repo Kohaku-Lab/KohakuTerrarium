@@ -1,4 +1,4 @@
-"""Ends deleted conversations whose days are over, while nothing else happens."""
+"""Ends what was deleted and whose days are over, while nothing else happens."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
@@ -9,7 +9,10 @@ from kohakuterrarium.api.deps import all_session_dirs, awake_services
 from kohakuterrarium.api.link.keys import LinkKeys
 from kohakuterrarium.studio.sessions.deleting import mirror_of
 from kohakuterrarium.studio.sessions.deletion.recently_deleted import end_old
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+end_old_of_studio = deferred("kohakuterrarium.studio.editors.deleted.shelf:end_old")
 
 logger = get_logger(__name__)
 
@@ -35,7 +38,7 @@ async def keep_ending(state: Any, busy: Callable[[], Awaitable[bool]]) -> None:
                 await _end_in(state, folder)
             except Exception as error:  # noqa: BLE001 - it is tried again
                 logger.warning(
-                    "Deleted conversations stay a while",
+                    "What was deleted stays a while",
                     folder=str(folder),
                     error=str(error),
                 )
@@ -47,6 +50,7 @@ async def _end_in(state: Any, folder: Path) -> None:
     done = await end_old(next(services, None), folder)
     if done.guests:
         await asyncio.to_thread(LinkKeys().forget, *done.guests)
+    await asyncio.to_thread(end_old_of_studio, folder)
 
 
 __all__ = ["keep_ending"]

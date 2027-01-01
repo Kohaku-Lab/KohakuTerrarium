@@ -50,6 +50,8 @@ studio/
 │                              deletion, recently_deleted (what can still come back, for how many days,
 │                              and its real end), and what became of a session somebody remembers (known)
 ├── editors/                   creature / module / workspace editing
+│   ├── deleted/               what Studio deletes: put aside for some days, brought back, ended; who is
+│   │                          built on it, and what a creature lacks
 │   ├── codegen/               common, init, io, plugin, subagent, tool, trigger
 │   ├── workspace/             fs, manifest, wiring, package (parts of a workspace as a package)
 │   ├── yaml/                  creature, manifest

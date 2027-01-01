@@ -27,7 +27,7 @@ export default {
     "recentlyDeleted.room": "Room they take",
     "recentlyDeleted.kept": "Kept after deleting",
     "recentlyDeleted.keptHint":
-      "For so many days a deleted session can be brought back from History. 0 deletes at once.",
+      "For so many days a deleted session can be brought back from History, and what was deleted in Studio from there. 0 deletes at once.",
     "recentlyDeleted.daysOf": "Days a deleted session is kept",
     "recentlyDeleted.empty": "Empty",
     "recentlyDeleted.askEmpty":
@@ -67,7 +67,8 @@ export default {
     "recentlyDeleted.free": "永久刪除「最近刪除」裡的對話，空出 {size}",
     "recentlyDeleted.room": "佔用的空間",
     "recentlyDeleted.kept": "刪除後保留的天數",
-    "recentlyDeleted.keptHint": "這段期間都能從「歷史」裡把刪掉的對話救回來。設成 0 就會立刻刪掉。",
+    "recentlyDeleted.keptHint":
+      "這段期間都能救回來：對話在「歷史」裡，Studio 的東西在 Studio 裡。設成 0 就會立刻刪掉。",
     "recentlyDeleted.daysOf": "刪除的對話保留幾天",
     "recentlyDeleted.empty": "清空",
     "recentlyDeleted.askEmpty": "要全部永久刪除（{size}）嗎？刪掉就救不回來了。",
@@ -103,7 +104,8 @@ export default {
     "recentlyDeleted.free": "永久删除“最近删除”里的对话，腾出 {size}",
     "recentlyDeleted.room": "占用的空间",
     "recentlyDeleted.kept": "删除后保留的天数",
-    "recentlyDeleted.keptHint": "这段时间内可以从“历史”里恢复删除的对话。设为 0 则立即删除。",
+    "recentlyDeleted.keptHint":
+      "这段时间内都可以恢复：对话在“历史”里，Studio 的内容在 Studio 里。设为 0 则立即删除。",
     "recentlyDeleted.daysOf": "删除的对话保留几天",
     "recentlyDeleted.empty": "清空",
     "recentlyDeleted.askEmpty": "要全部永久删除（{size}）吗？删除后无法恢复。",
@@ -142,7 +144,7 @@ export default {
     "recentlyDeleted.room": "使用容量",
     "recentlyDeleted.kept": "削除後に残しておく日数",
     "recentlyDeleted.keptHint":
-      "この日数の間は、削除したセッションを履歴から元に戻せます。0 にするとすぐに削除します。",
+      "この日数の間は、セッションは履歴から、Studio で削除したものは Studio から元に戻せます。0 にするとすぐに削除します。",
     "recentlyDeleted.daysOf": "削除したセッションを残す日数",
     "recentlyDeleted.empty": "空にする",
     "recentlyDeleted.askEmpty": "すべて完全に削除しますか（{size}）？元に戻せなくなります。",
@@ -180,7 +182,7 @@ export default {
     "recentlyDeleted.room": "사용 공간",
     "recentlyDeleted.kept": "삭제 후 보관 일수",
     "recentlyDeleted.keptHint":
-      "이 기간에는 삭제한 세션을 기록에서 복원할 수 있습니다. 0이면 바로 삭제합니다.",
+      "이 기간에는 삭제한 세션은 기록에서, Studio에서 삭제한 항목은 Studio에서 복원할 수 있습니다. 0이면 바로 삭제합니다.",
     "recentlyDeleted.daysOf": "삭제한 세션을 보관할 일수",
     "recentlyDeleted.empty": "비우기",
     "recentlyDeleted.askEmpty": "모두({size}) 완전히 삭제할까요? 더는 복원할 수 없습니다.",
@@ -219,7 +221,7 @@ export default {
     "recentlyDeleted.room": "Belegter Speicher",
     "recentlyDeleted.kept": "Nach dem Löschen behalten",
     "recentlyDeleted.keptHint":
-      "So viele Tage lässt sich eine gelöschte Sitzung aus dem Verlauf zurückholen. Mit 0 wird sofort gelöscht.",
+      "So viele Tage lässt sich eine gelöschte Sitzung aus dem Verlauf zurückholen, und was in Studio gelöscht wurde, von dort. Mit 0 wird sofort gelöscht.",
     "recentlyDeleted.daysOf": "Tage, die eine gelöschte Sitzung bleibt",
     "recentlyDeleted.empty": "Leeren",
     "recentlyDeleted.askEmpty":

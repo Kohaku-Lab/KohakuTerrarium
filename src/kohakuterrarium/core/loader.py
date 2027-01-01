@@ -12,6 +12,7 @@ from typing import Any, TypeVar
 
 from kohakuterrarium import __version__
 from kohakuterrarium.core.config.own_imports import FROM_A_FILE, load_file
+from kohakuterrarium.errors import PackagePathNotFoundError
 from kohakuterrarium.packages.in_use import note_loading
 from kohakuterrarium.packages.installed.other_version import (
     absent_part,
@@ -24,6 +25,7 @@ from kohakuterrarium.packages.resolve import (
     package_for_module,
     resolve_package_path,
 )
+from kohakuterrarium.utils.deleted import lies_at
 from kohakuterrarium.utils.limits import current_limits, runs_code
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.wording.config_values import (
@@ -242,9 +244,13 @@ class ModuleLoader:
     is known to run no code.
     """
 
-    def __init__(self, agent_path: Path | None = None):
-        """Initialize with the base directory for relative custom modules."""
-        self.agent_path = agent_path
+    def __init__(self, agent_path: Path | None = None, *, of_session: bool = False):
+        """Initialize with the base directory for relative custom modules.
+
+        What is ``of_session`` finds deleted files of it while these can come back.
+        """
+        self.agent_path = Path(agent_path) if agent_path else None
+        self._of_session = of_session
         self._limited = current_limits() is not None
         self._loaded_modules: dict[str, Any] = {}
         self._module_counter = 0
@@ -412,7 +418,7 @@ class ModuleLoader:
         absolute path — both bypass the agent-folder join.
         """
         if rel_path.startswith("@"):
-            full_path = resolve_package_path(rel_path)
+            full_path = self._package_file(rel_path)
         else:
             candidate = Path(rel_path).expanduser()
             if candidate.is_absolute():
@@ -425,6 +431,8 @@ class ModuleLoader:
                     )
                 full_path = (self.agent_path / candidate).resolve()
 
+        if self._of_session:
+            full_path = lies_at(full_path)
         if not full_path.exists():
             raise ModuleLoadError(f"Module file not found: {full_path}")
 
@@ -443,10 +451,21 @@ class ModuleLoader:
         text = str(full_path).encode() + full_path.read_bytes()
         mark = f"{hashlib.sha256(text).hexdigest()[:8]}_{self._module_counter}"
         module_name = f"{FROM_A_FILE}{mark}_{full_path.stem}"
-        module = load_file(module_name, full_path, self.agent_path)
+        folder = lies_at(self.agent_path) if self.agent_path else None
+        module = load_file(module_name, full_path, folder)
         self._loaded_modules[cache_key] = module
         logger.debug("Loaded module from file", path=str(full_path))
         return module
+
+    def _package_file(self, ref: str) -> Path:
+        """The file of ``@pkg/...``; a session gets the place of one that is gone, too."""
+        try:
+            return resolve_package_path(ref)
+        except PackagePathNotFoundError:
+            if not self._of_session:
+                raise
+            package, _, rest = ref.partition("/")
+            return resolve_package_path(package) / rest
 
     def _load_from_package(self, module_path: str, class_name: str) -> type:
         """Load class from installed package."""

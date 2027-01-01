@@ -815,10 +815,6 @@ export default {
   "studio.dashboard.switchWorkspace": "작업 공간 전환",
   "studio.dashboard.refreshing": "새로고침",
   "studio.dashboard.deleteCreature": "크리처 삭제",
-  "studio.dashboard.deleteConfirmTitle": "크리처 삭제",
-  "studio.dashboard.deleteConfirmBody":
-    '"{name}"을(를) 영구적으로 삭제할까요? 폴더와 그 안의 모든 파일이 제거됩니다.',
-  "studio.dashboard.deletedMessage": '"{name}"을(를) 삭제했습니다',
   "studio.dashboard.sourceManifest": "매니페스트",
   "studio.dashboard.sourcePackage": ({ name }) => `패키지: ${name}`,
   "studio.dashboard.readOnlyModule":
@@ -1546,6 +1542,8 @@ export default {
   "lab.new.practice": "연습 폴더에서 한번 해 보기",
   "lab.new.practiceHint": "KT가 준비한 폴더로, 파일이 몇 개 있습니다. 잘못되어도 괜찮습니다.",
   "lab.new.pwd": "작업 폴더",
+  "lab.new.gone": "{name}은(는) 이제 없습니다.",
+  "lab.new.goneNow": "{name}이(가) 없어져 대신 {other}을(를) 골랐습니다.",
   "lab.new.wakes": "다음에 스스로 깨어나는 때: {when}. 그때 KT가 열려 있어야 합니다.",
   "lab.new.browse": "찾아보기…",
   "lab.new.config": "크리처",

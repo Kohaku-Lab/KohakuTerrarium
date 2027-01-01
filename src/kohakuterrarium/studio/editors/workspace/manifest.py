@@ -56,7 +56,6 @@ class Workspace(Protocol):
     def load_creature(self, name: str) -> dict: ...
     def save_creature(self, name: str, data: dict) -> dict: ...
     def scaffold_creature(self, name: str, base: str | None, **seed: Any) -> dict: ...
-    def delete_creature(self, name: str) -> None: ...
 
     def list_modules(self, kind: str) -> list[dict]: ...
     def load_module(self, kind: str, name: str) -> dict: ...
@@ -69,7 +68,6 @@ class Workspace(Protocol):
         plug_into: list[str] | None = None,
         description: str = "",
     ) -> dict: ...
-    def delete_module(self, kind: str, name: str) -> None: ...
 
     def read_prompt(self, creature: str, rel: str) -> str: ...
     def write_prompt(self, creature: str, rel: str, body: str) -> None: ...
@@ -326,20 +324,89 @@ def list_creature(
     save_manifest(manifest_path, doc)
 
 
-def forget_file(root_path: Path, path: Path) -> None:
-    """Take the entries of a deleted module file out of the manifest."""
+def _read_manifest(root_path: Path) -> Any | None:
+    """The manifest to be changed; None without one that can be read."""
     manifest_path = _manifest_path(root_path)
     if not manifest_path.exists():
-        return
-    doc, gone = load_manifest(manifest_path), module_dotted_path(root_path, path)
-    changed = False
-    for key in dict.fromkeys(MANIFEST_KEYS.values()):
+        return None
+    try:
+        return load_manifest(manifest_path)
+    except Exception as e:
+        logger.warning(
+            "Cannot read the manifest", path=str(manifest_path), error=str(e)
+        )
+        return None
+
+
+def take_off_list(root_path: Path, folder: str, place: Path) -> list[list[Any]]:
+    """Take ``place`` out of the manifest; ``[key, entry]`` of each entry that was there.
+
+    It is the folder of a creature or team below ``folder``, or with "" the file of a part.
+    """
+    if (doc := _read_manifest(root_path)) is None:
+        return []
+    rel = f"{folder}/{place.name}"
+    dotted = "" if folder else module_dotted_path(root_path, place)
+    gone = []
+    for key in [folder] if folder else dict.fromkeys(MANIFEST_KEYS.values()):
         for entry in list(doc.get(key) or []):
-            if isinstance(entry, dict) and entry.get("module") == gone:
+            if folder:
+                is_it = manifest_entry_rel_path(entry, folder) == rel
+            else:
+                is_it = isinstance(entry, dict) and entry.get("module") == dotted
+            if is_it:
                 doc[key].remove(entry)
-                changed = True
-    if changed:
-        save_manifest(manifest_path, doc)
+                gone.append([key, json.loads(json.dumps(entry, default=str))])
+    if gone:
+        save_manifest(_manifest_path(root_path), doc)
+    return gone
+
+
+def parts_in_file(root_path: Path, file: Path) -> list[tuple[str, str]]:
+    """``(kind, name)`` of every part that the manifest has from ``file``."""
+    if (doc := _read_manifest(root_path)) is None:
+        return []
+    dotted = module_dotted_path(root_path, file)
+    return [
+        (kind, str(entry["name"]))
+        for kind, key in MANIFEST_KEYS.items()
+        for entry in doc.get(key) or []
+        if isinstance(entry, dict) and entry.get("module") == dotted
+        if entry.get("name")
+    ]
+
+
+def list_again(
+    root_path: Path, gone: list[list[Any]], renamed: tuple[str, str] | None = None
+) -> None:
+    """Put the entries of :func:`take_off_list` back; ``renamed`` is the old and new name
+    of the folder or file."""
+    if not gone:
+        return
+    manifest_path = _manifest_path(root_path)
+    doc = load_manifest(manifest_path)
+    for key, entry in gone:
+        entry = _under_another_name(entry, *renamed) if renamed else entry
+        seq = ensure_list(doc, key)
+        if isinstance(entry, dict):
+            append_entry(seq, entry)
+        else:
+            seq.append(entry)
+    save_manifest(manifest_path, doc)
+
+
+def _under_another_name(entry: Any, old: str, new: str) -> Any:
+    def changed(text: str, sign: str) -> str:
+        head, between, last = text.rpartition(sign)
+        return f"{head}{between}{new if last == old else last}"
+
+    if isinstance(entry, str):
+        return changed(entry, "/")
+    signs = {"name": "/", "path": "/", "module": "."}
+    return {
+        key: changed(value, signs[key]) if key in signs else value
+        for key, value in entry.items()
+    }
 
 
 def sync_manifest_entry(

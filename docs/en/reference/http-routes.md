@@ -423,12 +423,15 @@ server shows the types.
 | `POST /api/catalog/creatures` |  | `{name*, base_config, description, starter, purpose, model, fork_from}` |
 | `GET /api/catalog/creatures-scan` | Discover configurations for the selected execution node. | `?on_node` |
 | `GET /api/catalog/creatures-scan/before-start` | The description of a creature or recipe, and when it would first wake by itself. | `?path*` |
-| `DELETE /api/catalog/creatures/{name}` |  | `?confirm` |
+| `DELETE /api/catalog/creatures/{name}` | Delete a creature with all that is in its folder; its conversations go on. | `?for_good` |
 | `GET /api/catalog/creatures/{name}` |  |  |
 | `PUT /api/catalog/creatures/{name}` |  | `{config, prompts, removed, seen}` |
 | `POST /api/catalog/creatures/{name}/copy` | Copy a creature of the open workspace into the caller's own project. |  |
 | `GET /api/catalog/creatures/{name}/prompts/{rel}` |  |  |
 | `PUT /api/catalog/creatures/{name}/prompts/{rel}` |  | `{content*}` |
+| `GET /api/catalog/deleted` | What can still come back, the last one first: `{items, bytes, days}`. |  |
+| `POST /api/catalog/deleted/delete` | Delete them for good; the list that is left, and `failed`. | `{ids}` |
+| `POST /api/catalog/deleted/restore` | Bring them back to where they were. | `{ids}` |
 | `POST /api/catalog/manifest/sync` |  | `{kind*, name*}` |
 | `POST /api/catalog/marketplace/install` | Resolve and install a package spec, blocking until completion. | `{spec*, name, editable, on_node}` |
 | `POST /api/catalog/marketplace/install-file` | Install the package in a zip file, which is the body of the request, on this machine or `on_node`. | `?filename*, on_node` |
@@ -443,7 +446,7 @@ server shows the types.
 | `POST /api/catalog/modules/tools/{name}/try` | Call the saved tool once; `{ok, output, error, line, seconds}`. | `{args, pwd}` |
 | `GET /api/catalog/modules/{kind}` |  |  |
 | `POST /api/catalog/modules/{kind}` |  | `{name*, template, description, plug_into}` |
-| `DELETE /api/catalog/modules/{kind}/{name}` |  | `?confirm` |
+| `DELETE /api/catalog/modules/{kind}/{name}` | Delete a part with the files beside it; `users` are who names it. | `?for_good` |
 | `GET /api/catalog/modules/{kind}/{name}` |  |  |
 | `PUT /api/catalog/modules/{kind}/{name}` |  | `{mode, form, execute_body, raw_source}` |
 | `POST /api/catalog/modules/{kind}/{name}/check` | Compile and load the saved module as a creature would; `{ok, errors, loaded}`. |  |
@@ -471,6 +474,7 @@ server shows the types.
 | `GET /api/catalog/server-info/diagnostics` | Return a paste-ready snapshot of runtime, paths, and daemon state. |  |
 | `GET /api/catalog/skills` | List skills discoverable from the workspace context with persisted state. |  |
 | `POST /api/catalog/skills/{name}/toggle` | Flip and persist the enabled state of a discoverable skill. |  |
+| `DELETE /api/catalog/teams/{name}` | Delete a team, by the name of its folder. | `?for_good` |
 | `GET /api/catalog/templates` |  |  |
 | `POST /api/catalog/templates/render` |  | `{id*, context}` |
 | `GET /api/catalog/terrariums-scan` | Scan configured roots without blocking the event loop on filesystem I/O. |  |
@@ -899,17 +903,20 @@ server shows the types.
 | `GET /api/studio/catalog/triggers` | Universal setup-tool triggers + workspace + package triggers. |  |
 | `GET /api/studio/creatures` |  |  |
 | `POST /api/studio/creatures` |  | `{name*, base_config, description, starter, purpose, model, fork_from}` |
-| `DELETE /api/studio/creatures/{name}` |  | `?confirm` |
+| `DELETE /api/studio/creatures/{name}` | Delete a creature with all that is in its folder; its conversations go on. | `?for_good` |
 | `GET /api/studio/creatures/{name}` |  |  |
 | `PUT /api/studio/creatures/{name}` |  | `{config, prompts, removed, seen}` |
 | `POST /api/studio/creatures/{name}/copy` | Copy a creature of the open workspace into the caller's own project. |  |
 | `GET /api/studio/creatures/{name}/prompts/{rel}` |  |  |
 | `PUT /api/studio/creatures/{name}/prompts/{rel}` |  | `{content*}` |
+| `GET /api/studio/deleted` | What can still come back, the last one first: `{items, bytes, days}`. |  |
+| `POST /api/studio/deleted/delete` | Delete them for good; the list that is left, and `failed`. | `{ids}` |
+| `POST /api/studio/deleted/restore` | Bring them back to where they were. | `{ids}` |
 | `POST /api/studio/module_schema` |  | `{kind*, name, type, module, class_name}` |
 | `POST /api/studio/modules/tools/{name}/try` | Call the saved tool once; `{ok, output, error, line, seconds}`. | `{args, pwd}` |
 | `GET /api/studio/modules/{kind}` |  |  |
 | `POST /api/studio/modules/{kind}` |  | `{name*, template, description, plug_into}` |
-| `DELETE /api/studio/modules/{kind}/{name}` |  | `?confirm` |
+| `DELETE /api/studio/modules/{kind}/{name}` | Delete a part with the files beside it; `users` are who names it. | `?for_good` |
 | `GET /api/studio/modules/{kind}/{name}` |  |  |
 | `PUT /api/studio/modules/{kind}/{name}` |  | `{mode, form, execute_body, raw_source}` |
 | `POST /api/studio/modules/{kind}/{name}/check` | Compile and load the saved module as a creature would; `{ok, errors, loaded}`. |  |
@@ -956,6 +963,7 @@ server shows the types.
 | `POST /api/studio/raise/{of}/{name}/works-in` | Have the trial work in another folder. | `{folder*}` |
 | `GET /api/studio/skills` | List skills discoverable from the workspace context with persisted state. |  |
 | `POST /api/studio/skills/{name}/toggle` | Flip and persist the enabled state of a discoverable skill. |  |
+| `DELETE /api/studio/teams/{name}` | Delete a team, by the name of its folder. | `?for_good` |
 | `GET /api/studio/templates` |  |  |
 | `POST /api/studio/templates/render` |  | `{id*, context}` |
 | `POST /api/studio/validate/creature` | Run pydantic + reference validation over a creature config. | `{config}` |

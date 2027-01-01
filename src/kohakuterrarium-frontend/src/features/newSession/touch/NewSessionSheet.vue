@@ -17,6 +17,7 @@
     </div>
 
     <ChipRow :title="t('touch.new.who')" :chips="who" :picked="configPath" :more="t('touch.new.all')" :empty="loading ? t('touch.session.loading') : t('touch.new.pickWho')" :disabled="starting" test-id="new-who" @pick="pickWho" @more="open('who')" />
+    <GoneLine v-if="gone" :path="gone" :now="configPath" class="px-4 pt-2" />
     <ChipRow :title="t('touch.new.where')" :chips="folders" :picked="pwd" :more="t('touch.new.folder')" :empty="practising ? '' : t(begin ? 'touch.new.pickFolder' : 'touch.session.loading')" :disabled="starting" test-id="new-where" @pick="(chip) => setPwd(chip.path)" @more="open('folder')" />
     <div v-if="begin" class="px-4 pt-2 flex flex-col gap-3">
       <BeginFolder :practice="begin.practice" :picked="pwd" :disabled="starting" @pick="setPwd" />
@@ -54,6 +55,7 @@ import AttachSheet from "@/features/chat/composer/AttachSheet.vue"
 import { leaveFirstMessage } from "@/state/newSession/firstMessage"
 import { lastConfig } from "@/state/newSession/lastConfig"
 import BeginFolder from "@/features/newSession/BeginFolder.vue"
+import GoneLine from "@/features/newSession/GoneLine.vue"
 import ChipRow from "@/features/newSession/touch/ChipRow.vue"
 import FolderSheet from "@/features/files/choosing/FolderSheet.vue"
 import WhoSheet from "@/features/newSession/touch/WhoSheet.vue"
@@ -93,7 +95,7 @@ const ROW = "w-full min-h-[52px] flex items-center gap-3 px-4 text-left text-[15
 
 const { t } = useI18n()
 const session = useNewSession({ mode: props.mode, config: props.initialConfig, pwd: props.initialPwd, node: props.initialNode, begin: props.begin })
-const { mode: kind, name, namePlaceholder, onNode, place, filesNode, workAt, packageNames, packageTools, pwd, nodeProjects, configPath, starting, error, canSubmit, choose, setPwd } = session
+const { mode: kind, name, namePlaceholder, onNode, place, filesNode, workAt, packageNames, packageTools, pwd, nodeProjects, configPath, starting, error, gone, canSubmit, choose, setPwd } = session
 
 const page = ref("")
 // The creature comes with a package that KT is still fetching.
@@ -126,7 +128,7 @@ const who = computed(() =>
   whoChips({
     picked: configPath.value ? { configPath: configPath.value, kind: kind.value } : null,
     last: lastConfig(onNode.value),
-    starts: starts.value,
+    starts: starts.value.filter((one) => one.configPath !== gone.value),
     catalog: catalog.value,
   }).map((chip) => ({ ...chip, key: chip.configPath, icon: chip.kind === "terrarium" ? "i-carbon-network-4" : "i-carbon-bot" })),
 )
