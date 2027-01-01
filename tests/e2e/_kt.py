@@ -13,7 +13,7 @@ import psutil
 
 import kohakuterrarium
 from tests.e2e._words import ask, started, telling
-from tests.helpers.network.ports import OWN_CONNECTIONS, free_port
+from tests.helpers.network.ports import free_port
 from tests.helpers.sessions.session_formats import store_whole
 from tests.helpers.waiting import wait_until_sync
 
@@ -246,7 +246,7 @@ class Server(Running):
         self.port = port
         self._model = "scripted" if "KT_TEST_LLM_SCRIPT" in kt.env else None
         self.url = f"http://127.0.0.1:{port}"
-        self.http = httpx.Client(base_url=self.url, timeout=60, limits=OWN_CONNECTIONS)
+        self.http = httpx.Client(base_url=self.url, timeout=60)
         try:
             wait_until_sync(self._answers, what=" ".join(args), timeout=START_LIMIT)
         except BaseException:

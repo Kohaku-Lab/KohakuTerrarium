@@ -29,7 +29,6 @@ from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.studio.sessions.live.registry import LiveSessions
 from tests.e2e._kt import Kt, free_port
-from tests.helpers.network.ports import OWN_CONNECTIONS
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(300)
@@ -384,9 +383,7 @@ class _Person:
 
     def __init__(self, server, name: str) -> None:
         self.account = {"username": name, "password": f"{name}-pass-1"}
-        self.http = httpx.Client(
-            base_url=server.url, timeout=60, limits=OWN_CONNECTIONS
-        )
+        self.http = httpx.Client(base_url=server.url, timeout=60)
 
     def signs_in(self) -> "_Person":
         self.http.post("/api/auth/login", json=self.account).raise_for_status()

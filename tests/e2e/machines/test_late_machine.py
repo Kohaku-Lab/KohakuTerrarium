@@ -26,7 +26,6 @@ from tests.e2e.machines._lab_harness import (
     RealLabWorker,
     install_scripted_llm,
 )
-from tests.helpers.network.ports import OWN_CONNECTIONS
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(120)
@@ -116,9 +115,7 @@ async def test_a_team_is_used_while_one_of_its_machines_is_late(home, monkeypatc
         RealLabHost(home) as host,
         RealLabWorker("quick", host.lab_ws_url, home / "quick"),
         RealLabWorker("slow", host.lab_ws_url, home / "slow") as slow,
-        httpx.AsyncClient(
-            base_url=host.http_base, timeout=60, limits=OWN_CONNECTIONS
-        ) as http,
+        httpx.AsyncClient(base_url=host.http_base, timeout=60) as http,
     ):
         engine = host.host_engine
         await host._wait_for(lambda: len(engine.alive_clients()) == 2, "the machines")
@@ -254,9 +251,7 @@ async def test_what_is_ordered_while_a_machine_is_late_holds(home, monkeypatch):
         RealLabHost(home) as host,
         RealLabWorker("quick", host.lab_ws_url, home / "quick"),
         RealLabWorker("slow", host.lab_ws_url, home / "slow") as slow,
-        httpx.AsyncClient(
-            base_url=host.http_base, timeout=60, limits=OWN_CONNECTIONS
-        ) as http,
+        httpx.AsyncClient(base_url=host.http_base, timeout=60) as http,
     ):
         engine = host.host_engine
         await host._wait_for(lambda: len(engine.alive_clients()) == 2, "the machines")
@@ -404,9 +399,7 @@ async def test_a_picture_chosen_on_another_machine_is_that_of_the_creature(
     async with (
         RealLabHost(home) as host,
         RealLabWorker("far", host.lab_ws_url, home / "far") as far,
-        httpx.AsyncClient(
-            base_url=host.http_base, timeout=60, limits=OWN_CONNECTIONS
-        ) as http,
+        httpx.AsyncClient(base_url=host.http_base, timeout=60) as http,
     ):
         engine = host.host_engine
         await host._wait_for(lambda: len(engine.alive_clients()) == 1, "the machine")
