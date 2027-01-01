@@ -315,6 +315,7 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
 
   it("ignores an older request that answers, or fails, after the newer one", async () => {
     for (const late of [folderListing("X:\\", null, "X:\\late"), new Error("X: timed out")]) {
+      localStorage.clear()
       const held = holdListings()
       const wrapper = await openAtRoots(held, "C:\\", "X:\\")
       await entry(wrapper, "X:\\").trigger("click")
