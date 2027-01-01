@@ -253,7 +253,8 @@ def _held(file: Path):
     ids=["as 2.2.7 left it", "stamped as new"],
 )
 def test_the_index_of_an_older_kt(reader, tmp_path, stamp, columns, still_runs):
-    reader.goes_on.set()
+    # Its name is known before it is read, which is the last of all.
+    reader.newest = {f"s{number}.kohakutr" for number in range(1, FILES)}
     file = _of_an_older_kt(tmp_path, stamp, columns)
     (tmp_path / "s0.kohakutr").write_bytes(b"not a database" * 100)
     os.utime(tmp_path / "s0.kohakutr", (1.0, 1.0))
@@ -265,6 +266,10 @@ def test_the_index_of_an_older_kt(reader, tmp_path, stamp, columns, still_runs):
                 lambda: client.get("/api/sessions?refresh=true").json()["total"]
                 == FILES,
                 what="all sessions",
+            )
+            reader.goes_on.set()
+            wait_until_sync(
+                lambda: client.get(READING).json()["reading"] is None, what="the last"
             )
             assert client.get("/api/sessions/open").status_code == 200
             assert client.get("/api/projects").json()["projects"]

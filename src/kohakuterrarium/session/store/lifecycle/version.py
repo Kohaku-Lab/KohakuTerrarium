@@ -123,21 +123,32 @@ def require_writable_format(path: str | Path) -> None:
 def _format_now(source: Path) -> int | None:
     """The format of ``source``; None when no file is there.
 
-    Whoever made it may give it up while it is read, and another one may come then.
+    Whoever made it may give it up while it is read, and another one may come then: a
+    failure counts for a file that stood still.
     """
     for left in reversed(range(_TRIES)):
+        was = _stand(source)
         try:
             return detect_format_version(source)
-        except (FileNotFoundError, SessionFormatError) as error:
+        except (FileNotFoundError, SessionFormatError, ResourceReleaseError) as error:
             if not os.path.lexists(source):
                 return None
             if not source.exists():
                 raise SessionFormatError(
                     f"Missing session format target: {source}"
                 ) from error
-            if isinstance(error, SessionFormatError) or not left:
+            if not left or _stand(source) == was:
                 raise
     return None
+
+
+def _stand(path: Path) -> tuple[int, ...] | None:
+    """Which file is at ``path``, and when it was last touched; None for none."""
+    try:
+        found = os.stat(path)
+    except OSError:
+        return None
+    return found.st_dev, found.st_ino, found.st_ctime_ns, found.st_mtime_ns
 
 
 def _require_supported(path: Path, version: int) -> None:
