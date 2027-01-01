@@ -41,7 +41,7 @@ from kohakuterrarium.session.history.replay import (
     select_live_event_ids,
 )
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.steps.typed import without_typed
+from kohakuterrarium.utils.steps.typed import line_without_typed, without_typed
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.rich.app.app import RichCLIApp
@@ -393,7 +393,7 @@ class SessionReplay:
                 child = ToolCallBlock(
                     job_id=f"{parent_id}::sub::{own}",
                     name=tool_name,
-                    args_preview=detail,
+                    args_preview=line_without_typed(tool_name, detail),
                     kind="tool",
                     parent_job_id=parent_id,
                 )

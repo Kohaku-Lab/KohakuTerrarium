@@ -86,6 +86,18 @@ def test_the_summed_timings_of_a_turn_are_told_hook_by_hook():
     assert "plugin=q hook=on_event count=1" in second
 
 
+def test_the_line_of_a_call_in_a_sub_agent_tells_nothing_that_was_typed():
+    row = {
+        "type": "subagent_tool",
+        "subagent": "helper",
+        "tool_name": "computer_do",
+        "activity": "tool_start",
+        "detail": "steps=[{'do': 'type', 'text': 'hunter2'}]",
+    }
+    [record] = event_records([row])
+    assert "computer_do" in record.text and "hunter2" not in record.text
+
+
 def test_a_call_of_a_sub_agent_is_one_record_too():
     def step(n, activity, detail, tool="read"):
         return {

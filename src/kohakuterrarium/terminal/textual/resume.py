@@ -44,6 +44,7 @@ from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
 )
+from kohakuterrarium.utils.steps.typed import line_without_typed
 
 
 def _group_into_turns(events: list[dict]) -> list[dict]:
@@ -234,7 +235,8 @@ def _build_turn_widgets(turn: dict, running: _Open) -> list:
             if block is None:
                 continue
             if activity == "tool_start":
-                block.add_tool_line(tool_name, data.get("detail", "")[:50], call)
+                line = line_without_typed(tool_name, data.get("detail"))
+                block.add_tool_line(tool_name, line[:50], call)
             elif activity in ("tool_done", "tool_error"):
                 block.update_tool_line(
                     tool_name, error=activity == "tool_error", call=call
