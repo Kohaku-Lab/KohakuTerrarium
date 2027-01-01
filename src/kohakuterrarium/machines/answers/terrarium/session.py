@@ -534,7 +534,7 @@ class TerrariumSessionAdapter:
         if "legacy_pwd" in body:
             effective_pwd = body.get("pwd_override") or saved_pwd
             has_pwd = isinstance(effective_pwd, str) and bool(effective_pwd.strip())
-            ready = has_pwd and Path(effective_pwd).is_dir()
+            ready = has_pwd and os.path.isdir(effective_pwd)
             return {
                 "legacy": True,
                 "ready": ready,

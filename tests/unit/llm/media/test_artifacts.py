@@ -149,6 +149,10 @@ def test_a_missing_picture_is_words_once_the_model_has_answered(folder, role, ar
     assert others == history[1:] and history == before
     with pytest.raises(MediaReferenceError, match="unavailable"):
         resolve_message_image_urls([*history, seen])
+    # one the model made itself is nothing new to it, also in its newest answer
+    made = {"role": "assistant", "content": seen["content"]}
+    [first, _] = resolve_message_image_urls([made, history[-1]])
+    assert first["content"] == [kept, words]
 
 
 def test_a_session_elsewhere_has_its_own_pictures_and_no_others(tmp_path, folder):

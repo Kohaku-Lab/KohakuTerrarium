@@ -1,5 +1,6 @@
 """The folders agents start in, the same list ``kt mcp-serve`` keeps."""
 
+import os
 import re
 import time
 from contextlib import suppress
@@ -50,7 +51,7 @@ class Folders:
             {
                 "id": entry.workspace_id,
                 "path": str(Path(entry.path).resolve()),
-                "there": Path(entry.path).is_dir(),
+                "there": os.path.isdir(entry.path),
             }
             for entry in entries
         ]

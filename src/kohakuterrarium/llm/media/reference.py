@@ -213,8 +213,8 @@ def _prepared_recording(
 
 
 def last_answer(messages: list[dict[str, Any]]) -> int:
-    """Where the last answer of the model is; what is before it was sent once. -1
-    without one."""
+    """Where the last answer of the model is; the model knows all up to it. -1 without
+    one."""
     roles = [message.get("role") for message in messages]
     return max((at for at, role in enumerate(roles) if role == "assistant"), default=-1)
 
@@ -259,9 +259,9 @@ def prepare_image_urls(
     """Prepare effective media blocks without modifying historical references.
 
     Words take the place of a picture the user deleted, and of one that cannot be
-    read any more if the model has answered since; any other such picture raises
-    :class:`MediaReferenceError`. ``answered`` says it for ``messages`` that are
-    only a part of the conversation.
+    read any more if the model has answered since or made it itself; any other such
+    picture raises :class:`MediaReferenceError`. ``answered`` says it for ``messages``
+    that are only a part of the conversation.
     """
     answer = last_answer(messages)
     out = []
@@ -270,7 +270,7 @@ def prepare_image_urls(
         if not isinstance(content, list):
             out.append(message)
             continue
-        before = at < answer if answered is None else answered
+        before = at <= answer if answered is None else answered
         prepared = []
         for part in content:
             kind = part.get("type") if isinstance(part, dict) else None

@@ -1,5 +1,6 @@
 """What became of the things a question shows, since it was put to the user."""
 
+import os
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -30,7 +31,7 @@ def since_asked(
         if git.get("works_at"):
             # It lies on another computer, and looking there takes a line to it.
             continue
-        if not Path(git["folder"]).is_dir():
+        if not os.path.isdir(git["folder"]):
             gone = gone or git["folder"]
             continue
         match _now(git, copy_of(item)):
