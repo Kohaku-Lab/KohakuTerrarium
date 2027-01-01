@@ -5,11 +5,12 @@ import home from './home.mjs'
 import { markup } from './markup.mjs'
 import menu from './menu.mjs'
 import missing from './missing.mjs'
+import privacy from './privacy.mjs'
 import screens from './screens.mjs'
 import session from './session.mjs'
 
 const AT = ['en', 'zh-TW', 'zh-CN']
-const all = { ...coming, ...download, ...examples, ...home, ...menu, ...missing, ...screens, ...session }
+const all = { ...coming, ...download, ...examples, ...home, ...menu, ...missing, ...privacy, ...screens, ...session }
 
 /**
  * The words of one language: `t(key, values)` gives HTML. In the words,

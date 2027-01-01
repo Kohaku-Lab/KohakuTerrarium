@@ -1,0 +1,102 @@
+/* A page to read: one column, and two tables that use its whole width. */
+.privacy > :is(section, header, .foot) {
+  max-width: calc(64rem + 2 * var(--gap));
+}
+
+.privacy > .opening {
+  padding-bottom: clamp(32px, 5vw, 56px);
+}
+
+.privacy > section {
+  padding-bottom: clamp(36px, 5vw, 60px);
+}
+
+.privacy h3 {
+  margin: 32px 0 10px;
+}
+
+.privacy section > p,
+.privacy .points {
+  max-width: 46em;
+  margin-top: 12px;
+}
+
+.privacy .points li {
+  padding: 9px 0 9px 16px;
+  border-inline-start: 2px solid var(--kg-line-strong);
+}
+
+.privacy table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.privacy :is(th, td) {
+  padding: 10px 20px 10px 0;
+  border-bottom: 1px solid var(--kg-line);
+  text-align: start;
+  vertical-align: top;
+}
+
+.privacy :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.privacy thead th {
+  border-color: var(--kg-line-strong);
+  color: var(--kg-muted);
+  font-size: var(--kg-fs-caption);
+  font-weight: 500;
+}
+
+.privacy thead th:nth-child(1) {
+  width: 27%;
+}
+
+.privacy thead th:nth-child(2) {
+  width: 41%;
+}
+
+.privacy tbody th {
+  font-weight: 600;
+}
+
+.privacy td {
+  color: var(--kg-text-2);
+}
+
+@media (max-width: 719px) {
+  .privacy :is(table, tbody, tr, tbody th, td) {
+    display: block;
+  }
+
+  .privacy thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .privacy tr {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--kg-line);
+  }
+
+  .privacy :is(tbody th, td) {
+    padding: 0;
+    border: 0;
+  }
+
+  .privacy td {
+    margin-top: 8px;
+  }
+
+  .privacy td::before {
+    content: attr(data-head);
+    display: block;
+    color: var(--kg-muted);
+    font-size: var(--kg-fs-caption);
+  }
+}

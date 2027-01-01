@@ -88,8 +88,8 @@ WORDS: dict[str, tuple[str, ...]] = {
     '"{heir}" is built on "{name}", which was deleted in Studio. Press Restore under Recently deleted in Studio, or build it on another creature.': (
         "「{heir}」是以「{name}」為基礎做的，而「{name}」在 Studio 裡被刪掉了。到 Studio 的「最近刪除」按「復原」，或讓它改用別的生物當基礎。",
         "“{heir}”是以“{name}”为基础做的，而“{name}”在 Studio 里被删除了。到 Studio 的“最近删除”里点“恢复”，或者让它改用别的生物作基础。",
-        "「{heir}」の土台の「{name}」は Studio で削除されています。Studio の「最近削除したもの」で「元に戻す」を押すか、別の生き物を土台にしてください。",
-        "'{heir}'의 바탕인 '{name}'은(는) Studio에서 삭제되었습니다. Studio의 '최근 삭제한 항목'에서 '복원'을 누르거나 다른 생물을 바탕으로 삼으세요.",
+        "「{heir}」の土台の「{name}」は Studio で削除されています。Studio の「最近削除したもの」で「元に戻す」を押すか、別のクリーチャーを土台にしてください。",
+        "'{heir}'의 바탕인 '{name}'은(는) Studio에서 삭제되었습니다. Studio의 '최근 삭제한 항목'에서 '복원'을 누르거나 다른 크리처를 바탕으로 삼으세요.",
         "„{heir}“ baut auf „{name}“ auf, und das wurde in Studio gelöscht. Hole es in Studio unter „Zuletzt gelöscht“ zurück oder baue auf einer anderen Kreatur auf.",
     ),
     "`{key}` names a folder, not a file: {path}": (
