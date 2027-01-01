@@ -1,12 +1,13 @@
 """feeds: the address of a channel, the release in it for this machine, the kept copy."""
 
 import urllib.error
+from types import SimpleNamespace
 
 import pytest
 
 from kohakuterrarium.launcher import feeds
 from kohakuterrarium.launcher.feeds import FeedError, NotOfferedError, OtherPythonError
-from kohakuterrarium.launcher.settings import AppSettings, FeedConfig
+from kohakuterrarium.launcher.settings import AppSettings, FeedConfig, UpdateConfig
 
 FEED = FeedConfig(kind="custom", url="https://m.example/kt/")
 STABLE = "https://m.example/kt/stable.json"
@@ -121,6 +122,58 @@ def test_the_kept_manifest_serves_when_no_new_one_comes(cfg_home, web, error):
     feeds.fetch_manifest(settings)
     web.fail(STABLE, error)
     assert feeds.fetch_manifest(settings) == MANIFEST
+
+
+HOUR = 3600
+OTHER = FeedConfig(kind="custom", url="https://other.example/kt")
+
+
+@pytest.mark.parametrize(
+    ("later", "changed", "found"),
+    [
+        (5 * HOUR, {}, "1.5.1"),
+        (7 * HOUR, {}, "1.6.0"),
+        (-HOUR, {}, "1.6.0"),
+        (HOUR, {"pinned_version": "1.6.0"}, "1.6.0"),
+        (HOUR, {"pinned_version": "1.5.0"}, "1.5.0"),
+        (HOUR, {"feed": OTHER}, "1.6.0"),
+    ],
+    ids=["within", "after", "clock-set-back", "pin-not-in-it", "pin-in-it", "feed"],
+)
+def test_what_kt_looks_up_by_itself_asks_once_in_the_hours_chosen(
+    cfg_home, web, monkeypatch, later, changed, found
+):
+    monkeypatch.setattr(feeds, "current_platform_tag", lambda: "linux-x64")
+    clock = SimpleNamespace(now=1_800_000_000.0)
+    monkeypatch.setattr(feeds, "time", SimpleNamespace(time=lambda: clock.now))
+    chosen = {"feed": FEED, "update": UpdateConfig(check_cache_hours=6)}
+    web.serve(STABLE, MANIFEST)
+    assert feeds.newest_version(AppSettings(**chosen)) == "1.5.1"
+    newer = MANIFEST | {"releases": [_release("1.6.0"), *MANIFEST["releases"]]}
+    for address in (STABLE, "https://other.example/kt/stable.json"):
+        web.serve(address, newer)
+    clock.now += later
+    settings = AppSettings(**chosen | changed)
+    assert feeds.newest_version(settings) == found
+    unpinned = AppSettings(**chosen | changed | {"pinned_version": None})
+    assert feeds.newest_version(unpinned, force_refresh=True) == "1.6.0"
+
+
+def test_a_list_that_is_still_the_same_is_recent_again(cfg_home, web, monkeypatch):
+    monkeypatch.setattr(feeds, "current_platform_tag", lambda: "linux-x64")
+    clock = SimpleNamespace(now=1_800_000_000.0)
+    monkeypatch.setattr(feeds, "time", SimpleNamespace(time=lambda: clock.now))
+    settings = AppSettings(feed=FEED)
+    web.serve(STABLE, MANIFEST)
+    feeds.newest_version(settings)
+    clock.now += 25 * HOUR
+    web.fail(STABLE, urllib.error.HTTPError(STABLE, 304, "not modified", {}, None))
+    feeds.newest_version(settings)
+    web.serve(STABLE, MANIFEST | {"releases": [_release("1.6.0")]})
+    clock.now += HOUR
+    assert feeds.newest_version(settings) == "1.5.1"
+    clock.now += 24 * HOUR
+    assert feeds.newest_version(settings) == "1.6.0"
 
 
 @pytest.mark.parametrize(

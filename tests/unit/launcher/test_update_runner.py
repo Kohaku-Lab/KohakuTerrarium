@@ -12,6 +12,7 @@ import pytest
 from kohakuterrarium.launcher import (
     bootloader,
     feeds,
+    newer,
     paths,
     settings,
     tree_ops,
@@ -241,6 +242,25 @@ def test_the_release_one_left_comes_from_the_feed_only_when_asked_for(feed):
     assert _active() == "2.0.0"
     assert update_runner.run_update().ok
     assert _active() == "2.1.0"
+
+
+def test_the_start_and_the_page_share_one_answer_and_who_asks_gets_a_new_one(
+    feed, monkeypatch
+):
+    monkeypatch.setattr(newer, "is_launcher_install", lambda: True)
+    _activate("1.0.0")
+    automatic = settings.UpdateConfig(mode="auto-on-launch")
+    settings.save(settings.AppSettings(update=automatic))
+    feed("1.0.0")
+    assert newer.newer_release() is None
+    feed("2.0.0")
+    assert update_runner.maybe_update().ok
+    assert (_active(), newer.newer_release()) == ("1.0.0", None)
+    assert update_runner.probe_only().version == "2.0.0"
+    # what was found then is known to all of them
+    assert newer.newer_release() == "2.0.0"
+    assert update_runner.maybe_update().ok
+    assert _active() == "2.0.0"
 
 
 @pytest.mark.parametrize("damaged", [False, True])

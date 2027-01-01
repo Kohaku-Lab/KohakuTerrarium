@@ -3,10 +3,12 @@
 GitHub and custom feeds share one manifest schema. Resolution selects the
 configured channel and optional pinned release, then matches platform and
 Python ABI tags. Conditional requests use cached validators, and stale cached
-manifests remain available during network failures.
+manifests remain available during network failures. What KT asks by itself is
+answered by the cached manifest for ``update.check_cache_hours``.
 """
 
 import json
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field, replace
@@ -27,6 +29,7 @@ from kohakuterrarium.launcher.versions import is_candidate
 
 MANIFEST_SCHEMA = 1
 USER_AGENT = "KohakuTerrarium-Launcher/1"
+HOUR = 3600.0
 
 
 class FeedError(RuntimeError):
@@ -109,11 +112,19 @@ def _read_etag_meta(channel: str) -> dict:
         return {}
 
 
-def _write_etag_meta(channel: str, etag: str | None, last_mod: str | None) -> None:
+def _write_etag_meta(
+    channel: str, url: str, etag: str | None, last_mod: str | None
+) -> None:
+    """Keep the validators of a list, with its address and the time of this answer."""
     out = manifest_cache_dir()
     out.mkdir(parents=True, exist_ok=True)
     meta = out / f"{channel}.meta.json"
-    payload = {"etag": etag, "last_modified": last_mod}
+    payload = {
+        "etag": etag,
+        "last_modified": last_mod,
+        "url": url,
+        "answered_at": time.time(),
+    }
     tmp = meta.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(payload) + "\n", encoding="utf-8")
     tmp.replace(meta)
@@ -140,6 +151,20 @@ def _write_cached_manifest(channel: str, data: dict) -> None:
     tmp = p.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     tmp.replace(p)
+
+
+def _is_recent(settings: AppSettings, url: str, meta: dict, cached: dict) -> bool:
+    """Whether ``cached`` came from ``url`` within ``check_cache_hours`` and has the
+    release that is pinned, if one is."""
+    at = meta.get("answered_at")
+    if meta.get("url") != url or not isinstance(at, (int, float)):
+        return False
+    # A clock that was set back makes no list recent.
+    if not 0 <= time.time() - at < settings.update.check_cache_hours * HOUR:
+        return False
+    pinned = settings.pinned_version
+    releases = cached.get("releases") or []
+    return pinned is None or any(one.get("version") == pinned for one in releases)
 
 
 def _written(manifest: dict) -> str:
@@ -177,12 +202,15 @@ def _ask(
         raise FeedError(f"manifest fetch network error: {e}") from e
 
 
-def fetch_manifest(settings: AppSettings, *, force_refresh: bool = False) -> dict:
+def fetch_manifest(
+    settings: AppSettings, *, force_refresh: bool = False, unasked: bool = False
+) -> dict:
     """Fetch and validate the channel manifest with conditional caching.
 
     Network and HTTP failures fall back to a cached manifest when available.
     Invalid JSON or schema data raises :class:`FeedError` and is never cached.
-    ``force_refresh`` bypasses cached content and validators.
+    ``force_refresh`` bypasses cached content and validators. ``unasked`` is for what KT
+    looks up by itself: a list younger than ``check_cache_hours`` is enough for it.
     """
     log = get_logger()
     settings = followed(settings)
@@ -190,6 +218,8 @@ def fetch_manifest(settings: AppSettings, *, force_refresh: bool = False) -> dic
     channel = settings.channel
     cached = None if force_refresh else _read_cached_manifest(channel)
     meta = _read_etag_meta(channel) if not force_refresh else {}
+    if unasked and cached is not None and _is_recent(settings, url, meta, cached):
+        return cached
 
     error: FeedError | None = None
     ways = ways_to(url, checked=False)
@@ -208,6 +238,7 @@ def fetch_manifest(settings: AppSettings, *, force_refresh: bool = False) -> dic
     if answer is None:
         if cached is None:
             raise FeedError(f"manifest fetch failed: HTTP 304 for {url}")
+        _write_etag_meta(channel, url, meta.get("etag"), meta.get("last_modified"))
         return cached
     body, etag, last_mod = answer
 
@@ -229,9 +260,11 @@ def fetch_manifest(settings: AppSettings, *, force_refresh: bool = False) -> dic
     known = _read_cached_manifest(channel) if way != url else None
     if known is not None and _written(data) < _written(known):
         log.warning("feeds: the list from %s is older than the one here", way)
+        kept = _read_etag_meta(channel)
+        _write_etag_meta(channel, url, kept.get("etag"), kept.get("last_modified"))
         return known
     _write_cached_manifest(channel, data)
-    _write_etag_meta(channel, etag, last_mod)
+    _write_etag_meta(channel, url, etag, last_mod)
     return data
 
 
@@ -268,13 +301,17 @@ def resolve_feed(
     settings: AppSettings,
     *,
     force_refresh: bool = False,
+    unasked: bool = False,
     platform_tag: str | None = None,
     py_abi_tag: str | None = None,
 ) -> ReleaseTarget:
-    """Resolve the configured release and compatible artifact for this runtime."""
+    """Resolve the configured release and compatible artifact for this runtime.
+
+    ``force_refresh`` and ``unasked`` as :func:`fetch_manifest` takes them.
+    """
     plat = platform_tag or current_platform_tag()
     abi = py_abi_tag or current_py_abi_tag()
-    manifest = fetch_manifest(settings, force_refresh=force_refresh)
+    manifest = fetch_manifest(settings, force_refresh=force_refresh, unasked=unasked)
     return pick_target(manifest, settings, platform_tag=plat, py_abi_tag=abi)
 
 
@@ -312,8 +349,13 @@ def _whole_list(wheels: object) -> list[dict]:
 
 
 def newest_version(settings: AppSettings, *, force_refresh: bool = False) -> str:
-    """The version the settings ask for on this system, whatever Python it was built for."""
-    manifest = fetch_manifest(settings, force_refresh=force_refresh)
+    """The version the settings ask for on this system, whatever Python it was built for.
+
+    Without ``force_refresh`` the feed is asked once in ``check_cache_hours`` at most.
+    """
+    manifest = fetch_manifest(
+        settings, force_refresh=force_refresh, unasked=not force_refresh
+    )
     release = _pick_release(manifest, settings.pinned_version, current_platform_tag())
     return release["version"]
 

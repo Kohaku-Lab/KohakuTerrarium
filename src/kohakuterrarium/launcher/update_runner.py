@@ -230,15 +230,16 @@ def _install_from_feed(
     current = read_active_pointer()
     usable = current is not None and runs_here(version_dir(current.version))
     # What was newest some day answers no one who asks now.
-    asked = is_update and usable
+    asked = is_update and usable and not unasked
+    how = {"force_refresh": asked, "unasked": unasked and usable}
     try:
         try:
-            target = resolve_feed(cfg, force_refresh=asked)
+            target = resolve_feed(cfg, **how)
         except OtherPythonError:
             if usable or not cfg.pinned_version:
                 raise
             other = replace(cfg, pinned_version=None)
-            target = resolve_feed(other, force_refresh=asked)
+            target = resolve_feed(other, **how)
     except OtherPythonError as e:
         return _failed(e)
     except FeedError as e:
@@ -573,7 +574,7 @@ def run_update(
 
     ``ahead`` is for a release that starts later, while the present one runs: it is
     compiled too. ``unasked`` is for one that KT starts by itself: it passes over the
-    version the user went back from.
+    version the user went back from, and asks the feed once in ``check_cache_hours`` at most.
     """
     progress = progress or _noop_progress
     cfg = _settings.load()

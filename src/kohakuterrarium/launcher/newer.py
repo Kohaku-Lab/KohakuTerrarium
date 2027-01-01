@@ -1,6 +1,7 @@
 """What is newer than the KT that runs: a release, or the release's own desktop app.
 
-Nothing is installed here; the feed is read through its cache. Blocking.
+Nothing is installed here; the feed is asked once in ``update.check_cache_hours`` at most,
+for the page and the terminal together. Blocking.
 """
 
 import os
