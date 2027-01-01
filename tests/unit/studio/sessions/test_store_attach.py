@@ -13,6 +13,7 @@ from kohakuterrarium.studio.sessions import lifecycle, store_attach
 from kohakuterrarium.terrarium import EventKind, Terrarium
 from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
 from kohakuterrarium.terrarium.creature.host import Creature
+from kohakuterrarium.terrarium.drive.runtime import DriveRuntime
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.terrarium.session import autosession
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
@@ -111,9 +112,51 @@ class TestNewSessionBeforeTheStart:
                 await _start(service, kind, tmp_path)
             assert not engine.list_creatures() and not engine.list_graphs()
             assert not engine._session_stores and not lifecycle.stores_for(service)
-            # Drive keeps its migration locks for good.
-            left = {p.name for p in sessions.glob("*.kohakutr*")}
-            assert not {name for name in left if not name.endswith(".migrate-lock")}
+            assert not list(sessions.glob("*.kohakutr*"))
+
+    async def test_a_start_that_is_cancelled_while_the_file_opens_leaves_none(
+        self, tmp_path, monkeypatch, kind, autosession_on
+    ):
+        sessions = tmp_path / "sessions"
+        monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
+        reached, release = threading.Event(), threading.Event()
+        real = SessionStore.init_meta
+
+        def held(store, *args, **kwargs):
+            reached.set()
+            assert release.wait(30)
+            return real(store, *args, **kwargs)
+
+        monkeypatch.setattr(SessionStore, "init_meta", held)
+        options = {"session_dir": str(sessions)} if autosession_on else {}
+        async with Terrarium(**options) as engine:
+            starting = asyncio.create_task(
+                _start(LocalTerrariumService(engine), kind, tmp_path)
+            )
+            assert await asyncio.to_thread(reached.wait, 20)
+            starting.cancel()
+            release.set()
+            with pytest.raises(asyncio.CancelledError):
+                await starting
+            assert not engine.list_creatures() and not engine._session_stores
+            assert not list(sessions.glob("*.kohakutr*"))
+
+    async def test_a_session_that_cannot_be_attached_leaves_no_file(
+        self, tmp_path, monkeypatch, kind, autosession_on
+    ):
+        sessions = tmp_path / "sessions"
+        monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
+
+        async def refuse(*_args):
+            raise asyncio.CancelledError
+
+        monkeypatch.setattr(DriveRuntime, "bind_graph_store", refuse)
+        options = {"session_dir": str(sessions)} if autosession_on else {}
+        async with Terrarium(**options) as engine:
+            with pytest.raises(asyncio.CancelledError):
+                await _start(LocalTerrariumService(engine), kind, tmp_path)
+            assert not engine.list_creatures() and not engine._session_stores
+            assert not list(sessions.glob("*.kohakutr*"))
 
 
 @pytest.mark.parametrize("kind", ["creature", "recipe"])

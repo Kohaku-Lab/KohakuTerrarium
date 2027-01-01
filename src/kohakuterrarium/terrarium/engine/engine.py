@@ -57,7 +57,7 @@ from kohakuterrarium.errors import EndedMeanwhileError, HistoryMutationConflictE
 from kohakuterrarium.llm.profiles.access import supports_history_edit
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
+from kohakuterrarium.session.store.lifecycle.open import finish_owned
 from kohakuterrarium.terrarium.attention.settings import watch_attention_settings
 from kohakuterrarium.terrarium.attention.watch import look_again
 from kohakuterrarium.terrarium.budding.asked import BudAsked
@@ -111,6 +111,7 @@ from kohakuterrarium.modules.plugin.creature import (
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import Limits, current_limits, limits_of, under
+from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.terrarium.drive.store.store import DriveRepositoryClosedError
 from kohakuterrarium.terrarium.spawn.host_settings import HostSettings
@@ -1598,7 +1599,7 @@ class Terrarium:
         """
         gid = self._resolve_graph_id(graph)
         previous = self._session_stores.get(gid)
-        minted = False
+        minted = None
         if isinstance(store, (str, Path)):
             if (
                 previous is not None
@@ -1612,15 +1613,18 @@ class Terrarium:
                     record_key(c) for c in self._creatures.values() if c.graph_id == gid
                 ]
                 present = gid in self._topology.graphs
-                store = await open_owned_store(
-                    _autosession.mint_store, self, gid, path=store, agents=names
+                minted = await _autosession.open_minted(
+                    coerce_fs_path(store),
+                    _autosession.mint_store,
+                    self,
+                    gid,
+                    path=store,
+                    agents=names,
                 )
-                minted = True
+                store = minted.store
                 previous = self._session_stores.get(gid)
                 if present and gid not in self._topology.graphs:
-                    await finish_owned(
-                        asyncio.to_thread(store.close, update_status=False)
-                    )
+                    await minted.discard()
                     raise KeyError(f"graph {gid!r} does not exist")
         transaction = _recipe_transaction.RecipeApplyTransaction(self)
         g = self._topology.graphs.get(gid)
@@ -1635,7 +1639,7 @@ class Terrarium:
                     # Claims must be released against the still-live old store.
                     await self._drive_runtime.detach_graph(gid)
             self._session_stores[gid] = store
-            if minted:
+            if minted is not None:
                 self._owned_sessions.add(gid)
             if self._drive_runtime is not None:
                 await self._drive_runtime.bind_graph_store(gid, store)
@@ -1655,8 +1659,8 @@ class Terrarium:
                 await _checkpoint.checkpoint(self, gid)
         except BaseException:
             await _recipe_transaction.rollback_shielded(transaction)
-            if minted:
-                store.close(update_status=False)
+            if minted is not None:
+                await minted.discard()
             raise
         else:
             await transaction.commit()
