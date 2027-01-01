@@ -451,6 +451,14 @@ describe("DesktopAppSettings", () => {
     await wrapper.find("[data-update-check]").trigger("click")
     await flushPromises()
     expect(wrapper.find("[data-update-status]").text()).toContain("settings.desktop.updateFailed")
+
+    api.check_shell_update.mockResolvedValue({ available: true, version: "9.1.0" })
+    api.install_shell_update.mockResolvedValue({ error: "no space left" })
+    await wrapper.find("[data-update-check]").trigger("click")
+    await flushPromises()
+    await wrapper.find("[data-update-install]").trigger("click")
+    await flushPromises()
+    expect(wrapper.find("[data-update-status]").text()).toMatch(/updateFailed.*why/s)
   })
 
   it("shows the backend the Tauri shell manages and restarts it on request", async () => {

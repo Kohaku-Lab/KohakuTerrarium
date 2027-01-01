@@ -16,7 +16,8 @@ export const RELEASES_URL = "https://github.com/Kohaku-Lab/KohakuTerrarium/relea
 
 /**
  * What the shell around this page can do when the app itself has changed since: `ahead`, the
- * version that takes over at its next start, or `older`, what to tell the user.
+ * version that takes over at its next start, or `older`, what to tell the user, with `why` the newer
+ * one did not take over by itself.
  */
 async function lookAtShell({ mode, shell }, asked) {
   // Another host's server tells of the app around it, which is not this one.
@@ -27,14 +28,16 @@ async function lookAtShell({ mode, shell }, asked) {
   if (can.shellUpdateAhead && mode && !alone) await keepShellUpdate(false)
   if (!shell || (mode === "manual" && !asked)) return {}
   await followRuntimeChannel(useShellSettings())
+  let why = ""
   if (can.shellUpdateAhead && alone) {
     const kept = await keepShellUpdate(true)
     if (kept?.ready && !kept.held) return { ahead: kept.version }
     // Not published for this system yet, no network, or still on its way.
     if (kept && !kept.tried && !kept.held) return {}
+    why = kept?.error || ""
   }
   const found = await checkShellUpdate()
-  const told = { own: shell.version, release: shell.release, changed: shell.changed }
+  const told = { own: shell.version, release: shell.release, changed: shell.changed, why }
   if (found?.available)
     return {
       older: { ...told, version: found.version, installs: can.shellUpdateInstall !== false },
@@ -62,7 +65,7 @@ export const useNewerAppStore = defineStore("newerApp", {
       Object.assign(this, { older, ahead })
     },
 
-    /** Install the newer shell and restart into it; ``false`` when that did not work. */
+    /** Install the newer shell and restart into it: `{ done, error }`. */
     async install() {
       this.installing = true
       try {

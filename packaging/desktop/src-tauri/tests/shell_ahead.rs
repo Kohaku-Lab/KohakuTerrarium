@@ -15,10 +15,11 @@ use tauri_plugin_updater::{Updater, UpdaterExt};
 use kohakuterrarium_desktop::updater::ahead::{fetch, taken, Shelf};
 
 // Made for these tests with `tauri signer`; the private half is gone.
-const PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFCQ0U4MzRERkEzNTA0MkQKUldRdEJEWDZUWVBPcTViNDRJNFBlYVVqdWlNQmZBTjhXUk1pWkZCUHpOb29obTZ5Z2dNdW9KRUsK";
+const PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDIxOEZDQTQ1NDc2ODFFMEUKUldRT0htaEhSY3FQSVVmWkdWUjRoeTAxTEdSOTNVUThMMXMrR2tjTGxLK1ZrWTM3UG1uTGpXdWEK";
 const PACKAGE_BYTES: &[u8] = b"a newer KohakuTerrarium";
-const SIGNED_FOR_9_9_9: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdEJEWDZUWVBPcTc2L3FJNkt6K2hERlYrWDhOZm93a1B0UFlBVlFzU3JBSG5rTWdWdm1WL1FtbkhBRldzeVI3eklTR0NIajdZQkI2WGEwUzhYMEJQa21SWHVMeFAyb3dZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDk1NDIzCWZpbGU6cGFja2FnZS05LjkuOQl2ZXJzaW9uOjkuOS45CkJYSGVNRzBHOFJQUHo5ZnV0WHNNeHBKTUtBNm9sS1Zkdngxd0JaNEM4eCtRWjhrRHJQVmZ3ZjYrcmF6bEtFYUhVNGdLL3NFYjdzRG9ma3daVmJObEJ3PT0K";
-const SIGNED_FOR_9_9_8: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdEJEWDZUWVBPcTRiVVhrVkdtZHRXOHl4M1VmYlMzMmptL0dLRFBZbTltNTljVElQWjZWOEZvN1BMM3NreXJRdXVXMER0MkYySVpnRnFkdGFaOVRRU2VDT1lmbGJqTEFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDk1NDIzCWZpbGU6cGFja2FnZS05LjkuOAl2ZXJzaW9uOjkuOS44CnlhQnhjeFlBcll0MkNHR0tkUTlxVDJ2azlMM1d0ZHZqTWY0d3lwNGd5dlA5SFp5dUFLR0Fwc1oxOFNDRkp3T0NvRUJjWm13cUg4ZjV2QkVXTEtKakJBPT0K";
+const SIGNED_FOR_9_9_9: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRT0htaEhSY3FQSWE2aVVWYThpSm5CMWo2RnB4TnNOS2VHUkhCdTZpWmV2aTNJeGt2SnMvOVFLbVVjcWtJYkdhUzVEdVFRUlZxNE1UYU1Rb0tqZFZaY2kyMW56Yi8vMUFzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzY0NDgwCWZpbGU6cGFja2FnZS05LjkuOQl2ZXJzaW9uOjkuOS45Ck95YTIwZU1OWVhhZXFvdEYxd1pvTXVuVHJzL1R0aXp6N3pKY0hQaXQwUW5pQjd4U0RDWjVVOS9nR0EyRnFZT2FLR1JSK1JqUEZFY0psREk1Wjd0NER3PT0K";
+const SIGNED_FOR_9_9_8: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRT0htaEhSY3FQSWZ3R3lGRmE5RFVmTWtTYzFUZUFtU213U2o2Y0NaUVFnTjhZMHFYUnowTU5BRzZOM3FnZnVnSHJtbVgyeHBUYWE0ZUhFSlhMdGRRNURLQ091R0RjWXdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzY0NDgxCWZpbGU6cGFja2FnZS05LjkuOAl2ZXJzaW9uOjkuOS44CnFjWWg4azNyZ21PcEU2MVUvVTJnQUwzdkxSRWExcEpVdExNallDZzB5MmpiY1NpYXVpaW4yK1FwQW8zNFdEaW1uTk5KcHBWQ0VmZmp3TjNmOG91L0JRPT0K";
+const SIGNED_FOR_A_NIGHTLY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRT0htaEhSY3FQSVFPcjloT0NxSFh5RUExYnJzQVF1RnI2Nk5FZmpXVWo3L21PbWRoemJ5Tzd2c3J3UTJQbDRvV2JZLytIU1U1TFBRWm1rOGpvRmtGMG5qVkZzUFZvSFE4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzY0NDgyCWZpbGU6cGFja2FnZS05LjkuOS1kZXYuNwl2ZXJzaW9uOjkuOS45LWRldi43CmprWjVlM2RiZGFLZUVJb0hTUDhRZVRtZ1U0N2dnMFNLSVJwSGFFdjNEUlRBQUxaaTVPZUIzajVuY3lpQUUwN29Sek8wNUFXRWdjS0VoSyszWWVMQ0N3PT0K";
 
 /// A shell of version 0.1.0, its folder, and the server on this computer that it asks.
 struct World {
@@ -98,18 +99,21 @@ fn a_newer_shell_is_fetched_once_and_put_in_once() {
     }
     assert_eq!(it.downloads.load(Ordering::SeqCst), 1);
 
-    let (update, package) = taken(&it.shelf, &it.updater).unwrap();
+    let (update, package) = taken(&it.shelf, &it.updater).unwrap().unwrap();
     assert_eq!(
         (update.version.as_str(), &package[..]),
         ("9.9.9", PACKAGE_BYTES)
     );
     // this shell is still the older one: the installer did not do its work
-    assert!(taken(&it.shelf, &it.updater).is_none());
+    assert!(taken(&it.shelf, &it.updater).unwrap().is_none());
     let kept = block_on(fetch(&it.shelf, &it.updater)).unwrap();
     assert_eq!(
         kept,
         json!({ "ready": false, "tried": true, "version": "9.9.9" })
     );
+    it.shelf.failed("no space left");
+    let kept = block_on(fetch(&it.shelf, &it.updater)).unwrap();
+    assert_eq!(kept["error"], "no space left");
     assert_eq!(it.downloads.load(Ordering::SeqCst), 1);
 }
 
@@ -118,16 +122,36 @@ fn a_package_that_was_changed_on_the_disk_is_never_put_in() {
     let it = world("changed", "9.9.9", SIGNED_FOR_9_9_9);
     block_on(fetch(&it.shelf, &it.updater)).unwrap();
     std::fs::write(it.folder.join("package"), b"something else entirely").unwrap();
-    assert!(taken(&it.shelf, &it.updater).is_none());
+    assert!(taken(&it.shelf, &it.updater).is_err());
     assert_eq!(it.shelf.version(), None);
 }
 
 #[test]
-fn an_older_package_under_a_newer_number_is_not_kept() {
+fn a_package_signed_for_another_version_is_refused_once_and_says_why() {
     let it = world("older", "9.9.9", SIGNED_FOR_9_9_8);
-    assert!(block_on(fetch(&it.shelf, &it.updater)).is_err());
+    for _ in 0..2 {
+        let kept = block_on(fetch(&it.shelf, &it.updater)).unwrap();
+        assert_eq!(
+            (&kept["ready"], &kept["tried"]),
+            (&json!(false), &json!(true))
+        );
+        assert!(kept["error"].as_str().unwrap().contains("9.9.8"), "{kept}");
+    }
+    assert_eq!(it.downloads.load(Ordering::SeqCst), 1);
     assert_eq!(it.shelf.version(), None);
-    assert!(taken(&it.shelf, &it.updater).is_none());
+    assert!(taken(&it.shelf, &it.updater).unwrap().is_none());
+}
+
+#[test]
+fn a_nightly_is_taken_when_it_is_signed_for_its_whole_version() {
+    let it = world("nightly", "9.9.9-dev.7", SIGNED_FOR_A_NIGHTLY);
+    let kept = block_on(fetch(&it.shelf, &it.updater)).unwrap();
+    assert_eq!(kept, json!({ "ready": true, "version": "9.9.9-dev.7" }));
+    assert!(taken(&it.shelf, &it.updater).unwrap().is_some());
+
+    let it = world("numeric", "9.9.9-dev.7", SIGNED_FOR_9_9_9);
+    let kept = block_on(fetch(&it.shelf, &it.updater)).unwrap();
+    assert_eq!(kept["tried"], true);
 }
 
 #[test]

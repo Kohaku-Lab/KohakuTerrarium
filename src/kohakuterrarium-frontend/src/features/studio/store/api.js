@@ -106,10 +106,8 @@ export const creatureAPI = {
   /** Copy it into the caller's own project: the copy, and the `root` it is in. */
   copy: (name) => run(() => http.post(`/creatures/${encodeURIComponent(name)}/copy`)),
   del: (name) => run(() => http.delete(`/creatures/${encodeURIComponent(name)}?confirm=true`)),
-  readPrompt: (name, rel) =>
-    run(() => http.get(promptAt(name, rel))),
-  writePrompt: (name, rel, content) =>
-    run(() => http.put(promptAt(name, rel), { content })),
+  readPrompt: (name, rel) => run(() => http.get(promptAt(name, rel))),
+  writePrompt: (name, rel, content) => run(() => http.put(promptAt(name, rel), { content })),
 }
 
 /**

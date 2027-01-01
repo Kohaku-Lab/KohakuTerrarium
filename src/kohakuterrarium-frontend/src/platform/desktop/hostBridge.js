@@ -423,13 +423,17 @@ export async function checkShellUpdate() {
   }
 }
 
-/** Download and install the newer shell build and restart into it. Resolves ``false`` on failure. */
+/**
+ * Download and install the newer shell build and restart into it: `{ done, error }`, where `error` is
+ * why it did not work, empty from a shell that does not say.
+ */
 export async function installShellUpdate() {
-  if (!hostSupports("install_shell_update")) return false
+  if (!hostSupports("install_shell_update")) return { done: false, error: "" }
   try {
-    return (await call("install_shell_update")) === true
-  } catch {
-    return false
+    const told = await call("install_shell_update")
+    return { done: told === true, error: told?.error || "" }
+  } catch (err) {
+    return { done: false, error: String(err?.message || err || "") }
   }
 }
 
