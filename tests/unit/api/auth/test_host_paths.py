@@ -6,10 +6,11 @@ parameter, so a new route that takes a path is covered as soon as it exists.
 """
 
 import ctypes
+import importlib
 import os
+import pkgutil
 import re
 import subprocess
-import sys
 from itertools import product
 from pathlib import Path
 from types import SimpleNamespace
@@ -20,6 +21,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, params
 from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketDenialResponse
 
+from kohakuterrarium import api
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.accounts.tokens import create_token
 from kohakuterrarium.api.auth.accounts.users import create_user
@@ -352,15 +354,15 @@ def _refused(client, method, path, headers, query=None, body=None) -> bool:
 def _addresses_of_gates() -> set[str]:
     """Each address, or its beginning, by which something in front of the routes decides."""
     found = set()
-    for name, module in list(sys.modules.items()):
-        if not name.startswith("kohakuterrarium.api.") or ".routes" in name:
+    for _, name, _ in pkgutil.walk_packages(api.__path__, f"{api.__name__}."):
+        if ".routes" in name:
             continue
-        for value in vars(module).values():
+        for value in vars(importlib.import_module(name)).values():
             several = isinstance(value, tuple | list | set | frozenset | dict)
             for one in value if several else (value,):
                 if isinstance(one, re.Pattern) and isinstance(one.pattern, str):
                     one = re.match(r"\^?([\w/.-]*)", one.pattern)[1]
-                if isinstance(one, str) and re.match(r"/(api|ws)/.", one):
+                if isinstance(one, str) and re.match(r"/(api|ws)/[^{]+$", one):
                     found.add(one)
     return found
 
