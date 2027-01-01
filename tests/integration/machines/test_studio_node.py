@@ -298,6 +298,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("files.read", path=note, **closed)
     child = {"creature_id": alice, "name": "explore", "job_id": None}
     await ask("creatures.read_subagent", **child, run=None)
+    await ask("creatures.call", creature_id=alice, job_id="bash_nobody")
     await ask("creatures.message_subagent", **child, content="go on")
     caller = asdict(UICallContext(7, "", "plugin:counter", alice, True, False))
     await ask("owners.call", context=caller, action="add", args={"n": 3})
