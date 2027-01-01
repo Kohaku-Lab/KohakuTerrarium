@@ -8,6 +8,7 @@ from pathlib import Path
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.utils.config_dir import config_dir, config_path
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.file.atomic import read_all
 
 yaml = deferred_module("ruamel.yaml")
 
@@ -55,7 +56,7 @@ class SkillRoots:
 def resolve_skill_roots(refs: Sequence[str] = ()) -> SkillRoots:
     """Select each scope from the nearest packaged config, then the user default."""
     try:
-        written = (config_dir() / "skill-settings.yaml").read_text(encoding="utf-8")
+        written = read_all(config_dir() / "skill-settings.yaml", encoding="utf-8")
     except FileNotFoundError:
         return SkillRoots()
     except (OSError, ValueError) as exc:

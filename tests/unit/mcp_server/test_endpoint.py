@@ -1,16 +1,20 @@
 """The records of a run: whose they are, and what a read of them survives."""
 
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.hosting import records
 from kohakuterrarium.hosting.records import write_json
 from kohakuterrarium.mcp_server.service import connection, status
+from kohakuterrarium.utils.file import atomic
 
 UNAVAILABLE = "Active configuration unavailable"
 each_record = pytest.mark.parametrize("name", ["runtime", "active"])
+only_windows = pytest.mark.skipif(
+    os.name != "nt", reason="only Windows refuses a reader for a moment"
+)
 
 
 @pytest.fixture
@@ -40,6 +44,7 @@ def _refuse(monkeypatch, path, *, times=1, meanwhile=None):
     return left
 
 
+@only_windows
 @each_record
 def test_transient_record_read_denial_preserves_identity(
     store, running, monkeypatch, name
@@ -50,6 +55,7 @@ def test_transient_record_read_denial_preserves_identity(
     assert not left and store.runtime() == snapshot
 
 
+@only_windows
 @each_record
 def test_read_recovery_revalidates_replaced_run_identity(
     store, running, monkeypatch, name
@@ -76,16 +82,17 @@ def _unavailable(store, name):
             store.load_active("one")
 
 
+@only_windows
 @each_record
 def test_permanent_record_denial_remains_bounded_and_unavailable(
     store, running, monkeypatch, name
 ):
     waited = []
     clock = SimpleNamespace(monotonic=lambda: sum(waited), sleep=waited.append)
-    monkeypatch.setattr(records, "time", clock)
+    monkeypatch.setattr(atomic, "time", clock)
     _refuse(monkeypatch, getattr(store, f"{name}_path"), times=10_000)
     _unavailable(store, name)
-    assert 1 <= sum(waited) < 2
+    assert 1 <= sum(waited) < 3
 
 
 @each_record

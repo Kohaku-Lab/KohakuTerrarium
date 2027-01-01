@@ -14,17 +14,20 @@ _GIT_BASH = re.compile(r"/([A-Za-z])(?:/(.*))?$", re.DOTALL)
 _JUNCTION = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0)
 _LONG = "\\\\?\\"
 _LONG_SHARE = "\\\\?\\UNC\\"
+_DELETED = "\\$Extend\\$Deleted\\"
+_TRIES = 100
 
 
 def real_path(path: str | Path) -> Path:
     """The absolute ``path`` with its links followed, to be compared with others.
 
-    Windows leaves its long-path prefix on what appears at that moment. A path into a
-    network share that does not answer stays as written.
+    Right also for a file that is being replaced. Windows leaves its long-path prefix on
+    what appears at that moment. A path into a network share that does not answer stays
+    as written.
     """
     path = Path(path)
     try:
-        text = str(path.resolve())
+        text = str(_resolved(path))
     except OSError:
         text = os.path.abspath(path)
         if not text.startswith("\\\\"):
@@ -34,6 +37,16 @@ def real_path(path: str | Path) -> Path:
             return Path("\\\\" + text[len(_LONG_SHARE) :])
         return Path(text[len(_LONG) :])
     return Path(text)
+
+
+def _resolved(path: Path) -> Path:
+    """``path.resolve()``, asked anew while it gives the place of a file that somebody
+    replaced in between: Windows keeps the old one among deleted files."""
+    for _ in range(_TRIES):
+        found = path.resolve()
+        if _DELETED not in str(found):
+            break
+    return found
 
 
 def named_entry(path: Path) -> Path:

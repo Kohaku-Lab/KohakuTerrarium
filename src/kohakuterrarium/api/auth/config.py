@@ -12,6 +12,7 @@ from pathlib import Path
 
 from kohakuterrarium.utils import switches
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.file.private import restrict_to_owner
 from kohakuterrarium.utils.file.text.toml import tomllib
 from kohakuterrarium.utils.logging import get_logger
@@ -134,7 +135,7 @@ def _read_secret_file(path_str: str) -> str:
     if not path_str:
         return ""
     try:
-        text = Path(path_str).read_text(encoding="utf-8")
+        text = read_all(Path(path_str), encoding="utf-8")
     except OSError as e:
         logger.warning(
             "auth: secret file unreadable, treating as unset",
@@ -157,7 +158,7 @@ def _read_toml_auth_section() -> dict[str, object]:
         return {}
     restrict_to_owner(path)
     try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        data = tomllib.loads(read_all(path, encoding="utf-8"))
     except (OSError, ValueError) as e:
         logger.warning(
             "auth: config.toml unreadable / malformed; ignoring",

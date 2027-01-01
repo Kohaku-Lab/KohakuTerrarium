@@ -7,7 +7,7 @@ import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from kohakuterrarium.utils.file.atomic import write_atomic
+from kohakuterrarium.utils.file.atomic import read_all, write_atomic
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.process.identity import (
     Match,
@@ -55,7 +55,7 @@ class KeptFolder:
     def chosen(self) -> str:
         """The program that was used last or picked by the user; empty before."""
         try:
-            return self._chosen.read_text(encoding="utf-8").strip()
+            return read_all(self._chosen, encoding="utf-8").strip()
         except OSError:
             return ""
 
@@ -85,7 +85,7 @@ class KeptFolder:
     def holder(self) -> Holder | None:
         """Who was noted last and still runs."""
         try:
-            found = Holder(**json.loads(self._holder.read_text(encoding="utf-8")))
+            found = Holder(**json.loads(read_all(self._holder, encoding="utf-8")))
         except (OSError, ValueError, TypeError):
             return None
         return found if found.running() else None

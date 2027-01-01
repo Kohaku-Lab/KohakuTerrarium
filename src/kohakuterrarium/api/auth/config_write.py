@@ -27,7 +27,7 @@ def read_config_toml() -> dict:
         return {}
     restrict_to_owner(path)
     try:
-        return tomllib.loads(path.read_text(encoding="utf-8"))
+        return tomllib.loads(read_all(path, encoding="utf-8"))
     except (OSError, ValueError) as e:
         logger.warning(
             "config.toml unreadable; treating as empty",

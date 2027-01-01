@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.hypha.there.calls import folder_here
+from kohakuterrarium.utils.file.atomic import read_all
 
 FILES = (
     "AGENTS.md",
@@ -49,7 +50,7 @@ def gather(folder: str, known: dict[str, str]) -> dict[str, Any]:
             name = path.relative_to(base).as_posix()
             mark = f"{stat.st_mtime_ns}-{stat.st_size}"
             if known.get(name) != mark:
-                data = path.read_bytes()
+                data = read_all(path)
                 changed[name] = base64.b64encode(data).decode("ascii")
         except OSError:
             continue

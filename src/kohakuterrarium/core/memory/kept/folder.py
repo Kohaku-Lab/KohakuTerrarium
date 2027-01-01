@@ -16,9 +16,10 @@ from kohakuterrarium.core.memory.kept.form import (
 )
 from kohakuterrarium.core.memory.model import NoteChange
 from kohakuterrarium.core.memory.shared import Make
-from kohakuterrarium.utils.file.atomic import remove_file, write_atomic
+from kohakuterrarium.utils.file.atomic import read_all, remove_file, write_atomic
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.look import state_of
+from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -145,7 +146,7 @@ class KeptFolder:
         try:
             if stat.st_size > MAX_BYTES:
                 raise ValueError(f"larger than {MAX_BYTES} bytes")
-            return from_file(path.read_bytes(), path, label, stat.st_mtime)
+            return from_file(read_all(path), path, label, stat.st_mtime)
         except ValueError as e:
             logger.warning("Kept note not read", path=str(path), error=str(e))
             return None
@@ -171,6 +172,4 @@ class KeptFolder:
 
 
 def _is_link(path: Path) -> bool:
-    return path.is_symlink() or os.path.realpath(path) != os.path.join(
-        os.path.realpath(path.parent), path.name
-    )
+    return path.is_symlink() or real_path(path) != real_path(path.parent) / path.name

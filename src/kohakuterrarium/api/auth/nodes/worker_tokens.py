@@ -14,7 +14,7 @@ from kohakuterrarium.api.auth.accounts.first_admin import active_users, first_ad
 from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.nodes.scopes import user_data_dir
 from kohakuterrarium.laboratory.host_token import save_host_token
-from kohakuterrarium.utils.file.private import write_private_text
+from kohakuterrarium.utils.file.private import read_private_text, write_private_text
 
 _FILE = "worker-token"
 
@@ -53,7 +53,7 @@ class WorkerTokens:
                 raise NoOwnerError
             return first
         for user in users:
-            if _same(token, _read(user.id)):
+            if _same(token, read_private_text(_path(user.id))):
                 return user
         raise UnknownTokenError
 
@@ -96,7 +96,7 @@ class WorkerTokens:
         """
         if self._accounts and user_id is not None:
             if self.owner(user_id) != first_admin():
-                return _read(user_id) or self.renew(user_id)
+                return read_private_text(_path(user_id)) or self.renew(user_id)
         return self._state.lab_token
 
     def renew(self, user_id: int | None) -> str:
@@ -121,11 +121,6 @@ class WorkerTokens:
 
 def _path(user_id: int) -> Path:
     return user_data_dir(user_id) / _FILE
-
-
-def _read(user_id: int) -> str:
-    path = _path(user_id)
-    return path.read_text(encoding="utf-8").strip() if path.is_file() else ""
 
 
 def _same(shown: str, kept: str) -> bool:

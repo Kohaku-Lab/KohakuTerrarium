@@ -17,6 +17,7 @@ from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.terrarium.recipe.lineage import generations_of
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.limits import require_open
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.wording.config_values import (
@@ -119,7 +120,7 @@ def is_recipe(path: str | Path) -> bool:
     if not path.is_file() or path.suffix.lower() not in (".yaml", ".yml"):
         return False
     try:
-        text = path.read_text(encoding="utf-8")
+        text = read_all(path, encoding="utf-8")
     except (OSError, UnicodeError):
         return False
     return "creatures:" in text and ("channels:" in text or "root:" in text)
@@ -382,7 +383,7 @@ def load_terrarium_config(path: str | Path) -> TerrariumConfig:
     require_open(config_file)
     place = str(config_file)
     with told_with(place):
-        text = parsed("YAML", lambda: config_file.read_text(encoding="utf-8"))
+        text = parsed("YAML", lambda: read_all(config_file, encoding="utf-8"))
         raw = parsed("YAML", lambda: yaml.safe_load(text)) or {}
         config = _parse_recipe(raw, base_dir, place)
     config.place = place

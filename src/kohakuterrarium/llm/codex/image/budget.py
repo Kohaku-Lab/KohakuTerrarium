@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.file.atomic import read_all, write_json
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -29,7 +30,7 @@ def image_count_path() -> Path:
 
 def global_image_count() -> int:
     try:
-        count = json.loads(image_count_path().read_bytes())["count"]
+        count = json.loads(read_all(image_count_path()))["count"]
         return count if valid_image_count(count) else CODEX_MAX_IMAGES
     except (OSError, ValueError, KeyError, TypeError):
         return CODEX_MAX_IMAGES
@@ -43,8 +44,7 @@ def save_image_count(count: int | None) -> None:
     if count is None:
         path.unlink(missing_ok=True)
     else:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"count": count}), encoding="utf-8")
+        write_json(path, {"count": count})
 
 
 def reported_image_limit(

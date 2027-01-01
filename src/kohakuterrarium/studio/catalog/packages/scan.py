@@ -22,6 +22,7 @@ from kohakuterrarium.packages.locations import packages_dir
 from kohakuterrarium.packages.resolve import package_ref as _package_ref
 from kohakuterrarium.packages.resolve import package_root_map
 from kohakuterrarium.packages.walk import list_packages, manifest_entry_rel_path
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.wording.language import other_languages
 
@@ -131,7 +132,7 @@ def _parse_creature_detail(config_dir: Path) -> CatalogEntry | None:
         # still readable.
         _ = e  # Retain the broad failure for the fallback boundary.
         try:
-            data = yaml.safe_load(config_file.read_text(encoding="utf-8"))
+            data = yaml.safe_load(read_all(config_file, encoding="utf-8"))
             return CatalogEntry(
                 name=data.get("name", config_dir.name),
                 type="creature",
@@ -157,7 +158,7 @@ def _parse_terrarium_detail(config_dir: Path) -> CatalogEntry | None:
         return None
 
     try:
-        data = yaml.safe_load(config_file.read_text(encoding="utf-8"))
+        data = yaml.safe_load(read_all(config_file, encoding="utf-8"))
         terrarium = data.get("terrarium", data)
         creatures = terrarium.get("creatures", [])
         creature_names = [c.get("name", "") for c in creatures if isinstance(c, dict)]
@@ -184,7 +185,7 @@ def creature_in(config_dir: Path) -> dict:
     if not config_file.exists():
         return {"name": config_dir.name, "description": ""}
     try:
-        data = yaml.safe_load(config_file.read_text(encoding="utf-8"))
+        data = yaml.safe_load(read_all(config_file, encoding="utf-8"))
         return {
             "name": data.get("name", config_dir.name),
             "description": data.get("description", ""),
@@ -202,7 +203,7 @@ def recipe_in(config_dir: Path) -> dict:
     if not config_file.exists():
         return {"name": config_dir.name, "description": ""}
     try:
-        data = yaml.safe_load(config_file.read_text(encoding="utf-8"))
+        data = yaml.safe_load(read_all(config_file, encoding="utf-8"))
         terrarium = data.get("terrarium", data)
         return {
             "name": terrarium.get("name", config_dir.name),

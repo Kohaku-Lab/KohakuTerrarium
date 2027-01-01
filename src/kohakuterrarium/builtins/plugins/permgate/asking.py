@@ -27,7 +27,7 @@ from kohakuterrarium.core.host_resources import (
 )
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.utils.config_dir import config_path
-from kohakuterrarium.utils.file.atomic import replace_file
+from kohakuterrarium.utils.file.atomic import read_all, replace_file
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -96,7 +96,7 @@ def _stored(file: Path) -> tuple[str, str]:
 
 def _read(file: Path) -> dict[str, Any]:
     try:
-        told = json.loads(file.read_text(encoding="utf-8"))
+        told = json.loads(read_all(file, encoding="utf-8"))
         return {**told, "choice": told["choice"]}
     except FileNotFoundError:
         return {}

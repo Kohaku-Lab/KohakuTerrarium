@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.utils.file.atomic import write_atomic
+from kohakuterrarium.utils.file.atomic import read_all, write_atomic
 
 FILE = "disconnected.json"
 
@@ -19,7 +19,7 @@ class Parted:
     def read(self) -> dict[str, Any]:
         """``name``, ``host``, ``at`` and ``again``; empty while the worker is not disconnected."""
         try:
-            said = json.loads(self.path.read_text(encoding="utf-8"))
+            said = json.loads(read_all(self.path, encoding="utf-8"))
         except (OSError, ValueError):
             return {}
         return said if isinstance(said, dict) else {}

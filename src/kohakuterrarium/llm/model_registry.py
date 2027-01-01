@@ -30,7 +30,7 @@ from kohakuterrarium import __version__
 from kohakuterrarium.launcher.outside.ways import came_from, ways_to
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.deferred import deferred_module
-from kohakuterrarium.utils.file.atomic import replace_file
+from kohakuterrarium.utils.file.atomic import read_all, replace_file
 from kohakuterrarium.utils.outside.clients import async_client
 from kohakuterrarium.utils.file.look import stat_of
 
@@ -428,8 +428,7 @@ def _read_disk() -> bool:
         path = disk_cache_path()
         if not path.is_file():
             return False
-        with open(path, encoding="utf-8") as stream:
-            payload = json.load(stream)
+        payload = json.loads(read_all(path, encoding="utf-8"))
         if not isinstance(payload, dict):
             return False
         fetched_at = _finite_time(payload.get("fetched_at"))

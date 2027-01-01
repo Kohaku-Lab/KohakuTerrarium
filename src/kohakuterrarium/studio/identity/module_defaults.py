@@ -10,7 +10,7 @@ from kohakuterrarium.modules.plugin.option_validation import validate_plugin_opt
 from kohakuterrarium.modules.tool.runtime_options import validate_tool_options
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.file.atomic import write_atomic
+from kohakuterrarium.utils.file.atomic import read_all, write_atomic
 from kohakuterrarium.utils.file.lock import FileLock
 from kohakuterrarium.utils.logging import get_logger
 
@@ -37,7 +37,7 @@ def load_defaults(*, watched: bool = False) -> dict[str, Any]:
     path = defaults_path()
     if not path.exists():
         return {}
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = json.loads(read_all(path, encoding="utf-8"))
     if not isinstance(data, dict):
         raise ValueError("Module defaults must be an object")
     if watched:

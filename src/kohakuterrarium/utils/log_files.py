@@ -15,6 +15,7 @@ from typing import Any, NamedTuple
 
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.utils.config_dir import config_dir, config_path
+from kohakuterrarium.utils.file.atomic import read_all, write_json
 from kohakuterrarium.utils.logging import LOG_NAME, get_logger, log_dir
 from kohakuterrarium.utils.process.identity import is_running
 
@@ -54,7 +55,7 @@ def _parse(raw: Any) -> LogSettings:
 def load_settings() -> LogSettings:
     """The stored settings; a file that cannot be read keeps all log files."""
     try:
-        return _parse(json.loads(settings_path().read_text("utf-8")))
+        return _parse(json.loads(read_all(settings_path(), encoding="utf-8")))
     except FileNotFoundError:
         return LogSettings()
     except (OSError, ValueError):
@@ -64,9 +65,7 @@ def load_settings() -> LogSettings:
 def save_settings(values: dict[str, Any]) -> LogSettings:
     """Store ``values`` over the current settings; ``None`` brings a default back."""
     settings = _parse({**asdict(load_settings()), **values})
-    (config_dir() / "logs.json").write_text(
-        json.dumps(asdict(settings), indent=2), "utf-8"
-    )
+    write_json(config_dir() / "logs.json", asdict(settings))
     return settings
 
 

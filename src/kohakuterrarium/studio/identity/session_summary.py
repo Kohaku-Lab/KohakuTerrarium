@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.file.atomic import write_json
+from kohakuterrarium.utils.file.atomic import read_all, write_json
 from kohakuterrarium.utils.file.parsed import parse_known, read_known_to_change
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.switches import SUMMARY_SOURCE
@@ -64,7 +64,7 @@ def load_settings(*, apply_env: bool = True) -> SummarySettings:
     """
     try:
         path = settings_path()
-        found = json.loads(path.read_text("utf-8"))
+        found = json.loads(read_all(path, encoding="utf-8"))
         settings = parse_known(path, found, parse_settings)
     except (OSError, ValueError):
         settings = SummarySettings()

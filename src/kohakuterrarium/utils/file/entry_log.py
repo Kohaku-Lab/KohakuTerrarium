@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.utils.file.atomic import write_atomic
+from kohakuterrarium.utils.file.atomic import open_to_read, read_all, write_atomic
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -50,13 +50,13 @@ class EntryLog:
         return entries[::-1][: max(0, limit)]
 
     def _ends_with_newline(self) -> bool:
-        with open(self._path, "rb") as file:
+        with open_to_read(self._path) as file:
             file.seek(-1, 2)
             return file.read(1) == b"\n"
 
     def _read(self) -> list[dict[str, Any]]:
         try:
-            lines = self._path.read_bytes().splitlines()
+            lines = read_all(self._path).splitlines()
         except FileNotFoundError:
             return []
         entries: list[dict[str, Any]] = []

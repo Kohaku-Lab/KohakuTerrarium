@@ -19,7 +19,7 @@ from kohakuterrarium.errors import (
     NotFoundError,
 )
 from kohakuterrarium.utils.config_dir import MIRRORED_SESSIONS
-from kohakuterrarium.utils.file.atomic import write_atomic
+from kohakuterrarium.utils.file.atomic import read_all, write_atomic
 from kohakuterrarium.utils.file.computer import make_folder_in
 from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.file.versioned import lasting_path, version_in_name
@@ -239,7 +239,8 @@ def was_deleted(artifacts_dir: Path, filename: str) -> bool:
 def deleted_state(artifacts_dir: Path, filename: str) -> FileState | None:
     """The state a deleted artifact had, None when that is not known."""
     try:
-        said = _mark_of(artifact_target(artifacts_dir, filename)).read_text("ascii")
+        mark = _mark_of(artifact_target(artifacts_dir, filename))
+        said = read_all(mark, encoding="ascii")
         size, modified = map(int, said.split())
     except (OSError, ValueError):
         return None

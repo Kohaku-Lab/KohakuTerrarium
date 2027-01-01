@@ -14,7 +14,7 @@ from typing import Any, Protocol
 
 from kohakuterrarium.core.config.load import check_spawn_value
 from kohakuterrarium.utils.config_dir import config_dir, config_path
-from kohakuterrarium.utils.file.atomic import write_json
+from kohakuterrarium.utils.file.atomic import read_all, write_json
 from kohakuterrarium.utils.file.look import once, stat_of, state_of
 from kohakuterrarium.utils.file.parsed import parse_known, read_known_to_change
 
@@ -81,7 +81,7 @@ def _load() -> SpawnSettings:
             return SpawnSettings()
         stamp = (str(path), *state_of(stat))
         if _read is None or _read[0] != stamp:
-            found = json.loads(path.read_text("utf-8"))
+            found = json.loads(read_all(path, encoding="utf-8"))
             _read = (stamp, parse_known(path, found, parse_settings))
         return _read[1]
     except (OSError, ValueError):

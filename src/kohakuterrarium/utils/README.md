@@ -51,7 +51,8 @@ tasks and blocking calls.
 | `platform/disk_room.py` | `is_full`, `has_no_room`, `connect_still`: whether a disk has room, and reading a database without any |
 | `file/outlast.py` | `force_commits_to_disk`, `force_to_disk`: wait until the drive has what was written, so that a power cut does not take it |
 | `file/share.py` | `on_share`, `journal_mode`, `can_lock`, `on_this_computer`: databases on a network share go without a write-ahead log, and what can be made again is kept on this computer; `beside_program`: whether a file is on the drive the program runs from |
-| `file/private.py` | `write_private_text`, `restrict_to_owner`, `ensure_private_file`: secret files only their owner can read (POSIX); `SECRET_PLACES`: everything in the config folder that holds secrets |
+| `file/atomic.py` | `write_atomic`, `write_json`, `write_user_text`: a file is replaced as a whole. Windows refuses whoever opens it just then, so what KT replaces is read with `read_all`, `read_json` or `open_to_read`, which wait |
+| `file/private.py` | `write_private_text`, `read_private_text`, `restrict_to_owner`, `ensure_private_file`: secret files only their owner can read (POSIX); `SECRET_PLACES`: everything in the config folder that holds secrets |
 | `file/parsed.py` | `ParsedFile`: the content of a small settings file, parsed again only once it changed; `parse_known`, `read_known_to_change`: a small settings file in which a value that means nothing costs only itself; the log names it |
 | `process/identity.py` | Whether a recorded process id still names the process it was recorded for (`identity`, `match`): ids are reused |
 | `process/after_end.py` | Linux and macOS. `end_with_us`: a command ends when this process does, however that ends, until `may_go_on`; a small shell beside it sees to that. `leaving_nothing`: the same for a program that a library starts, such as an MCP server, and nothing it started outlives it |

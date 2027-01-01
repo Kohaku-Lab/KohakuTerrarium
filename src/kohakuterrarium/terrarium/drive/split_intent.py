@@ -8,7 +8,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from kohakuterrarium.terrarium.drive.store.store import SqliteDriveRepository
-from kohakuterrarium.utils.file.atomic import replace_file
+from kohakuterrarium.utils.file.atomic import read_all, replace_file
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.names import names_in
 from kohakuterrarium.utils.logging import get_logger
@@ -105,7 +105,7 @@ async def recover_split_intents(directory: str | Path) -> int:
         try:
             if not path.exists():
                 continue
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = json.loads(read_all(path, encoding="utf-8"))
             sessions = data["sessions"]
             if any(
                 not Path(session_path).is_file() for session_path in sessions.values()

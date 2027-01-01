@@ -24,6 +24,7 @@ from kohakuterrarium.packages.resolve import (
 )
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.studio.editors.codegen.module_class import tool_functions
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.wording.language import with_words
 
 # Framework plumbing is not part of the user-editable constructor surface.
@@ -351,7 +352,7 @@ def resolve_module_source(workspace_root: Path, module: str) -> str | None:
         try:
             p = resolve_package_path(module)
             if p.is_file():
-                return p.read_text(encoding="utf-8")
+                return read_all(p, encoding="utf-8")
         except Exception:
             return None
         return None
@@ -361,7 +362,7 @@ def resolve_module_source(workspace_root: Path, module: str) -> str | None:
         p = (workspace_root / p).resolve()
     if p.suffix == ".py" and p.is_file():
         try:
-            return p.read_text(encoding="utf-8")
+            return read_all(p, encoding="utf-8")
         except Exception:
             return None
 
@@ -371,7 +372,7 @@ def resolve_module_source(workspace_root: Path, module: str) -> str | None:
         candidate = workspace_root / (module.replace(".", "/") + ".py")
         if candidate.is_file():
             try:
-                return candidate.read_text(encoding="utf-8")
+                return read_all(candidate, encoding="utf-8")
             except Exception:
                 return None
 
@@ -387,7 +388,7 @@ def resolve_module_source(workspace_root: Path, module: str) -> str | None:
 
         if spec is not None and spec.origin and spec.origin.endswith(".py"):
             try:
-                return Path(spec.origin).read_text(encoding="utf-8")
+                return read_all(Path(spec.origin), encoding="utf-8")
             except Exception:
                 return None
 

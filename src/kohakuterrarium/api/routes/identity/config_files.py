@@ -31,7 +31,7 @@ from kohakuterrarium.llm.profiles.backends import (
 )
 from kohakuterrarium.llm.codex.image.budget import valid_image_count
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.file.atomic import write_atomic
+from kohakuterrarium.utils.file.atomic import read_all, write_atomic
 
 router = Router()
 
@@ -137,7 +137,7 @@ def _read_sync(name: str) -> ConfigFileContent:
             sha256=hashlib.sha256(b"").hexdigest(),
             kind=_kind_for(path),
         )
-    blob = path.read_bytes()
+    blob = read_all(path)
     try:
         text = blob.decode("utf-8")
     except UnicodeDecodeError as e:
@@ -224,7 +224,7 @@ def _write_sync(name: str, body: ConfigFileWrite) -> dict:
             path.exists() or name == "llm_profiles"
         ):
             actual = hashlib.sha256(
-                path.read_bytes() if path.exists() else b""
+                read_all(path) if path.exists() else b""
             ).hexdigest()
             if actual != body.sha256_expected:
                 raise HTTPException(409, "file changed externally since you opened it")

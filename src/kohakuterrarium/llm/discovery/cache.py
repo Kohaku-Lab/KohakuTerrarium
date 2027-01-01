@@ -40,7 +40,7 @@ from kohakuterrarium.packages.in_use import code_in_use
 from kohakuterrarium.utils.config_dir import config_dir, config_subdir
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
-from kohakuterrarium.utils.file.atomic import replace_file
+from kohakuterrarium.utils.file.atomic import read_all, replace_file
 
 httpx = deferred_module("httpx")
 
@@ -233,8 +233,7 @@ def _read_disk_snapshot(name: str, fingerprint: str) -> CatalogSnapshot | None:
         path = disk_path(name)
         if not path.is_file():
             return None
-        with open(path, encoding="utf-8") as stream:
-            payload = json.load(stream)
+        payload = json.loads(read_all(path, encoding="utf-8"))
         if not isinstance(payload, dict):
             return None
         stored = payload.get("fingerprint")

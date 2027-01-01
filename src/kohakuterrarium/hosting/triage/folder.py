@@ -3,7 +3,6 @@
 Every function here is blocking.
 """
 
-import json
 import os
 import platform
 import sys
@@ -26,6 +25,7 @@ from kohakuterrarium.utils.config_dir import (
     saved_sessions_dir,
     server_run_dir,
 )
+from kohakuterrarium.utils.file.atomic import read_json
 from kohakuterrarium.utils.file.private import SECRET_PLACES
 from kohakuterrarium.utils.logging import log_dir
 from kohakuterrarium.utils.network.host_api import ports
@@ -139,10 +139,7 @@ def _checkout() -> str:
 
 def _server(run: Path) -> str:
     """Whether a KT server runs here, and where."""
-    try:
-        state = json.loads((run / "web.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        state = {}
+    state = read_json(run / "web.json")
     state = state if isinstance(state, dict) else {}
     pid = state.get("pid")
     known = (

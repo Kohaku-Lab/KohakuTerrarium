@@ -19,7 +19,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
-from kohakuterrarium.utils.file.atomic import replace_file
+from kohakuterrarium.utils.file.atomic import open_to_read, read_all, replace_file
 from kohakuterrarium.utils.file.computer import device_name, kept_name
 from kohakuterrarium.utils.file.guard import FileReadState, check_read_before_write
 from kohakuterrarium.utils.file.text.change import lost_change, split_lines, text_change
@@ -41,7 +41,7 @@ def _change_to(path: Path, content: str) -> dict[str, Any]:
             return lost_change(path, "size")
         if is_not_text(path):
             return lost_change(path, "text")
-        before = encoding_of(path).decode(path.read_bytes())
+        before = encoding_of(path).decode(read_all(path))
     except FileNotFoundError:
         before = None
     except OSError:
@@ -58,7 +58,7 @@ def _bytes_of(path: Path, content: str) -> tuple[bytes, str]:
     encoding, newline = Encoding(), LF
     if path.exists() and not is_not_text(path):
         encoding = encoding_of(path)
-        with open(
+        with open_to_read(
             path, encoding=encoding.codec, errors="surrogateescape", newline=LF
         ) as file:
             newline = newline_of(file.readline())

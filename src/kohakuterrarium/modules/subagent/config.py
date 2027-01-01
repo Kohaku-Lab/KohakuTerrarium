@@ -5,6 +5,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.utils.file.atomic import read_all
 from kohakuterrarium.utils.limits import is_open
 from kohakuterrarium.utils.logging import get_logger
 
@@ -119,7 +120,7 @@ class SubAgentConfig:
         elif self.prompt_file and agent_path:
             prompt_path = agent_path / self.prompt_file
             if prompt_path.exists() and is_open(prompt_path):
-                prompt = prompt_path.read_text(encoding="utf-8")
+                prompt = read_all(prompt_path, encoding="utf-8")
             else:
                 # Missing prompt files must not leave the sub-agent without a role.
                 prompt = f"You are a {self.name} sub-agent."
@@ -130,7 +131,7 @@ class SubAgentConfig:
         if self.extra_prompt_file and agent_path:
             extra_path = agent_path / self.extra_prompt_file
             if extra_path.exists() and is_open(extra_path):
-                extra = extra_path.read_text(encoding="utf-8")
+                extra = read_all(extra_path, encoding="utf-8")
 
         if extra:
             prompt = f"{prompt}\n\n## Additional Instructions\n\n{extra}"

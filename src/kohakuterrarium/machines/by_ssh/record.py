@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.file.atomic import write_json
+from kohakuterrarium.utils.file.atomic import read_all, write_json
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -36,7 +36,7 @@ class ServerFile:
 
     def read(self) -> tuple[list[Server], list[Server]]:
         try:
-            said = json.loads(self.path.read_text(encoding="utf-8"))
+            said = json.loads(read_all(self.path, encoding="utf-8"))
             servers = [Server(**row) for row in said["servers"]]
             return servers, [Server(**row) for row in said.get("removed", ())]
         except FileNotFoundError:

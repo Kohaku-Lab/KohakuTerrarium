@@ -4,7 +4,7 @@ import secrets
 from pathlib import Path
 
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.file.private import write_private_text
+from kohakuterrarium.utils.file.private import read_private_text, write_private_text
 
 TOKEN_FILE = "host-token"
 
@@ -21,8 +21,7 @@ def save_host_token(token: str) -> None:
 
 def load_or_make_host_token() -> str:
     """The token this host made before, or a new one, kept for the next start."""
-    path = host_token_path()
-    token = path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+    token = read_private_text(host_token_path())
     if not token:
         token = secrets.token_urlsafe(24)
         save_host_token(token)

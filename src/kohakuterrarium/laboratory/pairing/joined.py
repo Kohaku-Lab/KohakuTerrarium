@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.utils.file.atomic import remove_file, write_json
+from kohakuterrarium.utils.file.atomic import read_all, remove_file, write_json
 from kohakuterrarium.utils.file.private import write_private_text
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.process.identity import Match, identity, match
@@ -47,16 +47,26 @@ class JoinedFile:
     def read(self) -> Joined | None:
         """The pairing; None without one that makes sense."""
         try:
-            return _joined(json.loads(self._path.read_text(encoding="utf-8")))
+            return self._present()
+        except OSError as exc:
+            logger.warning("the pairing cannot be read", error=type(exc).__name__)
+            return None
+
+    def _present(self) -> Joined | None:
+        """:meth:`read`, but raises ``OSError`` when it cannot be read."""
+        try:
+            return _joined(json.loads(read_all(self._path, encoding="utf-8")))
         except FileNotFoundError:
             return None
-        except (OSError, ValueError, KeyError, TypeError) as exc:
-            logger.warning("the pairing cannot be read", error=type(exc).__name__)
+        except (ValueError, KeyError, TypeError) as exc:
+            logger.warning("the pairing makes no sense", error=type(exc).__name__)
             return None
 
     def write(self, joined: Joined) -> None:
         """Keep a pairing in place of the one before, which is one of :meth:`left` then:
-        a host that did not know who came back gives the name back at the next time."""
+        a host that did not know who came back gives the name back at the next time.
+
+        Raises ``OSError`` when those that are kept cannot be read or written."""
         self.home.mkdir(parents=True, exist_ok=True)
         self._end_present(joined.id)
         write_private_text(self._path, json.dumps(asdict(joined), indent=2))
@@ -73,12 +83,20 @@ class JoinedFile:
     def left(self) -> list[Joined]:
         """The pairings that ended here, the last one first."""
         try:
-            kept = json.loads(self._left.read_text(encoding="utf-8"))
+            return self._former()
+        except OSError as exc:
+            logger.warning("former pairings cannot be read", error=type(exc).__name__)
+            return []
+
+    def _former(self) -> list[Joined]:
+        """:meth:`left`, but raises ``OSError`` when they cannot be read."""
+        try:
+            kept = json.loads(read_all(self._left, encoding="utf-8"))
             return [_joined(one) for one in kept]
         except FileNotFoundError:
             return []
-        except (OSError, ValueError, KeyError, TypeError) as exc:
-            logger.warning("former pairings cannot be read", error=type(exc).__name__)
+        except (ValueError, KeyError, TypeError) as exc:
+            logger.warning("former pairings make no sense", error=type(exc).__name__)
             return []
 
     def forget(self) -> None:
@@ -89,10 +107,10 @@ class JoinedFile:
         remove_file(self._state)
 
     def _end_present(self, next_id: str = "") -> None:
-        now = self.read()
+        now = self._present()
         if now is None or now.id == next_id:
             return
-        ended = [now, *(one for one in self.left() if one.id != now.id)]
+        ended = [now, *(one for one in self._former() if one.id != now.id)]
         kept = [asdict(one) for one in ended[:_MOST_LEFT]]
         write_private_text(self._left, json.dumps(kept, indent=2))
 
@@ -111,7 +129,7 @@ class JoinedFile:
         """``state``, ``why`` and since when (``at``), as noted last, and whether that
         worker ``runs``."""
         try:
-            said = json.loads(self._state.read_text(encoding="utf-8"))
+            said = json.loads(read_all(self._state, encoding="utf-8"))
             process = match(int(said["pid"]), str(said["process"] or ""), None)
         except (OSError, ValueError, KeyError, TypeError):
             return {"state": "", "why": "", "at": 0.0, "runs": False}

@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from kohakuterrarium.utils.deferred import load
-from kohakuterrarium.utils.file.private import write_private_text
+from kohakuterrarium.utils.file.private import read_private_text, write_private_text
 
 _ED25519 = "cryptography.hazmat.primitives.asymmetric.ed25519"
 _BYTES = 32
@@ -51,11 +51,13 @@ def is_signed(public: str, signature: str, side: str, *said: str) -> bool:
 
 
 def kept_key(path: Path) -> str:
-    """The private key in ``path``, made at the first use. Requires blocking."""
-    text = path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+    """The private key in ``path``, made at the first use. Requires blocking.
+
+    Raises ``OSError`` when it is there and cannot be read.
+    """
+    text = read_private_text(path)
     if not text:
         text = new_key()
-        path.parent.mkdir(parents=True, exist_ok=True)
         write_private_text(path, text + "\n")
     return text
 

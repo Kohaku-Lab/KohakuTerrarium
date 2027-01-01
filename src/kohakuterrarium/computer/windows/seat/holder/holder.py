@@ -10,6 +10,7 @@ from kohakuterrarium.computer.windows.seat import sessions
 from kohakuterrarium.computer.windows.seat.holder.words import words_in
 from kohakuterrarium.computer.windows.seat.powershell import POWERSHELL
 from kohakuterrarium.utils.file.atomic import (
+    read_all,
     read_json,
     write_atomic,
     write_json,
@@ -51,7 +52,7 @@ class Holder:
     def muted(self) -> bool:
         """Whether the user does not want to hear the seat."""
         try:
-            return self._wish.read_text("utf-8").strip() == "muted"
+            return read_all(self._wish, encoding="utf-8").strip() == "muted"
         except OSError:
             return False
 
@@ -86,7 +87,7 @@ class Holder:
     ) -> int:
         told = False
         while True:
-            said = self._said.read_text("utf-8")
+            said = read_all(self._said, encoding="utf-8")
             if "without the keyboard" in said and not told:
                 told = True
                 needs_click()
@@ -94,7 +95,7 @@ class Holder:
             if seat and "signed in" in said:
                 return seat
             if process.poll() is not None:
-                if "locked" in self._said.read_text("utf-8"):
+                if "locked" in read_all(self._said, encoding="utf-8"):
                     raise PlaceUnavailableError(LOCKED)
                 raise PlaceUnavailableError(HELD_ELSEWHERE if seat else NOT_OPENED)
             await asyncio.sleep(ASK_EVERY_S)
