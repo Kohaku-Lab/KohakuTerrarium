@@ -115,14 +115,30 @@ class EventDigestMixin:
                 self._digests[agent] = digest
 
     def _seq_events(
-        self, agent: str, start: int = 0, stop: int | None = None
+        self,
+        agent: str,
+        start: int = 0,
+        stop: int | None = None,
+        lost: list[int] | None = None,
     ) -> Iterator[tuple[int, Any]]:
-        """``(seq, event)`` for ``start <= seq < stop``, in sequence order."""
+        """``(seq, event)`` for ``start <= seq < stop``, in sequence order.
+
+        The sequences that have a row which cannot be read are added to ``lost``.
+        """
         rows = self._seq_index.rows(self.events, agent, start, stop)
-        seq_of = {key: seq for seq, key in rows}
-        keys = [key for _, key in rows]
-        for key, event in read_values(self.events, keys, what="event"):
-            yield seq_of[key], event
+        at = 0
+        for key, event in read_values(
+            self.events, [key for _, key in rows], what="event"
+        ):
+            passed = at
+            while rows[at][1] != key:
+                at += 1
+            if lost is not None and passed < at:
+                lost.extend(seq for seq, _ in rows[passed:at])
+            yield rows[at][0], event
+            at += 1
+        if lost is not None:
+            lost.extend(seq for seq, _ in rows[at:])
 
     def iter_events(
         self, agent: str, start: int, stop: int | None = None
@@ -154,7 +170,11 @@ class EventDigestMixin:
                 "Stored event digest unreadable", agent=agent, error=str(exc)
             )
             return None
-        if self._seq_index.count_below(self.events, agent, digest.seq) != digest.count:
+        recorded = self._seq_index.count_below(self.events, agent, digest.seq)
+        if recorded != digest.count + len(digest.lost):
+            return None
+        # A newer KT may read what an older one could not.
+        if digest.lost and self.get_events_at_seqs(agent, digest.lost):
             return None
         for anchor in (digest.first, digest.last):
             if anchor is None:
@@ -179,12 +199,14 @@ class EventDigestMixin:
                 digest = EventDigest()
             else:
                 saved = {table: digest.header()[table] for table in _TABLES}
-            total = self._seq_index.count(self.events, agent) - digest.count
+            total = self._seq_index.count(self.events, agent)
+            total -= digest.count + len(digest.lost)
             started = time.monotonic()
             if total >= BUILD_LOG_EVERY:
                 logger.info("Folding event digest", agent=agent, events=total)
             folded = 0
-            for seq, event in self._seq_events(agent, digest.seq):
+            lost: list[int] = []
+            for seq, event in self._seq_events(agent, digest.seq, lost=lost):
                 digest.fold(seq, event)
                 folded += 1
                 if self._readonly and folded % READ_CHUNK == 0:
@@ -193,8 +215,7 @@ class EventDigestMixin:
                     logger.info(
                         "Folding event digest", agent=agent, done=folded, events=total
                     )
-            if folded < total:
-                digest.regular = digest.complete = False
+            digest.lose(lost)
             if total >= BUILD_LOG_EVERY:
                 logger.info(
                     "Event digest folded",
@@ -266,8 +287,6 @@ class EventDigestMixin:
         with self._digest_lock:
             digest = self._digests.get(agent)
             if digest is None or digest.count < PERSIST_MIN_EVENTS:
-                return
-            if not digest.complete:
                 return
             saved = self._digest_saved.get(agent) or dict.fromkeys(_TABLES, 0)
             header = digest.header()

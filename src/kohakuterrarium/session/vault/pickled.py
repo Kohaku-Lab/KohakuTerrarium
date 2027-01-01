@@ -27,8 +27,20 @@ _PLAIN = {
     "numpy.core.numeric": _ARRAYS,
     "pathlib": _PATHS,
     "pathlib._local": _PATHS,
-    "uuid": {"SafeUUID", "UUID"},
+    "uuid": {"UUID"},
     "zoneinfo": {"ZoneInfo"},
+}
+# The flag of a class that nothing can be written to.
+_FIXED = 1 << 8
+# Parts of a message, which KT before 3.0 saved as objects; they are read as dicts.
+_PARTS = "kohakuterrarium.api.schemas"
+_PART_NAMES = {
+    "ContentMetaPayload",
+    "FilePartPayload",
+    "FilePayload",
+    "ImagePartPayload",
+    "ImageUrlPayload",
+    "TextPartPayload",
 }
 
 
@@ -41,22 +53,77 @@ def _scalar(dtype: Any, data: bytes) -> Any:
     return import_module("numpy").frombuffer(data, dtype)[0]
 
 
+class _Part:
+    """Stands for the class of a saved part of a message, whose objects are dicts."""
+
+    def __new__(cls) -> dict[str, Any]:
+        return {}
+
+
+class _HasPartsError(Exception):
+    """A pickled value holds parts of a message."""
+
+
+def _plain_class(module: str, name: str) -> Any:
+    """What a pickle gets for a name it asks for."""
+    # Pickles of the oldest protocols call it so.
+    module = "builtins" if module == "__builtin__" else module
+    if name not in _PLAIN.get(module, ()):
+        raise NotPlainError(f"it needs {module}.{name}, which is no plain data")
+    if name == "scalar":
+        return _only_called(_scalar)
+    # ``pathlib._local`` is there in some versions of Python only.
+    home = "pathlib" if name in _PATHS else module
+    return _only_called(getattr(import_module(home), name))
+
+
+def _only_called(thing: Any) -> Any:
+    """``thing`` in a form that a value can call and not write to: the whole process has it."""
+    if not isinstance(thing, type):
+        return type(thing).__call__.__get__(thing)
+    # A class with a ``__setstate__`` of its own takes a state for its objects alone.
+    is_kept = thing.__flags__ & _FIXED or hasattr(thing, "__setstate__")
+    return thing if is_kept else type.__call__.__get__(thing)
+
+
 class _PlainUnpickler(pickle.Unpickler):
     def find_class(self, module: str, name: str) -> Any:
-        # Pickles of the oldest protocols call it so.
-        module = "builtins" if module == "__builtin__" else module
-        if name not in _PLAIN.get(module, ()):
-            raise NotPlainError(f"it needs {module}.{name}, which is no plain data")
-        if name == "scalar":
-            return _scalar
-        # ``pathlib._local`` is there in some versions of Python only.
-        home = "pathlib" if name in _PATHS else module
-        return getattr(import_module(home), name)
+        if module == _PARTS and name in _PART_NAMES:
+            raise _HasPartsError
+        return _plain_class(module, name)
+
+
+class _PartsUnpickler(pickle._Unpickler):
+    """Reads the parts of a message as dicts; slower, for the values that have some."""
+
+    dispatch = dict(pickle._Unpickler.dispatch)
+
+    def find_class(self, module: str, name: str) -> Any:
+        if module == _PARTS and name in _PART_NAMES:
+            return _Part
+        return _plain_class(module, name)
+
+    def load_build(self) -> None:
+        if self.stack[-2] is _Part:
+            raise NotPlainError("it writes to the class of a part of a message")
+        if type(self.stack[-2]) is not dict:
+            super().load_build()
+            return
+        state = self.stack.pop()
+        if type(state) is not dict:
+            raise NotPlainError("a part of a message has no fields")
+        for name in ("__dict__", "__pydantic_extra__"):
+            self.stack[-1].update(state.get(name) or {})
+
+    dispatch[pickle.BUILD[0]] = load_build
 
 
 def plain_loads(data: bytes) -> Any:
     """The value in ``data``; :class:`NotPlainError` when it holds more than data."""
-    return _PlainUnpickler(io.BytesIO(data)).load()
+    try:
+        return _PlainUnpickler(io.BytesIO(data)).load()
+    except _HasPartsError:
+        return _PartsUnpickler(io.BytesIO(data)).load()
 
 
 _loads = pickle.loads
