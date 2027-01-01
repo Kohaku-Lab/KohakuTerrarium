@@ -6,6 +6,7 @@ import { nextTick } from "vue"
 
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import { useChatStore } from "@/features/chat/store/chat"
+import { SETTLE_MS } from "@/state/waiting/useSettledTap"
 
 const ASK = {
   id: "q1",
@@ -169,7 +170,12 @@ describe("the messages of a creature whose machine is away", () => {
   })
 
   it("a question can be answered meanwhile, and says when the machine gets it", async () => {
+    vi.useFakeTimers()
     const w = row(2)
+    await nextTick()
+    vi.advanceTimersByTime(SETTLE_MS)
+    vi.useRealTimers()
+    await nextTick()
     const buttons = () => w.findAll("button").filter((b) => b.text() === "Allow")
     expect(buttons()).toHaveLength(1)
     store.awayByTab = { far: "desk" }
