@@ -55,7 +55,7 @@
         </el-button>
       </template>
     </template>
-    <DirectoryPickerDialog v-model="pickingFolder" :on-node="onNode" @pick="onFolder" />
+    <DirectoryPickerDialog v-model="pickingFolder" purpose="package" :on-node="onNode" @pick="onFolder" />
   </el-dialog>
 </template>
 

@@ -822,6 +822,35 @@ select:not([multiple], [size], .appearance-none) {
   }
 }
 
+/* ===== Dialogs in a low window ======================================
+ *
+ * A dialog is never higher than the window: its middle scrolls, its title and the keys at
+ * its end stay in sight. The air above it is the first to give way. */
+@media (min-width: 768px) and (min-height: 481px), (min-width: 768px) and (pointer: fine) {
+  .el-overlay-dialog > .el-dialog:not(.is-fullscreen) {
+    --el-dialog-margin-top: clamp(1rem, 50vh - 17rem, 15vh);
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - var(--el-dialog-margin-top) - 1rem);
+    margin-bottom: 1rem;
+  }
+  .el-overlay-dialog > .el-dialog.is-align-center:not(.is-fullscreen) {
+    max-height: calc(100dvh - 2rem);
+    margin-bottom: auto;
+  }
+  /* The ring around a field that has the focus needs room in what scrolls. */
+  .el-overlay-dialog > .el-dialog:not(.is-fullscreen) > .el-dialog__body {
+    flex: 0 1 auto;
+    min-height: 0;
+    margin: -4px;
+    padding: 4px;
+    overflow-y: auto;
+  }
+  .el-overlay-dialog > .el-dialog > :is(.el-dialog__header, .el-dialog__footer) {
+    flex: none;
+  }
+}
+
 /* ===== Mobile dialogs / drawers → fullscreen ========================
  *
  * Element Plus dialogs hardcode pixel widths (520-820px) per component.

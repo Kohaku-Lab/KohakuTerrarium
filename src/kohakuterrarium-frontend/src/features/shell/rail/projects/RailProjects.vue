@@ -22,7 +22,7 @@
     <div v-if="!empty" class="relative flex-1 min-h-[16px]" data-test="projects-tail-dropzone" @dragleave="dragLeaveTail" @dragover.stop="dragOverTail" @drop.stop="dropOnTail" />
 
     <FolderSheet v-if="isCompact && pickerOpen" :depth="1" :title="t('lab.rail.projects.add')" @close="pickerOpen = false" @pick="onFolder" />
-    <DirectoryPicker v-else-if="!isCompact && pickerUsed" v-model="pickerOpen" @pick="onPick" />
+    <DirectoryPicker v-else-if="!isCompact && pickerUsed" v-model="pickerOpen" purpose="project" @pick="onPick" />
     <NewSession v-if="newIn" :key="newIn.id" :initial-pwd="newIn.path" :initial-node="projectNode(newIn) || undefined" @close="newIn = null" />
   </div>
 </template>
