@@ -83,6 +83,21 @@ describe("a queued message", () => {
     expect(stop).toHaveBeenCalledTimes(stops)
   })
 
+  it.each(["", "sent now"])("waits for an answer that is on its way %s", async (alone) => {
+    const { chat, ids } = await busy("next")
+    answerHistory([], { is_processing: false })
+    const stop = vi.spyOn(terrariumAPI, "interruptCreature").mockResolvedValue({})
+    const payload = { prompt: "Name?" }
+    frame(chat, "ask_text", { event_id: "ev_1", interactive: true, payload })
+    chat.submitUIReply("main", "ev_1", "submit", { text: "Old Tom" })
+    const sent = chat.interrupt("main", { sendNow: alone && ids[0] })
+    await Promise.resolve()
+    expect(stop).not.toHaveBeenCalled()
+    frame(chat, "ui_reply_ack", { event_id: "ev_1", status: "accepted" })
+    await sent
+    expect(stop).toHaveBeenCalledTimes(1)
+  })
+
   it("stays while a silent machine keeps it waiting, and the user is told", async () => {
     const { chat, queue, ids } = await busy("hold")
     frame(chat, "input_waits", { event_id: ids[0], machine: "desk" })

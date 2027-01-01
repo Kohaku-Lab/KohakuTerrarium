@@ -9,8 +9,11 @@
 
 import { markRaw } from "vue"
 
-// The stop button waits no longer than this for a change that is on its way.
+// A stop waits no longer than this for what is on its way.
 const STOP_WAITS_MS = 1000
+
+const inTime = (answers) =>
+  Promise.race([Promise.all(answers), new Promise((done) => setTimeout(done, STOP_WAITS_MS))])
 
 export const queueChangeActions = {
   /**
@@ -79,19 +82,29 @@ export const queueChangeActions = {
 
   /**
    * What to wait for before the turn of `tab` is stopped, as that goes another way to
-   * the server than the changes of what waits: null for nothing. With `sendNow`, the id
-   * of the message that goes next, it gives false when a turn had that one unchanged.
+   * the server than answers and the changes of what waits: null for nothing. With
+   * `sendNow`, the id of the message that goes next, it gives false when a turn had that
+   * one unchanged.
    */
-  _changesArrive(tab, sendNow) {
-    const open = [...(this._queueChanges?.values() || [])].filter(
-      (entry) => entry.tab === tab && (!sendNow || entry.frame.event_id === sendNow),
-    )
-    if (!open.length) return null
-    const answers = Promise.all(open.map((entry) => entry.answer))
-    if (!sendNow)
-      return Promise.race([answers, new Promise((done) => setTimeout(done, STOP_WAITS_MS))])
-    // Another change may have taken the place of this one meanwhile.
-    return answers.then(([made]) => this._changesArrive(tab, sendNow) ?? made !== false)
+  _arrivesFirst(tab, sendNow) {
+    const answers = this._answersUnderWay(tab)
+    if (sendNow) {
+      const change = this._changeUnderWay(sendNow)
+      if (!answers.length) return change
+      return inTime(answers).then(() => change)
+    }
+    const changes = [...(this._queueChanges?.values() || [])].filter((one) => one.tab === tab)
+    const all = [...answers, ...changes.map((one) => one.answer)]
+    return all.length ? inTime(all) : null
+  },
+
+  /** Whether the change of a queued message was made, once that is known; null without one. */
+  _changeUnderWay(eventId) {
+    const entry = this._queueChanges?.get(eventId)
+    // Another change may take the place of this one meanwhile.
+    return entry
+      ? entry.answer.then((made) => this._changeUnderWay(eventId) ?? made !== false)
+      : null
   },
 
   _askNow(entry) {
