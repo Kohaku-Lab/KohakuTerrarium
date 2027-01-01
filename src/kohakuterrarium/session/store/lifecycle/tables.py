@@ -40,6 +40,14 @@ TABLE_NAMES: tuple[str, ...] = (
 )
 
 
+# How each of them is made, by KohakuVault and where KT makes a file without it.
+_NOTES_SQL = (
+    "CREATE TABLE kohakuvault_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);"
+)
+TABLES_SQL = _NOTES_SQL + "".join(
+    f"CREATE TABLE {name} (key BLOB PRIMARY KEY NOT NULL, value BLOB NOT NULL);"
+    for name in TABLE_NAMES
+)
 # Memory of one open file, for the writer and for each of its readers. SQLite takes
 # it as pages are touched.
 _SIZES = {
