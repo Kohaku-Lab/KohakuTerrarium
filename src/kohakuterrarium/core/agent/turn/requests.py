@@ -24,6 +24,7 @@ from kohakuterrarium.core.conversation.slips import (
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.incoming.listening import note_listening
 from kohakuterrarium.core.incoming.viewing import note_viewing
+from kohakuterrarium.core.incoming.readers import note_readers
 from kohakuterrarium.core.incoming.ways import note_ways
 from kohakuterrarium.core.slips.model import Pair, Slip
 from kohakuterrarium.core.tools.output import render_content_text
@@ -98,6 +99,8 @@ class AgentRequestsMixin:
         # The turn and branch that "Send now" cut off, until the next message of the
         # user names its requests; ``(None,)`` when it was written on none.
         self._cut_off: tuple[Pair | None] | None = None
+        # The places where others read the answer of this turn, and who asked there.
+        self.read_along: dict[str, list[dict[str, Any]]] = {}
 
     def _open_requests(
         self, events: list[TriggerEvent], begun: int, cut: list[TriggerEvent]
@@ -109,6 +112,7 @@ class AgentRequestsMixin:
         """
         note_viewing(self, events)
         note_ways(self, events)
+        note_readers(self, events, opens=True)
         note_listening(self, events)
         primary = events[0]
         if (primary.context or {}).get("rerun"):

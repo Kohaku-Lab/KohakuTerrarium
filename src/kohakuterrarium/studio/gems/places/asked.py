@@ -23,6 +23,8 @@ def note(state: GemState, letter: dict[str, Any]) -> None:
     if letter.get("asked_by"):
         kept = ("seq", "place", "asked_by", "asked")
         entry = {key: letter[key] for key in kept}
+        if letter.get("user_asks"):
+            entry["user_asks"] = True
         if letter.get("room"):
             entry |= {"room": True, "by_user": True}
         state.asked.append(entry)
@@ -70,6 +72,8 @@ def _news(place: str, letters: list[dict[str, Any]]) -> dict[str, Any]:
         "path": "",
         "room": any(one.get("room") for one in letters),
         "by_user": any(one.get("by_user") for one in letters),
+        "askers": list(names),
+        "user_asks": all(one.get("user_asks") for one in letters),
         "creature": ", ".join(names),
         "text": "\n".join(one["asked"] for one in letters),
     }

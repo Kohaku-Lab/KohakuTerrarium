@@ -1,13 +1,14 @@
 """What the plugin of a Gem works with: its words, its list, and the whole KT."""
 
 import asyncio
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
 from kohakuterrarium.builtins.plugins.gems.specs import BOOK_TOOL
+from kohakuterrarium.core.incoming.readers import who_reads
 from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.looks.made import MadeLooks, looks_folder
@@ -212,6 +213,8 @@ class Desk:
             outcome = here or await self._manage.call(
                 caller, name, args, book=self, worker=self._gem.settings.worker
             )
+        if name == "kt_look" and (readers := who_reads(self.agent)):
+            outcome = replace(outcome, text=f"{outcome.text}\n\n{readers}")
         if outcome.room:
             state, room = self._gem.state, outcome.room
             answered(state, room["room"], room["held_for"])
