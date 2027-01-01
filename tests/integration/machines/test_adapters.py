@@ -1592,12 +1592,18 @@ class TestWorkerSessionResume:
         # Every resume sends the file: one of them, the first if not said, is held there.
         send, sent = remote_transfer.stream_write_path, []
         held, go_on = asyncio.Event(), asyncio.Event()
+        # Set once a stop or an end has that one give way.
+        gave_way = asyncio.Event()
 
         async def send_when_told(*args, **kwargs):
             sent.append(args)
             if len(sent) == go_on.at:
                 held.set()
-                await go_on.wait()
+                try:
+                    await go_on.wait()
+                except asyncio.CancelledError:
+                    gave_way.set()
+                    raise
             if len(sent) <= go_on.fails:
                 raise ConnectionError("the machine is gone")
             return await send(*args, **kwargs)
@@ -1606,6 +1612,7 @@ class TestWorkerSessionResume:
             sent.clear()
             held.clear()
             go_on.clear()
+            gave_way.clear()
             go_on.fails, go_on.at = fails, at
 
         monkeypatch.setattr(remote_transfer, "stream_write_path", send_when_told)
@@ -1796,8 +1803,7 @@ class TestWorkerSessionResume:
             await cluster.start_worker("w1")
             await asyncio.wait_for(held.wait(), 30)
             stop = asyncio.create_task(http.delete(f"/active/terrariums/{graph_id}"))
-            await asyncio.sleep(0.2)
-            go_on.set()
+            await asyncio.wait_for(gave_way.wait(), 30)
             stopped = await stop
             assert stopped.status_code == 200, stopped.text
             assert engine().list_graphs() == []
@@ -1815,8 +1821,7 @@ class TestWorkerSessionResume:
             end = asyncio.create_task(
                 http.post(f"/sessions/open/{row['conversation_id']}/end")
             )
-            await asyncio.sleep(0.2)
-            go_on.set()
+            await asyncio.wait_for(gave_way.wait(), 30)
             ended = await end
             assert ended.status_code == 200, ended.text
             await host_nodes.take_in(cluster.service, "w1")

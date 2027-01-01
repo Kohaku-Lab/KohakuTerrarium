@@ -64,7 +64,7 @@ def _make_session(folder: Path, name: str, preview: str = "hello world") -> Path
     return path
 
 
-@pytest.mark.parametrize("action", ["delete", "clear", "close", "update"])
+@pytest.mark.parametrize("action", ["delete", "clear", "close", "update", "older"])
 def test_scan_does_not_undo_mutations_or_outlive_close(
     idx, session_dir, monkeypatch, action
 ):
@@ -90,10 +90,12 @@ def test_scan_does_not_undo_mutations_or_outlive_close(
                 assert not idx.delete(path.name)
             elif action == "clear":
                 idx.clear()
-            elif action == "update":
-                newer = original(path)
-                newer.preview = "said meanwhile"
-                idx.upsert(newer)
+            elif action in ("update", "older"):
+                row = original(path)
+                row.preview = "said meanwhile"
+                if action == "older":
+                    row.preview, row.file_mtime = "said before", 1.0
+                idx.upsert(row)
             else:
                 closing = pool.submit(idx.close)
                 with pytest.raises(TimeoutError):
@@ -106,8 +108,8 @@ def test_scan_does_not_undo_mutations_or_outlive_close(
             with pytest.raises(RuntimeError, match="closed"):
                 reconcile(idx, session_dir)
         else:
-            left = ["said meanwhile"] if action == "update" else []
-            assert [row["preview"] for row in idx.rows()] == left
+            left = {"update": ["said meanwhile"], "older": ["hello world"]}
+            assert [row["preview"] for row in idx.rows()] == left.get(action, [])
 
 
 # ── read_entry_from_disk ─────────────────────────────────────────
