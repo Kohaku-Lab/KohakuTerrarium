@@ -125,6 +125,17 @@ class App(KohakuApp):
         super().__init__(**given)
         App.newest = self
 
+    async def run_dialog_async(self, spec, timeout=None, on_open=None, **how):
+        """The dialog is drawn before what its opening changes around it, as it is when
+        the computer is slow."""
+
+        def opened(node) -> None:
+            self.sync()
+            if on_open is not None:
+                on_open(node)
+
+        return await super().run_dialog_async(spec, timeout, opened, **how)
+
 
 class _EchoTool(BaseTool):
     """DIRECT tool returning its bracket body."""

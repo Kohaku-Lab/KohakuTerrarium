@@ -5,6 +5,7 @@ A session file is opened once per change of the file, and only to be read.
 
 import os
 import time
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -29,8 +30,8 @@ class Shelf:
     """Pearl rows, the listing row of each session by name, and what is left to read.
 
     Of two copies of a pearl, that of the newest session comes first. ``unread``
-    counts the sessions that did not fit into the time of this call. ``places`` has the
-    index and the file name of each session.
+    counts the sessions that did not fit into the time of this call, and those that
+    somebody is just opening. ``places`` has the index and the file name of each session.
     """
 
     pearls: list[dict[str, Any]]
@@ -60,12 +61,13 @@ def collect_pearls(joined: JoinedIndex, *, seconds: float) -> Shelf:
         if not row.get("damage") and not _is_current(known[at], stamp):
             due.append((at, index, path, stamp))
     due.sort(key=lambda one: known[one[0]] is not None)
-    read = 0
-    for at, index, path, stamp in due:
-        if read and time.monotonic() >= until:
+    unread = len(due)
+    for number, (at, index, path, stamp) in enumerate(due):
+        if number and time.monotonic() >= until:
             break
-        read += 1
-        known[at] = _read(index, path, stamp, known[at]) or known[at]
+        with suppress(SessionNotReadyError):
+            known[at] = _read(index, path, stamp, known[at]) or known[at]
+            unread -= 1
     pearls: list[dict[str, Any]] = []
     sessions: dict[str, dict[str, Any]] = {}
     places: dict[str, tuple[SessionIndex, str]] = {}
@@ -75,7 +77,7 @@ def collect_pearls(joined: JoinedIndex, *, seconds: float) -> Shelf:
             places[row["name"]] = (index, row["filename"])
             pearls += [{**pearl, "session": row["name"]} for pearl in found]
     pearls.sort(key=lambda pearl: pearl.get("made_at") or 0, reverse=True)
-    return Shelf(pearls, sessions, len(due) - read, places)
+    return Shelf(pearls, sessions, unread, places)
 
 
 def pearls_in(index: SessionIndex, row: dict[str, Any]) -> list[dict[str, Any]]:
@@ -84,7 +86,8 @@ def pearls_in(index: SessionIndex, row: dict[str, Any]) -> list[dict[str, Any]]:
     stamp = _stamp(path)
     known = _of_this_version(index.known_pearls(row["filename"]))
     if not row.get("damage") and not _is_current(known, stamp):
-        known = _read(index, path, stamp, known) or known
+        with suppress(SessionNotReadyError):
+            known = _read(index, path, stamp, known) or known
     return (known or {}).get("pearls") or []
 
 
@@ -146,12 +149,15 @@ def _read(
 ) -> dict[str, Any] | None:
     """Read and keep the pearls of one file.
 
-    An unreadable file keeps what is known of it and is tried again later.
+    An unreadable file keeps what is known of it and is tried again later. Raises
+    :class:`SessionNotReadyError` for one that somebody is just opening.
     """
     record: dict[str, Any] = {"stamp": stamp}
     try:
         record["pearls"] = pearls_of_file(path)
-    except (SessionNotReadyError, FileNotFoundError) as exc:
+    except SessionNotReadyError:
+        raise
+    except FileNotFoundError as exc:
         logger.debug("Pearls not read", path=str(path), error=str(exc))
         return None
     except Exception as exc:  # noqa: BLE001 - one session never hides the others

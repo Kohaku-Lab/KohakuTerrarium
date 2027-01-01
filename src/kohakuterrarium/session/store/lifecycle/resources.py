@@ -175,6 +175,8 @@ class StoreResourceMixin:
         self._writer_lock = None
         # Set once the file is closed.
         self._let_go = threading.Event()
+        # Set once the store takes work, or could not be opened.
+        self._opening_over = threading.Event()
         # The file with all tables; None until it is open.
         self._vault: Vault | None = None
         self._locks_writers, self._brief = writer_lock, brief
@@ -188,6 +190,7 @@ class StoreResourceMixin:
                 self._writer_lock = acquire_writer_lock(self._path, brief=brief)
         except BaseException:
             unregister_open_store(self._path, self)
+            self._opening_over.set()
             self._hold.close()
             self._finish_resource_lease(True)
             raise
@@ -211,6 +214,7 @@ class StoreResourceMixin:
             finally:
                 self._writer_lock = None
                 unregister_open_store(self._path, self)
+                self._opening_over.set()
                 self._finish_resource_lease(released)
 
     def _finish_resource_lease(self, source_released: bool) -> None:
@@ -226,6 +230,10 @@ class StoreResourceMixin:
             # The folder of a drive that went away has no name to wait by.
             with suppress(OSError):
                 note_leaving(self._path, self)
+
+    def wait_opened(self, seconds: float) -> bool:
+        """Wait until the opening of this store is over, also by a failure (blocking)."""
+        return self._opening_over.wait(seconds)
 
     def wait_closed(self, seconds: float) -> bool:
         """Wait until a store that is closing has its file whole and closed (blocking)."""

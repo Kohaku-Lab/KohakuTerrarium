@@ -24,6 +24,8 @@ Many thanks to @SLAPaper, who asked for the sessions of a project to come first 
 - A Gems, and an agent that manages KT, hears again from the creatures on other machines, and what those write to it arrives. Before, neither worked while a session ran on this computer too.
 - In a team on several machines, a message said at the moment its channel gets another name arrives. Before, it could be given up.
 - On Windows, a picture you have just given arrives also while a virus scanner still has it open.
+- The extra `media` leaves out PyAV 19.2.0, which came out today and cannot write a stereo recording as MP3. Where it is installed already, KohakuTerrarium offers to download a version that can.
+- A pearl that a creature on another machine made leaves the list as soon as you delete it. Before, it could stay there for up to ten minutes.
 - At an address for paired devices, what a package adds to the page shows its words.
 - The icons of what is chosen and of buttons stay bright where Chrome darkens pages by itself.
 - The arrow that folds the list of recent conversations points the right way.

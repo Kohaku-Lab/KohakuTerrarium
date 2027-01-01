@@ -190,7 +190,7 @@ browser-use = [
 # Opens every kind of sound and video. It holds FFmpeg with GPL parts, so nothing that is
 # packaged includes it: KT downloads it when the user asks for it.
 media = [
-    "av>=14.2.0",
+    "av>=14.2.0,!=19.2.0",
 ]
 
 # The program beside a creature's Linux screen. The Docker desktop brings its own.
@@ -227,7 +227,7 @@ dev = [
     "psutil>=5.9",
     "keyring>=25.0.0",
     "python-xlib>=0.33",
-    "av>=14.2.0",
+    "av>=14.2.0,!=19.2.0",
     # Starlette 1.2+ uses HTTPX2 for TestClient and deprecates the HTTPX fallback.
     "httpx2>=2.0.0",
     "black>=26.3.0",

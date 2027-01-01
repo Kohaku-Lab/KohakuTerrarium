@@ -27,6 +27,7 @@ from kohakuterrarium.llm.media.reference import DELETED_PICTURE
 from kohakuterrarium.llm.media.stored import KEPT_FOLDER
 from kohakuterrarium.session.artifact_sync import receive
 from kohakuterrarium.session.conversation.chosen import persist_branch_view
+from kohakuterrarium.session.pearls import shelf
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.pearls.shelf import pearls_of_file
 from kohakuterrarium.session.pearls.told import NOTED_BY
@@ -43,6 +44,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from tests.helpers.machines.host_and_worker import another_worker, host_and_worker
 from tests.helpers.creatures.pearl_pages import pearl_pages
+from tests.helpers.sessions.slow_opening import being_opened
 from tests.helpers.waiting import wait_for_answer, wait_until
 
 pytestmark = pytest.mark.timeout(60)
@@ -442,6 +444,17 @@ async def test_a_pearl_of_another_machine_is_deleted_there_and_in_the_copy_here(
         gone = await http.delete(place("Third"))
         assert gone.json() == {"node": "", "node_waits": False}
         assert [texts(one) for one in folders] == [{"# Fourth"}] * 2
+        # Also while the copy here is just being opened, as for what was still on its way.
+        await one.leave()
+        one.service.mirror.release(there.session_id)
+        file = copy.with_suffix(".kohakutr")
+        with monkeypatch.context() as short:
+            # When that takes long the list says that it has yet to read it.
+            short.setattr(shelf, "OPENING_SECONDS", 0)
+            async with being_opened(file, monkeypatch, writes=True):
+                assert (await http.get("/api/pearls")).json()["unread"] == 1
+        async with being_opened(file, monkeypatch, writes=True, until_asked=True):
+            assert await titles() == {"Fourth"}
         assert await titles() == {"Fourth"}
 
 

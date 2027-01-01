@@ -110,6 +110,7 @@ class SessionStore(
             self._discard_failed_open()
             raise
         self._ready = True
+        self._opening_over.set()
         logger.debug("SessionStore opened", path=self._path)
 
     def _restore_counters(self) -> None:
