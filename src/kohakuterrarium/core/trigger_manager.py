@@ -84,6 +84,8 @@ class TriggerManager:
         # The store of a session that comes back, while it is not attached yet.
         self.returns_to: Any = None
         self._agent_name: str = ""
+        # What a trigger has fired and no turn has taken yet, by trigger.
+        self._fired: dict[str, Any] = {}
         # When the intervals end that ran in the session before, by trigger.
         self.ends_before: dict[str, float] = {}
         # Saved triggers that are not made here and stay in the session.
@@ -162,7 +164,7 @@ class TriggerManager:
             trigger.go_on(ends)
 
     def save_ends(self) -> None:
-        """Keep in the session when each interval ends that runs now."""
+        """Keep in the session when each timer is due next."""
         if self._session_store is None:
             return
         ends = {
@@ -177,6 +179,17 @@ class TriggerManager:
             self._session_store.save_state(self._agent_name, timer_ends=ends)
         except Exception as e:
             logger.warning("Failed to save when timers end", error=str(e))
+
+    def taken(self, events: Iterable[Any]) -> None:
+        """A turn has put ``events`` into the conversation."""
+        for trigger_id, fired in [*self._fired.items()]:
+            if not any(event is fired for event in events):
+                continue
+            del self._fired[trigger_id]
+            if (
+                heard := getattr(self._triggers.get(trigger_id), "heard", None)
+            ) is not None:
+                heard()
 
     @contextmanager
     def restoring(self) -> Iterator[None]:
@@ -268,6 +281,7 @@ class TriggerManager:
         trigger = self._triggers.pop(trigger_id, None)
         if trigger is None:
             return False
+        self._fired.pop(trigger_id, None)
         if trigger_id in self._configured:
             self._configured.discard(trigger_id)
             self._dropped.add(trigger_id)
@@ -422,6 +436,7 @@ class TriggerManager:
             await trigger.stop()
         self._tasks.clear()
         self._triggers.clear()
+        self._fired.clear()
         self._created_at.clear()
         logger.debug("All triggers stopped")
 
@@ -487,6 +502,7 @@ class TriggerManager:
                         self._fire_notification(trigger_id, event)
                         await self._process_event(event)
                         continue
+                    self._fired[trigger_id] = event
                     turn_end = self._post_firing(trigger_id, event)
                     self._post_backlog(trigger_id, trigger)
                     if unpaced >= MAX_UNPACED_FIRINGS:

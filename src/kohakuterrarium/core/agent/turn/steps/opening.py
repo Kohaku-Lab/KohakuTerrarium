@@ -93,6 +93,7 @@ class AgentOpeningMixin:
             messages = self.controller.messages_of(events) if events else []
         for env in (*heard.events, *also):
             env.told = True
+        self.trigger_manager.taken([env.event for env in (*heard.events, *also)])
         return Written(messages, also)
 
     def _keeping_apart(self) -> AbstractContextManager:
