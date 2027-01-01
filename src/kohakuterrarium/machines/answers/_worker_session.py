@@ -31,7 +31,7 @@ from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.readonly.ends import has_more_than
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
+from kohakuterrarium.session.store.lifecycle.open import finish_owned
 from kohakuterrarium.session.sync.ask import (
     announce_copy,
     mirror_ends,
@@ -44,6 +44,7 @@ from kohakuterrarium.session.sync.send import SessionEventTee
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.session.autosession import (
     MintedSession,
+    open_minted,
     sweep_session_dir,
 )
 from kohakuterrarium.terrarium.session.observers import observe_session_stores
@@ -656,7 +657,6 @@ class WorkerSessionAttacher:
     async def _open_store(self, graph_id: str, creature) -> MintedSession:
         """Open the graph's store with its metadata written, on a thread."""
         path = self._session_dir / f"{graph_id}.kohakutr"
-        created = not path.exists()
 
         def opener() -> SessionStore:
             sweep_session_dir(self._engine)
@@ -668,7 +668,7 @@ class WorkerSessionAttacher:
                 raise
             return store
 
-        return MintedSession(await open_owned_store(opener), created, None)
+        return await open_minted(path, opener)
 
     def _bind(self, creature, graph_id: str, store: SessionStore) -> None:
         """Point the creature at ``store`` and see that the graph has a tee."""

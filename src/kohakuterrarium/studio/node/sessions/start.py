@@ -12,7 +12,6 @@ from kohakuterrarium.core.trigger_manager import CLOCK_RESTS
 from kohakuterrarium.hypha.saved import placed_as
 from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.lifecycle.open import open_owned_store
 from kohakuterrarium.studio.node.sessions.handles import session_handle
 from kohakuterrarium.studio.persistence.kept_keys import drop_unused, keys_of
 from kohakuterrarium.studio.sessions import index_hooks as _index_hooks
@@ -32,10 +31,12 @@ from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.recipe.again import said_by_recipe
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.session.autosession import (
+    MintedSession,
     announce_opening,
     default_session_dir,
     end_failed_session,
     open_drives,
+    open_minted,
 )
 from kohakuterrarium.terrarium.session.joined_name import write_name
 from kohakuterrarium.utils.logging import get_logger
@@ -256,22 +257,23 @@ async def _start_terrarium(
     # Recipe sessions persist Studio-specific topology metadata.
     try:
         path = default_session_dir(engine) / f"{sid}.kohakutr"
-        if is_new := not path.exists():
+        if not path.exists():
             announce_opening(engine, sid, path)
-        store = await _recipe_store(
+        opened = await _recipe_store(
             path, cfg, config_path=config_path, pwd=pwd, name=name
         )
+        store = opened.store
         try:
-            if is_new:
+            if opened.created:
                 await store.run(open_drives, engine, store)
             if clock_rests:
                 await store.run(store.meta.__setitem__, CLOCK_RESTS, True)
             await engine.attach_session(sid, store)
         except BaseException:
-            store.close(update_status=False)
+            await opened.discard()
             raise
         engine._owned_sessions.add(sid)
-        created = str(store.path) if is_new else None
+        created = str(store.path) if opened.created else None
         stores_for(service)[sid] = store
         _index_hooks.attach(sid, store)
         for cid in graph.creature_ids:
@@ -309,10 +311,11 @@ async def _recipe_store(
     config_path: str | None,
     pwd: str | None,
     name: str,
-) -> SessionStore:
+) -> MintedSession:
     """Create the session file of a recipe, with what the recipe says about itself."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    return await open_owned_store(
+    return await open_minted(
+        path,
         _open_recipe_store,
         path,
         name,

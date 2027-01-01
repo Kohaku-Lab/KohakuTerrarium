@@ -18,7 +18,7 @@ there that snapshots ``load_meta()`` synchronously on assignment.
 import asyncio
 import contextlib
 import os
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -33,17 +33,15 @@ from kohakuterrarium.session.store.lifecycle.open import (
     open_owned_store,
 )
 from kohakuterrarium.terrarium.creature.naming import record_key
-from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_family
 from kohakuterrarium.terrarium.drive.store.store import open_with_new_session
 from kohakuterrarium.terrarium.session.files import (
-    delete_store_files,
+    delete_unwanted_session,
     sweep_partials,
 )
 from kohakuterrarium.terrarium.session.joined_name import write_name
 from kohakuterrarium.terrarium.session.observers import ObservingSessionStores
 from kohakuterrarium.terrarium.session.precopy import close_retired, drain_retired
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
@@ -225,7 +223,37 @@ class MintedSession:
     def _discard(self) -> None:
         self.store.close(update_status=False)
         if self.created:
-            delete_store_files(Path(self.store.path))
+            delete_unwanted_session(Path(self.store.path))
+
+
+async def open_minted(
+    path: Path,
+    opener: Callable[..., SessionStore],
+    /,
+    *args: Any,
+    replaces: SessionStore | None = None,
+    **kwargs: Any,
+) -> MintedSession:
+    """Open the session at ``path`` with ``opener`` on a thread.
+
+    A caller that is cancelled meanwhile leaves no new file.
+    """
+    created = not path.exists()
+    made: list[SessionStore] = []
+
+    def opened() -> SessionStore:
+        made.append(opener(*args, **kwargs))
+        return made[0]
+
+    try:
+        store = await open_owned_store(opened)
+    except asyncio.CancelledError:
+        for store in made if created else ():
+            await finish_owned(
+                asyncio.to_thread(delete_unwanted_session, Path(store.path))
+            )
+        raise
+    return MintedSession(store, created, replaces)
 
 
 def announce_opening(engine: "Terrarium", graph_id: str, path: Path) -> None:
@@ -239,11 +267,11 @@ async def mint_off_loop(
 ) -> MintedSession:
     """:func:`mint_store` on a thread; the caller attaches or discards the result."""
     replaces = engine._session_stores.get(graph_id)
-    created = not path.exists()
-    if created:
+    if not path.exists():
         announce_opening(engine, graph_id, path)
-    store = await open_owned_store(mint_store, engine, graph_id, path=path, **meta)
-    return MintedSession(store, created, replaces)
+    return await open_minted(
+        path, mint_store, engine, graph_id, path=path, replaces=replaces, **meta
+    )
 
 
 async def pause_emptied_session(
@@ -349,9 +377,7 @@ def _end_session(
         store.close()
         return False
     store.close(update_status=False)
-    delete_store_files(Path(store.path))
-    for sidecar in drive_sidecar_family(store.path):
-        remove_file(Path(sidecar))
+    delete_unwanted_session(Path(store.path))
     return True
 
 
@@ -441,7 +467,7 @@ async def attach_for_new_creature(
         await engine.attach_session(gid, session)
         return session
     if minted is not None and existing is minted.replaces:
-        await _attach_minted_store(engine, gid, minted.store)
+        await _attach_minted_store(engine, gid, minted)
         if minted.created:
             creature.created_session = str(minted.store.path)
         return minted.store
@@ -502,7 +528,7 @@ async def attach_for_recipe(
     if isinstance(session, SessionStore):
         existing = session
     elif minted is not None:
-        await _attach_minted_store(engine, graph_id, minted.store)
+        await _attach_minted_store(engine, graph_id, minted)
         return minted.store
     if existing is None:
         return None
@@ -523,13 +549,13 @@ def _graph_names(engine: "Terrarium", graph_id: str) -> list[str]:
 
 
 async def _attach_minted_store(
-    engine: "Terrarium", graph_id: str, store: SessionStore
+    engine: "Terrarium", graph_id: str, minted: MintedSession
 ) -> None:
-    """Transfer ownership only after attachment succeeds; otherwise close."""
+    """Transfer ownership only after attachment succeeds; otherwise discard."""
     try:
-        await engine.attach_session(graph_id, store)
+        await engine.attach_session(graph_id, minted.store)
     except BaseException:
-        store.close(update_status=False)
+        await minted.discard()
         raise
     engine._owned_sessions.add(graph_id)
 
