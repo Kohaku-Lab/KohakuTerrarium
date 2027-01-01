@@ -82,7 +82,7 @@ it("tells that the app of 2.2.7 is older than its release, and updates it", asyn
   server.newer.shell = OLD
   const { shell, asked } = shellThat({
     check_shell_update: { available: true, version: "3.0.0" },
-    install_shell_update: false,
+    install_shell_update: { error: "signed for version 2.9.9" },
   })
   const { text, press } = await open()
   expect(text()).toContain("still version 2.2.7")
@@ -90,7 +90,7 @@ it("tells that the app of 2.2.7 is older than its release, and updates it", asyn
   await press("-act")
   await flushPromises()
   expect(asked("install_shell_update")).toHaveLength(1)
-  expect(failed).toHaveBeenCalled()
+  expect(failed.mock.calls[0][0]).toContain("signed for version 2.9.9")
   // it did not work: from now on the way by hand
   await press("-act")
   expect(asked("open_external")[0][1].args[0]).toContain("/releases")
@@ -133,6 +133,7 @@ const AUTO = "auto-on-launch"
 it.each([
   ["fetched ahead", AUTO, { ready: true, version: "3.0.0" }, true, "3.0.0", false],
   ["put in already, in vain", AUTO, { ready: false, tried: true }, true, "", true],
+  ["refused", AUTO, { ready: false, tried: true, error: "no space" }, true, "", true],
   ["held by a server that runs", AUTO, { ready: true, held: true }, true, "", true],
   ["without a network", AUTO, { ready: false, error: "offline" }, true, "", false],
   ["only told of", "notify-on-launch", { ready: false }, false, "", true],
@@ -147,6 +148,7 @@ it.each([
   expect(asked("keep_shell_update").map(([, { args }]) => args)).toEqual([[wanted]])
   expect(useNewerAppStore().ahead).toBe(ahead)
   expect(part("").exists()).toBe(told)
+  expect(told && part("").text().includes("Reason: ")).toBe(Boolean(told && kept.error))
 })
 
 it("an older shell gets the line also where updates come by themselves", async () => {

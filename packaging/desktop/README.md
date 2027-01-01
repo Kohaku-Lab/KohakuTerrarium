@@ -130,13 +130,17 @@ that is published can have it.
 The shell updates itself from `latest.json` on the latest stable release, signed
 with the key whose public half is in `tauri.conf.json`. The private half is the
 `TAURI_SIGNING_PRIVATE_KEY` repository secret; builds without it produce unsigned
-installers and no updater artifacts. On macOS the job `sign-macos-updater` uses it. The Python runtime updates separately through
+installers and no updater artifacts. On macOS the job `sign-macos-updater` uses it. A signature names the version
+it was made for, and the updater refuses one of another version than the announced: the release workflow signs
+every update for the whole version (`3.0.2-dev.20261229`, where the installer itself has `3.0.2`), and
+`updater_manifest.py` writes no manifest when the two differ. The Python runtime updates separately through
 the launcher.
 
 `src/updater/ahead.rs` fetches a newer shell ahead of time, when the page asks for it (`keep_shell_update`,
 in the mode `auto-on-launch`). The package waits in `shell-update/` of the app's local data folder and is put in at the
 beginning of the next start, before the backend; its signature is checked both times. It is tried once: when the
-app is still the older one afterwards, the page offers the button instead. It is held back while a process
+app is still the older one afterwards, the page offers the button instead and says why, if that is known. A package
+whose signature is refused is not fetched again. It is held back while a process
 runs from the Python of the app, and never used by the MSI, a `.deb`, an `.rpm` or a source checkout.
 A release says in `shell_version.txt` in which version the app itself changed last, which
 `scripts/shell_version.py` finds by comparing the files the app is made of with the releases before. The page

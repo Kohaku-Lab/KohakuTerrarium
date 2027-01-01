@@ -193,7 +193,7 @@ Anthropic-via-OpenRouter preset 出廠已帶有 `extra_body.cache_control: {type
 
 只有文件中列明的值才算拒絕：`finish_reason: content_filter`、`refusal` 訊息或內容部分、Responses 狀態 `incomplete` 且原因為 `content_filter`，以及 OpenAI、Azure OpenAI 或 OpenRouter 的政策類錯誤碼。`finish_reason` 未知的回答會照常使用。
 
-送出對話歷史時，找不到的本機圖片與無法使用的對話產物圖片會略過，Responses 的 HTTP 與 WebSocket 請求也一樣。存下的對話保留原本的參照。
+送出對話歷史時，讀不到的本機圖片與對話產物圖片會換成一句說明，Responses 的 HTTP 與 WebSocket 請求也一樣。這只適用於模型已經回答過的圖片；還沒回答的圖片讀不到時會報錯。存下的對話保留原本的參照。
 
 Responses 傳輸（`codex` 用 HTTP 或 WebSocket，`openai` 設了 `websocket_mode: true`）接受框架設定 `extra_body.responses_reasoning_replay`。只有在目標接受純文字的 `reasoning_text` 輸入時才設為 `true`，包括以別名提供的相容模型。它在轉換完整歷史時送回存下的 `reasoning_content`，重新連線或恢復對話之後也一樣。`false` 停用純文字送回。不寫或 `null` 時，只對名稱以 `deepseek-` 或 `deepseek/` 開頭（不分大小寫）的模型送回。其他型別的值會被拒絕。
 

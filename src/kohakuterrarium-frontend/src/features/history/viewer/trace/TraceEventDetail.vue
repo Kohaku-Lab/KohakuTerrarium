@@ -188,7 +188,8 @@ const imageUrl = computed(() => {
   // Resolve relative artifact paths against the session artifacts route.
   const sessionName = route.params?.name
   if (typeof e.artifact === "string" && e.artifact && sessionName) {
-    return `/api/sessions/${encodeURIComponent(sessionName)}/artifacts/${e.artifact}`
+    const path = e.artifact.split("/").map(encodeURIComponent).join("/")
+    return `/api/sessions/${encodeURIComponent(sessionName)}/artifacts/${path}`
   }
   return ""
 })

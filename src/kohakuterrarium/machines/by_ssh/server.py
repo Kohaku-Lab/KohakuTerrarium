@@ -364,29 +364,50 @@ class KeptServer:
         names = await self._names()
         link = await self._link()
         try:
-            facts = await link.ask(f"{_THERE}.look:look", **names)
-            if facts["worker"]["state"] == "elsewhere":
-                link, facts = await self._at_its_node(link, facts, names)
-            self._logins = 0
-            if other := self._hears.is_claimed(facts["pairing"], self.server.id):
-                raise ServerError("already", name=other)
-            worker = facts["worker"]
-            if worker["state"] == "here" and _fits(worker):
-                await self._pair(link, facts, names)
-            else:
-                await link.ask(f"{_THERE}.worker:end", **names)
-                kt = await self._kt_there(link, facts)
-                await self._pair(link, facts, names)
-                worker = await self._start(link, names, kt)
-                facts = await link.ask(f"{_THERE}.look:look", **names)
-            self._note(facts)
-            stream = await link.stream(f"{_THERE}.carry:carry", socket=worker["socket"])
-            await stream.receive()
+            for last in (False, True):
+                link, facts = await self._look(link, names)
+                socket = await self._running(link, facts, names)
+                try:
+                    stream = await link.stream(f"{_THERE}.carry:carry", socket=socket)
+                    await stream.receive()
+                    break
+                except (ThereError, OSError, EOFError):
+                    # A worker may end by itself after it was looked for.
+                    if last or link.lost is not None:
+                        raise
             await self._desk.serve(ServerLine(stream, self._is_in), self._address)
             if link.lost is not None:
                 raise link.lost
         finally:
             await link.close()
+
+    async def _look(
+        self, link: Link, names: dict[str, str]
+    ) -> tuple[Link, dict[str, Any]]:
+        """What is there, and the line to the computer where the worker is."""
+        facts = await link.ask(f"{_THERE}.look:look", **names)
+        if facts["worker"]["state"] == "elsewhere":
+            return await self._at_its_node(link, facts, names)
+        return link, facts
+
+    async def _running(
+        self, link: Link, facts: dict[str, Any], names: dict[str, str]
+    ) -> str:
+        """Have the worker run; the file where it waits for the line."""
+        self._logins = 0
+        if other := self._hears.is_claimed(facts["pairing"], self.server.id):
+            raise ServerError("already", name=other)
+        worker = facts["worker"]
+        if worker["state"] == "here" and _fits(worker):
+            await self._pair(link, facts, names)
+        else:
+            await link.ask(f"{_THERE}.worker:end", **names)
+            kt = await self._kt_there(link, facts)
+            await self._pair(link, facts, names)
+            worker = await self._start(link, names, kt)
+            facts = await link.ask(f"{_THERE}.look:look", **names)
+        self._note(facts)
+        return worker["socket"]
 
     def _is_in(self) -> None:
         self._in_at = time.monotonic()

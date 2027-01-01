@@ -1105,6 +1105,12 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         clerks.first.wait_for(timeout=SHOWN)
         answer("Deny")
 
+        # One of them is called what an address reads as something else.
+        known, first = first, "desk #1/2 50%?"
+        ids[first] = ids.pop(known)
+        renamed = f"/api/sessions/active/{sid}/creatures/{ids[first]}/rename"
+        server.post(renamed, {"name": first})
+
         # A team has a name none of its creatures has: looked at from outside first,
         # its chat still opens with what its creatures said.
         server.http.put(f"/api/sessions/{sid}/title", json={"title": "Front desk"})
@@ -1149,7 +1155,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.goto(f"{server.url}/?open=history/{saved['name']}")
         page.locator("button[title=Conversation]").click(timeout=SHOWN)
         reader = page.locator("[data-test=saved-conversation]")
-        reader.get_by_role("tab", name=first).click(timeout=SHOWN)
+        reader.get_by_role("tab", name=known).click(timeout=SHOWN)
         view = reader.locator(".kt-transcript-viewport")
         view.wait_for(timeout=SHOWN)
         left = "one => one.scrollHeight - one.scrollTop - one.clientHeight"

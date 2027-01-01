@@ -5,7 +5,6 @@ import asyncio
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-from urllib.parse import quote
 
 from kohakuterrarium.terminal.ktui.asked.elsewhere import Next
 from kohakuterrarium.terminal.ktui.format import reason_line
@@ -18,6 +17,7 @@ from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.network.address import named
 from kohakuterrarium.utils.page_links import page_address
 from kohakuterrarium.utils.network.on_demand import ensure_server
 
@@ -34,11 +34,6 @@ SECONDS = 60
 START_SECONDS = 120
 # How long a reason stays that takes a while to read.
 REASON_SECONDS = 10
-
-
-def named(name: str) -> str:
-    """A name or an id as one part of a path."""
-    return quote(name, safe="")
 
 
 class Kt:

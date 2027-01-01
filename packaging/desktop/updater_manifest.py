@@ -12,9 +12,14 @@ Usage::
 
 ``--version`` publishes the project's own version (as semver) so nightlies that share an
 installer version are told apart; ``--semver`` prints that form, which the shell build records.
+
+The updater of the shell refuses a signature that was made for another version than the published
+one, so nothing is written then (``tauri signer sign --app-version``).
 """
 
 import argparse
+import base64
+import binascii
 import json
 import re
 import sys
@@ -86,6 +91,33 @@ def collect(assets: Path) -> tuple[str, dict[str, dict]]:
     return versions.pop(), entries
 
 
+def signed_version(signature: str) -> str | None:
+    """The version a signature of the Tauri CLI was made for."""
+    try:
+        text = base64.b64decode(signature, validate=True).decode("utf-8")
+    except (binascii.Error, UnicodeDecodeError):
+        return None
+    for line in text.splitlines():
+        label, _, comment = line.partition(": ")
+        if label == "trusted comment":
+            for field in comment.split("\t"):
+                name, _, value = field.partition(":")
+                if name == "version":
+                    return value.removeprefix("v")
+    return None
+
+
+def require_signed_for(version: str, entries: dict[str, dict]) -> None:
+    """Raise when an update is signed for another version than ``version``."""
+    for entry in entries.values():
+        signed = signed_version(entry["signature"])
+        if signed != version:
+            raise ManifestError(
+                f"{entry['name']} is signed for version {signed or 'unknown'}, not for "
+                f"{version}: no installed app would take it"
+            )
+
+
 def build(version: str, entries: dict[str, dict], base_url: str, notes: str) -> dict:
     return {
         "version": version,
@@ -125,6 +157,7 @@ def main(argv: list[str] | None = None) -> int:
     version, entries = collect(args.assets)
     if args.version:
         version = semver_of(args.version)
+    require_signed_for(version, entries)
     manifest = build(version, entries, args.base_url, args.notes_url)
     args.out.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(f"updater manifest for {version}: {', '.join(manifest['platforms'])}")

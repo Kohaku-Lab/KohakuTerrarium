@@ -208,13 +208,15 @@ describe("hostBridge", () => {
     window.pywebview = { api }
 
     expect(await checkShellUpdate()).toEqual({ available: true, version: "9.9.9" })
-    expect(await installShellUpdate()).toBe(true)
+    expect(await installShellUpdate()).toEqual({ done: true, error: "" })
+    api.install_shell_update.mockResolvedValue({ error: "no space left" })
+    expect(await installShellUpdate()).toEqual({ done: false, error: "no space left" })
   })
 
   it("treats a shell without updates or a failing update as nothing to do", async () => {
     window.pywebview = { api: {} }
     expect(await checkShellUpdate()).toBeNull()
-    expect(await installShellUpdate()).toBe(false)
+    expect(await installShellUpdate()).toEqual({ done: false, error: "" })
     window.pywebview = {
       api: {
         check_shell_update: async () => {
@@ -226,7 +228,7 @@ describe("hostBridge", () => {
       },
     }
     expect(await checkShellUpdate()).toBeNull()
-    expect(await installShellUpdate()).toBe(false)
+    expect(await installShellUpdate()).toEqual({ done: false, error: "offline" })
   })
 
   it("reports the state the shell actually reached when it refuses a change", async () => {

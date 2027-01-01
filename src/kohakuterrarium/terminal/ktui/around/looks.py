@@ -13,7 +13,6 @@ from PIL import ImageFilter
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.looks.made import MadeLooks, looks_folder
 from kohakuterrarium.looks.own import look_names, small_picture
-from kohakuterrarium.terminal.ktui.around.kt import named
 from kohakuterrarium.terminal.ktui.around.reading import read
 from kohakuterrarium.terminal.ktui.frame.look import frame_colour
 from kohakuterrarium.terminal.ktui.remote.absence import absence_of
@@ -21,6 +20,7 @@ from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
 from kohakuterrarium.terminal.ktui.start.sessions import session_dir
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.terrarium.creature.looks import give_look
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import Entry, KtuiShell

@@ -12,6 +12,7 @@ from kohakuterrarium.studio.identity.llm.catalog import provider_models
 from kohakuterrarium.studio.identity.llm.profiles import save_profile_record
 from kohakuterrarium.terminal.ktui.models.offers import offer_selector, save_request
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.remote.proxies import RemoteAgent
@@ -94,7 +95,7 @@ class ServerModels:
 
     async def offered(self, provider: str, **how: bool) -> dict[str, Any]:
         return await self.session.post(
-            f"/api/settings/backends/{provider}/models",
+            f"/api/settings/backends/{named(provider)}/models",
             timeout=LIST_SECONDS,
             params={key: "true" for key, on in how.items() if on},
         )

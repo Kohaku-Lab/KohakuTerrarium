@@ -56,7 +56,9 @@
             <div v-if="updateStatus === 'ahead'" class="mt-1 kt-text-caption text-iolite dark:text-iolite-light" data-update-status>{{ t("settings.desktop.updateAhead", { version: updateVersion }) }}</div>
             <div v-else-if="updateStatus === 'current'" class="mt-1 kt-text-caption text-warm-500" data-update-status>{{ t("settings.desktop.updateCurrent") }}</div>
             <div v-else-if="updateStatus === 'available'" class="mt-1 kt-text-caption text-iolite dark:text-iolite-light" data-update-status>{{ t(shellUpdateInstall ? "settings.desktop.updateAvailable" : "settings.desktop.updateAvailableManual", { version: updateVersion }) }}</div>
-            <div v-else-if="updateStatus === 'failed'" class="mt-1 kt-text-caption text-coral" data-update-status>{{ t("settings.desktop.updateFailed") }}</div>
+            <div v-else-if="updateStatus === 'failed'" class="mt-1 kt-text-caption text-coral" data-update-status>
+              {{ t("settings.desktop.updateFailed") }}<span v-if="updateWhy" class="block">{{ t("update.app.why", { reason: updateWhy }) }}</span>
+            </div>
           </template>
           <KButton v-if="updateStatus === 'available' && !shellUpdateInstall" variant="primary" size="sm" data-update-download @click="openReleases">{{ t("settings.desktop.updateDownload") }}</KButton>
           <KButton v-else-if="updateStatus === 'available'" variant="primary" size="sm" data-update-install :disabled="updateBusy" @click="installUpdate">{{ t("settings.desktop.updateInstall") }}</KButton>
@@ -224,6 +226,7 @@ const summonError = ref(false)
 const showUpdate = computed(() => sourceDevelopment.value === false && !runtime.value?.package && hostReady.value && hostSupports("check_shell_update"))
 const updateStatus = ref("idle")
 const updateVersion = ref("")
+const updateWhy = ref("")
 const updateBusy = ref(false)
 
 // What KT found by itself needs no press of the button.
@@ -247,6 +250,7 @@ async function checkUpdate() {
       updateVersion.value = result.version || ""
       updateStatus.value = "available"
     } else {
+      updateWhy.value = result?.error || ""
       updateStatus.value = result && !result.error ? "current" : "failed"
     }
   } finally {
@@ -262,7 +266,9 @@ async function installUpdate() {
   updateBusy.value = true
   try {
     await followRuntimeChannel(shell)
-    if (!(await installShellUpdate())) updateStatus.value = "failed"
+    const { done, error } = await installShellUpdate()
+    updateWhy.value = error
+    if (!done) updateStatus.value = "failed"
   } finally {
     updateBusy.value = false
   }

@@ -1,6 +1,7 @@
 """Check and resume a saved session on this computer."""
 
 import asyncio
+import os
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -109,7 +110,7 @@ def _legacy(
 ) -> dict[str, Any]:
     """The preflight of a session saved without a manifest."""
     folder = chosen_pwd or saved_pwd
-    ready = unread or bool(folder and Path(folder).is_dir())
+    ready = unread or bool(folder and os.path.isdir(folder))
     gap = {
         "gap_id": "legacy",
         "saved_pwd": saved_pwd,

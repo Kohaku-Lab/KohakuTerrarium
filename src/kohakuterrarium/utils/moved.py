@@ -223,7 +223,8 @@ def first_at(path: str) -> PurePath:
     known = places()
     if not known:
         return found
-    for old, new in told().items():
+    # The folder that was moved itself says more than one around its new place.
+    for old, new in sorted(told().items(), key=lambda move: len(move[1])):
         rest = _below(path, new)
         if rest is not None and not _is_there(old):
             found = pure_path(old).joinpath(*rest)

@@ -9,6 +9,7 @@ from kohakuterrarium.llm.media.artifacts import (
 )
 from kohakuterrarium.llm.media.artifacts import resolve_message_image_urls
 from kohakuterrarium.llm.media.played import SOUND, kind_of, sound_url
+from kohakuterrarium.llm.media.reference import last_answer
 from kohakuterrarium.llm.responses.messages import MESSAGE_PHASES, part_messages
 from kohakuterrarium.llm.responses.sealed import SEALED_REASONING, with_sealed
 from kohakuterrarium.llm.responses.tools import added_tools_item
@@ -36,11 +37,12 @@ def to_responses_input(
     elif not isinstance(replay_reasoning, bool):
         raise ValueError("responses_reasoning_replay must be a boolean or null")
     items: list[dict[str, Any]] = []
-    for msg in messages:
+    answer = last_answer(messages)
+    for at, msg in enumerate(messages):
         role = msg.get("role")
         if role in ("user", "tool"):
             # Resolve only input roles without changing the stored messages.
-            msg = resolve_message_image_urls([msg])[0]
+            msg = resolve_message_image_urls([msg], answered=at < answer)[0]
         content = msg.get("content", "")
         if role == "system":
             if item := _developer_item(content):

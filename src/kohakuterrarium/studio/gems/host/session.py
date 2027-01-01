@@ -1,6 +1,7 @@
 """The session a Gem lives in: made, loaded again, made anew when it is lost."""
 
 import asyncio
+import os
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -507,7 +508,7 @@ class GemSession:
     def _folder(self) -> str:
         """Where it starts: what its user named first, the account's folder, or its own."""
         for place in self._gem.looks_after:
-            if Path(place).is_dir():
+            if os.path.isdir(place):
                 return place
         if self._reach.folder:
             return self._reach.folder

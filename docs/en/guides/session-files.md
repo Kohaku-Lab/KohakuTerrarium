@@ -368,7 +368,7 @@ Limits:
 - A user message with more than one text part can still be rerun, but Studio does not rewrite those texts as a single merged field.
 - Actual history switching, edit/regenerate, and rewind are rejected while a turn or compaction is active, or background work has not settled. Ordinary same-branch input is queued; it is not a history switch.
 - `/branch <turn> <branch_id>` and `/branch latest` are history switches too. The selected branch is saved with the session: the next message continues it, and reopening the session shows and restores it. Context removed by `/clear` stays removed.
-- A resume restores stored messages and references, not missing artifact files, processes, or external side effects. Archive the session file together with its artifacts directory. Required missing local images fail request preparation instead of silently disappearing; remote URL availability is not guaranteed.
+- A resume restores stored messages and references, not missing artifact files, processes, or external side effects. Archive the session file together with its artifacts directory. A local image that is missing fails the request while the model has not answered it yet, instead of silently disappearing. Once the model has answered, a note with the name of the file takes its place in the request; the stored conversation keeps the reference, so the image is back when its file is. Remote URL availability is not guaranteed.
 - These guarantees cover the framework's text/image/file representations and the selected provider's capabilities. They do not promise lossless visual summaries or cross-provider history migration.
 
 ## Stable multimodal history with compaction

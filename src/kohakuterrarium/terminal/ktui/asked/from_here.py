@@ -7,7 +7,6 @@ creature which is made in Studio, whose conversation belongs to the page.
 
 import time
 from typing import TYPE_CHECKING, Any
-from urllib.parse import quote
 
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.widgets.legacy import legacy_event_from_widget
@@ -16,6 +15,7 @@ from kohakuterrarium.terminal.ktui.asked.managers import Asker
 from kohakuterrarium.terminal.ktui.format import one_line
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
 from kohakuterrarium.terminal.ktui.words import say
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.asked.elsewhere import Asked
@@ -37,8 +37,7 @@ class FarDesk:
         self.then = "" if asked.away_at else asked.then
         self._creature = asked.creature
         self.path = (
-            f"/api/sessions/{quote(session, safe='')}"
-            f"/creatures/{quote(asked.creature, safe='')}"
+            f"/api/sessions/{named(session)}" f"/creatures/{named(asked.creature)}"
         )
 
     def submit_reply_with_status(self, reply: UIReply) -> tuple[bool, str]:

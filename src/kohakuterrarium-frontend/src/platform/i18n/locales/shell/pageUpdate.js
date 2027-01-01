@@ -22,6 +22,7 @@ export default {
     "update.app.install": "Update and restart",
     "update.app.download": "Open the download page",
     "update.app.failed": "The app could not be updated. The newer one is on the download page.",
+    "update.app.why": "Reason: {reason}",
     "replaced.newer": "KT {version} is installed. Restart KT to use it.",
     "replaced.harmed":
       "An update replaced files of the KT that runs here. Until it is restarted, parts of it can fail.",
@@ -50,6 +51,7 @@ export default {
     "update.app.install": "更新並重新啟動",
     "update.app.download": "打開下載頁面",
     "update.app.failed": "桌面版沒有更新成功，新版可以從下載頁面取得。",
+    "update.app.why": "原因：{reason}",
     "replaced.newer": "KT {version} 已經裝好了。重新啟動 KT 就能使用。",
     "replaced.harmed": "更新把執行中這個 KT 的檔案換掉了。重新啟動之前，有些功能可能會失敗。",
     "replaced.gone": "KT 已經從這台電腦移除。還在執行的這一個可能會出錯。",
@@ -77,6 +79,7 @@ export default {
     "update.app.install": "更新并重启",
     "update.app.download": "打开下载页面",
     "update.app.failed": "桌面版更新失败，可前往下载页面获取新版本。",
+    "update.app.why": "原因：{reason}",
     "replaced.newer": "KT {version} 已经装好了，重启 KT 就能用上。",
     "replaced.harmed": "更新替换了这里正在运行的 KT 的文件。重启之前，部分功能可能出错。",
     "replaced.gone": "KT 已经从这台电脑上卸载。这里还在运行的这一份可能出错。",
@@ -105,6 +108,7 @@ export default {
     "update.app.download": "ダウンロードページを開く",
     "update.app.failed":
       "アプリを更新できませんでした。新しいアプリはダウンロードページにあります。",
+    "update.app.why": "理由: {reason}",
     "replaced.newer": "KT {version} がインストールされました。再起動すると使えます。",
     "replaced.harmed":
       "更新により、動作中の KT のファイルが置き換えられました。再起動するまで、一部の機能が動かないことがあります。",
@@ -134,6 +138,7 @@ export default {
     "update.app.install": "업데이트하고 다시 시작",
     "update.app.download": "다운로드 페이지 열기",
     "update.app.failed": "앱을 업데이트하지 못했습니다. 새 앱은 다운로드 페이지에 있습니다.",
+    "update.app.why": "이유: {reason}",
     "replaced.newer": "KT {version}이(가) 설치되었습니다. 다시 시작하면 사용할 수 있습니다.",
     "replaced.harmed":
       "업데이트로 실행 중인 KT의 파일이 바뀌었습니다. 다시 시작할 때까지 일부 기능이 작동하지 않을 수 있습니다.",
@@ -164,6 +169,7 @@ export default {
     "update.app.download": "Download-Seite öffnen",
     "update.app.failed":
       "Die App konnte nicht aktualisiert werden. Die neuere gibt es auf der Download-Seite.",
+    "update.app.why": "Grund: {reason}",
     "replaced.newer": "KT {version} ist installiert. Starte KT neu, um es zu benutzen.",
     "replaced.harmed":
       "Ein Update hat Dateien des laufenden KT ersetzt. Bis zum Neustart kann manches darin fehlschlagen.",

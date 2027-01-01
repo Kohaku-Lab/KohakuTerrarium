@@ -291,7 +291,7 @@ kt run @kt-biome/creatures/swe --no-session
 ## 疑難排解
 
 - **聊天裡說檔案損壞。** 你不用做什麼：KT 會把壞掉的檔案改名成 `<name>.damaged-<n>` 放在旁邊，用還讀得出來的內容做出新檔，之後寫在新檔上。
-- **恢復時說有歷史圖片無法使用。** 應用程式和終端機在打開對話之前，會檢查本機的 `file://` 參照和對話產出物的參照。把檔案放回去再試一次，就能保住圖片；如果回報的參照都可以安全地替換，也可以確認把它們換成文字註記。Lab worker 檢查的是它自己的檔案系統。在終端機腳本裡可以用 `--missing-images=ignore|warn|error`；Python 裡同樣可以把 `missing_images=` 傳給 `Terrarium.resume`、`adopt_session`、`Studio.resume`。Python 的預設是 `warn`：歷史不改動，但下一次模型請求需要那張圖片時仍然可能失敗。`ignore` 直接略過；`error` 在接入之前拋出 `MissingResumeImagesError`（帶有 `report`：數量和每一個參照）。`inspect_resume_images(path)` 不啟動 agent 也能取得同樣的報告。這兩者都在 `kohakuterrarium.session.resume.images`。
+- **恢復時說有歷史圖片無法使用。** 應用程式和終端機在打開對話之前，會檢查本機的 `file://` 參照和對話產出物的參照。把檔案放回去再試一次，就能保住圖片；如果回報的參照都可以安全地替換，也可以確認把它們換成文字註記。Lab worker 檢查的是它自己的檔案系統。在終端機腳本裡可以用 `--missing-images=ignore|warn|error`；Python 裡同樣可以把 `missing_images=` 傳給 `Terrarium.resume`、`adopt_session`、`Studio.resume`。Python 的預設是 `warn`：歷史不改動；下一次請求裡，模型已經回答過的圖片會換成一句說明，還沒回答的仍然會失敗。`ignore` 直接略過；`error` 在接入之前拋出 `MissingResumeImagesError`（帶有 `report`：數量和每一個參照）。`inspect_resume_images(path)` 不啟動 agent 也能取得同樣的報告。這兩者都在 `kohakuterrarium.session.resume.images`。
 - **恢復之後圖片不見了。** 在一隻閒置中、有持久化對話的生物上執行 `/repair-images`，再執行 `/repair-images --apply <confirmation>`（或在網頁上確認）。它只替換認得出來、屬於已經做完的較早輪次、而且原圖或產出物缺失的部分。如果 context 或檔案在這段期間變了，要重新預覽。修復的結果存在目前分支的 context 裡；記錄下的事件和其他分支保持完整。中斷的、沒做完的、認不出屬於哪一輪的圖片，請把檔案放回去或重新附上，KT 不會自動替換。
 - **壓縮一直跑不完，或記憶體不足。** 摘要是由生物自己那個大模型寫的。在設定 → **模型**裡選一個便宜的**壓縮用的模型**。
 - **改了生物設定，恢復的對話卻看不到。** 對話沿用開始時的設定。要用改過的設定，請開新對話。

@@ -71,6 +71,7 @@ from kohakuterrarium.terminal.ktui.splits import Moved
 from kohakuterrarium.terminal.ktui.words import said_by_server, say
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.network.address import named
 from kohakuterrarium.utils.outside.clients import async_client
 from kohakuterrarium.utils.outside.sockets import to_socket
 
@@ -318,12 +319,14 @@ class RemoteSession(FrameDispatch):
     async def export(self, agent: str, fmt: str) -> str:
         """The full recorded conversation of one creature, as the server's viewer saves it."""
         query = httpx.QueryParams({"format": fmt, "agent": agent})
-        path = f"/api/sessions/{self.session_id}/export?{query}"
+        path = f"/api/sessions/{named(self.session_id)}/export?{query}"
         return (await self.request("GET", path, timeout=120)).text
 
     async def viewed(self, view: str, **params: Any) -> dict[str, Any]:
         """A view of the record of this session, as the server's viewer reads it."""
-        return await self.get(f"/api/sessions/{self.session_id}/{view}", **params)
+        return await self.get(
+            f"/api/sessions/{named(self.session_id)}/{view}", **params
+        )
 
     async def opened(self) -> dict[str, Any]:
         """What the server's list of open sessions says of this one."""
@@ -336,7 +339,7 @@ class RemoteSession(FrameDispatch):
 
     async def rename(self, title: str) -> None:
         """Gives the session its name, however long the server is away."""
-        path = f"/api/sessions/{self.session_id}/title"
+        path = f"/api/sessions/{named(self.session_id)}/title"
         give = partial(self.request, "PUT", path, {"title": title}, TRY_SECONDS)
         with self.outbox.beside(title):
             await self.surely(give)
@@ -444,17 +447,17 @@ class RemoteSession(FrameDispatch):
     async def _listed(self) -> list[dict]:
         path = "/api/sessions/active"
         try:
-            return await self.get(f"{path}/{self.session_id}/creatures") or []
+            return await self.get(f"{path}/{named(self.session_id)}/creatures") or []
         except RemoteError as exc:
             if exc.status != 404:
                 raise
             there = await self._merged_into(path)
             self.session_id = str(there.get("session_id") or self.session_id)
-            return await self.get(f"{path}/{self.session_id}/creatures") or []
+            return await self.get(f"{path}/{named(self.session_id)}/creatures") or []
 
     async def _merged_into(self, path: str) -> dict:
         try:
-            return await self.get(f"{path}/{self.session_id}") or {}
+            return await self.get(f"{path}/{named(self.session_id)}") or {}
         except RemoteError as exc:
             if exc.status != 404:
                 raise
@@ -533,7 +536,7 @@ class RemoteSession(FrameDispatch):
             self._moved = True
         try:
             channels = await self.get(
-                f"/api/sessions/topology/{self.session_id}/channels"
+                f"/api/sessions/topology/{named(self.session_id)}/channels"
             )
         except RemoteError:
             channels = self.channels
@@ -566,7 +569,7 @@ class RemoteSession(FrameDispatch):
     async def _order_now(self) -> dict[str, list[str]]:
         """How the lists of the session are arranged; as before when that is not told."""
         try:
-            path = f"/api/sessions/topology/{self.session_id}/order"
+            path = f"/api/sessions/topology/{named(self.session_id)}/order"
             return await self.get(path) or {}
         except RemoteError:
             return self.order
@@ -579,7 +582,10 @@ class RemoteSession(FrameDispatch):
     async def _other_session(self, creature: RemoteCreature) -> Moved | None:
         """The session that holds a creature which is no longer in this one."""
         try:
-            there = await self.get(f"/api/sessions/active/{creature.creature_id}") or {}
+            there = (
+                await self.get(f"/api/sessions/active/{named(creature.creature_id)}")
+                or {}
+            )
         except RemoteError:
             return None
         session_id = str(there.get("session_id") or "")
@@ -601,9 +607,7 @@ class RemoteSession(FrameDispatch):
         further back until so many turns are held. While its machine is away: what the
         server keeps of it, or else what was read before."""
         held = creature.agent.session_store
-        path = (
-            f"/api/sessions/{self.session_id}/creatures/{creature.creature_id}/history"
-        )
+        path = f"/api/sessions/{named(self.session_id)}/creatures/{named(creature.creature_id)}/history"
 
         async def ask(before: str | None) -> dict:
             params: dict[str, Any] = {"limit": HISTORY_LIMIT, "shared_paths": True}
@@ -652,7 +656,9 @@ class RemoteSession(FrameDispatch):
     async def answers_held(self, creature: RemoteCreature) -> set[str]:
         """The questions of a creature whose answers the server holds for its machine."""
         cid = creature.creature_id
-        body = await self.get(f"/api/sessions/{self.session_id}/creatures/{cid}/input")
+        body = await self.get(
+            f"/api/sessions/{named(self.session_id)}/creatures/{named(cid)}/input"
+        )
         return {str(one["event_id"]) for one in (body or {}).get("answers") or ()}
 
     def events(self, event_filter: Any = None) -> AsyncIterator[EngineEvent]:
@@ -735,7 +741,7 @@ class RemoteSession(FrameDispatch):
 
     def _chat_url(self) -> str:
         first = next(iter(self._present() or self.creatures.values())).creature_id
-        path = f"/ws/sessions/{self.session_id}/creatures/{first}/chat?groups=1"
+        path = f"/ws/sessions/{named(self.session_id)}/creatures/{named(first)}/chat?groups=1"
         return self.socket_url(path)
 
     async def run(self) -> None:

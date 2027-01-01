@@ -3692,7 +3692,7 @@ const _chatStoreOptions = {
       this._socketTab = target
       this._openWs({
         generation,
-        path: `/ws/sessions/${terrariumId}/creatures/${target}/chat?groups=1`,
+        path: `/ws/sessions/${encodeURIComponent(terrariumId)}/creatures/${encodeURIComponent(target)}/chat?groups=1`,
         onOpen: () => {
           const socket = this._ws
           // Load history for the *active* tab first, then the WS-bound tab

@@ -16,7 +16,6 @@ from functools import partial
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import quote
 
 from kohakutui import App, Event
 from kohakutui.ui import Button, Card, Component, Composer, Node, Stack
@@ -88,6 +87,7 @@ from kohakuterrarium.terminal.ktui.words_of_the_engine import tell
 from kohakuterrarium.core.token_ledger import context_figures
 from kohakuterrarium.packages.installed.newer import updates_for
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.network.address import named
 from kohakuterrarium.utils.page_links import page_address
 from kohakuterrarium.utils.wording.answered import answered_line
 
@@ -301,9 +301,7 @@ class KtuiShell(ShellInput):
         if not getattr(self.engine, "keeps_running", False):
             return None
         session = self.engine.session
-        return session.base_url + page_address(
-            f"session/{quote(session.session_id, safe='')}"
-        )
+        return session.base_url + page_address(f"session/{named(session.session_id)}")
 
     def sync_creatures(self) -> None:
         """Follows the focus creature's graph: creatures that joined it are attached, creatures

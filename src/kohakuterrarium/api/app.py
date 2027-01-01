@@ -264,6 +264,7 @@ from kohakuterrarium.api.studio import build_studio_router
 from kohakuterrarium.api.caller.typed_rights import rights_now
 from kohakuterrarium.api.caller.work_folders import account_folders
 from kohakuterrarium.studio.manage.catalog import OWN_KIND, WORKER_KIND
+from kohakuterrarium.api.whole_names import WholeNamesMiddleware
 from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.api.ws import daemon_logs as ws_daemon_logs
 from kohakuterrarium.api.ws import files as ws_files
@@ -373,6 +374,7 @@ def create_app(
         any_known=partial(app.state.joining.let_in_from_afar, by="ssh"),
     )
 
+    app.add_middleware(WholeNamesMiddleware, routes=app.router.routes)
     app.add_middleware(JsonCompressionMiddleware)
 
     app.add_middleware(CallerLimitsMiddleware)

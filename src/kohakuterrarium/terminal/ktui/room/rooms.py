@@ -8,7 +8,6 @@ import time
 from collections import Counter
 from collections.abc import Awaitable
 from typing import TYPE_CHECKING, Any
-from urllib.parse import quote
 
 from kohakuterrarium.studio.node.sessions import rooms as here
 from kohakuterrarium.studio.sessions.rooms import stop_team
@@ -19,6 +18,7 @@ from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.terrarium.session.reading import readable_store
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell
@@ -156,8 +156,10 @@ class Rooms:
         return getattr(self.shell.engine, "session", None)
 
     def _path(self, name: str, what: str) -> str:
-        channel = quote(name, safe="")
-        return f"/api/sessions/rooms/{self._server().session_id}/{channel}/{what}"
+        channel = named(name)
+        return (
+            f"/api/sessions/rooms/{named(self._server().session_id)}/{channel}/{what}"
+        )
 
     def _args(self, name: str) -> tuple[Any, dict[str, Any]]:
         service = LocalTerrariumService(self.shell.engine)
@@ -231,7 +233,7 @@ class Rooms:
             )
             self.again()
             return
-        path = self._path(name, f"decisions/{quote(message_id, safe='')}")
+        path = self._path(name, f"decisions/{named(message_id)}")
         try:
             if decided:
                 await self._server().put(path, {})

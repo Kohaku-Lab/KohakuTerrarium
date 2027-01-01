@@ -6,13 +6,13 @@ and state, ``<ui>`` block state, a channel, and the modules routes.
 from functools import partial
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
-from urllib.parse import quote
 
 from kohakuterrarium.core.channel import generate_message_id
 from kohakuterrarium.session.store.records.rooms import DECISION
 from kohakuterrarium.terminal.ktui.format import said_at
 from kohakuterrarium.terminal.ktui.remote.line import TRY_SECONDS
 from kohakuterrarium.terrarium.service.dto import SentToChannel
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
@@ -106,8 +106,10 @@ class RemoteChannel:
 
     async def send(self, message: Any) -> SentToChannel:
         """Send a message; the answer names the machines that do not have it."""
-        session, name = self.session, quote(self.name, safe="")
-        path = f"/api/sessions/topology/{session.session_id}/channels/{name}/send"
+        session, name = self.session, named(self.name)
+        path = (
+            f"/api/sessions/topology/{named(session.session_id)}/channels/{name}/send"
+        )
         body = {
             "content": message.content,
             "sender": message.sender,
@@ -128,10 +130,12 @@ class RemoteServers:
 
     def __init__(self, session: "RemoteSession", cid: str):
         self._session = session
-        self._base = f"/api/sessions/{session.session_id}/creatures/{cid}/mcp"
+        self._base = (
+            f"/api/sessions/{named(session.session_id)}/creatures/{named(cid)}/mcp"
+        )
 
     def _path(self, name: str) -> str:
-        return f"{self._base}/{quote(name, safe='')}"
+        return f"{self._base}/{named(name)}"
 
     async def choices(self) -> dict[str, Any]:
         return await self._session.get(self._base)
@@ -154,7 +158,7 @@ class RemoteModules:
         self.session = session
 
     def _path(self, cid: str, tail: str = "") -> str:
-        base = f"/api/sessions/{self.session.session_id}/creatures/{cid}/modules"
+        base = f"/api/sessions/{named(self.session.session_id)}/creatures/{named(cid)}/modules"
         return f"{base}/{tail}" if tail else base
 
     async def list_modules(self, cid: str) -> list[dict]:
@@ -181,7 +185,7 @@ class RemoteModules:
         return RemoteServers(self.session, cid)
 
     def _asking(self, cid: str) -> str:
-        return f"/api/sessions/{self.session.session_id}/creatures/{cid}/asking"
+        return f"/api/sessions/{named(self.session.session_id)}/creatures/{named(cid)}/asking"
 
     async def asking(self, cid: str) -> dict:
         """Whether it asks before it changes something, and whose choice that is."""
@@ -196,7 +200,7 @@ class RemoteModules:
         return await self.session.post(path, {"question": question})
 
     def _pictures(self, cid: str) -> str:
-        return f"/api/sessions/{self.session.session_id}/creatures/{cid}/pictures"
+        return f"/api/sessions/{named(self.session.session_id)}/creatures/{named(cid)}/pictures"
 
     async def pictures(self, cid: str) -> dict:
         """Which model draws for it, and whose choice that is."""
@@ -210,8 +214,8 @@ class RemoteModules:
         return await self.session.get("/api/settings/pictures")
 
     def _triggers(self, cid: str, name: str = "") -> str:
-        base = f"/api/sessions/{self.session.session_id}/creatures/{cid}/triggers"
-        return f"{base}/{quote(name, safe='')}" if name else base
+        base = f"/api/sessions/{named(self.session.session_id)}/creatures/{named(cid)}/triggers"
+        return f"{base}/{named(name)}" if name else base
 
     async def set_check(
         self, cid: str, when: dict[str, Any], prompt: str, name: str = ""

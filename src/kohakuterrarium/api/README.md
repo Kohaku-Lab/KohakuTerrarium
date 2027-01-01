@@ -22,6 +22,7 @@ account, or in the one node of a server without accounts.
 | `node_watch.py` | Tells the terminal and the log of a server that the process of its creatures hangs, starts again or is stopped |
 | `lifespan.py` | What a server starts and stops, in one order: nodes, the address for workers, restored sessions, Gems, remote access          |
 | `routing.py` | `Router` and `Api`: every module of `routes/` declares a `Router`, whose routes FastAPI analyses at their first request, not at the start |
+| `whole_names.py` | Matches a request part by part when a name in its address holds a slash (`%2F`); a name that leads out of a folder stays split |
 | `account_mode.py` | What depends on accounts, and turning them on or off while the server runs |
 | `old_deleted.py` | Has the deleted sessions whose days are over deleted for good, at a quiet moment |
 | `new_code.py` | Finds nodes that run the former code of updated packages, and starts their creatures again once nothing would be lost |

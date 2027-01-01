@@ -3,11 +3,12 @@ starting it on one of them."""
 
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any
-from urllib.parse import quote, urlencode
+from urllib.parse import urlencode
 
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
 from kohakuterrarium.terminal.ktui.words import say
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
@@ -20,7 +21,9 @@ class RemoteAdding:
     async def machines(self) -> tuple[str, list[str]]:
         """The machine of the session, and every other one that is there."""
         session = self._session
-        about = await session.get(f"/api/sessions/active/{session.session_id}") or {}
+        about = (
+            await session.get(f"/api/sessions/active/{named(session.session_id)}") or {}
+        )
         home = str(about.get("home_node") or HOST_NODE)
         try:
             status = await session.get("/api/lab/status") or {}
@@ -61,7 +64,7 @@ class RemoteAdding:
     async def prepare(self, program: str, machine: str, lang: str) -> dict[str, Any]:
         """What a creature of ``program`` is started with on ``machine``, or a ``problem``."""
         return await self._session.post(
-            f"/api/programs/{program}/prepare",
+            f"/api/programs/{named(program)}/prepare",
             timeout=None,
             params={"lang": lang, "node": machine},
         )
@@ -71,7 +74,7 @@ class RemoteAdding:
         label = name or named_by(config)
         model = {"llm": llm} if llm else {}
         await self._session.post(
-            f"/api/sessions/active/{self._session.session_id}/creatures",
+            f"/api/sessions/active/{named(self._session.session_id)}/creatures",
             {"name": label, "config_path": config, "watched": True, **model},
             timeout=None,
         )
@@ -105,10 +108,10 @@ class RemoteAdding:
             timeout=None,
         )
         cid = str(begun["creatures"][0]["creature_id"])
-        team = f"/api/sessions/topology/{session.session_id}"
+        team = f"/api/sessions/topology/{named(session.session_id)}"
         try:
             await session.post(
-                f"{team}/merge/{begun['session_id']}",
+                f"{team}/merge/{named(begun['session_id'])}",
                 params={"creature": cid, "channel": channel, "direction": "listen"},
             )
         except RemoteError as exc:
@@ -121,7 +124,7 @@ class RemoteAdding:
                 )
             ) from exc
         await session.post(
-            f"{team}/creatures/{quote(cid, safe='')}/wire",
+            f"{team}/creatures/{named(cid)}/wire",
             {"channel": channel, "direction": "send"},
         )
         await session.refresh_creatures()

@@ -1,6 +1,7 @@
 """What the model gets of what is given: worked out once, then the same."""
 
 import asyncio
+import os
 import re
 import shutil
 import tempfile
@@ -298,7 +299,7 @@ class GivenFiles:
             head = _text(f"Attached file: {label}\nPath: {part.shown['path']}")
             return part, [head, *deepcopy(part.shown["parts"])]
         try:
-            path = known["path"] if known and Path(known["path"]).exists() else None
+            path = known["path"] if known and os.path.exists(known["path"]) else None
             path = path or await asyncio.to_thread(self._place, part)
         except ArtifactDeletedError:
             return part, [_text(f"[The user deleted this file: {label}]")]

@@ -12,6 +12,7 @@ from kohakuterrarium.studio.sessions.drives.decide import finish_record, go_on_r
 from kohakuterrarium.terrarium.drive.goal import build_goal_spec
 from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
@@ -118,7 +119,7 @@ class RemoteDrives:
         self.session = session
 
     def _path(self, tail: str = "") -> str:
-        base = f"/api/sessions/{self.session.session_id}/drives"
+        base = f"/api/sessions/{named(self.session.session_id)}/drives"
         return f"{base}/{tail}" if tail else base
 
     async def list_drives(self, **_: Any) -> list[SimpleNamespace]:

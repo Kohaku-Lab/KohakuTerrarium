@@ -134,6 +134,23 @@ def test_a_missing_picture_is_an_error_and_not_left_out(folder, bare, artifact):
     assert messages == message(part)
 
 
+@pytest.mark.parametrize("role", ["user", "tool", "assistant"])
+@pytest.mark.parametrize("artifact", [False, True])
+def test_a_missing_picture_is_words_once_the_model_has_answered(folder, role, artifact):
+    url = KEPT + "gone.png" if artifact else (folder / "gone.png").as_uri()
+    seen = {"role": role, "content": [{"type": "text", "text": "a"}, image(url)]}
+    answer = [{"role": "assistant", "content": "seen"}] * (role != "assistant")
+    history = [seen, *answer, {"role": "user", "content": "go on"}]
+    before = deepcopy(history)
+    [first, *others] = resolve_message_image_urls(history)
+    kept, words = first["content"]
+    assert kept == {"type": "text", "text": "a"}
+    assert words["type"] == "text" and "gone.png" in words["text"]
+    assert others == history[1:] and history == before
+    with pytest.raises(MediaReferenceError, match="unavailable"):
+        resolve_message_image_urls([*history, {**seen, "role": "user"}])
+
+
 def test_a_session_elsewhere_has_its_own_pictures_and_no_others(tmp_path, folder):
     local = tmp_path / "other" / "own session.kohakutr"
     escape = "/api/sessions/%2E%2E%2Foutside/artifacts/pic.png"

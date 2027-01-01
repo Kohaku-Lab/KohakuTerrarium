@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 use tauri::utils::config::BundleType;
 use tauri::{AppHandle, Manager, Runtime};
-use tauri_plugin_updater::{Update, Updater};
+use tauri_plugin_updater::{Error, Update, Updater};
 
 use crate::commands::Args;
 
@@ -18,7 +18,7 @@ const FOLDER: &str = "shell-update";
 const PACKAGE: &str = "package";
 /// The manifest the package came with; written last, so without it nothing lies ready.
 const MANIFEST: &str = "manifest.json";
-/// The version that was put in the last time, whether or not that worked.
+/// The version that was put in or refused the last time, and on the next line why it is not in.
 const TRIED: &str = "tried";
 
 /// One package and its manifest in a folder.
@@ -51,18 +51,30 @@ impl Shelf {
         version_in(&self.manifest()?)
     }
 
-    pub fn tried(&self) -> Option<String> {
-        std::fs::read_to_string(self.0.join(TRIED)).ok()
+    /// The version that is not tried again, and why it could not be put in, if that is known.
+    pub fn tried(&self) -> Option<(String, String)> {
+        let text = std::fs::read_to_string(self.0.join(TRIED)).ok()?;
+        let (version, why) = text.split_once('\n').unwrap_or((&text, ""));
+        Some((version.to_string(), why.to_string()))
+    }
+
+    fn note(&self, version: &str, why: &str) -> std::io::Result<()> {
+        std::fs::create_dir_all(&self.0)?;
+        std::fs::write(self.0.join(TRIED), format!("{version}\n{why}"))
+    }
+
+    /// Keep why the version that was tried last is not in.
+    pub fn failed(&self, why: &str) {
+        if let Some((version, _)) = self.tried() {
+            let _ = self.note(&version, why);
+        }
     }
 
     /// Take the package out for good: one that cannot be installed is not tried at every start.
     fn take(&self) -> Option<(Value, Vec<u8>)> {
         let manifest = self.manifest()?;
         let package = std::fs::read(self.0.join(PACKAGE)).ok();
-        let noted = std::fs::write(
-            self.0.join(TRIED),
-            version_in(&manifest).unwrap_or_default(),
-        );
+        let noted = self.note(&version_in(&manifest).unwrap_or_default(), "");
         self.clear();
         noted.ok()?;
         Some((manifest, package?))
@@ -106,20 +118,46 @@ pub fn put_in(app: &AppHandle) {
     let Ok(updater) = super::for_app(app) else {
         return;
     };
-    if let Some((update, package)) = taken(&shelf, &updater) {
-        if update.install(package).is_ok() {
+    let put = taken(&shelf, &updater).and_then(|found| match found {
+        Some((update, package)) => update.install(package).map(|()| true),
+        None => Ok(false),
+    });
+    match put {
+        Ok(true) => {
             tauri_plugin_single_instance::destroy(app);
             tauri::process::restart(&app.env());
         }
+        Ok(false) => {}
+        Err(error) => shelf.failed(&error.to_string()),
     }
 }
 
-/// The package that lies ready, if it still is an update and is signed for the version it names.
-pub fn taken(shelf: &Shelf, updater: &Updater) -> Option<(Update, Vec<u8>)> {
-    let (manifest, package) = shelf.take()?;
-    let update = updater.restore_update(manifest).ok()??;
-    update.verify(&package).ok()?;
-    Some((update, package))
+/// The package that lies ready, if it still is an update. An error when it is not signed for the
+/// version it names.
+pub fn taken(
+    shelf: &Shelf,
+    updater: &Updater,
+) -> tauri_plugin_updater::Result<Option<(Update, Vec<u8>)>> {
+    let Some((manifest, package)) = shelf.take() else {
+        return Ok(None);
+    };
+    let Some(update) = updater.restore_update(manifest)? else {
+        return Ok(None);
+    };
+    update.verify(&package)?;
+    Ok(Some((update, package)))
+}
+
+/// Whether the package itself is wrong, so that fetching it again is of no use.
+fn is_refused(error: &Error) -> bool {
+    matches!(
+        error,
+        Error::Minisign(_)
+            | Error::Base64(_)
+            | Error::SignatureUtf8(_)
+            | Error::SignedVersionMismatch { .. }
+            | Error::MissingSignedVersion
+    )
 }
 
 /// Fetch what `updater` finds, unless it lies ready or was tried already.
@@ -133,19 +171,34 @@ pub async fn fetch(shelf: &Shelf, updater: &Updater) -> Result<Value, String> {
         Err(error) => return Err(error.to_string()),
     };
     let version = update.version.clone();
-    if shelf.tried().as_ref() == Some(&version) {
-        return Ok(json!({ "ready": false, "tried": true, "version": version }));
+    if let Some((_, why)) = shelf.tried().filter(|(tried, _)| *tried == version) {
+        return Ok(not_in(&version, &why));
     }
     if shelf.version().as_ref() != Some(&version) {
-        let package = update
-            .download(|_, _| {}, || {})
-            .await
-            .map_err(|error| error.to_string())?;
+        let package = match update.download(|_, _| {}, || {}).await {
+            Ok(package) => package,
+            Err(error) if is_refused(&error) => {
+                let why = error.to_string();
+                shelf
+                    .note(&version, &why)
+                    .map_err(|error| error.to_string())?;
+                return Ok(not_in(&version, &why));
+            }
+            Err(error) => return Err(error.to_string()),
+        };
         shelf
             .put(&update.raw_json, &package)
             .map_err(|error| error.to_string())?;
     }
     Ok(json!({ "ready": true, "version": version }))
+}
+
+fn not_in(version: &str, why: &str) -> Value {
+    let mut told = json!({ "ready": false, "tried": true, "version": version });
+    if !why.is_empty() {
+        told["error"] = json!(why);
+    }
+    told
 }
 
 /// Whether some process of `running` was started from a file in `folder`.
@@ -174,8 +227,9 @@ pub fn running_programs() -> Vec<PathBuf> {
 }
 
 /// Have the newest shell ready for the next start (`true`), or nothing (`false`):
-/// `{ ready, version?, tried?, held?, error? }`. `tried`: it was put in and this app is still the
-/// older one. `held`: something else of KT ran at this start, so it was not put in.
+/// `{ ready, version?, tried?, held?, error? }`. `tried`: it was put in or refused, and this app is
+/// still the older one; `error` says why, if that is known. `held`: something else of KT ran at
+/// this start, so it was not put in.
 #[tauri::command]
 pub async fn keep_shell_update(app: AppHandle, args: Args) -> Value {
     let wanted = args

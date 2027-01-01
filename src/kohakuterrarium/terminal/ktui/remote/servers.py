@@ -12,11 +12,12 @@ from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, urlsplit
+from urllib.parse import urlsplit
 
 from kohakuterrarium.utils.config_dir import server_run_dir
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.network.address import named
 from kohakuterrarium.utils.network.host_api import is_loopback, ports
 from kohakuterrarium.utils.outside.clients import async_client, client
 from kohakuterrarium.utils.wording.plain import plain_text
@@ -295,7 +296,7 @@ async def delete_session(
 
 
 def _path(session_id: str) -> str:
-    return f"/api/sessions/{quote(session_id, safe='')}"
+    return f"/api/sessions/{named(session_id)}"
 
 
 async def _change(url: str, method: str, path: str, body: Any = None) -> str | None:
@@ -314,7 +315,7 @@ async def stop_session(url: str, session_id: str) -> tuple[str | None, str]:
     its machine is back (empty when all of it stopped)."""
     try:
         async with client_of(url) as http:
-            path = f"/api/sessions/active/{session_id}"
+            path = f"/api/sessions/active/{named(session_id)}"
             response = await http.delete(path, timeout=120)
             response.raise_for_status()
             waiting = response.json().get("waiting") or []
@@ -335,7 +336,7 @@ async def someone_works(url: str, session_id: str) -> bool:
 
     def creatures() -> list[dict]:
         with ask(url) as http:
-            path = f"/api/sessions/active/{quote(session_id, safe='')}"
+            path = f"/api/sessions/active/{named(session_id)}"
             return http.get(path).raise_for_status().json()["creatures"]
 
     try:

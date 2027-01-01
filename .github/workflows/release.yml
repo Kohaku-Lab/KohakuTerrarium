@@ -774,6 +774,23 @@ jobs:
           xvfb-run -a python "${GITHUB_WORKSPACE}/packaging/desktop/installed_smoke.py" \
             --exe "${image}" --resources "${RUNNER_TEMP}/squashfs-root/usr/lib/KohakuTerrarium"
 
+      # An installer holds only X.Y.Z, and with it the signature that the build makes. The
+      # updater takes none that is signed for another version than the announced one.
+      - name: Sign the updates for the version they are announced as
+        if: matrix.platform == 'windows' || matrix.platform == 'linux'
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          [ -n "${TAURI_SIGNING_PRIVATE_KEY}" ] || exit 0
+          find packaging/desktop/src-tauri/target/release/bundle -type f \
+            \( -name '*-setup.exe' -o -name '*.AppImage' \) > updates.txt
+          test -s updates.txt
+          while read -r update; do
+            tauri signer sign -k "${TAURI_SIGNING_PRIVATE_KEY}" --app-version "${KT_SHELL_BUILD}" "${update}" < /dev/null
+          done < updates.txt
+          rm updates.txt
+
       - &desktop-collect
         name: Collect installers
         shell: bash
@@ -1493,6 +1510,7 @@ jobs:
         with:
           node-version: "24"
       - *desktop-cli
+      - *desktop-identity
       - uses: actions/download-artifact@v4
         with:
           name: macos-updater-archive
@@ -1504,8 +1522,7 @@ jobs:
         run: |
           [ -n "${TAURI_SIGNING_PRIVATE_KEY}" ] || exit 0
           archive=$(find updater -name '*_aarch64.app.tar.gz')
-          version=$(basename "${archive}" _aarch64.app.tar.gz)
-          tauri signer sign -k "${TAURI_SIGNING_PRIVATE_KEY}" --app-version "${version#KohakuTerrarium_}" "${archive}"
+          tauri signer sign -k "${TAURI_SIGNING_PRIVATE_KEY}" --app-version "${KT_SHELL_BUILD}" "${archive}"
           test -s "${archive}.sig"
           echo "signed=true" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4

@@ -199,7 +199,7 @@ Anthropic 兼容接口还会自动给 system 消息和最后三条非工具的�
 
 只有文档里写明的值才算拒绝：`finish_reason: content_filter`、一条 `refusal` 消息或内容段、Responses 状态 `incomplete` 且原因是 `content_filter`，或者 OpenAI、Azure OpenAI、OpenRouter 的政策类错误码。`finish_reason` 不认识的回答照常使用。
 
-发送聊天记录时，找不到的本地图片和取不到的对话产物图片会跳过，Responses 的 HTTP 和 WebSocket 请求也一样。存下来的聊天记录保留原来的引用。
+发送聊天记录时，读不到的本地图片和对话产物图片会换成一句说明，Responses 的 HTTP 和 WebSocket 请求也一样。这只适用于模型已经回答过的图片；还没回答的图片读不到时会报错。存下来的聊天记录保留原来的引用。
 
 Responses 传输（`codex` 走 HTTP 或 WebSocket，以及设了 `websocket_mode: true` 的 `openai`）接受框架设置 `extra_body.responses_reasoning_replay`。只有目标接受明文 `reasoning_text` 输入时才设 `true`，挂别名提供的兼容模型也算。它在转换完整历史时把存下的助手 `reasoning_content` 发回去，重连或继续对话之后也一样。`false` 关掉明文回放。不写或写 `null` 时保持旧默认：只对以 `deepseek-` 或 `deepseek/` 开头（不分大小写）的模型名回放。其他类型的值在 Responses 转换时会被拒绝。
 

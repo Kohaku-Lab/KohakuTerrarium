@@ -97,6 +97,21 @@ def test_a_project_keeps_its_key_wherever_kt_goes(me, tmp_path):
     assert project_key(far) == key
 
 
+@pytest.mark.parametrize("around_last", [False, True])
+def test_a_moved_project_keeps_its_key_when_the_folder_around_it_moved_too(
+    me, tmp_path, around_last
+):
+    shop, far = me / "code" / "shop", tmp_path / "far"
+    key = project_key(shop)
+    far.mkdir()
+    shop.rename(far / "store")
+    shop.parent.rmdir()
+    moves = [(str(shop), str(far / "store")), (str(shop.parent), str(far))]
+    for old, new in moves if around_last else reversed(moves):
+        moved.tell_moved(old, new)
+    assert project_key(far / "store") == key
+
+
 def test_nothing_is_followed_or_written_before_kt_has_a_folder(tmp_path, monkeypatch):
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "none"))
     moved.note_place()

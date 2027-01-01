@@ -53,7 +53,13 @@ def _paths_of(session_path: str | Path | None) -> Callable[[str], Path | None]:
 
 
 def resolve_message_image_urls(
-    messages: list[dict[str, Any]], *, session_path: str | Path | None = None
+    messages: list[dict[str, Any]],
+    *,
+    session_path: str | Path | None = None,
+    answered: bool | None = None,
 ) -> list[dict[str, Any]]:
-    """Prepare effective image blocks, rejecting unavailable required local media."""
-    return prepare_image_urls(messages, _paths_of(session_path))
+    """Prepare effective image blocks, rejecting unavailable required local media.
+
+    ``answered`` as for :func:`prepare_image_urls`.
+    """
+    return prepare_image_urls(messages, _paths_of(session_path), answered=answered)

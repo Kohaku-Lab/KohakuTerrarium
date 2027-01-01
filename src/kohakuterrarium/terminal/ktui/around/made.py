@@ -9,12 +9,12 @@ from kohakutui.ui import Picker, Prompt
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.terminal.ktui.around.from_you import ask_for, needs_line
-from kohakuterrarium.terminal.ktui.around.kt import named
 from kohakuterrarium.terminal.ktui.around.reading import read
 from kohakuterrarium.terminal.ktui.palette.entry import Entry
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
 from kohakuterrarium.terminal.ktui.view.signs import ASKS
 from kohakuterrarium.terminal.ktui.words import say
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell

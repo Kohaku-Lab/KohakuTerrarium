@@ -1,5 +1,6 @@
 """The updater manifest: which signed installer each system gets, under which version."""
 
+import base64
 import json
 import shutil
 
@@ -15,17 +16,26 @@ WINDOWS = "KohakuTerrarium_2.3.0_x64-setup.exe"
 MAC = "KohakuTerrarium_2.3.0_aarch64.app.tar.gz"
 
 
+def signature(name, version="2.3.0"):
+    """What ``tauri signer sign --app-version`` writes for a file."""
+    version = f"\tversion:{version}" if version else ""
+    lines = ["untrusted comment: signature from tauri secret key", "RUQx6L0eM"]
+    lines += [f"trusted comment: timestamp:1798764368\tfile:{name}{version}", "geN71T"]
+    return base64.b64encode("\n".join(lines).encode()).decode()
+
+
 @pytest.fixture
 def publish(tmp_path):
     """Write the manifest of the given assets, each with a signature; returns it."""
 
-    def run(*names, unsigned=(), options=()):
+    def run(*names, unsigned=(), options=(), signed_for="2.3.0"):
         assets = tmp_path / "assets"
         assets.mkdir()
         for name in (*names, *unsigned):
             (assets / name).touch()
         for name in names:
-            (assets / f"{name}.sig").write_text(f"sig-of-{name}\n", encoding="utf-8")
+            text = signature(name, signed_for) + "\n"
+            (assets / f"{name}.sig").write_text(text, encoding="utf-8")
         out = tmp_path / "latest.json"
         base = ["--assets", str(assets), "--base-url", "https://x.test/v2.3.0/"]
         assert tool.main([*base, "--out", str(out), *options]) == 0
@@ -47,7 +57,7 @@ def test_each_system_gets_the_installer_that_can_update_it(publish):
     assert manifest["version"] == "2.3.0"
     assert manifest["platforms"] == {
         platform: {
-            "signature": f"sig-of-{name}",
+            "signature": signature(name),
             "url": f"https://x.test/v2.3.0/{name}",
         }
         for platform, name in updaters.items()
@@ -68,8 +78,15 @@ def test_assets_nobody_should_install_are_refused(publish, signed, unsigned, rea
         publish(*signed, unsigned=unsigned)
 
 
+@pytest.mark.parametrize("signed_for", ["2.3.0", "2.3.0-dev.6", ""])
+def test_a_nightly_no_installed_app_would_take_is_not_published(publish, signed_for):
+    with pytest.raises(tool.ManifestError, match="signed for"):
+        publish(WINDOWS, options=["--version", "2.3.0.dev7"], signed_for=signed_for)
+
+
 def test_a_nightly_has_its_own_version_beside_the_one_of_its_installer(publish):
-    manifest = publish(WINDOWS, options=["--version", "2.3.0.dev7"])
+    options = ["--version", "2.3.0.dev7"]
+    manifest = publish(WINDOWS, options=options, signed_for="2.3.0-dev.7")
     assert manifest["version"] == "2.3.0-dev.7"
     assert set(manifest["platforms"]) == {"windows-x86_64"}
     assert manifest["platforms"]["windows-x86_64"]["url"].endswith(WINDOWS)

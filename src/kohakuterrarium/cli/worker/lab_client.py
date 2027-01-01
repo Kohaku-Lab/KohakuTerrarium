@@ -441,11 +441,16 @@ class _Stay:
 
     async def until_over(self) -> None:
         over, looks = self.meeting.over, min(_LOOK_SECONDS, self._seconds / 4)
-        while not over.is_set() and awake() - self._quiet_since < self._seconds:
+        while not over.is_set():
             with suppress(asyncio.TimeoutError):
                 await asyncio.wait_for(over.wait(), looks)
-            if self.meeting.is_met or await self._works():
+            # A line may come while it is looked for work.
+            if self.meeting.is_met or await self._works() or self.meeting.is_met:
                 self._quiet_since = awake()
+            elif awake() - self._quiet_since >= self._seconds:
+                # Whoever came in from here on would be cut off.
+                self.meeting.shut()
+                return
 
     async def _works(self) -> bool:
         if self.engine is None:
@@ -482,6 +487,7 @@ async def _wait_and_work(
 
 async def _end_whole(tasks: tuple[asyncio.Task[None], ...], meeting: Any) -> None:
     """End what the worker does, with its sessions saved, and then its place to meet."""
+    await meeting.tell_end()
     for one in tasks:
         one.cancel()
     await asyncio.wait(tasks)

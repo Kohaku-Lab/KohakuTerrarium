@@ -5,7 +5,6 @@ import time
 from collections.abc import AsyncIterator, Callable
 from datetime import datetime
 from typing import Any
-from urllib.parse import quote
 
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.session.run_state import STOP_AWAY, STOP_COMING, STOP_ELSEWHERE
@@ -38,6 +37,7 @@ from kohakuterrarium.terminal.ktui.remote.servers import (
 from kohakuterrarium.terminal.ktui.said_search import Look, SavedEntry
 from kohakuterrarium.terminal.ktui.words import many, say
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.network.address import named
 from kohakuterrarium.utils.wording.language import system_language
 
 httpx = deferred_module("httpx")
@@ -218,7 +218,7 @@ def said_at(url: str) -> Look:
 
 def _path_of(name: str) -> str:
     """Where the server has the saved session ``name``."""
-    return f"/api/sessions/{quote(name, safe='')}"
+    return f"/api/sessions/{named(name)}"
 
 
 def _resume_body(row: Row) -> dict[str, str] | None:

@@ -8,6 +8,7 @@ from kohakuterrarium.terminal.ktui.format import clock, one_line
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell
@@ -49,7 +50,9 @@ class LeftRunning:
         engine = self.shell.engine
         if getattr(engine, "keeps_running", False):
             session = engine.session
-            return await session.get(f"/api/sessions/{session.session_id}/left-running")
+            return await session.get(
+                f"/api/sessions/{named(session.session_id)}/left-running"
+            )
         graph = self.shell.focused.creature.graph_id
         return await left_running(LocalTerrariumService(engine), graph)
 
@@ -65,7 +68,7 @@ class LeftRunning:
         ended: bool | None = True
         if getattr(engine, "keeps_running", False):
             session = engine.session
-            path = f"/api/sessions/{session.session_id}/left-running/{left_id}/end"
+            path = f"/api/sessions/{named(session.session_id)}/left-running/{named(left_id)}/end"
             await session.post(path, params={"node": row["node"]})
         else:
             ended = await engine.left_running.end(left_id)

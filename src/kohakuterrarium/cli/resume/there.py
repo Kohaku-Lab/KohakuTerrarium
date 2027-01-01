@@ -10,7 +10,6 @@ import asyncio
 import sys
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import TYPE_CHECKING, Any
-from urllib.parse import quote
 
 from kohakuterrarium.cli.asking import asked, tell
 from kohakuterrarium.cli.resume.left_out import parts_there
@@ -28,6 +27,7 @@ from kohakuterrarium.terminal.launch.ktui_support import (
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.file.lock import FileLock
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.remote.servers import Reached
@@ -253,7 +253,7 @@ def _resumed(
     """Have the server resume the session ``name``, asking what it needs if ``asks``; the
     id it runs under."""
     path, asks_folder = (
-        f"/api/sessions/{quote(name, safe='')}/resume",
+        f"/api/sessions/{named(name)}/resume",
         asks and "pwd" not in body,
     )
     while True:
@@ -355,12 +355,12 @@ def _whole(folder: str) -> str:
 
 def _use_model(http: Any, session_id: str, model: str) -> str:
     """Give every creature of the running session ``model``; why not, "" when it has it."""
-    answer = http.get(f"/api/sessions/active/{session_id}/creatures")
+    answer = http.get(f"/api/sessions/active/{named(session_id)}/creatures")
     if not answer.is_success:
         return _servers.refusal(answer)
     for one in answer.json():
-        creature = quote(str(one.get("creature_id") or one.get("agent_id")), safe="")
-        at = f"/api/sessions/{session_id}/creatures/{creature}/model"
+        creature = str(one.get("creature_id") or one.get("agent_id"))
+        at = f"/api/sessions/{named(session_id)}/creatures/{named(creature)}/model"
         answer = http.post(at, json={"model": model})
         if not answer.is_success:
             return _servers.refusal(answer)

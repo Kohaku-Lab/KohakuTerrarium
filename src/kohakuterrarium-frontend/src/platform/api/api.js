@@ -153,7 +153,8 @@ export const detached = {
  * with the page itself.
  */
 async function historySearchRequest(sessionName, paths, config = {}) {
-  const send = (path) => api.request({ ...config, url: `/sessions/${sessionName}${path}` })
+  const send = (path) =>
+    api.request({ ...config, url: `/sessions/${encodeTarget(sessionName)}${path}` })
   try {
     const { data } = await send(paths[0])
     if (typeof data !== "string") return data
@@ -168,7 +169,7 @@ async function historySearchRequest(sessionName, paths, config = {}) {
 async function followResume(sessionName, body, onProgress) {
   try {
     const response = await followOperation(
-      { method: "post", url: `/sessions/${sessionName}/resume`, data: body },
+      { method: "post", url: `/sessions/${encodeTarget(sessionName)}/resume`, data: body },
       (status) => {
         setResumeProgress(sessionName, status)
         onProgress?.(status)
@@ -419,17 +420,17 @@ export const terrariumAPI = {
 
   /** @returns {Promise<object>} */
   async get(id) {
-    const { data } = await api.get(`/sessions/active/terrariums/${id}`)
+    const { data } = await api.get(`/sessions/active/terrariums/${encodeTarget(id)}`)
     return data
   },
 
   async stop(id) {
-    await detached.delete(`/sessions/active/terrariums/${id}`)
+    await detached.delete(`/sessions/active/terrariums/${encodeTarget(id)}`)
   },
 
   /** @returns {Promise<object[]>} */
   async listChannels(id) {
-    const { data } = await api.get(`/sessions/topology/${id}/channels`)
+    const { data } = await api.get(`/sessions/topology/${encodeTarget(id)}/channels`)
     return data
   },
 
@@ -561,7 +562,7 @@ export const terrariumAPI = {
 
   async getHistoryDetail(id, target, { stream, ref, history_id }) {
     const { data } = await api.get(
-      `/sessions/${id}/creatures/${encodeTarget(target)}/history/detail`,
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(target)}/history/detail`,
       { params: { stream, ref, history_id } },
     )
     return data
@@ -570,120 +571,139 @@ export const terrariumAPI = {
   /** Read one bounded live history page. */
   async getHistoryPage(id, target, options = {}) {
     const params = buildHistoryPageParams(options)
-    const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(target)}/history`, {
-      params,
-    })
+    const { data } = await api.get(
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(target)}/history`,
+      {
+        params,
+      },
+    )
     return withBranchPaths(data)
   },
 
   /** `sendNow`: the turn makes way for the waiting message of that id; the creature returns to it. */
   async interruptCreature(id, name, { sendNow = "" } = {}) {
-    const url = `/sessions/${id}/creatures/${encodeTarget(name)}/interrupt`
+    const url = `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/interrupt`
     const { data } = await (sendNow ? api.post(url, { send_now: sendNow }) : api.post(url))
     return data
   },
 
   /** Have a creature go on with the turn that a crash cut off, or with `more` beyond the limit that ended it. */
   async goOn(id, name, { more = false } = {}) {
-    const url = `/sessions/${id}/creatures/${encodeTarget(name)}/go-on`
+    const url = `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/go-on`
     const { data } = await api.post(url, { more })
     return data
   },
 
   /** While the service of its model does not answer: ask it now, or with `stop` give up. */
   async outage(id, name, { stop = false } = {}) {
-    const url = `/sessions/${id}/creatures/${encodeTarget(name)}/outage`
+    const url = `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/outage`
     const { data } = await api.post(url, { stop })
     return data
   },
 
   /** Start a stopped creature in place (it stays in its graph). */
   async startCreature(id, name) {
-    const { data } = await api.post(`/sessions/${id}/creatures/${encodeTarget(name)}/start`)
+    const { data } = await api.post(
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/start`,
+    )
     return data
   },
 
   /** Stop a running creature without removing it from its graph. */
   async stopCreature(id, name) {
-    const { data } = await api.post(`/sessions/${id}/creatures/${encodeTarget(name)}/stop`)
+    const { data } = await api.post(
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/stop`,
+    )
     return data
   },
 
   async listCreatureJobs(id, name) {
-    const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(name)}/jobs`)
+    const { data } = await api.get(
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/jobs`,
+    )
     return data
   },
 
   /** What commands left running, of creatures that are gone too. */
   async listLeftRunning(id) {
-    const { data } = await api.get(`/sessions/${id}/left-running`)
+    const { data } = await api.get(`/sessions/${encodeTarget(id)}/left-running`)
     return data
   },
 
   async endLeftRunning(id, leftId, node) {
-    const { data } = await api.post(`/sessions/${id}/left-running/${leftId}/end`, null, {
-      params: { node },
-    })
+    const { data } = await api.post(
+      `/sessions/${encodeTarget(id)}/left-running/${encodeTarget(leftId)}/end`,
+      null,
+      {
+        params: { node },
+      },
+    )
     return data
   },
 
   async promoteCreatureTask(id, name, jobId) {
     const { data } = await api.post(
-      `/sessions/${id}/creatures/${encodeTarget(name)}/promote/${jobId}`,
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/promote/${encodeTarget(jobId)}`,
     )
     return data
   },
 
   async stopCreatureTask(id, name, jobId) {
     const { data } = await api.post(
-      `/sessions/${id}/creatures/${encodeTarget(name)}/tasks/${jobId}/stop`,
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/tasks/${encodeTarget(jobId)}/stop`,
     )
     return data
   },
 
   async switchCreatureModel(id, name, model) {
-    const { data } = await api.post(`/sessions/${id}/creatures/${encodeTarget(name)}/model`, {
-      model,
-    })
+    const { data } = await api.post(
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/model`,
+      {
+        model,
+      },
+    )
     return data
   },
 
   /** Whether a creature `asks` before changes (null: it cannot), and `whose` choice that is. */
   async getAsking(id, name) {
-    return (await api.get(`/sessions/${id}/creatures/${encodeTarget(name)}/asking`)).data
+    return (await api.get(`/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/asking`))
+      .data
   },
 
   /** Whether a creature `has` the picture tool, its `model`, `last_pictures`, and `whose` choice they are. */
   async getPictures(id, name) {
-    return (await api.get(`/sessions/${id}/creatures/${encodeTarget(name)}/pictures`)).data
+    return (await api.get(`/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/pictures`))
+      .data
   },
 
   /** Set `model` or `last_pictures`, null to follow the settings; answers like `getPictures`. */
   async setPictures(id, name, changes) {
-    const at = `/sessions/${id}/creatures/${encodeTarget(name)}/pictures`
+    const at = `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/pictures`
     return (await api.put(at, changes)).data
   },
 
   /** The `keys` of the provider of a creature's model, the `wanted` one, and `whose` choice that is. */
   async getCreatureKeys(id, name) {
-    return (await api.get(`/sessions/${id}/creatures/${encodeTarget(name)}/keys`)).data
+    return (await api.get(`/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/keys`))
+      .data
   },
 
   /** Use the key `keyId` before the others, "" for the order of the settings; answers like `getCreatureKeys`. */
   async chooseCreatureKey(id, name, keyId) {
-    const at = `/sessions/${id}/creatures/${encodeTarget(name)}/keys`
+    const at = `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/keys`
     return (await api.put(at, { key_id: keyId })).data
   },
 
   /** Have it `ask`, go ahead (`free`), or do as `settings` say; answers like `getAsking`. */
   async setAsking(id, name, choice) {
-    const at = `/sessions/${id}/creatures/${encodeTarget(name)}/asking`
+    const at = `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/asking`
     return (await api.put(at, { choice })).data
   },
 
   /** Take back the "never ask again" said on `question`, for all it was about; answers like `getAsking`. */
   async askAsBefore(id, name, question) {
-    const at = `/sessions/${id}/creatures/${encodeTarget(name)}/asking/as-before`
+    const at = `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/asking/as-before`
     return (await api.post(at, { question })).data
   },
 
@@ -698,7 +718,7 @@ export const terrariumAPI = {
     if (name) params.name = name
     if (run != null) params.run = run
     const { data } = await api.get(
-      `/sessions/${id}/creatures/${encodeTarget(creature)}/subagents/conversation`,
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(creature)}/subagents/conversation`,
       { params },
     )
     return data
@@ -711,7 +731,7 @@ export const terrariumAPI = {
     const body = { content }
     if (jobId) body.job_id = jobId
     const { data } = await api.post(
-      `/sessions/${id}/creatures/${encodeTarget(creature)}/subagents/${encodeTarget(name)}/send`,
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(creature)}/subagents/${encodeTarget(name)}/send`,
       body,
     )
     return data
@@ -720,7 +740,7 @@ export const terrariumAPI = {
   /** Fetch live commands and skills for a terrarium creature */
   async getCreatureCommandInventory(id, name) {
     const { data } = await api.get(
-      `/sessions/${id}/creatures/${encodeTarget(name)}/command-inventory`,
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/command-inventory`,
     )
     return data
   },
@@ -728,7 +748,7 @@ export const terrariumAPI = {
   /** Execute a slash command on a terrarium creature; the answer to a line `typed` into its conversation stays there */
   async executeCreatureCommand(id, name, command, args = "", typed = "") {
     const { data } = await detached.post(
-      `/sessions/${id}/creatures/${encodeTarget(name)}/command`,
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/command`,
       {
         command,
         args,
@@ -741,33 +761,38 @@ export const terrariumAPI = {
 
   /** Give a creature an input without its chat; `waiting` is set while its machine is away. */
   async sendInput(id, name, input) {
-    const { data } = await api.post(`/sessions/${id}/creatures/${encodeTarget(name)}/input`, input)
+    const { data } = await api.post(
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/input`,
+      input,
+    )
     return data
   },
 
   /** Answer questions of a creature without its chat; `waiting` has the answers held for its machine. */
   async sendAnswers(id, name, answers) {
-    const path = `/sessions/${id}/creatures/${encodeTarget(name)}/input/answers`
+    const path = `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/input/answers`
     const { data } = await api.post(path, { answers })
     return data
   },
 
   /** The `inputs` and the `answers` that wait until the creature's machine is back. */
   async waitingInput(id, name) {
-    const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(name)}/input`)
+    const { data } = await api.get(
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/input`,
+    )
     return data
   },
 
   /** The inputs that wait for a machine, for every creature of a session. */
   async waitingInputs(id) {
-    const { data } = await api.get(`/sessions/${id}/input`)
+    const { data } = await api.get(`/sessions/${encodeTarget(id)}/input`)
     return data
   },
 
   /** Take back an input that waits; `withdrawn` is false when it is on its way. */
   async withdrawInput(id, name, eventId) {
     const { data } = await api.delete(
-      `/sessions/${id}/creatures/${encodeTarget(name)}/input/${encodeTarget(eventId)}`,
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/input/${encodeTarget(eventId)}`,
     )
     return data
   },
@@ -775,7 +800,7 @@ export const terrariumAPI = {
   /** Take back the answer to a question that waits for a machine. */
   async withdrawAnswer(id, name, eventId) {
     const { data } = await api.delete(
-      `/sessions/${id}/creatures/${encodeTarget(name)}/input/answers/${encodeTarget(eventId)}`,
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(name)}/input/answers/${encodeTarget(eventId)}`,
     )
     return data
   },
@@ -819,36 +844,44 @@ export const terrariumAPI = {
   },
 
   async getEnv(id, target) {
-    const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(target)}/env`)
+    const { data } = await api.get(
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(target)}/env`,
+    )
     return data
   },
 
   async getWorkingDir(id, target) {
-    const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(target)}/working-dir`)
+    const { data } = await api.get(
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(target)}/working-dir`,
+    )
     return data
   },
 
   async setWorkingDir(id, target, path, { withUnused = false } = {}) {
     const { data } = await api.put(
-      `/sessions/${id}/creatures/${encodeTarget(target)}/working-dir`,
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(target)}/working-dir`,
       { path, with_unused: withUnused },
     )
     return data
   },
 
   async listPlugins(id, target) {
-    const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(target)}/plugins`)
+    const { data } = await api.get(
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(target)}/plugins`,
+    )
     return data
   },
 
   async listTriggers(id, target) {
-    const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(target)}/triggers`)
+    const { data } = await api.get(
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(target)}/triggers`,
+    )
     return data
   },
 
   /** Tell a creature `body.prompt` at set times; `id` names the check it replaces. */
   async setCheck(session, target, body, id = "") {
-    const at = `/sessions/${session}/creatures/${encodeTarget(target)}/triggers`
+    const at = `/sessions/${encodeTarget(session)}/creatures/${encodeTarget(target)}/triggers`
     const { data } = id
       ? await api.put(`${at}/${encodeURIComponent(id)}`, body)
       : await api.post(at, body)
@@ -856,14 +889,14 @@ export const terrariumAPI = {
   },
 
   async removeCheck(session, target, id) {
-    const at = `/sessions/${session}/creatures/${encodeTarget(target)}/triggers`
+    const at = `/sessions/${encodeTarget(session)}/creatures/${encodeTarget(target)}/triggers`
     const { data } = await api.delete(`${at}/${encodeURIComponent(id)}`)
     return data
   },
 
   async getSystemPrompt(id, target) {
     const { data } = await api.get(
-      `/sessions/${id}/creatures/${encodeTarget(target)}/system-prompt`,
+      `/sessions/${encodeTarget(id)}/creatures/${encodeTarget(target)}/system-prompt`,
     )
     return data
   },
@@ -908,12 +941,12 @@ export const agentAPI = {
 
   /** @returns {Promise<object>} */
   async get(id) {
-    const { data } = await api.get(`/sessions/active/agents/${id}`)
+    const { data } = await api.get(`/sessions/active/agents/${encodeTarget(id)}`)
     return data
   },
 
   async stop(id) {
-    await detached.delete(`/sessions/active/agents/${id}`)
+    await detached.delete(`/sessions/active/agents/${encodeTarget(id)}`)
   },
 
   /** Regenerate the last assistant response.
@@ -1438,7 +1471,7 @@ export const sessionAPI = {
     if (opts.memberPwdOverrides) {
       body.member_pwd_overrides = opts.memberPwdOverrides
     }
-    const { data } = await api.post(`/sessions/${sessionName}/resume/preflight`, body)
+    const { data } = await api.post(`/sessions/${encodeTarget(sessionName)}/resume/preflight`, body)
     return data
   },
 
@@ -1493,7 +1526,7 @@ export const sessionAPI = {
    * @returns {Promise<{done?: number, total?: number}>}  how far it is, empty when complete
    */
   async prepareSearch(sessionName, wait = 0) {
-    const { data } = await api.post(`/sessions/${sessionName}/search/prepare`, null, {
+    const { data } = await api.post(`/sessions/${encodeTarget(sessionName)}/search/prepare`, null, {
       params: { wait },
       timeout: SLOW_READ_TIMEOUT_MS,
     })
@@ -1560,7 +1593,7 @@ export const sessionAPI = {
   },
 
   async getHistoryIndex(sessionName) {
-    const { data } = await api.get(`/sessions/${sessionName}/history`)
+    const { data } = await api.get(`/sessions/${encodeTarget(sessionName)}/history`)
     return data
   },
 
@@ -1570,7 +1603,7 @@ export const sessionAPI = {
 
   async getHistoryDetail(sessionName, target, { stream, ref, history_id }) {
     const { data } = await api.get(
-      `/sessions/${sessionName}/history/${encodeTarget(target)}/detail`,
+      `/sessions/${encodeTarget(sessionName)}/history/${encodeTarget(target)}/detail`,
       { params: { stream, ref, history_id } },
     )
     return data
@@ -1579,16 +1612,19 @@ export const sessionAPI = {
   /** Read one bounded saved history page. */
   async getHistoryPage(sessionName, target, options = {}) {
     const params = buildHistoryPageParams(options)
-    const { data } = await api.get(`/sessions/${sessionName}/history/${encodeTarget(target)}`, {
-      params,
-    })
+    const { data } = await api.get(
+      `/sessions/${encodeTarget(sessionName)}/history/${encodeTarget(target)}`,
+      {
+        params,
+      },
+    )
     return withBranchPaths(data)
   },
 
   /** Delete a session, a team on all its machines; `artifacts` includes its pictures, videos and other files. */
   async delete(sessionName, { artifacts = false, forGood = false } = {}) {
     const params = { artifacts, team: true, ...(forGood && { for_good: true }) }
-    const { data } = await detached.delete(`/sessions/${sessionName}`, { params })
+    const { data } = await detached.delete(`/sessions/${encodeTarget(sessionName)}`, { params })
     return data
   },
 
@@ -1610,50 +1646,60 @@ export const sessionAPI = {
 
   /** What deleting a session concerns: its other files, its pearls, its machine. */
   async describeDeletion(sessionName) {
-    const { data } = await api.get(`/sessions/${sessionName}/deletion`, { params: { team: true } })
+    const { data } = await api.get(`/sessions/${encodeTarget(sessionName)}/deletion`, {
+      params: { team: true },
+    })
     return data
   },
 
   /** The last `limit` quoted exchanges plus title / summary / stop reason. */
   async getExchanges(sessionName, limit = 3) {
-    const { data } = await api.get(`/sessions/${sessionName}/exchanges`, { params: { limit } })
+    const { data } = await api.get(`/sessions/${encodeTarget(sessionName)}/exchanges`, {
+      params: { limit },
+    })
     return data
   },
 
   /** Name a session; empty clears the name. */
   async setTitle(sessionName, title) {
-    const { data } = await api.put(`/sessions/${sessionName}/title`, { title })
+    const { data } = await api.put(`/sessions/${encodeTarget(sessionName)}/title`, { title })
     return data
   },
 
   /** What became of the work its open proposals hand in: `{[id]: {in} | {gone}}`. */
   async questionsSince(sessionName) {
-    const { data } = await api.get(`/sessions/${sessionName}/questions/since`)
+    const { data } = await api.get(`/sessions/${encodeTarget(sessionName)}/questions/since`)
     return data.since
   },
 
   /** Have all creatures of a session go on that the restart of `id` cut off. */
   async goOnAfterRestart(sessionId, id) {
-    const { data } = await api.post(`/sessions/${sessionId}/go-on`, { id })
+    const { data } = await api.post(`/sessions/${encodeTarget(sessionId)}/go-on`, { id })
     return data
   },
 
   /** Say "no, or not now" to an open question; the session is not started for it. */
   async declineQuestion(sessionName, id) {
-    const { data } = await api.post(`/sessions/${sessionName}/questions/${id}/decline`)
+    const { data } = await api.post(
+      `/sessions/${encodeTarget(sessionName)}/questions/${encodeTarget(id)}/decline`,
+    )
     return data
   },
 
   /** Hand-write the one-line summary; empty hands it back to automatic writing. */
   async setSummaryText(sessionName, text) {
-    const { data } = await api.put(`/sessions/${sessionName}/summary/text`, { text })
+    const { data } = await api.put(`/sessions/${encodeTarget(sessionName)}/summary/text`, { text })
     return data
   },
 
   async refreshSummary(sessionName) {
-    const { data } = await api.post(`/sessions/${sessionName}/summary/refresh`, undefined, {
-      timeout: LLM_CALL_TIMEOUT_MS,
-    })
+    const { data } = await api.post(
+      `/sessions/${encodeTarget(sessionName)}/summary/refresh`,
+      undefined,
+      {
+        timeout: LLM_CALL_TIMEOUT_MS,
+      },
+    )
     return data
   },
 
@@ -1685,7 +1731,7 @@ export const sessionAPI = {
    * @returns {Promise<{session_name: string, session_id: string, nodes: object[], edges: object[]}>}
    */
   async getTree(sessionName) {
-    const { data } = await api.get(`/sessions/${sessionName}/tree`)
+    const { data } = await api.get(`/sessions/${encodeTarget(sessionName)}/tree`)
     return data
   },
 
@@ -1695,7 +1741,7 @@ export const sessionAPI = {
   async getSummary(sessionName, agent = null) {
     const params = {}
     if (agent) params.agent = agent
-    const { data } = await api.get(`/sessions/${sessionName}/summary`, {
+    const { data } = await api.get(`/sessions/${encodeTarget(sessionName)}/summary`, {
       params,
       timeout: SLOW_READ_TIMEOUT_MS,
     })
@@ -1704,7 +1750,7 @@ export const sessionAPI = {
 
   /** What the sub-agents of a session used, as `totals.subagents` of the summary. */
   async getSubagentUsage(sessionName) {
-    const { data } = await api.get(`/sessions/${sessionName}/summary`, {
+    const { data } = await api.get(`/sessions/${encodeTarget(sessionName)}/summary`, {
       params: { only: "subagents" },
       timeout: SLOW_READ_TIMEOUT_MS,
     })
@@ -1737,7 +1783,7 @@ export const sessionAPI = {
     if (fromTurn != null) params.from_turn = fromTurn
     if (toTurn != null) params.to_turn = toTurn
     if (aggregate) params.aggregate = true
-    const { data } = await api.get(`/sessions/${sessionName}/turns`, {
+    const { data } = await api.get(`/sessions/${encodeTarget(sessionName)}/turns`, {
       params,
       timeout: SLOW_READ_TIMEOUT_MS,
     })
@@ -1750,7 +1796,7 @@ export const sessionAPI = {
   async getDiff(sessionName, otherName, agent = null) {
     const params = { other: otherName }
     if (agent) params.agent = agent
-    const { data } = await api.get(`/sessions/${sessionName}/diff`, {
+    const { data } = await api.get(`/sessions/${encodeTarget(sessionName)}/diff`, {
       params,
       timeout: SLOW_READ_TIMEOUT_MS,
     })
@@ -1787,7 +1833,7 @@ export const sessionAPI = {
     const params = { limit }
     if (agent) params.agent = agent
     if (after !== null) params.after = after
-    const { data } = await api.get(`/sessions/${sessionName}/timeline`, {
+    const { data } = await api.get(`/sessions/${encodeTarget(sessionName)}/timeline`, {
       params,
       timeout: SLOW_READ_TIMEOUT_MS,
     })
@@ -1818,7 +1864,7 @@ export const sessionAPI = {
     if (fromTs != null) params.from_ts = fromTs
     if (toTs != null) params.to_ts = toTs
     if (cursor != null) params.cursor = cursor
-    const { data } = await api.get(`/sessions/${sessionName}/events`, {
+    const { data } = await api.get(`/sessions/${encodeTarget(sessionName)}/events`, {
       params,
       timeout: SLOW_READ_TIMEOUT_MS,
     })
@@ -2133,7 +2179,7 @@ export const settingsAPI = {
    * @returns {Promise<{name: string, kind: 'creature'|'terrarium', path: string}[]>}
    */
   async mcpUsage(name) {
-    const { data } = await api.get(`/settings/mcp/${name}/usage`)
+    const { data } = await api.get(`/settings/mcp/${encodeTarget(name)}/usage`)
     return data
   },
   /**

@@ -1,6 +1,7 @@
 """Move native session workspaces to a project root, on the machine that runs them."""
 
 import asyncio
+import os
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -245,7 +246,7 @@ def _rollback_members(move) -> dict[str, str]:
         actual_pwd = _working_dir(creature)
         if (
             runtime[0]
-            and not Path(runtime[0]).is_dir()
+            and not os.path.isdir(runtime[0])
             and actual_pwd != str(runtime[0])
         ):
             creature.build_pwd = actual_pwd

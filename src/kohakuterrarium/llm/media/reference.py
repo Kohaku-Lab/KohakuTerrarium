@@ -6,7 +6,7 @@ from collections.abc import Callable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any
 from urllib.parse import unquote, urlparse
 
@@ -33,6 +33,8 @@ _ARTIFACT_URL_RE = re.compile(r"^/api/sessions/(?P<sid>[^/]+)/artifacts/(?P<path
 _NO_PICTURE = "application/octet-stream"
 # What the model reads where a picture was that the user deleted.
 DELETED_PICTURE = "[The user deleted this picture.]"
+# The same for one that the model saw before and whose file cannot be read now.
+_GONE_PICTURE = "This picture can no longer be read"
 _GONE_RECORDING = "[This recording is not there any more.]"
 _ARTIFACT_MIME_BY_EXT = {
     ".png": "image/png",
@@ -155,16 +157,27 @@ def require_picture(url: str, path: Path, data: bytes) -> None:
         raise ValueError(f"no picture: {path.name}")
 
 
+def _is_local(url: Any) -> bool:
+    return isinstance(url, str) and url.startswith(("/api/sessions/", "file://"))
+
+
+def _inlined(url: str, path_resolver: Callable[[str], Path | None]) -> str | None:
+    """The file of a local media URL as a data URL; None when it names no file here."""
+    path = path_resolver(url)
+    if path is None:
+        return None
+    data = read_all(path)
+    require_picture(url, path, data)
+    encoded = base64.b64encode(data).decode("ascii")
+    return f"data:{media_type(path, data)};base64,{encoded}"
+
+
 def resolve_media_url(url: str, path_resolver: Callable[[str], Path | None]) -> str:
     """Inline a local media URL, preserving the reference on resolution failure."""
-    if not isinstance(url, str) or not url.startswith(("/api/sessions/", "file://")):
+    if not _is_local(url):
         return url
     try:
-        path = path_resolver(url)
-        if path is None:
-            return url
-        data = read_all(path)
-        require_picture(url, path, data)
+        return _inlined(url, path_resolver) or url
     except ArtifactDeletedError:
         return url
     except Exception as exc:
@@ -175,20 +188,6 @@ def resolve_media_url(url: str, path_resolver: Callable[[str], Path | None]) -> 
             exc_info=True,
         )
         return url
-    return (
-        f"data:{media_type(path, data)};base64,{base64.b64encode(data).decode('ascii')}"
-    )
-
-
-def is_deleted_media(url: str, path_resolver: Callable[[str], Path | None]) -> bool:
-    """Whether the user deleted the file of a local media URL."""
-    try:
-        path_resolver(url)
-    except ArtifactDeletedError:
-        return True
-    except (OSError, ValueError, NotFoundError):
-        return False
-    return False
 
 
 def _prepared_recording(
@@ -213,68 +212,77 @@ def _prepared_recording(
     return {**part, part["type"]: {**held, "url": inline}}
 
 
+def last_answer(messages: list[dict[str, Any]]) -> int:
+    """Where the last answer of the model is; the model knows all up to it. -1 without
+    one."""
+    roles = [message.get("role") for message in messages]
+    return max((at for at, role in enumerate(roles) if role == "assistant"), default=-1)
+
+
+def _prepared_picture(
+    part: dict[str, Any],
+    path_resolver: Callable[[str], Path | None],
+    answered: bool,
+) -> dict[str, Any]:
+    """A picture with its bytes in it; words when it was deleted or, once
+    ``answered``, when its file cannot be read."""
+    image = part.get("image_url")
+    url = image.get("url") if isinstance(image, dict) else image
+    if not _is_local(url):
+        return part
+    fault = None
+    try:
+        inline = _inlined(url, path_resolver)
+    except ArtifactDeletedError:
+        return {"type": "text", "text": DELETED_PICTURE}
+    except Exception as exc:
+        inline, fault = None, exc
+    if inline is not None:
+        held = {**image, "url": inline} if isinstance(image, dict) else inline
+        return {**part, "image_url": held}
+    if answered:
+        logger.debug("An earlier picture is left out", url=url, error=str(fault))
+        name = PurePath(written_path(url)).name
+        return {"type": "text", "text": f"[{_GONE_PICTURE}: {name}]"}
+    raise MediaReferenceError(
+        f"Required local media is unavailable: {url}. "
+        "Restore the file or supply the image again."
+    ) from fault
+
+
 def prepare_image_urls(
-    messages: list[dict[str, Any]], path_resolver: Callable[[str], Path | None]
+    messages: list[dict[str, Any]],
+    path_resolver: Callable[[str], Path | None],
+    *,
+    answered: bool | None = None,
 ) -> list[dict[str, Any]]:
     """Prepare effective media blocks without modifying historical references.
 
-    Words take the place of a picture the user deleted.
+    Words take the place of a picture the user deleted, and of one that cannot be
+    read any more if the model has answered since or made it itself; any other such
+    picture raises :class:`MediaReferenceError`. ``answered`` says it for ``messages``
+    that are only a part of the conversation.
     """
-    any_changed = False
+    answer = last_answer(messages)
     out = []
-    for msg in messages:
-        content = msg.get("content")
+    for at, message in enumerate(messages):
+        content = message.get("content")
         if not isinstance(content, list):
-            out.append(msg)
+            out.append(message)
             continue
-        new_content = []
-        msg_changed = False
+        before = at <= answer if answered is None else answered
+        prepared = []
         for part in content:
-            if isinstance(part, dict) and part.get("type") in PART_TYPES:
-                new_content.append(_prepared_recording(part, path_resolver))
-                msg_changed = msg_changed or new_content[-1] is not part
-                continue
-            if (
-                isinstance(part, dict)
-                and part.get("type") == "image_url"
-                and isinstance(part.get("image_url"), (dict, str))
-            ):
-                image = part["image_url"]
-                url = image.get("url") if isinstance(image, dict) else image
-                resolved = (
-                    resolve_media_url(url, path_resolver)
-                    if isinstance(url, str)
-                    else url
-                )
-                if isinstance(resolved, str) and resolved.startswith(
-                    ("file://", "/api/sessions/")
-                ):
-                    if is_deleted_media(url, path_resolver):
-                        new_content.append({"type": "text", "text": DELETED_PICTURE})
-                        msg_changed = True
-                        continue
-                    raise MediaReferenceError(
-                        f"Required local media is unavailable: {url}. "
-                        "Restore the file or supply the image again. For missing "
-                        "images in completed older turns, inspect /repair-images."
-                    )
-                if resolved is not url and resolved != url:
-                    new_content.append(
-                        {
-                            **part,
-                            "image_url": (
-                                {**image, "url": resolved}
-                                if isinstance(image, dict)
-                                else resolved
-                            ),
-                        }
-                    )
-                    msg_changed = True
-                    continue
-            new_content.append(part)
-        out.append({**msg, "content": new_content} if msg_changed else msg)
-        any_changed |= msg_changed
-    return out if any_changed else messages
+            kind = part.get("type") if isinstance(part, dict) else None
+            if kind in PART_TYPES:
+                part = _prepared_recording(part, path_resolver)
+            elif kind == "image_url":
+                part = _prepared_picture(part, path_resolver, before)
+            prepared.append(part)
+        same = all(new is old for new, old in zip(prepared, content))
+        out.append(message if same else {**message, "content": prepared})
+    same = all(new is old for new, old in zip(out, messages))
+    return messages if same else out
 
 
 def resolve_session_image_urls(

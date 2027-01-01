@@ -7,8 +7,8 @@ from kohakuterrarium.hypha.errors import LineError
 from kohakuterrarium.hypha.place import CALLED
 from kohakuterrarium.hypha.saved import SavedPlaces
 from kohakuterrarium.session.machines.holder import HOST_NODE
-from kohakuterrarium.terminal.ktui.around.kt import named
 from kohakuterrarium.terrarium.service.node.calls import finish_job
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import Entry, KtuiShell
@@ -36,8 +36,8 @@ class AskPlaces:
 
     async def _of_creature(self, tail: str = "", body: Any = None) -> Any:
         session = self._kt.session
-        creature = named(self._entry.creature.creature_id)
-        path = f"/api/sessions/{session.session_id}/creatures/{creature}/place"
+        creature = self._entry.creature.creature_id
+        path = f"/api/sessions/{named(session.session_id)}/creatures/{named(creature)}/place"
         method = "POST" if tail else "PUT"
         answer = await session.request(method, path + tail, body, REACH_S)
         return answer.json()["works_at"]
@@ -88,7 +88,7 @@ class AskPlaces:
         asked = {"image": "", "node": self._node}
         job = await self._kt.post("/api/places/containers", asked)
         while job["state"] == "running":
-            where = f"/api/jobs/{job['job_id']}"
+            where = f"/api/jobs/{named(job['job_id'])}"
             job = await self._kt.get(where, seen=job["version"], wait=10)
         if job["state"] != "done":
             raise LineError((job.get("error") or {}).get("message") or job["state"])

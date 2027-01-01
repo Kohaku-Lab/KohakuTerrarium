@@ -6,9 +6,9 @@ from kohakutui.ui import Picker, Prompt
 
 from kohakuterrarium.builtins.command_words.trigger import time_text
 from kohakuterrarium.terminal.ktui.around.gems.telling import when
-from kohakuterrarium.terminal.ktui.around.kt import named
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.utils.days import LAST, WEEKDAYS, Day
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell

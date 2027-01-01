@@ -266,9 +266,11 @@ content_filter`, a `refusal` message or part, a Responses status `incomplete` wi
 reason `content_filter`, or a policy error code of OpenAI, Azure OpenAI or
 OpenRouter. An answer with an unknown `finish_reason` is used as it is.
 
-Missing local image files and unavailable session-artifact images are skipped
-when sending conversation history, including Responses HTTP and WebSocket
-requests. The stored conversation retains its original references.
+A local image file or session artifact that cannot be read is replaced by a note
+when conversation history is sent, including Responses HTTP and WebSocket
+requests. That holds for images the model has answered already; a missing image it
+has not answered yet is an error. The stored conversation retains its original
+references.
 
 Responses transports (`codex` over HTTP or WebSocket, and `openai` with
 `websocket_mode: true`) accept the framework setting

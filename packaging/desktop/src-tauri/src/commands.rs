@@ -240,21 +240,23 @@ pub async fn apply_update(
     crate::leave::restart(app)
 }
 
-/// Download and install the newer shell build, then restart into it.
+/// Download and install the newer shell build, then restart into it. It only answers when that did
+/// not work: `{ error }`, the reason.
 #[tauri::command]
-pub async fn install_shell_update(app: AppHandle) -> bool {
-    if crate::development::active() || !crate::updater::installs_in_place() {
-        return false;
-    }
-    let Ok(updater) = crate::updater::for_app(&app) else {
-        return false;
+pub async fn install_shell_update(app: AppHandle) -> Value {
+    let found = match crate::updater::for_app(&app) {
+        Ok(updater) => updater.check().await,
+        Err(error) => Err(error),
     };
-    let Ok(Some(update)) = updater.check().await else {
-        return false;
+    let why = match found {
+        Ok(Some(update)) => match apply_update(&app, &update).await {
+            Ok(never) => match never {},
+            Err(why) => why,
+        },
+        Ok(None) => "no newer version is published for this system".into(),
+        Err(error) => error.to_string(),
     };
-    apply_update(&app, &update)
-        .await
-        .is_ok_and(|never| match never {})
+    json!({ "error": why })
 }
 
 /// Lets the headless self-check confirm the app page can call native commands.

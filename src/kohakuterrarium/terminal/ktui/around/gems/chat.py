@@ -8,9 +8,9 @@ from kohakutui.ui import Card, Confirm, Picker, Prompt
 
 from kohakuterrarium.studio.gems.words import linked, problem, refused
 from kohakuterrarium.terminal.ktui.around.gems.places import look_after, place_text
-from kohakuterrarium.terminal.ktui.around.kt import named
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
 from kohakuterrarium.terminal.ktui.words import say
+from kohakuterrarium.utils.network.address import named
 from kohakuterrarium.utils.wording.language import system_language
 
 if TYPE_CHECKING:

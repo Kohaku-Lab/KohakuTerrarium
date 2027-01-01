@@ -231,7 +231,13 @@ class TerrariumSessionAdapter:
             return {"taken": False}
         # The text of an answer that is cut off is written down with its end.
         for graph_id in list(self._engine._topology.graphs):
-            await self._op_unload({"graph_id": graph_id})
+            try:
+                await self._op_unload({"graph_id": graph_id})
+            except Exception:
+                # It is sent as it runs, like one whose worker shuts down.
+                logger.exception(
+                    "A session does not end for a hand-over", session_id=graph_id
+                )
         within = float(body.get("within") or _HAND_OVER_SECONDS)
         return {"taken": await self._session_attacher.hand_over(within)}
 
@@ -534,7 +540,7 @@ class TerrariumSessionAdapter:
         if "legacy_pwd" in body:
             effective_pwd = body.get("pwd_override") or saved_pwd
             has_pwd = isinstance(effective_pwd, str) and bool(effective_pwd.strip())
-            ready = has_pwd and Path(effective_pwd).is_dir()
+            ready = has_pwd and os.path.isdir(effective_pwd)
             return {
                 "legacy": True,
                 "ready": ready,

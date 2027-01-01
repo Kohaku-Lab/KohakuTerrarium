@@ -70,6 +70,10 @@ _LAST_EVENTS_SECONDS = 3.0
 _AGAIN_SECONDS = (1.0, 60.0)
 
 
+class _NotWholeError(Exception):
+    """The controller has the records of a session, and not all that goes with them."""
+
+
 @dataclass
 class _Ending:
     """A session that no longer runs and is still being sent.
@@ -213,8 +217,11 @@ class WorkerSessionAttacher:
 
         async def finish() -> None:
             await pump
-            if not await self._part_taken(graph_id) and tee.rest_sent:
-                await self._confirm(graph_id)
+            if await self._part_taken(graph_id):
+                return
+            if not tee.rest_sent:
+                raise _NotWholeError(graph_id)
+            await self._confirm(graph_id)
 
         ending = self._keep_until_done(graph_id, finish, tee.records_sent)
         ending.pump = pump
@@ -266,14 +273,21 @@ class WorkerSessionAttacher:
         work: Callable[[], Awaitable[None]],
         records: asyncio.Event,
     ) -> _Ending:
-        """Run ``work`` as the end of ``graph_id``; one that fails is done again later."""
+        """Run ``work`` as the end of ``graph_id``; one that fails is done again later.
+
+        What goes with the records is left for the next start after some tries.
+        """
         ending = _Ending(records)
 
         async def run() -> None:
             try:
                 await work()
                 self._pauses.pop(graph_id, None)
-            except Exception:
+            except Exception as exc:
+                last = self._pauses.get(graph_id) == _AGAIN_SECONDS[1]
+                if last and isinstance(exc, _NotWholeError):
+                    del self._pauses[graph_id]
+                    return
                 if graph_id not in self._pauses:
                     logger.warning(
                         "auto-session-attach: the end of %r is sent later",
@@ -356,12 +370,13 @@ class WorkerSessionAttacher:
                 session_at=self._session_at,
                 records_sent=records,
             )
-            if whole:
-                if is_part(session_id):
-                    await part_sent(self._node, session_id)
-                    self._listed.remove(session_id)
-                elif session_id not in self._graph_tees:
-                    await self._settled(session_id)
+            if not whole:
+                raise _NotWholeError(session_id)
+            if is_part(session_id):
+                await part_sent(self._node, session_id)
+                self._listed.remove(session_id)
+            elif session_id not in self._graph_tees:
+                await self._settled(session_id)
 
         ending = self._keep_until_done(session_id, complete, records)
         ending.before = before
@@ -379,9 +394,10 @@ class WorkerSessionAttacher:
             await self._know_whole(ending, path)
             if behind is not None:
                 await asyncio.wait([behind.task])
-            if await send_left_runs(self._node, part_id, ending.of, path):
-                await part_sent(self._node, part_id)
-                self._listed.remove(part_id)
+            if not await send_left_runs(self._node, part_id, ending.of, path):
+                raise _NotWholeError(part_id)
+            await part_sent(self._node, part_id)
+            self._listed.remove(part_id)
 
         records = asyncio.Event()
         records.set()
@@ -506,8 +522,16 @@ class WorkerSessionAttacher:
             self._filling = None
 
     async def hand_over(self, within: float) -> bool:
-        """:meth:`finish` for a worker that ends for good, which may have just started."""
+        """:meth:`finish` for a worker that ends for good, which may have just started.
+
+        What waits for another try, or was given up, is tried at once and again.
+        """
         until = asyncio.get_running_loop().time() + within
+        for session_id, _ in self._listed.items():
+            if (waiting := self._again.pop(session_id, None)) is not None:
+                waiting.cancel()
+            self._pauses.pop(session_id, None)
+            self._end_again(session_id)
         while asyncio.get_running_loop().time() < until:
             # One that ends may leave a part of it that is sent after it.
             sending = [one.task for one in self._ending.values()]
@@ -538,7 +562,10 @@ class WorkerSessionAttacher:
                 await mirror_ends(self._node, next(iter(tees), "none"))
             failed = any(isinstance(one, BaseException) for one in came)
             # A session that ran before stays listed until the controller has it.
-            left = any(session_id not in tees for session_id, _ in self._listed.items())
+            left = any(
+                session_id not in tees and Path(path).exists()
+                for session_id, path in self._listed.items()
+            )
             return not (failed or left) and all(one.rest_sent for one in tees.values())
 
         try:
