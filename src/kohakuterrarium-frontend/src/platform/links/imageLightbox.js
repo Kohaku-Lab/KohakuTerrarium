@@ -1,3 +1,4 @@
+import { coverTopEdge } from "@/platform/device/topEdge"
 import { openLayer } from "@/platform/keyboard/focus/layers"
 import { downloadUrl, fileName } from "@/platform/links/download"
 import { wholePicture } from "@/platform/links/smallPicture"
@@ -109,6 +110,7 @@ function openViewer(picture, { ownSize, onSave, large = false, hasPoints = true 
     zoom.destroy()
     gone()
     leave()
+    uncover()
     overlay.remove()
   }
   overlay.__ktClose = dismiss
@@ -118,6 +120,7 @@ function openViewer(picture, { ownSize, onSave, large = false, hasPoints = true 
   save.addEventListener("click", onSave)
   close.addEventListener("click", dismiss)
   document.body.appendChild(overlay)
+  const uncover = coverTopEdge(overlay)
   const leave = openLayer({ el: overlay, close: dismiss })
   zoom = pictureZoom(stage, picture, {
     ownSize,

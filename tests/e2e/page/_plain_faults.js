@@ -17,7 +17,7 @@
   const isSign = (e) => /(^|\s)i-carbon-/.test(e.getAttribute("class") || "")
   // A sign is drawn as a filled box and covers nothing but its own lines.
   const solid = (e) => {
-    if (isSign(e)) return false
+    if (isSign(e) || style(e).backgroundClip === "text") return false
     const color = style(e).backgroundColor
     return !/^rgba|\//.test(color) || parseFloat(color.match(/([\d.]+)\)$/)[1]) > 0.85
   }

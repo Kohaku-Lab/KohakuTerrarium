@@ -1,4 +1,7 @@
-import { onBeforeUnmount, watch } from "vue"
+import { onBeforeUnmount, onUpdated, watch } from "vue"
+
+import { useTopEdge } from "@/design/dom/useTopEdge"
+import { paintTopEdge } from "@/platform/device/topEdge"
 
 // The page starts below the bars: `#app` keeps this much free at the top.
 const HEIGHT = "--kt-top-bar"
@@ -32,5 +35,7 @@ export function useTopBar(bar) {
   }
 
   watch(bar, follow, { flush: "post" })
+  useTopEdge(bar)
+  onUpdated(paintTopEdge)
   onBeforeUnmount(() => follow(null))
 }

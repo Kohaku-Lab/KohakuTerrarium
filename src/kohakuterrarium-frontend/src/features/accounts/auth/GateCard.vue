@@ -30,6 +30,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { useLayer } from "@/design/dom/useLayer"
+import { useTopEdge } from "@/design/dom/useTopEdge"
 import LoginPane from "@/features/accounts/auth/LoginPane.vue"
 import { HINT, LINK, PRIMARY, TOKEN_COMMAND } from "@/features/accounts/hosts/fields/styles"
 import PageCode from "@/features/accounts/hosts/fields/PageCode.vue"
@@ -48,6 +49,7 @@ const RETRY_MS = 5000
 const { t } = useI18n()
 const cardEl = ref(null)
 useLayer(cardEl)
+useTopEdge(cardEl)
 const { hostName, hostProblem } = useHostWords()
 const auth = useAuthStore()
 const hosts = useHostsStore()
