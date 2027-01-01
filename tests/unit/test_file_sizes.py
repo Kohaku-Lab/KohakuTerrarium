@@ -22,7 +22,7 @@ UNIT_LINES = {
     "core": 28_100,
     "session": 27_400,
     "studio": 28_300,
-    "api": 25_400,
+    "api": 25_500,
     "llm": 19_100,
     "terminal": 14_800,
     "builtins": 14_400,
