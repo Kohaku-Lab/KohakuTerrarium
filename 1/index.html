@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>KohakuTerrarium</title>
+<style>
+:root{color-scheme:light dark;--canvas:light-dark(#fbfaf8,#221f1d);--text:light-dark(#24211d,#f3efe9);--muted:light-dark(#655e57,#a8a29a);--amber:light-dark(#7c5300,#f0cf8c);--coral:light-dark(#a94646,#eba9a9);--kohaku:light-dark(#c78503,#e0a42a);--terrarium:light-dark(#5a4fcf,#a9a0f2)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;grid-template-rows:auto 1fr;background:var(--canvas);color:var(--text);font:1rem/1.6 "Inter","PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;padding:max(1.25rem,env(safe-area-inset-top)) max(1.25rem,env(safe-area-inset-right)) max(1.25rem,env(safe-area-inset-bottom)) max(1.25rem,env(safe-area-inset-left))}
+header{font-weight:600}
+.k{color:var(--kohaku)}.t{color:var(--terrarium)}
+main{align-self:center;justify-self:center;width:100%;max-width:22rem;padding-bottom:4rem;text-align:center}
+h1{font-size:1.25rem;line-height:1.4;font-weight:600;margin:0}
+.wrong h1{color:var(--coral)}
+h1,#hint{text-wrap:balance}
+:lang(ko){word-break:keep-all}
+#hint{margin:.75rem 0 0;color:var(--muted)}
+a{display:block;margin:1.5rem 0 0;padding:.6875rem 1rem;border-radius:.625rem;border:1px solid var(--muted);color:inherit;font-weight:600;text-decoration:none}
+:focus-visible{outline:2px solid var(--terrarium);outline-offset:2px}
+[hidden]{display:none}
+#to{font:600 1.5rem/1.35 "JetBrains Mono","Cascadia Mono",ui-monospace,Menlo,Consolas,monospace;color:var(--amber);margin:.75rem 0;overflow-wrap:anywhere}
+#to small{display:block;font-size:1rem;font-weight:400;color:var(--muted)}
+button{cursor:pointer;background:#5a4fcf;color:#fff;font:inherit;font-weight:600;width:100%;height:3rem;margin:1.5rem 0 0;border-radius:.625rem;border:0}
+#back{margin-top:.75rem}
+</style>
+</head>
+<body>
+<header><span class="k">Kohaku</span><span class="t">Terrarium</span></header>
+<main id="box" aria-live="polite">
+<h1 id="title"></h1>
+<p id="to" hidden></p>
+<p id="hint"></p>
+<button id="go" type="button" hidden></button>
+<a id="back" href="/" hidden></a>
+</main>
+<script>
+"use strict"
+const TEXTS = {
+  en: {
+    make: "Set up a passkey for",
+    use: "Use your passkey for",
+    hint: "Go on only if this is the address of your KohakuTerrarium.",
+    go: "Continue",
+    back: "Back",
+    failed: ["Nothing was done", "You can try again, or go back."],
+    known: ["There is a passkey already", "This device, or the account it shares passkeys with, has one for this KohakuTerrarium. Continue to use it here too."],
+    none: ["This browser has no passkeys", "Another browser on this device may have them."],
+    lost: ["Open this page from KohakuTerrarium", "It makes and uses the passkeys with which a browser comes back in."],
+  },
+  "zh-TW": {
+    make: "為這個網址設定 passkey",
+    use: "用 passkey 進入這個網址",
+    hint: "確定這是你的琥珀生態瓶的網址，再繼續。",
+    go: "繼續",
+    back: "返回",
+    failed: ["還沒有完成", "可以再試一次，或返回。"],
+    known: ["已經有 passkey 了", "這台裝置，或和它共用 passkey 的帳號，已經有這個生態瓶的 passkey。按「繼續」，在這裡也用它。"],
+    none: ["這個瀏覽器不能用 passkey", "這台裝置上的其他瀏覽器也許可以。"],
+    lost: ["請從琥珀生態瓶打開這個頁面", "瀏覽器在這裡設定和使用 passkey，之後就能用它回到生態瓶。"],
+  },
+  "zh-CN": {
+    make: "设置通行密钥，用于",
+    use: "用通行密钥进入",
+    hint: "确认这是你的 KohakuTerrarium 的网址，再继续。",
+    go: "继续",
+    back: "返回",
+    failed: ["还没有完成", "可以再试一次，或返回。"],
+    known: ["已经有通行密钥了", "这台设备，或与它共用通行密钥的账号，已经有这个 KohakuTerrarium 的通行密钥。点“继续”，在这里也用它。"],
+    none: ["此浏览器不支持通行密钥", "这台设备上的其他浏览器也许可以。"],
+    lost: ["请从 KohakuTerrarium 打开此页面", "浏览器在这里设置和使用通行密钥，之后就能用它回到 KohakuTerrarium。"],
+  },
+  ja: {
+    make: "パスキーを設定します",
+    use: "パスキーで入ります",
+    hint: "自分の KohakuTerrarium のアドレスであることを確かめてから進んでください。",
+    go: "続ける",
+    back: "戻る",
+    failed: ["まだ完了していません", "もう一度試すか、戻ってください。"],
+    known: ["パスキーはもうあります", "このデバイス、またはパスキーを共有するアカウントに、この KohakuTerrarium のパスキーがあります。「続ける」で、ここでもそれを使います。"],
+    none: ["このブラウザではパスキーを使えません", "このデバイスの別のブラウザなら使えることがあります。"],
+    lost: ["KohakuTerrarium からこのページを開いてください", "ブラウザが戻るときに使うパスキーを、ここで設定して使います。"],
+  },
+  ko: {
+    make: "패스키를 설정합니다",
+    use: "패스키로 들어갑니다",
+    hint: "내 KohakuTerrarium의 주소가 맞는지 확인한 뒤 계속하세요.",
+    go: "계속",
+    back: "뒤로",
+    failed: ["아직 끝나지 않았습니다", "다시 시도하거나 뒤로 가세요."],
+    known: ["패스키가 이미 있습니다", "이 기기 또는 패스키를 함께 쓰는 계정에 이 KohakuTerrarium의 패스키가 있습니다. 계속하면 여기서도 그것을 씁니다."],
+    none: ["이 브라우저에서는 패스키를 쓸 수 없습니다", "이 기기의 다른 브라우저에서는 될 수 있습니다."],
+    lost: ["KohakuTerrarium에서 이 페이지를 여세요", "브라우저가 돌아올 때 쓰는 패스키를 여기서 설정하고 사용합니다."],
+  },
+  de: {
+    make: "Passkey einrichten für",
+    use: "Passkey verwenden für",
+    hint: "Nur fortfahren, wenn das die Adresse des eigenen KohakuTerrarium ist.",
+    go: "Weiter",
+    back: "Zurück",
+    failed: ["Es ist nichts geschehen", "Noch einmal versuchen oder zurückgehen."],
+    known: ["Es gibt schon einen Passkey", "Dieses Gerät, oder das Konto, mit dem es Passkeys teilt, hat einen für dieses KohakuTerrarium. „Weiter“ verwendet ihn auch hier."],
+    none: ["Dieser Browser kennt keine Passkeys", "Ein anderer Browser auf diesem Gerät vielleicht schon."],
+    lost: ["Diese Seite aus KohakuTerrarium öffnen", "Hier entstehen die Passkeys, mit denen ein Browser wieder hereinkommt."],
+  },
+}
+const KINDS = [-7, -8, -257].map((alg) => ({ type: "public-key", alg }))
+
+function pickLanguage(wanted) {
+  for (const tag of wanted) {
+    if (/^zh\b/i.test(tag)) return /hant|tw|hk|mo/i.test(tag) ? "zh-TW" : "zh-CN"
+    const base = tag.toLowerCase().split("-")[0]
+    if (TEXTS[base]) return base
+  }
+  return "en"
+}
+
+const language = pickLanguage(navigator.languages || [navigator.language || "en"])
+const words = TEXTS[language]
+const element = (id) => document.getElementById(id)
+document.documentElement.lang = language
+
+const asked = Object.fromEntries(new URLSearchParams(location.hash.slice(1)))
+history.replaceState(null, "", location.pathname)
+
+/** The address that asked: this page names it, signs for it, and goes back to nowhere else. */
+function addressOf(text) {
+  try {
+    const url = new URL(text)
+    return /^https?:$/.test(url.protocol) && url.origin === text ? url : null
+  } catch {
+    return null
+  }
+}
+
+const to = addressOf(asked.to)
+// The website its passkeys belong to; KohakuTerrarium finds it in the same way.
+const above = location.hostname.replace(/^key\./, "")
+const site = above.includes(".") ? above : location.hostname
+
+const written = (bytes) =>
+  btoa(String.fromCharCode(...new Uint8Array(bytes)))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "")
+const read = (text) =>
+  Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (one) => one.charCodeAt(0))
+const utf8 = (text) => new TextEncoder().encode(text)
+
+function say([title, hint], isWrong) {
+  element("title").textContent = title
+  element("hint").textContent = hint
+  element("box").className = isWrong ? "wrong" : ""
+}
+
+const challenge = () => crypto.subtle.digest("SHA-256", utf8(`kt-key-1\n${asked.number}\n${asked.to}`))
+
+async function make() {
+  const made = await navigator.credentials.create({
+    publicKey: {
+      challenge: await challenge(),
+      rp: { id: site, name: "KohakuTerrarium" },
+      user: { id: utf8(asked.user), name: asked.name, displayName: asked.name },
+      pubKeyCredParams: KINDS,
+      excludeCredentials: JSON.parse(asked.known || "[]").map((id) => ({ type: "public-key", id: read(id) })),
+      authenticatorSelection: { residentKey: "required", userVerification: "required" },
+    },
+  })
+  const { response } = made
+  return { id: made.id, key: written(response.getPublicKey()), client: written(response.clientDataJSON), auth: written(response.getAuthenticatorData()) }
+}
+
+async function use() {
+  const used = await navigator.credentials.get({
+    publicKey: { challenge: await challenge(), rpId: site, userVerification: "required" },
+  })
+  const { response } = used
+  return { id: used.id, client: written(response.clientDataJSON), auth: written(response.authenticatorData), signature: written(response.signature) }
+}
+
+async function go() {
+  element("go").disabled = true
+  try {
+    const signed = asked.do === "make" ? await make() : await use()
+    const answer = { do: asked.do, number: asked.number, ...signed }
+    location.replace(`${to.origin}/#passkey=${encodeURIComponent(JSON.stringify(answer))}`)
+  } catch (error) {
+    if (asked.do === "make" && error.name === "InvalidStateError") {
+      asked.do = "use"
+      say(words.known)
+    } else say(words.failed, true)
+  } finally {
+    element("go").disabled = false
+  }
+}
+
+element("go").textContent = words.go
+element("back").textContent = words.back
+if (to && asked.number && (asked.do === "make" || asked.do === "use")) {
+  say([words[asked.do], words.hint])
+  const scheme = document.createElement("small")
+  scheme.textContent = `${to.protocol}//`
+  element("to").append(scheme, to.host)
+  element("back").href = `${to.origin}/`
+  for (const id of ["to", "back"]) element(id).hidden = false
+  if (!window.PublicKeyCredential) say(words.none, true)
+  else element("go").hidden = false
+} else say(words.lost)
+element("go").addEventListener("click", go)
+</script>
+</body>
+</html>

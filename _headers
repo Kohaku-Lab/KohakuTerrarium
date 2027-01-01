@@ -1,0 +1,7 @@
+/1/*
+  Content-Security-Policy: default-src 'none'; script-src 'sha256-WPo+Z6JcERcLc9ZBS3njLwuZ1oxVWXXuqWCufd08BkM='; style-src 'sha256-lfPgLiG9U4Wcg29+awuhMC6wIDIdwcOQS4S6hifCPtg='; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Cross-Origin-Opener-Policy: same-origin
+  X-Content-Type-Options: nosniff
+  Cache-Control: no-cache, no-transform
