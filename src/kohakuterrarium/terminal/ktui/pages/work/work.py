@@ -357,7 +357,7 @@ class WorkPage:
             cid, _, name = rest.partition(":")
             self._start(self.memory.menu(cid, name, kind))
         elif "menu" in can:
-            self._start(self.goals.menu(rest))
+            self._start(self.goals.menu(rest, shell.chrome.place()))
 
     def _start(self, coro: Coroutine) -> None:
         self.shell.spawn(self._tried(coro))
