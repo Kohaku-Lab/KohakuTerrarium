@@ -17,13 +17,13 @@ A small release with repairs for teams, approvals and Windows after [3.0.8](http
 ### Approvals, settings and Gems
 
 - A quick second press on **Allow once** could allow the next request before you had seen it. The buttons of that request now count only after they have stayed still for a moment.
-- A mistake in `config.toml` no longer changes who may come in: KT keeps the login settings it read last. If it has never read them, it answers only its own computer until you correct the file. **Settings** → **Security check** shows which line is wrong.
+- A mistake in `config.toml` no longer changes who may come in. **Settings** → **Security check** shows which line is wrong.
 - When you ask your Gems to tell a group something, it is now reminded to leave out what is private and to tell you what it left out.
 
 ### Teams
 
 - A helper that a creature starts on another computer and removes again stays in its team's conversation: one row in the history, where you can read what it did. Rows left from before move into their team by themselves when their files show that they belong to it.
-- The size a recipe plans for a team (`max_creatures`) no longer stops it from growing. The creature that adds another is told how many there are and how many were planned. `adaptive_team` of kt-biome now grows as its root needs (kt-biome 4.2.3).
+- The size a recipe plans for a team (`max_creatures`) no longer stops it from growing. The creature that adds another is told how many there are and how many were planned. `adaptive_team` of kt-biome now grows as its lead needs (kt-biome 4.2.3).
 - After KT starts, each team is listed as soon as it is back, without waiting for the others.
 - A creature that came to this computer from another one could have its cost counted twice, and lose what its removed helpers had cost. Both are counted correctly now.
 - A team in Studio that lacks a creature now says which one, and where you can bring it back.
@@ -35,4 +35,4 @@ A small release with repairs for teams, approvals and Windows after [3.0.8](http
 - In a low window, the title and buttons of every dialog stay in sight, and the middle scrolls.
 - The formatted view of a Markdown file now works without internet.
 - The desktop app, the page and ktui share one check for a new version, so KT asks less often.
-- In the terminal, older conversations show dots where a helper had typed something, which could be a password.
+- In the terminal, older conversations show dots where a helper had typed something.
