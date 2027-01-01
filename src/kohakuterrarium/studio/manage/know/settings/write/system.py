@@ -117,12 +117,16 @@ def _save_updates(here: Any, new: dict[str, Any]) -> None:
 
 def _who_updates() -> str:
     if package := package_install():
-        return f"This KT was {package.who_updates()}. These settings change nothing for it."
+        return (
+            f"This KT was {package.who_updates()}. Of these settings only at_start holds "
+            "for it: manual stops every look for what is newer, of KT and of packages."
+        )
     if is_launcher_install():
         return ""
     return (
         "This KT was installed with pip or git, which also update it; these settings "
-        "are for the desktop app and the one-line install."
+        "are for the desktop app and the one-line install. Only at_start holds here too: "
+        "manual stops the daily look for newer packages."
     )
 
 
@@ -130,7 +134,8 @@ UPDATES = group(
     [
         Value(
             "at_start",
-            "manual, notify-on-launch or auto-on-launch",
+            "manual, notify-on-launch or auto-on-launch; manual also stops the daily look "
+            "for newer packages",
             lambda here: launcher.load().update.mode,
             one_of(*launcher.UPDATE_MODES),
         ),

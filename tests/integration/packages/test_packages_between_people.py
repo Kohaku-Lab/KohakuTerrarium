@@ -15,12 +15,17 @@ import pytest
 from kohakuterrarium import Terrarium
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.errors import ConfigNotFoundError, PackageNotInstalledError
+from kohakuterrarium.launcher import settings as launcher_settings
 from kohakuterrarium.packages import locations
 from kohakuterrarium.packages.installed import newer
 from kohakuterrarium.packages.marketplace import marketplace
+from kohakuterrarium.terminal.ktui.keys.stack import Place
+from kohakuterrarium.terminal.ktui.pages.settings.sections import PACKAGES
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from kohakuterrarium.utils.async_utils import end_tasks
 from tests.helpers.packages.git_tree import Tree
 from tests.helpers.terminal.kt_here import kt_here
+from tests.helpers.terminal.ktui_settings import hosted
 from tests.helpers.network.local_http import LocalHTTPServer
 from tests.helpers.packages.market import announce, offers
 
@@ -259,6 +264,63 @@ async def test_a_package_that_is_behind_says_so(
     monkeypatch.setenv("KT_MARKETPLACE_CACHE_TTL", "0")
     await newer.look()
     assert list(await behind()) == ["garden", "plant-shop"]
+
+
+async def test_a_kt_that_looks_for_nothing_by_itself_asks_when_a_list_is_opened(
+    friend, ask, tmp_path, monkeypatch
+):
+    """The daily look stays away; the packages in ktui and the Library ask; switched on
+    again it looks by itself."""
+    monkeypatch.setenv("KT_MARKETPLACE_SOURCES", "http://127.0.0.1:9/none.yaml")
+    for pause in ("DAY", "HOUR", "AFTER_START"):
+        monkeypatch.setattr(newer, pause, 0.0)
+    await ask("POST", "/catalog/marketplace/install", spec=friend.root.as_uri())
+
+    def choose(mode: str) -> None:
+        chosen = launcher_settings.load()
+        chosen.update.mode = mode
+        launcher_settings.save(chosen)
+
+    async def kt_runs() -> None:
+        looked = asyncio.Event()
+
+        async def tell() -> None:
+            looked.set()
+
+        running = asyncio.create_task(newer.keep_looking(tell))
+        await asyncio.wait_for(looked.wait(), 30)
+        await end_tasks(running)
+
+    async def behind() -> bool:
+        rows = {row["name"]: row for row in await ask("GET", "/studio/packages")}
+        return bool(rows["plant-shop"]["newer"])
+
+    async def up_to_date_again() -> None:
+        await ask("POST", "/registry/plant-shop/update")
+        assert not await behind()
+        friend.commit()
+
+    friend.commit()
+    choose("manual")
+    await kt_runs()
+    assert not await behind()
+
+    engine, shell = await hosted(tmp_path)
+    shell.page.show(Place(page="settings", item=PACKAGES))
+    await shell.settle()
+    assert await behind()
+    rows = shell.page.read(PACKAGES).rows
+    assert any("kt update plant-shop" in row.detail for row in rows)
+    await engine.shutdown()
+
+    await up_to_date_again()
+    assert await ask("POST", "/studio/packages/look") == {"news": True}
+    assert await behind()
+
+    await up_to_date_again()
+    choose("notify-on-launch")
+    await kt_runs()
+    assert await behind()
 
 
 OLD_TOOL = "from kohakuterrarium.builtins.tools.search_memory import SearchMemoryTool\n"

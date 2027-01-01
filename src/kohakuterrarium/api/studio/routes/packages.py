@@ -23,9 +23,15 @@ from kohakuterrarium.studio.catalog.packages.packages import (
     list_missing_packages,
     packages_with_state,
 )
+from kohakuterrarium.utils.deferred import deferred
+
+look_for_user = deferred("kohakuterrarium.packages.installed.newer:look_for_user")
 
 router = Router()
 
+
+# How long another machine may ask the repositories of its packages.
+LOOK_SECONDS = 120.0
 
 # These manifest keys map directly to discovery endpoints. ``skills`` remains
 # included so packages without that optional slot consistently return an empty list.
@@ -69,6 +75,18 @@ async def list_all_packages(
         return found["packages"]
     missing = list_missing_packages() if with_missing else []
     return [*await asyncio.to_thread(packages_with_state), *missing]
+
+
+@router.post("/look")
+async def look_for_newer(
+    on_node: str = HOST_NODE, service: Any = Depends(get_service)
+) -> dict[str, bool]:
+    """Ask the marketplaces and repositories of the packages installed here, or on another
+    machine, what is newer; ``news`` tells whether the list has to be read again."""
+    if on_node != HOST_NODE:
+        answer = await ask_catalog(service, on_node, "look", {}, LOOK_SECONDS)
+        return {"news": bool(answer.get("news"))}
+    return {"news": await look_for_user()}
 
 
 @router.get("/{name}")

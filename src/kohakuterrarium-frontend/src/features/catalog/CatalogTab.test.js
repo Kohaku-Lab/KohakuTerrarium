@@ -7,12 +7,16 @@ const listPackages = vi.hoisted(() => vi.fn())
 const install = vi.hoisted(() => vi.fn())
 const snapshot = vi.hoisted(() => vi.fn())
 const refresh = vi.hoisted(() => vi.fn(async () => ({})))
-const installed = vi.hoisted(() => ({ list: vi.fn(async () => []), update: vi.fn() }))
+const installed = vi.hoisted(() => ({
+  list: vi.fn(async () => []),
+  look: vi.fn(async () => false),
+  update: vi.fn(),
+}))
 vi.mock("@/features/catalog/store/marketplaceApi", () => ({
   marketplaceAPI: { listPackages, refresh, install },
 }))
 vi.mock("@/platform/api/api", () => ({
-  packagesAPI: { list: installed.list },
+  packagesAPI: { list: installed.list, look: installed.look },
   registryAPI: { update: installed.update },
   runtimeGraphAPI: { snapshot },
 }))
@@ -84,6 +88,25 @@ it("updates a package on its card, marks a withdrawn one, and names the source t
   await silent().find("[data-test=library-retry]").trigger("click")
   await flushPromises()
   expect(silent().exists()).toBe(false)
+  installed.list.mockResolvedValue([])
+})
+
+it("asks what is newer when it is opened, and shows what came of it", async () => {
+  listPackages.mockResolvedValue({ packages: [], sources: [] })
+  const plants = { name: "plants", version: "1.0.0", updates: true, newer: null }
+  installed.list.mockResolvedValue([plants])
+  let answer
+  installed.look.mockImplementationOnce(() => new Promise((done) => (answer = done)))
+  const w = shallowMount(CatalogTab)
+  await flushPromises()
+  const shown = () => w.vm.$.setupState.installed
+  expect(shown()).toEqual([plants])
+  const newer = { version: "1.1.0", linked: false }
+  installed.list.mockResolvedValue([{ ...plants, newer }])
+  answer(true)
+  await flushPromises()
+  expect(shown()[0].newer).toEqual(newer)
+  w.unmount()
   installed.list.mockResolvedValue([])
 })
 

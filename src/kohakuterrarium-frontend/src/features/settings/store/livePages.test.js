@@ -20,7 +20,7 @@ vi.mock("@/platform/api/api", async (original) => ({
     getLogs: async () => ({ keep_days: 9 }),
   },
   configAPI: { getDiagnostics: () => Promise.reject(new Error("none")) },
-  packagesAPI: { list: async () => [] },
+  packagesAPI: { list: async () => [], look: async () => false },
 }))
 vi.mock("@/features/drives/store/driveSettingsApi", () => ({
   driveSettingsAPI: {
@@ -40,6 +40,7 @@ vi.mock("@/features/update/appUpdateApi", () => ({
   appUpdateAPI: {
     getState: async () => ({
       launcher_install: true,
+      platform: "linux-x64",
       settings: { channel: ["", "stable", "beta"][server.number] },
     }),
   },

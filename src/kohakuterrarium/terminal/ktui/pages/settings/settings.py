@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 from kohakutui.ui import Cell, Node, Picker, Text, Tree
 
 from kohakuterrarium.packages.in_use import old_code
-from kohakuterrarium.packages.installed.newer import newer_packages
+from kohakuterrarium.packages.installed.newer import look_for_user, newer_packages
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
 from kohakuterrarium.terminal.ktui.format import one_line
@@ -81,6 +81,8 @@ class SettingsPage:
         self.target = ""
         self._readings: dict[str, Reading] = {}
         self._seen: dict[str, Any] = {}
+        # whether the packages still have to be asked about since the page was opened
+        self._asks_newer = False
         self._doc: Node | None = None
         self._title: Node | None = None
         self._about: Node | None = None
@@ -94,6 +96,7 @@ class SettingsPage:
         the place is one inside a section."""
         if not self.frame.shown:
             self.target = self.shell.focus_id
+            self._asks_newer = True
             self._forget()
             self.shell.spawn(self._load())
         section, _, row = place.item.partition("/")
@@ -176,6 +179,17 @@ class SettingsPage:
                 self.source.packages = []
             self._reread(PACKAGES)
 
+    async def _look_for_newer(self) -> None:
+        """Asks what is newer than the installed packages, and shows it."""
+        try:
+            if not await look_for_user():
+                return
+            self.source.installed = await asyncio.to_thread(_installed)
+        except Exception as exc:
+            logger.debug("nobody told what is newer", error=str(exc))
+            return
+        self._reread(PACKAGES)
+
     # -- reading --------------------------------------------------------
 
     def _forget(self) -> None:
@@ -232,6 +246,9 @@ class SettingsPage:
         self.frame.rows(self._groups(), self.at)
         if self.at == MODEL and self.frame.reading:
             self.shell.models.look(self.entry())
+        if self.at == PACKAGES and self._asks_newer and self.frame.reading:
+            self._asks_newer = False
+            self.shell.spawn(self._look_for_newer())
         if not self.frame.reading:
             self._doc = self._tree = None
             self.frame.detail(None)

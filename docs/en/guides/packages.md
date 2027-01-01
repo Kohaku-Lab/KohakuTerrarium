@@ -525,8 +525,11 @@ Writes `~/.kohakuterrarium/packages/my-pack.link` pointing at the source directo
 ### When something newer is there
 
 Once a day at most, while KT runs, it asks whether your packages are behind: the marketplace for its
-own, the repository for one from a git address. A new version of KT asks at its first start. Without an
-answer nothing is said, and nothing is installed by itself. A package that is behind shows it where you meet it:
+own, the repository for one from a git address. A new version of KT asks at its first start. Opening the
+**Library**, or **Packages** in the settings of ktui, asks too when the last answer is more than an hour old. Without an
+answer nothing is said, and nothing is installed by itself. **Settings → Version and updates → Automatic updates →
+Never look for one by itself** ends the daily look; the Library and `kt doctor` still ask when you open or run them.
+A package that is behind shows it where you meet it:
 
 - The first page: one line with the names of all of them and **Update all**. **Not now** puts it away until
   something else is newer. ktui, `kt run` and `kt resume` name them once a day; `kt update --all` updates them.

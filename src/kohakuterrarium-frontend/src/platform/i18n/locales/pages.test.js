@@ -9,7 +9,7 @@ import drives from "./sessions/drives"
 import library from "./shell/library"
 
 vi.mock("@/platform/api/api", () => ({
-  packagesAPI: { list: vi.fn(async () => []) },
+  packagesAPI: { list: vi.fn(async () => []), look: vi.fn(async () => false) },
   registryAPI: {},
   extensionsAPI: { list: vi.fn(async () => []) },
   configAPI: {

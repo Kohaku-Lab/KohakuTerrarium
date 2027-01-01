@@ -2364,6 +2364,11 @@ export const packagesAPI = {
     const { data } = await api.get("/studio/packages", { params })
     return data
   },
+  /** Ask what is newer than the packages there; whether the list has to be read again. */
+  async look({ onNode } = {}) {
+    const { data } = await api.post("/studio/packages/look", null, { params: elsewhere(onNode) })
+    return data.news
+  },
   async summary(name) {
     const { data } = await api.get(`/studio/packages/${encodeURIComponent(name)}`)
     return data

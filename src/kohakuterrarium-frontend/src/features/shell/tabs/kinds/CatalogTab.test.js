@@ -7,7 +7,7 @@ vi.mock("@/features/catalog/store/marketplaceApi", () => ({
 }))
 vi.mock("@/platform/api/api", async (importOriginal) => ({
   ...(await importOriginal()),
-  packagesAPI: { list: vi.fn(async () => []) },
+  packagesAPI: { list: vi.fn(async () => []), look: vi.fn(async () => false) },
 }))
 
 import { useTabsStore } from "@/state/tabs/tabs"

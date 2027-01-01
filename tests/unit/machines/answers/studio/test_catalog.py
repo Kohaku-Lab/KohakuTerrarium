@@ -41,6 +41,10 @@ async def test_a_change_without_a_right_name_is_refused(type_, body):
     assert (await _ask(type_, body))["error"]["kind"] == "invalid"
 
 
+async def test_a_worker_without_packages_has_nobody_to_ask_what_is_newer():
+    assert await _ask("look", {}) == {"news": False}
+
+
 async def test_a_worker_installs_as_it_was_asked(monkeypatch):
     def install(source, *, editable, name):
         return Installed(f"{source} {editable} {name}", complete=False)

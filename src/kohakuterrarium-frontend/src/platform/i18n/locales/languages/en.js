@@ -253,6 +253,10 @@ export default {
   "software.updates.title": "Updates",
   "software.mode.title": "Automatic updates",
   "software.mode.app": "This holds for the desktop app itself too.",
+  "software.mode.packages":
+    "KT also looks once a day for newer versions of your packages. It installs none of them by itself.",
+  "software.mode.nothing":
+    "KT looks neither for its own new versions nor for those of your packages. The Library still asks when you open it.",
   "software.mode.manual": "Never look for one by itself",
   "software.mode.notify-on-launch": "Notify me on launch",
   "software.mode.auto-on-launch": "Install on launch",

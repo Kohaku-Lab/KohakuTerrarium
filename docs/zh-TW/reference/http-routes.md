@@ -488,6 +488,7 @@ tags:
 | `GET /api/studio/meta/health` | Liveness probe. |  |
 | `GET /api/studio/meta/version` | Component versions, whether workers may connect, and how many machines there are. |  |
 | `GET /api/studio/packages` | Return a summary of every kt package installed on this or another machine, with whether it `updates`, what is `newer` and the Python libraries it `lacks`. | `?on_node, with_missing` |
+| `POST /api/studio/packages/look` | Ask the marketplaces and repositories of the packages installed here, or on another machine, what is newer; `news` tells whether the list has to be read again. | `?on_node` |
 | `GET /api/studio/packages/{name}` | Return package metadata and extension counts for one Studio card. |  |
 | `GET /api/studio/packages/{name}/creatures` | List config-backed creatures exported by an installed package. |  |
 | `GET /api/studio/packages/{name}/io` | Input / output modules declared in the package's `kohaku.yaml`. |  |

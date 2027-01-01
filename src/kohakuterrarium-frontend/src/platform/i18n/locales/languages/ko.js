@@ -1267,6 +1267,10 @@ export default {
   "software.updates.title": "업데이트",
   "software.mode.title": "자동 업데이트",
   "software.mode.app": "데스크톱 앱 자체에도 적용됩니다.",
+  "software.mode.packages":
+    "패키지의 새 버전도 하루에 한 번 확인합니다. 패키지를 자동으로 설치하지는 않습니다.",
+  "software.mode.nothing":
+    "KT의 새 버전도, 패키지의 새 버전도 확인하지 않습니다. 라이브러리는 열 때 확인합니다.",
   "software.mode.manual": "자동으로 확인하지 않음",
   "software.mode.notify-on-launch": "시작할 때 알림",
   "software.mode.auto-on-launch": "시작할 때 설치",
