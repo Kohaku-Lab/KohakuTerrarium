@@ -435,6 +435,15 @@ class TestInstallPs1:
             timeout=60,
         )
 
+    def test_what_kt_says_is_read_as_it_writes_it(self, tmp_path):
+        """The code page of the window is another one for each language of Windows."""
+        code = "import sys; sys.stdout.buffer.write('\\u5df2\\u5beb\\u5165'.encode())"
+        body = f"""[Console]::OutputEncoding = [Text.Encoding]::GetEncoding(437)
+Show-KtSaid {{ & "{sys.executable}" -c "{code}" | ForEach-Object {{ "length $($_.Length)" }} }}
+[Console]::OutputEncoding.CodePage"""
+        ran = self._run(tmp_path, body)
+        assert ran.stdout.split() == ["length", "3", "437"], ran.stdout + ran.stderr
+
     @pytest.mark.parametrize("name", ["powershell", "pwsh"])
     def test_a_silent_place_does_not_hold_up_the_next_one(self, tmp_path, name):
         """A wall that takes the connection and never answers looks like this."""

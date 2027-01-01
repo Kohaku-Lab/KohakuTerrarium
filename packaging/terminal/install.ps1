@@ -126,7 +126,7 @@ function Install-KohakuTerrarium {
         # what remembers the runtime before
         $install = @("-P", "-m", "kohakuterrarium.launcher", "--install", "--channel", $channel, "--add-commands")
         if ($env:KT_FEED_URL) { $install += @("--feed-url", $env:KT_FEED_URL) }
-        & $python @install | Out-Host
+        Show-KtSaid { & $python @install }
         if ($LASTEXITCODE -ne 0) { throw "KohakuTerrarium did not install (see above)" }
     } finally {
         foreach ($n in $names) { [Environment]::SetEnvironmentVariable($n, $saved[$n], "Process") }
@@ -162,9 +162,18 @@ except Exception:
     $global:LASTEXITCODE = 0
 }
 
+# Runs $run, a command of KT, and shows what it says: UTF-8, whatever this window reads.
+function Show-KtSaid([scriptblock] $run) {
+    $before = [Console]::OutputEncoding
+    try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }
+    try { & $run | Out-Host } finally {
+        try { [Console]::OutputEncoding = $before } catch { }
+    }
+}
+
 # Whether new terminals start another kt than $kt, which has then said so.
 function Test-KtOther([string] $kt) {
-    & $kt shims check --shell (Get-Process -Id $PID).Path | Out-Host
+    Show-KtSaid { & $kt shims check --shell (Get-Process -Id $PID).Path }
     $other = $LASTEXITCODE -eq 3
     $global:LASTEXITCODE = 0
     return $other
