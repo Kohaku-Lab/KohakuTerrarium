@@ -28,7 +28,7 @@ Many thanks to @cyber-meow, who repaired two faults (#893, #894), to @172908710,
 - The window of the desktop app answers KT's own page alone.
 - A computer that KT reaches over SSH, and that ends by itself after some hours without work, starts again for a host that connects at just that moment. What it could not send, it sends again.
 - A folder of a saved conversation that your account may not open counts as missing, so the conversation opens and the creature goes on.
-- In the terminal, what you type right after you answer or close a question is no longer lost.
+- In the terminal, what you type right after you close a question with Esc is no longer lost.
 - A Pearl made just after you open a conversation opens by itself.
 - The message box of a Gems no longer shows whether it asks first: a Gems never asks.
 - The list shows at once that a conversation on another computer has ended.
