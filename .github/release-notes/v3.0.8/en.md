@@ -24,9 +24,14 @@ Many thanks to @cyber-meow, who repaired two faults (#893, #894), to @172908710,
 - A conversation opens when a name in it holds `#`, `?` or `/`, on the page, in the terminal interface and in `kt`.
 - A picture that is gone from the disk no longer stops a creature that has answered it already. The creature gets its file name in its place, and the picture is back when the file is.
 - A project keeps its notes when you moved its folder and also the folder around its new place.
-- Nightly and release candidate desktop apps can be updated again. When an update is not installed, the app says why.
+- Nightly and release candidate desktop apps can be updated again. When an update cannot be installed, the app comes back by itself and says why.
+- The window of the desktop app answers KT's own page alone.
 - A computer that KT reaches over SSH, and that ends by itself after some hours without work, starts again for a host that connects at just that moment. What it could not send, it sends again.
 - A folder of a saved conversation that your account may not open counts as missing, so the conversation opens and the creature goes on.
-- In the terminal, what you type right after a question is no longer lost.
+- In the terminal, what you type right after you answer or close a question is no longer lost.
+- A Pearl made just after you open a conversation opens by itself.
+- The message box of a Gems no longer shows whether it asks first: a Gems never asks.
+- The list shows at once that a conversation on another computer has ended.
+- Through a tunnel or a proxy, a request no longer gets lost after the page was idle for a while.
 - In Chinese, the second answer to a question now says clearly that it is about this question only.
 - To install the `.msi` from a network drive, copy it to this computer first, or take the `.exe`.
