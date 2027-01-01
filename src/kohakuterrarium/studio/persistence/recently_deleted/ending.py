@@ -10,8 +10,6 @@ from typing import Any
 from kohakuterrarium.llm.media.stored import artifacts_folder
 from kohakuterrarium.session.put_aside.files import DELETED, Entry, clear_going, drop
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
-from kohakuterrarium.session.store.records.guests import GUESTS, guests_in
 from kohakuterrarium.session.vault.aside import forget as forget_kept
 from kohakuterrarium.studio.persistence.artifacts.use import is_shown_by_others
 from kohakuterrarium.studio.persistence.deleted import note_deleted
@@ -23,6 +21,7 @@ from kohakuterrarium.studio.persistence.deletion import (
 from kohakuterrarium.studio.persistence.kept_keys import drop_unused, keys_of
 from kohakuterrarium.studio.persistence.kin import Relations
 from kohakuterrarium.studio.persistence.projects.marks import forget_marks
+from kohakuterrarium.studio.persistence.recently_deleted.guests import guests_of
 from kohakuterrarium.studio.persistence.recently_deleted.putting import ids_of
 from kohakuterrarium.studio.persistence.store import session_targets_of
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
@@ -54,6 +53,7 @@ def end(found: Sequence[Entry], session_dir: Path, user_id: int | None) -> Ended
         births = [own for path in files for own in births_in(path)]
         keys = keys_of(*files)
         metas = [_meta(path) for path in files]
+        had = guests_of(files)
         # Noted first: a machine that is away deletes its copy when it is back.
         noted = [
             note_copy(
@@ -87,9 +87,7 @@ def end(found: Sequence[Entry], session_dir: Path, user_id: int | None) -> Ended
         ]
         ids |= {str(meta.get("session_id") or "") for meta in metas} - {""}
         ids |= {*entry.names}
-        for meta in metas:
-            if not meta.get(SUCCESSOR_KEY):
-                guests |= {*guests_in(meta)}
+        guests |= had
         origins = [session_dir / path.relative_to(entry.folder) for path in files]
         for path in origins:
             if not path.exists():
@@ -122,8 +120,7 @@ def _end_pictures(entry: Entry) -> None:
 
 def _meta(path: Path) -> dict[str, Any]:
     try:
-        keys = ("session_id", GUESTS, SUCCESSOR_KEY)
-        return dict(read_session_meta(path, keys=keys))
+        return dict(read_session_meta(path, keys=("session_id",)))
     except Exception as error:  # noqa: BLE001 - a damaged file goes too
         logger.info("Ended without its ids", path=str(path), error=str(error))
         return {}

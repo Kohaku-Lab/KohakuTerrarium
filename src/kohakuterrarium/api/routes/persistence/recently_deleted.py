@@ -28,6 +28,7 @@ from kohakuterrarium.studio.persistence.recently_deleted.days import (
     days_kept,
     keep_for,
 )
+from kohakuterrarium.studio.persistence.recently_deleted.guests import guests_of
 from kohakuterrarium.studio.persistence.recently_deleted.putting import (
     deleted_in,
     row_of,
@@ -111,10 +112,12 @@ async def restore_deleted(
     """Bring deleted conversations back to where they were.
 
     ``restored`` has the ``id`` and the ``name`` of each, which is another one than it
-    ``was`` when somebody has the old name by now; ``failed`` those whose files are in use, with why.
+    ``was`` when somebody has the old name by now; ``failed`` those whose files are in
+    use, with why. Agents outside KT that were in them need a new invitation.
     """
     restored, failed = [], []
     for _folder, entry in await _asked(folders, req.ids):
+        guests = await run_in_persistence_executor(guests_of, entry.session_files())
         try:
             names = await bring_back(service, entry, run=run_in_persistence_executor)
         except NotFoundError:
@@ -125,6 +128,8 @@ async def restore_deleted(
             )
             failed.append(_refused(entry, str(error)))
             continue
+        if guests:
+            await run_in_persistence_executor(LinkKeys().forget, *guests)
         row = row_of(entry, 0)
         name = names.get(row["name"], row["name"])
         told = {"id": entry.id, "name": name, "was": row["name"], "title": row["title"]}

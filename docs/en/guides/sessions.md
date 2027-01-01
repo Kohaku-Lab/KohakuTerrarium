@@ -347,7 +347,8 @@ It can be brought back for 30 days: with **Restore** in the notice right after d
 **History** → **Recently deleted** (on a phone in the sheet for sorting and filtering). There one, several
 or all can be brought back or deleted for good. A session comes back as it was: its name, pin, archive mark,
 project, Pearls, pictures and Drives, and with the sessions that were joined into it. When something else has
-its name by then, it gets a number behind it.
+its name by then, it gets a number behind it. Only the visits of
+[Claude Code, Codex and other agents](symbionts.md) end with the deletion: invite them anew.
 
 Settings → **Files** → **Recently deleted** shows how much room they take, empties them, and has the number of
 days. When less than 1 GB is free on the disk, the question before a deletion and the notice after it offer to

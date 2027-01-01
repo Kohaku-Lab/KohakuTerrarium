@@ -13,8 +13,8 @@ from fastapi import FastAPI
 from kohakuterrarium.api.account_mode import AccountMode
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
 from kohakuterrarium.api.at_work import sessions_at_work
-from kohakuterrarium.api.old_deleted import keep_ending
 from kohakuterrarium.api.restore.boot import restore_on_boot
+from kohakuterrarium.api.upkeep.old_deleted import keep_ending
 from kohakuterrarium.api.deps import _session_dir, stop_shared
 from kohakuterrarium.packages.libraries.state import is_wanting
 from kohakuterrarium.packages.locations import differs_from_build

@@ -69,9 +69,6 @@ from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
 from kohakuterrarium.hosting.node_stopped import NodeStoppedError
 from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
-from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
-from kohakuterrarium.session.store.records.guests import GUESTS, guests_in
 from kohakuterrarium.studio.node.sessions.letting_go import let_go
 from kohakuterrarium.studio.persistence.deletion import Deletion, joined_into
 from kohakuterrarium.studio.persistence.files.leftovers import (
@@ -84,6 +81,7 @@ from kohakuterrarium.studio.persistence.files.old import (
     find_old_files,
 )
 from kohakuterrarium.studio.persistence.given_names import show_given
+from kohakuterrarium.studio.persistence.recently_deleted.guests import guests_of
 from kohakuterrarium.studio.persistence.resume.one_at_a_time import one_end
 from kohakuterrarium.studio.persistence.projects import (
     annotate_rows,
@@ -680,21 +678,6 @@ async def _once_free(
     return await delete()
 
 
-def _guests_of(files: list[Path]) -> set[str]:
-    """The agents outside KT whose place goes with these files (requires blocking)."""
-    guests: set[str] = set()
-    for path in filter(Path.exists, files):
-        try:
-            meta = read_session_meta(path, keys=(GUESTS, SUCCESSOR_KEY))
-        except Exception as error:  # noqa: BLE001 - a damaged file is deleted too
-            logger.warning("Its guests are not known", path=str(path), error=str(error))
-            continue
-        # Those of a file that a merge replaced sit in the merged session.
-        if not meta.get(SUCCESSOR_KEY):
-            guests |= {*guests_in(meta)}
-    return guests
-
-
 async def _delete(
     session_name: str,
     names: list[str],
@@ -714,7 +697,7 @@ async def _delete(
         # A resume may have made a newer file of it meanwhile.
         now = await run_in_persistence_executor(_files_of, names, session_dir)
         await _free(list(dict.fromkeys([*files, *now])), service)
-        guests.update(await run_in_persistence_executor(_guests_of, now))
+        guests.update(await run_in_persistence_executor(guests_of, now))
         return await delete_team(
             service,
             names,
@@ -752,7 +735,8 @@ async def _delete(
         raise HTTPException(
             status_code=404, detail=f"Session not found: {session_name}"
         )
-    if guests and not done.aside:
+    # An agent that waits in it hears at once that it is gone, also while it can come back.
+    if guests:
         await run_in_persistence_executor(LinkKeys().forget, *guests)
     # A deleted session must not keep a live row: the history list reads those
     # rows and would otherwise show it as running — and un-deletable — until the
