@@ -7,9 +7,9 @@ export default {
     'KohakuTerrarium（KT）运行在你自己的电脑上。你不用注册我们的账号，你的对话也不会传到我们的任何服务器。',
   ],
   'privacy.scope': [
-    'This page is about KT 3.0.9: the desktop app, the command `kt` with its server, the Android app and the extension for VS Code. 1 January 2027.',
-    '本頁適用於 KT 3.0.9 的桌面 app、`kt` 指令和它的伺服器、Android app，以及 VS Code 的擴充功能。2027 年 1 月 1 日。',
-    '本页说的是 KT 3.0.9 的桌面应用、`kt` 命令和它的服务器、Android 应用，以及 VS Code 扩展。2027 年 1 月 1 日。',
+    'This page is about KT 3.0.9: the desktop app, the command `kt` with its server, the Android app and the extension for VS Code. 2 January 2027.',
+    '本頁適用於 KT 3.0.9 的桌面 app、`kt` 指令和它的伺服器、Android app，以及 VS Code 的擴充功能。2027 年 1 月 2 日。',
+    '本页说的是 KT 3.0.9 的桌面应用、`kt` 命令和它的服务器、Android 应用，以及 VS Code 扩展。2027 年 1 月 2 日。',
   ],
   'privacy.stays.h': ['What stays on your computer', '留在你電腦上的資料', '留在你电脑上的东西'],
   'privacy.stays.1': [
