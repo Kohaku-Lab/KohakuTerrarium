@@ -5,7 +5,6 @@ import warnings
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
 
 from kohakuterrarium.builtins.command_words.standing import (
     ELSEWHERE,
@@ -17,6 +16,7 @@ from kohakuterrarium.cli.resume.missing_pictures import agreed
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred, deferred_module
+from kohakuterrarium.utils.network.address import named
 
 would_go_without = deferred("kohakuterrarium.session.resume.looking:would_go_without")
 _not_restored = deferred_module("kohakuterrarium.terrarium.resume.not_restored")
@@ -60,7 +60,7 @@ def parts_there(
     Its id from then on, and why the server refused. A script (``by_script``) reads what
     is left out; ktui shows it to a person.
     """
-    path = f"/api/sessions/active/{quote(session_id, safe='')}"
+    path = f"/api/sessions/active/{named(session_id)}"
     answer = http.get(f"{path}/creatures")
     if not answer.is_success:
         return session_id, _servers.refusal(answer)

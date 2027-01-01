@@ -11,7 +11,6 @@ from kohakutui.ui import Code, Component, Confirm, Image, Markdown, Picker
 
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.terminal.ktui.around.gems.telling import when
-from kohakuterrarium.terminal.ktui.around.kt import named
 from kohakuterrarium.terminal.ktui.around.reading import read
 from kohakuterrarium.terminal.ktui.format import one_line, size_text
 from kohakuterrarium.terminal.ktui.palette.entry import Entry
@@ -21,6 +20,7 @@ from kohakuterrarium.terminal.ktui.remote.servers import shown_name
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell

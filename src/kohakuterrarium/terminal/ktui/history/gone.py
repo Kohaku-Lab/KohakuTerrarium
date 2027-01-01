@@ -4,7 +4,6 @@ import asyncio
 from collections.abc import Mapping
 from functools import partial
 from typing import TYPE_CHECKING, Any
-from urllib.parse import quote
 
 from kohakutui.ui import Node, Scroll
 
@@ -24,6 +23,7 @@ from kohakuterrarium.terminal.ktui.view.transcript import Transcript
 from kohakuterrarium.terminal.ktui.view.view import CreatureView
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell
@@ -113,7 +113,7 @@ class Gone:
         engine = self.shell.engine
         if getattr(engine, "keeps_running", False):
             session, held = engine.session, RemoteHistory()
-            path = f"/api/sessions/{session.session_id}/history/{quote(name, safe='')}"
+            path = f"/api/sessions/{named(session.session_id)}/history/{named(name)}"
 
             async def ask(before: str | None) -> dict:
                 where = {"before": before} if before else {}
@@ -131,7 +131,7 @@ class Gone:
         engine = self.shell.engine
         if getattr(engine, "keeps_running", False):
             session = engine.session
-            path = f"/api/sessions/{session.session_id}/summary"
+            path = f"/api/sessions/{named(session.session_id)}/summary"
             return (await session.get(path, only="subagents") or {}).get("left") or []
         store = getattr(self.shell.focused.agent, "session_store", None)
         if store is None:

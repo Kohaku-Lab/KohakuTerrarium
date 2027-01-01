@@ -21,6 +21,7 @@ from kohakuterrarium.terminal.ktui.notices import UNTIL_REPLACED, tell_about
 from kohakuterrarium.terminal.ktui.words import reason_of, say
 from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell
@@ -104,7 +105,7 @@ class Standing:
     async def _use_there(self) -> None:
         """Have the server load its session again with all of it."""
         session = self._shell.engine.session
-        path = f"/api/sessions/active/{session.session_id}/use-all-parts"
+        path = f"/api/sessions/active/{named(session.session_id)}/use-all-parts"
         try:
             said = await session.post(path, timeout=_LOADING)
         except Exception as exc:

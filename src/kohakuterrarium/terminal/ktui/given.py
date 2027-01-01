@@ -11,6 +11,7 @@ from kohakuterrarium.terminal.ktui.notices import UNTIL_REPLACED, tell_about
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
@@ -44,7 +45,7 @@ async def give(shell: "KtuiShell", name: str) -> None:
             shell.app.notify(said, "error")
             return
         saved = (await session.opened()).get("saved_name") or session.session_id
-        path = f"/api/sessions/{saved}/give"
+        path = f"/api/sessions/{named(saved)}/give"
         outside = (await session.get(path, timeout=COPY_SECONDS))["outside"]
         also = outside and say(OUTSIDE, names=", ".join(outside))
         if to is None:

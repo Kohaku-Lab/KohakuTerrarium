@@ -4,8 +4,8 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Picker, Prompt
 
-from kohakuterrarium.terminal.ktui.around.kt import named
 from kohakuterrarium.terminal.ktui.words import say
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell

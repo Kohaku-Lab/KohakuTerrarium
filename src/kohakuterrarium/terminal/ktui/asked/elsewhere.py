@@ -11,7 +11,6 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, NamedTuple
-from urllib.parse import quote
 
 from kohakuterrarium.terminal.ktui.asked.from_here import FarDesk, ask_here
 from kohakuterrarium.terminal.ktui.asked.interactions import away_at
@@ -28,6 +27,7 @@ from kohakuterrarium.terminal.ktui.remote.servers import OPEN
 from kohakuterrarium.terminal.ktui.view.signs import ASKS
 from kohakuterrarium.terminal.ktui.words import many, say
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
@@ -348,7 +348,7 @@ class Elsewhere:
         there = str(row["runtime_id"]) if row.get("is_live") else ""
         saved = str(row.get("saved_name") or row["id"])
         if not (there or chosen.away_at):
-            path = f"/api/sessions/{quote(saved, safe='')}/resume"
+            path = f"/api/sessions/{named(saved)}/resume"
             there = await shell.starting.session_of(path)
             if not there:
                 return
@@ -369,7 +369,9 @@ class Elsewhere:
     async def _continue(self, chosen: Asked, there: str) -> None:
         shell, session = self.shell, self.shell.engine.session
         try:
-            await session.post(f"/api/sessions/{there}/go-on", {"id": chosen.cut_off})
+            await session.post(
+                f"/api/sessions/{named(there)}/go-on", {"id": chosen.cut_off}
+            )
         except RemoteError as exc:
             shell.app.notify(reason_line(exc.detail), "error")
         else:

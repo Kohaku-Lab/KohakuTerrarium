@@ -11,7 +11,6 @@ import sys
 import time
 from itertools import count
 from typing import Any
-from urllib.parse import quote
 
 import httpx
 
@@ -23,6 +22,7 @@ from kohakuterrarium.cli.serve.on_demand import ensure_server
 from kohakuterrarium.studio.setup.readiness import usable_model
 from kohakuterrarium.utils.config_dir import with_home
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.network.address import named
 from kohakuterrarium.utils.timing.happenings import rules_in
 
 attach_cli = deferred("kohakuterrarium.terminal.launch.ktui_remote:attach_cli")
@@ -36,7 +36,7 @@ def gem_cli(args: argparse.Namespace) -> int:
     """Run one ``kt gems`` command."""
     command = getattr(args, "gem_command", None) or "list"
     if getattr(args, "gem", None):
-        args.gem = quote(args.gem, safe="")
+        args.gem = named(args.gem)
     try:
         url = ensure_server()["url"]
         with httpx.Client(

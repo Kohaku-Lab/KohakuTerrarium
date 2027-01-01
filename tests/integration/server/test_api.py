@@ -47,6 +47,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stderr
 from io import StringIO
 from pathlib import Path
+from urllib.parse import quote
 
 import httpx
 import pytest
@@ -2155,15 +2156,27 @@ class TestApiIntegration:
 
         # 5b. Rename the creature through the per-session rename route
         #     (mounted under ``/api/sessions/active``).
+        odd = "alice #1/2 50%?"
         resp = client.post(
             f"/api/sessions/active/{session_id}/creatures/{creature_id}/rename",
-            json={"name": "alice-renamed"},
+            json={"name": odd},
         )
         assert resp.status_code == 200
         # The active session now reflects the new display name.
         resp = client.get(f"/api/sessions/active/{session_id}")
         assert resp.status_code == 200
-        assert resp.json()["creatures"][0]["name"] == "alice-renamed"
+        assert resp.json()["creatures"][0]["name"] == odd
+        # Any sign may be in a name: its chat and its routes are found by it.
+        by_name = f"creatures/{quote(odd, safe='')}"
+        with client.websocket_connect(
+            f"/ws/sessions/{session_id}/{by_name}/chat"
+        ) as ws:
+            assert ws.receive_json()["type"] != "error"
+        resp = client.get(f"/api/sessions/{session_id}/{by_name}/history")
+        assert resp.status_code == 200 and resp.json()["events"]
+        # A name that leads out of a folder is never one.
+        resp = client.get(f"/api/sessions/{quote('../x', safe='')}/history")
+        assert resp.headers["X-KT-Unknown-Route"]
         # Renaming an unknown creature → 404.
         resp = client.post(
             f"/api/sessions/active/{session_id}/creatures/ghost/rename",
@@ -2179,7 +2192,7 @@ class TestApiIntegration:
         shown = client.get(f"/api/sessions/active/{session_id}").json()
         assert (shown["name"], shown["creatures"][0]["name"]) == (
             "Front desk",
-            "alice-renamed",
+            odd,
         )
 
         # 5c. The canonical + legacy creation aliases the frontend still

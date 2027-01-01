@@ -53,6 +53,7 @@ from kohakuterrarium.skills.registry import Skill, SkillRegistry
 from kohakuterrarium.terrarium.graph.topology import Attendance
 from kohakuterrarium.utils.network.host_api import is_loopback
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.network.address import named
 from kohakuterrarium.utils.wording.language import system_language
 
 if TYPE_CHECKING:
@@ -256,7 +257,7 @@ class RemoteAgent:
         self._running = bool(info.get("running", self._running))
 
     def _path(self, tail: str) -> str:
-        return f"/api/sessions/{self.session.session_id}/creatures/{self.creature_id}/{tail}"
+        return f"/api/sessions/{named(self.session.session_id)}/creatures/{named(self.creature_id)}/{tail}"
 
     @property
     def in_turn(self) -> bool:
@@ -661,7 +662,7 @@ class RemoteCreature:
 
     async def questions_since(self) -> dict[str, dict[str, str]]:
         """What became of the work that the open proposals of the session hand in."""
-        path = f"/api/sessions/{self._session.session_id}/questions/since"
+        path = f"/api/sessions/{named(self._session.session_id)}/questions/since"
         return (await self._session.get(path))["since"]
 
     def media_place(self) -> MediaPlace:
@@ -736,9 +737,7 @@ class RemoteEngine:
     ) -> dict | None:
         """``TerrariumService.job_output`` through the server's route."""
         session = self.session
-        path = (
-            f"/api/sessions/{session.session_id}/creatures/{cid}/jobs/{job_id}/output"
-        )
+        path = f"/api/sessions/{named(session.session_id)}/creatures/{named(cid)}/jobs/{named(job_id)}/output"
         query = {} if after is None else {"after": after}
         try:
             return await session.get(path, **query)
@@ -794,7 +793,7 @@ class RemoteEngine:
         """What the session recorded of a channel: its end, or what is before a cursor."""
         target = quote(f"ch:{name}", safe=":")
         cursor = {"before": before} if before else {}
-        path = f"/api/sessions/{graph_id}/creatures/{target}/history"
+        path = f"/api/sessions/{named(graph_id)}/creatures/{target}/history"
         return await self.session.get(path, limit=limit, **cursor) or {}
 
     def subscribe(self, event_filter: Any = None) -> Any:
@@ -803,14 +802,14 @@ class RemoteEngine:
     async def stop(self, cid: str) -> list[dict[str, str]]:
         """Stop a creature; returns it when it stops once its machine is back."""
         body = await self.session.post(
-            f"/api/sessions/{self.session.session_id}/creatures/{cid}/stop"
+            f"/api/sessions/{named(self.session.session_id)}/creatures/{named(cid)}/stop"
         )
         await self.session.refresh_creatures()
         return (body or {}).get("waiting") or []
 
     async def start(self, cid: str) -> None:
         await self.session.post(
-            f"/api/sessions/{self.session.session_id}/creatures/{cid}/start"
+            f"/api/sessions/{named(self.session.session_id)}/creatures/{named(cid)}/start"
         )
         await self.session.refresh_creatures()
 
@@ -822,7 +821,7 @@ class RemoteEngine:
         self, cid: str, *, subtree: bool = False, **_: Any
     ) -> list[dict[str, str]]:
         """Remove a creature; returns those that go when their machine is back."""
-        path = f"/api/sessions/active/{self.session.session_id}/creatures/{cid}"
+        path = f"/api/sessions/active/{named(self.session.session_id)}/creatures/{named(cid)}"
         body = await self.session.delete(f"{path}?subtree=true" if subtree else path)
         await self.session.refresh_creatures()
         self._copies = (body or {}).get("copies") or []
@@ -837,7 +836,7 @@ class RemoteEngine:
         session = self.session
         try:
             return await session.get(
-                f"/api/sessions/{session.session_id}/creatures/{cid}/bud"
+                f"/api/sessions/{named(session.session_id)}/creatures/{named(cid)}/bud"
             )
         except RemoteError as exc:
             if exc.status in (404, 405):
@@ -846,26 +845,28 @@ class RemoteEngine:
 
     async def bud(self, cid: str, **asked: Any) -> dict[str, Any]:
         """Let a creature become two, which copies its project first."""
-        path = f"/api/sessions/{self.session.session_id}/creatures/{cid}/bud"
+        path = (
+            f"/api/sessions/{named(self.session.session_id)}/creatures/{named(cid)}/bud"
+        )
         made = await self.session.post(path, asked, timeout=None)
         await self.session.refresh_creatures()
         return made
 
     async def give_back(self, cid: str) -> dict[str, str]:
-        path = f"/api/sessions/{self.session.session_id}/creatures/{cid}/give-back"
+        path = f"/api/sessions/{named(self.session.session_id)}/creatures/{named(cid)}/give-back"
         return await self.session.post(path)
 
     async def set_look(self, cid: str, look: str) -> None:
         """Another picture for a creature."""
         await self.session.post(
-            f"/api/sessions/active/{self.session.session_id}/creatures/{cid}/look",
+            f"/api/sessions/active/{named(self.session.session_id)}/creatures/{named(cid)}/look",
             {"look": look},
         )
         await self.session.refresh_creatures()
 
     async def set_spawn_budget(self, cid: str, **limits: int | float | str) -> None:
         await self.session.put(
-            f"/api/sessions/active/{self.session.session_id}/creatures/{cid}/spawn",
+            f"/api/sessions/active/{named(self.session.session_id)}/creatures/{named(cid)}/spawn",
             limits,
         )
         await self.session.refresh_creatures()
@@ -874,7 +875,7 @@ class RemoteEngine:
         self, graph_id: str, name: str, description: str = ""
     ) -> None:
         await self.session.post(
-            f"/api/sessions/topology/{self.session.session_id}/channels",
+            f"/api/sessions/topology/{named(self.session.session_id)}/channels",
             {"name": name, "description": description},
         )
         await self.session.refresh_creatures()
@@ -882,14 +883,14 @@ class RemoteEngine:
     async def update_channel(self, graph_id: str, name: str, **changes: Any) -> None:
         """``description``, ``closed`` and ``attention``, those that are given."""
         await self.session.patch(
-            f"/api/sessions/topology/{self.session.session_id}/channels/{quote(name, safe='')}",
+            f"/api/sessions/topology/{named(self.session.session_id)}/channels/{named(name)}",
             changes,
         )
         await self.session.refresh_creatures()
 
     async def remove_channel(self, graph_id: str, name: str) -> None:
         await self.session.delete(
-            f"/api/sessions/topology/{self.session.session_id}/channels/{quote(name, safe='')}"
+            f"/api/sessions/topology/{named(self.session.session_id)}/channels/{named(name)}"
         )
         await self.session.refresh_creatures()
 
@@ -908,12 +909,12 @@ class RemoteEngine:
         if join:
             there = self.moved.get(cid)
             own = there.session_id if there else self.session.session_id
-            path = f"/api/sessions/topology/{graph_id}/merge/{own}"
+            path = f"/api/sessions/topology/{named(graph_id)}/merge/{named(own)}"
             await self.session.post(path, params={**body, "creature": cid})
         else:
-            here = f"/api/sessions/topology/{self.session.session_id}"
+            here = f"/api/sessions/topology/{named(self.session.session_id)}"
             call = self.session.post if enabled else self.session.delete
-            await call(f"{here}/creatures/{cid}/wire", body)
+            await call(f"{here}/creatures/{named(cid)}/wire", body)
         await self.session.refresh_creatures()
 
 

@@ -6,13 +6,13 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
 
 from kohakuterrarium.cli.task.answer import FAILED, answered
 from kohakuterrarium.cli.task.given import Task
 from kohakuterrarium.cli.task.news import TaskNews
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.network.address import named
 from kohakuterrarium.utils.stdin_line import next_line, piped_text
 from kohakuterrarium.utils.wording.language import system_language
 
@@ -83,7 +83,7 @@ async def _worked_on(
         _servers.client_of(url) as http,
         http.stream(
             "POST",
-            f"/api/sessions/{quote(session_id, safe='')}/task",
+            f"/api/sessions/{named(session_id)}/task",
             json=order,
             timeout=_SILENT_SECONDS,
         ) as answer,

@@ -2,7 +2,6 @@
 stands, to part from one and take it back, and the command that brings another one."""
 
 from typing import TYPE_CHECKING, Any
-from urllib.parse import quote
 
 from kohakutui.ui import Picker, Prompt
 
@@ -28,6 +27,7 @@ from kohakuterrarium.terminal.ktui.around.reading import read
 from kohakuterrarium.terminal.ktui.format import literal
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
 from kohakuterrarium.terminal.ktui.words import many, say
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell
@@ -245,7 +245,7 @@ def _ways(
 
 
 def _path_of(name: str) -> str:
-    return f"{CLIENTS}/{quote(name, safe='')}"
+    return f"{CLIENTS}/{named(name)}"
 
 
 async def _change(shell: "KtuiShell", ways: list[tuple]) -> None:

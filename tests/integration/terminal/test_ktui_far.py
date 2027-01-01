@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import httpx
 import pytest
@@ -223,11 +223,11 @@ class _Other:
         return response.json()
 
     async def does(self, what: str, **body: Any) -> Any:
-        path = f"/api/sessions/{self.id}/creatures/{self.name}/{what}"
+        path = f"/api/sessions/{self.id}/creatures/{quote(self.name, safe='')}/{what}"
         return await self.asks("POST", path, body)
 
     async def history(self) -> dict:
-        path = f"/api/sessions/{self.id}/creatures/{self.name}/history"
+        path = f"/api/sessions/{self.id}/creatures/{quote(self.name, safe='')}/history"
         return await self.asks("GET", path)
 
     async def sees(self, seen: Callable[[dict], Any], what: str) -> Any:
@@ -798,12 +798,12 @@ async def _together(
     creatures = f"/api/sessions/active/{other.id}/creatures"
     [alice] = await other.asks("GET", creatures)
     await other.asks(
-        "POST", f"{creatures}/{alice['creature_id']}/rename", {"name": "anna"}
+        "POST", f"{creatures}/{alice['creature_id']}/rename", {"name": "anna #1/2?"}
     )
-    other.name = "anna"
-    await terminal.shows("◯ anna")
+    other.name = "anna #1/2?"
+    await terminal.shows("◯ anna #1/2?")
     await terminal.goes_to("anna")
-    await terminal.shows("message anna")
+    await terminal.shows("message anna #1/2?")
     terminal.line("is it you")
     await terminal.shows("yes, it is me")
 

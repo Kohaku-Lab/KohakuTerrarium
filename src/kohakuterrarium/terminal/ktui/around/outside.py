@@ -4,6 +4,7 @@ import asyncio
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.around.kt import Kt
@@ -28,7 +29,7 @@ class Outside:
         ``manageable`` says whether the server lets anybody manage it from outside."""
         guests, invitations = [], []
         if self.here:
-            listed = await self.kt.get(f"/api/sessions/{self.here}/guests")
+            listed = await self.kt.get(f"/api/sessions/{named(self.here)}/guests")
             guests, invitations = [*listed["guests"]], [*listed["invitations"]]
         try:
             managing = await self.kt.get("/api/symbionts")
@@ -54,7 +55,10 @@ class Outside:
         open_ = await self.kt.get("/api/sessions/active") or []
         others = [s for s in open_ if s["session_id"] != self.here]
         found = await asyncio.gather(
-            *(self.kt.get(f"/api/sessions/{s['session_id']}/guests") for s in others),
+            *(
+                self.kt.get(f"/api/sessions/{named(s['session_id'])}/guests")
+                for s in others
+            ),
             return_exceptions=True,
         )
         return [
@@ -68,19 +72,21 @@ class Outside:
     async def outside_record(self, symbiont_id: str) -> list[dict[str, Any]]:
         """The newest entries of what one that manages KT heard and did, oldest first; its
         messages count as read."""
-        path = f"/api/symbionts/{symbiont_id}"
+        path = f"/api/symbionts/{named(symbiont_id)}"
         entries = (await self.kt.get(f"{path}/timeline", limit=12))["entries"]
         if entries:
             await self.kt.post(f"{path}/read", {"seq": entries[0]["seq"]})
         return entries[::-1]
 
     async def write_outside(self, symbiont_id: str, text: str) -> None:
-        await self.kt.post(f"/api/symbionts/{symbiont_id}/messages", {"text": text})
+        await self.kt.post(
+            f"/api/symbionts/{named(symbiont_id)}/messages", {"text": text}
+        )
 
     async def invite_guest(self, privileged: bool) -> dict[str, Any]:
         """A one-time ``code`` and the ``text`` for the agent; the server gives it out only here."""
         return await self.kt.post(
-            f"/api/sessions/{self.here}/guests/invitations",
+            f"/api/sessions/{named(self.here)}/guests/invitations",
             {"privileged": privileged, "at": await self.kt.url()},
         )
 
@@ -91,12 +97,12 @@ class Outside:
         )
 
     async def remove_manager(self, guest_id: str) -> None:
-        await self.kt.delete(f"/api/symbionts/{guest_id}")
+        await self.kt.delete(f"/api/symbionts/{named(guest_id)}")
 
     async def remove_guest(self, guest_id: str, session_id: str = "") -> None:
         """Out of the session ``session_id``, by default the attached one."""
         await self.kt.delete(
-            f"/api/sessions/{session_id or self.here}/guests/{guest_id}"
+            f"/api/sessions/{named(session_id or self.here)}/guests/{named(guest_id)}"
         )
         await self.refresh()
 

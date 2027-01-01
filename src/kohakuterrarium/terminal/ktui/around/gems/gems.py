@@ -15,12 +15,12 @@ from kohakuterrarium.terminal.ktui.around.gems.telling import (
     standing,
     used_text,
 )
-from kohakuterrarium.terminal.ktui.around.kt import named
 from kohakuterrarium.terminal.ktui.around.reading import read
 from kohakuterrarium.terminal.ktui.palette.entry import Entry
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
 from kohakuterrarium.terminal.ktui.view.signs import ASKS
 from kohakuterrarium.terminal.ktui.words import say
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell
@@ -151,7 +151,7 @@ class Gems:
             title = say("Diary of {name}", name=gem["name"])
             opened = read(self.shell, title, f"{used_text(used)}\n\n{text}", keys)
             for result in unopened:
-                await kt.post(f"{at}/results/{result}/opened")
+                await kt.post(f"{at}/results/{named(result)}/opened")
             match await opened:
                 case "o":
                     limit = min(limit * 4, 500)

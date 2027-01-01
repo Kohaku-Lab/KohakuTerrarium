@@ -14,6 +14,7 @@ from kohakuterrarium.terminal.ktui.format import one_line
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.network.address import named
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
@@ -126,7 +127,7 @@ class Managers:
 
     def _show(self, path: str, managers: list[dict[str, Any]]) -> None:
         """All of ``path`` that are there now, with what each asks."""
-        there = {f"{path}/{one['id']}": one for one in managers}
+        there = {f"{path}/{named(one['id'])}": one for one in managers}
         for address, one in there.items():
             open_ = [e for e in one["questions"] if e["id"] not in self._answered]
             if address not in self._askers:
@@ -180,7 +181,7 @@ class Managers:
         values = dict(reply.values or {})
         body = {"action": reply.action_id, "values": values}
         try:
-            await self.session.post(f"{path}/questions/{reply.event_id}", body)
+            await self.session.post(f"{path}/questions/{named(reply.event_id)}", body)
         except RemoteError as exc:
             self._answered.discard(reply.event_id)
             self.shell.app.notify(one_line(exc.detail, 120), "error")
