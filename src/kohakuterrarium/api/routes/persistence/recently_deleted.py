@@ -33,11 +33,12 @@ from kohakuterrarium.studio.persistence.recently_deleted.putting import (
     deleted_in,
     row_of,
 )
-from kohakuterrarium.studio.sessions.deletion.recently_deleted import (
-    bring_back,
-    end_for_good,
-)
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+_DELETED = "kohakuterrarium.studio.sessions.deletion.recently_deleted"
+bring_back = deferred(f"{_DELETED}:bring_back")
+end_for_good = deferred(f"{_DELETED}:end_for_good")
 
 logger = get_logger(__name__)
 

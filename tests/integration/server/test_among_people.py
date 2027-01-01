@@ -8,6 +8,8 @@ creatures.
 """
 
 import asyncio
+import itertools
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -38,6 +40,7 @@ from kohakuterrarium.packages.locations import project_dir
 from kohakuterrarium.session.files import newest_sessions
 from kohakuterrarium.studio.usage.spent import spent
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from kohakuterrarium.utils.deleted import studio_shelf
 from tests.helpers.network.kt.tunnel import Way
 from tests.helpers.waiting import wait_until_sync
 
@@ -379,6 +382,15 @@ def test_a_project_of_ones_own_and_whom_to_ask(client, people):
     assert not ada.get(kept)["items"] and not mira.get(kept)["items"]
     body = {"ids": [gone["aside"]]}
     assert mira.asks("POST", f"{kept}/restore", json=body).status_code == 404
+    # No id leads to what another account deleted, or to a place outside.
+    ada.does(path, {"path": "@/"})
+    hers = ada.does(f"{delete}by-ada", method="DELETE")["aside"]
+    [lies] = studio_shelf(ada.folder).glob("* by-ada")
+    ids = [hers, lies.name, str(lies), os.path.relpath(lies, studio_shelf(jo.folder))]
+    for way, one in itertools.product(("restore", "delete"), ids):
+        tried = jo.asks("POST", f"{kept}/{way}", json={"ids": [one]})
+        assert tried.status_code in (403, 404), (way, one)
+    ada.does(f"{kept}/restore", {"ids": [hers]})
     assert jo.does(f"{kept}/restore", body)["restored"][0]["name"] == "by-jo"
 
     # Jo may only read there: a face Jo picks is Jo's, and no file of it changes.
