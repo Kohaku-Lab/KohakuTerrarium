@@ -197,13 +197,14 @@ def test_room_limits_and_channel_owner_are_told():
                 }
             ],
             team=Room(3, 8, 2),
-            max_creatures=5,
+            max_creatures=3,
         )
     )
     assert (
-        "below you: 3 of 8. Those above you leave room for 2 more. Group: 3 of 5."
-        in text
-    )
+        "below you: 3 of 8. Those above you leave room for 2 more. "
+        "The recipe plans for 3 creatures; there are 4."
+    ) in text
+    assert Room(5, 3, 0).in_words == "5, with a limit of 3"
     assert "- a: idle, at most 1 below it\n" in text
     assert "- b: idle, cannot spawn\n" in text
     assert "- inbox (closed, made by a): (none) → a" in text

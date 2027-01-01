@@ -152,8 +152,7 @@ async def test_a_child_on_another_machine_is_part_of_the_team(scout):
         assert done["task_delivered"] is True
 
         child = engines["w2"].get_creature(done["creature_id"])
-        assert child.is_running and not child.is_privileged
-        assert child.generation == 1 and spawn_limit(child) == 16
+        assert child.is_running and not child.is_privileged and child.generation == 1
         assert child.agent.plugins.is_enabled("permgate")
         options = child.agent.plugin_options.get("permgate")
         assert options["gated_tools"] == ["bash"]
@@ -172,7 +171,6 @@ async def test_a_child_on_another_machine_is_part_of_the_team(scout):
         for one in (lead, child):
             listed = (await run(one, GroupStatusTool())).output
             assert "## Members (2)" in listed and "INCOMPLETE" not in listed
-        assert "Creatures below you: 1." in (await run(lead, GroupStatusTool())).output
 
         await use(child, GroupSendTool(), to="lead", message="found them")
         await wait_until(lambda: "found them" in read_by(lead))
@@ -350,7 +348,9 @@ async def test_all_machines_count_for_one_limit(scout):
         # Room again once one is gone, wherever it was.
         gone = json.loads(next(one.output for one in results if not one.error))
         await use(lead, GroupRemoveNodeTool(), creature_id=gone["creature_id"])
-        await use(lead, ADD, config_path=scout, name="d")
+        engines["w1"].get_graph(lead.graph_id).max_creatures = 1
+        near = await use(lead, ADD, config_path=scout, name="d")
+        assert "has 3 creatures now; its recipe plans for 1." in near["group_size"]
 
 
 async def test_two_children_from_one_folder_start_at_once(scout, monkeypatch):

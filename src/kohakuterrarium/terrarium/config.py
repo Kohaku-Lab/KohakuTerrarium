@@ -103,7 +103,7 @@ class TerrariumConfig:
     creatures: list[CreatureConfig]
     channels: list[ChannelConfig]
     root: RootConfig | None = None
-    # Cap on runtime-spawned members; 0 means unbounded.
+    # How many creatures the author plans for; more may join. 0 means none planned.
     max_creatures: int = 0
     # A sentence for each part of the recipe that has no effect.
     notes: list[str] = field(default_factory=list)

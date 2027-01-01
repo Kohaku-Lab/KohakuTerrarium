@@ -263,6 +263,49 @@ async def test_a_lead_hears_of_every_member_and_lets_them_go(models, tmp_path):
         assert left["below"] == {"prompt": 100, "completion": 10, "cached": 0}
 
 
+async def test_a_team_grows_past_the_size_its_recipe_plans(models, tmp_path):
+    """Faults: the planned size refuses what nobody can allow, in a resumed session too;
+    the team is not told how far it has grown."""
+    recipe = tmp_path / "terrarium.yaml"
+    recipe.write_text(
+        "terrarium:\n  name: shop\n  max_creatures: 2\n"
+        "  creatures:\n"
+        "    - {name: lead, base_config: ./lead, privileged: true}\n"
+        "    - {name: right, base_config: ./right}\n",
+        encoding="utf-8",
+    )
+    grow = [ScriptEntry(calls=[spawn(tmp_path, "writes")])]
+    look = [call("group_status"), ScriptEntry("seen")]
+    models["lead"] = ScriptedLLM([*grow, *look, *[ScriptEntry("I wait")] * 3])
+
+    def told(llm) -> list[str]:
+        return [str(m["content"]) for m in llm.call_log[-1] if m["role"] == "tool"]
+
+    sessions = tmp_path / "sessions"
+    async with Terrarium(pwd=str(tmp_path), session_dir=sessions) as engine:
+        await engine.apply_recipe(str(recipe))
+        lead = next(one for one in engine.list_creatures() if one.is_privileged)
+        await lead.run("more than two can do")
+        added, status = told(models["lead"])[:2]
+        assert "The group has 3 creatures now; its recipe plans for 2." in added
+        assert "The recipe plans for 2 creatures; there are 3." in status
+        await wait_until(lambda: lead.status == "idle", what="the lead to rest")
+
+    (path,) = sessions.glob("*.kohakutr")
+    again = [
+        ScriptEntry(calls=[spawn(tmp_path, "forgets")]),
+        *[ScriptEntry("I wait")] * 3,
+    ]
+    models["lead"] = ScriptedLLM(again)
+    async with Terrarium(pwd=str(tmp_path), session_dir=sessions) as engine:
+        await engine.adopt_session(path)
+        lead = next(one for one in engine.list_creatures() if one.is_privileged)
+        await lead.run("one more")
+        assert "The group has 4 creatures now; its recipe plans for 2." in (
+            told(models["lead"])[-1]
+        )
+
+
 async def test_a_task_is_done_when_a_member_that_came_later_is(models, tmp_path):
     """Fault: whoever joins while the task waits for the others is not waited for, and
     ends in the middle of its work with the process of the task."""

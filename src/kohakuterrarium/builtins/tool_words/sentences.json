@@ -69,7 +69,6 @@
     ["notInTeam", "`{name}` is not in your team"],
     ["onlyYou", "`{name}` is privileged; only the user can "],
     ["notRunning", "target '{name}' is not running"],
-    ["teamFull", "The group has {count} of {most} creatures"],
     ["teamFull", "You have {count} of {most} creatures below you"],
     ["noTeam", "You may not have creatures below you."],
     ["noChannel", "channel '{name}' does not exist in your graph"],

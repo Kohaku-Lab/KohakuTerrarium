@@ -146,7 +146,7 @@ class TestGroupStatusBehaviour:
                 return result.output
 
             seen = await status("lead")
-            assert "Creatures below you: 1 of 16. Group: 6 of 9." in seen
+            assert "Creatures below you: 1 of 16. The recipe plans for 9 " in seen
             assert "- lead (you): idle, child of root, at most 16 below it" in seen
             assert "child of you, cannot spawn" in seen
             assert "- team (closed, made by lead): (none) → (none)" in seen
@@ -367,21 +367,15 @@ class TestTeamSpawning:
         finally:
             await t.shutdown()
 
-    async def test_the_line_and_the_group_have_a_maximum(self, monkeypatch):
+    async def test_a_line_has_a_maximum(self, monkeypatch):
         t = await family()
         try:
             TestSpawnChildChannels()._stub_spawn(monkeypatch, t, [], spawner="lead")
-            root = t.get_creature("root")
             t.get_creature("lead").spawn = SpawnConfig(limit=2)
             assert (await self._spawn(t, "lead", name="a"))[1] is None
             _, error = await self._spawn(t, "lead", name="b")
             assert error.startswith("You have 2 of 2 creatures below you: remove")
             await t.remove_creature("a")
-            graph = t.get_graph(root.graph_id)
-            graph.max_creatures = len(graph.creature_ids)
-            _, error = await self._spawn(t, "lead", name="b")
-            assert error.startswith("The group has 6 of 6 creatures: remove")
-            graph.max_creatures += 1
             assert (await self._spawn(t, "lead", name="b"))[1] is None
         finally:
             await t.shutdown()

@@ -1060,6 +1060,12 @@ class TestLaboratoryMultiNodeService:
             helper_dir = tmp_path / "helper"
             helper_dir.mkdir()
             (helper_dir / "config.yaml").write_text("name: helper\n", encoding="utf-8")
+            # The recipe planned for fewer: it starts all the same, and alpha is told how
+            # many there are on every machine.
+            planned = w1_engine.get_graph(
+                w1_engine.get_creature(alpha_info.creature_id).graph_id
+            )
+            planned.max_creatures = 2
             made = await alpha_uses(
                 "group_add_node",
                 config_path=str(helper_dir),
@@ -1068,6 +1074,12 @@ class TestLaboratoryMultiNodeService:
             )
             # The model alpha got in this process stays here, which it is told.
             assert json.loads(made.output)["note"]
+            assert json.loads(made.output)["group_size"] == (
+                "The group has 3 creatures now; its recipe plans for 2."
+            )
+            listed = (await alpha_uses("group_status")).output
+            assert "The recipe plans for 2 creatures; there are 3." in listed
+            planned.max_creatures = 0
             helper = w2_engine.get_creature(json.loads(made.output)["creature_id"])
             assert helper.parent_creature_id == alpha_info.creature_id
             await wait_until(

@@ -12,11 +12,7 @@ from kohakuterrarium.terrarium.attention.earlier import will_join
 from kohakuterrarium.terrarium.budding.asked import SAME, BudAsked
 from kohakuterrarium.terrarium.budding.bud import bud, folder_of
 from kohakuterrarium.terrarium.spawn.answer import SPAWN_KIND
-from kohakuterrarium.terrarium.spawn.budget import (
-    room_below,
-    spawn_limit,
-    spawn_refusal,
-)
+from kohakuterrarium.terrarium.spawn.budget import spawn_limit, spawn_refusal
 from kohakuterrarium.terrarium.tools.across import host_link
 from kohakuterrarium.terrarium.tools.common import err, ok
 from kohakuterrarium.terrarium.tools.context import (
@@ -32,6 +28,7 @@ from kohakuterrarium.terrarium.tools.spawn.place import (
     failed,
     place_for,
     remove_new,
+    sizes,
     wire_to,
 )
 
@@ -129,7 +126,7 @@ async def _bud(
             "graph_id": child.graph_id,
             "parent_creature_id": child.parent_creature_id,
             "spawn_limit": "unlimited" if limit is None else limit,
-            "team_size": place.get("team_size") or room_below(engine, caller).in_words,
+            **sizes(gctx, place),
             "task_delivered": bool(asked.task),
             "channels": child.listen_channels,
             "pwd": folder_of(child),

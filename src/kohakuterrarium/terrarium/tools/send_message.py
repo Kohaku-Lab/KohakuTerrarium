@@ -20,6 +20,14 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
+def _way_to_a_new_one(context: ToolContext) -> str:
+    """How the caller gets a channel that is not there; empty outside a graph."""
+    environment = context.environment
+    if environment is None or environment.get("terrarium_engine") is None:
+        return ""
+    return " If you need a new channel, make it with group_channel(action='create')."
+
+
 def _check_engine_send_edge(
     context: ToolContext | None, channel_name: str
 ) -> tuple[bool, str | None]:
@@ -193,9 +201,7 @@ class SendMessageTool(BaseTool):
                         f"Available channels — {avail_str}. "
                         "Pick one of the listed channels exactly as written; "
                         "do NOT invent a name (the tool will keep rejecting "
-                        "invented names). If you genuinely need a new "
-                        "channel, ask the user to create it via the graph "
-                        "editor."
+                        f"invented names).{_way_to_a_new_one(context)}"
                     )
                 )
 

@@ -64,8 +64,13 @@ class Room:
 
     @property
     def in_words(self) -> str:
-        """``3 of 16``, or ``3`` without a limit."""
-        return str(self.used) if self.limit is None else f"{self.used} of {self.limit}"
+        """``3 of 16``, ``3`` without a limit, and both numbers by name when more live
+        than a lowered limit allows."""
+        if self.limit is None:
+            return str(self.used)
+        if self.used > self.limit:
+            return f"{self.used}, with a limit of {self.limit}"
+        return f"{self.used} of {self.limit}"
 
 
 def privileged_by_default(parent_id: str | None) -> bool:
@@ -187,14 +192,6 @@ def spawn_refusal(engine: "Terrarium", parent: "Creature") -> str:
     whom = f"`{named}` or the user" if named else "the user"
     if not may_spawn(parent):
         return f"You may not have creatures below you. Ask {whom} for one."
-    graph = engine.get_graph(parent.graph_id)
-    cap = graph.max_creatures
-    living = len(graph.resident_ids)
-    if cap and living >= cap:
-        return (
-            f"The group has {living} of {cap} creatures: remove one "
-            "that nobody needs, or ask the user for more."
-        )
     for holder, used, limit in _line(engine, parent):
         if limit is not None and used >= limit:
             own = holder is parent

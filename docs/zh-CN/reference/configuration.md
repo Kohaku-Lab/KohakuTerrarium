@@ -808,7 +808,7 @@ KT 的每个进程有东西要记时，在 `~/.kohakuterrarium/logs/` 里建一�
 ```yaml
 terrarium:
   name: str
-  max_creatures: int     # default 0: no cap
+  max_creatures: int     # default 0: no size planned
   root:                  # optional: designate the privileged user-facing node
     base_config: str     # or any AgentConfig field inline
   creatures:
@@ -841,7 +841,7 @@ terrarium:
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
 | `name` | str | `"terrarium"` | 生态瓶名字。 |
-| `max_creatures` | int | `0` | 团队里最多几只生物，再创建帮手就拒绝。`0`：不限。 |
+| `max_creatures` | int | `0` | 你计划团队里有几只生物。可以超出；超出时，创建帮手的那只会知道现在几只、计划几只。`0`：没有计划数量。 |
 | `root` | object | `null` | 可选的内联 Agent 配置，会升为面向用户的特权生物，并接好标准的 `report_to_root`。和生物一样接受 `output_log` 和 `output_log_size`。 |
 | `creatures` | list | `[]` | 在生态瓶里运行的生物。 |
 | `channels` | dict | `{}` | 共享频道声明。 |
