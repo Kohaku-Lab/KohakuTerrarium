@@ -104,9 +104,11 @@ class MoneyOfTeams:
     def _known(self, creature: "Creature") -> "Team":
         """The team as last known, without what those here cost."""
         here = self._engine._creatures.values()
-        gone = {cid for one in here for cid in _gone_ids(_gone(one))}
+        # Removed, or here by now under another id: an old list may still have them.
+        past = {cid for one in here for cid in _gone_ids(_gone(one))}
+        past.update(cid for one in here for cid in one.former_ids)
         relatives = self._relatives(creature).items()
-        members = {cid: one for cid, one in relatives if cid not in gone}
+        members = {cid: one for cid, one in relatives if cid not in past}
         for one in here:
             members[one.creature_id] = self._here(one)
         return Team(members)
@@ -203,6 +205,9 @@ class MoneyOfTeams:
     ) -> None:
         """Leave to a creator here what those cost that are gone from other machines."""
         here = {cid: self._here(one) for cid, one in self._engine._creatures.items()}
+        # Those that came here since are no others under their former ids.
+        former = {cid for one in here.values() for cid in one.former_ids}
+        before = {cid: one for cid, one in before.items() if cid not in former}
         present = Team({**known, **here})
         for one in self._engine._creatures.values():
             gone = _gone(one)
