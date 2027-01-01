@@ -1,5 +1,6 @@
 /**
- * Writes a Brotli copy, `<name>.br`, beside every text asset of the build.
+ * Writes a Brotli copy, `<name>.br`, beside every text asset of the build, but not beside what the
+ * Markdown editor loads for one rare kind of drawing: the server packs that when it is asked for.
  * The server sends it to clients that accept Brotli.
  *
  * Usage: node scripts/compress-assets.mjs [distDir]
@@ -14,6 +15,7 @@ import { brotliCompress, constants } from "node:zlib"
 const compress = promisify(brotliCompress)
 const TEXT = new Set([".css", ".html", ".js", ".json", ".mjs", ".svg", ".ttf", ".txt", ".wasm"])
 const MIN_BYTES = 1024
+const RARE = /[\\/]vditor-[^\\/]+[\\/]dist[\\/]js[\\/](?!lute|icons|i18n)/
 
 /** Compress the assets of `dist`, also those in folders; returns how many files, and bytes before and after. */
 export async function compressAssets(dist) {
@@ -21,6 +23,7 @@ export async function compressAssets(dist) {
   const files = entries
     .filter((entry) => entry.isFile() && TEXT.has(extname(entry.name)))
     .map((entry) => join(entry.parentPath, entry.name))
+    .filter((file) => !RARE.test(file))
   const total = { files: 0, plain: 0, packed: 0 }
   await Promise.all(
     files.map(async (file) => {
