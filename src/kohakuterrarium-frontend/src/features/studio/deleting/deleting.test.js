@@ -4,15 +4,17 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/features/studio/store/api", () => ({
+  creatureAPI: { copy: vi.fn() },
+  moduleAPI: { copy: vi.fn() },
   workspaceAPI: { get: vi.fn() },
   starterAPI: { list: vi.fn(async () => []) },
-  raiseAPI: { begin: vi.fn() },
+  raiseAPI: { begin: vi.fn(), rename: vi.fn(async () => ({})) },
   deletedAPI: { put: vi.fn() },
 }))
 
 import StudioRailNav from "@/features/studio/app/rail/StudioRailNav.vue"
 import StudioStart from "@/features/studio/start/StudioStart.vue"
-import { deletedAPI, workspaceAPI } from "@/features/studio/store/api"
+import { creatureAPI, deletedAPI, raiseAPI, workspaceAPI } from "@/features/studio/store/api"
 import api from "@/platform/api/api"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { useNotificationsStore } from "@/state/attention/notifications"
@@ -95,7 +97,7 @@ describe("deleting in Studio", () => {
     await open(StudioStart)
     await at("studio-more-Post").trigger("click")
     await choose("Delete")
-    expect(deletedAPI.put).toHaveBeenCalledWith({ kind: "creatures", name: "post", title: "Post" })
+    expect(deletedAPI.put).toHaveBeenCalledWith({ kind: "creatures", name: "post" })
     expect(at("studio-creature-Post").exists()).toBe(false)
     expect(at("studio-creature-Twin").text()).toContain("Missing: post")
     const [notice] = useNotificationsStore().toasts
@@ -113,8 +115,8 @@ describe("deleting in Studio", () => {
   it("opens the menu of a team and a part with a right click, by the folder's name", async () => {
     await open(StudioStart)
     for (const [card, sent] of [
-      ["studio-terrarium-morning", { kind: "teams", name: "crew", title: "morning" }],
-      ["studio-module-tools-echo", { kind: "tools", name: "echo", title: "echo" }],
+      ["studio-terrarium-morning", { kind: "teams", name: "crew" }],
+      ["studio-module-tools-echo", { kind: "tools", name: "echo" }],
     ]) {
       await at(card).trigger("contextmenu")
       await choose("Delete")
@@ -122,6 +124,23 @@ describe("deleting in Studio", () => {
       useStudioWorkspaceStore().summary = SUMMARY
       await flushPromises()
     }
+  })
+
+  it("opens, copies and renames from the menu, by the folder's name", async () => {
+    await open(StudioRailNav)
+    const act = async (row, text) => {
+      await at(row).trigger("contextmenu")
+      await choose(text)
+    }
+    await act("studio-rail-terrarium-morning", "Open")
+    expect(useStudioRoute().route.value).toEqual({ view: "team", name: "crew" })
+    creatureAPI.copy.mockResolvedValue({ name: "post-2", root: "/project" })
+    await act("studio-rail-creature-Post", "Copy")
+    expect(creatureAPI.copy).toHaveBeenCalledWith("post")
+    expect(useStudioRoute().route.value).toEqual({ view: "creature", name: "post-2" })
+    vi.spyOn(ElMessageBox, "prompt").mockResolvedValue({ value: "Night" })
+    await act("studio-rail-terrarium-morning", "Rename")
+    expect(raiseAPI.rename).toHaveBeenCalledWith({ of: "teams", name: "crew" }, "Night")
   })
 
   it("leaves the page of what is deleted in the rail, and no other", async () => {
@@ -135,17 +154,19 @@ describe("deleting in Studio", () => {
     expect(useStudioRoute().route.value.view).toBe("overview")
   })
 
-  it("leads to the package that brought it, and shows nothing where the user may only read", async () => {
+  it("leads to the package that brought it, and changes nothing where the user may only read", async () => {
     await open(StudioStart, { ...SUMMARY, package: { name: "kt-biome", linked: false } })
     await at("studio-more-Post").trigger("click")
-    expect(entries()).toHaveLength(1)
+    expect(entries().map((one) => one.textContent.trim())).not.toContain("Delete")
     await choose("kt-biome")
     expect(useTabsStore().activeTab).toMatchObject({ kind: "catalog", view: "installed" })
     on.unmount()
-    await open(StudioStart, { ...SUMMARY, writable: false })
-    expect(at("studio-more-Post").exists()).toBe(false)
+    await open(StudioStart, { ...SUMMARY, is_project: false, writable: false })
     await at("studio-creature-Post").trigger("contextmenu")
-    expect(entries()).toHaveLength(0)
+    const offered = entries().map((one) => one.textContent.trim())
+    expect(offered).toContain("Make a copy of my own")
+    expect(offered).not.toContain("Delete")
+    expect(offered).not.toContain("Rename…")
     expect(deletedAPI.put).not.toHaveBeenCalled()
   })
 

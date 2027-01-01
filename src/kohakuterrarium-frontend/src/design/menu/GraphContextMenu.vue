@@ -4,7 +4,7 @@
       <div ref="menuEl" class="graph-menu absolute rounded-lg border border-solid border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-xl py-1 kt-text-body" :aria-label="signsShown(title) || t('common.more')" role="menu" @contextmenu.prevent.stop>
         <div v-if="title" class="px-3 pt-1 pb-1.5 kt-text-micro text-warm-500 truncate">{{ signsShown(title) }}</div>
         <template v-for="item in items" :key="item.id">
-          <div v-if="item.divider" class="my-1 border-t border-warm-200 dark:border-warm-700" />
+          <div v-if="item.divider" class="my-1 h-px bg-warm-200 dark:bg-warm-700" />
           <button v-else role="menuitem" class="w-full flex items-center gap-2 px-3 py-1.5 text-left disabled:opacity-40 disabled:cursor-default" :class="item.danger ? 'text-coral hover:bg-coral/10' : 'text-warm-700 dark:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :disabled="item.disabled" @click="$emit('pick', item.id)">
             <span :class="item.icon" class="shrink-0" />
             <span class="truncate">{{ item.label }}</span>

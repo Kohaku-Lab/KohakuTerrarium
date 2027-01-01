@@ -26,8 +26,8 @@
     <KButton size="sm" variant="primary" :icon="saving ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-save'" :disabled="!dirty || saving" title="Ctrl/Cmd-S" @click="$emit('save')">
       {{ saving ? t("studio.frame.saving") : t("studio.frame.save") }}
     </KButton>
-    <MoreButton v-if="has" :name="name" class="shrink-0" data-test="module-more" @click="open($event, { kind, name, title: name })" />
-    <ThingMenu :menu="menu" @close="menu = null" @deleted="$emit('back')" />
+    <MoreButton :name="name" class="shrink-0" data-test="module-more" @click="open($event, partThing({ kind, name, path }))" />
+    <ThingMenu :menu="menu" here @close="menu = null" @deleted="$emit('back')" />
   </div>
 </template>
 
@@ -35,15 +35,15 @@
 import { computed } from "vue"
 
 import { kindMeta } from "@/features/studio/app/studioKinds"
-import MoreButton from "@/features/studio/deleting/MoreButton.vue"
-import ThingMenu from "@/features/studio/deleting/ThingMenu.vue"
-import { useThingMenu } from "@/features/studio/deleting/useThingMenu"
+import MoreButton from "@/features/studio/thing/MoreButton.vue"
+import ThingMenu from "@/features/studio/thing/ThingMenu.vue"
+import { partThing, useThingMenu } from "@/features/studio/thing/useThingMenu"
 import KButton from "@/features/studio/common/KButton.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The module editor's head: what it is, unsaved state, the last Check result, Check / Discard / Save, and its menu. */
 const { t } = useI18n()
-const { menu, has, open } = useThingMenu()
+const { menu, open } = useThingMenu()
 
 const props = defineProps({
   kind: { type: String, required: true },

@@ -2,7 +2,7 @@
   <div class="flex flex-col" data-test="key-list">
     <p class="m-0 kt-text-caption text-warm-500">{{ t("keys.orderHint") }}</p>
     <ol class="m-0 mt-1 p-0 list-none divide-y divide-[var(--v2-line)]">
-      <li v-for="(one, index) in keys" :key="one.id" class="py-2 flex flex-col gap-2" :data-key="one.id" :data-key-state="stateOf(one).kind">
+      <li v-for="(one, index) in keys" :key="one.id" class="py-2 flex flex-col gap-2" :data-key="one.id" :data-key-state="stateOf(one).kind" @contextmenu="openRowMenu">
         <div class="flex items-center gap-1">
           <div class="flex-1 min-w-0">
             <p class="m-0 flex flex-wrap items-baseline gap-x-2 kt-text-body text-warm-800 dark:text-warm-100">
@@ -17,7 +17,7 @@
           <button type="button" class="btn-icon !w-9 !h-9 disabled:opacity-30" :disabled="!index || moving" :title="t('keys.up')" :aria-label="`${t('keys.up')}: ${nameOf(one)}`" data-key-do="up" @click="move(index, -1)"><span class="i-carbon-arrow-up" aria-hidden="true" /></button>
           <button type="button" class="btn-icon !w-9 !h-9 disabled:opacity-30" :disabled="index === keys.length - 1 || moving" :title="t('keys.down')" :aria-label="`${t('keys.down')}: ${nameOf(one)}`" data-key-do="down" @click="move(index, 1)"><span class="i-carbon-arrow-down" aria-hidden="true" /></button>
           <el-dropdown class="shrink-0 -mr-2.5 [@media(pointer:coarse)]:-mr-3.5" trigger="click" placement="bottom-end" @command="(item) => item.run()">
-            <button type="button" class="btn-icon !w-9 !h-9" :title="t('settings.providers.more')" :aria-label="`${t('settings.providers.more')}: ${nameOf(one)}`" data-key-menu><span class="i-carbon-overflow-menu-horizontal" aria-hidden="true" /></button>
+            <button type="button" class="btn-icon !w-9 !h-9" :title="t('settings.providers.more')" :aria-label="`${t('settings.providers.more')}: ${nameOf(one)}`" data-row-more data-key-menu><span class="i-carbon-overflow-menu-horizontal" aria-hidden="true" /></button>
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item v-for="item in itemsOf(one, index)" :key="item.id" :command="item" :data-key-do="item.id">{{ item.label }}</el-dropdown-item>
@@ -43,6 +43,7 @@
 import { reactive, ref } from "vue"
 import { ElDropdown, ElDropdownItem, ElDropdownMenu, ElMessageBox, ElSwitch } from "element-plus"
 
+import { openRowMenu } from "@/design/menu/rowMenu"
 import InlineName from "@/design/InlineName.vue"
 import { keyName, keyState } from "@/features/models/keys/keyState"
 import KeyEditor from "@/features/settings/providers/keys/KeyEditor.vue"

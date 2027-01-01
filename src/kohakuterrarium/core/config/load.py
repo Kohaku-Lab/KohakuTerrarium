@@ -5,7 +5,7 @@ Supports YAML, JSON, and TOML formats with environment variable interpolation.
 """
 
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 import yaml
@@ -497,6 +497,13 @@ def _resolve_inheritance(
         except (FileNotFoundError, ValueError):
             pass
     if not base_path:
+        if not base_config_ref.startswith("@") or base_config_ref.startswith("@/"):
+            name = PurePosixPath(base_config_ref.replace("\\", "/")).name
+            raise ConfigNotFoundError(
+                f"The creature {name} is not there, and {agent_path} is built on it. "
+                "If it was deleted, bring it back in Studio under Recently deleted. "
+                "If it was moved, write its new path."
+            )
         raise ConfigNotFoundError(
             f"base_config {base_config_ref!r} could not be resolved "
             f"(from {agent_path}). Install the missing package or fix "

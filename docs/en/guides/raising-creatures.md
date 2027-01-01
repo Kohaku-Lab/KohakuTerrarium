@@ -44,6 +44,7 @@ A first one step by step, with a tool of your own and a package: [First package 
 | Make it a team, or one creature again | Say it to the keeper; **Back to one** beside **Who is in it** |
 | Work with it | **Start a conversation** at the top right |
 | Change how it compacts, searches or calls tools | **More settings** at the end of its page |
+| Open one, start a conversation with it, copy, rename or delete it | **⋯** on its card or a right click, on the first page or in the left column |
 | Delete one, or bring it back | **⋯** on its card, or a right click → **Delete**; **Recently deleted** on the first page |
 | Make one from a session you have | Right-click the session in the left column → **Make a creature of this** |
 | Keep a team from a session you have | The same menu → **Save this team…** |

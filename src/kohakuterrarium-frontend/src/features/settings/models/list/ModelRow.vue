@@ -1,5 +1,5 @@
 <template>
-  <div class="group/row relative">
+  <div class="group/row relative" @contextmenu="openRowMenu">
     <button type="button" :data-control="`model.pick:${presetKey(model)}`" class="w-full min-h-11 max-md:min-h-13 px-4 py-2 flex items-center gap-3 text-left transition-colors hover:bg-warm-200/60 dark:hover:bg-warm-800" data-model-row @click="emit('open')">
       <span class="flex-1 min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <span class="kt-text-body [overflow-wrap:anywhere]" :class="dimmed ? 'text-warm-600 dark:text-warm-300' : 'text-warm-800 dark:text-warm-100'">{{ model.name }}</span>
@@ -22,6 +22,7 @@
 <script setup>
 import { computed } from "vue"
 
+import { openRowMenu } from "@/design/menu/rowMenu"
 import KButton from "@/design/ActionButton.vue"
 import { idDiffers } from "@/features/settings/models/list/modelGroups"
 import ModelMenu from "@/features/settings/models/list/ModelMenu.vue"

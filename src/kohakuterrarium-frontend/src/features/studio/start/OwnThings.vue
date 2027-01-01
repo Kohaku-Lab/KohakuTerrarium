@@ -16,7 +16,7 @@
             <LacksLine :lacks="c.lacks" />
             <span v-if="c.base_config" class="mt-auto pt-1.5 kt-text-caption text-warm-500 truncate" :title="c.base_config">{{ t("raise.descends", { name: baseName(c.base_config) }) }}</span>
           </button>
-          <MoreButton v-if="has" :name="c.name" class="absolute right-2.5 top-3" :data-test="`studio-more-${c.name}`" @click="open($event, creatureThing(c))" />
+          <MoreButton :name="c.name" class="absolute right-2.5 top-3" :data-test="`studio-more-${c.name}`" @click="open($event, creatureThing(c))" />
         </div>
       </div>
     </section>
@@ -36,7 +36,7 @@
             <LacksLine :lacks="team.lacks" />
             <span v-if="team.members?.length" class="mt-auto pt-1.5 kt-text-caption text-warm-500 truncate" :title="team.members.join(', ')">{{ team.members.join(", ") }}</span>
           </button>
-          <MoreButton v-if="has" :name="team.name" class="absolute right-2.5 top-3" :data-test="`studio-more-${team.name}`" @click="open($event, teamThing(team))" />
+          <MoreButton :name="team.name" class="absolute right-2.5 top-3" :data-test="`studio-more-${team.name}`" @click="open($event, teamThing(team))" />
         </div>
       </div>
     </section>
@@ -57,7 +57,7 @@
             <span v-if="m.users?.length" class="kt-text-caption text-warm-500 truncate max-w-[40%]" :title="m.users.join(', ')">{{ m.users.join(", ") }}</span>
             <span v-else-if="m.users" class="kt-text-caption text-warm-400 dark:text-warm-500 shrink-0">{{ t("studioApp.overview.unused") }}</span>
           </button>
-          <MoreButton v-if="has" :name="m.name" class="shrink-0 mr-2.5" :data-test="`studio-more-${m.name}`" @click="open($event, partThing(m))" />
+          <MoreButton :name="m.name" class="shrink-0 mr-2.5" :data-test="`studio-more-${m.name}`" @click="open($event, partThing(m))" />
         </div>
       </div>
     </section>
@@ -69,9 +69,9 @@
 import { CREATURE_ICON, TERRARIUM_ICON, folderOf, kindMeta, teamFolderOf } from "@/features/studio/app/studioKinds"
 import { baseName } from "@/features/studio/raise/anatomy/baseName"
 import LacksLine from "@/features/studio/deleting/LacksLine.vue"
-import MoreButton from "@/features/studio/deleting/MoreButton.vue"
-import ThingMenu from "@/features/studio/deleting/ThingMenu.vue"
-import { creatureThing, partThing, teamThing, useThingMenu } from "@/features/studio/deleting/useThingMenu"
+import MoreButton from "@/features/studio/thing/MoreButton.vue"
+import ThingMenu from "@/features/studio/thing/ThingMenu.vue"
+import { creatureThing, partThing, teamThing, useThingMenu } from "@/features/studio/thing/useThingMenu"
 import LookFace from "@/features/looks/figure/LookFace.vue"
 import SideMark from "@/features/studio/design/frame/SideMark.vue"
 import { useFaces } from "@/features/studio/raise/useFaces"
@@ -91,5 +91,5 @@ const HEAD = "kt-text-micro text-warm-500 mb-2"
 const { t, describe } = useI18n()
 const marks = useMarks()
 const faces = useFaces()
-const { menu, has, open } = useThingMenu()
+const { menu, open } = useThingMenu()
 </script>

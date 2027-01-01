@@ -4,7 +4,7 @@
       {{ t("members.title") }}<span>{{ members.length }}</span>
     </h4>
     <p v-if="!members.length" class="px-1.5 py-1 text-warm-500" data-test="room-members-none">{{ t("room.noMembers") }}</p>
-    <div v-for="member in members" :key="member.name" class="room-member" :data-test="`member-${member.name}`">
+    <div v-for="member in members" :key="member.name" class="room-member" :data-test="`member-${member.name}`" @contextmenu="openRowMenu">
       <button type="button" class="room-member__who" :title="t('room.openChat', { name: member.name })" @click="open(member.name)">
         <RoomFace :name="member.name" :state="stateOf(member)" class="room-member__face" />
         <span class="min-w-0 flex-1">
@@ -20,7 +20,7 @@
         </span>
       </button>
       <span v-if="people.working.value.has(member.name)" class="room-member__side"><span class="i-carbon-circle-dash animate-spin" /></span>
-      <button v-else type="button" class="room-member__side" :title="t('room.options', { name: member.name })" :aria-label="t('room.options', { name: member.name })" :data-test="`member-options-${member.name}`" @click="$emit('options', member.name, $event)"><span class="i-carbon-overflow-menu-horizontal" /></button>
+      <button v-else type="button" class="room-member__side" :title="t('room.options', { name: member.name })" :aria-label="t('room.options', { name: member.name })" data-row-more :data-test="`member-options-${member.name}`" @click="$emit('options', member.name, $event)"><span class="i-carbon-overflow-menu-horizontal" /></button>
       <WaitingLine :marked="isAsking(stateOf(member))" :asks="openBy(member.name)" :name="member.name" class="room-member__asks" :class="{ 'is-held': asksBy(member.name).length }" @pick="open(member.name)" />
       <AttentionRule v-if="people.reading.value === member.name" class="room-member__reads" one :rule="apartOf(people.known.value, member)" :above="{ ...all, ...ruleOf(people.known.value) }" :change="(rule) => people.setReading(rule, member.name)" :touch="touch" />
     </div>
@@ -52,6 +52,7 @@
 <script setup>
 import { computed } from "vue"
 
+import { openRowMenu } from "@/design/menu/rowMenu"
 import GuestMark from "@/design/marks/GuestMark.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useMachineTexts } from "@/state/machines/useMachineTexts"

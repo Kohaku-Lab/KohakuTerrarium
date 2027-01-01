@@ -78,6 +78,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "base_config {ref}을(를) 찾을 수 없습니다({path}에서). 빠진 패키지를 설치하거나 경로를 고치세요.",
         "base_config {ref} ist nicht zu finden (genannt in {path}). Installiere das fehlende Paket oder berichtige den Pfad.",
     ),
+    "The creature {name} is not there, and {path} is built on it. If it was deleted, bring it back in Studio under Recently deleted. If it was moved, write its new path.": (
+        "找不到生物 {name}，{path} 用到了它。如果是刪掉了，可以在 Studio 的「最近刪除」復原；如果是搬走了，請寫上新的路徑。",
+        "找不到生物 {name}，{path} 用到了它。如果是删掉了，可以在 Studio 的“最近删除”里恢复；如果是移走了，请写上新的路径。",
+        "クリーチャー {name} が見つかりません（{path} が使っています）。削除した場合は Studio の「最近削除したもの」から元に戻せます。移動した場合は新しいパスを書いてください。",
+        "크리처 {name}이(가) 없습니다({path}에서 사용 중). 삭제했다면 Studio의 ‘최근 삭제한 항목’에서 복원하고, 옮겼다면 새 경로를 적으세요.",
+        "Die Kreatur {name} ist nicht da, und {path} baut auf ihr auf. Wurde sie gelöscht, hol sie in Studio unter „Zuletzt gelöscht“ zurück. Wurde sie verschoben, trag den neuen Pfad ein.",
+    ),
     "`{key}` names a folder, not a file: {path}": (
         "`{key}` 寫的是資料夾，不是檔案：{path}",
         "`{key}` 写的是文件夹，不是文件：{path}",

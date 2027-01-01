@@ -715,6 +715,21 @@ def test_what_is_deleted_can_come_back(tmp_path, browser):
         at("studio-creature-clerk").get_by_text("Sells tea.").wait_for(timeout=SHOWN)
         at("studio-deleted").wait_for(state="hidden", timeout=SHOWN)
 
+        # The same menu copies and renames, and the page follows the new name.
+        at("studio-creature-twin").click(button="right")
+        page.get_by_role("menuitem", name="Copy", exact=True).click(timeout=SHOWN)
+        page.locator("[data-test=raise-name]", has_text="twin-2").wait_for(
+            timeout=SHOWN
+        )
+        at("creature-more").click()
+        page.get_by_role("menuitem", name="Rename").click(timeout=SHOWN)
+        page.locator(".el-message-box input").fill("triplet")
+        page.keyboard.press("Enter")
+        page.locator("[data-test=raise-name]", has_text="triplet").wait_for(
+            timeout=SHOWN
+        )
+        at("creature-back").click()
+
         at("studio-rail-terrarium-crew").click(button="right")
         delete()
         at("studio-rail-terrarium-crew").wait_for(state="hidden", timeout=SHOWN)

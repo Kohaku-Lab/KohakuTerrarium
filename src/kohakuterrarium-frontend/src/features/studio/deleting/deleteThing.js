@@ -45,7 +45,7 @@ export async function deleteThing(t, thing) {
   if (part.kind === thing.kind && part.name === thing.name && part.dirty) await part.save()
   if (isOpen(useStudioRoute().route.value, thing)) goStudio({ view: "overview" })
   try {
-    const done = await deletedAPI.put(thing)
+    const done = await deletedAPI.put({ kind: thing.kind, name: thing.name })
     await deleted.load()
     tell(t, thing, done)
   } catch (err) {

@@ -126,7 +126,7 @@ import { ElMessage } from "element-plus"
 
 import KButton from "@/features/studio/common/KButton.vue"
 import { deleteThing } from "@/features/studio/deleting/deleteThing"
-import { creatureThing } from "@/features/studio/deleting/useThingMenu"
+import { creatureThing } from "@/features/studio/thing/useThingMenu"
 import NewCreatureDialog from "@/features/studio/dashboard/NewCreatureDialog.vue"
 import NewModuleDialog from "@/features/studio/dashboard/NewModuleDialog.vue"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
