@@ -13,6 +13,11 @@ import numpy as np
 import pytest
 from kohakuvault import Pickle
 
+from kohakuterrarium.api.schemas import (
+    FilePartPayload,
+    ImagePartPayload,
+    TextPartPayload,
+)
 from kohakuterrarium.llm.message import TextPart
 from kohakuterrarium.session.vault.io import read_prefix
 from kohakuterrarium.session.vault.lenient import LenientTable, is_damage
@@ -70,6 +75,41 @@ def test_a_value_that_runs_something_is_a_damaged_row(tmp_path):
         read = {key.decode(): value for key, value in read_prefix(table)}
         assert repr(read) == repr(dict(sorted(DATA.items())))
         assert dict(LenientTable(table).items()).keys() == {k.encode() for k in DATA}
+    assert not os.path.exists(mark)
+
+
+def test_parts_of_a_message_that_older_kt_saved_as_objects_are_dicts(tmp_path):
+    text = {"type": "text", "text": "hi", "mark": {1}}
+    picture = {
+        "type": "image_url",
+        "image_url": {"url": "a.png", "detail": "low"},
+        "meta": {"source_type": None, "source_name": "a", "more": 1},
+    }
+    file = {
+        "type": "file",
+        "file": {
+            "path": None,
+            "name": "a",
+            "content": "b",
+            "mime": None,
+            "data_base64": None,
+            "encoding": None,
+            "is_inline": True,
+        },
+    }
+    models = (TextPartPayload, ImagePartPayload, FilePartPayload)
+    plain = [text, picture, file]
+    saved = [model(**part) for model, part in zip(models, plain)]
+    mark = str(tmp_path / "ran")
+    with closing(_table(tmp_path / "s.db")) as table:
+        table["a"] = Pickle({"content": saved, "at": timedelta(3)})
+        table["b"] = Pickle({"content": saved, "x": _Calls(os.mkdir, mark)})
+        read = table["a"]
+        assert read == {"content": plain, "at": timedelta(3)}
+        assert [type(part) for part in read["content"]] == [dict] * 3
+        with pytest.raises(Exception) as refused:
+            table["b"]
+        assert is_damage(refused.value)
     assert not os.path.exists(mark)
 
 

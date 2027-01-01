@@ -30,6 +30,16 @@ _PLAIN = {
     "uuid": {"SafeUUID", "UUID"},
     "zoneinfo": {"ZoneInfo"},
 }
+# Parts of a message, which KT before 3.0 saved as objects; they are read as dicts.
+_PARTS = "kohakuterrarium.api.schemas"
+_PART_NAMES = {
+    "ContentMetaPayload",
+    "FilePartPayload",
+    "FilePayload",
+    "ImagePartPayload",
+    "ImageUrlPayload",
+    "TextPartPayload",
+}
 
 
 class NotPlainError(pickle.UnpicklingError):
@@ -41,22 +51,66 @@ def _scalar(dtype: Any, data: bytes) -> Any:
     return import_module("numpy").frombuffer(data, dtype)[0]
 
 
+class _Part:
+    """Stands for the class of a saved part of a message, whose objects are dicts."""
+
+    def __new__(cls) -> dict[str, Any]:
+        return {}
+
+
+class _HasPartsError(Exception):
+    """A pickled value holds parts of a message."""
+
+
+def _plain_class(module: str, name: str) -> Any:
+    """What a pickle gets for a name it asks for."""
+    # Pickles of the oldest protocols call it so.
+    module = "builtins" if module == "__builtin__" else module
+    if name not in _PLAIN.get(module, ()):
+        raise NotPlainError(f"it needs {module}.{name}, which is no plain data")
+    if name == "scalar":
+        return _scalar
+    # ``pathlib._local`` is there in some versions of Python only.
+    home = "pathlib" if name in _PATHS else module
+    return getattr(import_module(home), name)
+
+
 class _PlainUnpickler(pickle.Unpickler):
     def find_class(self, module: str, name: str) -> Any:
-        # Pickles of the oldest protocols call it so.
-        module = "builtins" if module == "__builtin__" else module
-        if name not in _PLAIN.get(module, ()):
-            raise NotPlainError(f"it needs {module}.{name}, which is no plain data")
-        if name == "scalar":
-            return _scalar
-        # ``pathlib._local`` is there in some versions of Python only.
-        home = "pathlib" if name in _PATHS else module
-        return getattr(import_module(home), name)
+        if module == _PARTS and name in _PART_NAMES:
+            raise _HasPartsError
+        return _plain_class(module, name)
+
+
+class _PartsUnpickler(pickle._Unpickler):
+    """Reads the parts of a message as dicts; slower, for the values that have some."""
+
+    dispatch = dict(pickle._Unpickler.dispatch)
+
+    def find_class(self, module: str, name: str) -> Any:
+        if module == _PARTS and name in _PART_NAMES:
+            return _Part
+        return _plain_class(module, name)
+
+    def load_build(self) -> None:
+        if type(self.stack[-2]) is not dict:
+            super().load_build()
+            return
+        state = self.stack.pop()
+        if type(state) is not dict:
+            raise NotPlainError("a part of a message has no fields")
+        for name in ("__dict__", "__pydantic_extra__"):
+            self.stack[-1].update(state.get(name) or {})
+
+    dispatch[pickle.BUILD[0]] = load_build
 
 
 def plain_loads(data: bytes) -> Any:
     """The value in ``data``; :class:`NotPlainError` when it holds more than data."""
-    return _PlainUnpickler(io.BytesIO(data)).load()
+    try:
+        return _PlainUnpickler(io.BytesIO(data)).load()
+    except _HasPartsError:
+        return _PartsUnpickler(io.BytesIO(data)).load()
 
 
 _loads = pickle.loads
