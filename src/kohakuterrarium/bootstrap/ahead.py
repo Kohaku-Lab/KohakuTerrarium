@@ -152,8 +152,11 @@ def _import_parts(loader: ModuleLoader, config: AgentConfig) -> None:
     for tool in config.tools:
         if tool.type == "builtin" and not is_removed(tool):
             _tried(partial(is_builtin_tool, tool.name))
-    for helper in config.subagents:
-        _tried(partial(get_builtin_subagent_config, helper.name))
+    helpers = {one.name for one in config.subagents}
+    if config.fork_enabled:
+        helpers.add("fork")
+    for name in helpers:
+        _tried(partial(get_builtin_subagent_config, name))
     for entries, find in (
         (config.tools, resolve_package_tool),
         (config.subagents, resolve_package_subagent),

@@ -43,7 +43,7 @@ class _Door:
 
     def __init__(self, websocket: WebSocket) -> None:
         self._websocket = websocket
-        self._is_open = False
+        self._is_open = self._has_left = False
         self._opening = asyncio.Lock()
 
     async def open(self) -> bool:
@@ -51,10 +51,13 @@ class _Door:
         async with self._opening:
             if self._is_open:
                 return False
+            if self._has_left:
+                raise WebSocketDisconnect(1006)
             try:
                 await accept_with_auth_echo(self._websocket)
             except OSError as exc:
                 # The client left before it was attached.
+                self._has_left = True
                 raise WebSocketDisconnect(1006) from exc
             self._is_open = True
             return True

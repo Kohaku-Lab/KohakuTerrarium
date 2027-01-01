@@ -129,16 +129,28 @@ async def test_a_server_without_a_log_file_says_so(monkeypatch):
     assert "no log file" in socket.frames[0]["text"] and socket.closed
 
 
-async def test_a_client_that_left_before_it_was_attached_is_no_fault(monkeypatch):
-    socket = _Socket(True)
+@pytest.mark.parametrize("is_found", [True, False])
+async def test_a_client_that_left_before_it_was_attached_is_no_fault(
+    monkeypatch, is_found
+):
+    socket, tries, left = _Socket(True), [], asyncio.Event()
 
     async def accept(**_):
+        # A connection is opened once, whatever came of it.
+        assert not tries
+        tries.append(1)
+        left.set()
         raise OSError("client gone")
 
     async def attach(*_a, attached, **_k):
-        await attached()
+        if is_found:
+            await attached()
+        # It opened late, and only then it is known that nobody has that name.
+        await left.wait()
+        raise KeyError("ghost")
 
     socket.accept = accept
+    monkeypatch.setattr(io, "OPEN_SECONDS", 60 if is_found else 0)
     monkeypatch.setattr(io, "attach_io", attach)
     await io.session_creature_chat(socket, "g", "ghost", service=object())
     assert not socket.closed, "nothing is told to a client that is not there"
