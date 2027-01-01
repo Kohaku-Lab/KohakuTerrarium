@@ -488,14 +488,14 @@ async def _speak_another_language(shell: KtuiShell, app: App) -> None:
         await shows(f"› {row}", f"{row}  ‹")
 
         def marked() -> list[str]:
-            return [line for line in app.screen() if "› " in line]
+            return [line for line in app.screen() if line.startswith("│ › ")]
 
         for _ in range(9):
             before = marked()
             if any(f"› {row}  ‹" in line for line in before):
                 break
             app.inject({"key": "down"})
-            # the mark itself: a notice that goes by changes the screen too
+            # the mark of the list itself: the page behind it changes too
             await _until(lambda: marked() != before, "the next setting")
         app.inject({"key": "enter"})
         await _until(lambda: "╭" not in screen() and chosen(row), "the row")
