@@ -5,6 +5,7 @@ All of it comes from what the class of an app declares; nothing here knows an ap
 
 from typing import Any
 
+from kohakuterrarium.core.incoming.readers import OTHERS as READERS
 from kohakuterrarium.modules.chat_app.abilities import FILES, REACT, REPLY, ChatAction
 from kohakuterrarium.studio.chat.door import ChatDoor
 from kohakuterrarium.studio.chat.record import MINE, Link, Place
@@ -60,6 +61,12 @@ def way_of(door: ChatDoor, place: Place) -> dict[str, Any]:
         says["others"] = OTHERS
         if door.record.owner_in(place):
             says["user"] = USER_THERE
+        return {
+            "name": name,
+            "as": what,
+            "says": says,
+            READERS: {"asked": [], "user": False},
+        }
     return {"name": name, "as": what, "says": says}
 
 

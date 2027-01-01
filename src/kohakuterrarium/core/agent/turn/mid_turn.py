@@ -43,6 +43,7 @@ from kohakuterrarium.core.loop.host import Heard
 from kohakuterrarium.core.tools.results import Piece
 from kohakuterrarium.core.tools.results import joined as joined_pieces
 from kohakuterrarium.core.incoming.viewing import note_viewing
+from kohakuterrarium.core.incoming.readers import note_readers
 from kohakuterrarium.core.incoming.ways import note_ways
 from kohakuterrarium.llm.message import (
     Message,
@@ -217,6 +218,7 @@ class AgentMidTurnMixin:
             self._record_slip(slip)
         note_viewing(self, joining)
         note_ways(self, joining)
+        note_readers(self, joining)
         note_listening(self, joining)
         logger.info(
             "Events joined the running turn",

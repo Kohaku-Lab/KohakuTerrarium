@@ -10,6 +10,7 @@ from kohakuterrarium.errors import KTError
 from kohakuterrarium.core.agent.observability import open_text
 from kohakuterrarium.core.given.part import part_of
 from kohakuterrarium.core.given.unseen import agent_sees, agent_senses
+from kohakuterrarium.core.incoming.readers import OTHERS
 from kohakuterrarium.llm.media.reference import session_media_path
 from kohakuterrarium.session.files import kept_path
 from kohakuterrarium.studio.chat.conversation import (
@@ -426,7 +427,8 @@ class GemPlaces:
 
     def _letter(self, place: Place, heard: Heard) -> None:
         place.has_read(heard.messages[-1]["id"])
-        line = partial(self._line, self.door.record.owner_in(place))
+        owner = self.door.record.owner_in(place)
+        line = partial(self._line, owner)
         lines = [*self._came_late(place), *map(line, heard.messages)]
         symbols = [one for message in heard.messages for one in _symbols(message)]
         names = dict.fromkeys(_plain_name(one["author"]) for one in heard.messages)
@@ -450,6 +452,7 @@ class GemPlaces:
                     dict.fromkeys(_plain_name(one["author"]) for one in asked)
                 ),
                 "asked": "\n".join(cut(line(one), ASKED_CHARS) for one in asked),
+                "user_asks": all(one["author_id"] == owner for one in asked),
                 **({"symbols": symbols} if symbols else {}),
             }
         )
@@ -576,9 +579,21 @@ class GemPlaces:
 
     def ways(self, news: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """The ways of the letters among ``news`` that came from a place."""
-        found = [self.door.find(e["place"]) for e in news if e.get("place")]
-        places = {place.key: place for place in found if place is not None}
-        return [way_of(self.door, place) for place in places.values()]
+        ways: dict[str, dict[str, Any]] = {}
+        for entry in news:
+            place = self.door.find(entry["place"]) if entry.get("place") else None
+            if place is None:
+                continue
+            way = ways.setdefault(place.key, way_of(self.door, place))
+            asked_by = entry.get("asked_by") or entry.get("askers")
+            if place.kind == MINE or not asked_by:
+                continue
+            others = way[OTHERS]
+            is_first = not others["asked"]
+            others["asked"] += asked_by
+            asks = bool(entry.get("user_asks"))
+            others["user"] = asks and (is_first or others["user"])
+        return list(ways.values())
 
     async def post(self, address: str, post: Post) -> Outcome | None:
         """Do something in the place ``address``, or in the one where the user is.

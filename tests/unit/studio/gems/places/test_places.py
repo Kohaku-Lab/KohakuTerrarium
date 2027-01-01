@@ -152,6 +152,47 @@ def _marked(read):
     return [found[1] for line in lines if (found := begun.match(line))]
 
 
+async def test_what_it_looks_up_says_who_reads_along(talk, life, ruby):  # noqa: F811
+    """Private words from ``kt_look`` come with a word on the door of the turn."""
+    places = talk.places
+    places.door.change_place(places.door.find("#work").key, {"everybody": True})
+    look = call("kt_look", at="recent")
+
+    async def read_by(place, who, **more):
+        read = len(talk.minds.read)
+        talk.write(place, who, "what is new?", **more)
+        sends = [call("kt_send", to=place, text="Not much.")] * (place != "dm")
+        await talk.hear(look, *sends, "Looked.")
+        await life.settled()
+        await life.pass_time(1)
+        told = "\n".join(talk.minds.read[read:])
+        return told.partition("[This is for you.")[2]
+
+    assert await read_by("dm", "ann") == ""
+    assert "cy asked at #work, and everybody" in await read_by(
+        "#work", "cy", to_bot=True
+    )
+    assert "Others write at #work" in await read_by("#work", "cy")
+    own = await read_by("#work", "ann", to_bot=True)
+    assert "Your user asks at #work, and everybody" in own
+    assert await read_by("dm", "ann") == ""
+
+    # The group writes while it talks with its user: the one with most readers counts.
+    talk.minds.hold = asyncio.Event()
+    talk.write("dm", "ann", "and now?")
+    await until(lambda: places.door.record.heard)
+    await life.clock.advance(10, lambda: asyncio.sleep(0.05))
+    await until(lambda: talk.minds.held)
+    talk.write("#work", "cy", "me too?", to_bot=True)
+    await until(lambda: len(places.door.record.heard) > 1)
+    await life.clock.advance(10, lambda: asyncio.sleep(0.05))
+    await until(lambda: ruby.gem.state.news_handed)
+    talk.minds.gem = ["Hm.", look, "Looked."]
+    talk.minds.release()
+    await life.settled()
+    assert any("cy asked at #work, and" in one for one in talk.minds.read[-3:])
+
+
 @pytest.mark.parametrize(
     "answer", [{"text": "At noon."}, {"react": "👍"}], ids=["words", "reaction"]
 )

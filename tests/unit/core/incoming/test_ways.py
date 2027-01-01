@@ -4,6 +4,7 @@ from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.incoming.readers import who_reads
 from kohakuterrarium.core.incoming.ways import ALONG
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -17,6 +18,7 @@ PHONE = {"name": "KT", "by": "phone"}
 OTHERS = "[Others write there.]"
 ROOM = {"name": "#a", "says": {"#a": "[#a: a room]", "others": OTHERS}}
 HALL = {"name": "#b", "says": {"#b": "[#b: a hall]", "others": OTHERS}}
+EVE = HALL | {"others": {"asked": ["eve"], "user": False}}
 
 
 async def _read(agent, way=None, text="hi"):
@@ -82,6 +84,13 @@ async def test_a_way_is_said_once_and_costs_nothing_while_it_stays(tmp_path):
         assert await _read(agent) == ""
         assert await _read(agent, DRUM) == "[Drum: +beat]"
         assert await _wake(agent, HALL) == f"[#b: a hall]\n{OTHERS}"
+
+        # Who reads along holds for the turn, and for those that its jobs open.
+        assert "eve asked at #b" in (await _wake(agent, EVE), who_reads(agent))[1]
+        done = TriggerEvent(EventType.TOOL_COMPLETE, content="built", job_id="job_1")
+        await agent.inject_event(done)
+        assert "eve asked at #b" in who_reads(agent)
+        assert await _read(agent, DRUM) == "" and who_reads(agent) == ""
 
         # So does a harness that cut its own context.
         agent.repeat_notes()
