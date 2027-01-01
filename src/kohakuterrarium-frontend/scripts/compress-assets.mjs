@@ -15,14 +15,15 @@ const compress = promisify(brotliCompress)
 const TEXT = new Set([".css", ".html", ".js", ".json", ".mjs", ".svg", ".ttf", ".txt", ".wasm"])
 const MIN_BYTES = 1024
 
-/** Compress the assets of `dist`; returns how many files, and bytes before and after. */
+/** Compress the assets of `dist`, also those in folders; returns how many files, and bytes before and after. */
 export async function compressAssets(dist) {
-  const folder = join(dist, "assets")
-  const names = (await readdir(folder)).filter((name) => TEXT.has(extname(name)))
+  const entries = await readdir(join(dist, "assets"), { recursive: true, withFileTypes: true })
+  const files = entries
+    .filter((entry) => entry.isFile() && TEXT.has(extname(entry.name)))
+    .map((entry) => join(entry.parentPath, entry.name))
   const total = { files: 0, plain: 0, packed: 0 }
   await Promise.all(
-    names.map(async (name) => {
-      const file = join(folder, name)
+    files.map(async (file) => {
       const plain = await readFile(file)
       if (plain.length < MIN_BYTES) return
       const packed = await compress(plain, {

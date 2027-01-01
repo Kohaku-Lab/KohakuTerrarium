@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { readFileSync } from "node:fs"
 import { mount, flushPromises } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { nextTick } from "vue"
@@ -7,8 +8,10 @@ import EditorColumn from "@/features/session/workspace/EditorColumn.vue"
 import { useEditorStore } from "@/features/editor/editor"
 import { filesAPI } from "@/platform/api/api"
 import { loadView } from "@/platform/pageVersion/lazyView"
+import { vditorFile, vditorFiles } from "../../../scripts/vite-vditor.mjs"
+import { FROM_KT, VDITOR_WORDS } from "./vditorParts"
 
-const native = vi.hoisted(() => ({ editor: null, edit: null, finish: null }))
+const native = vi.hoisted(() => ({ options: null, editor: null, edit: null, finish: null }))
 vi.mock("@/platform/prefs/theme", () => ({ useThemeStore: () => ({ dark: false }) }))
 vi.mock("@/platform/api/api", () => ({ filesAPI: { readFile: vi.fn(), writeFile: vi.fn() } }))
 vi.mock("@/features/session/model/sessionContext", () => ({
@@ -24,6 +27,7 @@ vi.mock("./MonacoEditor.vue", () => ({ default: { template: "<div />" } }))
 vi.mock("vditor", () => ({
   default: class {
     constructor(el, options) {
+      native.options = options
       let value = options.value
       let timer
       let ready = false
@@ -87,6 +91,30 @@ function save() {
     new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true }),
   )
 }
+
+it("has every file it loads from KT itself", () => {
+  const { cdn, lang } = native.options
+  expect(new URL(cdn).origin).toBe(new URL(import.meta.url).origin)
+  const code = readFileSync("node_modules/vditor/dist/index.js", "utf8")
+  const named = [...code.matchAll(/"(\/dist\/(?:js|css|images)\/[^"?]*)/g)].map(([, name]) => name)
+  const words = Object.values(VDITOR_WORDS).map((one) => `/dist/js/i18n/${one}.js`)
+  expect(words).toContain(`/dist/js/i18n/${lang}.js`)
+  const lent = Object.values(FROM_KT).map((name) => `/dist/js/${name}`)
+  // Parts that KT does not switch on: another engine for formulas, and the window about Vditor.
+  const unused = ["/dist/js/mathjax", "/dist/js/highlight.js/styles/", "/dist/images/logo.png"]
+  const there = vditorFiles().map((name) => `/${name}`)
+  const missing = [...named, ...words].filter(
+    (name) =>
+      !lent.includes(name) &&
+      !unused.some((one) => name.startsWith(one)) &&
+      !there.some((file) => file.startsWith(name)),
+  )
+  expect(named.length).toBeGreaterThan(15)
+  expect(missing).toEqual([])
+  for (const id of Object.keys(FROM_KT)) expect(document.getElementById(id)).not.toBeNull()
+  // A mind map brings a library of its own that asks for another one.
+  expect(String(vditorFile("dist/js/markmap/markmap.min.js"))).not.toContain("webfontloader.js")
+})
 
 it("marks input immediately without reading Markdown for every keystroke", async () => {
   native.finish()

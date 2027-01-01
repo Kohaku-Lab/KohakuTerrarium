@@ -62,6 +62,32 @@ CLOSED_CHATS = f"""() => {{
 }}"""
 
 
+# Each part of it is drawn by another library.
+DRAWN = """# Drawn
+
+It costs $x^2$ and $\\ce{H2O}$.
+
+```python
+def grow(): return 1
+```
+
+```mermaid
+flowchart LR
+  Seed --> Leaf
+```
+
+```graphviz
+digraph { seed -> leaf }
+```
+
+```markmap
+# Garden
+## It costs $y^2$
+## Leaves
+```
+"""
+
+
 def _writes(name: str) -> str:
     return f"[/write]\n@@path={name}\nwritten by the creature\n[write/]"
 
@@ -1261,6 +1287,7 @@ def test_a_file_is_saved_compared_and_asked_about(tmp_path, browser):
 
     Beside the last commit stand that file and one the creature writes; a line that was
     there before is marked, and the creature is told which one. Without Git there is no list.
+    A Markdown file as it looks is drawn with what KT brought, and nobody else is asked.
     Where the editor is narrow, the buttons at marked lines are still all in it.
     """
     script = [
@@ -1287,7 +1314,10 @@ def test_a_file_is_saved_compared_and_asked_about(tmp_path, browser):
             body = {"config_path": str(config), "pwd": str(files[name].parent)}
             made = server.post("/api/sessions/active/creature", {**body, "name": name})
             sessions[name] = made["session_id"]
+        (files["two"].parent / "drawn.md").write_text(DRAWN, encoding="utf-8")
         page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="en-US")
+        asked = []
+        page.on("request", lambda request: asked.append(request.url))
         page.goto(server.url)
         editor = page.locator(".monaco-editor:visible")
 
@@ -1340,6 +1370,25 @@ def test_a_file_is_saved_compared_and_asked_about(tmp_path, browser):
         look_at("two")
         part("v2-file-tree").get_by_text("notes.txt").wait_for(timeout=SHOWN)
         assert part("ws-view-changes").count() == 0
+
+        part("v2-file-tree").get_by_text("drawn.md").click(timeout=SHOWN)
+        page.get_by_role("button", name="Code", exact=True).click(timeout=SHOWN)
+        drawn = page.locator(".vditor-ir__preview:visible")
+        for what in (".katex", "[id^=kt-mermaid]", ".node", ".markmap .katex"):
+            drawn.locator(what).first.wait_for(timeout=SHOWN)
+        page.wait_for_load_state("networkidle")
+        # The mind map came last, with libraries of its own for code and formulas.
+        drawn.locator(".hljs-keyword").first.wait_for(timeout=SHOWN)
+        sizes = "(all) => all.map((one) => parseFloat(getComputedStyle(one).fontSize))"
+        whole, small = (
+            page.locator(f".vditor-ir {part}").evaluate_all(sizes)
+            for part in (".katex-html", ".mtight")
+        )
+        assert max(small) < min(whole)
+        outside = [one for one in asked if re.match(r"https?://(?!127\.0\.0\.1)", one)]
+        assert outside == []
+        page.get_by_role("button", name="Rich", exact=True).click()
+        part("v2-file-tree").get_by_text("notes.txt").click(timeout=SHOWN)
 
         page.set_viewport_size({"width": 1150, "height": 800})
         editor.get_by_text("of two").click(click_count=3, timeout=SHOWN)

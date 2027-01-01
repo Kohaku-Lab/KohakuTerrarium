@@ -41,7 +41,7 @@ npm run test   --prefix src/kohakuterrarium-frontend
 - **Vite** 配 UnoCSS、unplugin-auto-import、unplugin-vue-components
 - **Element Plus 2.11** 提供 dialog、dropdown、select、tooltip
 - **Monaco Editor** 用來編程式碼
-- **Vditor** 用來編 markdown
+- **Vditor** 用來編 markdown。它執行時才載入的檔案都在建置結果的 `assets/vditor-<版本>/`（`scripts/vite-vditor.mjs`）；程式碼、公式和 Mermaid 用網頁本來就有的函式庫畫（`features/editor/vditorParts.js`）
 - **xterm.js** 做終端機
 - **highlight.js** 給 canvas code viewer
 
