@@ -5,6 +5,7 @@ so, and "Send now" names the requests it cut off. The texts are slips: only the
 model reads them, each beside the message it belongs to.
 """
 
+from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.core.agent.turn.inbound import is_inbound
@@ -101,6 +102,10 @@ class AgentRequestsMixin:
         self._cut_off: tuple[Pair | None] | None = None
         # The places where others read the answer of this turn, and who asked there.
         self.read_along: dict[str, list[dict[str, Any]]] = {}
+        # Names the places where others would read what it writes, set by whoever links
+        # them, and whether it was told of them in this turn.
+        self.open_places: Callable[[], list[str]] | None = None
+        self.told_open_places = False
 
     def _open_requests(
         self, events: list[TriggerEvent], begun: int, cut: list[TriggerEvent]
