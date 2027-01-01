@@ -1,5 +1,7 @@
 """Format tool arguments for compact and expanded TUI display."""
 
+from kohakuterrarium.utils.steps.typed import without_typed
+
 _TOOL_DISPLAY_ARG_KEYS: dict[str, tuple[str, ...]] = {
     "bash": ("command",),
     "read": ("path",),
@@ -39,6 +41,7 @@ def format_args_preview(tool_name: str, args: dict) -> str:
     """Format the leading argument summary used in a tool title."""
     if not args:
         return ""
+    args = without_typed(tool_name, args)
     match tool_name:
         case "bash":
             return str(args.get("command", ""))

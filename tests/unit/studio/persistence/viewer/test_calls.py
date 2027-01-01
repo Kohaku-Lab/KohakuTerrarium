@@ -48,7 +48,9 @@ def test_a_call_of_a_helper_is_found_whole_by_its_line(answer):
     messages = [{"role": "user", "content": "Find the jar."}, *answer()]
     for nth, (at, end) in enumerate(((0, ENDS[0]), (1, ENDS[1]))):
         name, pattern = GIVEN[at]
-        call = call_inside(messages, line=call_line({"pattern": pattern}), nth=nth)
+        call = call_inside(
+            messages, line=call_line(name, {"pattern": pattern}), nth=nth
+        )
         assert (call["name"], call["args"]) == (name, {"pattern": pattern})
         assert call["output"] == end
     other = call_inside(messages, line="pattern=*.md")

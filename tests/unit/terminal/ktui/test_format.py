@@ -5,6 +5,7 @@ import json
 import pytest
 
 from kohakuterrarium.terminal.ktui.format import args_listed, args_preview, said_line
+from kohakuterrarium.utils.steps.typed import DOTS
 
 STEPS = [
     {"do": "click", "text": "Save"},
@@ -20,7 +21,7 @@ STEPS = [
         ("computer_do", {"steps": STEPS}, "click “Save”, key ctrl+s, type"),
         ("computer_do", {"steps": json.dumps(STEPS[:1])}, "click “Save”"),
         ("computer_do", {"steps": [{"do": "wait", "seconds": 9}]}, "wait"),
-        ("computer_do", {"steps": "[{"}, "[{"),
+        ("computer_do", {"steps": "[{"}, DOTS),
         (
             "browser_act",
             {"actions": [{"kind": "press", "key": "Enter"}]},
