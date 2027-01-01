@@ -728,6 +728,74 @@ def test_what_is_deleted_can_come_back(tmp_path, browser):
         assert not errors
 
 
+def test_of_five_creatures_two_go_by_a_right_click(tmp_path, browser):
+    """Four of them are a team; the one that no team uses goes first, then one of the four."""
+    kt = Kt(tmp_path / "home", [])
+    project = tmp_path / "home" / "kt" / "project"
+    four = ["buyer", "clerk", "cook", "driver"]
+    for name in (*four, "spare"):
+        folder = project / "creatures" / name
+        folder.mkdir(parents=True)
+        (folder / "config.yaml").write_text(
+            f"name: {name}\nsystem_prompt: You are the {name}.\n", "utf-8"
+        )
+    recipe = project / "terrariums" / "shop" / "terrarium.yaml"
+    recipe.parent.mkdir(parents=True)
+    rows = [f"    - {{name: {n}, base_config: ../../creatures/{n}}}" for n in four]
+    head = ["terrarium:", "  name: shop", "  creatures:"]
+    recipe.write_text("\n".join([*head, *rows, ""]), "utf-8")
+    written = recipe.read_bytes()
+    left = project / "creatures"
+    errors = []
+    with kt.serve() as server:
+        # The team works, and the spare one was stopped, which leaves it in Studio.
+        works = {"config_path": str(recipe.parent), "pwd": str(kt.work)}
+        team = server.post("/api/sessions/active/terrarium", works)
+        alone = {"config_path": str(left / "spare"), "pwd": str(kt.work)}
+        stopped = server.post("/api/sessions/active/creature", alone)["session_id"]
+        server.http.delete(f"/api/sessions/active/{stopped}").raise_for_status()
+
+        page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="en-US")
+        page.on("pageerror", lambda error: errors.append(str(error)))
+
+        def at(name: str):
+            return page.locator(f"[data-test={name}]")
+
+        def delete(row: str, name: str) -> None:
+            at(f"{row}-{name}").click(button="right", timeout=SHOWN)
+            page.get_by_role("menuitem", name="Delete", exact=True).click(timeout=SHOWN)
+            for place in ("studio-creature", "studio-rail-creature"):
+                at(f"{place}-{name}").wait_for(state="hidden", timeout=SHOWN)
+            assert not (left / name).exists()
+
+        page.goto(f"{server.url}/?open=studio")
+        delete("studio-creature", "spare")
+        page.get_by_text('"spare" is deleted').wait_for(timeout=SHOWN)
+        assert page.get_by_text("used it").count() == 0
+        assert at("studio-terrarium-shop").get_by_text("Missing:").count() == 0
+
+        delete("studio-rail-creature", "cook")
+        page.get_by_text("shop used it").wait_for(timeout=SHOWN)
+        card = at("studio-terrarium-shop")
+        card.get_by_text("Missing: cook").wait_for(timeout=SHOWN)
+        # The team that works is whole, and its file is as it was written.
+        running = server.get(f"/api/sessions/active/{team['session_id']}")
+        assert sorted(one["name"] for one in running["creatures"]) == four
+        assert recipe.read_bytes() == written
+        # Opened, it still shows the three that are there.
+        card.click()
+        at("raise").wait_for(timeout=SHOWN)
+        page.get_by_text("driver").first.wait_for(timeout=SHOWN)
+        at("creature-back").click()
+
+        at("studio-deleted-open").click(timeout=SHOWN)
+        at("studio-deleted-cook").locator("[data-test=studio-restore]").click()
+        card.get_by_text("Missing:").wait_for(state="hidden", timeout=SHOWN)
+        assert sorted(one.name for one in left.iterdir()) == four
+        assert at("studio-deleted-spare").is_visible()
+        assert not errors
+
+
 @pytest.mark.parametrize("device", ["computer", "phone"])
 def test_somebody_new_is_led_through_studio(tmp_path, browser, device):
     prompt = "creatures/new-creature/prompts/system.md"
