@@ -2649,6 +2649,8 @@ const _chatStoreOptions = {
     branchViewByTab: {},
     /** Grows whenever a tab's pearls may differ from the list last read. */
     pearlRevisionByTab: {},
+    /** The ids of the pearl versions that were made while this page listened. */
+    pearlVersionsHeard: {},
     /** Tabs whose branchViewByTab was set by an explicit user chevron. */
     _browsedBranchByTab: {},
     /** Per-tab branch operation state for regenerate/edit UX. */
@@ -6860,6 +6862,7 @@ const _chatStoreOptions = {
     /** A creature made a version: add its card to the branch on view. A deletion and its end have none. */
     _handlePearlVersion(source, data) {
       if (!source || !data.version_id) return
+      this.pearlVersionsHeard[data.version_id] = true
       this._touchPearls(source)
       if (isPearlReturn(data)) {
         const page = this._findWidgetMessage(source, data.pearl_id)
@@ -7663,6 +7666,7 @@ const _chatStoreOptions = {
       this.outputsWaitingByTab = {}
       this.toolArgsProgressByTab = {}
       this.toolDraftByTab = {}
+      this.pearlVersionsHeard = {}
       this.branchOperationErrorByTab = {}
       this._branchResyncPendingByTab = {}
       this._streamingBranchByTab = {}
