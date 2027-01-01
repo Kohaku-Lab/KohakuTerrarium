@@ -8,6 +8,7 @@ from kohakuterrarium.api.machines.hosts import Hosts
 from kohakuterrarium.laboratory._internal.handshake import NotYetError
 from kohakuterrarium.laboratory.pairing.joined import Joined
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.api.remote_access.machines.machines import Machines
@@ -18,6 +19,7 @@ public_of = deferred("kohakuterrarium.laboratory.pairing.keys:public_of")
 read_earlier = deferred("kohakuterrarium.laboratory.pairing.earlier:read_earlier")
 shown_of = deferred("kohakuterrarium.laboratory.pairing.earlier:shown_of")
 
+logger = get_logger(__name__)
 
 # Beside the time a machine has to send everything: that in which its work ends.
 _ANSWER_S, _SOON_S = 30.0, 0.1
@@ -84,7 +86,9 @@ class SshDesk:
             body={"within": within},
             timeout=within + _ANSWER_S,
         )
-        return isinstance(answer, dict) and answer.get("taken") is True
+        if error := answer.get("error"):
+            logger.warning("a server could not hand over", error=str(error))
+        return answer.get("taken") is True
 
     async def serve(self, line: "ServerLine", address: str) -> None:
         await self._machines.serve(line, address)

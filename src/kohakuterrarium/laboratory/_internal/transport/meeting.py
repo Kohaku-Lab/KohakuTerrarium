@@ -10,6 +10,7 @@ import os
 import shutil
 import stat
 import tempfile
+import time
 from functools import partial
 from pathlib import Path
 
@@ -33,6 +34,8 @@ from kohakuterrarium.utils.logging import get_logger
 _PIECE = 256 * 1024
 _PREFIX = "kt-"
 _MOST_MISSED = 3
+# A line that came is taken within this time, unless nobody here wants one.
+_TAKEN_SECONDS = 5.0
 # The path of a socket has about 100 signs at most.
 _MOST_OF_A_PATH = 80
 
@@ -75,6 +78,10 @@ class MeetingTransport:
         self._alive: asyncio.Task[None] | None = None
         # Set when somebody asks for the end of this worker.
         self.over = asyncio.Event()
+        # When the last line came, by the clock of this process.
+        self._came_at = -_TAKEN_SECONDS
+        # Whether nobody is let in any more.
+        self._is_shut = False
 
     async def serve(self, addr: str) -> Server:
         raise NotImplementedError("a worker does not listen for others")
@@ -98,7 +105,23 @@ class MeetingTransport:
     @property
     def is_met(self) -> bool:
         """Whether a line of the host is here now."""
-        return self._now is not None and self._now.is_alive
+        is_new = time.monotonic() - self._came_at < _TAKEN_SECONDS
+        return is_new or self._now is not None and self._now.is_alive
+
+    def shut(self) -> None:
+        """Let nobody in any more; a line that is here stays."""
+        self._is_shut = True
+        if self._server is not None:
+            self._server.close()
+
+    async def tell_end(self) -> None:
+        """Say in the note that this worker ends: a host waits for that and starts another."""
+        self.shut()
+        try:
+            # No host can serve a laboratory without a version.
+            await asyncio.to_thread(partial(self._claim.renew, laboratory=""))
+        except (OSError, ValueError, KeyError) as exc:
+            logger.warning("the note does not say that it ends", error=str(exc))
 
     async def close(self) -> None:
         """Wait for nobody any more, and leave no file."""
@@ -156,8 +179,12 @@ class MeetingTransport:
     async def _came(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
     ) -> None:
+        if self._is_shut:
+            writer.close()
+            return
         conn = FramedConnection(_SocketPipe(reader, writer), "socket", trusted=True)
         self._coming.put_nowait(conn)
+        self._came_at = time.monotonic()
         if self._now is not None:
             # Its other end is gone, or the host would not have come again.
             await self._now.close()
@@ -166,7 +193,8 @@ class MeetingTransport:
         while True:
             await asyncio.sleep(COUNT_SECONDS)
             try:
-                if not await asyncio.to_thread(os.path.exists, self._socket):
+                there = await asyncio.to_thread(os.path.exists, self._socket)
+                if not there and not self._is_shut:
                     # Something cleaned up there, such as the end of the last login.
                     await self._leave_folder()
                     await self._listen()

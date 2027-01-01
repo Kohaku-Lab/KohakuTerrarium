@@ -20,6 +20,7 @@ import stat
 import subprocess
 import sys
 from contextlib import suppress
+from pathlib import Path
 
 import psutil
 import pytest
@@ -75,6 +76,18 @@ def _saved(host: Kt, chat: Chat) -> list[str]:
         if one.name.startswith(chat.session_id)
     ]
     return _said_in(path)
+
+
+def _parts(file: Path) -> list[bytes]:
+    """What is in a session file and its journals, which come and go while it is open."""
+    found = []
+    for path in (
+        file,
+        *(file.with_name(file.name + end) for end in ("-wal", "-journal")),
+    ):
+        with suppress(FileNotFoundError):
+            found.append(path.read_bytes())
+    return found
 
 
 def _makes(tmp_path):
@@ -156,10 +169,12 @@ def test_a_server_becomes_a_machine_by_ssh_alone(tmp_path):
         # What it writes while it is disconnected comes over before it is deleted.
         wrote = lambda: {
             file.name.partition(".")[0]
-            for file in box.workers.rglob("*.kohakutr*")
-            if STEPS[-1].encode() in file.read_bytes()
+            for file in box.workers.rglob("*.kohakutr")
+            if any(STEPS[-1].encode() in part for part in _parts(file))
         }
-        told = wrote()
+        log = home / "worker.log"
+        ends = lambda: log.read_text(encoding="utf-8").count("the worker ends")
+        told, ended_before = wrote(), ends()
         chat = _begin(server, box.kt, "box")
         server.post("/api/lab/clients/box/disconnect", {})
         _is(server, "off")
@@ -172,9 +187,14 @@ def test_a_server_becomes_a_machine_by_ssh_alone(tmp_path):
         kept = host.run("machine", "remove", "box")
         assert (kept.returncode, "--anyway" in kept.stdout) == (1, True), kept.stderr
         assert wrote() - told and _is(server, "off")
+        # Nobody needs the worker for five seconds, so it ends just when the host comes.
+        wait_until_sync(
+            lambda: ends() > ended_before, what="its end by itself", timeout=60
+        )
         box.turn(on=True)
         gone = host.run("machine", "remove", "box")
-        assert gone.returncode == 0, gone.stderr
+        last = log.read_text(encoding="utf-8")[-4000:] if log.exists() else ""
+        assert gone.returncode == 0, f"{gone.stderr}\n{last}"
         assert _saved(host, chat) == WHOLE
         assert (_names(server, "clients"), server.get(SSH)["servers"]) == ([], [])
         assert not box.workers.parent.exists()

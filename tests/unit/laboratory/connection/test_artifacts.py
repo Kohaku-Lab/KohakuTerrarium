@@ -144,6 +144,32 @@ async def test_a_session_that_ended_while_the_controller_was_away_follows(
         mirror.close()
 
 
+async def test_what_was_not_taken_once_is_given_before_a_worker_ends_for_good(
+    tmp_path, copies, caplog
+):
+    """Else the user is told that not all came over, and nothing more is done for it."""
+    async with laboratory("w1") as (host, worker):
+        mirror = SessionMirrorWriter(host, tmp_path / "mirror")
+        async with running(tmp_path, worker, name="w1") as (store, attacher):
+            attacher.catch_up()
+            await wait_until(lambda: (tmp_path / "mirror" / "s1.kohakutr").exists())
+            # The controller cannot keep the file now.
+            copies.write_bytes(b"in the way")
+            store.write_artifact("a.txt", b"one")
+            given_up = lambda times: times <= sum(
+                getattr(one, "artifact", "") == "a.txt" and one.levelname == "WARNING"
+                for one in caplog.records
+            )
+            await wait_until(lambda: given_up(1))
+            attacher.end_graph("s1")
+            del attacher._engine._session_stores["s1"]
+            await wait_until(lambda: given_up(2))
+            copies.unlink()
+            assert await attacher.hand_over(20)
+            assert files_of(copies) == {"a.txt": b"one"}
+        mirror.close()
+
+
 async def test_a_worker_writes_only_to_its_own_sessions_and_nowhere_else(
     tmp_path, copies
 ):
