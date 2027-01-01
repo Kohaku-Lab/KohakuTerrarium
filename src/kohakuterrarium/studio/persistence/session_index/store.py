@@ -531,11 +531,14 @@ class SessionIndex:
             max(self._clear_revision, self._entry_revisions.get(filename, 0)) > revision
         )
 
-    def _upsert_if_unchanged(self, entry: SessionIndexEntry, revision: int) -> None:
-        """Apply a scan result only when no newer local mutation supersedes it."""
+    def _upsert_if_unchanged(self, entry: SessionIndexEntry, revision: int) -> bool:
+        """Apply a scan result only when no newer local mutation supersedes it; whether
+        it was applied."""
         with self._write_lock:
-            if not self._changed_since(entry.filename, revision):
-                self.upsert(entry)
+            if self._changed_since(entry.filename, revision):
+                return False
+            self.upsert(entry)
+            return True
 
     def _delete_if_unchanged(self, filename: str, revision: int) -> None:
         """Remove a missing file only when its indexed entry is unchanged."""

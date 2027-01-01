@@ -89,6 +89,8 @@ _MAKING_SECONDS = 5.0
 # A file in use whose reading took more of the processor than ``DEAR_SECONDS`` is read
 # again after so many times as long.
 REST = 20
+# So often a file is read when its row is written each time before that ends.
+_TRIES = 3
 DEAR_SECONDS = 0.25
 # Until when files rest; those that are due go with the next pass.
 _rests_until: dict[str, float] = {}
@@ -431,6 +433,21 @@ def _entries_of(
         yield from pool.map(read, paths, rows)
 
 
+def _take_in_again(index: SessionIndex, path: Path, leave_talk: bool) -> None:
+    """Bring the row of ``path``, which somebody wrote while the file was read, up to the
+    file: what was written may be from before its last change."""
+    for _ in range(_TRIES):
+        revision, row = index._scan_revision(), index.stored_row(path.name)
+        if row is None or is_unchanged(row, path) or index._ending.is_set():
+            return
+        [entry] = _entries_of([path], 1, lambda _: row, index._ending, leave_talk)
+        if entry is None:
+            return
+        entry = entry.with_known(index.get(entry.filename))
+        if index._upsert_if_unchanged(entry, revision):
+            return
+
+
 def _reconcile(
     index: SessionIndex,
     session_dir: Path,
@@ -516,6 +533,7 @@ def _reconcile(
         on_read(0, len(to_read))
     known = (lambda name: None) if full else index.stored_row
     paths, taken_in = [found.path for found in to_read], 0
+    written_meanwhile: list[Path] = []
     with closing(
         _entries_of(paths, workers, known, index._ending, leave_talk)
     ) as entries:
@@ -524,12 +542,16 @@ def _reconcile(
                 unread.append(path)
             else:
                 entry = entry.with_known(index.get(entry.filename))
-                index._upsert_if_unchanged(entry, revision)
+                if not index._upsert_if_unchanged(entry, revision):
+                    written_meanwhile.append(path)
                 taken_in += 1
             if on_read is not None:
                 on_read(done, len(to_read))
             if ended := index._ending.is_set():
                 break
+
+    for path in written_meanwhile:
+        _take_in_again(index, path, leave_talk)
 
     # A pass that only met what it cannot read writes nothing: the lists would take
     # that for news and ask at once for the next one.
