@@ -1108,7 +1108,7 @@ Loaded by `kohakuterrarium.terrarium.config.load_terrarium_config`.
 ```yaml
 terrarium:
   name: str
-  max_creatures: int     # default 0: no cap
+  max_creatures: int     # default 0: no size planned
   root:                  # optional: designate the privileged user-facing node
     base_config: str     # or any AgentConfig field inline
   creatures:
@@ -1151,7 +1151,7 @@ Terrarium field summary:
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `name` | str | `"terrarium"` | Terrarium name. |
-| `max_creatures` | int | `0` | How many creatures the graph may hold before spawning is refused. `0`: no cap. |
+| `max_creatures` | int | `0` | How many creatures you plan for the graph. It may have more: whoever adds one is then told both numbers. `0`: no size planned. |
 | `root` | object | `null` | Optional inline agent config promoted to the privileged user-facing node, with the standard `report_to_root` wiring. Takes `output_log` and `output_log_size` like a creature. |
 | `creatures` | list | `[]` | Creatures that run inside the terrarium. |
 | `channels` | dict | `{}` | Shared channel declarations. |

@@ -6,6 +6,7 @@ from typing import Any
 
 from kohakuterrarium.core.config.attention import ADDRESSED, EVERYONE, NAMED
 from kohakuterrarium.core.output_wiring import ROOT_TARGET
+from kohakuterrarium.terrarium.spawn.planned import plan_in_words
 from kohakuterrarium.terrarium.tools.messages_text import message_line
 
 NONE = "(none)"
@@ -106,15 +107,15 @@ def away_since(at: float) -> str:
 
 
 def _room(snapshot: dict[str, Any]) -> str:
-    """How many creatures the caller's line and the group hold, with the limits."""
+    """How many creatures the caller's line holds, with its limits, and the size planned
+    for the group."""
     room = snapshot["team"]
     text = f"Creatures below you: {room.in_words}."
     if room.limit is not None and room.left < room.limit - room.used:
         text += f" Those above you leave room for {room.left} more."
-    if snapshot["max_creatures"]:
-        group = sum(1 for c in snapshot["creatures"] if "machine" not in c)
-        text += f" Group: {group} of {snapshot['max_creatures']}."
-    return text
+    living = sum(1 for c in snapshot["creatures"] if not c.get("is_guest"))
+    planned = plan_in_words(snapshot["max_creatures"], living)
+    return f"{text} {planned}" if planned else text
 
 
 def _idle_for(seconds: float | None) -> str:

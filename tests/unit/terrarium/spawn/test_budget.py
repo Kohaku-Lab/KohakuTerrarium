@@ -118,14 +118,6 @@ async def test_a_privileged_one_in_a_line_is_not_held_by_those_above():
         assert budget.room_below(engine, c).left == 16
 
 
-async def test_the_groups_cap_counts_for_privileged_ones_too():
-    async with Terrarium() as engine:
-        user = await _add(engine, "user")
-        await _add(engine, "a", "user")
-        engine.get_graph(user.graph_id).max_creatures = 2
-        assert "The group has 2 of 2 creatures" in budget.spawn_refusal(engine, user)
-
-
 async def test_a_limit_is_changed_for_one_creature_and_cleared_again():
     async with Terrarium() as engine:
         _, a, b = await _line(engine, "user", "a", "b")

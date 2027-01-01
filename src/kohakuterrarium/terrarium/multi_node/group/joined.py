@@ -137,15 +137,18 @@ def joined_graph(
             if one.get("member_group")
         },
         guests={cid for cid, one in creatures.items() if one["is_guest"]},
-        max_creatures=min(
-            filter(None, (p.get("max_creatures") for p in parts)), default=0
-        ),
+        max_creatures=planned_size(parts),
     )
     if held is None:
         _hold_together(graph)
     else:
         graph.member_groups |= {c: k for c, k in held.items() if c in creatures}
     return graph
+
+
+def planned_size(parts: Iterable[Mapping[str, Any]]) -> int:
+    """How many creatures the recipe of a team plans for; 0 when none says."""
+    return max((part.get("max_creatures") or 0 for part in parts), default=0)
 
 
 def _hold_together(graph: GraphTopology) -> None:
@@ -170,4 +173,4 @@ def _edges(channels: list[dict[str, Any]], role: str) -> dict[str, set[str]]:
     return edges
 
 
-__all__ = ["Member", "joined_context", "joined_graph", "ids_now"]
+__all__ = ["Member", "ids_now", "joined_context", "joined_graph", "planned_size"]

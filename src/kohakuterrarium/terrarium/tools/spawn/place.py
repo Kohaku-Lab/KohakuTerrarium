@@ -6,7 +6,8 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from kohakuterrarium.core.config.load import load_agent_config
-from kohakuterrarium.terrarium.spawn.budget import spawn_refusal
+from kohakuterrarium.terrarium.spawn.budget import room_below, spawn_refusal
+from kohakuterrarium.terrarium.spawn.planned import grown_past_plan
 from kohakuterrarium.terrarium.tools.across import host_link, link_of
 from kohakuterrarium.terrarium.tools.channel import wire_member
 from kohakuterrarium.terrarium.tools.common import missing_channel_error
@@ -60,6 +61,20 @@ def _refusal(gctx: GroupContext, asked: SpawnAsked) -> str:
     return refusal
 
 
+def sizes(gctx: GroupContext, place: dict[str, Any]) -> dict[str, str]:
+    """How large the caller's team is with the new creature, and the group once it has
+    more than planned; ``place`` is what :func:`place_for` gave."""
+    if place:
+        return {
+            "team_size": place["team_size"],
+            "group_size": place.get("group_size", ""),
+        }
+    return {
+        "team_size": room_below(gctx.engine, gctx.caller).in_words,
+        "group_size": grown_past_plan(gctx.engine.get_graph(gctx.caller.graph_id)),
+    }
+
+
 def failed(asked: SpawnAsked, exc: Exception) -> str:
     """What the caller reads of a creature that could not be started."""
     unknown = isinstance(exc, FileNotFoundError)
@@ -98,4 +113,4 @@ async def wire_to(gctx: GroupContext, child: Any, channel: str, *, across: bool)
     return ""
 
 
-__all__ = ["failed", "place_for", "remove_new", "wire_to"]
+__all__ = ["failed", "place_for", "remove_new", "sizes", "wire_to"]

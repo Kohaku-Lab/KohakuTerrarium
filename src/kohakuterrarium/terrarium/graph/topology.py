@@ -85,7 +85,7 @@ class GraphTopology:
     member_groups: dict[str, str] = field(default_factory=dict)
     # Members that visit: they hold no creatures together and are never saved.
     guests: set[str] = field(default_factory=set)
-    # Population cap for spawning, kept across merges and splits; 0 means none.
+    # The size its recipe plans for, kept across merges and splits; 0 means none.
     max_creatures: int = 0
 
     def __post_init__(self) -> None:

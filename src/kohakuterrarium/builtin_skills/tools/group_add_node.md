@@ -38,8 +38,11 @@ Adds a creature to your graph; it and what it spawns are your team.
 `llm` is written `provider/model@option=value,other=value`, the options as you like. One
 that cannot be used starts nothing, and the answer names the closest ones.
 
-When a team or the group is full, nothing is started: remove a member that nobody needs,
-or ask your creator or the user for more.
+When a team is full, nothing is started: remove a member that nobody needs, or ask
+your creator or the user for more.
+
+A recipe may say how many creatures it plans for. A group can have more; `group_size`
+in the result then tells both numbers.
 
 The result says how many live below you (`team_size`) and how many may live below
 the new one (`spawn_limit`). A limit counts every living creature below one: children

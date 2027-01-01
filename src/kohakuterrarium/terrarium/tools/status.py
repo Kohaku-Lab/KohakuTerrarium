@@ -8,7 +8,10 @@ from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.terrarium.child_model import own_selector
 from kohakuterrarium.terrarium.graph.part import join_parts
-from kohakuterrarium.terrarium.multi_node.group.joined import joined_context
+from kohakuterrarium.terrarium.multi_node.group.joined import (
+    joined_context,
+    planned_size,
+)
 from kohakuterrarium.terrarium.spawn.budget import (
     Room,
     may_spawn,
@@ -102,7 +105,7 @@ class GroupStatusTool(GroupTool):
             "unseen": group.unseen,
             "in_cluster": engine_is_in_cluster(engine),
             "team": _room_of_whole(gctx, group.parts),
-            "max_creatures": graph.max_creatures,
+            "max_creatures": planned_size(group.parts),
             "outside": group_hooks.outside_names(engine),
             "waiting": waiting_messages(engine, gctx.caller.creature_id),
         }

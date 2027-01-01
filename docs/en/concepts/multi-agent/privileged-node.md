@@ -124,8 +124,11 @@ means no decrease. A single creature can get a number of its own, `limit`.
 A creature that is full is told so when it spawns another one, and may ask its
 creator or you for more. The graph marks it with a button that doubles its
 number. A child's own config, and the `spawn_limit` argument of
-`group_add_node`, only lower what it would get. A recipe's `max_creatures` caps
-the whole graph in addition.
+`group_add_node`, only lower what it would get.
+
+A recipe's `max_creatures` is the size its author planned for the whole graph. It
+stops nobody: when a creature adds one more, the result says how many there are
+now and how many were planned, and `group_status` shows both numbers.
 
 Creator, generation, limits, channel owner, closed state and `max_creatures`
 are saved with the session and survive resume, merge and split.

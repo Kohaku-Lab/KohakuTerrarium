@@ -42,6 +42,7 @@ from kohakuterrarium.terrarium.spawn.budget import (
     spawn_limit,
     spawn_refusal,
 )
+from kohakuterrarium.terrarium.spawn.planned import grown_past_plan
 from kohakuterrarium.terrarium.tools.common import missing_channel_error
 from kohakuterrarium.terrarium.tools.context import GroupContext
 from kohakuterrarium.terrarium.tools.permission import join_refusal
@@ -128,7 +129,8 @@ class HostSpawns:
             self._places[ticket] = held
             self._count_starting(gctx)
             size = room_below(gctx.engine, gctx.caller).in_words
-        return {"ticket": ticket, "team_size": size, "look": look}
+            grown = grown_past_plan(gctx.graph)
+        return {"ticket": ticket, "team_size": size, "group_size": grown, "look": look}
 
     def looks_held(self) -> list[tuple[str, str]]:
         """The graph and the look of every creature that is being started."""
@@ -379,6 +381,7 @@ class HostSpawns:
             "parent_creature_id": creature_id,
             "spawn_limit": "unlimited" if limit is None else limit,
             "team_size": room.in_words,
+            "group_size": grown_past_plan(gctx.graph),
             "task_delivered": delivered,
             "channels": list(order["channels"]),
         }

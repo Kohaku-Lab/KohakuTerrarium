@@ -102,7 +102,8 @@ class GroupLink(Protocol):
     async def reserve(
         self, caller: Any, name: str, channels: list[str]
     ) -> dict[str, Any] | None:
-        """Hold a place for a child that starts here: ``ticket`` and ``team_size``.
+        """Hold a place for a child that starts here: ``ticket``, ``team_size`` and
+        ``group_size``.
 
         ``refused`` says why there is none; None when the host cannot be asked.
         """

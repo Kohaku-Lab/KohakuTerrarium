@@ -790,7 +790,7 @@ KT 的每個 process 有東西要記錄時，會在 `~/.kohakuterrarium/logs/` �
 ```yaml
 terrarium:
   name: str
-  max_creatures: int     # 預設 0：不限
+  max_creatures: int     # 預設 0：沒有預計隻數
   root:                  # 選用：指定圖中面向使用者的特權節點
     base_config: str     # 或任何 AgentConfig 欄位直接行內寫
   creatures:
@@ -823,7 +823,7 @@ terrarium:
 | 欄位 | 型別 | 預設 | 說明 |
 |---|---|---|---|
 | `name` | str | `"terrarium"` | 生態瓶名稱。 |
-| `max_creatures` | int | `0` | 圖裡最多有多少隻生物，超過就拒絕生成。`0`：不限。 |
+| `max_creatures` | int | `0` | 你預計這張圖有幾隻生物。可以超過；超過時，開出新生物的那隻會知道現在幾隻、預計幾隻。`0`：沒有預計隻數。 |
 | `root` | object | `null` | 選用的 inline agent 設定，被提升為圖中面向使用者的特權節點，帶標準的 `report_to_root` 接線。也接受 `output_log` 與 `output_log_size`，和一般生物一樣。 |
 | `creatures` | list | `[]` | 跑在生態瓶裡的生物。 |
 | `channels` | dict | `{}` | 共享頻道宣告。 |
