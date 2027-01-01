@@ -77,6 +77,7 @@ from kohakuterrarium.skills import (
 from kohakuterrarium.skills.at_place import skill_at_place
 from kohakuterrarium.skills.settings import resolve_skill_roots
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.deleted import lies_at
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
 from kohakuterrarium.utils.file.look import resolved
 from kohakuterrarium.utils.limits import limits_of, runs_code, under
@@ -638,7 +639,7 @@ class AgentInitMixin:
             discovered = discover_skills(
                 roots=resolve_skill_roots(self.config.package_config_refs),
                 cwd=cwd,
-                agent_path=Path(agent_path) if agent_path else None,
+                agent_path=lies_at(Path(agent_path)) if agent_path else None,
                 declared_package_skills=declared,
             )
         except Exception as exc:

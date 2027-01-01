@@ -85,6 +85,7 @@ def pack_agent_config(c: AgentConfig) -> dict[str, Any]:
     the config is unpacked, those of that machine are taken as they are then.
     """
     packed = _packed(c)
+    del packed["of_session"]
     packed["subagents"] = [
         {k: v for k, v in item.items() if v is not None} for item in packed["subagents"]
     ]

@@ -776,6 +776,10 @@ async def _raise_creatures(
     assert await ask("raising.look", at=at) == {"moved_to": "wren"}
     at["folder"] = str(folder.with_name("wren"))
     assert (await ask("raising.look", at=at))["keeper"]["session_id"]
+    looks = (await ask("raising.look", at=at))["looks"]
+    known = await ask("raising.forget", at=at)
+    await ask("raising.remember", at=at, known=known)
+    assert (await ask("raising.look", at=at))["looks"] == looks
     await ask("raising.forget", at=at)
     assert set(engine._session_stores) == running
 

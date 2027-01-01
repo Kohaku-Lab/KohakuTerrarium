@@ -27,6 +27,7 @@ from kohakuterrarium.studio.editors.codegen.module_class import (
 )
 from kohakuterrarium.studio.editors.workspace import wiring as workspace_wiring
 from kohakuterrarium.studio.editors.creature_files import own_files
+from kohakuterrarium.studio.editors.deleted.uses import lacks, team_lacks
 from kohakuterrarium.studio.editors.utils_paths import (
     ensure_in_root,
     free_name,
@@ -38,7 +39,6 @@ from kohakuterrarium.studio.editors.workspace.manifest import (
     detect_class_name,
     file_description,
     find_module_file,
-    forget_file,
     list_creature,
     load_sidecar_doc,
     modules_summary,
@@ -202,6 +202,7 @@ class LocalWorkspace:
                     "creatures": len(creatures) if isinstance(creatures, list) else 0,
                     "members": [str(one.get("name") or "root") for one in members],
                     "of_creatures": _made_of(child, members),
+                    "lacks": team_lacks(members, child),
                     **{key: data[key] for key in ("error", "said") if key in data},
                 }
             )
@@ -249,6 +250,7 @@ class LocalWorkspace:
                     "ref": self.ref_for(child, prefix),
                     **_what_for(data, declared.get(f"creatures/{child.name}", {})),
                     "base_config": data.get("base_config"),
+                    "lacks": lacks(data, child),
                 }
             )
         return results
@@ -277,6 +279,10 @@ class LocalWorkspace:
         """Create a creature; ``seed`` is starter / description / purpose / model."""
         creatures_crud.scaffold_creature(self.creatures_dir, name, base, **seed)
         return self._listed(name)
+
+    def forget_lists(self) -> None:
+        """Have every list look again what is there."""
+        invalidate_scan_caches()
 
     def creature_made(self, name: str) -> None:
         """Put a creature that was made just now into the lists."""
@@ -324,11 +330,6 @@ class LocalWorkspace:
             list_creature(self.root_path, new_name)
         invalidate_scan_caches()
         return folder
-
-    def delete_creature(self, name: str) -> None:
-        creatures_crud.delete_creature(self.creatures_dir, name)
-        list_creature(self.root_path, name, listed=False)
-        invalidate_scan_caches()
 
     def read_prompt(self, creature: str, rel: str) -> str:
         creature = sanitize_name(creature)
@@ -494,11 +495,6 @@ class LocalWorkspace:
             sync_manifest_entry(
                 self.root_path, kind, name, path, KNOWN_KINDS, class_name
             )
-
-    def delete_module(self, kind: str, name: str) -> None:
-        path = self._find_module_file(kind, sanitize_name(name))
-        modules_crud.delete_module(kind, name, path)
-        forget_file(self.root_path, path)
 
     def load_module_doc(self, kind: str, name: str) -> dict:
         name = sanitize_name(name)

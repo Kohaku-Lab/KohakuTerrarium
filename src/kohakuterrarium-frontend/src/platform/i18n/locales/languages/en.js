@@ -697,10 +697,6 @@ export default {
   "studio.dashboard.switchWorkspace": "Switch workspace",
   "studio.dashboard.refreshing": "Refresh",
   "studio.dashboard.deleteCreature": "Delete creature",
-  "studio.dashboard.deleteConfirmTitle": "Delete creature",
-  "studio.dashboard.deleteConfirmBody":
-    'Delete "{name}" permanently? The folder and all its files will be removed.',
-  "studio.dashboard.deletedMessage": 'Deleted "{name}"',
   "studio.dashboard.sourceManifest": "manifest",
   "studio.dashboard.sourcePackage": ({ name }) => `pkg: ${name}`,
   "studio.dashboard.readOnlyModule": "Declared in {source}. Wire it into a creature from the pool.",

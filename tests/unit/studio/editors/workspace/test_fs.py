@@ -56,7 +56,6 @@ def test_a_saved_creature_keeps_what_the_page_does_not_show(tmp_path, workspace)
     "act",
     [
         lambda ws: ws.load_creature("ghost"),
-        lambda ws: ws.delete_creature("ghost"),
         lambda ws: ws.read_prompt("ghost", "system.md"),
         lambda ws: ws.load_module("tools", "ghost"),
         lambda ws: ws.load_module_doc("tools", "ghost"),

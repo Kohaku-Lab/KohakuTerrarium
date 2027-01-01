@@ -59,6 +59,8 @@ async def told_before_start(
         paths.check(path)
     try:
         return await run_in_io_executor(before_start, path)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc))
     except (KTError, OSError) as exc:
         raise HTTPException(422, str(exc))
 

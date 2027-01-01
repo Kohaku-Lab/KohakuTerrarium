@@ -368,6 +368,19 @@ def test_a_project_of_ones_own_and_whom_to_ask(client, people):
     assert not servers["is_project"]
     assert [row["name"] for row in mira.get("/api/studio/creatures")] == ["by-ada"]
 
+    # Each deletes in a folder of their own, and nobody else is told of it or brings it back.
+    jo.does(path, {"path": "@/"})
+    delete, kept = "/api/studio/creatures/", "/api/studio/deleted"
+    assert jo.asks("DELETE", f"{delete}by-ada").status_code == 403
+    assert not jo.get("/api/studio/workspace")["writable"]
+    jo.does(path, {"path": "@"})
+    gone = jo.does(f"{delete}by-jo", method="DELETE")
+    assert [row["title"] for row in jo.get(kept)["items"]] == ["by-jo"]
+    assert not ada.get(kept)["items"] and not mira.get(kept)["items"]
+    body = {"ids": [gone["aside"]]}
+    assert mira.asks("POST", f"{kept}/restore", json=body).status_code == 404
+    assert jo.does(f"{kept}/restore", body)["restored"][0]["name"] == "by-jo"
+
     # Jo may only read there: a face Jo picks is Jo's, and no file of it changes.
     creature = project_dir() / "creatures" / "by-ada"
     recipe = project_dir() / "terrariums" / "pair" / "terrarium.yaml"

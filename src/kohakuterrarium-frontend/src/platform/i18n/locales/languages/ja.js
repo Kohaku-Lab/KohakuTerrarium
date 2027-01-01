@@ -833,10 +833,6 @@ export default {
   "studio.dashboard.switchWorkspace": "ワークスペースを切り替え",
   "studio.dashboard.refreshing": "再読み込み",
   "studio.dashboard.deleteCreature": "クリーチャーを削除",
-  "studio.dashboard.deleteConfirmTitle": "クリーチャーを削除",
-  "studio.dashboard.deleteConfirmBody":
-    "「{name}」を完全に削除しますか？フォルダーとその中のすべてのファイルが削除されます。",
-  "studio.dashboard.deletedMessage": "「{name}」を削除しました",
   "studio.dashboard.sourceManifest": "マニフェスト",
   "studio.dashboard.sourcePackage": ({ name }) => `パッケージ：${name}`,
   "studio.dashboard.readOnlyModule":
@@ -1574,6 +1570,8 @@ export default {
   "lab.new.practiceHint":
     "KT が用意した、ファイルがいくつか入ったフォルダーです。失敗しても大丈夫です。",
   "lab.new.pwd": "作業フォルダー",
+  "lab.new.gone": "{name} はもうありません。",
+  "lab.new.goneNow": "{name} はもうないため、代わりに {other} を選びました。",
   "lab.new.wakes": "次に自分で起きるのは {when} です。そのとき KT を開いておいてください。",
   "lab.new.browse": "参照…",
   "lab.new.config": "クリーチャー",

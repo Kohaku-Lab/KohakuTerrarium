@@ -418,10 +418,6 @@ export default {
   "studio.dashboard.switchWorkspace": "Arbeitsbereich wechseln",
   "studio.dashboard.refreshing": "Neu laden",
   "studio.dashboard.deleteCreature": "Kreatur löschen",
-  "studio.dashboard.deleteConfirmTitle": "Kreatur löschen",
-  "studio.dashboard.deleteConfirmBody":
-    "„{name}“ dauerhaft löschen? Der Ordner und alle Dateien darin werden entfernt.",
-  "studio.dashboard.deletedMessage": "„{name}“ gelöscht",
   "studio.dashboard.sourceManifest": "Manifest",
   "studio.dashboard.sourcePackage": ({ name }) => `Paket: ${name}`,
   "studio.dashboard.readOnlyModule":
@@ -1607,6 +1603,8 @@ export default {
   "lab.new.practice": "Einfach im Übungsordner ausprobieren",
   "lab.new.practiceHint": "Ein Ordner von KT mit ein paar Dateien, in dem nichts schiefgehen kann.",
   "lab.new.pwd": "Arbeitsordner",
+  "lab.new.gone": "{name} gibt es nicht mehr.",
+  "lab.new.goneNow": "{name} gibt es nicht mehr; stattdessen ist {other} gewählt.",
   "lab.new.wakes": "Wacht als Nächstes von selbst auf: {when}. KT muss dann offen sein.",
   "lab.new.browse": "Durchsuchen…",
   "lab.new.config": "Kreatur",

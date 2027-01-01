@@ -272,8 +272,13 @@ async def given(service: Any, *, source: str, given: str) -> None:
 
 
 @node_op("raising.forget")
-async def forget(service: Any, *, at: dict[str, str]) -> None:
-    await Raising(service, **at).forget()
+async def forget(service: Any, *, at: dict[str, str]) -> dict[str, Any] | None:
+    return await Raising(service, **at).forget()
+
+
+@node_op("raising.remember")
+async def remember(service: Any, *, at: dict[str, str], known: dict[str, Any]) -> None:
+    await Raising(service, **at).remember(known)
 
 
 __all__ = [
@@ -296,6 +301,7 @@ __all__ = [
     "marks",
     "open_session",
     "remove_creature",
+    "remember",
     "rename",
     "restore",
     "say_to_both",

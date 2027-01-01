@@ -20,6 +20,10 @@ that is open as it is.
 A fourth asks the keeper for somebody else beside the creature. The page shows the team, one
 of it is opened and changed, on a phone too. When that one leaves, it is one creature again.
 
+A fifth deletes: a creature from its card, and brings it back at once; the same one on its page,
+and brings it back from the list later; a team in the rail. What was built on the creature says
+what it lacks meanwhile.
+
 Somebody new is asked in Studio whether they want to be led through it, and is: on a computer
 and on a phone every step frames what is there, from the sentence to the button that starts a conversation.
 
@@ -649,6 +653,78 @@ def test_a_creature_grows_into_a_team(tmp_path, browser):
         assert not recipe.exists()
         assert _read(one / "config.yaml") == CONFIG
         assert "You are polite." in _read(project / prompt)
+        assert not errors
+
+
+def test_what_is_deleted_can_come_back(tmp_path, browser):
+    kt = Kt(tmp_path / "home", [])
+    project = tmp_path / "home" / "kt" / "project"
+    team = "terrarium:\n  name: crew\n  creatures:\n    - {name: one, base_config: ../../creatures/clerk}\n"
+    files = {
+        "kohaku.yaml": "name: project\n",
+        "creatures/clerk/config.yaml": "name: clerk\nsystem_prompt: You sell.\n",
+        "creatures/clerk/mine.txt": "a note of mine",
+        "creatures/twin/config.yaml": "name: twin\nbase_config: ../clerk\n",
+        "terrariums/crew/terrarium.yaml": team,
+    }
+    for name, text in files.items():
+        (project / name).parent.mkdir(parents=True, exist_ok=True)
+        (project / name).write_text(text, "utf-8")
+    clerk = project / "creatures" / "clerk"
+    errors = []
+    with kt.serve() as server:
+        page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
+        page.on("pageerror", lambda error: errors.append(str(error)))
+
+        def at(name: str):
+            return page.locator(f"[data-test={name}]")
+
+        def delete() -> None:
+            page.get_by_role("menuitem", name="Delete", exact=True).click(timeout=SHOWN)
+
+        page.goto(f"{server.url}/?open=studio")
+        twin = at("studio-creature-twin")
+        twin.wait_for(timeout=SHOWN)
+        # It is there for who does not hover.
+        more = at("studio-more-clerk")
+        assert more.evaluate("one => getComputedStyle(one).opacity") == "1"
+        more.click()
+        delete()
+        at("studio-creature-clerk").wait_for(state="hidden", timeout=SHOWN)
+        assert not clerk.exists()
+        for card in (twin, at("studio-terrarium-crew")):
+            card.get_by_text("Missing: clerk").wait_for(timeout=SHOWN)
+        page.get_by_text("twin, crew used it").wait_for(timeout=SHOWN)
+        page.get_by_role("button", name="Restore", exact=True).first.click()
+        at("studio-creature-clerk").click(timeout=SHOWN)
+        assert (clerk / "mine.txt").read_text("utf-8") == "a note of mine"
+        page.get_by_text("Missing:").wait_for(state="hidden", timeout=SHOWN)
+
+        # On its own page, with what was typed a moment ago.
+        at("design-about").click(timeout=SHOWN)
+        at("design-about-text").fill("Sells tea.")
+        page.keyboard.press("Enter")
+        at("creature-more").click()
+        delete()
+        at("studio-overview").wait_for(timeout=SHOWN)
+        wait_until_sync(lambda: not clerk.exists(), what="the folder", timeout=20)
+
+        page.reload()
+        at("studio-deleted-open").click(timeout=SHOWN)
+        at("studio-deleted-clerk").locator("[data-test=studio-restore]").click()
+        at("studio-creature-clerk").get_by_text("Sells tea.").wait_for(timeout=SHOWN)
+        at("studio-deleted").wait_for(state="hidden", timeout=SHOWN)
+
+        at("studio-rail-terrarium-crew").click(button="right")
+        delete()
+        at("studio-rail-terrarium-crew").wait_for(state="hidden", timeout=SHOWN)
+        assert not (project / "terrariums" / "crew").exists()
+
+        tablet = browser.new_context(**TABLET, locale="en-US").new_page()
+        tablet.on("pageerror", lambda error: errors.append(str(error)))
+        tablet.goto(f"{server.url}/?open=studio")
+        tablet.locator("[data-test=studio-more-clerk]").wait_for(timeout=SHOWN)
+        assert tablet.evaluate(TOO_SMALL) == []
         assert not errors
 
 

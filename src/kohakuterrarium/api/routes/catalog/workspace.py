@@ -72,12 +72,14 @@ def _summary(ws: Workspace, paths: HostPaths, auth: AuthConfig) -> dict:
     """What Studio lists, the package it is of, and whether it is the caller's project.
 
     ``own_project``: that one is another than the project of the server.
+    ``writable``: the caller may change and delete what is in it.
     """
     summary = ws.summary()  # type: ignore[attr-defined]
     return {
         **summary,
         "is_project": Path(ws.root) == paths.own_project().resolve(),
         "own_project": paths.has_own_project,
+        "writable": not (paths.limited and paths.refuses(ws.root, "write")),
         "package": about_package(ws, paths, auth),
     }
 

@@ -1722,7 +1722,7 @@ updates, health. The guides explain what they are for:
 | `/api/configs/…` | `/api/catalog/…` for `models`, `commands` and `server-info` |
 | `/api/registry/…` | `/api/catalog/packages/…` |
 | `/api/studio/catalog/…` | `/api/catalog/builtins/…` |
-| `/api/studio/…` | `/api/catalog/…` for `creatures`, `modules`, `skills`, `templates`, `validate` and `workspace` |
+| `/api/studio/…` | `/api/catalog/…` for `creatures`, `deleted`, `modules`, `skills`, `teams`, `templates`, `validate` and `workspace` |
 | `/api/studio/module_schema`, `/api/studio/workspace/manifest/sync` | `/api/catalog/schema`, `/api/catalog/manifest/sync` |
 | `/api/persistence/saved/…` | `/api/sessions/…` for the list, `stats`, `disk-usage` and deleting |
 | `/api/persistence/{family}/{session_name}/…` | `/api/sessions/{session_name}/…`, with `artifacts`, `fork`, `history`, `resume` or `viewer` as family |

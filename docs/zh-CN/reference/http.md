@@ -1225,7 +1225,7 @@ KT 过多少天删掉[自己的日志文件](configuration.md#日志文件-logsj
 | `/api/configs/…` | `/api/catalog/…`（`models`、`commands`、`server-info`） |
 | `/api/registry/…` | `/api/catalog/packages/…` |
 | `/api/studio/catalog/…` | `/api/catalog/builtins/…` |
-| `/api/studio/…` | `/api/catalog/…`（`creatures`、`modules`、`skills`、`templates`、`validate`、`workspace`） |
+| `/api/studio/…` | `/api/catalog/…`（`creatures`、`deleted`、`modules`、`skills`、`teams`、`templates`、`validate`、`workspace`） |
 | `/api/studio/module_schema`、`/api/studio/workspace/manifest/sync` | `/api/catalog/schema`、`/api/catalog/manifest/sync` |
 | `/api/persistence/saved/…` | `/api/sessions/…`（列表、`stats`、`disk-usage` 和删除） |
 | `/api/persistence/{family}/{session_name}/…` | `/api/sessions/{session_name}/…`，family 为 `artifacts`、`fork`、`history`、`resume` 或 `viewer` |

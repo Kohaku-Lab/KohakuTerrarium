@@ -2,6 +2,7 @@
 
 import pytest
 
+from kohakuterrarium.studio.editors.deleted.shelf import put_aside
 from kohakuterrarium.studio.editors.module_check import check_module
 from kohakuterrarium.studio.editors.starters import list_starters
 from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
@@ -147,6 +148,6 @@ def test_a_file_with_two_modules_is_read_saved_and_copied_by_the_named_class(tmp
     assert "# both ways" in (theirs.root_path / "kohaku.yaml").read_text("utf-8")
 
     # A deleted copy leaves nothing behind that names its class.
-    mine.delete_module("outputs", again)
+    put_aside(mine, "outputs", again, tmp_path / "data" / "sessions")
     manifest = (mine.root_path / "kohaku.yaml").read_text("utf-8")
     assert again not in manifest and "door_output" in manifest
