@@ -484,6 +484,7 @@ async def mint_for_recipe(
         config_type="terrarium",
         config_path=str(recipe) if isinstance(recipe, (str, Path)) else "",
         agents=_graph_names(engine, graph_id),
+        pwd=_graph_folder(engine, graph_id),
         name=name,
     )
 
@@ -523,6 +524,15 @@ def _graph_names(engine: "Terrarium", graph_id: str) -> list[str]:
         for cid in engine.get_graph(graph_id).creature_ids
         if cid in engine._creatures
     ]
+
+
+def _graph_folder(engine: "Terrarium", graph_id: str) -> str | None:
+    """Where the first creature of a graph works; None when none says it."""
+    members = engine.get_graph(graph_id).creature_ids
+    folders = (
+        one.build_pwd for cid, one in engine._creatures.items() if cid in members
+    )
+    return next(filter(None, folders), None)
 
 
 async def _attach_minted_store(

@@ -78,6 +78,7 @@ from kohakuterrarium.studio.persistence.session_index.said.table import (
     SaidTable,
 )
 from kohakuterrarium.studio.persistence.session_index.sidecar import (
+    NOT_READ,
     file_for,
     is_of_now,
 )
@@ -110,6 +111,8 @@ _WRITER = b"writer:"
 _FOLDERS = ("pwd", "config_path")
 # In ``meta`` while rows of an index of another version are among the rows.
 _OLDER_ROWS = "older_rows"
+# In ``meta`` once the rows of teams have the folder that their creatures work in.
+_TEAMS_PLACED = "teams_placed"
 
 
 @dataclass(frozen=True, slots=True)
@@ -250,6 +253,7 @@ class SessionIndex:
         self._stamped: tuple[int, int] | None = None
         self._stamp_schema()
         self._drop_marks()
+        self._read_teams_anew()
 
     def _rows(self, table: str) -> KVault:
         rows = self._file.kv(table)
@@ -395,6 +399,20 @@ class SessionIndex:
             self._meta.put("schema_version", SCHEMA_VERSION)
         if self._meta.get("search_columns") != list(SEARCH_COLUMNS):
             self._meta.put("search_columns", list(SEARCH_COLUMNS))
+
+    def _read_teams_anew(self) -> None:
+        """Have the next look read the files of teams again, once for each index."""
+        if self._meta.get(_TEAMS_PLACED, False):
+            return
+        with self._if_room(), self._as_one():
+            rows = [
+                (name, {**row, "file_size": NOT_READ})
+                for name, row in self._kept().items()
+                if row.get("config_type") == "terrarium"
+            ]
+            write_rows(self._entries, rows, what="team to read")
+            self._meta.put(_TEAMS_PLACED, True)
+            self._known = None
 
     def submit_update(self, entry: SessionIndexEntry) -> Future:
         """Queue a captured entry on the index's single shared writer.

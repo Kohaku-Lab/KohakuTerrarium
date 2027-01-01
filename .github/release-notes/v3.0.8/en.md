@@ -21,6 +21,8 @@ Many thanks to @cyber-meow, who repaired three faults (#893, #894, #908), to @17
 
 ## Fixes
 
+- Security: a conversation file you got from somebody else can no longer get around the limits KT sets for it. Update before you open files from people you do not know.
+
 ### Phones and other devices
 
 - A paired phone stays paired. It could lose its pairing when its page or app was open while KT started, when two KTs ran on one computer on your home network, or when it changed addresses and an answer got lost. For two KTs on one computer, update the Android app too.
@@ -31,12 +33,17 @@ Many thanks to @cyber-meow, who repaired three faults (#893, #894, #908), to @17
 ### Conversations
 
 - A large conversation with messages from before 3.0 could stop KT from answering for more than 40 seconds after each start. It opens at once now, and the old messages that were missing are shown again.
+- An answer you type to a creature's question is no longer lost when you press **Stop** right after it.
+- A queued message that you change and send at once goes out with its new words and pictures.
+- A timer that goes off just as KT closes keeps its time. After KT was ended by force, it no longer wakes the creature twice for the same thing.
 - A conversation opens when a name in it holds `#`, `?` or `/`, on the page, in the terminal interface and in `kt`.
 - A picture that is gone from the disk no longer stops a creature that has answered it already. The creature gets the file name in its place, and the picture is back when the file is.
 - A saved conversation that points into a folder your account may not open, such as one of another account of the computer, opens, and the creature goes on.
 - A project keeps its notes when you moved its folder and also the folder around its new place.
 - A Pearl made just after you open a conversation opens by itself.
-- The list shows at once that a conversation on another computer has ended.
+- The list shows at once that a conversation on another computer has ended, and the last words of a conversation, also on a slow computer.
+- A team you start on another computer is listed under the folder it works in. Before, it stood under the folder in which KT was started there, and its own project said that it had no conversation yet. Teams that stand in the wrong place move to the right one after you update KT on this computer.
+- Conversations of the last months are listed without the year, so that their names have room again after New Year.
 - The message box of a Gems no longer shows whether it asks first: a Gems never asks.
 
 ### The desktop app and `kt app`
@@ -50,5 +57,5 @@ Many thanks to @cyber-meow, who repaired three faults (#893, #894, #908), to @17
 
 - Through a tunnel or a proxy, a request no longer gets lost after the page was idle for a while.
 - A computer that KT reaches over SSH ends by itself after some hours without work. Connecting at just that moment works now, and what it could not send is sent again.
-- In the terminal, what you type right after you close a question with Esc is no longer lost.
+- In the terminal, what you type right after you close a question with Esc is no longer lost, and a panel or command you open right after Esc opens.
 - In Chinese, the button that turns a question down is worded more clearly.
