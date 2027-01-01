@@ -5,7 +5,7 @@ Readers ask it for the store of a file and have that write out first what waits.
 
 import threading
 import weakref
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -89,6 +89,20 @@ def leaving_store_of(path: str | Path) -> Any | None:
     with _lock:
         ref = _leaving.get(file_identity(path)) if _leaving else None
         return None if ref is None else ref()
+
+
+def take_away(
+    path: str | Path, files: Iterable[Path], writes: Callable[[Any], bool]
+) -> bool:
+    """Delete ``files``, which are the session at ``path``, unless a store of this process
+    ``writes`` to it. None begins to open it meanwhile."""
+    with _lock:
+        stores = [ref() for ref in _open.get(file_identity(path), ())]
+        if any(store is not None and writes(store) for store in stores):
+            return False
+        for file in files:
+            file.unlink(missing_ok=True)
+        return True
 
 
 def live_store_for(path: str | Path) -> Any | None:

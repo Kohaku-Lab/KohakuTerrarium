@@ -65,6 +65,18 @@ def open_beside(path: str | Path) -> int:
     return os.open(coerce_fs_path(path), os.O_RDONLY | getattr(os, "O_BINARY", 0))
 
 
+def make_file(path: str | Path) -> bool:
+    """Take the name ``path`` for a database that is moved there next; False when there is
+    a file, or none can be made. Only one of several at once gets the name."""
+    flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
+    try:
+        handle = os.open(coerce_fs_path(path), flags, 0o644)
+    except OSError:
+        return False
+    close_beside(path, handle)
+    return True
+
+
 def close_beside(path: str | Path, handle: int) -> None:
     """Close ``handle`` on ``path``, or keep it while the database is in use."""
     identity = file_identity(path)

@@ -20,6 +20,10 @@ from kohakuterrarium.session.store.lifecycle.lock import (
     discard_partial_open,
     release_writer_lock,
 )
+from kohakuterrarium.session.store.lifecycle.removal import (
+    end_failed_start,
+    remove_session,
+)
 from kohakuterrarium.session.store.lifecycle.tables import TABLE_NAMES, open_file
 from kohakuterrarium.session.vault.aside import (
     forget_whole,
@@ -123,6 +127,7 @@ class OpenedAnew:
         self._store._vault = open_file(self.path)
         # Another file may lie elsewhere behind the same path.
         self._store._owned = None
+        self._store.made_file = False
         return self._store._vault
 
     def opened(self) -> None:
@@ -158,6 +163,17 @@ def _which(path: str) -> tuple[int, int] | None:
     return found.st_dev, found.st_ino
 
 
+def _is_absent(path: str) -> bool:
+    """Whether there is no file at ``path``; not when nobody can tell."""
+    try:
+        os.stat(path)
+    except FileNotFoundError:
+        return True
+    except (OSError, ValueError):
+        return False
+    return False
+
+
 class StoreResourceMixin:
     """Enroll legacy occupancy before native open and finish it after disposal."""
 
@@ -180,6 +196,9 @@ class StoreResourceMixin:
         # The file with all tables; None until it is open.
         self._vault: Vault | None = None
         self._locks_writers, self._brief = writer_lock, brief
+        # Whether this opening makes the file. Only who has the writer lock can say so,
+        # and so only one of several openings.
+        self.made_file = False
         # Closers of what else is open on the session file itself.
         self._in_file_closers: list[Callable[[], None]] = []
         self._hold = FileHold(self._path)
@@ -188,6 +207,7 @@ class StoreResourceMixin:
             self._resource_lease = acquire_legacy(self._path, "open")
             if writer_lock:
                 self._writer_lock = acquire_writer_lock(self._path, brief=brief)
+                self.made_file = _is_absent(self._path)
         except BaseException:
             unregister_open_store(self._path, self)
             self._opening_over.set()
@@ -200,6 +220,11 @@ class StoreResourceMixin:
         """Whether this store is the one that appends to the session."""
         return self._writer_lock is not None
 
+    @property
+    def wants_writer_lock(self) -> bool:
+        """Whether this store was opened to have the writer lock, which it may wait for."""
+        return self._locks_writers
+
     def _discard_failed_open(self) -> None:
         """Drop partial native handles and finish occupancy with proven release."""
         released = False
@@ -209,11 +234,14 @@ class StoreResourceMixin:
             released = discard_partial_open(self._vault, self._path)
         finally:
             self._hold.close()
+            unregister_open_store(self._path, self)
             try:
-                release_writer_lock(self._writer_lock)
+                if self.made_file:
+                    end_failed_start(self._path, self._writer_lock)
+                else:
+                    release_writer_lock(self._writer_lock)
             finally:
                 self._writer_lock = None
-                unregister_open_store(self._path, self)
                 self._opening_over.set()
                 self._finish_resource_lease(released)
 
@@ -239,18 +267,26 @@ class StoreResourceMixin:
         """Wait until a store that is closing has its file whole and closed (blocking)."""
         return self._let_go.wait(seconds)
 
-    def _close_enrolled_resources(self) -> None:
-        """Close companions, the file and the writer lock, then finish occupancy."""
+    def _close_enrolled_resources(self, *, remove: bool = False) -> None:
+        """Close companions, the file and the writer lock, then finish occupancy.
+
+        With ``remove`` the closed file is deleted before anybody gets the lock.
+        """
         unregister_open_store(self._path, self)
         released = False
         self._writes.end()
         self._hold.release()
         try:
             closers = [*self._companion_closers, *self._in_file_closers]
-            released = close_file(self._vault, self._writer_lock, closers)
+            kept_lock = None if remove else self._writer_lock
+            released = close_file(self._vault, kept_lock, closers)
         finally:
-            self._writer_lock = None
             self._hold.close()
+            if remove and released:
+                remove_session(self._path, self._writer_lock)
+            elif remove:
+                release_writer_lock(self._writer_lock)
+            self._writer_lock = None
             self._finish_resource_lease(released)
             note_left(self)
             self._let_go.set()

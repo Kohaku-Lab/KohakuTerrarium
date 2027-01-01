@@ -16,7 +16,6 @@ there that snapshots ``load_meta()`` synchronously on assignment.
 """
 
 import asyncio
-import contextlib
 import os
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
@@ -30,14 +29,10 @@ from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import (
     finish_owned,
-    open_owned_store,
 )
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.drive.store.store import open_with_new_session
-from kohakuterrarium.terrarium.session.files import (
-    delete_unwanted_session,
-    sweep_partials,
-)
+from kohakuterrarium.terrarium.session.files import sweep_partials
 from kohakuterrarium.terrarium.session.joined_name import write_name
 from kohakuterrarium.terrarium.session.observers import ObservingSessionStores
 from kohakuterrarium.terrarium.session.precopy import close_retired, drain_retired
@@ -103,13 +98,7 @@ def mint_store(
         path.parent.mkdir(parents=True, exist_ok=True)
 
     sweep_session_dir(engine)
-    is_new = not path.exists()
-    try:
-        store = SessionStore(path, writer_lock=True)
-    except BaseException:
-        if is_new:
-            _remove_if_empty(path)
-        raise
+    store = SessionStore(path, writer_lock=True)
     try:
         existing = store.load_meta()
         if not existing.get("session_id"):
@@ -125,7 +114,7 @@ def mint_store(
                 write_name(store.meta, name, chosen=False)
         elif agents:
             register_agents_in_meta(store, agents)
-        if is_new:
+        if store.made_file:
             open_drives(engine, store)
     except BaseException:
         store.close(update_status=False)
@@ -144,13 +133,6 @@ def open_drives(engine: "Terrarium", store: SessionStore) -> None:
     runtime = getattr(engine, "_drive_runtime", None)
     if runtime is not None and runtime.registry.is_in_sessions:
         open_with_new_session(store)
-
-
-def _remove_if_empty(path: Path) -> None:
-    """Remove the file of a session that did not begin, when nothing was written to it."""
-    with contextlib.suppress(OSError):
-        if path.stat().st_size == 0:
-            path.unlink()
 
 
 def sweep_session_dir(engine: "Terrarium") -> None:
@@ -212,48 +194,44 @@ class MintedSession:
     """A store opened off the loop for a graph, until it is attached."""
 
     store: SessionStore
-    created: bool
     # The store the graph had when this one was opened.
-    replaces: SessionStore | None
+    replaces: SessionStore | None = None
+
+    @property
+    def created(self) -> bool:
+        """Whether this opening made the file; nobody else can say that of it."""
+        return self.store.made_file
 
     async def discard(self) -> None:
-        """Close the store and remove the file if this opened a new one."""
-        await finish_owned(asyncio.to_thread(self._discard))
-
-    def _discard(self) -> None:
-        self.store.close(update_status=False)
-        if self.created:
-            delete_unwanted_session(Path(self.store.path))
+        """Close the store and remove the file if this opening made it."""
+        await finish_owned(asyncio.to_thread(self.store.discard))
 
 
 async def open_minted(
-    path: Path,
     opener: Callable[..., SessionStore],
     /,
     *args: Any,
     replaces: SessionStore | None = None,
     **kwargs: Any,
 ) -> MintedSession:
-    """Open the session at ``path`` with ``opener`` on a thread.
+    """Open a session with ``opener`` on a thread.
 
     A caller that is cancelled meanwhile leaves no new file.
     """
-    created = not path.exists()
-    made: list[SessionStore] = []
-
-    def opened() -> SessionStore:
-        made.append(opener(*args, **kwargs))
-        return made[0]
-
+    opening = asyncio.create_task(asyncio.to_thread(opener, *args, **kwargs))
     try:
-        store = await open_owned_store(opened)
+        return MintedSession(await asyncio.shield(opening), replaces)
     except asyncio.CancelledError:
-        for store in made if created else ():
-            await finish_owned(
-                asyncio.to_thread(delete_unwanted_session, Path(store.path))
-            )
+        await finish_owned(_give_up(opening))
         raise
-    return MintedSession(store, created, replaces)
+
+
+async def _give_up(opening: asyncio.Task[SessionStore]) -> None:
+    """Discard the session that ``opening`` gives, for a caller that was cancelled."""
+    try:
+        await MintedSession(await opening).discard()
+    except Exception:
+        logger.warning("Session open failed after cancellation", exc_info=True)
 
 
 def announce_opening(engine: "Terrarium", graph_id: str, path: Path) -> None:
@@ -270,7 +248,7 @@ async def mint_off_loop(
     if not path.exists():
         announce_opening(engine, graph_id, path)
     return await open_minted(
-        path, mint_store, engine, graph_id, path=path, replaces=replaces, **meta
+        mint_store, engine, graph_id, path=path, replaces=replaces, **meta
     )
 
 
@@ -376,9 +354,8 @@ def _end_session(
     if not own:
         store.close()
         return False
-    store.close(update_status=False)
-    delete_unwanted_session(Path(store.path))
-    return True
+    store.discard()
+    return not Path(store.path).exists()
 
 
 async def _mint_requested(

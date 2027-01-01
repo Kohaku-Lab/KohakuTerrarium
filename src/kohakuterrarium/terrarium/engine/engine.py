@@ -111,7 +111,6 @@ from kohakuterrarium.modules.plugin.creature import (
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import Limits, current_limits, limits_of, under
-from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.terrarium.drive.store.store import DriveRepositoryClosedError
 from kohakuterrarium.terrarium.spawn.host_settings import HostSettings
@@ -1614,7 +1613,6 @@ class Terrarium:
                 ]
                 present = gid in self._topology.graphs
                 minted = await _autosession.open_minted(
-                    coerce_fs_path(store),
                     _autosession.mint_store,
                     self,
                     gid,
@@ -1639,8 +1637,6 @@ class Terrarium:
                     # Claims must be released against the still-live old store.
                     await self._drive_runtime.detach_graph(gid)
             self._session_stores[gid] = store
-            if minted is not None:
-                self._owned_sessions.add(gid)
             if self._drive_runtime is not None:
                 await self._drive_runtime.bind_graph_store(gid, store)
             if g is not None:
@@ -1663,6 +1659,8 @@ class Terrarium:
                 await minted.discard()
             raise
         else:
+            if minted is not None:
+                self._owned_sessions.add(gid)
             await transaction.commit()
         finally:
             if previous is not store and self._drive_runtime is not None:

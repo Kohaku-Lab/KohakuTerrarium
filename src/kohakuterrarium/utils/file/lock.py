@@ -144,9 +144,32 @@ class FileLock:
         if self._fh is not None:
             return
         fh, self._idle = self._idle, None
-        if fh is None:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            fh = patiently(lambda: open(self.path, "ab+"))
+        while True:
+            if fh is None:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                fh = patiently(lambda: open(self.path, "ab+"))
+            self._take(fh)
+            if not self._is_deleted(fh):
+                break
+            # The next one takes the file that is there now.
+            fh.close()
+            fh = None
+        if self._note_holder:
+            self._write_holder(fh)
+        self._fh = fh
+
+    def _is_deleted(self, fh: IO[bytes]) -> bool:
+        """Whether the last holder deleted the file, and it is not the lock any more."""
+        found = os.fstat(fh.fileno())
+        if os.name == "nt" or found.st_nlink:
+            return False
+        try:
+            return not os.path.samestat(found, self.path.stat())
+        except FileNotFoundError:
+            return True
+
+    def _take(self, fh: IO[bytes]) -> None:
+        """Lock ``fh``; it is put away when somebody else has the lock."""
         try:
             self._acquire(fh)
         except FileLockBusy as exc:
@@ -157,9 +180,6 @@ class FileLock:
         except BaseException:
             fh.close()
             raise
-        if self._note_holder:
-            self._write_holder(fh)
-        self._fh = fh
 
     def _write_holder(self, fh: IO[bytes]) -> None:
         # Record holder pid, acquisition time and name for diagnostics. Byte 0 is
@@ -198,6 +218,19 @@ class FileLock:
             fh.close()
             raise
         self._put_away(fh)
+
+    def remove(self) -> None:
+        """Release the lock if held and delete its file, with what it was for.
+
+        Who waits for it takes the lock of a new file then. Windows deletes no file
+        that is open: one that somebody took meanwhile stays.
+        """
+        if os.name != "nt":
+            self.path.unlink(missing_ok=True)
+        self.release()
+        if os.name == "nt":
+            with suppress(PermissionError):
+                patiently(lambda: self.path.unlink(missing_ok=True))
 
     def _put_away(self, fh: IO[bytes]) -> None:
         """Keep an unlocked file for the next use, or close it."""

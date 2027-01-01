@@ -8,12 +8,14 @@ the failure modes that ceremony used to invite (free-string
 
 import asyncio
 import errno
+from pathlib import Path
 
 import pytest
 
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle import tables
 from kohakuterrarium.terrarium.session import autosession
 from kohakuterrarium.terrarium.graph import checkpoint as graph_checkpoint
 from kohakuterrarium.terrarium.creature.host import Creature
@@ -38,11 +40,11 @@ def _prebuilt(name="alice"):
 
 
 async def test_a_session_that_found_no_room_leaves_no_file(tmp_path, monkeypatch):
-    def full(_store, path, **_kwargs):
-        path.touch()
+    def full(path):
+        Path(path).touch()
         raise OSError(errno.ENOSPC, "No space left on device")
 
-    monkeypatch.setattr(SessionStore, "__init__", full)
+    monkeypatch.setattr(tables, "open_file", full)
     engine = Terrarium(session_dir=str(tmp_path / "runs"))
     with pytest.raises(OSError):
         await engine.add_creature(_prebuilt("alice"), start=False)

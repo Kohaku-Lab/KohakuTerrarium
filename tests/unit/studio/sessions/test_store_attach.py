@@ -232,6 +232,25 @@ class TestChangesWhileTheStoreOpens:
             assert other.load_meta()["agents"] == ["bob", "alice"]
             assert not list(sessions.glob("*.kohakutr*"))
 
+    async def test_a_session_that_another_one_made_meanwhile_stays(
+        self, monkeypatch, tmp_path
+    ):
+        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+        path = tmp_path / "alice.kohakutr"
+        async with await TestTerrariumBuilder().with_creature("alice").build() as t:
+
+            async def made_and_removed():
+                with contextlib.closing(SessionStore(path, writer_lock=True)) as other:
+                    other.append_event("alice", "user_input", {"content": "long ago"})
+                await t.remove_creature("alice")
+
+            with pytest.raises(KeyError, match="was removed"):
+                await self._attach_during(
+                    monkeypatch, t, t.get_creature("alice"), made_and_removed
+                )
+        with contextlib.closing(SessionStore.open_readonly(path)) as left:
+            assert [e["content"] for e in left.get_events("alice")] == ["long ago"]
+
     async def test_a_creature_removed_meanwhile_leaves_nothing(
         self, monkeypatch, tmp_path
     ):

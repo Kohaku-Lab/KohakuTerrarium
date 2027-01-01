@@ -75,3 +75,18 @@ def test_a_lock_that_keeps_its_file_open_is_free_between_uses(tmp_path):
     with other:
         pass
     path.unlink()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows deletes no file that is open")
+def test_who_waited_for_a_deleted_lock_and_who_comes_later_share_one(tmp_path):
+    path = tmp_path / "a.lock"
+    waited = FileLock(path, keep_open=True)
+    with waited:
+        pass
+    first = FileLock(path)
+    first.acquire()
+    first.remove()
+    assert not path.exists()
+    with waited, pytest.raises(FileLockBusy):
+        FileLock(path).acquire()
+    waited.close()

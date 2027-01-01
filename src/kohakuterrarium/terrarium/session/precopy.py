@@ -26,6 +26,7 @@ from kohakuterrarium.session.store.lifecycle.open import (
     finish_owned,
     open_owned_store,
 )
+from kohakuterrarium.session.store.lifecycle.removal import remove_session
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.vault.apart.process import run_apart
 from kohakuterrarium.session.vault.whole import require_whole
@@ -38,6 +39,7 @@ from kohakuterrarium.terrarium.session.files import (
 from kohakuterrarium.terrarium.session.merge_keys import KeyChanges, clashing_keys
 from kohakuterrarium.terrarium.session.session_copy import SessionCopy
 from kohakuterrarium.utils.file.atomic import replace_file
+from kohakuterrarium.utils.file.beside import make_file
 from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.logging import get_logger
 
@@ -104,6 +106,8 @@ class _Fresh:
     path: Path
     store: SessionStore | None = None
     created: bool = False
+    # Whether the file with the name of the session was made for it.
+    named: bool = False
 
 
 @dataclass
@@ -176,10 +180,13 @@ class PreparedCopies:
 
 def _discard(item: _Fresh) -> None:
     try:
-        if item.store is not None:
+        if item.store is not None and item.created:
+            item.store.discard()
+        elif item.store is not None:
             item.store.close(update_status=False)
+        elif item.named:
+            remove_session(item.path)
         if item.created:
-            delete_store_files(item.path)
             delete_store_files(partial_path(item.path))
     except Exception:
         logger.warning(
@@ -194,12 +201,17 @@ def _publish(item: _Fresh) -> SessionStore:
     item.store.close(update_status=False)
     item.store = None
     require_whole(partial)
+    item.named = make_file(item.path)
+    if not item.named:
+        raise FileExistsError(f"Another session began at {item.path}")
     if artifacts_folder(partial).is_dir():
         replace_file(artifacts_folder(partial), artifacts_folder(item.path))
     replace_file(partial, item.path)
     with suppress(OSError):
         partial.with_name(f"{partial.name}.lock").unlink(missing_ok=True)
-    return new_store(item.path)
+    store = new_store(item.path)
+    store.made_file = True
+    return store
 
 
 @asynccontextmanager
