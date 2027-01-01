@@ -65,7 +65,7 @@ class Web:
 def _launcher_variables(monkeypatch):
     """The launcher sets variables for the program it starts; no test hands them on."""
     # ``delenv`` restores only a variable that was there.
-    for name in ("KT_LAUNCHER_EXEC", "PYTHONNOUSERSITE"):
+    for name in ("KT_LAUNCHER_EXEC", "KT_COMMAND_IS_OLD", "PYTHONNOUSERSITE"):
         monkeypatch.setenv(name, "")
         monkeypatch.delenv(name)
 
