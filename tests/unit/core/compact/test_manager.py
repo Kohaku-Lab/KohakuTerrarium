@@ -233,6 +233,18 @@ class TestWhen:
         assert not manager.is_compacting
         assert (await _compact(manager)).ends == _DONE
 
+    async def test_by_hand_it_halves_what_a_large_window_still_has_room_for(self):
+        """The last eight turns stay when it starts by itself; here they are all."""
+        conv = _conversation(turns=8, tool_results=True)
+        manager = _manager(conv, max_tokens=1_000_000)
+        _answered(manager, 371_000)
+        assert not manager.trigger_compact() and manager.skip_reason == "too_short"
+        assert manager.compact_by_hand()
+        await manager.wait_for_current()
+        assert manager._output_router.ends == _DONE
+        kept = _texts(conv)
+        assert "u0" not in kept and "u7" in kept and len(kept) > 1
+
     async def test_a_failed_summary_is_not_asked_for_again_at_every_round(self):
         writer = _Writer(text="")
         manager = _manager(_conversation(), writer, max_tokens=1000)

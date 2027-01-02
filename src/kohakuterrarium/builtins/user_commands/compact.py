@@ -32,7 +32,7 @@ class CompactCommand(BaseUserCommand):
                 output=say("Compaction already in progress."),
                 data=ui_notify(say("Compaction already in progress"), level="warning"),
             )
-        if not mgr.trigger_compact():
+        if not mgr.compact_by_hand():
             messages = {
                 "no_controller": (
                     "Cannot compact: this creature has no controller.",

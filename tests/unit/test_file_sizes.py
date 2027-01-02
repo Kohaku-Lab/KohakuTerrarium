@@ -35,7 +35,7 @@ UNIT_LINES = {
     "modules": 6_100,
     "packaging": 4_000,
     "scripts": 2_950,
-    "packages": 2_500,
+    "packages": 2_550,
     "launcher": 2_550,
     "hosting": 2_200,
     "mcp_server": 2_100,

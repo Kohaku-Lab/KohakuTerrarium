@@ -3,6 +3,7 @@
 import asyncio
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.core.compact.aim import Aim
@@ -176,6 +177,15 @@ class CompactManager:
     def trigger_compact(self) -> bool:
         """Start a compaction in the background; ``skip_reason`` says why it did not."""
         return self._begin()
+
+    def compact_by_hand(self) -> bool:
+        """Start the one that the user asks for: it at least halves the request, also one
+        that is smaller than what compaction by itself works towards."""
+        host, usual = self._controller, self.usual_aim()
+        if host is None:
+            return self._begin()
+        size = request_tokens(host)
+        return self._begin(size, replace(usual, target=min(usual.target, size // 2)))
 
     def compact_for(self, aim: Aim, size: int) -> bool:
         """Start one that somebody planned for a request of ``size`` tokens."""

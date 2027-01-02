@@ -202,7 +202,7 @@ in no search; the same box in **History** shows them too.
 A model holds only so much. When the context of a creature is 80 % full, KT writes a summary of the older part and puts it in
 its place, while the creature works on. The last turns, your own words, exact values and the creature's
 [notes](../concepts/modules/history-and-compaction.md#the-creatures-memory) stay. The session keeps every message, and the line in the chat
-opens to the summary. `/compact` does it now.
+opens to the summary. `/compact` does it now and at least halves the context, also far below that limit.
 
 | To do | Where |
 |---|---|

@@ -2,7 +2,7 @@
 
 [English](en.md) · [简体中文](zh-CN.md)
 
-這是一個小版本，在 [3.0.9](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/tag/v3.0.9) 之後修正了八個問題。下載下面的檔案，或用[網站](https://terrarium.kohaku-lab.org)上的那一行指令安裝。
+這是一個小版本，在 [3.0.9](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/tag/v3.0.9) 之後修正了九個問題。下載下面的檔案，或用[網站](https://terrarium.kohaku-lab.org)上的那一行指令安裝。
 
 感謝 @wfjsw 把桌面 app 的問題回報得很清楚（#911）。
 
@@ -16,3 +16,4 @@
 - 用 Grok 帳號登入時，xAI 提供的模型清單少了思考強度，還會列出 xAI 隱藏的模型，有些寫法甚至整份讀不了。現在會完整讀取，Grok 出了新模型會自己出現，也能選思考強度。KT 內建的 Grok 模型也可以選思考強度了。
 - Google 的 Antigravity CLI 換了新的登入方式 `agy login`。用它登入之後，再打 KT 原本叫你打的指令，會被 agy 拒絕。現在 KT 寫的是新指令，手機 app 也改用它。搭配套件 kt-agy 0.1.9，在沒有系統鑰匙圈（keyring）的地方，例如 Android、WSL、容器裡或透過 SSH 連線時，生物也找得到這個登入。
 - 套件剛出新版的一小時內，`kt update` 和頁面上的更新都會說「已是最新」。現在按更新或安裝時，會直接向市集問當下最新的版本。
+- 模型的上下文還很空時（例如 1M 用了 371k），在長對話裡打 `/compact` 或按壓縮按鈕，KT 會說「還沒有可壓縮的內容」。現在只要是你自己要求壓縮，至少會壓到剩一半。
