@@ -522,6 +522,56 @@ class TestSubscriptions:
                 await call
         assert asked == expected[: 2 if status == 401 else 1]
 
+    @pytest.mark.parametrize(
+        "row",
+        [
+            {
+                "model": "grok-9",
+                "context_window": 300_000,
+                "reasoning_efforts": [
+                    {"value": "low", "label": "Low"},
+                    {"value": "high", "label": "High", "default": True},
+                ],
+            },
+            {
+                "id": "grok-9",
+                "context_length": 300_000,
+                "capabilities": {
+                    "reasoning_effort": ["low", "high"],
+                    "default_reasoning_effort": "high",
+                },
+            },
+            {
+                "modelId": "grok-9",
+                "_meta": {
+                    "contextWindow": 300_000,
+                    "reasoningEffort": "high",
+                    "reasoningEfforts": ["low", "high"],
+                },
+            },
+        ],
+        ids=["of a sign-in", "of an API key", "in _meta"],
+    )
+    async def test_xai_says_how_long_and_how_hard_a_model_thinks(
+        self, config, monkeypatch, row
+    ):
+        """In three forms, as its own open-source CLI reads them."""
+        monkeypatch.setenv("GROK_HOME", str(config))
+        monkeypatch.setenv("PATH", "")
+        login_consent.allow(login_consent.GROK_CLI)
+        login = {"access_token": "first", "expires_at": time.time() + 86400}
+        (config / "auth.json").write_text(json.dumps(login))
+        rows = [row, {**row, "hidden": True, "id": "not-yet", "model": "not-yet"}]
+        (found,) = await discover_models(
+            "grok-subscription",
+            transport=httpx.MockTransport(
+                lambda _: httpx.Response(200, json={"data": rows})
+            ),
+        )
+        assert (found.id, found.max_context) == ("grok-9", 300_000)
+        assert found.reasoning_levels == ("low", "high")
+        assert found.default_reasoning_level == "high"
+
 
 # Says that models.dev took the default level away.
 CLEARED = {"default_reasoning_level"}

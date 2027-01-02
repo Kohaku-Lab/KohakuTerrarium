@@ -795,7 +795,7 @@ The window is 1M; the presets work with 262k, `context=1m` uses all of it.
 
 | Preset (short names) | Context | Thinking (**start**) | Other groups |
 |---|---|---|---|
-| `grok-4.7-subscription` | 500k | - | - |
+| `grok-4.7-subscription` | 500k | `low`, `medium`, `high`, `xhigh` | - |
 | `grok-4.7-build-fast-subscription` | 500k | - | - |
 
 ### DeepSeek (`deepseek`)

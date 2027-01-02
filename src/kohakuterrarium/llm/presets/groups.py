@@ -57,7 +57,7 @@ CODEX_EFFORTS = levels(CODEX_EFFORT, _ALL)
 OPENAI_EFFORTS = levels(OPENAI_EFFORT, f"none {_ALL}")
 ROUTER_EFFORTS = levels(OPENAI_EFFORT, _ALL)
 CLAUDE_EFFORTS = levels(CLAUDE_EFFORT, _ALL)
-GROK_EFFORTS = levels(OPENAI_EFFORT, "low medium high")
+GROK_EFFORTS = levels(PLAIN_EFFORT, "low medium high xhigh")
 PLAIN_EFFORTS = levels(PLAIN_EFFORT, _ALL)
 GEMINI_LEVELS = gemini_levels("minimal low medium high xhigh")
 

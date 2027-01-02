@@ -27,7 +27,7 @@ package, with the family prefix dropped from file names.
 | `anthropic/`             | `provider.py` (native Messages API, official SDK), `format`, `pairing`, `cache`, `images` (outgoing image dimension limits) |
 | `sign_in/`               | Browser sign-ins of any service: the local address it returns to, the code in an address that the person brings back, the result page and its words; loaded on first use |
 | `codex/`                 | Codex (ChatGPT subscription) provider: OAuth, Responses format, rate limits, image limits, web search; see `codex/README.md` |
-| `grok/`                  | Grok subscription provider: `provider`, `auth`, and the xAI `image_gen`, `video`, `media` clients                         |
+| `grok/`                  | Grok subscription provider: `provider`, `auth`, `catalog` (the rows of xAI's model lists), and the xAI `image_gen`, `video`, `media` clients                         |
 | `responses/`             | Responses-API transport shared by the OpenAI and Codex providers: `ws` (persistent WebSocket, `previous_response_id` continuation), `ws_options`, `ws_recovery`, `reasoning`, `tools`, `models` (what a GPT model takes, by its version) |
 | `stream/`                | `segments` (ordered reasoning/text/tool-call segments), `tool_progress`, `signs` (what a service shows before its first word), `replay`, `closing`                              |
 | `recovery/`              | `errors` (error classes, retry policy, tool-round drop), `context_repair`, `request_budget` (`fit_request`, `RequestCeiling`), `status`, `outage` (which faults pass, how long to wait, turns of those who wait for one service) |

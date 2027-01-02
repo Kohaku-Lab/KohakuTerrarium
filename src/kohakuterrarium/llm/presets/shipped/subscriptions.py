@@ -8,6 +8,8 @@ from kohakuterrarium.llm.presets.groups import (
     CODEX_EFFORTS,
     CODEX_SPEEDS,
     CODEX_SPEEDS_ULTRAFAST,
+    GROK_EFFORTS,
+    PLAIN_EFFORT,
     Group,
     levels,
 )
@@ -52,15 +54,21 @@ CODEX: Shelf = {
 }
 
 
-def _grok(model: str, **rest: Any) -> Body:
-    return shipped(model, 500_000, 65_536, **rest)
+def _grok(model: str, efforts: Group | None = GROK_EFFORTS, **rest: Any) -> Body:
+    """Without a level in the request xAI thinks at its own, which is high."""
+    groups = {"reasoning": efforts} if efforts else None
+    return shipped(model, 500_000, 65_536, groups=groups, **rest)
 
 
 GROK: Shelf = {
     "grok-4.7-subscription": _grok("grok-4.7"),
-    "grok-4.7-build-fast-subscription": _grok("grok-4.7-build-fast"),
+    "grok-4.7-build-fast-subscription": _grok("grok-4.7-build-fast", None),
     "grok-4.6-subscription": _grok("grok-4.6", instead="grok-4.7-subscription"),
-    "grok-4.5-subscription": _grok("grok-4.5", instead="grok-4.7-subscription"),
+    "grok-4.5-subscription": _grok(
+        "grok-4.5",
+        levels(PLAIN_EFFORT, "low medium high"),
+        instead="grok-4.7-subscription",
+    ),
 }
 
 

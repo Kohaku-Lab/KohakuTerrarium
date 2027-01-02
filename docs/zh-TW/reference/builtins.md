@@ -529,7 +529,7 @@ KT 認得名字的服務如下。每一個怎麼接、訂閱怎麼用，看[模�
 
 | 預設（短名） | context | 思考（**起始**） | 其他 group |
 |---|---|---|---|
-| `grok-4.7-subscription` | 500k | - | - |
+| `grok-4.7-subscription` | 500k | `low`, `medium`, `high`, `xhigh` | - |
 | `grok-4.7-build-fast-subscription` | 500k | - | - |
 
 ### DeepSeek（`deepseek`）

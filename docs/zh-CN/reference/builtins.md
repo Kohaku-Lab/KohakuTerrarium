@@ -530,7 +530,7 @@ KT 认得名字的模型服务。每个怎么连接，以及各种订阅，见[�
 
 | 预设（短名） | 上下文 | 思考（**起始**） | 其他分组 |
 |---|---|---|---|
-| `grok-4.7-subscription` | 500k | - | - |
+| `grok-4.7-subscription` | 500k | `low`, `medium`, `high`, `xhigh` | - |
 | `grok-4.7-build-fast-subscription` | 500k | - | - |
 
 ### DeepSeek（`deepseek`）

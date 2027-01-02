@@ -309,6 +309,21 @@ def _kind_reasoning(kind: str, levels: tuple[str, ...]) -> dict[str, Any]:
     return fields
 
 
+def _add_told_levels(
+    fields: dict[str, Any], model: Any, kind: str, backend: LLMBackend | None
+) -> None:
+    """Offer the thinking levels that the provider itself tells where KT knows none."""
+    told = tuple(model.reasoning_levels or ())
+    groups = fields.get("variation_groups") or {}
+    if "reasoning_levels" in getattr(model, "registry_fields", ()) or any(
+        name in groups for name in REASONING_GROUPS
+    ):
+        return
+    added = _kind_reasoning(_wire_kind(kind, backend), told)
+    if added:
+        fields["variation_groups"] = {**groups, **added["variation_groups"]}
+
+
 def _tail(value: str) -> str:
     return _VERSION_DOT.sub("-", value.lower()).rsplit("/", 1)[-1]
 
@@ -554,6 +569,7 @@ def draft_with_matches(
                 else model.max_context
             )
             existing.setdefault("context_window", window)
+            _add_told_levels(existing, model, kind, backend)
         return {k: v for k, v in existing.items() if v is not None}, matches
     fields: dict[str, Any] = {
         "provider": provider,
@@ -603,6 +619,7 @@ def draft_with_matches(
         limits = {"max_context": context, "max_output": output}
         # Registry levels must not trim a user's saved sibling group either.
         fields |= _inherit(sibling, effective_levels, default_level)
+        _add_told_levels(fields, model, kind, backend)
     else:
         limits = {key: getattr(model, key) for key in ("max_context", "max_output")}
         if not levels:

@@ -274,7 +274,7 @@ class TestWithoutAFamily:
             ("openai", "reasoning", {OR: "high"}),
             ("openrouter", "reasoning", {OR: "high"}),
             ("anthropic", "reasoning", {"extra_body.output_config.effort": "high"}),
-            ("grok", "reasoning", {OR: "high"}),
+            ("grok", "reasoning", {"extra_body.reasoning_effort": "high"}),
             ("deepseek", "reasoning", {"extra_body.reasoning_effort": "high"}),
             ("opencode-go", "reasoning", {"extra_body.reasoning_effort": "high"}),
             (
@@ -584,3 +584,13 @@ class TestAModelTheUserSaved:
         save_yaml_store(store)
         orphan = next(entry for entry in list_all() if entry["name"] == "orphan")
         assert orphan["provider_missing"]
+
+
+@pytest.mark.parametrize("model", ["grok-4.7-build-fast", "grok-4.8-build-fast"])
+def test_levels_that_only_the_provider_knows_can_be_chosen(model):
+    """Of a model KT brings without any, and of one after it."""
+    told = DiscoveredModel(model, reasoning_levels=("low", "high"))
+    draft = draft_preset("grok-subscription", told, "grok", get_all_presets())
+    levels = draft["variation_groups"]["reasoning"]
+    assert levels["low"] == {"extra_body.reasoning_effort": "low"}
+    assert {"low", "high"} <= set(levels)

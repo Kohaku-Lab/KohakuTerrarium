@@ -25,6 +25,7 @@ from kohakuterrarium.llm.codex.effort import CODEX_CLIENT_MODES
 from kohakuterrarium.llm.codex.image.budget import CODEX_BASE_URL
 from kohakuterrarium.llm.endpoint import is_local_endpoint, is_near, listens
 from kohakuterrarium.llm.grok.auth import GrokTokens
+from kohakuterrarium.llm.grok.catalog import is_xai, plain_rows
 from kohakuterrarium.llm.model_registry import (
     _BACKGROUND_TASKS,
     _swallow_task_error,
@@ -394,6 +395,8 @@ async def _fetch_catalog(client, kind, base_url):
     if base_url == "https://api.openai.com/v1":
         # /models includes dedicated media, embedding and legacy completion APIs.
         rows = [row for row in rows if not _NON_CHAT_OPENAI.search(_model_id(row))]
+    if is_xai(base_url):
+        rows = plain_rows(rows)
     rows = [row for row in rows if is_chat_model(row)]
     return [
         DiscoveredModel(
