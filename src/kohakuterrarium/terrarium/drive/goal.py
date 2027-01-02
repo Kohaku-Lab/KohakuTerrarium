@@ -164,9 +164,8 @@ _PROMPT = (
     "`/goal complete`."
 )
 
-# Per-field limits keep goal projections bounded before aggregate size checks.
+# What the context of an event names a goal by.
 _MAX_OBJECTIVE_CHARS = 240
-_MAX_CRITERIA = 6
 
 
 class GoalDriveRegistration:
@@ -251,17 +250,18 @@ class GoalDriveRegistration:
         self, drive: Any, assignment: Any, reason: Any
     ) -> DriveProjection:
         spec = self._spec(drive)
-        objective = str(spec.get("objective", ""))[:_MAX_OBJECTIVE_CHARS]
-        criteria = [str(c) for c in (spec.get("success_criteria") or [])][
-            :_MAX_CRITERIA
-        ]
+        objective = str(spec.get("objective", ""))
         lines = [
             f"Goal ID: {getattr(drive, 'drive_id', '-')}",
             f"Goal objective: {objective}",
         ]
-        if criteria:
-            lines.append("Success criteria:")
-            lines.extend(f"- {c}" for c in criteria)
+        for title, key in (
+            ("Success criteria:", "success_criteria"),
+            ("Constraints:", "constraints"),
+        ):
+            if given := spec.get(key):
+                lines.append(title)
+                lines.extend(f"- {each}" for each in given)
         # "ready" follows a turn that settled; a goal with a time of its own can start so.
         if reason == "ready" and getattr(drive, "not_before", None) is None:
             lines.append("Your turn ended while this goal is still open.")
@@ -271,7 +271,7 @@ class GoalDriveRegistration:
         return DriveProjection(
             event_type="drive_ready",
             prompt_override="\n".join(lines),
-            context={"kind": "goal", "objective": objective},
+            context={"kind": "goal", "objective": objective[:_MAX_OBJECTIVE_CHARS]},
         )
 
     def verify_terminal(self, proposal: Any, context: Any) -> VerificationResult:

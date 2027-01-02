@@ -3302,7 +3302,9 @@ class TestTerrariumIntegration:
                     kind="goal",
                     title="watch",
                     spec={
-                        "objective": "Honor explicit waiting",
+                        "objective": f"Honor explicit waiting. {'Then look. ' * 90}LAST",
+                        "success_criteria": [f"proof {i}" for i in range(9)],
+                        "constraints": ["wake nobody else"],
                         "autonomy": "continue_when_ready",
                         "budgets": {"max_turns": 2},
                     },
@@ -3371,6 +3373,12 @@ class TestTerrariumIntegration:
             assert "STARTUP-DONE-MARKER" in assistant_text
             assert "DRIVE-DONE-MARKER" in assistant_text
             assert "DRIVE-RESUMED-MARKER" in assistant_text
+            # Each run tells the creature the whole goal, its limits too.
+            told = str(
+                [m for m in worker.agent.conversation_history if m["role"] == "user"]
+            )
+            for part in ("LAST", "proof 8", "wake nobody else"):
+                assert told.count(part) == 2, part
             # Ordering: startup settled BEFORE the drive turn ran.
             assert assistant_text.index("STARTUP-DONE-MARKER") < assistant_text.index(
                 "DRIVE-DONE-MARKER"
