@@ -42,6 +42,7 @@ HEALTHY = {
     },
     "windowChrome": {"painted": True},
     "summonShortcut": {"registered": True, "released": True},
+    "windowHistory": {"backStaysInTheApp": True, "shellPageGoesOn": True},
 }
 
 

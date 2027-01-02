@@ -11,16 +11,19 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, Url};
 use tauri_plugin_updater::UpdaterExt;
 
 use crate::attention::{self, Counts};
 use crate::backend::Backend;
 use crate::leave;
+use crate::navigation::SHELL_PAGE;
 use crate::tray::{self, TrayState};
 
 const PAGE_TIMEOUT: Duration = Duration::from_secs(120);
 const IPC_TIMEOUT: Duration = Duration::from_secs(90);
+/// How long Back may take to show that it leads somewhere.
+const BACK_SHOWS: Duration = Duration::from_secs(3);
 
 /// Confirms a mounted application and authenticated request inside the WebView.
 const ACK_SCRIPT: &str = include_str!("smoke-ack.js");
@@ -281,6 +284,37 @@ fn backend_probe_ok(probe: &Value) -> bool {
         && probe["state"] == "running"
 }
 
+pub fn history_probe_requested() -> bool {
+    std::env::var_os("KT_DESKTOP_SMOKE_HISTORY").is_some()
+}
+
+/// Go back from the first page of KT, then show the page of the shell although KT runs.
+fn history_probe(app: &AppHandle) -> Value {
+    let Some(window) = app.get_webview_window("main") else {
+        return Value::Null;
+    };
+    let backend = app.state::<Backend>();
+    let shell_loads = backend.shell_loads();
+    let _ = window.eval("history.back()");
+    thread::sleep(BACK_SHOWS);
+    let stays = backend.shell_loads() == shell_loads;
+    let loads_before = backend.main_loads();
+    let _ = Url::parse(SHELL_PAGE).map(|shell| window.navigate(shell));
+    let deadline = Instant::now() + IPC_TIMEOUT;
+    while backend.main_loads() == loads_before && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(100));
+    }
+    json!({
+        "backStaysInTheApp": stays,
+        "shellPageGoesOn": backend.main_loads() > loads_before,
+    })
+}
+
+/// Whether Back leads to no page of the shell, and such a page leads to the app.
+fn history_probe_ok(probe: &Value) -> bool {
+    probe["backStaysInTheApp"] == true && probe["shellPageGoesOn"] == true
+}
+
 pub fn summon_probe_requested() -> bool {
     std::env::var_os("KT_DESKTOP_SMOKE_SUMMON").is_some()
 }
@@ -327,6 +361,7 @@ pub struct Probes {
     pub diagnostics: Option<Value>,
     pub repair: Option<Value>,
     pub chrome: Option<Value>,
+    pub history: Option<Value>,
 }
 
 pub fn report(version: &str, port: u16, page_loaded: bool, ipc: bool, probes: Probes) -> Value {
@@ -358,10 +393,12 @@ pub fn report(version: &str, port: u16, page_loaded: bool, ipc: bool, probes: Pr
     let backend_ok = probes.backend.as_ref().is_none_or(backend_probe_ok);
     let diagnostics_ok = probes.diagnostics.as_ref().is_none_or(diagnostics_probe_ok);
     let repair_ok = probes.repair.as_ref().is_none_or(repair_probe_ok);
+    let history_ok = probes.history.as_ref().is_none_or(history_probe_ok);
     json!({
         "ok": page_loaded && ipc && update_ok && overlay_ok && tray_ok && summon_ok && popout_ok
-            && menu_ok && backend_ok && diagnostics_ok && repair_ok,
+            && menu_ok && backend_ok && diagnostics_ok && repair_ok && history_ok,
         "windowChrome": probes.chrome,
+        "windowHistory": probes.history,
         "backendRestart": probes.backend,
         "diagnostics": probes.diagnostics,
         "runtimeRepair": probes.repair,
@@ -427,6 +464,7 @@ pub fn finish_when_loaded(app: AppHandle, port: u16, out: PathBuf) {
                 })
                 .flatten(),
             update: None,
+            history: history_probe_requested().then(|| history_probe(&app)),
         };
         probes.backend = backend_probe_requested().then(|| backend_probe(&app));
         probes.repair = repair_probe_requested().then(|| repair_probe(&app));
@@ -664,6 +702,26 @@ mod tests {
         ] {
             let probes = Probes {
                 backend: Some(probe),
+                ..Probes::default()
+            };
+            assert_eq!(ok(true, true, probes), expected);
+        }
+        for (probe, expected) in [
+            (
+                json!({ "backStaysInTheApp": false, "shellPageGoesOn": true }),
+                false,
+            ),
+            (
+                json!({ "backStaysInTheApp": true, "shellPageGoesOn": false }),
+                false,
+            ),
+            (
+                json!({ "backStaysInTheApp": true, "shellPageGoesOn": true }),
+                true,
+            ),
+        ] {
+            let probes = Probes {
+                history: Some(probe),
                 ..Probes::default()
             };
             assert_eq!(ok(true, true, probes), expected);

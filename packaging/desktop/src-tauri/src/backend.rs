@@ -23,6 +23,7 @@ use crate::overlay;
 use crate::popout::{self, PopoutRegistry};
 use crate::rights;
 use crate::smoke;
+use crate::window;
 
 /// Must equal `hosting/desktop_launch.py`; a Python test compares the two.
 pub const LAUNCH_ENV: &str = "KT_DESKTOP_LAUNCH_TOKEN";
@@ -88,7 +89,7 @@ pub struct Backend {
     relaunching: AtomicBool,
     watching: AtomicBool,
     port: AtomicU16,
-    shell_loaded: AtomicBool,
+    shell_loads: AtomicU32,
     page_loaded: AtomicBool,
     ipc_confirmed: AtomicBool,
     overlay_page_loaded: AtomicBool,
@@ -246,14 +247,25 @@ impl Backend {
     }
 
     pub fn mark_shell_loaded(&self) {
-        self.shell_loaded.store(true, Ordering::SeqCst);
+        self.shell_loads.fetch_add(1, Ordering::SeqCst);
     }
 
-    fn wait_for_shell(&self) {
+    pub fn shell_loads(&self) -> u32 {
+        self.shell_loads.load(Ordering::SeqCst)
+    }
+
+    /// Whether the page of KT is what the main window shows: it was there, and its server runs.
+    pub fn has_its_page(&self) -> bool {
+        self.page_loaded() && self.phase() == Phase::Running
+    }
+
+    /// False when the page of the shell was not there in time.
+    fn wait_for_shell(&self) -> bool {
         let deadline = Instant::now() + SHELL_TIMEOUT;
-        while !self.shell_loaded.load(Ordering::SeqCst) && Instant::now() < deadline {
+        while self.shell_loads() == 0 && Instant::now() < deadline {
             thread::sleep(START_POLL);
         }
+        self.shell_loads() > 0
     }
 
     /// Ask the backend to exit, then force it if it does not.
@@ -613,13 +625,17 @@ fn launch(app: &AppHandle) -> Result<(), String> {
         .unwrap_or(REQUESTED_PORT);
     let port = start_child(app, &token, requested)?;
     crate::runtime::refresh_tray_line(app);
-    backend.wait_for_shell();
+    let shell_is_there = backend.wait_for_shell();
 
     let window = app
         .get_webview_window("main")
         .ok_or("the main window is gone")?;
     let url = crate::development::entry(port, &token, backend.next_source_generation())?;
-    window.navigate(url).map_err(|error| error.to_string())?;
+    if shell_is_there {
+        window::replace_page(&window, url);
+    } else {
+        window.navigate(url).map_err(|error| error.to_string())?;
+    }
     match smoke::output_path() {
         Some(out) => smoke::finish_when_loaded(app.clone(), port, out),
         None => watch(app.clone()),
@@ -627,17 +643,23 @@ fn launch(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Show the page of the backend in the main window, in the place of the page that is there.
+pub fn show_page(app: &AppHandle, token: &str, port: u16) {
+    let generation = app.state::<Backend>().next_source_generation();
+    if let (Some(main), Ok(url)) = (
+        app.get_webview_window("main"),
+        crate::development::entry(port, token, generation),
+    ) {
+        window::replace_page(&main, url);
+    }
+}
+
 /// Send every window to the restarted backend: the main window reloads first because only it
 /// carries the launch token; session windows follow once it has the new session cookie.
 fn reload_windows(app: &AppHandle, token: &str, port: u16) {
     let backend = app.state::<Backend>();
     let loads_before = backend.main_loads();
-    if let (Some(main), Ok(url)) = (
-        app.get_webview_window("main"),
-        crate::development::entry(port, token, backend.next_source_generation()),
-    ) {
-        let _ = main.navigate(url);
-    }
+    show_page(app, token, port);
     let mut sessions = Vec::new();
     let registry = app.state::<PopoutRegistry>();
     for (label, window) in app.webview_windows() {
@@ -671,7 +693,7 @@ fn reload_windows(app: &AppHandle, token: &str, port: u16) {
             return;
         }
         for (window, url) in sessions {
-            let _ = window.navigate(url);
+            window::replace_page(&window, url);
         }
     });
 }
@@ -802,6 +824,23 @@ mod tests {
         let second = backend.next_source_generation();
         assert!(!backend.confirm_source_generation(first));
         assert!(backend.confirm_source_generation(second));
+    }
+
+    #[test]
+    fn the_page_of_the_shell_gives_way_only_to_a_page_that_was_there_and_still_is() {
+        let backend = Backend::default();
+        backend.set_phase(Phase::Running);
+        assert!(!backend.has_its_page(), "the start brings the first page");
+        backend.mark_page_loaded();
+        for (phase, there) in [
+            (Phase::Starting, false),
+            (Phase::Running, true),
+            (Phase::Restarting, false),
+            (Phase::Failed, false),
+        ] {
+            backend.set_phase(phase);
+            assert_eq!(backend.has_its_page(), there, "{phase:?}");
+        }
     }
 
     #[test]

@@ -1,14 +1,21 @@
 //! The single main window and its navigation policy.
 
-use tauri::webview::{Color, PageLoadEvent};
-use tauri::{App, AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
 
-use crate::backend::Backend;
+use tauri::webview::{Color, PageLoadEvent};
+use tauri::{App, AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+
+use crate::backend::{self, Backend};
 use crate::chrome;
 use crate::material::{self, Material};
-use crate::navigation::{is_backend_resource, is_internal, is_openable, RETURN_TO_APP};
+use crate::navigation::{
+    is_backend_resource, is_internal, is_openable, is_shell_page, RETURN_TO_APP,
+};
 use crate::os::image;
 use crate::popout;
+use crate::rights::Rights;
 use crate::settings::ShellSettings;
 use crate::smoke;
 
@@ -41,17 +48,51 @@ pub const THEME_SYNC: &str = r#"(() => {
 /// Argument the login entry carries, so a start at login can stay in the tray.
 pub const BACKGROUND_FLAG: &str = "--background";
 
+/// How long a page may take to run a script before the window leaves it without its help.
+const PAGE_ANSWERS: Duration = Duration::from_secs(3);
+
 /// Whether this launch should leave the window hidden: the user asked for it and it is a login start.
 pub fn starts_hidden(arguments: &[String], wanted: bool) -> bool {
     wanted && arguments.iter().any(|argument| argument == BACKGROUND_FLAG)
 }
 
-fn bootstrap_script(url: &tauri::Url, port: u16, token: &str) -> Option<String> {
-    if url.as_str() != crate::backend::bootstrap_url(port) {
-        return None;
+/// Script that leaves a page for `destination` and gives true. No entry of the page stays in
+/// the history.
+fn replacing(destination: &str) -> String {
+    format!("location.replace({}), true", serde_json::json!(destination))
+}
+
+fn bootstrap_script(url: &Url, port: u16, token: &str) -> Option<String> {
+    (url.as_str() == backend::bootstrap_url(port))
+        .then(|| replacing(&backend::launch_url(port, token)))
+}
+
+/// Show `url` in `window` in the place of its page, so that Back does not lead to that one. A
+/// page that runs no script, because it hangs or has crashed, is left all the same.
+pub fn replace_page(window: &WebviewWindow, url: Url) {
+    let (answer, answered) = mpsc::channel();
+    let asked = window.eval_with_callback(replacing(url.as_str()), move |result| {
+        let _ = answer.send(result == "true");
+    });
+    let window = window.clone();
+    thread::spawn(move || {
+        if asked.is_err() || answered.recv_timeout(PAGE_ANSWERS) != Ok(true) {
+            let _ = window.navigate(url);
+        }
+    });
+}
+
+/// The page of the shell has loaded in the main window. One that came back from the history
+/// goes on to the page of KT.
+fn shell_has_loaded(app: &AppHandle) {
+    let backend = app.state::<Backend>();
+    backend.mark_shell_loaded();
+    if !backend.has_its_page() {
+        return;
     }
-    let destination = serde_json::to_string(&crate::backend::launch_url(port, token)).ok()?;
-    Some(format!("location.replace({destination})"))
+    if let (Some(port), Some(token)) = (backend.port(), backend.token()) {
+        backend::show_page(app, &token, port);
+    }
 }
 
 pub fn create(app: &App) -> tauri::Result<()> {
@@ -70,7 +111,7 @@ pub fn create(app: &App) -> tauri::Result<()> {
     let navigation = app.handle().clone();
     let page_load = app.handle().clone();
     let page = if crate::development::active() {
-        "__kt_desktop_boot"
+        crate::development::BOOT_PATH.trim_start_matches('/')
     } else {
         "index.html"
     };
@@ -102,7 +143,7 @@ pub fn create(app: &App) -> tauri::Result<()> {
             if is_internal(url, port) {
                 return true;
             }
-            if is_openable(url.as_str()) {
+            if !navigation.state::<Rights>().has_left(url) && is_openable(url.as_str()) {
                 image::open(&navigation, url.as_str());
             }
             false
@@ -112,13 +153,14 @@ pub fn create(app: &App) -> tauri::Result<()> {
             if !matches!(payload.event(), PageLoadEvent::Finished) {
                 return;
             }
-            let backend = page_load.state::<Backend>();
-            if crate::development::active() {
-                if payload.url().path() == "/__kt_desktop_boot" {
-                    backend.mark_shell_loaded();
-                }
+            if is_shell_page(payload.url()) {
+                shell_has_loaded(&page_load);
                 return;
             }
+            if crate::development::active() {
+                return;
+            }
+            let backend = page_load.state::<Backend>();
             if is_backend_resource(payload.url(), backend.port()) {
                 let _ = window.eval(RETURN_TO_APP);
                 return;
@@ -133,10 +175,8 @@ pub fn create(app: &App) -> tauri::Result<()> {
                 backend.mark_page_loaded();
                 if smoke::output_path().is_none() && backend.claim_popout_restore() {
                     let app = page_load.clone();
-                    std::thread::spawn(move || popout::restore(&app));
+                    thread::spawn(move || popout::restore(&app));
                 }
-            } else {
-                backend.mark_shell_loaded();
             }
         });
     #[cfg(windows)]
@@ -213,10 +253,10 @@ mod tests {
 
     #[test]
     fn launch_token_is_only_passed_to_the_exact_backend_bootstrap_document() {
-        let url = tauri::Url::parse(&crate::backend::bootstrap_url(8002)).unwrap();
+        let url = Url::parse(&backend::bootstrap_url(8002)).unwrap();
         assert_eq!(
             bootstrap_script(&url, 8002, "secret"),
-            Some("location.replace(\"http://127.0.0.1:8002/?kt_launch=secret\")".into())
+            Some("location.replace(\"http://127.0.0.1:8002/?kt_launch=secret\"), true".into())
         );
         for wrong in [
             "http://127.0.0.1:8001/healthz",
@@ -228,7 +268,7 @@ mod tests {
             "http://user@127.0.0.1:8002/healthz",
             "http://127.0.0.1:8002/",
         ] {
-            assert!(bootstrap_script(&tauri::Url::parse(wrong).unwrap(), 8002, "secret").is_none());
+            assert!(bootstrap_script(&Url::parse(wrong).unwrap(), 8002, "secret").is_none());
         }
     }
 

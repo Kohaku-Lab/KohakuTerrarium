@@ -22,6 +22,10 @@ loading page is cross-site, and macOS WebView can omit the `SameSite=Strict`
 session cookie on that redirect. The `/healthz` document does not count as the
 app page having loaded.
 
+Each of these pages takes the place of the one before it (`replace_page` in `window.rs`), so the
+history of a window holds only pages of KT: Back and the side button of a mouse stay in the app. Should
+the loading page be shown again while the backend runs, it goes on to KT (`shell_has_loaded`).
+
 This navigation applies to packaged builds on all desktop platforms, including
 Windows and macOS. The `desktop-shell` CI job runs Rust checks and tests, not a
 packaged WebView smoke test; packaged startup and failure recovery need separate
@@ -106,6 +110,8 @@ installer tests always set all four plus `KT_DESKTOP_SMOKE_MENU`, which builds t
 application menu and counts its top-level menus (`menu`). They also set
 `KT_DESKTOP_SMOKE_BACKEND`, which restarts the backend and checks that the new
 process answers with the same launch token (`backendRestart`);
+`KT_DESKTOP_SMOKE_HISTORY`, which goes back from the first page of the app and shows the
+loading page while the backend runs (`windowHistory`);
 `KT_DESKTOP_SMOKE_DIAGNOSTICS`, which plants credentials in the log, builds the
 diagnostics bundle and checks that none of them survived (`diagnostics`); and
 `KT_DESKTOP_SMOKE_REPAIR`, which reinstalls the shipped release and checks that the

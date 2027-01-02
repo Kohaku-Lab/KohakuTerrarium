@@ -81,6 +81,7 @@ def run_app(exe: Path, resources: Path, config_dir: Path, report: Path) -> dict:
         "KT_DESKTOP_SMOKE_DIAGNOSTICS": "1",
         **({} if runs_in_place(resources) else {"KT_DESKTOP_SMOKE_REPAIR": "1"}),
         "KT_DESKTOP_SMOKE_CHROME": "1",
+        "KT_DESKTOP_SMOKE_HISTORY": "1",
     }
     if os.environ.get("KT_DESKTOP_RESOURCES") is None and resources != exe.parent:
         env["KT_DESKTOP_RESOURCES"] = str(resources)
@@ -143,6 +144,11 @@ def check_report(data: dict, *, repairs: bool = True) -> list[str]:
     chrome = data.get("windowChrome") or {}
     if windows_build() >= WINDOWS_11_BUILD and chrome.get("painted") is not True:
         problems.append(f"Windows did not accept a caption colour: {chrome}")
+    history = data.get("windowHistory") or {}
+    if history.get("backStaysInTheApp") is not True:
+        problems.append(f"Back leads from the app to its loading page: {history}")
+    elif history.get("shellPageGoesOn") is not True:
+        problems.append(f"the loading page stands still while KT runs: {history}")
     repair = data.get("runtimeRepair") or {}
     if not repairs:
         pass
