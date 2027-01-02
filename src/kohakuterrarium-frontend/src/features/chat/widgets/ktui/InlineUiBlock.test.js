@@ -48,6 +48,7 @@ describe("InlineUiBlock", () => {
   it("a send button emits its text built from the current state", async () => {
     const w = mountBlock({ source: SPLIT })
     await buttons(w)[0].trigger("click")
+    expect(w.findAll("[title]").map((one) => one.attributes("title"))).toEqual(["Each pays 30.00"])
     await buttons(w)[1].trigger("click")
     expect(w.emitted("say")).toEqual([["Each pays 30.00"]])
   })
