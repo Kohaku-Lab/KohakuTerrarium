@@ -76,11 +76,14 @@ def reads_all(page) -> None:
         expect(box).to_contain_text(f"The last word is {last}.")
         assert box.bounding_box()["height"] > 400
         assert box.evaluate(OVERFLOWS)
+        place = page.evaluate("navigation.currentEntry.index")
         row.locator("[data-test=whole-open]").press("Enter")
         window = page.locator("[data-test=whole-window]")
         expect(window).to_contain_text(f"The last word is {last}.")
         page.keyboard.press("Escape")
         expect(window).to_have_count(0)
+        # A browser gives up a reload while the entry of the window is taken back.
+        page.wait_for_function("at => navigation.currentEntry.index === at", arg=place)
         head.press("Enter")
         expect(box).to_have_count(0)
 

@@ -508,7 +508,8 @@ def test_a_question_is_answered_from_its_notification(tmp_path):
             assert sent("close")["id"] == asked["id"]
             wait_until_sync(lambda: "Blue it is." in said(), what="its words")
             assert server.get("/api/push/now")["waits"] == []
-            sent("end", 1)
+            # It may have come before the tablet heard of the answer.
+            ends or sent("end", 1)
             assert ends == ["Blue it is."]
 
             say("Paint the fence")
