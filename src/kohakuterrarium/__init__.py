@@ -154,7 +154,7 @@ _EXPORTS = {
     "validate": "kohakuterrarium.validate",
 }
 
-__version__ = "3.0.9"
+__version__ = "3.0.10"
 
 __all__ = [
     "Activity",

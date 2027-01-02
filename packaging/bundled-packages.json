@@ -1,7 +1,7 @@
 {
   "kt-biome": {
     "repository": "https://github.com/Kohaku-Lab/kt-biome",
-    "version": "v4.2.2",
-    "commit": "016cb47b12a3d4a46e46cf8da7d37ecf83b06d14"
+    "version": "v4.2.3",
+    "commit": "6a1fbe6a0e648eab5be39a1967a1e91f3e27c633"
   }
 }
