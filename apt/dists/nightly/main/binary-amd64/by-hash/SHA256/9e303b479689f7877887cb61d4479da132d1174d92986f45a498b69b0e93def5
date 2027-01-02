@@ -1,0 +1,95 @@
+Package: kohakuterrarium
+Version: 3.0.2~dev20261229
+Architecture: amd64
+Maintainer: Kohaku-Lab <https://github.com/Kohaku-Lab/KohakuTerrarium/issues>
+Installed-Size: 693102
+Depends: libc6 (>= 2.28), ca-certificates, libayatana-appindicator3-1, libwebkit2gtk-4.1-0, libgtk-3-0t64 | libgtk-3-0
+Conflicts: kohaku-terrarium
+Replaces: kohaku-terrarium
+Section: devel
+Priority: optional
+Homepage: https://terrarium.kohaku-lab.org
+Description: KohakuTerrarium as a desktop app
+ Build and run teams of AI agents in a desktop app.
+Filename: pool/nightly-20261229/KohakuTerrarium_3.0.2.dev20261229_amd64.deb
+Size: 185645616
+SHA256: 6627dcb6405932f94c8c02e4033acd0ac2164e04b46f5cc841f51c1a067a7590
+
+Package: kt
+Version: 3.0.2~dev20261229
+Architecture: amd64
+Maintainer: Kohaku-Lab <https://github.com/Kohaku-Lab/KohakuTerrarium/issues>
+Installed-Size: 681784
+Depends: libc6 (>= 2.28), ca-certificates
+Section: devel
+Priority: optional
+Homepage: https://terrarium.kohaku-lab.org
+Description: KohakuTerrarium in the terminal and as a server
+ Build and run teams of AI agents: kt opens the terminal interface and runs and manages creatures, kt serve opens the web interface.
+Filename: pool/nightly-20261229/kt_3.0.2.dev20261229_amd64.deb
+Size: 182253312
+SHA256: 04165d8d8fcf4e53f93490230038062c734d411d2872236ce026df10e3ef2e48
+
+Package: kohakuterrarium
+Version: 3.0.0~rc2~dev20261227
+Architecture: amd64
+Maintainer: Kohaku-Lab <https://github.com/Kohaku-Lab/KohakuTerrarium/issues>
+Installed-Size: 675999
+Depends: libc6 (>= 2.28), ca-certificates, libayatana-appindicator3-1, libwebkit2gtk-4.1-0, libgtk-3-0t64 | libgtk-3-0
+Conflicts: kohaku-terrarium
+Replaces: kohaku-terrarium
+Section: devel
+Priority: optional
+Homepage: https://terrarium.kohaku-lab.org
+Description: KohakuTerrarium as a desktop app
+ Build and run teams of AI agents in a desktop app.
+Filename: pool/nightly-20261227/KohakuTerrarium_3.0.0rc2.dev20261227_amd64.deb
+Size: 179966000
+SHA256: a490ed99cc781f2707c8d5804bfbd9b08d97a69efd70c029f3d774cb03ee010e
+
+Package: kt
+Version: 3.0.0~rc2~dev20261227
+Architecture: amd64
+Maintainer: Kohaku-Lab <https://github.com/Kohaku-Lab/KohakuTerrarium/issues>
+Installed-Size: 664711
+Depends: libc6 (>= 2.28), ca-certificates
+Section: devel
+Priority: optional
+Homepage: https://terrarium.kohaku-lab.org
+Description: KohakuTerrarium in the terminal and as a server
+ Build and run teams of AI agents: kt opens the terminal interface and runs and manages creatures, kt serve opens the web interface.
+Filename: pool/nightly-20261227/kt_3.0.0rc2.dev20261227_amd64.deb
+Size: 175304404
+SHA256: 90fd19478743e10ed010c4f7a3a922c152ed2373ff82dfcea34a3ecf40326863
+
+Package: kohakuterrarium
+Version: 2.2.8~dev20261226
+Architecture: amd64
+Maintainer: Kohaku-Lab <https://github.com/Kohaku-Lab/KohakuTerrarium/issues>
+Installed-Size: 668433
+Depends: libc6 (>= 2.28), ca-certificates, libayatana-appindicator3-1, libwebkit2gtk-4.1-0, libgtk-3-0t64 | libgtk-3-0
+Conflicts: kohaku-terrarium
+Replaces: kohaku-terrarium
+Section: devel
+Priority: optional
+Homepage: https://terrarium.kohaku-lab.org
+Description: KohakuTerrarium as a desktop app
+ Build and run teams of AI agents in a desktop app.
+Filename: pool/nightly-20261226/KohakuTerrarium_2.2.8.dev20261226_amd64.deb
+Size: 175097968
+SHA256: 1d8b56a41929750190658eee8624855ede07aa858689a5ad3303162a284f7b18
+
+Package: kt
+Version: 2.2.8~dev20261226
+Architecture: amd64
+Maintainer: Kohaku-Lab <https://github.com/Kohaku-Lab/KohakuTerrarium/issues>
+Installed-Size: 657372
+Depends: libc6 (>= 2.28), ca-certificates
+Section: devel
+Priority: optional
+Homepage: https://terrarium.kohaku-lab.org
+Description: KohakuTerrarium in the terminal and as a server
+ Build and run teams of AI agents: kt opens the terminal interface and runs and manages creatures, kt serve opens the web interface.
+Filename: pool/nightly-20261226/kt_2.2.8.dev20261226_amd64.deb
+Size: 172531556
+SHA256: ab1ecd6c84ed99415d73897a56a6864e4c759e624f3786305c4197f7d78dc40b

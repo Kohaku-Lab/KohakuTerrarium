@@ -1,0 +1,13 @@
+Origin: Kohaku-Lab
+Label: KohakuTerrarium
+Suite: stable
+Codename: stable
+Date: Sat, 02 Jan 2027 02:27:21 GMT
+Architectures: amd64 arm64
+Components: main
+Acquire-By-Hash: yes
+SHA256:
+ b582b2f940cbce297b37a7cb391258ce6a992145bcad4dc69a63bb43e1b9cfe0 6229 main/binary-amd64/Packages
+ 3741ee399c9076c46eac57e2171953c2bc32d47e6f75115d1dd6da267e8cce56 1110 main/binary-amd64/Packages.gz
+ 0a0372228414f1e786696f03c5dc241276649eb4c3e5958821f5d6bd7617f944 6229 main/binary-arm64/Packages
+ cfc77ab91f7891d54778df3df59014260206b48060bc8da94216d79777b349eb 1114 main/binary-arm64/Packages.gz

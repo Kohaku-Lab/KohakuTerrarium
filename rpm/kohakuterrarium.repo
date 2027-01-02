@@ -1,0 +1,8 @@
+[kohakuterrarium]
+name=KohakuTerrarium (stable)
+baseurl=https://terrarium.kohaku-lab.org/rpm/stable/$basearch
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+skip_if_unavailable=1
+gpgkey=https://terrarium.kohaku-lab.org/rpm/key.asc
