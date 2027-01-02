@@ -84,7 +84,7 @@ def test_only_what_lies_in_the_packages_folder_is_uninstalled(
 
 
 def test_what_cannot_be_installed_is_said(packages, tmp_path, monkeypatch):
-    def nobody(spec):
+    def nobody(spec, **_):
         raise MarketplaceNotFoundError(f"no {spec}")
 
     monkeypatch.setattr(install.marketplace, "resolve_sync", nobody)

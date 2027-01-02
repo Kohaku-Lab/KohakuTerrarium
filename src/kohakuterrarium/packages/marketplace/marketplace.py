@@ -425,14 +425,15 @@ def _parse_entries(
 
 
 async def fetch_marketplace(
-    *, force: bool = False, quiet: bool = False
+    *, force: bool = False, quiet: bool = False, max_age: float | None = None
 ) -> list[MarketplaceEntry]:
     """Merge every configured source into a single entry list.
 
     Honors the cache (in-memory + on-disk) unless ``force=True`` is
     passed.  Network failures fall back to cached data with a warning
     log; cold-cache failure raises :class:`MarketplaceUnavailableError`.
-    ``quiet`` is for what KT asks by itself: a silent source is no warning then.
+    ``quiet`` is for what KT asks by itself: a silent source is no warning then. A list
+    older than ``max_age`` seconds is asked for again.
 
     Returns ALL entries un-deduplicated — same-name entries from
     different sources are returned together so :func:`resolve` can
@@ -444,12 +445,13 @@ async def fetch_marketplace(
     global _memory_cache, _memory_cache_at, _unanswered
     sources = list_sources()
     ttl = _cache_ttl()
+    asked_for = ttl if max_age is None else min(ttl, max_age)
     now = time.time()
 
     if (
         not force
         and _memory_cache is not None
-        and (now - _memory_cache_at) < ttl
+        and (now - _memory_cache_at) < asked_for
         and all(s.url in _memory_cache for s in sources)
     ):
         return _project(_memory_cache, sources)
@@ -459,7 +461,8 @@ async def fetch_marketplace(
     if not force:
         # Try cache-only path: every source covered + within TTL.
         if all(
-            s.url in cache and (now - cache[s.url].fetched_at) < ttl for s in sources
+            s.url in cache and (now - cache[s.url].fetched_at) < asked_for
+            for s in sources
         ):
             if generation == _cache_generation:
                 _memory_cache = cache
@@ -704,7 +707,9 @@ def _framework_compatible(constraint: str, current: "Version | None") -> bool:
     )
 
 
-async def resolve(spec: str) -> tuple[MarketplaceEntry, MarketplaceVersion]:
+async def resolve(
+    spec: str, *, max_age: float | None = None
+) -> tuple[MarketplaceEntry, MarketplaceVersion]:
     """Resolve a spec to ``(entry, version)``.
 
     - ``@name`` → newest non-yanked version whose author names the running
@@ -726,7 +731,7 @@ async def resolve(spec: str) -> tuple[MarketplaceEntry, MarketplaceVersion]:
     # NB: we use the raw (un-deduped) entries here so an explicit
     # ``@source/name`` finds the source's own copy even when
     # first-source-wins dedup would have shadowed it.
-    entries = await fetch_marketplace()
+    entries = await fetch_marketplace(max_age=max_age)
     candidates = [
         e
         for e in entries
@@ -854,9 +859,13 @@ def _run_blocking(coro, *, sync_name: str, async_name: str):
     )
 
 
-def resolve_sync(spec: str) -> tuple[MarketplaceEntry, MarketplaceVersion]:
+def resolve_sync(
+    spec: str, *, max_age: float | None = None
+) -> tuple[MarketplaceEntry, MarketplaceVersion]:
     """Synchronous wrapper around :func:`resolve` for CLI handlers."""
-    return _run_blocking(resolve(spec), sync_name="resolve_sync", async_name="resolve")
+    return _run_blocking(
+        resolve(spec, max_age=max_age), sync_name="resolve_sync", async_name="resolve"
+    )
 
 
 def has_entry(name: str) -> bool:

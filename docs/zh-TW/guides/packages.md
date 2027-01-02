@@ -510,7 +510,7 @@ for pkg in packages.list_packages():
 
 [TerrariumMarket](https://github.com/Kohaku-Lab/TerrariumMarket) 是 KohakuTerrarium 套件的公開市集。它是公開 GitHub repo，裡面一個 YAML 檔（`registry.yaml`）加每套件一個條目資料夾。`kt install @<name>` 讀那檔把名稱解析成 git URL，再照常裝。
 
-框架抓索引並快取在 `~/.kohakuterrarium/marketplace/cache.json`，TTL 一小時（對上游做 ETag 重新驗證）。冷快取加離線給清楚錯誤。熱快取加離線靜默用快取、留一條警告 log。
+框架抓索引並快取在 `~/.kohakuterrarium/marketplace/cache.json`，TTL 一小時（對上游做 ETag 重新驗證）。安裝或更新時，索引超過一分鐘就會重新去問。冷快取加離線給清楚錯誤。熱快取加離線靜默用快取、留一條警告 log。
 
 ### 命令列指令
 

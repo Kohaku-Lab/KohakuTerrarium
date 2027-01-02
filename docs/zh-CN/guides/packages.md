@@ -512,7 +512,7 @@ for pkg in packages.list_packages():
 
 [TerrariumMarket](https://github.com/Kohaku-Lab/TerrariumMarket) 是 KohakuTerrarium 扩展包的公共市场。它是一个公开的 GitHub 仓库，里面有一个 YAML 文件（`registry.yaml`），每个扩展包另有一个条目目录。`kt install @<name>` 读这个文件，把名字换成 git 地址，然后照常安装。
 
-框架把索引抓下来缓存在 `~/.kohakuterrarium/marketplace/cache.json`，有效期 1 小时（用 ETag 向上游复核）。离线又没有缓存：明确报错。离线但有缓存：直接用缓存的数据，只在日志里记一条警告。
+框架把索引抓下来缓存在 `~/.kohakuterrarium/marketplace/cache.json`，有效期 1 小时（用 ETag 向上游复核）。安装或更新时，索引超过一分钟就会重新去问。离线又没有缓存：明确报错。离线但有缓存：直接用缓存的数据，只在日志里记一条警告。
 
 ### CLI 命令
 

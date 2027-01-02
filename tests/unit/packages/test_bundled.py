@@ -69,7 +69,7 @@ def test_it_updates_from_the_marketplace(bundle, monkeypatch):
     bundled.ensure_bundled("kt-demo")
     asked = []
 
-    def resolve(spec):
+    def resolve(spec, **_):
         asked.append(spec)
         raise marketplace.MarketplaceNotFoundError("offline")
 

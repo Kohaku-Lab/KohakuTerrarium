@@ -672,7 +672,7 @@ is in the [Python API reference](../reference/python.md#packages).
 
 [TerrariumMarket](https://github.com/Kohaku-Lab/TerrariumMarket) is the public marketplace for KohakuTerrarium packages.  It's a public GitHub repo containing one YAML file (`registry.yaml`) plus a per-package entry directory.  `kt install @<name>` reads that file to resolve the name to a git URL, then installs normally.
 
-The framework fetches and caches the index at `~/.kohakuterrarium/marketplace/cache.json` with a 1-hour TTL (ETag-revalidated against upstream).  Cold-cache offline = clear error.  Warm-cache offline = silent fallback to cached data with a warning log.
+The framework fetches and caches the index at `~/.kohakuterrarium/marketplace/cache.json` with a 1-hour TTL (ETag-revalidated against upstream). An install or an update asks again when the list is more than a minute old.  Cold-cache offline = clear error.  Warm-cache offline = silent fallback to cached data with a warning log.
 
 ### CLI verbs
 

@@ -67,6 +67,8 @@ _BRINGING: ContextVar[frozenset[str]] = ContextVar("bringing", default=frozenset
 # What Python has compiled belongs to the files it was made from.
 _COMPILED = shutil.ignore_patterns("__pycache__")
 # What a record says of where the package is from.
+# Whoever installs or updates gets what the marketplace has now: a stored list may be so old.
+_LISTED_SECONDS = 60.0
 _ORIGIN = ("ref", "spec", "source_alias", "pinned", "version", "framework")
 
 
@@ -163,7 +165,7 @@ def install_package_spec(
                 "use `kt install -e <local-path>` instead"
             )
         try:
-            entry, version = marketplace.resolve_sync(spec)
+            entry, version = marketplace.resolve_sync(spec, max_age=_LISTED_SECONDS)
         except marketplace.MarketplaceNotFoundError as exc:
             # ``@pkg/sub/path`` is a config *path reference*, not an
             # install spec — the slash makes parse_spec read it as
@@ -440,7 +442,7 @@ def _update_from_marketplace(
     alias = record.get("source_alias")
     lookup = f"@{alias}/{name}" if alias else f"@{name}"
     try:
-        entry, version = marketplace.resolve_sync(lookup)
+        entry, version = marketplace.resolve_sync(lookup, max_age=_LISTED_SECONDS)
     except marketplace.MarketplaceError as exc:
         raise PackageError(f"Could not resolve {lookup} for update: {exc}") from exc
 

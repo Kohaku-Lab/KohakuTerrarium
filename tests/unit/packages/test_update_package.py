@@ -4,7 +4,9 @@ With real git and a real marketplace on a loopback port.
 """
 
 import json
+import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -23,6 +25,7 @@ from kohakuterrarium.packages.installed.record import (
     untried_note,
 )
 from kohakuterrarium.packages.installed.report import Report
+from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.packages.marketplace.types import MarketplaceNotFoundError
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.studio.catalog.packages.packages import (
@@ -167,6 +170,19 @@ def test_a_record_of_an_older_kt_finds_the_marketplace_by_name(author):
     announce(author.folder, [])
     with pytest.raises(PackageError, match="not a branch"):
         update_package("plants")
+
+
+def test_an_update_finds_what_was_published_some_minutes_ago(author, monkeypatch):
+    """The stored list is good for an hour, for whoever only looks."""
+    monkeypatch.delenv("KT_MARKETPLACE_CACHE_TTL")
+    install_package_spec("@plants")
+    author.publish("v1.1.0", guide="newer\n")
+    later = SimpleNamespace(time=lambda: time.time() + 300)
+    monkeypatch.setattr(marketplace, "time", later)
+    assert marketplace.resolve_sync("@plants")[1].tag == "v1.0.0"
+    update_package("plants")
+    root = locations.get_package_root("plants")
+    assert _files(root)["guide.md"] == "newer\n"
 
 
 def test_an_update_asks_the_marketplace_the_package_is_from(author, monkeypatch):
