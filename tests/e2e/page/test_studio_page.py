@@ -562,6 +562,9 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
         once = phone.locator("[data-test=design-tool-once]").element_handle(
             timeout=SHOWN
         )
+        phone.locator("[data-test=design-tool-once] [data-test=tool-trial]").wait_for(
+            timeout=SHOWN
+        )
         with phone.expect_response("**/creatures/tea-timer", timeout=SHOWN):
             server.post(f"{raised}/tea-friend/name", {"name": "tea-timer"})
         phone.wait_for_function(
