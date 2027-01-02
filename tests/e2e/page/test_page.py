@@ -1394,15 +1394,18 @@ def test_a_file_is_saved_compared_and_asked_about(tmp_path, browser):
         drawn = page.locator(".vditor-ir__preview:visible")
         for what in (".katex", "[id^=kt-mermaid]", ".node", ".markmap .katex"):
             drawn.locator(what).first.wait_for(timeout=SHOWN)
-        page.wait_for_load_state("networkidle")
         # The mind map came last, with libraries of its own for code and formulas.
         drawn.locator(".hljs-keyword").first.wait_for(timeout=SHOWN)
         sizes = "(all) => all.map((one) => parseFloat(getComputedStyle(one).fontSize))"
-        whole, small = (
-            page.locator(f".vditor-ir {part}").evaluate_all(sizes)
-            for part in (".katex-html", ".mtight")
-        )
-        assert max(small) < min(whole)
+
+        def has_its_sizes() -> bool:
+            whole, small = (
+                page.locator(f".vditor-ir {part}").evaluate_all(sizes)
+                for part in (".katex-html", ".mtight")
+            )
+            return max(small) < min(whole)
+
+        wait_until_sync(has_its_sizes, what="small letters to be small")
         outside = [one for one in asked if re.match(r"https?://(?!127\.0\.0\.1)", one)]
         assert outside == []
 
