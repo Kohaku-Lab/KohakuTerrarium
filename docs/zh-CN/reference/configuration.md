@@ -197,7 +197,7 @@ Anthropic 兼容接口还会自动给 system 消息和最后三条非工具的�
 - Responses API 模型的输出上限把一个工具调用截断了。连续第二次发生，这一轮就以 `CutCallError` 结束。会话和日志里会写明是哪个工具、参数有多长，以及参数的开头和结尾。
 - 回答里没有任何调用，结尾却是调用的标记（比如 `</tool_call>`），原因是服务没把它认成调用。连续第二次发生，这一轮就像普通回答那样结束。写在代码块或句子里的标记不算。
 
-只有文档里写明的值才算拒绝：`finish_reason: content_filter`、一条 `refusal` 消息或内容段、Responses 状态 `incomplete` 且原因是 `content_filter`，或者 OpenAI、Azure OpenAI、OpenRouter 的政策类错误码。`finish_reason` 不认识的回答照常使用。
+只有文档里写明的值才算拒绝：`finish_reason: content_filter`（Gemini 会附上过滤器的名称：`content_filter: SAFETY`）、一条 `refusal` 消息或内容段、Responses 状态 `incomplete` 且原因是 `content_filter`，或者 OpenAI、Azure OpenAI、OpenRouter 的政策类错误码。`finish_reason` 不认识的回答照常使用。
 
 发送聊天记录时，读不到的本地图片和对话产物图片会换成一句说明，Responses 的 HTTP 和 WebSocket 请求也一样。这只适用于模型已经回答过的图片；还没回答的图片读不到时会报错。存下来的聊天记录保留原来的引用。
 

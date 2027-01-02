@@ -51,8 +51,9 @@ class ChatOutcome:
         """Read one choice and its ``message`` or ``delta``."""
         finish = delta_field(choice, "finish_reason")
         if isinstance(finish, str) and finish and self._finish != "content_filter":
+            finish, detail = _split_filtered(finish)
             self._finish = _ENDINGS.get(finish, finish)
-            self._native = _native_reason(choice)
+            self._native = _native_reason(choice) or detail
             if finish == "model_context_window_exceeded":
                 self._finish, self._native = "length", finish
             self._error = delta_field(choice, "error")
@@ -105,6 +106,14 @@ def ensure_answered(response: Any) -> None:
     error = delta_field(response, "error")
     if isinstance(error, dict) and error and not response.choices:
         raise ReportedStreamError(error)
+
+
+def _split_filtered(finish: str) -> tuple[str, str]:
+    """Part Gemini's ``content_filter: SAFETY`` into the ending and its detail."""
+    ending, _, detail = finish.partition(":")
+    if ending.strip() == "content_filter":
+        return "content_filter", detail.strip()
+    return finish, ""
 
 
 def _native_reason(choice: Any) -> str:

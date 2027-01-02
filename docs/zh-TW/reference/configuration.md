@@ -191,7 +191,7 @@ Anthropic-via-OpenRouter preset 出廠已帶有 `extra_body.cache_control: {type
 - Responses API 模型的輸出上限把一個工具呼叫截斷了。連續第二次發生，該輪就以 `CutCallError` 結束。對話檔與日誌會寫明是哪個工具、參數有多長，以及參數的開頭與結尾。
 - 回答裡沒有任何呼叫，結尾卻是呼叫的標記（例如 `</tool_call>`），原因是服務沒有把它認成呼叫。連續第二次發生，該輪就照一般回答那樣結束。寫在程式碼區塊或句子裡的標記不算。
 
-只有文件中列明的值才算拒絕：`finish_reason: content_filter`、`refusal` 訊息或內容部分、Responses 狀態 `incomplete` 且原因為 `content_filter`，以及 OpenAI、Azure OpenAI 或 OpenRouter 的政策類錯誤碼。`finish_reason` 未知的回答會照常使用。
+只有文件中列明的值才算拒絕：`finish_reason: content_filter`（Gemini 會附上過濾器的名稱：`content_filter: SAFETY`）、`refusal` 訊息或內容部分、Responses 狀態 `incomplete` 且原因為 `content_filter`，以及 OpenAI、Azure OpenAI 或 OpenRouter 的政策類錯誤碼。`finish_reason` 未知的回答會照常使用。
 
 送出對話歷史時，讀不到的本機圖片與對話產物圖片會換成一句說明，Responses 的 HTTP 與 WebSocket 請求也一樣。這只適用於模型已經回答過的圖片；還沒回答的圖片讀不到時會報錯。存下的對話保留原本的參照。
 
