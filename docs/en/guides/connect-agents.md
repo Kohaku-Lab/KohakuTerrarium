@@ -84,8 +84,9 @@ iOS lets no app start another program.
    network was away, or Android ended KT, it goes on by itself too.
 2. Press **Sign in**. The program itself opens in a terminal and asks for your login. **Open the
    page**, sign in there, copy the code that the page shows, come back and press **Paste the
-   code**. You sign in to the program, not to KT: the program keeps the login, KT stores nothing
-   of it.
+   code**. Antigravity then asks for your plan: tap the terminal, type the number of the plan
+   and press Enter. You sign in to the program, not to KT: the program keeps the login, KT
+   stores nothing of it.
 3. KT goes on by itself: it installs the package, asks the program and tries a model. If a part of
    it fails, the reason and **Try again** stand there.
 

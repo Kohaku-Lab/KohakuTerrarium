@@ -115,7 +115,7 @@ KT 推薦的套件也列在旁邊：`kt-biome` 是現成的生物和團隊（應
 - **寫入 `~/.kohakuterrarium/` 時出現 `Permission denied`。** KT 第一次執行時會建立這個資料夾。如果它已經存在、但屬於別的使用者（常見於用過 `sudo pip install` 之後），改回你自己的：`chown -R $USER ~/.kohakuterrarium`。
 - **`kt run` 說 "no model set"。** 還沒接上模型。執行 `kt setup` 或 `kt model default <name>`，或傳入 `--llm <name>`。
 - **生物說沒有可用的模型，或你沒有登入 Codex。** 設好金鑰或執行 `kt login codex`，再送一次訊息：已經開著的對話會直接用上，內容也還在。
-- **Claude Code 或 Antigravity 要你登入。** KT 沒辦法替你登入。在生物工作的那台電腦開終端機，打訊息裡寫的指令（`claude auth login`、`agy acp --login`），再回聊天裡繼續。手機 App 裡：「設定」→ **Claude Code、Codex、agy…** → **在團隊裡工作**，打開那一列按**登入**。
+- **Claude Code 或 Antigravity 要你登入。** KT 沒辦法替你登入。在生物工作的那台電腦開終端機，打訊息裡寫的指令（`claude auth login`、`agy login`），再回聊天裡繼續。1.5.28 之前的 agy 要改打 `agy acp --login`。手機 App 裡：「設定」→ **Claude Code、Codex、agy…** → **在團隊裡工作**，打開那一列按**登入**。
 - **方案的用量用完了。** 6 小時內會恢復的話，生物會等，之後自己接著做。要更久的話，訊息裡會寫什麼時候恢復；在那之前可以換模型。
 - **不確定模型能不能用。** `kt doctor` 檢查有沒有登入或金鑰；`kt doctor --ping` 會用它們實際問模型一次。
 - **`kt app` 說需要 pywebview。** 照它印出的指令裝。Linux 上的視窗還需要[系統的 webview](desktop-app.md#linux-上的-kt-app)，沒有的話 `kt app` 改用瀏覽器打開。`kt web` 兩個都不需要。

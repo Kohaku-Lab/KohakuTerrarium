@@ -7,7 +7,7 @@ from kohakuterrarium.packages.marketplace.types import (
     IncompatibleFrameworkError,
     MarketplaceNotFoundError,
 )
-from kohakuterrarium.studio.setup import programs, readiness, state
+from kohakuterrarium.studio.setup import known_programs, programs, readiness, state
 from kohakuterrarium.studio.setup.connect import attempt
 from kohakuterrarium.studio.setup.connect.attempt import Attempt
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
@@ -141,5 +141,23 @@ async def test_a_signed_out_program_shows_its_sign_in_command(world, stage):
     problem = (await _run())[-1]["problem"]
     assert problem["id"] == "signed_out"
     assert problem["step"] and not problem["detail"], "it is the next step"
-    assert problem["actions"][0]["command"] == "agy acp --login"
+    assert problem["actions"][0]["command"] == "agy login"
     assert state.load().creature == ""
+
+
+@pytest.mark.parametrize(
+    ("version", "package", "command"),
+    [
+        ("1.5.27", "0.1.9", "agy acp --login"),
+        ("1.5.28", "0.1.9", "agy login --no-browser"),
+        # This package does not find the login of the new command.
+        ("1.6.7", "0.1.8", "agy acp --login"),
+        ("1.6.7", "", "agy login --no-browser"),
+    ],
+)
+def test_on_a_phone_agy_is_signed_in_by_a_command_that_it_and_its_package_know(
+    monkeypatch, version, package, command
+):
+    there = [{"name": "kt-agy", "version": package}] if package else []
+    monkeypatch.setattr(known_programs, "list_packages", lambda: there)
+    assert programs.PROGRAMS["agy"].sign_in_here(version) == command
