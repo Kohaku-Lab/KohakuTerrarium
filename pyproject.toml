@@ -68,7 +68,7 @@ dependencies = [
     # >=1.4.1: all tables of a session are written with one commit (Vault.batch), and
     # a row of a conversation holds bytes.
     # The floor here drives the Android wheel URL ref. ~=: another format of the files.
-    "kohakuvault>=1.4.1,~=1.4",
+    "kohakuvault>=1.4.4,~=1.4",
     # The messages of a creature. In Rust: the Android build needs a wheel of it.
     "karyo>=0.2.0,<0.3",
     "textual>=8.0.0",
