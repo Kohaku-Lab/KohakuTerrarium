@@ -147,6 +147,22 @@ it("a late read for an edit without an answer does not reach the tab that was op
   expect(whole()).toEqual(before)
 })
 
+it.each([
+  ["with its answer", (sent) => sent.resolve(DONE)],
+  ["without an answer", (sent) => sent.reject(lost)],
+])("one that ended while the line was down is over, %s", async (_how, ends) => {
+  const record = { events: [...OLD, ...NEW], is_processing: false }
+  vi.spyOn(terrariumAPI, "getHistory").mockResolvedValue(record)
+  const post = hold(agentAPI, "regenerate")
+  const pending = again()
+  ends(await post())
+  await pending
+  await vi.advanceTimersByTimeAsync(1000)
+  // Another version can be looked at again, and answered again.
+  expect(chat.selectBranch(1, 1, "main")).toBe(true)
+  expect(words(chat.messagesByTab.main)).toEqual(["A", "old-to-A"])
+})
+
 it("the tries that an older edit used up are not missing to a newer one", async () => {
   vi.spyOn(terrariumAPI, "getHistory").mockResolvedValue({ events: OLD, is_processing: true })
   const post = hold(agentAPI, "editMessage")

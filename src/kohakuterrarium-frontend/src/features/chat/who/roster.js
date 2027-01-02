@@ -13,6 +13,7 @@ const TAB_BUCKETS = [
   "_shownPositionByTab",
   "branchViewByTab",
   "_browsedBranchByTab",
+  "_servedBranchByTab",
   "branchOperationByTab",
   "pearlRevisionByTab",
   "inlineUiStateByTab",

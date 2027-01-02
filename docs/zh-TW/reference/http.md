@@ -1256,7 +1256,7 @@ client 送出：
 
 - 首先是頻道裡已有的訊息（`history: true`），接著每隻生物各一個 `activity_type: "session_info"` 的 `activity`：模型、context 大小、token、`capabilities`、正在等待的內容，以及 `given`：模型會收到檔案的哪些部分，即 `pictures`（看不看得到圖片）、`sound`、`video`（收不收得到聲音、影片本身）、`frames`（收不收得到影片擷取的圖片）、`converts`（能不能打開各種錄音與影片；不能時，`formats` 和 `played_bytes` 是 WAV 和 MP3 以外原樣送出的聲音格式與大小上限，`converter_mb` 是為其餘格式要下載多少，沒有可下載的就是 0）、`whole_text`、`lines`、`line_chars`（文字在這麼多位元組、行數、每行字元以內給全文）和 `read_bytes`（超過就只告訴它位置）。
 - `user_input`：一則訊息，也包含其他 client 送的。`input_queued`：它在等執行中的這一輪。`input_waits`：它在等離線的電腦。
-- `processing_start`、`text`（回答的一段：最先的幾個字立刻送來，之後是模型在大約 50 毫秒內寫的）、`processing_end`、`idle`。
+- `processing_start`、`text`（回答的一段：最先的幾個字立刻送來，之後是模型在大約 50 毫秒內寫的）、`processing_end`、`idle`。`user_input` 和 `processing_start` 帶有 `parent_branch_path`：這一輪接在哪些較早的輪次後面，每輪一組 `[turn, branch]`。
 - `work`：生物開始或停止工作了。`processing` 說明是哪一種：有一輪在進行、正要開始或馬上接著來時為 true；只是在等背景工作，或是暫停了，為 false。`work_at` 是每次變化都會變大的數字，重新啟動後也一樣：兩個回答不一致時，以數字大的為準。`session_info`、`processing_start`、`processing_end`、`idle` 與 `input_queued` 也帶有這兩個欄位；生物的歷史裡則是 `is_processing` 與 `work_at`。
 - `activity`：工具呼叫、結果、token 等；見[事件型別](#事件型別)。
 - `tool_args_progress`：模型還在寫的工具呼叫：`index`、`name`、`chars`。`canvas` 另有 `draft`：`kind`、`title`、`pearl`（要修改的那一顆）和 `text`，即第 `part` 段，接在前面各段之後；第 0 段表示文字重新開始。`whole: true` 時 `text` 是到目前為止的全部，給較晚連上的 client。這些訊框不會保存。

@@ -285,6 +285,16 @@ class StreamOutput(OutputModule):
             return ti, bi
         return None, None
 
+    def _way_here(self) -> dict[str, Any]:
+        """The version of each earlier turn that the running one goes on from."""
+        _, _, path = output_turn(self._agent)
+        return {"parent_branch_path": [list(pair) for pair in path or ()]}
+
+    def _turn_starts(self) -> dict[str, Any]:
+        """The frame that says a turn begins, and on which versions."""
+        work = work_of(self._agent)
+        return {"type": "processing_start", **self._way_here(), **work}
+
     def _put_text(self, text: str) -> None:
         """Send ``text``, in the frame before it when that can take it up."""
         frame = self._last_text
@@ -384,7 +394,7 @@ class StreamOutput(OutputModule):
             self._put_text(chunk)
 
     async def on_processing_start(self) -> None:
-        self._put({"type": "processing_start", **work_of(self._agent)})
+        self._put(self._turn_starts())
 
     def on_work(self, told: dict[str, Any]) -> None:
         self._put({"type": WORK_FRAME, **told})
@@ -515,7 +525,7 @@ class StreamOutput(OutputModule):
                 if isinstance(content, str) and content:
                     self._put_text(content)
             case "processing_start":
-                frame = {"type": "processing_start", **work_of(self._agent)}
+                frame = self._turn_starts()
                 if event.payload.get("request_id") is not None:
                     frame["request_id"] = event.payload["request_id"]
                 self._put(frame)
@@ -532,6 +542,7 @@ class StreamOutput(OutputModule):
                         {
                             "type": "user_input",
                             "content": event.content,
+                            **self._way_here(),
                             **event.payload,
                         }
                     )

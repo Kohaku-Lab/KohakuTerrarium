@@ -1212,6 +1212,27 @@ function _resolveSelectedBranches(
   return selected
 }
 
+/**
+ * Whether the creature goes on with the versions of ``view``; ``served`` are those it goes on
+ * with. A version in ``view`` that does not follow from the earlier ones chooses nothing.
+ */
+function _isServedView(events, view, served) {
+  if (!served) return false
+  const selected = _resolveSelectedBranches(events, _indexParentPaths(events), view, false)
+  const recorded = new Set(events.map((event) => event?.turn_index))
+  return Object.entries(view).every(([turn, branch]) => {
+    const at = Number(turn)
+    if (recorded.has(at) && selected.get(at) !== branch) return true
+    return served[at] === undefined || served[at] === branch
+  })
+}
+
+/** ``view`` with ``branch`` at ``turn``, and without the turns that followed on another one. */
+function _viewUpTo(view, turn, branch) {
+  const earlier = Object.entries(view || {}).filter(([at]) => Number(at) < turn)
+  return { ...Object.fromEntries(earlier), [turn]: branch }
+}
+
 export function _normalizeBranchView(view) {
   if (!view || typeof view !== "object" || Array.isArray(view)) return {}
   const out = {}
@@ -2642,8 +2663,10 @@ const _chatStoreOptions = {
     pearlRevisionByTab: {},
     /** The ids of the pearl versions that were made while this page listened. */
     pearlVersionsHeard: {},
-    /** Tabs whose branchViewByTab was set by an explicit user chevron. */
+    /** Tabs that show versions the user chose and the creature does not go on with. */
     _browsedBranchByTab: {},
+    /** The version of each turn that the creature goes on with, as last told. */
+    _servedBranchByTab: {},
     /** Per-tab branch operation state for regenerate/edit UX. */
     branchOperationByTab: {},
     /** Last branch operation error, keyed by tab. */
@@ -4293,6 +4316,7 @@ const _chatStoreOptions = {
             data.branch_id,
             data.request_id ?? data.requestId ?? null,
           )
+          if (Array.isArray(data.parent_branch_path)) this._goesOnAt(source, data)
         }
         // Promote queued user messages (agent is now processing them), except
         // those that go on waiting behind one that was sent alone.
@@ -5501,10 +5525,9 @@ const _chatStoreOptions = {
       if (typeof fb !== "number" || typeof ft !== "number") return true
       const view = this.branchViewByTab[tab]
       const streaming = this._streamingBranchByTab[tab]
+      const isStreamed = streaming?.turnIndex === ft && streaming?.branchId === fb
       const fallbackPath =
-        streaming?.turnIndex === ft && streaming?.branchId === fb
-          ? streaming.parentBranchPath
-          : null
+        data.parent_branch_path ?? (isStreamed ? streaming.parentBranchPath : null)
       if (!_branchMatchesViewedAncestors(this.eventsByTab[tab], view, ft, fb, fallbackPath))
         return false
       if (view && Object.prototype.hasOwnProperty.call(view, ft)) {
@@ -5738,6 +5761,16 @@ const _chatStoreOptions = {
       }
     },
 
+    /** The operation of ``tab`` is over when the history has its branch and nothing works. */
+    _endBranchOperation(tab, events, payload) {
+      const operation = this.branchOperationByTab[tab]
+      if (!operation || payload.is_processing !== false) return
+      const branch = operation.branchId ?? operation.predictedBranch
+      const isIts = (event) =>
+        event.turn_index === operation.turnIndex && event.branch_id === branch
+      if (events.some(isIts)) this.branchOperationByTab[tab] = null
+    },
+
     _failBranchOperation(tab, error) {
       const message = this._localizedBranchError(error)
       this.branchOperationByTab[tab] = null
@@ -5884,6 +5917,21 @@ const _chatStoreOptions = {
       if (pending) delete this._pendingBranchPathByTab[tab]
     },
 
+    /** A turn begins on the versions that its frame names. */
+    _goesOnAt(tab, frame) {
+      const { turn_index: turnIndex, branch_id: branchId } = frame
+      const parentBranchPath = branchPathPairs(frame.parent_branch_path)
+      const served = Object.fromEntries([...parentBranchPath, [turnIndex, branchId]])
+      this._servedBranchByTab[tab] = served
+      const streaming = this._streamingBranchByTab[tab]
+      const isOther = streaming?.turnIndex !== turnIndex || streaming?.branchId !== branchId
+      if (this.branchOperationByTab[tab] && isOther) return
+      this._streamingBranchByTab[tab] = { turnIndex, branchId, parentBranchPath }
+      if (this.branchOperationByTab[tab] || this._browsedBranchByTab[tab]) return
+      // Another window or device went on from another version.
+      if (!this._frameMatchesViewedBranch(tab, frame)) this._scheduleBranchResync(tab)
+    },
+
     _conversationUserPosition(tab, messageIdx) {
       const msgs = this.messagesByTab[tab] || []
       if (messageIdx == null || messageIdx < 0 || messageIdx >= msgs.length) return null
@@ -6018,10 +6066,11 @@ const _chatStoreOptions = {
           writtenBy: targetUserMsg?.writtenBy,
         })
         if (injected) {
-          this.branchViewByTab[tab] = {
-            ...this.branchViewByTab[tab],
-            [resolvedTurnIndex]: predictedBranch,
-          }
+          this.branchViewByTab[tab] = _viewUpTo(
+            this.branchViewByTab[tab],
+            resolvedTurnIndex,
+            predictedBranch,
+          )
           this._streamingBranchByTab[tab] = {
             turnIndex: resolvedTurnIndex,
             branchId: predictedBranch,
@@ -6265,7 +6314,11 @@ const _chatStoreOptions = {
           requestId: owner.requestId,
         })
         if (injected) {
-          this.branchViewByTab[tab] = { ...this.branchViewByTab[tab], [turnIndex]: predictedBranch }
+          this.branchViewByTab[tab] = _viewUpTo(
+            this.branchViewByTab[tab],
+            turnIndex,
+            predictedBranch,
+          )
           this._streamingBranchByTab[tab] = {
             turnIndex,
             branchId: predictedBranch,
@@ -6632,7 +6685,8 @@ const _chatStoreOptions = {
         // wiping ``branchViewByTab`` here was the historical source of
         // "I switched to branch 1 of turn 2, did an unrelated action,
         // and was yanked back to the latest branch."
-        this._adoptAuthoritativeBranchView(tab, data.branch_view)
+        this._endBranchOperation(tab, data.events, data)
+        this._adoptAuthoritativeBranchView(tab, data.branch_view, data.events)
         if (!this.branchViewByTab[tab]) this.branchViewByTab[tab] = {}
         const prepared = _prepareReplayEvents(data.events, this.branchViewByTab[tab])
         this._setEvents(tab, prepared.events)
@@ -6748,6 +6802,21 @@ const _chatStoreOptions = {
     },
 
     /**
+     * Show the versions that the creature goes on with, unless the user looks at others.
+     * ``events`` are the ones about to be shown.
+     */
+    _adoptAuthoritativeBranchView(tab, view, events = this.eventsByTab[tab]) {
+      const normalized = _normalizeBranchView(view)
+      if (!tab || !Object.keys(normalized).length) return
+      this._servedBranchByTab[tab] = normalized
+      if (this.branchOperationByTab[tab]) return
+      const own = this._browsedBranchByTab[tab] && this.branchViewByTab[tab]
+      if (own && !_isServedView(events || [], own, normalized)) return
+      delete this._browsedBranchByTab[tab]
+      this.branchViewByTab[tab] = { ...normalized }
+    },
+
+    /**
      * Switch the active branch for a turn. Re-runs replay against
      * the cached event log; no network round-trip.
      *
@@ -6756,14 +6825,6 @@ const _chatStoreOptions = {
      * by the branch-isolation gate while they were elsewhere get
      * pulled in from the persisted event log.
      */
-    _adoptAuthoritativeBranchView(tab, view) {
-      const normalized = _normalizeBranchView(view)
-      if (!tab || !Object.keys(normalized).length) return
-      if (this.branchOperationByTab[tab]) return
-      if (this._browsedBranchByTab[tab]) return
-      this.branchViewByTab[tab] = { ...normalized }
-    },
-
     selectBranch(turnIndex, branchId, tabOverride = null) {
       const tab = tabOverride || this.activeTab
       if (!tab || this.branchOperationByTab[tab]) return false
@@ -6798,8 +6859,11 @@ const _chatStoreOptions = {
       ) {
         view[streaming.turnIndex] = streaming.branchId
       }
-      this.branchViewByTab[tab] = view
-      this._browsedBranchByTab[tab] = true
+      const served = this._servedBranchByTab[tab]
+      const isServed = _isServedView(events, view, served)
+      this.branchViewByTab[tab] = isServed ? { ...view, ...served } : view
+      if (isServed) delete this._browsedBranchByTab[tab]
+      else this._browsedBranchByTab[tab] = true
       // What was sent belongs to the path it was sent on.
       _arrived(this.messagesByTab[tab])
       this._rebuildMessages(tab)
@@ -7659,6 +7723,7 @@ const _chatStoreOptions = {
       this._copyShownByTab = {}
       this.branchOperationByTab = {}
       this._browsedBranchByTab = {}
+      this._servedBranchByTab = {}
       this.modelRecoveryByTab = {}
       this.outageByTab = {}
       this.silenceByTab = {}
@@ -7939,7 +8004,8 @@ const _chatStoreOptions = {
         return
       }
       const events = this._projectHistoryPageRecords(records || [], stream)
-      this._adoptAuthoritativeBranchView(tab, payload.branch_view)
+      if (head) this._endBranchOperation(tab, events, payload)
+      this._adoptAuthoritativeBranchView(tab, payload.branch_view, events)
       const ahead = _takeAhead(controller, records, this.branchViewByTab[tab])
       const prepared =
         ahead?.prepared ?? _prepareReplayEvents(events, this.branchViewByTab[tab] || null)

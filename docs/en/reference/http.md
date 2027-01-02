@@ -1794,7 +1794,9 @@ From the server:
 - `user_input`: a message, also of another client. `input_queued`: it waits
   for the running turn. `input_waits`: it waits for a machine that is away.
 - `processing_start`, `text` (a piece of the answer: the first words at once, then what
-  the model wrote in about 50 ms), `processing_end`, `idle`.
+  the model wrote in about 50 ms), `processing_end`, `idle`. `user_input` and
+  `processing_start` have `parent_branch_path`: `[turn, branch]` of every earlier turn that
+  this one goes on from.
 - `work`: the creature began or stopped to work. `processing` says which: true while a turn
   runs, opens, or follows at once; false when it only waits for background jobs or is
   paused. `work_at` is a number that grows with every change, also over a restart: of two

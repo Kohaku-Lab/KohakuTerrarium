@@ -1259,7 +1259,7 @@ KT 过多少天删掉[自己的日志文件](configuration.md#日志文件-logsj
 
 - 先是频道里已有的消息（`history: true`），然后每只生物一个 `activity_type: "session_info"` 的 `activity`：模型、上下文大小、Token、`capabilities`、正在等什么，以及 `given`：模型能从文件里拿到什么：`pictures`（能不能看图）、`sound`、`video`（能不能收到录音或视频本身）、`frames`（能不能收到从视频里截的图）、`converts`（是否各种录音都能打开；否则给出 `formats`、`played_bytes`（除 WAV 和 MP3 外原样给它的声音格式及大小上限）和 `converter_mb`（其余格式要下载多少，没得下载时为 0））、`whole_text`、`lines`、`line_chars`（文本在这么多字节、行数、单行字符数以内时整篇给它）和 `read_bytes`（超过它只告诉模型文件在哪）。
 - `user_input`：一条消息，也包括别的客户端发的。`input_queued`：它在等当前这一轮结束。`input_waits`：它在等一台离线机器。
-- `processing_start`、`text`（回答的一段：开头几个字立刻发，之后按模型约 50 毫秒写出的量发）、`processing_end`、`idle`。
+- `processing_start`、`text`（回答的一段：开头几个字立刻发，之后按模型约 50 毫秒写出的量发）、`processing_end`、`idle`。`user_input` 和 `processing_start` 带有 `parent_branch_path`：这一轮接在哪些较早的轮次后面，每轮一组 `[turn, branch]`。
 - `work`：生物开始或停止工作了。`processing` 说明是哪一种：有一轮在进行、正要开始或马上接着来时为 true；只是在等后台任务，或者暂停了，为 false。`work_at` 是每次变化都会变大的数字，重启后也一样：两个回答不一致时，数字大的为准。`session_info`、`processing_start`、`processing_end`、`idle` 和 `input_queued` 也带这两个字段；生物的历史记录里是 `is_processing` 和 `work_at`。
 - `activity`：工具调用、结果、Token 等，见[事件类型](#事件类型)。
 - `tool_args_progress`：模型还在写的一次工具调用：`index`、`name`、`chars`。`canvas` 的调用还有 `draft`：`kind`、`title`、`pearl`（要改的那颗）和 `text`，即编号为 `part` 的那段，接在前面各段后面；第 0 段表示文字从头开始。`whole: true` 时 `text` 是全文，给后来才连上的客户端。这些帧不保存。

@@ -2,7 +2,7 @@
 
 [繁體中文](zh-TW.md) · [简体中文](zh-CN.md)
 
-A small release after [3.0.9](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/tag/v3.0.9) with nine repairs. Download a file below, or install with the one line on the [website](https://terrarium.kohaku-lab.org).
+A small release after [3.0.9](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/tag/v3.0.9) with ten repairs. Download a file below, or install with the one line on the [website](https://terrarium.kohaku-lab.org).
 
 Thank you @wfjsw for the clear report about the desktop app (#911).
 
@@ -17,3 +17,4 @@ Thank you @wfjsw for the clear report about the desktop app (#911).
 - Google's Antigravity CLI has a new sign-in, `agy login`, and refuses the command that KT named until now once you have used it. Now KT names the new one, and its app on a phone uses it. With kt-agy 0.1.9 a creature also finds this login where the computer has no keyring: on Android, in WSL, in a container, over SSH.
 - `kt update` and Update on the page said "already the newest" for up to an hour after a new version of a package was out. Now an update asks the market for what it has at that moment; an install too.
 - `/compact`, and the button for it, answered "Nothing to compact yet" in a long conversation when the model had room for much more, such as 371k tokens of 1M. Now what you ask for by hand at least halves the context.
+- The newest turns of a conversation could disappear from the page, or each new message was refused, until you reloaded. It happened after you had looked at another version of an answer with its arrows and an earlier answer was then made again, also in a second window or on your phone. The creature still had every turn that was missing. Now the page shows each turn the creature goes on with, unless you are reading an older version at that moment.
