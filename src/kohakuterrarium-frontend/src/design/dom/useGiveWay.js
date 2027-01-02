@@ -18,12 +18,18 @@ export function useGiveWay(el, parts) {
 
   function measure(row) {
     const { position, width } = row.style
+    // What is around the row stays as it is meanwhile: a chat above it would be moved.
+    const around = row.parentElement
+    const { minWidth, minHeight } = around.style
+    const now = getComputedStyle(around)
+    Object.assign(around.style, { minWidth: now.width, minHeight: now.height })
     Object.assign(row.style, { position: "absolute", width: "max-content" })
     wants = Array.from({ length: parts.length + 1 }, (_, count) => {
       goes(row, count)
       return widthOf(row)
     })
     Object.assign(row.style, { position, width })
+    Object.assign(around.style, { minWidth, minHeight })
   }
 
   function settle(anew) {

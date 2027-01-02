@@ -35,6 +35,7 @@ A small release with repairs for teams, approvals and Windows after [3.0.8](http
 - On Windows, the install line shows its words correctly in Chinese, Japanese and Korean. After `kt self-update` the first `kt` renews all its commands.
 - What `/skill` or `/model` answered stays where you asked for it. On a device that was still reading the conversation it moved below each new answer.
 - In a low window, the title and buttons of every dialog stay in sight, and the middle scrolls.
+- A conversation that you open no longer jumps up a line for a moment while the row under the input loads.
 - The formatted view of a Markdown file now works without internet.
 - The desktop app, the page and ktui share one check for a new version, so KT asks less often.
 - In the terminal, older conversations show dots where a helper had typed something.
