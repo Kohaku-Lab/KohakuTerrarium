@@ -262,7 +262,7 @@ and asked again, and a sub-agent's model too:
   after any answer. Marks in a code block or in a sentence do not count.
 
 A request counts as declined only on a documented value: `finish_reason:
-content_filter`, a `refusal` message or part, a Responses status `incomplete` with
+content_filter` (Gemini adds the filter: `content_filter: SAFETY`), a `refusal` message or part, a Responses status `incomplete` with
 reason `content_filter`, or a policy error code of OpenAI, Azure OpenAI or
 OpenRouter. An answer with an unknown `finish_reason` is used as it is.
 

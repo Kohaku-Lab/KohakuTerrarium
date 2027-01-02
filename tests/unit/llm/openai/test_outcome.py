@@ -65,6 +65,15 @@ class TestDeclined:
         )
         assert len(wire) == 1
 
+    @pytest.mark.parametrize("content", [{}, CALL])
+    async def test_gemini_names_the_filter_behind_the_ending(self, streaming, content):
+        ending = {"finish_reason": "content_filter: SAFETY"}
+        provider, _, error, wire = await ask(streaming, {**content, **ending})
+        assert isinstance(error, UnusableResponseError) and error.declined
+        assert error.reason == "content_filter"
+        assert "(content_filter, SAFETY)." in str(error)
+        assert provider.last_tool_calls == [] and len(wire) == 1
+
     async def test_openrouter_refusal_shows_the_native_reason_and_the_explanation(
         self, streaming
     ):
