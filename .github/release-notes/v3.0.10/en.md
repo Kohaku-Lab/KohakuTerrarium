@@ -2,7 +2,7 @@
 
 [繁體中文](zh-TW.md) · [简体中文](zh-CN.md)
 
-A small release after [3.0.9](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/tag/v3.0.9) with six repairs. Download a file below, or install with the one line on the [website](https://terrarium.kohaku-lab.org).
+A small release after [3.0.9](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/tag/v3.0.9) with seven repairs. Download a file below, or install with the one line on the [website](https://terrarium.kohaku-lab.org).
 
 Thank you @wfjsw for the clear report about the desktop app (#911).
 
@@ -14,3 +14,4 @@ Thank you @wfjsw for the clear report about the desktop app (#911).
 - The desktop and mobile apps bring kt-biome 4.2.3. Its team `adaptive_team` grows as its root needs, where it stopped at five creatures before.
 - A button that a model puts under its answer sends a text of its own, which can say more than the button. Point at the button to read the whole text before you press it.
 - The list of models that xAI gives for a Grok sign-in lost the thinking levels, showed models that xAI hides, and could not be read at all in some forms. Now it is read whole, so a new Grok model shows up by itself, with its levels. The Grok models that KT brings have thinking levels too.
+- Google's Antigravity CLI has a new sign-in, `agy login`, and refuses the command that KT named until now once you have used it. Now KT names the new one, and its app on a phone uses it. With kt-agy 0.1.9 a creature also finds this login where the computer has no keyring: on Android, in WSL, in a container, over SSH.

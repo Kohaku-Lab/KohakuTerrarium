@@ -141,5 +141,17 @@ async def test_a_signed_out_program_shows_its_sign_in_command(world, stage):
     problem = (await _run())[-1]["problem"]
     assert problem["id"] == "signed_out"
     assert problem["step"] and not problem["detail"], "it is the next step"
-    assert problem["actions"][0]["command"] == "agy acp --login"
+    assert problem["actions"][0]["command"] == "agy login"
     assert state.load().creature == ""
+
+
+@pytest.mark.parametrize(
+    ("version", "command"),
+    [
+        ("1.5.27", "agy acp --login"),
+        ("1.5.28", "agy login --no-browser"),
+        ("1.6.7", "agy login --no-browser"),
+    ],
+)
+def test_on_a_phone_agy_is_signed_in_by_a_command_it_knows(version, command):
+    assert programs.PROGRAMS["agy"].sign_in_here(version) == command

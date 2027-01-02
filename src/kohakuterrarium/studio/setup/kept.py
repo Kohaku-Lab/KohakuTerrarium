@@ -82,7 +82,8 @@ async def show_sign_in(provider: str, client: WebSocket) -> None:
     program, kept = _known(provider)
     window = _windows.get(provider)
     if window is None or not window.running:
-        window = sign_in_window(program.sign_in, lambda: kept.note_sign_in(True))
+        command = program.sign_in_here(kept.version)
+        window = sign_in_window(command, lambda: kept.note_sign_in(True))
         _windows[provider] = window
         window.begin()
     await window.show(client)
