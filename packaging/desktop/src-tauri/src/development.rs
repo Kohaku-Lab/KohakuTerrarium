@@ -24,6 +24,9 @@ pub struct Config {
     pub owner_pid: u32,
 }
 
+/// The page shown while the source backend starts.
+pub const BOOT_PATH: &str = "/__kt_desktop_boot";
+
 static CONFIG: OnceLock<Option<Config>> = OnceLock::new();
 
 impl Config {

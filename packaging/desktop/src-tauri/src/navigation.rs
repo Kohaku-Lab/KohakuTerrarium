@@ -27,6 +27,20 @@ pub fn is_internal(url: &Url, port: Option<u16>) -> bool {
     }
 }
 
+/// The address of the page the shell shows while KT starts.
+pub const SHELL_PAGE: &str = if cfg!(windows) {
+    "http://tauri.localhost/index.html"
+} else {
+    "tauri://localhost/index.html"
+};
+
+/// Whether `url` is the page the shell shows while KT starts.
+pub fn is_shell_page(url: &Url) -> bool {
+    url.scheme() == "tauri"
+        || (url.scheme() == "http" && url.host_str() == Some(SHELL_HOST) && url.port().is_none())
+        || (crate::development::internal(url) && url.path() == crate::development::BOOT_PATH)
+}
+
 /// Path prefixes the backend serves itself; every other backend path is a page of the app.
 pub const BACKEND_PATH_PREFIXES: [&str; 2] = ["/api/", "/ws/"];
 
@@ -70,6 +84,23 @@ mod tests {
         assert!(internal("tauri://localhost/index.html", None));
         assert!(internal("http://tauri.localhost/index.html", None));
         assert!(internal("about:blank", None));
+    }
+
+    #[test]
+    fn the_page_of_the_start_is_told_from_every_other() {
+        let shell = |url: &str| is_shell_page(&Url::parse(url).unwrap());
+        assert!(shell("tauri://localhost"));
+        assert!(shell("tauri://localhost/index.html"));
+        assert!(shell("http://tauri.localhost/index.html"));
+        for other in [
+            "about:blank",
+            "http://127.0.0.1:8001/",
+            "http://127.0.0.1:8001/healthz",
+            "http://tauri.localhost:8001/",
+            "http://tauri.localhost.evil.test/",
+        ] {
+            assert!(!shell(other), "{other}");
+        }
     }
 
     #[test]

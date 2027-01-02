@@ -93,6 +93,9 @@ On a Mac somebody works at, with Settings -> Computer and browser -> Mac program
 - Settings -> Desktop app -> "Answer approvals from notifications" (Windows only): turn it on, make a session ask to run a gated tool while the window is in the background: the toast shows the question and an "Allow once" and a "Deny" button but no "Always allow". Pressing a button answers the prompt without bringing the window forward; clicking the toast body opens the session on the prompt. With the switch off, or on macOS, the toast has no buttons.
 - Search (Ctrl+K), "Running creatures: show or hide the overlay" (or the tray entry "Show or hide the creatures window"): a small always-on-top window lists running sessions with their creatures and token counts, working ones first; clicking a session raises the main window on it; hiding it closes the window. In a browser the same list floats inside the page.
 
+## Back and Forward
+- Right after the start press the side button of the mouse for Back, and Alt+Left: the page stays, and the loading page does not come. The same with a few pages open, after "Restart backend", and in a session window.
+
 ## Dragging inside the window
 - Left rail, Projects view: drag a project above another and a session into another project. An insertion line follows the pointer, the cursor is not the "forbidden" one, and the new order survives a restart. Check this on Windows in the packaged app; a browser does not show whether the shell lets the drag through.
 

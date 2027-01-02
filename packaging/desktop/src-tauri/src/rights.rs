@@ -34,6 +34,11 @@ impl Rights {
         let addresses = self.0.lock().unwrap();
         addresses.given.contains(origin) && !addresses.now.contains(origin)
     }
+
+    /// Whether `url` is a page of a server of this app that has gone elsewhere since.
+    pub fn has_left(&self, url: &tauri::Url) -> bool {
+        self.is_over(&url.origin().ascii_serialization())
+    }
 }
 
 /// `commands`, closed to the pages at an address the server has left.
