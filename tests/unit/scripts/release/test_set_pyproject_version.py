@@ -125,6 +125,16 @@ def test_a_version_is_written_everywhere_it_is_told(checkout, monkeypatch, args,
     assert init == f'"""KT."""\n\n__version__ = "{version}"\n'
 
 
+def test_a_nightly_between_the_version_of_a_release_and_its_tag(checkout, monkeypatch):
+    """The day before a release has the first code after it."""
+    monkeypatch.setattr(script.sys, "argv", ["set", "write", "2.2.8"])
+    script.main()
+    monkeypatch.setattr(script.sys, "argv", ["set", "android", "2.2.9.dev20261220"])
+    assert script.main() == 0
+    text = (checkout / "pyproject.toml").read_text(encoding="utf-8")
+    assert 'version_code = "20208001"' in text
+
+
 @pytest.mark.parametrize(
     ("version", "tag"),
     [("2.4.8.dev20261220", "v2.4.7"), ("3.0.0rc2.dev20261220", "v3.0.0rc1")],

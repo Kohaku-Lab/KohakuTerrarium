@@ -80,6 +80,12 @@ def _asked(creature) -> list[str]:
     return [one["content"] for one in messages if one["role"] == "user"]
 
 
+def _not_restored(told) -> str:
+    """The one warning of KT; anything of Python may warn in the same moment."""
+    [text] = {str(one.message) for one in told if one.category is NotRestoredWarning}
+    return text
+
+
 def _team(engine):
     return {one.name: one for one in engine.list_creatures()}
 
@@ -108,7 +114,7 @@ async def test_a_team_given_objects_opens_again(tmp_path, inline, saved_by):
         assert "add" not in team["bob"].agent.registry.list_tools()
         # It is told of the group as that is now; what it was told then is not kept too.
         assert team["bob"].agent.get_system_prompt().count(GROUP) == 1
-    text = str(told[0].message)
+    text = _not_restored(told)
     assert "bob" in text
     if saved_by == "this KT":
         assert "ann" in text and "tools" in text
@@ -140,7 +146,7 @@ async def test_a_model_given_again_is_not_said_to_be_missing(tmp_path):
     with pytest.warns(NotRestoredWarning) as told:
         engine = await Terrarium.resume(path, llm=ScriptedLLM(["ok"]))
     await engine.shutdown()
-    text = str(told[0].message)
+    text = _not_restored(told)
     assert "tools" in text
     assert "model" not in text
 

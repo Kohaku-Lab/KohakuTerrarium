@@ -103,7 +103,10 @@ def android_version_code(version: str, released: date | None = None) -> str:
 
 
 def release_date(version: str) -> date | None:
-    """Return the day the release or candidate a nightly ``version`` follows was tagged."""
+    """Return the day the release or candidate a nightly ``version`` follows was tagged.
+
+    Between the commit that names a release and its tag that is the day of the nightly.
+    """
     dev = NIGHTLY.match(version)
     if not dev:
         return None
@@ -120,9 +123,14 @@ def release_date(version: str) -> date | None:
         capture_output=True,
         text=True,
     )
-    if shown.returncode != 0 or not shown.stdout.strip():
+    if shown.returncode == 0 and shown.stdout.strip():
+        return date.fromisoformat(shown.stdout.strip())
+    tags = subprocess.run(
+        ["git", "tag", "--list", "v*"], cwd=REPO_ROOT, capture_output=True, text=True
+    )
+    if not tags.stdout.strip() or read() != tag[1:]:
         raise SystemExit(f"release tag {tag} is not in this checkout")
-    return date.fromisoformat(shown.stdout.strip())
+    return datetime.strptime(dev[5], "%Y%m%d").date()
 
 
 def patch_android(version: str) -> str:

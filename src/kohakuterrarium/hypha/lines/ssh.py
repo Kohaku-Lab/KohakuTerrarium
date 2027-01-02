@@ -177,7 +177,7 @@ def _settings(target: str, port: str) -> list[tuple[str, str]]:
         told = subprocess.run(
             line,
             capture_output=True,
-            timeout=5,
+            timeout=20,
             env=environment(),
             creationflags=no_window(),
         )

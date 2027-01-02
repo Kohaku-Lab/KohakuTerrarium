@@ -18,6 +18,7 @@ from kohakuterrarium.errors import KTError
 from kohakuterrarium.hypha.errors import LineError
 from kohakuterrarium.hypha.frames import SIZES
 from kohakuterrarium.hypha.hands import Hands
+from kohakuterrarium.hypha.lines import known_host
 from kohakuterrarium.hypha.lines.known_host import accept_host, host_key
 from kohakuterrarium.hypha.place import parse_place
 from kohakuterrarium.hypha.there.project import gather
@@ -121,6 +122,19 @@ async def test_only_the_key_that_the_user_saw_is_ever_known(
             await accept_host(place, seen)
     entries = known.read_text().split() if known.exists() else []
     assert entries == (["srv", "ssh-ed25519", "VFJVRQ=="] if is_known else [])
+
+
+async def test_a_server_that_was_not_seen_is_not_said_to_have_another_key(monkeypatch):
+    for of_ssh in ({}, {"hostname": "srv", "port": "22"}):
+        monkeypatch.setattr(known_host, "settings", lambda *_, told=of_ssh: told)
+        monkeypatch.setattr(known_host, "host_key", _sees_nothing)
+        with pytest.raises(LineError) as refused:
+            await accept_host(parse_place("dev@srv"), "ssh-ed25519 SHA256:x")
+        assert refused.value.code == "no_answer"
+
+
+async def _sees_nothing(_place, *, into=None) -> str:
+    return ""
 
 
 async def test_two_accounts_with_machines_of_one_name_never_read_the_other_ones_rules(

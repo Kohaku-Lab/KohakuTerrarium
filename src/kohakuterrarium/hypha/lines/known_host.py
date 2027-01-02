@@ -73,11 +73,15 @@ def _key_in(said: str, known: dict[str, str]) -> str:
 async def accept_host(place: Place, key: str) -> None:
     """Know the server at ``place`` by the ``key`` that the user saw.
 
-    Raises :class:`LineError` when it shows another one by now, and when the user's
-    ``ssh`` keeps no list of servers.
+    Raises :class:`LineError` when it shows another one by now, when it does not answer,
+    and when the user's ``ssh`` keeps no list of servers.
     """
     host = host_of(place)
     known = await asyncio.to_thread(settings, *place.ssh_target())
+    if not known:
+        raise LineError(
+            f"ssh did not tell its settings for {host} in time. Try again", "no_answer"
+        )
     file = await asyncio.to_thread(known_hosts_of, known)
     if file is None:
         raise LineError(
@@ -88,9 +92,13 @@ async def accept_host(place: Place, key: str) -> None:
         )
     with TemporaryDirectory(prefix="kt-known-") as folder:
         into = Path(folder) / "known_hosts"
-        if key and await host_key(place, into=into) == key:
-            if await asyncio.to_thread(_keep, file, into, key):
-                return
+        shown = await host_key(place, into=into)
+        if not shown:
+            raise LineError(
+                f"{host} did not answer, so it is not known yet. Try again", "no_answer"
+            )
+        if shown == key and await asyncio.to_thread(_keep, file, into, key):
+            return
     raise LineError(
         f"{host} shows another key now than the one you saw. Do not go on before you "
         "know why",
