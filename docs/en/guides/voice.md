@@ -50,6 +50,14 @@ A voice conversation keeps the route it started with (KT or the chosen browser r
 
 If transcription fails, KT does not automatically send a browser recording to the host. Retry with the original recognizer, or explicitly choose another destination for this recording only. This does not change the model for the next recording.
 
+With a browser recognizer that offers live preview (UI SDK 1.4), ordinary dictation starts it once the recording reaches
+0.4 s and shows provisional text above the box as you speak. That preview is temporary: it never goes into the message
+box and is never sent by itself. When you stop, the complete final text is inserted at the cursor; recognizers without
+live preview transcribe the finished recording then. If live recognition fails while you are still speaking, recording
+continues; when you stop, the line over the box says why and the recording is kept for a whole-recording retry. Retries
+always transcribe the finished recording rather than streaming it. Voice conversations never use live preview: they
+still transcribe in segments and send on a pause.
+
 While you have chosen none, the first of these hears that is there: one on this computer, one
 that a package brings, one of a provider you have a key for. Where there is none, the Android
 app opens the speech screen of the phone. The line over the box names it while

@@ -142,10 +142,12 @@ export default defineExtension((kt) => {
 | `kt.registerGraphBadge(id, component, options?)`、`kt.registerGraphPanel(id, component, options?)` | 提供[圖的標記或面板](#圖的標記與面板) |
 | `kt.registerMessageDecorator(id, component, options?)` | 提供[訊息裝飾](#訊息裝飾) |
 | `kt.registerAction(id, handler, options?)` | 提供[動作](#動作)的處理函式；沒宣告的動作需要 `options.targets` |
-| `kt.registerVoiceRecognizer(id, recognize)` | 提供在瀏覽器裡執行的[語音辨識器](#瀏覽器聽寫)；id 必須在清單裡宣告 |
+| `kt.registerVoiceRecognizer(id, recognize, options?)` | 提供在瀏覽器裡執行的[語音辨識器](#瀏覽器聽寫)；id 必須在清單裡宣告；`options.live`（SDK 1.4）支援即時聽寫預覽 |
 | `kt.registerOverlay(id, component, options?)`、`kt.showOverlay / hideOverlay / toggleOverlay(id)` | 提供並控制[懸浮視窗](#懸浮視窗) |
 
 ### SDK 匯出（`@kohakuterrarium/ui-sdk` v1）
+
+SDK 1.4 為 `kt.registerVoiceRecognizer(id, recognize, { live })` 新增選用的 `live` 回呼，用於普通聽寫時的即時預覽（見[瀏覽器聽寫](#瀏覽器聽寫)）。依賴 `live` 的套件宣告 `ui.sdk: ">=1.4,<2"`；保留 `ui.sdk: ">=1.3,<2"` 的套件在 SDK 1.3 上也能載入，只是 SDK 1.3 會忽略第三個參數，仍用整段 `recognize`。
 
 SDK 1.3 新增了 `kt.registerVoiceRecognizer`；用到它的套件必須宣告 `ui.sdk: ">=1.3,<2"`。
 
@@ -525,14 +527,44 @@ kt.registerTrayItem("pause", async () => {
 在套件入口用清單裡宣告的相同 ID 註冊；沒宣告的 ID 不能註冊。這裡的 `transcribe` 是你提供的裝置端辨識函式：
 
 ```js
-kt.registerVoiceRecognizer("dictation", async ({ samples, language, words = [], signal }) => {
-  return await transcribe(samples, { language, words, signal })
-})
+const recognize = async ({ samples, language, words = [], signal }) => {
+  return transcribe(samples, { language, words, signal })
+}
+kt.registerVoiceRecognizer("dictation", recognize)
 ```
 
 `samples` 是一段完整錄音的副本（單聲道 16 kHz `Int16Array`）。`language` 是語言提示，可能為空。回傳最終文字，收到取消訊號時停止處理，失敗時拋出例外。使用者取消或套件卸載時 `signal` 會中止；即使辨識器不理會 `signal`，尚未完成的呼叫也會被拒絕。KT 負責填入文字和重試。用 `kt.onDispose` 釋放 Worker 和模型。辨識器只能 inline 執行（`isolation: frame` 會被拒絕），而且只在它套件的 UI 已啟用並載入時存在。
 
 `words` 是選用的拼寫提示，來自使用者自訂詞彙與目前輸入框相關的名稱。不支援時可忽略。只回傳聽到的內容，不要複誦提示清單：語音對話會在停頓後自動送出。KT 負責偵測停頓並提供完整音訊片段，不要求串流辨識。靜音回傳空字串，失敗時拋出例外。
+
+#### 即時預覽（SDK 1.4）
+
+`recognize` 一律必填。要在普通聽寫時把暫時文字顯示在輸入框上方，把 `live` 函式作為第三個參數傳給同一個註冊呼叫即可（`kt.registerVoiceRecognizer("dictation", recognize, { live })`）。每個辨識器 id 只註冊一次，首個註冊生效：
+
+```js
+const live = async ({ audio, language, words = [], signal, preview }) => {
+  const chunks = []
+  let length = 0
+  for await (const chunk of audio) { // Int16Array，16 kHz 單聲道；錄音結束時讀到 EOF
+    chunks.push(chunk)
+    length += chunk.length
+    // 在這裡餵給你自己的串流 session；選用呼叫 preview(text)，傳目前完整預覽文字
+  }
+  signal.throwIfAborted()
+  const all = new Int16Array(length)
+  for (let i = 0, at = 0; i < chunks.length; i++) {
+    all.set(chunks[i], at)
+    at += chunks[i].length
+  }
+  return transcribe(all, { language, words, signal }) // 讀完 EOF 後回傳整段錄音的完整終稿
+}
+```
+
+- `live({ audio, language, words, signal, preview })` 回傳 `Promise<string>`，結果是整段錄音的完整終稿。`audio` 是單聲道 16 kHz `Int16Array` 區塊的 `AsyncIterable`。必須先把 `audio` 讀到 EOF（錄音結束時結束）再 resolve；沒讀到 EOF 就結束會讓這次呼叫失敗。`language`、`words`、`signal` 的意義與 `recognize` 相同；只回傳聽到的內容（靜音回傳空字串），不要回傳提示詞清單。
+- `preview(text)` 選用。傳目前**完整**預覽文字，不是增量；傳 `""` 可清空目前預覽。KT 只在錄音中或寫入中、且預覽非空時把它顯示在輸入框上方；絕不寫進草稿，也不會單獨送出。取消或卸載後的預覽會被忽略。不提供預覽時完全可以不呼叫 `preview`。
+- KT 只在普通聽寫且使用瀏覽器辨識器時呼叫 `live`，錄音達到 0.4 秒（16 kHz 下 6,400 個樣本）就開始，不等下一塊；之後的音訊區塊和收尾音訊繼續從 `audio` 傳入。短於 0.4 秒的錄音仍按誤觸丟棄。語音對話（Talking）從不呼叫 `live`，仍把完整片段交給 `recognize`。`live` 可能和 `recognize` 或另一次 `live` 同時執行，請自行將共用的模型狀態序列化，不要讓重疊的呼叫在請求中途交叉切換模型。
+- 沒註冊 `live` 的辨識器（包括 SDK 1.3 的套件）仍在錄音結束時由 `recognize` 一次拿到完整錄音。重試失敗或丟棄的錄音（無論用原辨識來源還是臨時改用的去向）一律對整段錄音做完整轉寫（瀏覽器辨識器走 `recognize`），絕不走 `live`。
+- `live` 提前失敗時，KT 會讓錄音繼續、不自動重試，等使用者停止錄音時再報錯並保留錄音，供手動整段重試。失敗請拋出例外；`signal` 中止時停止處理——和 `recognize` 一樣，即使不理會 `signal`，取消或套件卸載時未完成的呼叫也會 reject。取消不能收回已經交給 `audio` 的音訊區塊（引擎可能已處理過）：請停止消費 `audio`、釋放 session 並丟棄遲到的結果。
 
 擴充功能會收到錄音與詞彙提示，請只選擇可信任的套件。若轉送給其他服務，請告知使用者。瀏覽器辨識失敗時 KT 不會自動上傳錄音，使用者可以明確選擇把這段錄音交給主機重試。
 

@@ -36,11 +36,13 @@
           <TurnNotices v-if="!onPhone" v-bind="notices" @show-break="room.showBreak" />
           <EdgeFigure v-if="look && figurePx && !$slots.above" :key="tabKey" v-bind="figure" @greeted="wake" @change="ctx.changeLook(creature)" @carried="viewport.notReading()" />
           <RoomComposer v-if="room.channel.value" :composer="composer" :tab-key="tabKey" :move-pending="movePending" @pick-file="ctx.openSide('files', { pick: true })" />
-          <ChatComposerBar v-else v-model:choosing="choosing" :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" @pick-file="ctx.openSide('files', { pick: true })" />
+          <ChatComposerBar v-else v-model:choosing="choosing" :voice-below="voiceBelow" :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" @pick-file="ctx.openSide('files', { pick: true })" />
         </div>
       </div>
     </div>
-    <div v-if="empty && !$slots.above" class="flex-1 min-h-0" />
+    <div v-if="empty && !$slots.above" class="flex-1 min-h-0 overflow-y-auto px-4">
+      <div ref="voiceBelow" class="w-full pt-1.5" :class="narrow ? '' : 'kt-v2-read'" />
+    </div>
     <div v-if="dragOver" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
       <span class="kt-v2-float kt-v2-edge rounded-lg border px-3 py-1.5 kt-text-caption text-iolite dark:text-iolite-light shadow-sm"><span class="i-carbon-attachment mr-1 align-[-2px]" />{{ t("chat.dropHint") }}</span>
     </div>
@@ -208,6 +210,7 @@ const { columns } = useShellKind()
 const onPhone = computed(() => isCompact.value && columns.value === 1 && !!slots.above)
 const overEl = ref(null)
 const overLinesEl = ref(null)
+const voiceBelow = ref(null)
 const overHeight = useOwnHeight(overEl)
 provide(OVER_CHAT, overLinesEl)
 const creature = computed(() => creatureOfTab(ctx.instance.value, tabKey.value, chat._rootSourceName))

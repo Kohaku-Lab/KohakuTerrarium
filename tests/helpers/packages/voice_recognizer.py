@@ -1,9 +1,12 @@
 """A package whose browser recognizer answers as the test sets in the page.
 
 The dashboard loads the entry when the recognizer is first needed; the test
-steers it through ``window.__qaAsr``: ``{text}`` answers, ``{fail: true}`` fails.
-Without a text it answers ``dictated``, or ``the quagga is here`` when ``Quagga``
-is among the words it was given.
+steers it through ``window.__qaAsr``: ``{text}`` answers whole recordings and
+``{fail: true}`` fails them. Without a text ``recognize`` answers ``dictated``,
+or ``the quagga is here`` when ``Quagga`` is among the words it was given. Live
+dictation previews ``partial`` (default ``listening``) as blocks arrive and, once
+``audio`` has ended, answers ``final`` (default ``the quagga streamed`` with the
+word ``Quagga``, else ``streamed words``); ``liveFail`` fails the live pass alone.
 """
 
 from pathlib import Path
@@ -25,11 +28,26 @@ ui:
 """
 
 ENTRY = """export default (kt) => {
-  kt.registerVoiceRecognizer("ear", async ({ words = [] }) => {
+  const recognize = async ({ words = [] }) => {
     const answer = window.__qaAsr ?? {}
     if (answer.fail) throw new Error("the recognizer failed")
     return answer.text ?? (words.includes("Quagga") ? "the quagga is here" : "dictated")
-  })
+  }
+  const live = async ({ audio, words = [], preview }) => {
+    for await (const chunk of audio) {
+      window.__qaHeard = (window.__qaHeard ?? 0) + chunk.length
+      const answer = window.__qaAsr ?? {}
+      if (answer.fail || answer.liveFail) {
+        window.__qaLiveFailed = true
+        throw new Error("the live recognizer failed")
+      }
+      preview(answer.partial ?? "listening")
+    }
+    const answer = window.__qaAsr ?? {}
+    if (answer.fail || answer.liveFail) throw new Error("the live recognizer failed")
+    return answer.final ?? (words.includes("Quagga") ? "the quagga streamed" : "streamed words")
+  }
+  kt.registerVoiceRecognizer("ear", recognize, { live })
 }
 """
 

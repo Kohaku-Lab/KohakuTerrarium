@@ -474,15 +474,19 @@ export function provideContributionComponent(pkg, kind, id, component, options =
 }
 
 /**
- * Store the recognise function of a manifest-declared ``voice-recognizer``,
- * bound to the ``signal`` of the package's handle.
+ * Store the recognise function (and optional ``options.live`` stream function)
+ * of a manifest-declared ``voice-recognizer``, bound to the handle's ``signal``.
  */
-export function provideVoiceRecognizer(pkg, id, recognize, signal) {
+export function provideVoiceRecognizer(pkg, id, recognize, signal, options = {}) {
   if (typeof id !== "string" || !id) {
     throw new Error(`${pkg}: registerVoiceRecognizer needs an id`)
   }
   if (typeof recognize !== "function") {
     throw new Error(`${pkg}: registerVoiceRecognizer ${id} needs a function`)
+  }
+  const live = options?.live
+  if (live !== undefined && typeof live !== "function") {
+    throw new Error(`${pkg}: registerVoiceRecognizer ${id} live needs a function`)
   }
   const declared = findContribution(pkg, id)
   if (!declared) {
@@ -495,6 +499,7 @@ export function provideVoiceRecognizer(pkg, id, recognize, signal) {
     key: contributionKey(pkg, id),
     engine: recognize,
     signal,
+    live,
   })
 }
 

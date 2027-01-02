@@ -260,9 +260,9 @@ function createHandle(record) {
     registerFileView: provide("file-view"),
     registerGraphBadge: provide("graph-badge"),
     registerGraphPanel: provide("graph-panel"),
-    registerVoiceRecognizer(id, recognize) {
+    registerVoiceRecognizer(id, recognize, options) {
       if (!active()) return
-      return provideVoiceRecognizer(pkg, id, recognize, abort.signal)
+      return provideVoiceRecognizer(pkg, id, recognize, abort.signal, options)
     },
     storage: createPackageStorage(pkg),
     preferences: createPackagePreferences(pkg),

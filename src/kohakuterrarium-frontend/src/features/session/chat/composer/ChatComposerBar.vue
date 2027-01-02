@@ -42,7 +42,9 @@
       <template v-if="!onPhone"><ViewingLine v-if="composer.viewing && !guest" :viewing="composer.viewing" /></template>
       <p v-if="movePending" class="kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
       <ReadingLine v-if="!talk || !talk.on.value || readingProblem" />
-      <VoiceLine v-if="hears && !talk.on.value && !speaks" :voice="voice" />
+      <Teleport v-if="hears && !talk.on.value && !speaks" :to="voiceBelow" :disabled="!voiceBelow">
+        <VoiceLine :voice="voice" />
+      </Teleport>
       <ConversationLine v-if="talk" :talk="talk" :name="creatureNameFor(tabKey || '', chat._rootSourceName)" :works="composer.processing.value" />
     </Teleport>
     <div :class="onPhone ? 'kt-phone-card' : 'contents'" :data-speaks="speaks || null">
@@ -169,6 +171,7 @@ import { waitingCount, waitingRows } from "@/features/chat/store/inbound/waiting
  * a file of the project to point at. An `@` lists files by name.
  */
 const props = defineProps({
+  voiceBelow: { type: Object, default: null },
   movePending: { type: Boolean, default: false },
   composer: { type: Object, required: true },
   chat: { type: Object, required: true },
@@ -428,8 +431,10 @@ html.dark .kt-phone-card {
   opacity: 0;
   pointer-events: none;
 }
-.kt-in-card {
+.kt-in-card:not(:has(.kt-voice-preview)) {
   flex-wrap: nowrap;
+}
+.kt-in-card {
   margin: 0.25rem 0.25rem 0;
   border: 0;
   background: none;
